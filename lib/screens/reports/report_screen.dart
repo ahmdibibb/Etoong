@@ -809,7 +809,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                           fontWeight: pw.FontWeight.bold)),
                   _pdfRow('Tunai',
                       '${report.cashCount} transaksi (${formatCurrency(report.cashTotal)})'),
-                  _pdfRow('QRIS/EDC',
+                  _pdfRow('EDC',
                       '${report.edcCount} transaksi (${formatCurrency(report.edcTotal)})'),
                 ],
               ),

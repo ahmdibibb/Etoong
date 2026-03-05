@@ -220,7 +220,7 @@ class PaymentMethodPieChart extends StatelessWidget {
                   children: [
                     _legendItem('Tunai', AppTheme.primary, formatCurrency(cashTotal)),
                     const SizedBox(height: 12),
-                    _legendItem('QRIS/EDC', AppTheme.chartSecondary, formatCurrency(edcTotal)),
+                    _legendItem('EDC', AppTheme.chartSecondary, formatCurrency(edcTotal)),
                   ],
                 ),
               ],

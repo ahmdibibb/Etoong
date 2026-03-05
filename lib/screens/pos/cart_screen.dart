@@ -25,7 +25,7 @@ class CartScreen extends ConsumerStatefulWidget {
 
 class _CartScreenState extends ConsumerState<CartScreen> {
   bool _isProcessing = false;
-  String _selectedPaymentMethod = 'Tunai'; // 'Tunai' or 'QRIS'
+  String _selectedPaymentMethod = 'Tunai'; // 'Tunai' or 'EDC'
   int _receivedAmount = 0;
   final _amountController = TextEditingController();
 
@@ -481,11 +481,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _paymentButton(
-                  'QRIS',
-                  Icons.qr_code_2,
+                  'EDC',
+                  Icons.credit_card,
                   AppTheme.info,
-                  isSelected: _selectedPaymentMethod == 'QRIS',
-                  onTap: () => setState(() => _selectedPaymentMethod = 'QRIS'),
+                  isSelected: _selectedPaymentMethod == 'EDC',
+                  onTap: () => setState(() => _selectedPaymentMethod = 'EDC'),
                 ),
               ),
             ],
@@ -606,13 +606,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final changeAmount = _receivedAmount - total;
       _processPayment('Tunai', settings, receivedAmount: _receivedAmount, changeAmount: changeAmount);
     } else {
-      // Custom confirmation dialog for EDC/QRIS
+      // Custom confirmation dialog for EDC
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Konfirmasi Pembayaran'),
-          content: const Text('Apakah pelanggan sudah berhasil melakukan pembayaran via QRIS/EDC?'),
+          content: const Text('Apakah pelanggan sudah berhasil melakukan pembayaran via Mesin EDC?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -622,7 +622,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                _processPayment('QRIS', settings);
+                _processPayment('EDC', settings);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primary,
