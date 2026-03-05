@@ -1,0 +1,64 @@
+class Product {
+  final String id;
+  final String name;
+  final String category;
+  final int price;
+  final String? description;
+  final String? createdBy;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  Product({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.price,
+    this.description,
+    this.createdBy,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory Product.fromJson(Map<String, dynamic> json) {
+    return Product(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      category: json['category'] as String,
+      price: json['price'] as int,
+      description: json['description'] as String?,
+      createdBy: json['created_by'] as String?,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'category': category,
+        'price': price,
+        'description': description,
+        'created_by': createdBy,
+      };
+
+  Product copyWith({
+    String? id,
+    String? name,
+    String? category,
+    int? price,
+    String? description,
+    String? createdBy,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return Product(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      price: price ?? this.price,
+      description: description ?? this.description,
+      createdBy: createdBy ?? this.createdBy,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}

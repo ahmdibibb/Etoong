@@ -1,0 +1,118 @@
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../screens/auth/login_screen.dart';
+import '../screens/auth/register_screen.dart';
+import '../screens/dashboard/dashboard_screen.dart';
+import '../screens/dashboard/all_transactions_screen.dart';
+import '../screens/pos/pos_screen.dart';
+import '../screens/products/product_list_screen.dart';
+import '../screens/products/product_form_screen.dart';
+import '../screens/reports/report_screen.dart';
+import '../screens/settings/settings_screen.dart';
+import '../screens/main_shell.dart';
+import '../config/supabase_config.dart';
+import 'package:flutter/foundation.dart';
+
+class GoRouterRefreshStream extends ChangeNotifier {
+  GoRouterRefreshStream(Stream<dynamic> stream) {
+    notifyListeners();
+    _subscription = stream.asBroadcastStream().listen(
+      (dynamic _) => notifyListeners(),
+    );
+  }
+
+  late final StreamSubscription<dynamic> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
+
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: '/dashboard',
+    refreshListenable: GoRouterRefreshStream(SupabaseConfig.client.auth.onAuthStateChange),
+    redirect: (context, state) {
+      final isLoggedIn = SupabaseConfig.client.auth.currentUser != null;
+      final isAuthRoute = state.uri.toString() == '/login' ||
+          state.uri.toString() == '/register';
+
+      if (!isLoggedIn && !isAuthRoute) {
+        return '/login';
+      }
+      if (isLoggedIn && isAuthRoute) {
+        return '/dashboard';
+      }
+      return null;
+    },
+    routes: [
+
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+
+      // Main app routes with shell (bottom nav)
+      ShellRoute(
+        builder: (context, state, child) => MainShell(child: child),
+        routes: [
+          GoRoute(
+            path: '/dashboard',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: DashboardScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/pos',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: PosScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/products',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: ProductListScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/reports',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: ReportScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsScreen(),
+            ),
+          ),
+        ],
+      ),
+
+      // Routes outside shell (no bottom nav)
+      GoRoute(
+        path: '/all-transactions',
+        builder: (context, state) => const AllTransactionsScreen(),
+      ),
+      GoRoute(
+        path: '/products/create',
+        builder: (context, state) => const ProductFormScreen(),
+      ),
+      GoRoute(
+        path: '/products/edit/:id',
+        builder: (context, state) => ProductFormScreen(
+          productId: state.pathParameters['id'],
+        ),
+      ),
+    ],
+  );
+});
