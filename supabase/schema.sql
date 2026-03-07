@@ -107,31 +107,43 @@ CREATE POLICY "Users can view own profile" ON public.profiles
 CREATE POLICY "Users can update own profile" ON public.profiles
   FOR UPDATE USING (auth.uid() = id);
 
--- Products: authenticated users can CRUD
-CREATE POLICY "Authenticated users can view products" ON public.products
-  FOR SELECT TO authenticated USING (true);
+-- Products: users can only CRUD their own products
+CREATE POLICY "Users can view own products" ON public.products
+  FOR SELECT TO authenticated USING (auth.uid() = created_by);
 
-CREATE POLICY "Authenticated users can create products" ON public.products
-  FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Users can create own products" ON public.products
+  FOR INSERT TO authenticated WITH CHECK (auth.uid() = created_by);
 
-CREATE POLICY "Authenticated users can update products" ON public.products
-  FOR UPDATE TO authenticated USING (true);
+CREATE POLICY "Users can update own products" ON public.products
+  FOR UPDATE TO authenticated USING (auth.uid() = created_by);
 
-CREATE POLICY "Authenticated users can delete products" ON public.products
-  FOR DELETE TO authenticated USING (true);
+CREATE POLICY "Users can delete own products" ON public.products
+  FOR DELETE TO authenticated USING (auth.uid() = created_by);
 
--- Transactions: authenticated users can read all, insert own
-CREATE POLICY "Authenticated users can view transactions" ON public.transactions
-  FOR SELECT TO authenticated USING (true);
+-- Transactions: users can only see/create their own transactions
+CREATE POLICY "Users can view own transactions" ON public.transactions
+  FOR SELECT TO authenticated USING (auth.uid() = cashier_id);
 
-CREATE POLICY "Authenticated users can create transactions" ON public.transactions
+CREATE POLICY "Users can create own transactions" ON public.transactions
   FOR INSERT TO authenticated WITH CHECK (auth.uid() = cashier_id);
 
--- Transaction Items: authenticated users can read all, insert
-CREATE POLICY "Authenticated users can view transaction items" ON public.transaction_items
-  FOR SELECT TO authenticated USING (true);
+-- Transaction Items: users can only see items from their own transactions
+CREATE POLICY "Users can view own transaction items" ON public.transaction_items
+  FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.transactions t
+      WHERE t.id = transaction_id AND t.cashier_id = auth.uid()
+    )
+  );
 
-CREATE POLICY "Authenticated users can create transaction items" ON public.transaction_items
-  FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Users can create transaction items" ON public.transaction_items
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.transactions t
+      WHERE t.id = transaction_id AND t.cashier_id = auth.uid()
+    )
+  );
 
 
