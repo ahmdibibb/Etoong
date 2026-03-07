@@ -6,7 +6,7 @@ class CartItem {
   final Product product;
   final int quantity;
 
-  CartItem({required this.product, required this.quantity});
+  const CartItem({required this.product, required this.quantity});
 
   int get subtotal => product.price * quantity;
 

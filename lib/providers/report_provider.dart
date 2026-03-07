@@ -5,6 +5,10 @@ import '../services/transaction_service.dart';
 // Report period enum
 enum ReportPeriod { daily, weekly, monthly, custom }
 
+/// Provider for TransactionService — ensures a single, shared instance.
+final transactionServiceProvider =
+    Provider<TransactionService>((ref) => TransactionService());
+
 // Report filter state
 class ReportFilterState {
   final ReportPeriod period;
@@ -45,7 +49,7 @@ final reportFilterProvider =
 // Report data provider
 final reportDataProvider = FutureProvider<ReportData>((ref) async {
   final filter = ref.watch(reportFilterProvider);
-  final service = TransactionService();
+  final service = ref.watch(transactionServiceProvider);
 
   late DateTime start;
   late DateTime end;

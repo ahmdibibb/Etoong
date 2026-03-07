@@ -9,7 +9,7 @@ class Transaction {
   final DateTime createdAt;
   final List<TransactionItem> items;
 
-  Transaction({
+  const Transaction({
     required this.id,
     required this.invoiceNumber,
     required this.totalAmount,

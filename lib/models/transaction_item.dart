@@ -7,7 +7,7 @@ class TransactionItem {
   final int quantity;
   final int subtotal;
 
-  TransactionItem({
+  const TransactionItem({
     required this.id,
     required this.transactionId,
     this.productId,

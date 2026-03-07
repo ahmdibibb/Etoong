@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import '../../config/app_theme.dart';
 import '../../providers/report_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/report_pdf_service.dart';
 import '../../widgets/chart_widgets.dart';
 import '../../widgets/transaction_tile.dart';
 
@@ -695,182 +693,18 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     }
   }
 
+  /// Delegates PDF export to [ReportPdfService].
   Future<void> _exportPdf(BuildContext context, WidgetRef ref) async {
     final reportAsync = ref.read(reportDataProvider);
     final settings = ref.read(settingsProvider);
     final filter = ref.read(reportFilterProvider);
 
     reportAsync.whenData((report) async {
-      final pdf = pw.Document();
-      final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
-
-      String periodLabel;
-      String periodRange;
-      String fileName;
-
-      switch (filter.period) {
-        case ReportPeriod.daily:
-          periodLabel = 'Laporan Penjualan Harian';
-          periodRange = DateFormat('dd MMMM yyyy').format(filter.endDate);
-          fileName = 'Laporan_Harian_${DateFormat('yyyyMMdd').format(filter.endDate)}';
-          break;
-        case ReportPeriod.weekly:
-          periodLabel = 'Laporan Penjualan Mingguan';
-          final start = filter.endDate.subtract(const Duration(days: 6));
-          periodRange = '${DateFormat('dd MMM yyyy').format(start)} - ${DateFormat('dd MMM yyyy').format(filter.endDate)}';
-          fileName = 'Laporan_Mingguan_${DateFormat('yyyyMMdd').format(start)}-${DateFormat('yyyyMMdd').format(filter.endDate)}';
-          break;
-        case ReportPeriod.monthly:
-          periodLabel = 'Laporan Penjualan Bulanan';
-          periodRange = DateFormat('MMMM yyyy').format(filter.endDate);
-          fileName = 'Laporan_Bulanan_${DateFormat('yyyyMM').format(filter.endDate)}';
-          break;
-        case ReportPeriod.custom:
-          periodLabel = 'Laporan Penjualan';
-          periodRange = '${DateFormat('dd MMM yyyy').format(filter.startDate)} - ${DateFormat('dd MMM yyyy').format(filter.endDate)}';
-          fileName = 'Laporan_${DateFormat('yyyyMMdd').format(filter.startDate)}_${DateFormat('yyyyMMdd').format(filter.endDate)}';
-          break;
-      }
-
-      pdf.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(32),
-          build: (ctx) => [
-            pw.Header(
-              level: 0,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    periodLabel,
-                    style: pw.TextStyle(
-                      fontSize: 20,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    settings.storeName.isNotEmpty ? settings.storeName : 'Kedai Kopi Rahasia',
-                    style: pw.TextStyle(
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  if (settings.storeAddress.isNotEmpty)
-                    pw.Text(
-                      settings.storeAddress,
-                      style: const pw.TextStyle(fontSize: 10),
-                    ),
-                  if (settings.storePhone.isNotEmpty)
-                    pw.Text(
-                      'Telp: ${settings.storePhone}',
-                      style: const pw.TextStyle(fontSize: 10),
-                    ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 8),
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text(
-                  'Periode: $periodRange',
-                  style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
-                ),
-                pw.Text(
-                  'Dicetak: ${DateFormat('dd MMM yyyy HH:mm').format(DateTime.now())}',
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-              ],
-            ),
-            pw.SizedBox(height: 20),
-            pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(),
-                borderRadius: pw.BorderRadius.circular(8),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text('Ringkasan',
-                      style: pw.TextStyle(
-                          fontSize: 14,
-                          fontWeight: pw.FontWeight.bold)),
-                  pw.SizedBox(height: 8),
-                  _pdfRow('Total Penjualan',
-                      formatCurrency(report.totalSales)),
-                  _pdfRow('Jumlah Transaksi',
-                      '${report.totalTransactions}'),
-                  pw.SizedBox(height: 8),
-                  pw.Text('Metode Pembayaran:',
-                      style: pw.TextStyle(
-                          fontWeight: pw.FontWeight.bold)),
-                  _pdfRow('Tunai',
-                      '${report.cashCount} transaksi (${formatCurrency(report.cashTotal)})'),
-                  _pdfRow('EDC',
-                      '${report.edcCount} transaksi (${formatCurrency(report.edcTotal)})'),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 20),
-            pw.Text('Detail Transaksi',
-                style: pw.TextStyle(
-                    fontSize: 14, fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 8),
-            if (report.transactions.isEmpty)
-              pw.Center(
-                child: pw.Text('Tidak ada transaksi pada periode ini',
-                    style: const pw.TextStyle(fontSize: 10)),
-              )
-            else
-              pw.TableHelper.fromTextArray(
-                headerStyle: pw.TextStyle(
-                    fontWeight: pw.FontWeight.bold, fontSize: 9),
-                cellStyle: const pw.TextStyle(fontSize: 8),
-                headerDecoration:
-                    const pw.BoxDecoration(color: PdfColors.grey300),
-                cellHeight: 28,
-                columnWidths: {
-                  0: const pw.FlexColumnWidth(2.5),
-                  1: const pw.FlexColumnWidth(2.5),
-                  2: const pw.FlexColumnWidth(1.5),
-                  3: const pw.FlexColumnWidth(2),
-                },
-                headers: ['Invoice', 'Tanggal', 'Metode', 'Total'],
-                data: report.transactions
-                    .map((tx) => [
-                          tx.invoiceNumber,
-                          dateFormat.format(tx.createdAt.toLocal()),
-                          tx.paymentMethod,
-                          formatCurrency(tx.totalAmount),
-                        ])
-                    .toList(),
-              ),
-          ],
-        ),
-      );
-
-      await Printing.layoutPdf(
-        name: fileName,
-        onLayout: (format) async => pdf.save(),
+      await ReportPdfService.exportPdf(
+        report: report,
+        settings: settings,
+        filter: filter,
       );
     });
-  }
-
-  pw.Widget _pdfRow(String label, String value) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 2),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(label, style: const pw.TextStyle(fontSize: 10)),
-          pw.Text(value,
-              style: pw.TextStyle(
-                  fontSize: 10, fontWeight: pw.FontWeight.bold)),
-        ],
-      ),
-    );
   }
 }

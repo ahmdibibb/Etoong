@@ -126,14 +126,8 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   void updatePrinter(String? mac, String? name) {
-    updateSettings(SettingsState(
-      storeName: state.storeName,
-      storeAddress: state.storeAddress,
-      storePhone: state.storePhone,
-      taxEnabled: state.taxEnabled,
-      taxName: state.taxName,
-      taxRate: state.taxRate,
-      receiptType: state.receiptType,
+    // Using copyWith ensures we don't accidentally lose other fields
+    updateSettings(state.copyWith(
       printerMacAddress: mac,
       printerName: name,
     ));
