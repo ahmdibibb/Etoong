@@ -69,7 +69,7 @@ class DashboardScreen extends ConsumerWidget {
                               ),
                               child: ClipOval(
                                 child: Image.asset(
-                                  'assets/images/logo.png',
+                                  'assets/images/icon.png',
                                   fit: BoxFit.cover,
                                 ),
                               ),

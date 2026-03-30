@@ -183,7 +183,7 @@ class ReceiptService {
         Text(
           settings.storeName.isNotEmpty
               ? settings.storeName
-              : 'Kedai Kopi Rahasia',
+              : 'Etoong',
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -333,9 +333,9 @@ class ReceiptService {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Kedai Kopi Rahasia',
-          style: TextStyle(
+        Text(
+          settings.storeName.isNotEmpty ? settings.storeName : 'Etoong',
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             fontStyle: FontStyle.italic,
@@ -407,7 +407,7 @@ class ReceiptService {
                 child: pw.Text(
                   settings.storeName.isNotEmpty
                       ? settings.storeName
-                      : 'Kedai Kopi Rahasia',
+                      : 'Etoong',
                   style: pw.TextStyle(
                       fontSize: 12, fontWeight: pw.FontWeight.bold),
                 ),
@@ -535,8 +535,9 @@ class ReceiptService {
               ),
               pw.SizedBox(height: 4),
               pw.Center(
-                child: pw.Text('Kedai Kopi Rahasia',
-                    style: pw.TextStyle(
+                child: pw.Text(
+                  settings.storeName.isNotEmpty ? settings.storeName : 'Etoong',
+                  style: pw.TextStyle(
                       fontSize: 14,
                       fontWeight: pw.FontWeight.bold,
                       fontStyle: pw.FontStyle.italic,
@@ -619,7 +620,7 @@ class ReceiptService {
 
     String storeName = settings.storeName.isNotEmpty
         ? settings.storeName
-        : 'Kedai Kopi Rahasia';
+        : 'Etoong';
 
     bluetooth.printCustom(storeName, 2, 1);
     if (settings.storeAddress.isNotEmpty) {
@@ -690,7 +691,7 @@ class ReceiptService {
     bluetooth.printNewLine();
     bluetooth.printCustom(
         "Terima kasih atas pembelian Anda", 0, 1);
-    bluetooth.printCustom("Kedai Kopi Rahasia", 1, 1);
+    bluetooth.printCustom(storeName, 1, 1);
     bluetooth.printNewLine();
     bluetooth.printNewLine();
     bluetooth.paperCut();

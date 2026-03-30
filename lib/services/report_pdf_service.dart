@@ -41,7 +41,7 @@ class ReportPdfService {
                 pw.Text(
                   settings.storeName.isNotEmpty
                       ? settings.storeName
-                      : 'Kedai Kopi Rahasia',
+                      : 'Etoong',
                   style: pw.TextStyle(
                       fontSize: 16, fontWeight: pw.FontWeight.bold),
                 ),
