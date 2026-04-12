@@ -32,12 +32,25 @@ class Product {
     );
   }
 
+  /// For Supabase inserts (excludes auto-generated fields)
   Map<String, dynamic> toJson() => {
         'name': name,
         'category': category,
         'price': price,
         'description': description,
         'created_by': createdBy,
+      };
+
+  /// For local persistence (includes all fields)
+  Map<String, dynamic> toFullJson() => {
+        'id': id,
+        'name': name,
+        'category': category,
+        'price': price,
+        'description': description,
+        'created_by': createdBy,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt.toIso8601String(),
       };
 
   Product copyWith({

@@ -77,8 +77,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// Sync text controllers with settings loaded from SharedPreferences.
+  /// Only syncs when settings are fully loaded (isLoaded == true) and
+  /// only on the first successful load to avoid overwriting user edits.
   void _syncControllers(SettingsState settings) {
-    if (!_isInit) {
+    if (!_isInit && settings.isLoaded) {
       _storeNameController.text = settings.storeName;
       _storeAddressController.text = settings.storeAddress;
       _storePhoneController.text = settings.storePhone;

@@ -11,6 +11,8 @@ class SettingsState {
   final String receiptType;
   final String? printerMacAddress;
   final String? printerName;
+  /// Flag indicating whether settings have been loaded from disk
+  final bool isLoaded;
 
   SettingsState({
     required this.storeName,
@@ -22,6 +24,7 @@ class SettingsState {
     required this.receiptType,
     this.printerMacAddress,
     this.printerName,
+    this.isLoaded = false,
   });
 
   factory SettingsState.initial() => SettingsState(
@@ -34,6 +37,7 @@ class SettingsState {
         receiptType: 'Pembayaran',
         printerMacAddress: null,
         printerName: null,
+        isLoaded: false,
       );
 
   SettingsState copyWith({
@@ -46,6 +50,7 @@ class SettingsState {
     String? receiptType,
     String? printerMacAddress,
     String? printerName,
+    bool? isLoaded,
   }) {
     return SettingsState(
       storeName: storeName ?? this.storeName,
@@ -57,6 +62,7 @@ class SettingsState {
       receiptType: receiptType ?? this.receiptType,
       printerMacAddress: printerMacAddress ?? this.printerMacAddress,
       printerName: printerName ?? this.printerName,
+      isLoaded: isLoaded ?? this.isLoaded,
     );
   }
 }
@@ -70,6 +76,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    // Update state with loaded values and mark as loaded
     state = SettingsState(
       storeName: prefs.getString('storeName') ?? '',
       storeAddress: prefs.getString('storeAddress') ?? '',
@@ -80,11 +87,12 @@ class SettingsNotifier extends Notifier<SettingsState> {
       receiptType: prefs.getString('receiptType') ?? 'Pembayaran',
       printerMacAddress: prefs.getString('printerMacAddress'),
       printerName: prefs.getString('printerName'),
+      isLoaded: true,
     );
   }
 
   Future<void> updateSettings(SettingsState newState) async {
-    state = newState;
+    state = newState.copyWith(isLoaded: true);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('storeName', newState.storeName);
     await prefs.setString('storeAddress', newState.storeAddress);

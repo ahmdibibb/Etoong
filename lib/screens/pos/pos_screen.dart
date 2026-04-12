@@ -174,9 +174,14 @@ class PosScreen extends ConsumerWidget {
                         itemCount: products.length,
                         itemBuilder: (context, index) {
                           final product = products[index];
-                          final qty = ref
-                              .read(cartProvider.notifier)
-                              .getQuantity(product.id);
+                          // Use ref.watch so quantity badge updates reactively
+                          final cart = ref.watch(cartProvider);
+                          final cartItem = cart.where(
+                            (item) => item.product.id == product.id,
+                          );
+                          final qty = cartItem.isNotEmpty
+                              ? cartItem.first.quantity
+                              : 0;
                       return ProductCard(
                         product: product,
                         quantity: qty,
