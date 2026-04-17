@@ -12,6 +12,7 @@ import '../screens/products/product_form_screen.dart';
 import '../screens/reports/report_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/main_shell.dart';
+import '../screens/pos/cart_screen.dart';
 import '../config/supabase_config.dart';
 import 'package:flutter/foundation.dart';
 
@@ -99,6 +100,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Routes outside shell (no bottom nav)
+      GoRoute(
+        path: '/cart',
+        builder: (context, state) => const CartScreen(),
+      ),
       GoRoute(
         path: '/all-transactions',
         builder: (context, state) => const AllTransactionsScreen(),

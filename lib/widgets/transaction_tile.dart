@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../config/app_theme.dart';
+import '../config/luxury_theme.dart';
 import '../models/transaction.dart';
 
 class TransactionTile extends StatelessWidget {
@@ -16,15 +16,15 @@ class TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
-    final isCash = transaction.paymentMethod == 'Cash';
+    final isCash = transaction.paymentMethod == 'Cash' || transaction.paymentMethod == 'Tunai';
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           vertical: 12,
-          horizontal: 4,
+          horizontal: 8,
         ),
         child: Row(
           children: [
@@ -32,16 +32,16 @@ class TransactionTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isCash ? AppTheme.successSurface : AppTheme.infoSurface,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                color: isCash ? LuxTheme.successDim : LuxTheme.infoDim,
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 isCash ? Icons.payments_outlined : Icons.credit_card,
                 size: 20,
-                color: isCash ? AppTheme.success : AppTheme.info,
+                color: isCash ? LuxTheme.success : LuxTheme.info,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             // Invoice & date
             Expanded(
               child: Column(
@@ -52,15 +52,15 @@ class TransactionTile extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
+                      color: LuxTheme.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     dateFormat.format(transaction.createdAt.toLocal()),
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppTheme.textMuted,
+                      color: LuxTheme.textSecondary,
                     ),
                   ),
                 ],
@@ -71,29 +71,33 @@ class TransactionTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  formatCurrency(transaction.totalAmount),
+                  NumberFormat.currency(
+                    locale: 'id',
+                    symbol: 'Rp ',
+                    decimalDigits: 0,
+                  ).format(transaction.totalAmount),
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: LuxTheme.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: isCash ? AppTheme.successSurface : AppTheme.infoSurface,
+                    color: isCash ? LuxTheme.successDim : LuxTheme.infoDim,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    transaction.paymentMethod,
+                    isCash ? 'Tunai' : 'EDC',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: isCash ? AppTheme.success : AppTheme.info,
+                      color: isCash ? LuxTheme.success : LuxTheme.info,
                     ),
                   ),
                 ),

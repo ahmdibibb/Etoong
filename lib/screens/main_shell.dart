@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../config/app_theme.dart';
+import '../config/luxury_theme.dart';
 import '../providers/cart_provider.dart';
 
 class MainShell extends ConsumerStatefulWidget {
@@ -40,19 +40,26 @@ class _MainShellState extends ConsumerState<MainShell> {
       body: widget.child,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: AppTheme.navyDark,
+          color: LuxTheme.bgDark,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border(
+            top: BorderSide(
+              color: LuxTheme.border.withValues(alpha: 0.5),
+              width: 0.5,
+            ),
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
-              blurRadius: 12,
+              color: Colors.black.withValues(alpha: 0.3),
+              blurRadius: 16,
               offset: const Offset(0, -4),
             ),
           ],
         ),
         child: SafeArea(
+          top: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 16),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -98,7 +105,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? AppTheme.primary
+                        ? LuxTheme.goldBase.withValues(alpha: 0.15)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -106,8 +113,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                     isSelected ? activeIcon : icon,
                     size: 22,
                     color: isSelected
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.5),
+                        ? LuxTheme.goldBase
+                        : LuxTheme.textSecondary.withValues(alpha: 0.6),
                   ),
                 ),
                 if (badgeCount > 0)
@@ -117,7 +124,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
-                        color: AppTheme.error,
+                        color: LuxTheme.error,
                         shape: BoxShape.circle,
                       ),
                       constraints: const BoxConstraints(
@@ -143,9 +150,10 @@ class _MainShellState extends ConsumerState<MainShell> {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                letterSpacing: 0.5,
                 color: isSelected
-                    ? AppTheme.primary
-                    : Colors.white.withValues(alpha: 0.5),
+                    ? LuxTheme.goldBase
+                    : LuxTheme.textSecondary.withValues(alpha: 0.6),
               ),
             ),
           ],

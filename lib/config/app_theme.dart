@@ -1,44 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'luxury_theme.dart';
 
 class AppTheme {
-  // === COLORS (Dark Navy + Amber/Orange) ===
-  static const Color background = Color(0xFFF5F6FA);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceDim = Color(0xFFF0F1F5);
-  static const Color border = Color(0xFFE8EAF0);
-  static const Color borderDark = Color(0xFFD1D5DB);
+  // === COLORS (Mapped to LuxTheme) ===
+  static const Color background = LuxTheme.bg;
+  static const Color surface = LuxTheme.surface;
+  static const Color surfaceDim = LuxTheme.surfaceLight;
+  static const Color border = LuxTheme.border;
+  static const Color borderDark = LuxTheme.borderLight;
 
-  static const Color textPrimary = Color(0xFF1A1A2E);
-  static const Color textSecondary = Color(0xFF6B7280);
-  static const Color textMuted = Color(0xFF9CA3AF);
+  static const Color textPrimary = LuxTheme.textPrimary;
+  static const Color textSecondary = LuxTheme.textSecondary;
+  static const Color textMuted = LuxTheme.textMuted;
 
-  // Primary = Blue (matching logo)
-  static const Color primary = Color(0xFF2563EB); // Blue-600
-  static const Color primaryLight = Color(0xFF60A5FA); // Blue-400
-  static const Color primaryDark = Color(0xFF1D4ED8); // Blue-700
-  static const Color primarySurface = Color(0xFFEFF6FF); // Blue-50
+  // Primary = Gold (matching luxury dashboard)
+  static const Color primary = LuxTheme.goldBase;
+  static const Color primaryLight = LuxTheme.goldLight;
+  static const Color primaryDark = LuxTheme.goldDark;
+  static const Color primarySurface = Color(0xFF332B21); // Dark gold surface
 
-  // Dark navy for headers/nav
-  static const Color navyDark = Color(0xFF1A1A2E);
-  static const Color navyMedium = Color(0xFF16213E);
-  static const Color navyLight = Color(0xFF0F3460);
+  // Dark navy is now standard dark background
+  static const Color navyDark = LuxTheme.bgDark;
+  static const Color navyMedium = LuxTheme.bg;
+  static const Color navyLight = LuxTheme.surface;
 
-  static const Color success = Color(0xFF22C55E);
-  static const Color successSurface = Color(0xFFDCFCE7);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color warningSurface = Color(0xFFFEF3C7);
-  static const Color error = Color(0xFFEF4444);
-  static const Color errorSurface = Color(0xFFFEE2E2);
-  static const Color info = Color(0xFF3B82F6);
-  static const Color infoSurface = Color(0xFFDBEAFE);
+  static const Color success = LuxTheme.success;
+  static const Color successSurface = LuxTheme.successDim;
+  static const Color warning = LuxTheme.warning;
+  static const Color warningSurface = Color(0xFF452A0A);
+  static const Color error = LuxTheme.error;
+  static const Color errorSurface = Color(0xFF450A0A);
+  static const Color info = LuxTheme.info;
+  static const Color infoSurface = LuxTheme.infoDim;
 
   // Chart colors
-  static const Color chartPrimary = Color(0xFF2563EB); // Main blue
-  static const Color chartSecondary = Color(0xFF0F766E); // Teal
-  static const Color chartGreen = Color(0xFF22C55E);
-  static const Color chartPurple = Color(0xFF6C63FF);
-  static const Color chartPink = Color(0xFFEC4899);
+  static const Color chartPrimary = LuxTheme.goldBase;
+  static const Color chartSecondary = LuxTheme.goldLight;
+  static const Color chartGreen = LuxTheme.success;
+  static const Color chartPurple = Color(0xFF9333EA);
+  static const Color chartPink = Color(0xFFDB2777);
 
   // === BORDER RADIUS ===
   static const double radiusSm = 8.0;
@@ -82,13 +83,13 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: Brightness.dark,
       scaffoldBackgroundColor: background,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
-        brightness: Brightness.light,
+        brightness: Brightness.dark,
         primary: primary,
-        onPrimary: Colors.white,
+        onPrimary: LuxTheme.bgDark,
         surface: surface,
         onSurface: textPrimary,
         error: error,

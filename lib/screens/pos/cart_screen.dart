@@ -25,6 +25,17 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   int _receivedAmount = 0;
   final _amountController = TextEditingController();
 
+  // Mockup precise colors
+  static const Color _bg = Color(0xFF192127);
+  static const Color _textPrimary = Color(0xFFE2E8F0);
+  static const Color _textSecondary = Color(0xFF9CA3AF);
+  static const Color _accent = Color(0xFFE3DDCD);
+  static const Color _panelBg = Color(0xFF2D3842);
+  static const Color _panelBorder = Color(0xFF43505C);
+  static const Color _iconBtnBg = Color(0xFF3B4754);
+  static const Color _payBtnBg = Color(0xFFDFC28E);
+  static const Color _payBtnText = Color(0xFF1A1E23);
+
   @override
   void dispose() {
     _amountController.dispose();
@@ -50,109 +61,73 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cartTotal = ref.watch(cartTotalProvider);
     final settings = ref.watch(settingsProvider);
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      decoration: const BoxDecoration(
-        color: AppTheme.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        children: [
-          // Handle bar
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 12),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.textMuted,
-                borderRadius: BorderRadius.circular(2),
+    final taxAmount = settings.taxEnabled ? (cartTotal * (settings.taxRate / 100)).round() : 0;
+    final grandTotal = cartTotal + taxAmount;
+
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF1a232c).withValues(alpha: 0.95),
+        elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: _textPrimary),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'Pembayaran',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: _accent,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: const Color(0xFF334155), height: 1),
+        ),
+        actions: [
+          if (cart.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: OutlinedButton(
+                onPressed: () => ref.read(cartProvider.notifier).clear(),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFef4444), // Subtly deeper red for erase
+                  side: const BorderSide(color: _panelBorder),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                  minimumSize: const Size(0, 28),
+                  textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                ),
+                child: const Text('Hapus Semua'),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Pembayaran',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: const Icon(Icons.close, color: AppTheme.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Daftar Pesanan',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                if (cart.isNotEmpty)
-                  GestureDetector(
-                    onTap: () => ref.read(cartProvider.notifier).clear(),
-                    child: const Text(
-                      'Hapus Semua',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.error,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-
-          // Cart items & Payment Section
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  if (cart.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // ─── SCROLLABLE ITEM LIST ───
+            Expanded(
+              child: cart.isEmpty
+                  ? const Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.shopping_cart_outlined,
-                              size: 64, color: AppTheme.textMuted),
+                          Icon(Icons.shopping_cart_outlined, size: 64, color: _textSecondary),
                           SizedBox(height: 12),
-                          Text('Keranjang kosong',
-                              style: TextStyle(
-                                  color: AppTheme.textMuted, fontSize: 16)),
+                          Text('Keranjang kosong', style: TextStyle(color: _textSecondary, fontSize: 16)),
                         ],
                       ),
-                    ),
-                  
-                  if (cart.isNotEmpty)
-                    // Items List
-                    ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                       itemCount: cart.length,
+                      separatorBuilder: (context, index) => Divider(color: const Color(0xFF334155).withValues(alpha: 0.3), height: 24),
                       itemBuilder: (context, index) {
                         final item = cart[index];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
+                        return Row(
                           children: [
                             Expanded(
                               child: Column(
@@ -161,149 +136,318 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                   Text(
                                     item.product.name,
                                     style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.textPrimary,
+                                      fontSize: 17,
+                                      letterSpacing: 0.2,
+                                      fontWeight: FontWeight.w500,
+                                      color: _accent,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     formatCurrency(item.product.price),
                                     style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppTheme.textSecondary,
+                                      fontSize: 12,
+                                      color: _textSecondary,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            // Quantity controls
+                            // Item Total
+                            Text(
+                              formatCurrency(item.subtotal),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                                color: _accent,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            // Quantity Controls aligned like mockup
                             Row(
                               children: [
-                                _qtyButton(
+                                _circularBtn(
                                   Icons.remove,
-                                  () => ref
-                                      .read(cartProvider.notifier)
-                                      .removeItem(item.product),
+                                  () => ref.read(cartProvider.notifier).removeItem(item.product),
                                 ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12),
+                                Container(
+                                  width: 24,
+                                  alignment: Alignment.center,
                                   child: Text(
                                     '${item.quantity}',
                                     style: const TextStyle(
                                       fontSize: 15,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w500,
+                                      color: _accent,
                                     ),
                                   ),
                                 ),
-                                _qtyButton(
+                                _circularBtn(
                                   Icons.add,
-                                  () => ref
-                                      .read(cartProvider.notifier)
-                                      .addItem(item.product),
+                                  () => ref.read(cartProvider.notifier).addItem(item.product),
                                 ),
                               ],
                             ),
-                            const SizedBox(width: 16),
-                            SizedBox(
-                              width: 90,
-                              child: Text(
-                                formatCurrency(item.subtotal),
-                                textAlign: TextAlign.right,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.textPrimary,
+                          ],
+                        );
+                      },
+                    ),
+            ),
+
+            // ─── BOTTOM FIXED PANEL ───
+            if (cart.isNotEmpty)
+              Container(
+                decoration: const BoxDecoration(
+                  color: _panelBg,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  border: Border(top: BorderSide(color: _panelBorder)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black38,
+                      blurRadius: 6,
+                      offset: Offset(0, -4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // PAYMENT METHODS EXPANSION (Adjusted elegantly to fit the request)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: _bg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _panelBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedPaymentMethod = 'Tunai'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _selectedPaymentMethod == 'Tunai' ? _iconBtnBg : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'Tunai',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: _selectedPaymentMethod == 'Tunai' ? FontWeight.w600 : FontWeight.w500,
+                                      color: _selectedPaymentMethod == 'Tunai' ? _accent : _textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedPaymentMethod = 'EDC'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _selectedPaymentMethod == 'EDC' ? _iconBtnBg : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'EDC',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: _selectedPaymentMethod == 'EDC' ? FontWeight.w600 : FontWeight.w500,
+                                      color: _selectedPaymentMethod == 'EDC' ? _accent : _textSecondary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
 
-                  // Checkout info
-                  if (cart.isNotEmpty) _buildCheckoutSection(cartTotal, settings),
-                ],
-              ),
-            ),
-          ),
-          
-          // Bottom Pay Button fixed
-          if (cart.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              decoration: BoxDecoration(
-                color: AppTheme.background,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 1,
-                    child: OutlinedButton(
-                      onPressed: _isProcessing ? null : () => _printBill(settings),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.5)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: const Icon(Icons.print, color: AppTheme.primary),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 1,
-                    child: OutlinedButton(
-                      onPressed: _isProcessing ? null : () => _saveCurrentOrder(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        side: BorderSide(color: AppTheme.info.withValues(alpha: 0.5)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: const Icon(Icons.bookmark_add_outlined, color: AppTheme.info),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 3,
-                    child: ElevatedButton(
-                      onPressed: _isProcessing ? null : () => _handlePaymentSubmit(settings),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.navyDark,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(double.infinity, 56),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: _isProcessing
-                          ? const SizedBox(
-                              height: 24, width: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Text(
-                              'Bayar',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    if (_selectedPaymentMethod == 'Tunai')
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: TextField(
+                                  controller: _amountController,
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textPrimary),
+                                  decoration: InputDecoration(
+                                    hintText: 'Uang diterima',
+                                    hintStyle: const TextStyle(color: _textSecondary, fontSize: 13),
+                                    filled: true,
+                                    fillColor: _bg,
+                                    contentPadding: EdgeInsets.zero,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                                  ),
+                                  onChanged: (val) {
+                                    final rawString = val.replaceAll(RegExp(r'[^0-9]'), '');
+                                    final rawInt = int.tryParse(rawString) ?? 0;
+                                    setState(() => _receivedAmount = rawInt);
+                                    final formatted = _currencyFormatter.format(rawInt);
+                                    _amountController.value = TextEditingValue(
+                                      text: formatted,
+                                      selection: TextSelection.collapsed(offset: formatted.length),
+                                    );
+                                  },
+                                ),
+                              ),
                             ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              height: 42,
+                              child: OutlinedButton(
+                                onPressed: () => _updateAmount(grandTotal),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: _accent,
+                                  side: const BorderSide(color: _panelBorder),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                child: const Text('Pas'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // TOTALS SECTION
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(settings.taxEnabled ? 'Subtotal (+Pajak)' : 'Subtotal',
+                                  style: const TextStyle(fontSize: 13, color: Color(0xFFD1D5DB))),
+                              Text(formatCurrency(grandTotal),
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _textPrimary)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Kembalian',
+                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                                  if (_selectedPaymentMethod == 'Tunai' && _receivedAmount >= grandTotal)
+                                    Text(
+                                      formatCurrency(_receivedAmount - grandTotal),
+                                      style: const TextStyle(fontSize: 13, color: _textSecondary),
+                                    )
+                                ],
+                              ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  if (_selectedPaymentMethod == 'Tunai')
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 12),
+                                      child: Text(
+                                        formatCurrency(_receivedAmount),
+                                        style: const TextStyle(fontSize: 13, color: _textSecondary),
+                                      ),
+                                    ),
+                                  Text(
+                                    formatCurrency(grandTotal),
+                                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+
+                    // ACTIONS SECTION
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Row(
+                        children: [
+                          _actionBtn(Icons.print_outlined, () => _printBill(settings)),
+                          const SizedBox(width: 12),
+                          _actionBtn(Icons.bookmark_border, () => _saveCurrentOrder()),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: _isProcessing ? null : () => _handlePaymentSubmit(settings),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _payBtnBg,
+                                foregroundColor: _payBtnText,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              child: _isProcessing
+                                  ? const SizedBox(
+                                      height: 24, width: 24,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: _payBtnText),
+                                    )
+                                  : const Text(
+                                      'Bayar',
+                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _circularBtn(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.grey.shade500, width: 1),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: 14, color: _accent),
+      ),
+    );
+  }
+
+  Widget _actionBtn(IconData icon, VoidCallback onTap) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _iconBtnBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF475569)),
+      ),
+      child: IconButton(
+        onPressed: _isProcessing ? null : onTap,
+        icon: Icon(icon, color: _accent, size: 22),
+        padding: const EdgeInsets.all(12),
+        constraints: const BoxConstraints(), // To remove default padding
       ),
     );
   }
@@ -345,12 +489,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   borderSide: const BorderSide(color: AppTheme.border),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.border),
+                   borderRadius: BorderRadius.circular(12),
+                   borderSide: const BorderSide(color: AppTheme.border),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+                   borderRadius: BorderRadius.circular(12),
+                   borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
                 ),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               ),
@@ -359,23 +503,23 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: TextButton.styleFrom(foregroundColor: AppTheme.textSecondary),
-            child: const Text('Batal'),
+             onPressed: () => Navigator.pop(ctx),
+             style: TextButton.styleFrom(foregroundColor: AppTheme.textSecondary),
+             child: const Text('Batal'),
           ),
           ElevatedButton(
             onPressed: () {
-              final name = tableController.text.trim();
-              if (name.isEmpty) {
-                Navigator.pop(ctx, 'Pesanan ${DateFormat('HH:mm').format(DateTime.now())}');
-              } else {
-                Navigator.pop(ctx, name);
-              }
+               final name = tableController.text.trim();
+               if (name.isEmpty) {
+                 Navigator.pop(ctx, 'Pesanan ${DateFormat('HH:mm').format(DateTime.now())}');
+               } else {
+                 Navigator.pop(ctx, name);
+               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+               backgroundColor: AppTheme.primary,
+               foregroundColor: Colors.white,
+               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text('Simpan'),
           ),
@@ -386,7 +530,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     if (tableName != null && mounted) {
       ref.read(savedOrdersProvider.notifier).saveOrder(tableName, cart);
       ref.read(cartProvider.notifier).clear();
-      Navigator.pop(context); // Close the cart bottom sheet
+      Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Pesanan "$tableName" berhasil disimpan'),
@@ -396,196 +540,92 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
   }
 
-  Widget _buildCheckoutSection(int subtotal, SettingsState settings) {
+  Future<void> _printBill(SettingsState settings) async {
+    final cart = ref.read(cartProvider);
+    final subtotal = ref.read(cartTotalProvider);
     final taxAmount = settings.taxEnabled ? (subtotal * (settings.taxRate / 100)).round() : 0;
-    final total = subtotal + taxAmount;
+    final totalAmount = subtotal + taxAmount;
     
-    // Quick cash amounts logic
-    final change = _receivedAmount - total;
-    final isValid = _receivedAmount >= total;
-
-    List<int> quickAmounts = [total];
-    final denominations = [20000, 50000, 100000, 200000];
-    for (var d in denominations) {
-      if (d > total) quickAmounts.add(d);
-    }
-    quickAmounts = quickAmounts.take(4).toList();
-
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Order Summary Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceDim,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                _summaryRow('Subtotal', subtotal),
-                if (settings.taxEnabled) ...[
-                  const SizedBox(height: 8),
-                  _summaryRow('${settings.taxName} (${settings.taxRate.toStringAsFixed(0)}%)', taxAmount),
-                ],
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(height: 1),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Total',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      formatCurrency(total),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          
-          const SizedBox(height: 24),
-          const Text('Metode Pembayaran', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
-          const SizedBox(height: 12),
-          
-          Row(
-            children: [
-              Expanded(
-                child: _paymentButton(
-                  'Tunai',
-                  Icons.payments_outlined,
-                  AppTheme.primary,
-                  isSelected: _selectedPaymentMethod == 'Tunai',
-                  onTap: () => setState(() => _selectedPaymentMethod = 'Tunai'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _paymentButton(
-                  'EDC',
-                  Icons.credit_card,
-                  AppTheme.info,
-                  isSelected: _selectedPaymentMethod == 'EDC',
-                  onTap: () => setState(() => _selectedPaymentMethod = 'EDC'),
-                ),
-              ),
-            ],
-          ),
-
-          if (_selectedPaymentMethod == 'Tunai') ...[
-            const SizedBox(height: 24),
-            const Text('Uang Diterima', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
-            const SizedBox(height: 12),
-            
-            TextField(
-              controller: _amountController,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: const Color(0xFFF3F4F6), // Soft gray background matching screenshot
-                contentPadding: const EdgeInsets.symmetric(vertical: 20),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              onChanged: (val) {
-                // Remove non-digit chars
-                final rawString = val.replaceAll(RegExp(r'[^0-9]'), '');
-                final rawInt = int.tryParse(rawString) ?? 0;
-                
-                setState(() {
-                  _receivedAmount = rawInt;
-                });
-
-                // Format back to TextField while saving cursor position
-                final formatted = _currencyFormatter.format(rawInt);
-                _amountController.value = TextEditingValue(
-                  text: formatted,
-                  selection: TextSelection.collapsed(offset: formatted.length),
-                );
-              },
-            ),
-            
-            const SizedBox(height: 16),
-            Row(
-              children: [20000, 50000, 100000].map((amount) {
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: ElevatedButton(
-                      onPressed: () => _updateAmount(amount),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF3F4F6),
-                        foregroundColor: AppTheme.textPrimary,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      child: Text(
-                        '${amount ~/ 1000}rb',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => _updateAmount(total),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
-                  foregroundColor: AppTheme.primary,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                child: Text('Uang Pas (${formatCurrency(total)})'),
-              ),
-            ),
-            
-            if (isValid && _receivedAmount > total)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.success.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Kembalian', style: TextStyle(color: AppTheme.success, fontWeight: FontWeight.w600)),
-                      Text(formatCurrency(change),
-                          style: const TextStyle(color: AppTheme.success, fontWeight: FontWeight.w700, fontSize: 16)),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
+    final dummyTransaction = Transaction(
+      id: 'bill',
+      invoiceNumber: '-',
+      totalAmount: totalAmount,
+      paymentMethod: '-',
+      cashierId: 'bill',
+      createdAt: DateTime.now(),
+      items: cart.map((c) => TransactionItem(
+        id: 'bill_item',
+        transactionId: 'bill',
+        productId: c.product.id,
+        productName: c.product.name,
+        productPrice: c.product.price,
+        quantity: c.quantity,
+        subtotal: c.subtotal,
+      )).toList(),
     );
+
+    ReceiptService.showReceiptDialog(context, dummyTransaction, '-', settings, isBill: true);
+  }
+
+  Future<void> _processPayment(String method, SettingsState settings, {int? receivedAmount, int? changeAmount}) async {
+    setState(() => _isProcessing = true);
+
+    try {
+      final cart = ref.read(cartProvider);
+      final subtotal = ref.read(cartTotalProvider);
+      final userId = ref.read(currentUserProvider)?.id;
+
+      if (userId == null) return;
+
+      final now = DateTime.now();
+      final invoiceNumber = 'INV-${DateFormat('yyyyMMdd-HHmmss').format(now)}';
+
+      final items = cart.map((cartItem) => {
+            'product_id': cartItem.product.id,
+            'product_name': cartItem.product.name,
+            'product_price': cartItem.product.price,
+            'quantity': cartItem.quantity,
+            'subtotal': cartItem.subtotal,
+          }).toList();
+
+      final backendMethod = method == 'Tunai' ? 'Cash' : 'EDC';
+
+      final taxAmount = settings.taxEnabled ? (subtotal * (settings.taxRate / 100)).round() : 0;
+      final totalAmountWithTax = subtotal + taxAmount;
+
+      final transactionService = TransactionService();
+      final transaction = await transactionService.createTransaction(
+        invoiceNumber: invoiceNumber,
+        totalAmount: totalAmountWithTax,
+        paymentMethod: backendMethod,
+        cashierId: userId,
+        items: items,
+      );
+
+      ref.read(cartProvider.notifier).clear();
+
+      ref.invalidate(todayTransactionsProvider);
+      ref.invalidate(dailySalesProvider);
+
+      if (mounted) {
+        Navigator.pop(context);
+        ReceiptService.showReceiptDialog(context, transaction, method, settings, receivedAmount: receivedAmount, changeAmount: changeAmount);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: AppTheme.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 
   void _handlePaymentSubmit(SettingsState settings) {
@@ -602,7 +642,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final changeAmount = _receivedAmount - total;
       _processPayment('Tunai', settings, receivedAmount: _receivedAmount, changeAmount: changeAmount);
     } else {
-      // Custom confirmation dialog for EDC
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -632,192 +671,4 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       );
     }
   }
-
-  Widget _summaryRow(String label, int value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 14,
-            color: AppTheme.textSecondary,
-          ),
-        ),
-        Text(
-          formatCurrency(value),
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.textPrimary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _qtyButton(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceDim,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppTheme.border),
-        ),
-        child: Icon(icon, size: 16, color: AppTheme.textSecondary),
-      ),
-    );
-  }
-
-  Widget _paymentButton(String method, IconData icon, Color color,
-      {bool isSelected = false, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: _isProcessing ? null : onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primary.withValues(alpha: 0.1) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-              color: isSelected ? AppTheme.primary : AppTheme.border,
-              width: 1),
-        ),
-        child: _isProcessing && isSelected
-            ? const Center(
-                child: SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppTheme.primary,
-                  ),
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Icon with small container
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppTheme.primary : AppTheme.surfaceDim,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(icon,
-                        size: 16,
-                        color: isSelected ? Colors.white : AppTheme.textSecondary),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    method,
-                    style: TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-
-  Future<void> _printBill(SettingsState settings) async {
-    final cart = ref.read(cartProvider);
-    final subtotal = ref.read(cartTotalProvider);
-    final taxAmount = settings.taxEnabled ? (subtotal * (settings.taxRate / 100)).round() : 0;
-    final totalAmount = subtotal + taxAmount;
-    
-    // Create a dummy transaction for printing the bill target
-    final dummyTransaction = Transaction(
-      id: 'bill',
-      invoiceNumber: '-',
-      totalAmount: totalAmount,
-      paymentMethod: '-',
-      cashierId: 'bill',
-      createdAt: DateTime.now(),
-      items: cart.map((c) => TransactionItem(
-        id: 'bill_item',
-        transactionId: 'bill',
-        productId: c.product.id,
-        productName: c.product.name,
-        productPrice: c.product.price,
-        quantity: c.quantity,
-        subtotal: c.subtotal,
-      )).toList(),
-    );
-
-    ReceiptService.showReceiptDialog(context, dummyTransaction, '-', settings, isBill: true);
-  }
-
-  Future<void> _processPayment(String method, SettingsState settings, {int? receivedAmount, int? changeAmount}) async {
-    setState(() => _isProcessing = true);
-
-    try {
-      final cart = ref.read(cartProvider);
-      final cartTotal = ref.read(cartTotalProvider);
-      final userId = ref.read(currentUserProvider)?.id;
-
-      if (userId == null) return;
-
-      // Generate invoice number
-      final now = DateTime.now();
-      final invoiceNumber =
-          'INV-${DateFormat('yyyyMMdd-HHmmss').format(now)}';
-
-      // Prepare items
-      final items = cart.map((cartItem) => {
-            'product_id': cartItem.product.id,
-            'product_name': cartItem.product.name,
-            'product_price': cartItem.product.price,
-            'quantity': cartItem.quantity,
-            'subtotal': cartItem.subtotal,
-          }).toList();
-
-      // Map to backend expected values
-      final backendMethod = method == 'Tunai' ? 'Cash' : 'EDC';
-
-      final taxAmount = settings.taxEnabled ? (cartTotal * (settings.taxRate / 100)).round() : 0;
-      final totalAmountWithTax = cartTotal + taxAmount;
-
-      final transactionService = TransactionService();
-      final transaction = await transactionService.createTransaction(
-        invoiceNumber: invoiceNumber,
-        totalAmount: totalAmountWithTax,
-        paymentMethod: backendMethod,
-        cashierId: userId,
-        items: items,
-      );
-
-      // Clear cart
-      ref.read(cartProvider.notifier).clear();
-
-      // Refresh dashboard data
-      ref.invalidate(todayTransactionsProvider);
-      ref.invalidate(dailySalesProvider);
-
-      if (mounted) {
-        Navigator.pop(context); // Close bottom sheet
-        ReceiptService.showReceiptDialog(context, transaction, method, settings, receivedAmount: receivedAmount, changeAmount: changeAmount);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: AppTheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-      }
-    }
-  }
-
 }

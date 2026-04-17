@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../config/app_theme.dart';
 import '../../models/transaction.dart';
 import '../../providers/transaction_provider.dart';
+import '../../widgets/transaction_detail_sheet.dart';
 import '../../widgets/transaction_tile.dart';
 
 class AllTransactionsScreen extends ConsumerStatefulWidget {
@@ -206,6 +207,10 @@ class _AllTransactionsScreenState
                             itemBuilder: (context, i) {
                               return TransactionTile(
                                 transaction: entry.value[i],
+                                onTap: () => TransactionDetailSheet.show(
+                                  context,
+                                  entry.value[i],
+                                ),
                               );
                             },
                           ),

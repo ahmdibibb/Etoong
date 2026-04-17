@@ -104,13 +104,47 @@ class ReportPdfService {
           ),
           pw.SizedBox(height: 20),
 
+          // Product sales ranking table
+          if (report.productSales.isNotEmpty) ...[
+            pw.Text('Produk Terlaris',
+                style: pw.TextStyle(
+                    fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 8),
+            pw.TableHelper.fromTextArray(
+              headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold, fontSize: 9),
+              cellStyle: const pw.TextStyle(fontSize: 8),
+              headerDecoration:
+                  const pw.BoxDecoration(color: PdfColors.grey300),
+              cellHeight: 28,
+              columnWidths: {
+                0: const pw.FlexColumnWidth(0.5),
+                1: const pw.FlexColumnWidth(3),
+                2: const pw.FlexColumnWidth(1),
+                3: const pw.FlexColumnWidth(2),
+              },
+              headers: ['#', 'Produk', 'Qty', 'Pendapatan'],
+              data: report.productSales
+                  .asMap()
+                  .entries
+                  .map((e) => [
+                        '${e.key + 1}',
+                        e.value.productName,
+                        '${e.value.totalQuantity}',
+                        formatCurrency(e.value.totalRevenue),
+                      ])
+                  .toList(),
+            ),
+            pw.SizedBox(height: 4),
+            _pdfRow('Total Produk Keluar', '${report.totalProductsSold} pcs'),
+            pw.SizedBox(height: 20),
+          ],
+
           // Transaction detail table
           pw.Text('Detail Transaksi',
               style: pw.TextStyle(
                   fontSize: 14, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 8),
-
-          if (report.transactions.isEmpty)
+          pw.SizedBox(height: 8),          if (report.transactions.isEmpty)
             pw.Center(
               child: pw.Text('Tidak ada transaksi pada periode ini',
                   style: const pw.TextStyle(fontSize: 10)),

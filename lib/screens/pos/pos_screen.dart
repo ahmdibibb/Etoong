@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../config/app_theme.dart';
+import 'package:go_router/go_router.dart';
+import '../../config/app_theme.dart' show formatCurrency;
+import '../../config/luxury_theme.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../widgets/product_card.dart';
-import 'cart_screen.dart';
 
 class PosScreen extends ConsumerWidget {
   const PosScreen({super.key});
@@ -21,65 +22,95 @@ class PosScreen extends ConsumerWidget {
     final savedOrders = ref.watch(savedOrdersProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: LuxTheme.bg,
       body: SafeArea(
         child: Column(
           children: [
-            // Search bar
+            // ─── Header Section ───
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
                       onChanged: (value) =>
                           ref.read(searchQueryNotifierProvider.notifier).update(value),
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        color: LuxTheme.textPrimary,
+                      ),
                       decoration: InputDecoration(
                         hintText: 'Cari menu...',
-                        prefixIcon: const Icon(Icons.search,
-                            size: 20, color: AppTheme.textMuted),
+                        suffixIcon: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.search,
+                            size: 20,
+                            color: LuxTheme.goldBase.withValues(alpha: 0.7),
+                          ),
+                        ),
                         filled: true,
-                        fillColor: AppTheme.surface,
+                        fillColor: Colors.transparent,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppTheme.border),
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: LuxTheme.goldBase.withValues(alpha: 0.5),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppTheme.border),
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: LuxTheme.goldBase.withValues(alpha: 0.5),
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide:
-                              const BorderSide(color: AppTheme.primary, width: 1.5),
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: LuxTheme.goldBase,
+                            width: 1.5,
+                          ),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 12,
                         ),
+                        hintStyle: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          color: LuxTheme.textSecondary.withValues(alpha: 0.8),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
+                  // Saved orders button
                   GestureDetector(
                     onTap: () => _showSavedOrders(context, ref),
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: savedOrders.isNotEmpty ? AppTheme.primarySurface : AppTheme.surface,
+                        color: savedOrders.isNotEmpty
+                            ? LuxTheme.goldBase.withValues(alpha: 0.15)
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: savedOrders.isNotEmpty ? AppTheme.primary : AppTheme.border,
+                          color: savedOrders.isNotEmpty
+                              ? LuxTheme.goldBase
+                              : LuxTheme.goldBase.withValues(alpha: 0.5),
                         ),
                       ),
                       child: Badge(
                         isLabelVisible: savedOrders.isNotEmpty,
                         label: Text('${savedOrders.length}'),
-                        backgroundColor: AppTheme.primary,
+                        backgroundColor: LuxTheme.goldBase,
+                        textColor: LuxTheme.bgDark,
                         child: Icon(
                           Icons.bookmark_outline,
-                          color: savedOrders.isNotEmpty ? AppTheme.primary : AppTheme.textMuted,
-                          size: 22,
+                          color: savedOrders.isNotEmpty
+                              ? LuxTheme.goldBase
+                              : LuxTheme.goldBase.withValues(alpha: 0.7),
+                          size: 20,
                         ),
                       ),
                     ),
@@ -88,37 +119,35 @@ class PosScreen extends ConsumerWidget {
               ),
             ),
 
-            // Category filters
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
+            // ─── Category Tabs ───
+            SizedBox(
+              height: 48,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
-                  _categoryChip(
+                  _categoryTab(
                     'Semua',
                     selectedCategory == null,
                     () => ref
                         .read(selectedCategoryNotifierProvider.notifier)
                         .select(null),
                   ),
-                  const SizedBox(width: 8),
-                  _categoryChip(
+                  _categoryTab(
                     'Minuman',
                     selectedCategory == 'Minuman',
                     () => ref
                         .read(selectedCategoryNotifierProvider.notifier)
                         .select('Minuman'),
                   ),
-                  const SizedBox(width: 8),
-                  _categoryChip(
+                  _categoryTab(
                     'Makanan',
                     selectedCategory == 'Makanan',
                     () => ref
                         .read(selectedCategoryNotifierProvider.notifier)
                         .select('Makanan'),
                   ),
-                  const SizedBox(width: 8),
-                  _categoryChip(
+                  _categoryTab(
                     'Snack',
                     selectedCategory == 'Snack',
                     () => ref
@@ -128,9 +157,10 @@ class PosScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            
             const SizedBox(height: 8),
 
-            // Products grid
+            // ─── Products Grid ───
             Expanded(
               child: filteredProducts.when(
                 data: (products) {
@@ -140,12 +170,15 @@ class PosScreen extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.inventory_2_outlined,
-                              size: 64, color: AppTheme.textMuted),
+                              size: 64, color: LuxTheme.textSecondary),
                           SizedBox(height: 12),
                           Text(
                             'Tidak ada produk',
                             style: TextStyle(
-                                color: AppTheme.textMuted, fontSize: 16),
+                              fontFamily: 'Inter',
+                              color: LuxTheme.textSecondary,
+                              fontSize: 16,
+                            ),
                           ),
                         ],
                       ),
@@ -163,80 +196,80 @@ class PosScreen extends ConsumerWidget {
 
                       return GridView.builder(
                         padding: EdgeInsets.fromLTRB(
-                            16, 8, 16, cart.isNotEmpty ? 80 : 16),
-                        gridDelegate:
-                            SliverGridDelegateWithFixedCrossAxisCount(
+                            20, 8, 20, cart.isNotEmpty ? 100 : 20),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: crossAxisCount,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          mainAxisExtent: 130, // Fixed card height
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          mainAxisExtent: 125, // Increased for vertically stacked button
                         ),
                         itemCount: products.length,
                         itemBuilder: (context, index) {
                           final product = products[index];
-                          // Use ref.watch so quantity badge updates reactively
-                          final cart = ref.watch(cartProvider);
-                          final cartItem = cart.where(
+                          // Listen specifically to this item's cart quantity
+                          final cartState = ref.watch(cartProvider);
+                          final cartItem = cartState.where(
                             (item) => item.product.id == product.id,
                           );
                           final qty = cartItem.isNotEmpty
                               ? cartItem.first.quantity
                               : 0;
-                      return ProductCard(
-                        product: product,
-                        quantity: qty,
-                        onAdd: () =>
-                            ref.read(cartProvider.notifier).addItem(product),
-                        onRemove: () =>
-                            ref.read(cartProvider.notifier).removeItem(product),
+
+                          return ProductCard(
+                            product: product,
+                            quantity: qty,
+                            onAdd: () => ref.read(cartProvider.notifier).addItem(product),
+                            onRemove: () => ref.read(cartProvider.notifier).removeItem(product),
                           );
                         },
                       );
                     },
                   );
                 },
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Error: $e')),
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: LuxTheme.goldBase),
+                ),
+                error: (e, _) => Center(
+                  child: Text('Error: $e', style: const TextStyle(color: LuxTheme.error)),
+                ),
               ),
             ),
           ],
         ),
       ),
 
-      // Floating cart bar
+      // ─── Floating Cart Bar ───
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: cart.isNotEmpty
           ? Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: GestureDetector(
                 onTap: () => _showCart(context),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   decoration: BoxDecoration(
-                    color: AppTheme.navyDark,
+                    color: LuxTheme.goldBase,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: AppTheme.navyDark.withValues(alpha: 0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                        color: Colors.black.withValues(alpha: 0.5),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(6),
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
+                          color: LuxTheme.bgDark.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(Icons.shopping_cart,
-                            color: Colors.white, size: 18),
+                            color: LuxTheme.bgDark, size: 20),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -244,17 +277,19 @@ class PosScreen extends ConsumerWidget {
                           children: [
                             Text(
                               '$cartItemCount item',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white.withValues(alpha: 0.7),
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: LuxTheme.bgDark,
                               ),
                             ),
                             Text(
                               formatCurrency(cartTotal),
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: LuxTheme.bgDark,
                               ),
                             ),
                           ],
@@ -262,25 +297,27 @@ class PosScreen extends ConsumerWidget {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
+                            horizontal: 20, vertical: 12),
                         decoration: BoxDecoration(
-                          color: AppTheme.primary,
-                          borderRadius: BorderRadius.circular(10),
+                          color: LuxTheme.bgDark,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               'Bayar',
                               style: TextStyle(
-                                color: Colors.white,
+                                fontFamily: 'Inter',
+                                color: LuxTheme.goldBase,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
+                                letterSpacing: 0.5,
                               ),
                             ),
-                            SizedBox(width: 4),
-                            Icon(Icons.shopping_cart_checkout,
-                                color: Colors.white, size: 16),
+                            const SizedBox(width: 6),
+                            const Icon(Icons.arrow_forward,
+                                color: LuxTheme.goldBase, size: 16),
                           ],
                         ),
                       ),
@@ -293,25 +330,30 @@ class PosScreen extends ConsumerWidget {
     );
   }
 
-  Widget _categoryChip(
-      String label, bool isSelected, VoidCallback onTap) {
+  Widget _categoryTab(String label, bool isSelected, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        margin: const EdgeInsets.only(right: 24),
+        padding: const EdgeInsets.only(top: 8, bottom: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.navyDark : AppTheme.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: isSelected ? AppTheme.navyDark : AppTheme.border,
+          border: Border(
+            bottom: BorderSide(
+              color: isSelected ? LuxTheme.goldBase : Colors.transparent,
+              width: 2,
+            ),
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.white : AppTheme.textPrimary,
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected ? LuxTheme.goldBase : LuxTheme.textSecondary,
+            ),
           ),
         ),
       ),
@@ -319,12 +361,7 @@ class PosScreen extends ConsumerWidget {
   }
 
   void _showCart(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const CartScreen(),
-    );
+    context.push('/cart');
   }
 
   void _showSavedOrders(BuildContext context, WidgetRef ref) {
@@ -349,7 +386,7 @@ class PosScreen extends ConsumerWidget {
         maxChildSize: 0.85,
         builder: (_, scrollController) => Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: LuxTheme.bgDark,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
@@ -359,29 +396,29 @@ class PosScreen extends ConsumerWidget {
                 child: Container(
                   width: 40, height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: LuxTheme.borderLight,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 child: Row(
                   children: [
-                    Icon(Icons.bookmark, color: AppTheme.primary, size: 22),
-                    SizedBox(width: 8),
+                    const Icon(Icons.bookmark, color: LuxTheme.goldBase, size: 22),
+                    const SizedBox(width: 8),
                     Text(
                       'Pesanan Tersimpan',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        color: LuxTheme.textPrimary,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: LuxTheme.border),
               Expanded(
                 child: Consumer(
                   builder: (context, ref, _) {
@@ -389,14 +426,14 @@ class PosScreen extends ConsumerWidget {
                     if (orders.isEmpty) {
                       return const Center(
                         child: Text('Tidak ada pesanan tersimpan',
-                            style: TextStyle(color: AppTheme.textMuted)),
+                            style: TextStyle(color: LuxTheme.textSecondary)),
                       );
                     }
                     return ListView.separated(
                       controller: scrollController,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(20),
                       itemCount: orders.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, __) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         final order = orders[index];
                         final timeAgo = DateTime.now().difference(order.createdAt);
@@ -409,26 +446,21 @@ class PosScreen extends ConsumerWidget {
 
                         return Container(
                           padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppTheme.border),
-                            boxShadow: AppTheme.shadowSm,
-                          ),
+                          decoration: LuxTheme.cardDecoration(),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.all(8),
+                                    padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: AppTheme.primarySurface,
-                                      borderRadius: BorderRadius.circular(8),
+                                      color: LuxTheme.goldBase.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
-                                    child: const Icon(Icons.table_restaurant, color: AppTheme.primary, size: 20),
+                                    child: const Icon(Icons.table_restaurant, color: LuxTheme.goldBase, size: 20),
                                   ),
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: 16),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,15 +469,16 @@ class PosScreen extends ConsumerWidget {
                                           order.tableName,
                                           style: const TextStyle(
                                             fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppTheme.textPrimary,
+                                            fontWeight: FontWeight.w600,
+                                            color: LuxTheme.textPrimary,
                                           ),
                                         ),
+                                        const SizedBox(height: 2),
                                         Text(
                                           '${order.itemCount} item • $timeLabel',
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            color: AppTheme.textMuted,
+                                            color: LuxTheme.textSecondary,
                                           ),
                                         ),
                                       ],
@@ -456,20 +489,20 @@ class PosScreen extends ConsumerWidget {
                                     style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
-                                      color: AppTheme.primary,
+                                      color: LuxTheme.goldBase,
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 16),
                               // Item summary
                               Text(
                                 order.items.map((i) => '${i.quantity}x ${i.product.name}').join(', '),
-                                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                                style: const TextStyle(fontSize: 13, color: LuxTheme.textSecondary),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 16),
                               Row(
                                 children: [
                                   Expanded(
@@ -480,9 +513,9 @@ class PosScreen extends ConsumerWidget {
                                       icon: const Icon(Icons.delete_outline, size: 16),
                                       label: const Text('Hapus'),
                                       style: OutlinedButton.styleFrom(
-                                        foregroundColor: Colors.redAccent,
-                                        side: const BorderSide(color: Colors.redAccent),
-                                        padding: const EdgeInsets.symmetric(vertical: 10),
+                                        foregroundColor: LuxTheme.error,
+                                        side: const BorderSide(color: LuxTheme.error),
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                       ),
                                     ),
@@ -503,17 +536,17 @@ class PosScreen extends ConsumerWidget {
                                         Navigator.pop(ctx);
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
-                                            content: Text('Pesanan "${order.tableName}" dimuat ke keranjang'),
-                                            backgroundColor: AppTheme.success,
+                                            content: Text('Pesanan "${order.tableName}" dimuat ke kasir', style: const TextStyle(color: LuxTheme.bgDark)),
+                                            backgroundColor: LuxTheme.goldBase,
                                           ),
                                         );
                                       },
                                       icon: const Icon(Icons.shopping_cart_checkout, size: 16),
-                                      label: const Text('Muat & Bayar'),
+                                      label: const Text('Muat Transaksi', style: TextStyle(fontWeight: FontWeight.w600)),
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppTheme.primary,
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(vertical: 10),
+                                        backgroundColor: LuxTheme.goldBase,
+                                        foregroundColor: LuxTheme.bgDark,
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                       ),
                                     ),

@@ -134,4 +134,46 @@ class ReportData {
       totalTransactions == 0 ? 0 : (cashCount / totalTransactions) * 100;
   double get edcPercentage =>
       totalTransactions == 0 ? 0 : (edcCount / totalTransactions) * 100;
+
+  /// Total quantity of all products sold across all transactions
+  int get totalProductsSold {
+    return transactions.fold(0, (sum, tx) =>
+      sum + tx.items.fold(0, (s, item) => s + item.quantity));
+  }
+
+  /// Aggregates product sales from all transaction items, sorted by qty desc
+  List<ProductSalesSummary> get productSales {
+    final Map<String, List<int>> agg = {};
+    for (final tx in transactions) {
+      for (final item in tx.items) {
+        final existing = agg[item.productName];
+        if (existing != null) {
+          existing[0] += item.quantity;
+          existing[1] += item.subtotal;
+        } else {
+          agg[item.productName] = [item.quantity, item.subtotal];
+        }
+      }
+    }
+    final result = agg.entries.map((e) => ProductSalesSummary(
+      productName: e.key,
+      totalQuantity: e.value[0],
+      totalRevenue: e.value[1],
+    )).toList();
+    result.sort((a, b) => b.totalQuantity.compareTo(a.totalQuantity));
+    return result;
+  }
+}
+
+/// Summary of a single product's sales within a report period
+class ProductSalesSummary {
+  final String productName;
+  final int totalQuantity;
+  final int totalRevenue;
+
+  const ProductSalesSummary({
+    required this.productName,
+    required this.totalQuantity,
+    required this.totalRevenue,
+  });
 }

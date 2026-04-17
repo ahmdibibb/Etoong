@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../config/app_theme.dart';
+import '../config/app_theme.dart' show formatCurrency;
+import '../config/luxury_theme.dart';
 import '../models/product.dart';
 
 class ProductCard extends StatelessWidget {
@@ -26,66 +27,49 @@ class ProductCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(14),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: quantity > 0
-                ? AppTheme.primary.withValues(alpha: 0.5)
-                : AppTheme.border,
+                ? LuxTheme.goldBase
+                : Colors.transparent,
+            width: quantity > 0 ? 1.5 : 0,
           ),
-          boxShadow: AppTheme.shadowSm,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      product.name,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimary,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (quantity > 0)
-                    Container(
-                      margin: const EdgeInsets.only(left: 8),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '$quantity',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
+              Text(
+                product.name,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.black,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 formatCurrency(product.price),
                 style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: LuxTheme.goldBase,
                 ),
               ),
               const Spacer(),
-              if (showQuantityControls) _buildQuantityControls(),
+              if (showQuantityControls) SizedBox(width: double.infinity, child: _buildControls()),
             ],
           ),
         ),
@@ -93,28 +77,30 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _buildQuantityControls() {
+  Widget _buildControls() {
     if (quantity == 0) {
       return GestureDetector(
         onTap: onAdd,
+        behavior: HitTestBehavior.opaque,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: AppTheme.navyDark,
+            color: LuxTheme.bgDark,
             borderRadius: BorderRadius.circular(8),
           ),
+          alignment: Alignment.center,
           child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add, size: 14, color: Colors.white),
-              SizedBox(width: 4),
+              Icon(Icons.add, size: 16, color: LuxTheme.goldLight),
+              SizedBox(width: 6),
               Text(
                 'Tambah',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
+                  color: LuxTheme.goldLight,
                 ),
               ),
             ],
@@ -123,52 +109,42 @@ class ProductCard extends StatelessWidget {
       );
     }
 
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: onRemove,
-          child: Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceDim,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: const Icon(Icons.remove,
-                size: 16, color: AppTheme.textSecondary),
-          ),
-        ),
-        Expanded(
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceDim,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '$quantity',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: LuxTheme.bgDark,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: LuxTheme.goldBase.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          GestureDetector(
+            onTap: onRemove,
+            behavior: HitTestBehavior.opaque,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Icon(Icons.remove, size: 16, color: LuxTheme.goldLight),
             ),
           ),
-        ),
-        GestureDetector(
-          onTap: onAdd,
-          child: Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: AppTheme.primary,
-              borderRadius: BorderRadius.circular(8),
+          Text(
+            '$quantity',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
             ),
-            child: const Icon(Icons.add, size: 16, color: Colors.white),
           ),
-        ),
-      ],
+          GestureDetector(
+            onTap: onAdd,
+            behavior: HitTestBehavior.opaque,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Icon(Icons.add, size: 16, color: LuxTheme.goldLight),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
