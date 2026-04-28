@@ -137,15 +137,19 @@ class SalesBarChart extends StatelessWidget {
 class PaymentMethodPieChart extends StatelessWidget {
   final double cashPercentage;
   final double edcPercentage;
+  final double transferPercentage;
   final int cashTotal;
   final int edcTotal;
+  final int transferTotal;
 
   const PaymentMethodPieChart({
     super.key,
     required this.cashPercentage,
     required this.edcPercentage,
+    required this.transferPercentage,
     required this.cashTotal,
     required this.edcTotal,
+    required this.transferTotal,
   });
 
   @override
@@ -180,7 +184,7 @@ class PaymentMethodPieChart extends StatelessWidget {
                       centerSpaceRadius: 35,
                       sections: [
                         PieChartSectionData(
-                          value: cashPercentage == 0 && edcPercentage == 0
+                          value: cashPercentage == 0 && edcPercentage == 0 && transferPercentage == 0
                               ? 1
                               : cashPercentage,
                           color: AppTheme.primary,
@@ -195,12 +199,27 @@ class PaymentMethodPieChart extends StatelessWidget {
                           ),
                         ),
                         PieChartSectionData(
-                          value: cashPercentage == 0 && edcPercentage == 0
+                          value: cashPercentage == 0 && edcPercentage == 0 && transferPercentage == 0
                               ? 1
                               : edcPercentage,
                           color: AppTheme.chartSecondary,
                           title: edcPercentage > 0
                               ? '${edcPercentage.toStringAsFixed(0)}%'
+                              : '',
+                          radius: 40,
+                          titleStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        PieChartSectionData(
+                          value: cashPercentage == 0 && edcPercentage == 0 && transferPercentage == 0
+                              ? 1
+                              : transferPercentage,
+                          color: const Color(0xFFA855F7), // Purple for Transfer
+                          title: transferPercentage > 0
+                              ? '${transferPercentage.toStringAsFixed(0)}%'
                               : '',
                           radius: 40,
                           titleStyle: const TextStyle(
@@ -219,8 +238,10 @@ class PaymentMethodPieChart extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _legendItem('Tunai', AppTheme.primary, formatCurrency(cashTotal)),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     _legendItem('EDC', AppTheme.chartSecondary, formatCurrency(edcTotal)),
+                    const SizedBox(height: 8),
+                    _legendItem('Transfer', const Color(0xFFA855F7), formatCurrency(transferTotal)),
                   ],
                 ),
               ],

@@ -159,7 +159,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Text(
-                      "Already have an account? ",
+                      "Sudah punya akun? ",
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.black87,
@@ -168,7 +168,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     GestureDetector(
                       onTap: () => context.pushReplacement('/login'),
                       child: const Text(
-                        'Login',
+                        'Masuk',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,

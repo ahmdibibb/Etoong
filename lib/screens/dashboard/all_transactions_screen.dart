@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../config/app_theme.dart';
 import '../../models/transaction.dart';
 import '../../providers/transaction_provider.dart';
+import '../../widgets/custom_date_picker.dart';
 import '../../widgets/transaction_detail_sheet.dart';
 import '../../widgets/transaction_tile.dart';
 
@@ -20,6 +20,15 @@ class _AllTransactionsScreenState
   DateTime? _startDate;
   DateTime? _endDate;
   String? _paymentFilter;
+
+  // Exact mockup colors
+  static const Color _bg = Colors.white;
+  static const Color _text900 = Color(0xFF111827); // text-gray-900
+  static const Color _text700 = Color(0xFF374151); // text-gray-700
+  static const Color _text500 = Color(0xFF6B7280); // text-gray-500
+  static const Color _borderLight = Color(0xFFE5E7EB); // gray-200 / e5e7eb
+  static const Color _groupBg = Color(0xFFF4F4F4);
+  static const Color _groupBorder = Color(0xFFE5E5E5);
 
   @override
   void initState() {
@@ -43,22 +52,12 @@ class _AllTransactionsScreenState
   }
 
   Future<void> _pickDateRange() async {
-    final picked = await showDateRangePicker(
+    final picked = await showDialog<DateTimeRange>(
       context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: _startDate != null && _endDate != null
-          ? DateTimeRange(start: _startDate!, end: _endDate!)
-          : null,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppTheme.primary,
-              onPrimary: Colors.white,
-            ),
-          ),
-          child: child!,
+      builder: (context) {
+        return ModernDateRangePicker(
+          initialStartDate: _startDate ?? DateTime.now(),
+          initialEndDate: _endDate ?? DateTime.now(),
         );
       },
     );
@@ -78,79 +77,98 @@ class _AllTransactionsScreenState
     final dateFormat = DateFormat('dd MMM yyyy');
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: _bg,
       appBar: AppBar(
-        title: const Text('Semua Transaksi'),
-        backgroundColor: AppTheme.surface,
+        title: const Text(
+          'Semua Transaksi',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: _text900,
+          ),
+        ),
+        centerTitle: true,
+        backgroundColor: _bg,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: _text900),
       ),
       body: Column(
         children: [
-          // Filters
-          Container(
-            padding: const EdgeInsets.all(AppTheme.spacingMd),
-            color: AppTheme.surface,
+          // ─── FILTERS ───
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               children: [
-                // Date range
-                InkWell(
+                // Date Range Button
+                GestureDetector(
                   onTap: _pickDateRange,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
                     decoration: BoxDecoration(
-                      border: Border.all(color: AppTheme.border),
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      color: Colors.white,
+                      border: Border.all(color: _borderLight),
+                      borderRadius: BorderRadius.circular(30),
                     ),
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.date_range, size: 18, color: AppTheme.textSecondary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _startDate != null && _endDate != null
-                                ? '${dateFormat.format(_startDate!)} - ${dateFormat.format(_endDate!)}'
-                                : 'Pilih tanggal',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppTheme.textPrimary,
-                            ),
+                        Text(
+                          _startDate != null && _endDate != null
+                              ? '${dateFormat.format(_startDate!)} - ${dateFormat.format(_endDate!)}'
+                              : 'Pilih tanggal',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: _text700,
                           ),
                         ),
-                        const Icon(Icons.arrow_drop_down, color: AppTheme.textMuted),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.keyboard_arrow_down, size: 20, color: Color(0xFF9CA3AF)),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                // Payment method filter
+                const SizedBox(height: 12),
+                // Payment Method Pill Tabs
                 Row(
                   children: [
-                    _buildFilterChip('Semua', _paymentFilter == null, () {
-                      setState(() => _paymentFilter = null);
-                      _updateFilter();
-                    }),
+                    Expanded(
+                      child: _buildPillFilter('Semua', _paymentFilter == null, () {
+                        setState(() => _paymentFilter = null);
+                        _updateFilter();
+                      }),
+                    ),
                     const SizedBox(width: 8),
-                    _buildFilterChip('Cash', _paymentFilter == 'Cash', () {
-                      setState(() => _paymentFilter = 'Cash');
-                      _updateFilter();
-                    }),
+                    Expanded(
+                      child: _buildPillFilter('Cash', _paymentFilter == 'Cash', () {
+                        setState(() => _paymentFilter = 'Cash');
+                        _updateFilter();
+                      }),
+                    ),
                     const SizedBox(width: 8),
-                    _buildFilterChip('EDC', _paymentFilter == 'EDC', () {
-                      setState(() => _paymentFilter = 'EDC');
-                      _updateFilter();
-                    }),
+                    Expanded(
+                      child: _buildPillFilter('EDC', _paymentFilter == 'EDC', () {
+                        setState(() => _paymentFilter = 'EDC');
+                        _updateFilter();
+                      }),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildPillFilter('Transfer', _paymentFilter == 'Transfer', () {
+                        setState(() => _paymentFilter = 'Transfer');
+                        _updateFilter();
+                      }),
+                    ),
                   ],
                 ),
               ],
             ),
           ),
 
-          const Divider(height: 1),
+          const SizedBox(height: 8),
 
-          // Transaction list
+          // ─── TRANSACTION LIST ───
           Expanded(
             child: transactionsAsync.when(
               data: (transactions) {
@@ -159,68 +177,74 @@ class _AllTransactionsScreenState
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.receipt_long_outlined, size: 64, color: AppTheme.textMuted),
+                        Icon(Icons.receipt_long_outlined, size: 64, color: _text500),
                         SizedBox(height: 12),
                         Text(
                           'Tidak ada transaksi',
-                          style: TextStyle(color: AppTheme.textMuted, fontSize: 16),
+                          style: TextStyle(color: _text500, fontSize: 16),
                         ),
                       ],
                     ),
                   );
                 }
 
-                // Group by date
                 final grouped = _groupByDate(transactions);
 
                 return ListView.builder(
-                  padding: const EdgeInsets.all(AppTheme.spacingMd),
                   itemCount: grouped.length,
                   itemBuilder: (context, index) {
                     final entry = grouped.entries.elementAt(index);
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8, top: 8),
+                        // Group Header
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          decoration: const BoxDecoration(
+                            color: _groupBg,
+                            border: Border.symmetric(
+                              horizontal: BorderSide(color: _groupBorder),
+                            ),
+                          ),
                           child: Text(
                             entry.key,
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
+                              fontWeight: FontWeight.w700,
+                              color: _text900,
                             ),
                           ),
                         ),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                            border: Border.all(color: AppTheme.border),
-                          ),
-                          child: ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            itemCount: entry.value.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (context, i) {
-                              return TransactionTile(
-                                transaction: entry.value[i],
-                                onTap: () => TransactionDetailSheet.show(
-                                  context,
-                                  entry.value[i],
+                        // Items
+                        ...entry.value.asMap().entries.map((itemEntry) {
+                          final i = itemEntry.key;
+                          final tx = itemEntry.value;
+                          final isLast = i == entry.value.length - 1;
+                          
+                          return GestureDetector(
+                            onTap: () => TransactionDetailSheet.show(context, tx),
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: isLast ? Colors.transparent : _groupBorder,
+                                  ),
                                 ),
-                              );
-                            },
-                          ),
-                        ),
+                              ),
+                              child: TransactionTile(transaction: tx),
+                            ),
+                          );
+                        }),
                       ],
                     );
                   },
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator(color: _text900)),
               error: (e, _) => Center(child: Text('Error: $e')),
             ),
           ),
@@ -229,24 +253,26 @@ class _AllTransactionsScreenState
     );
   }
 
-  Widget _buildFilterChip(String label, bool isSelected, VoidCallback onTap) {
+  Widget _buildPillFilter(String label, bool isActive, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primary : AppTheme.surface,
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          color: isActive ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
           border: Border.all(
-            color: isSelected ? AppTheme.primary : AppTheme.border,
+            color: isActive ? Colors.black : _borderLight,
           ),
         ),
+        alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w500,
-            color: isSelected ? Colors.white : AppTheme.textPrimary,
+            color: isActive ? Colors.black : _text500,
           ),
         ),
       ),

@@ -61,11 +61,11 @@ class TransactionService {
         .select('*, transaction_items(*)');
 
     if (startDate != null) {
-      query = query.gte('created_at', startDate.toIso8601String());
+      query = query.gte('created_at', startDate.toUtc().toIso8601String());
     }
     if (endDate != null) {
       final endOfDay = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
-      query = query.lte('created_at', endOfDay.toIso8601String());
+      query = query.lte('created_at', endOfDay.toUtc().toIso8601String());
     }
     if (paymentMethod != null && paymentMethod.isNotEmpty) {
       query = query.eq('payment_method', paymentMethod);
@@ -93,8 +93,8 @@ class TransactionService {
     final response = await _client
         .from('transactions')
         .select('total_amount, payment_method')
-        .gte('created_at', startOfDay.toIso8601String())
-        .lte('created_at', now.toIso8601String());
+        .gte('created_at', startOfDay.toUtc().toIso8601String())
+        .lte('created_at', now.toUtc().toIso8601String());
 
     final data = response as List;
     final total = data.fold<int>(0, (sum, tx) => sum + (tx['total_amount'] as num).toInt());
@@ -112,8 +112,8 @@ class TransactionService {
     final response = await _client
         .from('transactions')
         .select('id, invoice_number, total_amount, payment_method, cashier_id, created_at')
-        .gte('created_at', startOfDay.toIso8601String())
-        .lte('created_at', now.toIso8601String())
+        .gte('created_at', startOfDay.toUtc().toIso8601String())
+        .lte('created_at', now.toUtc().toIso8601String())
         .order('created_at', ascending: false)
         .limit(10);
 
@@ -134,8 +134,8 @@ class TransactionService {
     final response = await _client
         .from('transactions')
         .select('created_at, total_amount')
-        .gte('created_at', startOfDay.toIso8601String())
-        .lte('created_at', now.toIso8601String());
+        .gte('created_at', startOfDay.toUtc().toIso8601String())
+        .lte('created_at', now.toUtc().toIso8601String());
 
     final transactionsData = response as List;
 

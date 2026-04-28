@@ -90,11 +90,9 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
     _saveToDisk();
   }
 
-  /// Load a saved order back into the cart (removes from saved)
+  /// Load a saved order back into the cart (keeps it in saved orders until paid/deleted)
   List<CartItem> loadOrder(String orderId) {
     final order = state.firstWhere((o) => o.id == orderId);
-    state = state.where((o) => o.id != orderId).toList();
-    _saveToDisk();
     return order.items;
   }
 

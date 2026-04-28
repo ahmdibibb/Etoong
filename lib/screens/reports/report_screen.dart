@@ -10,6 +10,7 @@ import '../../providers/report_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/report_pdf_service.dart';
 import '../../widgets/chart_widgets.dart' show PaymentMethodPieChart;
+import '../../widgets/custom_date_picker.dart';
 import '../../widgets/transaction_detail_sheet.dart';
 import '../../widgets/transaction_tile.dart';
 
@@ -133,13 +134,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   data: (report) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Stat Cards
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: LuxTheme.cardDecoration(),
-                          child: Column(
+                      // Stat Cards - full width tanpa padding
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+                        color: LuxTheme.surface,
+                        child: Column(
                             children: [
                               _luxuryStatRow(
                                 label: 'Total Pendapatan',
@@ -167,63 +167,66 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                             ],
                           ),
                         ),
-                      ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 0),
 
-                      // Chart
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: LuxTheme.cardDecoration(),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Tren Pendapatan',
-                                style: GoogleFonts.playfairDisplay(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: LuxTheme.goldBase,
-                                ),
+                      // Chart - full width
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+                        color: LuxTheme.surface,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tren Pendapatan',
+                              style: GoogleFonts.playfairDisplay(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: LuxTheme.goldBase,
                               ),
-                              const SizedBox(height: 24),
-                              SizedBox(
-                                height: 200,
-                                child: _buildLineChart(report, filter.period),
-                              ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(height: 24),
+                            SizedBox(
+                              height: 200,
+                              child: _buildLineChart(report, filter.period),
+                            ),
+                          ],
                         ),
                       ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 8),
 
-                      // Pie Chart (Reused from old, maybe needs theme adapt but we'll try)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                      // Pie Chart - full width
+                      Container(
+                        width: double.infinity,
+                        color: LuxTheme.surface,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                         child: PaymentMethodPieChart(
                           cashPercentage: report.cashPercentage,
                           edcPercentage: report.edcPercentage,
+                          transferPercentage: report.transferPercentage,
                           cashTotal: report.cashTotal,
                           edcTotal: report.edcTotal,
+                          transferTotal: report.transferTotal,
                         ),
                       ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 8),
 
-                      // Product Sales
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                      // Product Sales - full width
+                      Container(
+                        width: double.infinity,
+                        color: LuxTheme.surface,
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
                         child: _buildProductSalesSection(report),
                       ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 8),
 
-                      // Transactions
+                      // Transactions header
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -252,47 +255,50 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: report.transactions.isEmpty
-                            ? Container(
-                                padding: const EdgeInsets.all(32),
-                                decoration: LuxTheme.cardDecoration(),
-                                child: const Center(
-                                  child: Column(
-                                    children: [
-                                      Icon(Icons.receipt_long_outlined,
-                                          size: 48, color: LuxTheme.textSecondary),
-                                      SizedBox(height: 8),
-                                      Text(
-                                        'Tidak ada transaksi pada periode ini',
-                                        style: TextStyle(color: LuxTheme.textSecondary),
-                                      ),
-                                    ],
-                                  ),
+                      // Transactions list - full width
+                      report.transactions.isEmpty
+                          ? Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(32),
+                              color: LuxTheme.surface,
+                              child: const Center(
+                                child: Column(
+                                  children: [
+                                    Icon(Icons.receipt_long_outlined,
+                                        size: 48, color: LuxTheme.textSecondary),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      'Tidak ada transaksi pada periode ini',
+                                      style: TextStyle(color: LuxTheme.textSecondary),
+                                    ),
+                                  ],
                                 ),
-                              )
-                            : Container(
-                                decoration: LuxTheme.cardDecoration(),
-                                child: ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                                  itemCount: report.transactions.length > 5 ? 5 : report.transactions.length,
-                                  separatorBuilder: (_, __) => Divider(height: 1, color: LuxTheme.border.withValues(alpha: 0.5)),
-                                  itemBuilder: (context, index) {
-                                    return TransactionTile(
+                              ),
+                            )
+                          : Container(
+                              width: double.infinity,
+                              color: LuxTheme.surface,
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                                itemCount: report.transactions.length > 5 ? 5 : report.transactions.length,
+                                separatorBuilder: (_, __) => Divider(height: 1, color: LuxTheme.border.withValues(alpha: 0.5)),
+                                itemBuilder: (context, index) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    child: TransactionTile(
                                       transaction: report.transactions[index],
                                       onTap: () => TransactionDetailSheet.show(
                                         context,
                                         report.transactions[index],
                                       ),
-                                    );
-                                  },
-                                ),
+                                    ),
+                                  );
+                                },
                               ),
-                      ),
-                      const SizedBox(height: 48), // Bottom padding
+                            ),
+                      const SizedBox(height: 48),
                     ],
                   ),
                   loading: () => const Padding(
@@ -333,10 +339,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             const SizedBox(height: 4),
             Text(
               value,
-              style: GoogleFonts.playfairDisplay(
+              style: GoogleFonts.inter(
                 fontSize: isSmall ? 24 : 32,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w700,
                 color: LuxTheme.goldLight,
+                letterSpacing: -0.5,
               ),
             ),
           ],
@@ -423,23 +430,42 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     List<String> labels = [];
 
     if (period == ReportPeriod.daily) {
-      // 10:00 to 23:00
-      labels = ['10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23'];
+      if (report.transactions.isEmpty) {
+        labels = List.generate(24, (i) => i.toString());
+      } else {
+        int minHour = 23;
+        int maxHour = 0;
+        for (var tx in report.transactions) {
+          final hour = tx.createdAt.toLocal().hour;
+          if (hour < minHour) minHour = hour;
+          if (hour > maxHour) maxHour = hour;
+        }
+        // Berikan padding 1 jam di kiri & kanan jika memungkinkan agar diagram lebih luwes
+        minHour = minHour > 0 ? minHour - 1 : 0;
+        maxHour = maxHour < 23 ? maxHour + 1 : 23;
+
+        for (int i = minHour; i <= maxHour; i++) {
+          labels.add(i.toString());
+        }
+      }
+
       for (var tx in report.transactions) {
         final hour = tx.createdAt.toLocal().hour;
-        if (hour >= 10 && hour <= 23) {
-          final label = hour.toString();
+        final label = hour.toString();
+        if (labels.contains(label)) {
           totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
         }
       }
     } else if (period == ReportPeriod.monthly) {
       final daysInMonth = DateTime(report.startDate.year, report.startDate.month + 1, 0).day;
-      for (int i = 1; i <= daysInMonth; i+=2) { // Skip every other for space
+      for (int i = 1; i <= daysInMonth; i++) { // Termasuk genap
         labels.add(i.toString());
       }
       for (var tx in report.transactions) {
         final day = tx.createdAt.toLocal().day.toString();
-        totals[day] = ((totals[day] ?? 0) + tx.totalAmount).toInt();
+        if (labels.contains(day)) {
+          totals[day] = ((totals[day] ?? 0) + tx.totalAmount).toInt();
+        }
       }
     } else if (period == ReportPeriod.weekly) {
       labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -486,6 +512,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       LineChartData(
         minY: 0,
         maxY: maxY,
+        clipData: const FlClipData.none(),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -507,12 +534,20 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             sideTitles: SideTitles(
               showTitles: true,
               interval: 1,
-              reservedSize: 22,
+              reservedSize: 36,
               getTitlesWidget: (value, meta) {
+                if (value % 1 != 0) return const SizedBox.shrink();
+                
                 final idx = value.toInt();
                 if (idx < 0 || idx >= labels.length) return const SizedBox.shrink();
+                
+                // Mencegah label saling bertumpuk di mode bulanan (sembunyikan angka genap dari tulisan sumbu X)
+                if (period == ReportPeriod.monthly && idx % 2 != 0) {
+                  return const SizedBox.shrink();
+                }
+
                 return Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
+                  padding: const EdgeInsets.only(top: 12.0),
                   child: Text(
                     labels[idx],
                     style: const TextStyle(
@@ -617,19 +652,16 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        Container(
-          decoration: LuxTheme.cardDecoration(),
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            itemCount: displayCount,
-            separatorBuilder: (_, __) => Divider(height: 1, color: LuxTheme.border.withValues(alpha: 0.5)),
-            itemBuilder: (context, index) {
-              final product = products[index];
-              return _productSalesTile(product, index + 1);
-            },
-          ),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: displayCount,
+          separatorBuilder: (_, __) => Divider(height: 1, color: LuxTheme.border.withValues(alpha: 0.5)),
+          itemBuilder: (context, index) {
+            final product = products[index];
+            return _productSalesTile(product, index + 1);
+          },
         ),
       ],
     );
@@ -721,6 +753,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      isDismissible: true,
+      enableDrag: true,
+      useRootNavigator: true,
+      barrierColor: Colors.black54,
       builder: (ctx) => DraggableScrollableSheet(
         initialChildSize: 0.85,
         minChildSize: 0.5,
@@ -872,28 +908,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   Future<void> _pickCustomDateRange(BuildContext context) async {
     final filter = ref.read(reportFilterProvider);
-    final picked = await showDateRangePicker(
+    final picked = await showDialog<DateTimeRange>(
       context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: DateTimeRange(
-        start: filter.startDate,
-        end: filter.endDate,
-      ),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: LuxTheme.goldBase,
-              onPrimary: LuxTheme.bgDark,
-              surface: LuxTheme.bg,
-              onSurface: LuxTheme.textPrimary,
-            ),
-            dialogTheme: const DialogThemeData(
-              backgroundColor: LuxTheme.surface,
-            ),
-          ),
-          child: child!,
+      builder: (context) {
+        return ModernDateRangePicker(
+          initialStartDate: filter.startDate,
+          initialEndDate: filter.endDate,
         );
       },
     );

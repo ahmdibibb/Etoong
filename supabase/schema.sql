@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS public.transactions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   invoice_number TEXT NOT NULL UNIQUE,
   total_amount INTEGER NOT NULL CHECK (total_amount >= 0),
-  payment_method TEXT NOT NULL CHECK (payment_method IN ('Cash', 'EDC')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('Cash', 'EDC', 'Transfer')),
   cashier_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );

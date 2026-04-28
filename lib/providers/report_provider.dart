@@ -1,13 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
-import '../services/transaction_service.dart';
+// Import shared transactionServiceProvider dari transaction_provider
+import 'transaction_provider.dart' show transactionServiceProvider;
 
 // Report period enum
 enum ReportPeriod { daily, weekly, monthly, custom }
-
-/// Provider for TransactionService — ensures a single, shared instance.
-final transactionServiceProvider =
-    Provider<TransactionService>((ref) => TransactionService());
 
 // Report filter state
 class ReportFilterState {
@@ -90,8 +87,10 @@ class ReportData {
   final int totalTransactions;
   final int cashCount;
   final int edcCount;
+  final int transferCount;
   final int cashTotal;
   final int edcTotal;
+  final int transferTotal;
   final List<Transaction> transactions;
   final ReportPeriod period;
   final DateTime startDate;
@@ -102,8 +101,10 @@ class ReportData {
     required this.totalTransactions,
     required this.cashCount,
     required this.edcCount,
+    required this.transferCount,
     required this.cashTotal,
     required this.edcTotal,
+    required this.transferTotal,
     required this.transactions,
     required this.period,
     required this.startDate,
@@ -111,18 +112,29 @@ class ReportData {
   });
 
   factory ReportData.fromTransactions(List<Transaction> transactions, ReportPeriod period, DateTime startDate, DateTime endDate) {
-    final totalSales =
-        transactions.fold(0, (sum, tx) => sum + tx.totalAmount);
-    final cashTx = transactions.where((tx) => tx.paymentMethod == 'Tunai' || tx.paymentMethod == 'Cash');
-    final edcTx = transactions.where((tx) => tx.paymentMethod != 'Tunai' && tx.paymentMethod != 'Cash');
+    final totalSales = transactions.fold(0, (sum, tx) => sum + tx.totalAmount);
+
+    // Klasifikasi berdasarkan nilai DB: 'Cash', 'EDC', 'Transfer'
+    final cashTx = transactions.where((tx) {
+      final m = tx.paymentMethod.toLowerCase();
+      return m == 'cash' || m == 'tunai';
+    });
+    final edcTx = transactions.where((tx) {
+      return tx.paymentMethod.toLowerCase() == 'edc';
+    });
+    final transferTx = transactions.where((tx) {
+      return tx.paymentMethod.toLowerCase() == 'transfer';
+    });
 
     return ReportData(
       totalSales: totalSales,
       totalTransactions: transactions.length,
       cashCount: cashTx.length,
       edcCount: edcTx.length,
+      transferCount: transferTx.length,
       cashTotal: cashTx.fold(0, (sum, tx) => sum + tx.totalAmount),
       edcTotal: edcTx.fold(0, (sum, tx) => sum + tx.totalAmount),
+      transferTotal: transferTx.fold(0, (sum, tx) => sum + tx.totalAmount),
       transactions: transactions,
       period: period,
       startDate: startDate,
@@ -134,6 +146,8 @@ class ReportData {
       totalTransactions == 0 ? 0 : (cashCount / totalTransactions) * 100;
   double get edcPercentage =>
       totalTransactions == 0 ? 0 : (edcCount / totalTransactions) * 100;
+  double get transferPercentage =>
+      totalTransactions == 0 ? 0 : (transferCount / totalTransactions) * 100;
 
   /// Total quantity of all products sold across all transactions
   int get totalProductsSold {

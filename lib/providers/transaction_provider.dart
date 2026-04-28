@@ -16,7 +16,8 @@ final todayStatsProvider =
 final recentTransactionsProvider =
     FutureProvider<List<Transaction>>((ref) async {
   final service = ref.watch(transactionServiceProvider);
-  return service.fetchTodayTransactionsLight();
+  // Fetch with items so detail sheet can show order details
+  return service.fetchTodayTransactions();
 });
 
 // Today's transactions provider (full data - used only when needed)

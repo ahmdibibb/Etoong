@@ -97,3 +97,16 @@ final cartItemCountProvider = Provider<int>((ref) {
   final cart = ref.watch(cartProvider);
   return cart.fold(0, (sum, item) => sum + item.quantity);
 });
+
+// Active loaded saved order tracking
+class ActiveSavedOrderIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+}
+final activeSavedOrderIdProvider = NotifierProvider<ActiveSavedOrderIdNotifier, String?>(ActiveSavedOrderIdNotifier.new);
+
+class ActiveSavedOrderNameNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+}
+final activeSavedOrderNameProvider = NotifierProvider<ActiveSavedOrderNameNotifier, String?>(ActiveSavedOrderNameNotifier.new);

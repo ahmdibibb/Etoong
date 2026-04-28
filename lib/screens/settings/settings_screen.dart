@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:blue_thermal_printer/blue_thermal_printer.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../config/app_theme.dart';
@@ -101,13 +102,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _saveAllSettings() {
+    // Validasi taxRate antara 0-100
+    final taxRateRaw = double.tryParse(_taxRateController.text) ?? 11.0;
+    final taxRate = taxRateRaw.clamp(0.0, 100.0);
+    if (taxRateRaw != taxRate) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Rate pajak harus antara 0-100%'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      _taxRateController.text = taxRate.toString();
+      return;
+    }
+
     final newState = SettingsState(
       storeName: _storeNameController.text,
       storeAddress: _storeAddressController.text,
       storePhone: _storePhoneController.text,
       taxEnabled: _taxEnabledLocal,
       taxName: _taxNameController.text.isEmpty ? 'PPN' : _taxNameController.text,
-      taxRate: double.tryParse(_taxRateController.text) ?? 11.0,
+      taxRate: taxRate,
       receiptType: ref.read(settingsProvider).receiptType,
       printerMacAddress: _selectedDevice?.address ?? ref.read(settingsProvider).printerMacAddress,
       printerName: _selectedDevice?.name ?? ref.read(settingsProvider).printerName,
@@ -132,47 +147,61 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _syncControllers(settings);
     });
 
+    // Light theme colors matching dashboard
+    const bgColor = Color(0xFFF7F9FB);
+    const cardColor = Colors.white;
+    const textPrimary = Color(0xFF1A2B48);
+    const textSecondary = Color(0xFF6B7280);
+    const accentColor = Color(0xFF1A2B48);
+    const borderColor = Color(0xFFE5E7EB);
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: bgColor,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header
-              const Text(
+              Text(
                 'Pengaturan',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.textPrimary,
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w700,
+                  color: textPrimary,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
 
               // Profile card
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppTheme.navyDark,
+                  color: cardColor,
                   borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0A000000),
+                      blurRadius: 16,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border:
-                            Border.all(color: AppTheme.primary, width: 2),
-                        color: AppTheme.navyMedium,
+                        color: accentColor,
                       ),
                       child: const Icon(Icons.person,
-                          color: Colors.white, size: 24),
+                          color: Colors.white, size: 28),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 16),
                     Expanded(
                       child: profileAsync.when(
                         data: (profile) => Column(
@@ -181,25 +210,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             Text(
                               profile?.fullName ?? 'Pengguna',
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: textPrimary,
                               ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               profile?.email ?? '',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color:
-                                    Colors.white.withValues(alpha: 0.7),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: textSecondary,
                               ),
                             ),
                           ],
                         ),
                         loading: () => const Text('Loading...',
-                            style: TextStyle(color: Colors.white)),
+                            style: TextStyle(color: textSecondary)),
                         error: (_, __) => const Text('Pengguna',
-                            style: TextStyle(color: Colors.white)),
+                            style: TextStyle(color: textSecondary)),
                       ),
                     ),
                   ],
@@ -261,7 +290,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         Switch(
                           value: _taxEnabledLocal,
                           onChanged: (val) => setState(() => _taxEnabledLocal = val),
-                          activeColor: AppTheme.primary,
+                          activeTrackColor: const Color(0xFF1A2B48).withValues(alpha: 0.5),
+                          activeColor: const Color(0xFF1A2B48),
                         ),
                       ],
                     ),
@@ -388,12 +418,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: _saveAllSettings,
-                  icon: const Icon(Icons.save, size: 18),
-                  label: const Text('Simpan Pengaturan'),
+                  icon: const Icon(Icons.save, size: 20),
+                  label: const Text('Simpan Pengaturan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: const Color(0xFF1A2B48),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -401,21 +432,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Logout button
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton.icon(
+                child: OutlinedButton.icon(
                   onPressed: () {
                     ref.read(authNotifierProvider.notifier).signOut();
                   },
-                  icon: const Icon(Icons.logout, size: 18),
-                  label: const Text('Keluar'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.error,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  icon: const Icon(Icons.logout, size: 20),
+                  label: const Text('Keluar', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFEF4444),
+                    side: const BorderSide(color: Color(0xFFEF4444)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -438,51 +469,79 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required VoidCallback onTap,
     required Widget child,
   }) {
+    const cardColor = Colors.white;
+    const textPrimary = Color(0xFF1A2B48);
+    const textSecondary = Color(0xFF6B7280);
+    const accentColor = Color(0xFF1A2B48);
+    const borderColor = Color(0xFFE5E7EB);
+    
     return Column(
       children: [
         GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primarySurface,
-                      borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x05000000),
+                  blurRadius: 10,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: accentColor,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon, color: Colors.white, size: 20),
                     ),
-                    child: Icon(icon, color: AppTheme.primary, size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary,
+                    const SizedBox(width: 14),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: textPrimary,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              Icon(
-                isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                color: AppTheme.textSecondary,
-              ),
-            ],
+                  ],
+                ),
+                Icon(
+                  isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                  color: textSecondary,
+                  size: 24,
+                ),
+              ],
+            ),
           ),
         ),
         if (isExpanded) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: AppTheme.shadowSm,
-              border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
+              color: cardColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x05000000),
+                  blurRadius: 10,
+                  offset: Offset(0, 2),
+                ),
+              ],
             ),
             child: child,
           ),
@@ -493,35 +552,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _inputField(String label, TextEditingController controller,
       {String? hint, TextInputType? keyboardType, ValueChanged<String>? onChanged}) {
+    const textPrimary = Color(0xFF1A2B48);
+    const textSecondary = Color(0xFF6B7280);
+    const bgColor = Color(0xFFF7F9FB);
+    const borderColor = Color(0xFFE5E7EB);
+    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
-            color: AppTheme.primary,
-            fontWeight: FontWeight.w500,
+            fontSize: 13,
+            color: textPrimary,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         TextField(
           controller: controller,
           keyboardType: keyboardType,
           onChanged: onChanged,
+          style: const TextStyle(fontSize: 14, color: textPrimary),
           decoration: InputDecoration(
             hintText: hint,
+            hintStyle: const TextStyle(color: textSecondary, fontSize: 14),
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             filled: true,
-            fillColor: AppTheme.surface,
+            fillColor: bgColor,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: AppTheme.border),
+              borderSide: const BorderSide(color: borderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: AppTheme.border),
+              borderSide: const BorderSide(color: borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: textPrimary, width: 1.5),
             ),
           ),
         ),

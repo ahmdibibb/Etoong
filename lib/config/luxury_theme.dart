@@ -1,41 +1,40 @@
 import 'package:flutter/material.dart';
 
-/// Shared luxury dark color palette used across the entire app.
-/// Based on dark slate background + gold accents design system.
+/// Refactored to Light Theme (Dashboard styling) while retaining 'LuxTheme' naming to avoid massive refactoring errors.
 class LuxTheme {
   // ─── Backgrounds ───
-  static const Color bg = Color(0xFF1E232D);
-  static const Color bgDark = Color(0xFF151921);
-  static const Color surface = Color(0xFF2A303D);
-  static const Color surfaceLight = Color(0xFF323846);
+  static const Color bg = Color(0xFFF7F9FB); 
+  static const Color bgDark = Colors.white; 
+  static const Color surface = Colors.white;
+  static const Color surfaceLight = Color(0xFFF3F4F6);
 
   // ─── Borders ───
-  static const Color border = Color(0xFF3A4151);
-  static const Color borderLight = Color(0xFF4A5161);
+  static const Color border = Color(0xFFE5E7EB);
+  static const Color borderLight = Color(0xFFD1D5DB);
 
-  // ─── Gold Accents ───
-  static const Color goldLight = Color(0xFFE8D2A6);
-  static const Color goldBase = Color(0xFFC8A97E);
-  static const Color goldDark = Color(0xFF8A6F4E);
+  // ─── Primary Accents (Replacing Gold with Navy Blue) ───
+  static const Color goldLight = Color(0xFF324A76); 
+  static const Color goldBase = Color(0xFF1A2B48); 
+  static const Color goldDark = Color(0xFF0F1E36);
 
   // ─── Text ───
-  static const Color textPrimary = Color(0xFFF8F9FA);
-  static const Color textSecondary = Color(0xFFA0AABF);
-  static const Color textMuted = Color(0xFF6B7589);
+  static const Color textPrimary = Color(0xFF1A2B48); 
+  static const Color textSecondary = Color(0xFF6B7280); 
+  static const Color textMuted = Color(0xFF9CA3AF);
 
   // ─── Status ───
   static const Color success = Color(0xFF22C55E);
-  static const Color successDim = Color(0xFF15341F);
+  static const Color successDim = Color(0xFFDCFCE7);
   static const Color info = Color(0xFF3B82F6);
-  static const Color infoDim = Color(0xFF1A2744);
+  static const Color infoDim = Color(0xFFDBEAFE);
   static const Color error = Color(0xFFEF4444);
   static const Color warning = Color(0xFFF59E0B);
 
-  // ─── Revenue Card Gradient ───
+  // ─── Revenue Card Gradient (Blue tones instead of gold/brown) ───
   static const List<Color> revenueGradient = [
-    Color(0xFFB89B72),
-    Color(0xFF755D3E),
-    Color(0xFF30281E),
+    Color(0xFF324A76),
+    Color(0xFF1A2B48),
+    Color(0xFF0F1E36),
   ];
 
   // ─── Common Card Decoration ───
@@ -48,11 +47,11 @@ class LuxTheme {
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: border),
       boxShadow: withShadow
-          ? [
+          ? const [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                color: Color(0x0A000000), // Very slight shadow (4%)
+                blurRadius: 16,
+                offset: Offset(0, 4),
               ),
             ]
           : null,

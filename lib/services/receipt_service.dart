@@ -244,30 +244,37 @@ class ReceiptService {
 
         // Items
         ...transaction.items.map((item) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${item.quantity}x ',
-                    style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.black87),
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${item.quantity}x',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black87),
+                    ),
                   ),
                   Expanded(
                     child: Text(
                       item.productName,
                       style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Colors.black87),
+                          color: Colors.black87,
+                          height: 1.3),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     formatCurrency(item.subtotal),
                     style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: Colors.black87),
                   ),
@@ -467,20 +474,28 @@ class ReceiptService {
 
               // Items
               ...transaction.items.map((item) => pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(vertical: 4),
+                    padding: const pw.EdgeInsets.symmetric(vertical: 3),
                     child: pw.Row(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Expanded(
-                          child: pw.Text(
-                              '${item.quantity}x ${item.productName}',
+                        pw.SizedBox(
+                          width: 25,
+                          child: pw.Text('${item.quantity}x',
                               style: pw.TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 9,
                                   fontWeight: pw.FontWeight.bold)),
                         ),
+                        pw.Expanded(
+                          child: pw.Text(item.productName,
+                              style: pw.TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: pw.FontWeight.bold),
+                              maxLines: 2),
+                        ),
+                        pw.SizedBox(width: 4),
                         pw.Text(formatCurrency(item.subtotal),
                             style: pw.TextStyle(
-                                fontSize: 10,
+                                fontSize: 9,
                                 fontWeight: pw.FontWeight.bold)),
                       ],
                     ),
@@ -653,11 +668,17 @@ class ReceiptService {
     bluetooth.printCustom("--------------------------------", 0, 1);
 
     for (var item in transaction.items) {
-      bluetooth.printCustom(
-        _pad('${item.quantity}x ${item.productName}',
-            formatCurrency(item.subtotal)),
-        0, 0,
-      );
+      // Format: quantity x name (wrap if needed)
+      final itemLine = '${item.quantity}x ${item.productName}';
+      final price = formatCurrency(item.subtotal);
+      
+      // If line is too long, print name on separate line
+      if (itemLine.length + price.length > 30) {
+        bluetooth.printCustom(itemLine, 0, 0);
+        bluetooth.printCustom(_padRight(price), 0, 2); // Right align price
+      } else {
+        bluetooth.printCustom(_pad(itemLine, price), 0, 0);
+      }
     }
 
     bluetooth.printCustom("--------------------------------", 0, 1);
@@ -704,5 +725,12 @@ class ReceiptService {
     int space = 32 - left.length - right.length;
     if (space > 0) return left + (' ' * space) + right;
     return '$left $right';
+  }
+
+  /// Right-aligns text for 32-char thermal printer width.
+  static String _padRight(String text) {
+    int space = 32 - text.length;
+    if (space > 0) return (' ' * space) + text;
+    return text;
   }
 }

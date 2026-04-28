@@ -27,7 +27,7 @@ class Transaction {
       totalAmount: json['total_amount'] as int,
       paymentMethod: json['payment_method'] as String,
       cashierId: json['cashier_id'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
       items: itemsList
               ?.map((e) =>
                   TransactionItem.fromJson(e as Map<String, dynamic>))

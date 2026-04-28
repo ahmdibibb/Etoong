@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../config/app_theme.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../config/luxury_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../models/product.dart';
-import '../../widgets/app_button.dart';
-import '../../widgets/app_text_field.dart';
 
 class ProductFormScreen extends ConsumerStatefulWidget {
   final String? productId;
@@ -40,14 +39,28 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
   void _loadProduct() {
     final products = ref.read(productsProvider).value ?? [];
-    _existingProduct = products.firstWhere(
-      (p) => p.id == widget.productId,
-      orElse: () => throw Exception('Product not found'),
-    );
-    _nameController.text = _existingProduct!.name;
-    _priceController.text = _existingProduct!.price.toString();
-    _descriptionController.text = _existingProduct!.description ?? '';
-    _selectedCategory = _existingProduct!.category;
+    try {
+      _existingProduct = products.firstWhere(
+        (p) => p.id == widget.productId,
+      );
+      _nameController.text = _existingProduct!.name;
+      _priceController.text = _existingProduct!.price.toString();
+      _descriptionController.text = _existingProduct!.description ?? '';
+      _selectedCategory = _existingProduct!.category;
+    } catch (_) {
+      // Produk tidak ditemukan di cache lokal, kembali ke halaman sebelumnya
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          context.pop();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Produk tidak ditemukan'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      });
+    }
   }
 
   @override
@@ -97,7 +110,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 ? 'Produk berhasil diperbarui'
                 : 'Produk berhasil ditambahkan',
           ),
-          backgroundColor: AppTheme.success,
+          backgroundColor: LuxTheme.success,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -106,7 +119,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Terjadi kesalahan:\n$errorMessage'),
-          backgroundColor: AppTheme.error,
+          backgroundColor: LuxTheme.error,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -119,14 +132,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderRadius: BorderRadius.circular(12),
         ),
-        title: const Text('Hapus Produk'),
-        content: const Text('Apakah Anda yakin ingin menghapus produk ini?'),
+        title: const Text('Hapus Produk', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold)),
+        content: const Text('Apakah Anda yakin ingin menghapus produk ini?', style: TextStyle(fontFamily: 'Inter')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+            child: const Text('Batal', style: TextStyle(color: LuxTheme.textSecondary)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -139,14 +152,15 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Produk berhasil dihapus'),
-                    backgroundColor: AppTheme.success,
+                    backgroundColor: LuxTheme.success,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.error,
+              backgroundColor: LuxTheme.error,
+              foregroundColor: Colors.white,
             ),
             child: const Text('Hapus'),
           ),
@@ -155,141 +169,235 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     );
   }
 
+  Widget _buildLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 1.5,
+        color: LuxTheme.textSecondary,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: LuxTheme.bg,
       appBar: AppBar(
-        title: Text(isEditing ? 'Edit Produk' : 'Tambah Produk'),
-        backgroundColor: AppTheme.surface,
+        backgroundColor: LuxTheme.bg,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: LuxTheme.textPrimary, size: 24),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(
+          isEditing ? 'Edit Produk' : 'Tambah Produk',
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 28,
+            color: LuxTheme.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppTheme.spacingMd),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Name
-              AppTextField(
+              // NAMA PRODUK
+              _buildLabel('NAMA PRODUK'),
+              const SizedBox(height: 4),
+              TextFormField(
                 controller: _nameController,
-                label: 'Nama Produk',
-                hint: 'Contoh: Kopi Susu Aren',
+                style: const TextStyle(fontFamily: 'Inter', fontSize: 18, color: LuxTheme.textPrimary),
+                decoration: const InputDecoration(
+                  filled: true,
+                  fillColor: Colors.transparent,
+                  hintText: 'Contoh: Kopi Susu Aren',
+                  hintStyle: TextStyle(color: LuxTheme.textMuted),
+                  border: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.border)),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.border)),
+                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.goldBase)),
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                  isDense: true,
+                ),
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Nama produk wajib diisi';
                   }
                   return null;
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 32),
 
-              // Category & Price Row
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Kategori',
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: AppTheme.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedCategory,
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: AppTheme.surfaceDim,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textSecondary),
-                          items: _categories
-                              .map(
-                                (c) => DropdownMenuItem(
-                                  value: c,
-                                  child: Text(c, style: const TextStyle(fontWeight: FontWeight.w500)),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _selectedCategory = value);
-                            }
-                          },
-                        ),
-                      ],
+              // KATEGORI
+              _buildLabel('KATEGORI'),
+              const SizedBox(height: 4),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return DropdownMenu<String>(
+                    initialSelection: _selectedCategory,
+                    width: constraints.maxWidth,
+                    textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 18, color: LuxTheme.textPrimary),
+                    inputDecorationTheme: const InputDecorationTheme(
+                      filled: true,
+                      fillColor: Colors.transparent,
+                      border: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.border)),
+                      enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.border)),
+                      focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.goldBase)),
+                      contentPadding: EdgeInsets.symmetric(vertical: 8),
+                      isDense: true,
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: AppTextField(
-                      controller: _priceController,
-                      label: 'Harga (Rp)',
-                      hint: '0',
-                      keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Harga wajib diisi';
-                        }
-                        if (int.tryParse(value) == null) {
-                          return 'Masukkan angka';
-                        }
-                        return null;
-                      },
+                    trailingIcon: const Icon(Icons.keyboard_arrow_down, color: LuxTheme.goldBase),
+                    selectedTrailingIcon: const Icon(Icons.keyboard_arrow_up, color: LuxTheme.goldBase),
+                    menuStyle: const MenuStyle(
+                      backgroundColor: WidgetStatePropertyAll(LuxTheme.surface),
+                      elevation: WidgetStatePropertyAll(4),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Description
-              AppTextField(
-                controller: _descriptionController,
-                label: 'Deskripsi (Opsional)',
-                hint: 'Masukkan deskripsi produk',
-                maxLines: 3,
+                    dropdownMenuEntries: _categories
+                        .map((c) => DropdownMenuEntry(
+                              value: c,
+                              label: c,
+                              style: const ButtonStyle(
+                                textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: 'Inter', fontSize: 16)),
+                                foregroundColor: WidgetStatePropertyAll(LuxTheme.textPrimary),
+                              ),
+                            ))
+                        .toList(),
+                    onSelected: (value) {
+                      if (value != null) {
+                        setState(() => _selectedCategory = value);
+                      }
+                    },
+                  );
+                },
               ),
               const SizedBox(height: 32),
 
-              // Save button
-              AppButton(
-                label: isEditing ? 'Simpan Perubahan' : 'Tambah Produk',
-                onPressed: _handleSave,
-                isLoading: _isLoading,
-                icon: isEditing ? Icons.save : Icons.add,
+              // HARGA
+              _buildLabel('HARGA (RP)'),
+              const SizedBox(height: 4),
+              TextFormField(
+                controller: _priceController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(fontFamily: 'Inter', fontSize: 18, color: LuxTheme.textPrimary),
+                decoration: const InputDecoration(
+                  filled: true,
+                  fillColor: Colors.transparent,
+                  hintText: '0',
+                  hintStyle: TextStyle(color: LuxTheme.textMuted),
+                  border: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.border)),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.border)),
+                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: LuxTheme.goldBase)),
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                  isDense: true,
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Harga wajib diisi';
+                  }
+                  if (int.tryParse(value) == null) {
+                    return 'Masukkan angka';
+                  }
+                  return null;
+                },
               ),
+              const SizedBox(height: 32),
 
-              // Delete button (only in edit mode)
-              if (isEditing) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _handleDelete,
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Hapus Produk'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.error,
-                      side: const BorderSide(color: AppTheme.error),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+              // DESKRIPSI
+              _buildLabel('DESKRIPSI (OPSIONAL)'),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descriptionController,
+                maxLines: 5,
+                style: const TextStyle(fontFamily: 'Inter', fontSize: 16, color: LuxTheme.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'Masukkan deskripsi produk',
+                  hintStyle: const TextStyle(color: LuxTheme.textMuted),
+                  filled: true,
+                  fillColor: Colors.transparent,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: const BorderSide(color: LuxTheme.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: const BorderSide(color: LuxTheme.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: const BorderSide(color: LuxTheme.goldBase),
+                  ),
+                  contentPadding: const EdgeInsets.all(16),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Container(
+        color: LuxTheme.bg,
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isEditing) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: _handleDelete,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: LuxTheme.error,
+                    side: const BorderSide(color: LuxTheme.error),
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                  child: Text(
+                    'HAPUS PRODUK',
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.0,
                     ),
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(height: 12),
             ],
-          ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _isLoading ? null : _handleSave,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: LuxTheme.goldBase,
+                  foregroundColor: LuxTheme.bgDark,
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  elevation: 1,
+                ),
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(color: LuxTheme.bgDark, strokeWidth: 2),
+                      )
+                    : Text(
+                        isEditing ? 'SIMPAN PERUBAHAN' : 'TAMBAH PRODUK',
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );

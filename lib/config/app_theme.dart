@@ -18,7 +18,7 @@ class AppTheme {
   static const Color primary = LuxTheme.goldBase;
   static const Color primaryLight = LuxTheme.goldLight;
   static const Color primaryDark = LuxTheme.goldDark;
-  static const Color primarySurface = Color(0xFF332B21); // Dark gold surface
+  static const Color primarySurface = Color(0xFFE0E7FF); // Light blue surface
 
   // Dark navy is now standard dark background
   static const Color navyDark = LuxTheme.bgDark;
@@ -28,9 +28,9 @@ class AppTheme {
   static const Color success = LuxTheme.success;
   static const Color successSurface = LuxTheme.successDim;
   static const Color warning = LuxTheme.warning;
-  static const Color warningSurface = Color(0xFF452A0A);
+  static const Color warningSurface = Color(0xFFFEF3C7);
   static const Color error = LuxTheme.error;
-  static const Color errorSurface = Color(0xFF450A0A);
+  static const Color errorSurface = Color(0xFFFEE2E2);
   static const Color info = LuxTheme.info;
   static const Color infoSurface = LuxTheme.infoDim;
 
@@ -83,13 +83,13 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: Brightness.light,
       scaffoldBackgroundColor: background,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
         primary: primary,
-        onPrimary: LuxTheme.bgDark,
+        onPrimary: Colors.white,
         surface: surface,
         onSurface: textPrimary,
         error: error,

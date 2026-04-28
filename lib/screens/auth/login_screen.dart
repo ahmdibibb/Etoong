@@ -187,7 +187,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       overlayColor: Colors.transparent,
                     ),
                     child: const Text(
-                      'Forgot your password?',
+                      'Lupa password?',
                       style: TextStyle(
                         color: Color(0xFFA0A0A0),
                         fontSize: 14,
@@ -211,7 +211,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Text(
-                      'Don\'t have an account yet? ',
+                      'Belum punya akun? ',
                       style: TextStyle(
                         color: Color(0xFF4A4A4A),
                         fontSize: 14,
@@ -221,7 +221,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     GestureDetector(
                       onTap: () => context.pushReplacement('/register'),
                       child: const Text(
-                        'Register',
+                        'Daftar',
                         style: TextStyle(
                           color: Color(0xFFC290FF),
                           fontSize: 14,

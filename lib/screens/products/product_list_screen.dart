@@ -1,18 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../config/app_theme.dart';
+import '../../config/app_theme.dart' show formatCurrency;
+import '../../config/luxury_theme.dart';
 import '../../providers/product_provider.dart';
 
-class ProductListScreen extends ConsumerWidget {
+class ProductListScreen extends ConsumerStatefulWidget {
   const ProductListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProductListScreen> createState() => _ProductListScreenState();
+}
+
+class _ProductListScreenState extends ConsumerState<ProductListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final productsAsync = ref.watch(productsProvider);
+    final selectedCategory = ref.watch(selectedCategoryNotifierProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: LuxTheme.bg,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,7 +46,7 @@ class ProductListScreen extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.textPrimary,
+                          color: LuxTheme.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -40,13 +55,13 @@ class ProductListScreen extends ConsumerWidget {
                           '${products.length} menu tersedia',
                           style: const TextStyle(
                             fontSize: 13,
-                            color: AppTheme.textMuted,
+                            color: LuxTheme.textSecondary,
                           ),
                         ),
                         loading: () => const Text(
                           'Memuat...',
                           style: TextStyle(
-                              fontSize: 13, color: AppTheme.textMuted),
+                              fontSize: 13, color: LuxTheme.textSecondary),
                         ),
                         error: (_, __) => const SizedBox(),
                       ),
@@ -57,7 +72,7 @@ class ProductListScreen extends ConsumerWidget {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: const BoxDecoration(
-                        color: AppTheme.primary,
+                        color: LuxTheme.goldBase,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(Icons.add,
@@ -72,24 +87,85 @@ class ProductListScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: 'Cari produk...',
                   prefixIcon: const Icon(Icons.search,
-                      size: 20, color: AppTheme.textMuted),
+                      size: 20, color: LuxTheme.textSecondary),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 20, color: LuxTheme.textSecondary),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {});
+                          },
+                        )
+                      : null,
                   filled: true,
-                  fillColor: AppTheme.surface,
+                  fillColor: Colors.transparent,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppTheme.border),
+                    borderSide: BorderSide(color: LuxTheme.goldBase.withValues(alpha: 0.5)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppTheme.border),
+                    borderSide: BorderSide(color: LuxTheme.goldBase.withValues(alpha: 0.5)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: LuxTheme.goldBase, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
                   ),
+                  hintStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: LuxTheme.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+
+            // ─── Category Tabs ───
+            SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _categoryTab(
+                        'Semua',
+                        selectedCategory == null,
+                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(null),
+                      ),
+                    ),
+                    Expanded(
+                      child: _categoryTab(
+                        'Minuman',
+                        selectedCategory == 'Minuman',
+                        () => ref.read(selectedCategoryNotifierProvider.notifier).select('Minuman'),
+                      ),
+                    ),
+                    Expanded(
+                      child: _categoryTab(
+                        'Makanan',
+                        selectedCategory == 'Makanan',
+                        () => ref.read(selectedCategoryNotifierProvider.notifier).select('Makanan'),
+                      ),
+                    ),
+                    Expanded(
+                      child: _categoryTab(
+                        'Snack',
+                        selectedCategory == 'Snack',
+                        () => ref.read(selectedCategoryNotifierProvider.notifier).select('Snack'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -98,88 +174,123 @@ class ProductListScreen extends ConsumerWidget {
             Expanded(
               child: productsAsync.when(
                 data: (products) {
-                  if (products.isEmpty) {
+                  var filteredProducts = products;
+                  if (selectedCategory != null) {
+                    filteredProducts = filteredProducts.where((p) => p.category == selectedCategory).toList();
+                  }
+
+                  final searchQuery = _searchController.text.toLowerCase();
+                  if (searchQuery.isNotEmpty) {
+                    filteredProducts = filteredProducts.where((p) => p.name.toLowerCase().contains(searchQuery)).toList();
+                  }
+
+                  if (filteredProducts.isEmpty) {
                     return Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.inventory_2_outlined,
-                              size: 64, color: AppTheme.textMuted),
+                          const Icon(Icons.search_off_outlined,
+                              size: 64, color: LuxTheme.textSecondary),
                           const SizedBox(height: 12),
                           const Text(
-                            'Belum ada produk',
+                            'Produk tidak ditemukan',
                             style: TextStyle(
                               fontSize: 16,
-                              color: AppTheme.textMuted,
+                              color: LuxTheme.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () =>
-                                context.push('/products/create'),
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Tambah Produk'),
-                          ),
+                          if (searchQuery.isEmpty) ...[
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () =>
+                                  context.push('/products/create'),
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Tambah Produk'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: LuxTheme.goldBase,
+                                foregroundColor: LuxTheme.bgDark,
+                              ),
+                            ),
+                          ]
                         ],
                       ),
                     );
                   }
 
                   return RefreshIndicator(
+                    color: LuxTheme.goldBase,
+                    backgroundColor: Colors.white,
                     onRefresh: () async {
                       ref.read(productsProvider.notifier).loadProducts();
                     },
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                      itemCount: products.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1, color: AppTheme.border),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      itemCount: filteredProducts.length,
                       itemBuilder: (context, index) {
-                        final product = products[index];
-                        return InkWell(
-                          onTap: () => context.push('/products/edit/${product.id}'),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Row(
-                              children: [
-                                // Name & category
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        product.name,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppTheme.textPrimary,
+                        final product = filteredProducts[index];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: LuxTheme.border),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x0A000000), // 4% black shadow
+                                blurRadius: 20,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: InkWell(
+                            onTap: () => context.push('/products/edit/${product.id}'),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                children: [
+                                  // Name & category
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          product.name,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: LuxTheme.textPrimary,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        product.category,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppTheme.textMuted,
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          product.category,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 13,
+                                            color: LuxTheme.textSecondary,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                // Price
-                                Text(
-                                  formatCurrency(product.price),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.primary,
+                                  // Price
+                                  Text(
+                                    formatCurrency(product.price),
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: LuxTheme.goldBase,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(Icons.chevron_right, size: 18, color: AppTheme.textMuted),
-                              ],
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.chevron_right, size: 18, color: LuxTheme.textSecondary),
+                                ],
+                              ),
                             ),
                           ),
                         );
@@ -188,8 +299,8 @@ class ProductListScreen extends ConsumerWidget {
                   );
                 },
                 loading: () =>
-                    const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Error: $e')),
+                    const Center(child: CircularProgressIndicator(color: LuxTheme.goldBase)),
+                error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: LuxTheme.error))),
               ),
             ),
           ],
@@ -197,4 +308,34 @@ class ProductListScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _categoryTab(String label, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.only(top: 8, bottom: 8),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: isSelected ? LuxTheme.goldBase : Colors.transparent,
+              width: 2,
+            ),
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected ? LuxTheme.goldBase : LuxTheme.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
+

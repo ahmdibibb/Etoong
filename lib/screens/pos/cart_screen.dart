@@ -25,16 +25,16 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   int _receivedAmount = 0;
   final _amountController = TextEditingController();
 
-  // Mockup precise colors
-  static const Color _bg = Color(0xFF192127);
-  static const Color _textPrimary = Color(0xFFE2E8F0);
-  static const Color _textSecondary = Color(0xFF9CA3AF);
-  static const Color _accent = Color(0xFFE3DDCD);
-  static const Color _panelBg = Color(0xFF2D3842);
-  static const Color _panelBorder = Color(0xFF43505C);
-  static const Color _iconBtnBg = Color(0xFF3B4754);
-  static const Color _payBtnBg = Color(0xFFDFC28E);
-  static const Color _payBtnText = Color(0xFF1A1E23);
+  // Light Theme palette
+  static const Color _bg = Color(0xFFF7F9FB);
+  static const Color _textPrimary = Color(0xFF1A2B48);
+  static const Color _textSecondary = Color(0xFF6B7280);
+  static const Color _accent = Color(0xFF1A2B48);
+  static const Color _panelBg = Colors.white;
+  static const Color _panelBorder = Color(0xFFE5E7EB);
+  static const Color _iconBtnBg = Color(0xFFE0E7FF); // light blue for active elements
+  static const Color _payBtnBg = Color(0xFF1A2B48);
+  static const Color _payBtnText = Colors.white;
 
   @override
   void dispose() {
@@ -67,7 +67,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1a232c).withValues(alpha: 0.95),
+        backgroundColor: _bg,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
@@ -77,14 +77,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         title: const Text(
           'Pembayaran',
           style: TextStyle(
+            fontFamily: 'Inter',
             fontSize: 20,
             fontWeight: FontWeight.w600,
-            color: _accent,
+            color: _textPrimary,
           ),
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFF334155), height: 1),
+          child: Container(color: _panelBorder, height: 1),
         ),
         actions: [
           if (cart.isNotEmpty)
@@ -124,7 +125,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                       itemCount: cart.length,
-                      separatorBuilder: (context, index) => Divider(color: const Color(0xFF334155).withValues(alpha: 0.3), height: 24),
+                      separatorBuilder: (context, index) => Divider(color: _panelBorder, height: 24),
                       itemBuilder: (context, index) {
                         final item = cart[index];
                         return Row(
@@ -136,17 +137,19 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                   Text(
                                     item.product.name,
                                     style: const TextStyle(
-                                      fontSize: 17,
+                                      fontFamily: 'Inter',
+                                      fontSize: 16,
                                       letterSpacing: 0.2,
-                                      fontWeight: FontWeight.w500,
-                                      color: _accent,
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     formatCurrency(item.product.price),
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontFamily: 'Inter',
+                                      fontSize: 13,
                                       color: _textSecondary,
                                     ),
                                   ),
@@ -157,9 +160,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             Text(
                               formatCurrency(item.subtotal),
                               style: const TextStyle(
+                                fontFamily: 'Inter',
                                 fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                                color: _accent,
+                                fontWeight: FontWeight.w600,
+                                color: _textPrimary,
                               ),
                             ),
                             const SizedBox(width: 16),
@@ -261,6 +265,27 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                       fontSize: 13,
                                       fontWeight: _selectedPaymentMethod == 'EDC' ? FontWeight.w600 : FontWeight.w500,
                                       color: _selectedPaymentMethod == 'EDC' ? _accent : _textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedPaymentMethod = 'Transfer'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _selectedPaymentMethod == 'Transfer' ? _iconBtnBg : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'Transfer',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: _selectedPaymentMethod == 'Transfer' ? FontWeight.w600 : FontWeight.w500,
+                                      color: _selectedPaymentMethod == 'Transfer' ? _accent : _textSecondary,
                                     ),
                                   ),
                                 ),
@@ -456,6 +481,22 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) return;
 
+    final activeId = ref.read(activeSavedOrderIdProvider);
+    if (activeId != null) {
+      ref.read(savedOrdersProvider.notifier).updateOrder(activeId, cart);
+      ref.read(cartProvider.notifier).clear();
+      ref.read(activeSavedOrderIdProvider.notifier).state = null;
+      ref.read(activeSavedOrderNameProvider.notifier).state = null;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pesanan berhasil diperbarui'),
+          backgroundColor: AppTheme.success,
+        ),
+      );
+      return;
+    }
+
     final tableController = TextEditingController();
     final tableName = await showDialog<String>(
       context: context,
@@ -588,7 +629,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             'subtotal': cartItem.subtotal,
           }).toList();
 
-      final backendMethod = method == 'Tunai' ? 'Cash' : 'EDC';
+      // Map UI payment method names to database-accepted values
+      // DB constraint: transactions_payment_method_check accepts 'Cash', 'EDC', 'Transfer'
+      final backendMethod = switch (method) {
+        'Tunai' => 'Cash',
+        'EDC' => 'EDC',
+        'Transfer' => 'Transfer',
+        _ => method,
+      };
 
       final taxAmount = settings.taxEnabled ? (subtotal * (settings.taxRate / 100)).round() : 0;
       final totalAmountWithTax = subtotal + taxAmount;
@@ -604,8 +652,17 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
       ref.read(cartProvider.notifier).clear();
 
+      final activeId = ref.read(activeSavedOrderIdProvider);
+      if (activeId != null) {
+        ref.read(savedOrdersProvider.notifier).deleteOrder(activeId);
+        ref.read(activeSavedOrderIdProvider.notifier).state = null;
+        ref.read(activeSavedOrderNameProvider.notifier).state = null;
+      }
+
       ref.invalidate(todayTransactionsProvider);
+      ref.invalidate(recentTransactionsProvider);
       ref.invalidate(dailySalesProvider);
+      ref.invalidate(todayStatsProvider);
 
       if (mounted) {
         Navigator.pop(context);
@@ -642,12 +699,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final changeAmount = _receivedAmount - total;
       _processPayment('Tunai', settings, receivedAmount: _receivedAmount, changeAmount: changeAmount);
     } else {
+      final isEdc = _selectedPaymentMethod == 'EDC';
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Konfirmasi Pembayaran'),
-          content: const Text('Apakah pelanggan sudah berhasil melakukan pembayaran via Mesin EDC?'),
+          content: Text(isEdc 
+            ? 'Apakah pelanggan sudah berhasil melakukan pembayaran via Mesin EDC?'
+            : 'Apakah pelanggan sudah berhasil melakukan transfer?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -657,7 +717,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                _processPayment('EDC', settings);
+                _processPayment(_selectedPaymentMethod, settings);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primary,

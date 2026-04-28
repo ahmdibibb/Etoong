@@ -9,11 +9,32 @@ import '../../providers/cart_provider.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../widgets/product_card.dart';
 
-class PosScreen extends ConsumerWidget {
+class PosScreen extends ConsumerStatefulWidget {
   const PosScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PosScreen> createState() => _PosScreenState();
+}
+
+class _PosScreenState extends ConsumerState<PosScreen> {
+  late final TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    // Sinkronkan text awal dengan state global jika sebelumnya pengguna mencari sesuatu lalu pindah screen
+    final initialQuery = ref.read(searchQueryNotifierProvider);
+    _searchController = TextEditingController(text: initialQuery);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final filteredProducts = ref.watch(filteredProductsProvider);
     final selectedCategory = ref.watch(selectedCategoryNotifierProvider);
     final cart = ref.watch(cartProvider);
@@ -33,8 +54,11 @@ class PosScreen extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: TextField(
-                      onChanged: (value) =>
-                          ref.read(searchQueryNotifierProvider.notifier).update(value),
+                      controller: _searchController,
+                      onChanged: (value) {
+                        ref.read(searchQueryNotifierProvider.notifier).update(value);
+                        setState(() {}); // Untuk memicu rebuild ikon clear
+                      },
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 14,
@@ -44,11 +68,24 @@ class PosScreen extends ConsumerWidget {
                         hintText: 'Cari menu...',
                         suffixIcon: Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: Icon(
-                            Icons.search,
-                            size: 20,
-                            color: LuxTheme.goldBase.withValues(alpha: 0.7),
-                          ),
+                          child: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: Icon(
+                                    Icons.close,
+                                    size: 20,
+                                    color: LuxTheme.goldBase.withValues(alpha: 0.7),
+                                  ),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    ref.read(searchQueryNotifierProvider.notifier).update('');
+                                    setState(() {});
+                                  },
+                                )
+                              : Icon(
+                                  Icons.search,
+                                  size: 20,
+                                  color: LuxTheme.goldBase.withValues(alpha: 0.7),
+                                ),
                         ),
                         filled: true,
                         fillColor: Colors.transparent,
@@ -122,39 +159,49 @@ class PosScreen extends ConsumerWidget {
             // ─── Category Tabs ───
             SizedBox(
               height: 48,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
+              width: double.infinity,
+              child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                children: [
-                  _categoryTab(
-                    'Semua',
-                    selectedCategory == null,
-                    () => ref
-                        .read(selectedCategoryNotifierProvider.notifier)
-                        .select(null),
-                  ),
-                  _categoryTab(
-                    'Minuman',
-                    selectedCategory == 'Minuman',
-                    () => ref
-                        .read(selectedCategoryNotifierProvider.notifier)
-                        .select('Minuman'),
-                  ),
-                  _categoryTab(
-                    'Makanan',
-                    selectedCategory == 'Makanan',
-                    () => ref
-                        .read(selectedCategoryNotifierProvider.notifier)
-                        .select('Makanan'),
-                  ),
-                  _categoryTab(
-                    'Snack',
-                    selectedCategory == 'Snack',
-                    () => ref
-                        .read(selectedCategoryNotifierProvider.notifier)
-                        .select('Snack'),
-                  ),
-                ],
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _categoryTab(
+                        'Semua',
+                        selectedCategory == null,
+                        () => ref
+                            .read(selectedCategoryNotifierProvider.notifier)
+                            .select(null),
+                      ),
+                    ),
+                    Expanded(
+                      child: _categoryTab(
+                        'Minuman',
+                        selectedCategory == 'Minuman',
+                        () => ref
+                            .read(selectedCategoryNotifierProvider.notifier)
+                            .select('Minuman'),
+                      ),
+                    ),
+                    Expanded(
+                      child: _categoryTab(
+                        'Makanan',
+                        selectedCategory == 'Makanan',
+                        () => ref
+                            .read(selectedCategoryNotifierProvider.notifier)
+                            .select('Makanan'),
+                      ),
+                    ),
+                    Expanded(
+                      child: _categoryTab(
+                        'Snack',
+                        selectedCategory == 'Snack',
+                        () => ref
+                            .read(selectedCategoryNotifierProvider.notifier)
+                            .select('Snack'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             
@@ -335,7 +382,6 @@ class PosScreen extends ConsumerWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.only(right: 24),
         padding: const EdgeInsets.only(top: 8, bottom: 8),
         decoration: BoxDecoration(
           border: Border(
@@ -380,6 +426,10 @@ class PosScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      isDismissible: true,
+      enableDrag: true,
+      useRootNavigator: true,
+      barrierColor: Colors.black54,
       builder: (ctx) => DraggableScrollableSheet(
         initialChildSize: 0.6,
         minChildSize: 0.4,
@@ -494,13 +544,43 @@ class PosScreen extends ConsumerWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 16),
-                              // Item summary
-                              Text(
-                                order.items.map((i) => '${i.quantity}x ${i.product.name}').join(', '),
-                                style: const TextStyle(fontSize: 13, color: LuxTheme.textSecondary),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                              const SizedBox(height: 12),
+                              // Item summary (up to 3 items)
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: LuxTheme.surfaceLight.withValues(alpha: 0.5),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    for (int i = 0; i < (order.items.length > 3 ? 3 : order.items.length); i++)
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 6),
+                                        child: Row(
+                                          children: [
+                                            SizedBox(
+                                              width: 28,
+                                              child: Text('${order.items[i].quantity}x', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: LuxTheme.goldBase)),
+                                            ),
+                                            Expanded(
+                                              child: Text(order.items[i].product.name, style: const TextStyle(fontSize: 13, color: LuxTheme.textPrimary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                            ),
+                                            Text(formatCurrency(order.items[i].subtotal), style: const TextStyle(fontSize: 13, color: LuxTheme.textMuted)),
+                                          ],
+                                        ),
+                                      ),
+                                    if (order.items.length > 3)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          '+ ${order.items.length - 3} item lainnya...',
+                                          style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: LuxTheme.textMuted),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 16),
                               Row(
@@ -533,6 +613,8 @@ class PosScreen extends ConsumerWidget {
                                             ref.read(cartProvider.notifier).addItem(item.product);
                                           }
                                         }
+                                        ref.read(activeSavedOrderIdProvider.notifier).state = order.id;
+                                        ref.read(activeSavedOrderNameProvider.notifier).state = order.tableName;
                                         Navigator.pop(ctx);
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           SnackBar(
