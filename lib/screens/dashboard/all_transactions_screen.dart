@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../models/transaction.dart';
 import '../../providers/transaction_provider.dart';
-import '../../widgets/custom_date_picker.dart';
-import '../../widgets/transaction_detail_sheet.dart';
-import '../../widgets/transaction_tile.dart';
+import '../reports/widgets/custom_date_picker.dart';
+import 'widgets/transaction_detail_sheet.dart';
+import 'widgets/transaction_tile.dart';
 
 class AllTransactionsScreen extends ConsumerStatefulWidget {
   const AllTransactionsScreen({super.key});

@@ -3,41 +3,41 @@ import 'package:google_fonts/google_fonts.dart';
 import 'luxury_theme.dart';
 
 class AppTheme {
-  // === COLORS (Mapped to LuxTheme) ===
-  static const Color background = LuxTheme.bg;
-  static const Color surface = LuxTheme.surface;
-  static const Color surfaceDim = LuxTheme.surfaceLight;
-  static const Color border = LuxTheme.border;
-  static const Color borderDark = LuxTheme.borderLight;
+  // === COLORS (Mapped to AppColors) ===
+  static const Color background = AppColors.bg;
+  static const Color surface = AppColors.surface;
+  static const Color surfaceDim = AppColors.surfaceLight;
+  static const Color border = AppColors.border;
+  static const Color borderDark = AppColors.borderLight;
 
-  static const Color textPrimary = LuxTheme.textPrimary;
-  static const Color textSecondary = LuxTheme.textSecondary;
-  static const Color textMuted = LuxTheme.textMuted;
+  static const Color textPrimary = AppColors.textPrimary;
+  static const Color textSecondary = AppColors.textSecondary;
+  static const Color textMuted = AppColors.textMuted;
 
   // Primary = Gold (matching luxury dashboard)
-  static const Color primary = LuxTheme.goldBase;
-  static const Color primaryLight = LuxTheme.goldLight;
-  static const Color primaryDark = LuxTheme.goldDark;
+  static const Color primary = AppColors.goldBase;
+  static const Color primaryLight = AppColors.goldLight;
+  static const Color primaryDark = AppColors.goldDark;
   static const Color primarySurface = Color(0xFFE0E7FF); // Light blue surface
 
   // Dark navy is now standard dark background
-  static const Color navyDark = LuxTheme.bgDark;
-  static const Color navyMedium = LuxTheme.bg;
-  static const Color navyLight = LuxTheme.surface;
+  static const Color navyDark = AppColors.bgDark;
+  static const Color navyMedium = AppColors.bg;
+  static const Color navyLight = AppColors.surface;
 
-  static const Color success = LuxTheme.success;
-  static const Color successSurface = LuxTheme.successDim;
-  static const Color warning = LuxTheme.warning;
+  static const Color success = AppColors.success;
+  static const Color successSurface = AppColors.successDim;
+  static const Color warning = AppColors.warning;
   static const Color warningSurface = Color(0xFFFEF3C7);
-  static const Color error = LuxTheme.error;
+  static const Color error = AppColors.error;
   static const Color errorSurface = Color(0xFFFEE2E2);
-  static const Color info = LuxTheme.info;
-  static const Color infoSurface = LuxTheme.infoDim;
+  static const Color info = AppColors.info;
+  static const Color infoSurface = AppColors.infoDim;
 
   // Chart colors
-  static const Color chartPrimary = LuxTheme.goldBase;
-  static const Color chartSecondary = LuxTheme.goldLight;
-  static const Color chartGreen = LuxTheme.success;
+  static const Color chartPrimary = AppColors.goldBase;
+  static const Color chartSecondary = AppColors.goldLight;
+  static const Color chartGreen = AppColors.success;
   static const Color chartPurple = Color(0xFF9333EA);
   static const Color chartPink = Color(0xFFDB2777);
 
@@ -242,22 +242,4 @@ class AppTheme {
       ),
     );
   }
-}
-
-// === Currency Formatter ===
-String formatCurrency(int amount) {
-  final formatted = amount.toString().replaceAllMapped(
-        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-        (match) => '${match[1]}.',
-      );
-  return 'Rp $formatted';
-}
-
-String formatCurrencyShort(int amount) {
-  if (amount >= 1000000) {
-    return 'Rp ${(amount / 1000000).toStringAsFixed(1)}jt';
-  } else if (amount >= 1000) {
-    return 'Rp ${(amount / 1000).toStringAsFixed(0)}rb';
-  }
-  return 'Rp $amount';
 }

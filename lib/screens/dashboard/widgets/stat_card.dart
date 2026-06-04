@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../config/app_theme.dart';
+import '../../../config/app_theme.dart';
 
 class StatCard extends StatelessWidget {
   final String title;

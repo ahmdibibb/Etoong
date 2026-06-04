@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import '../../../config/luxury_theme.dart';
+import '../../../providers/saved_order_provider.dart';
+import '../../../providers/cart_provider.dart';
+import '../../../utils/currency_formatter.dart';
+
+class SavedOrdersSheet extends ConsumerWidget {
+  final ScrollController? scrollController;
+
+  const SavedOrdersSheet({super.key, this.scrollController});
+
+  static void show(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      isDismissible: true,
+      enableDrag: true,
+      useRootNavigator: true,
+      barrierColor: Colors.black54,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        minChildSize: 0.4,
+        maxChildSize: 0.85,
+        builder: (_, scrollController) => SavedOrdersSheet(scrollController: scrollController),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orders = ref.watch(savedOrdersProvider);
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: LuxTheme.bgDark,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: LuxTheme.borderLight,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.bookmark, color: LuxTheme.goldBase, size: 22),
+                const SizedBox(width: 8),
+                Text(
+                  'Pesanan Tersimpan',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: LuxTheme.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: LuxTheme.border),
+          Expanded(
+            child: orders.isEmpty
+                ? const Center(
+                    child: Text('Tidak ada pesanan tersimpan',
+                        style: TextStyle(color: LuxTheme.textSecondary)),
+                  )
+                : ListView.separated(
+                    controller: scrollController,
+                    padding: const EdgeInsets.all(20),
+                    itemCount: orders.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 16),
+                    itemBuilder: (context, index) {
+                      final order = orders[index];
+                      final timeAgo = DateTime.now().difference(order.createdAt);
+                      String timeLabel;
+                      if (timeAgo.inMinutes < 60) {
+                        timeLabel = '${timeAgo.inMinutes} menit lalu';
+                      } else {
+                        timeLabel = DateFormat('HH:mm').format(order.createdAt);
+                      }
+
+                      return Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: LuxTheme.cardDecoration(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: LuxTheme.goldBase.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(Icons.table_restaurant, color: LuxTheme.goldBase, size: 20),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        order.tableName,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: LuxTheme.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${order.itemCount} item • $timeLabel',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: LuxTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  formatCurrency(order.total),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: LuxTheme.goldBase,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            // Item summary (up to 3 items)
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: LuxTheme.surfaceLight.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (int i = 0; i < (order.items.length > 3 ? 3 : order.items.length); i++)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Row(
+                                        children: [
+                                          SizedBox(
+                                            width: 28,
+                                            child: Text('${order.items[i].quantity}x', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: LuxTheme.goldBase)),
+                                          ),
+                                          Expanded(
+                                            child: Text(order.items[i].product.name, style: const TextStyle(fontSize: 13, color: LuxTheme.textPrimary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          ),
+                                          Text(formatCurrency(order.items[i].subtotal), style: const TextStyle(fontSize: 13, color: LuxTheme.textMuted)),
+                                        ],
+                                      ),
+                                    ),
+                                  if (order.items.length > 3)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '+ ${order.items.length - 3} item lainnya...',
+                                        style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: LuxTheme.textMuted),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      ref.read(savedOrdersProvider.notifier).deleteOrder(order.id);
+                                    },
+                                    icon: const Icon(Icons.delete_outline, size: 16),
+                                    label: const Text('Hapus'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: LuxTheme.error,
+                                      side: const BorderSide(color: LuxTheme.error),
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  flex: 2,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      final items = ref.read(savedOrdersProvider.notifier).loadOrder(order.id);
+                                      // Clear current cart and load saved items
+                                      ref.read(cartProvider.notifier).clear();
+                                      for (final item in items) {
+                                        for (int i = 0; i < item.quantity; i++) {
+                                          ref.read(cartProvider.notifier).addItem(item.product);
+                                        }
+                                      }
+                                      ref.read(activeSavedOrderIdProvider.notifier).set(order.id);
+                                      ref.read(activeSavedOrderNameProvider.notifier).set(order.tableName);
+                                      Navigator.pop(context);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Pesanan "${order.tableName}" dimuat ke kasir', style: const TextStyle(color: LuxTheme.bgDark)),
+                                          backgroundColor: LuxTheme.goldBase,
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.shopping_cart_checkout, size: 16),
+                                    label: const Text('Muat Transaksi', style: TextStyle(fontWeight: FontWeight.w600)),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: LuxTheme.goldBase,
+                                      foregroundColor: LuxTheme.bgDark,
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

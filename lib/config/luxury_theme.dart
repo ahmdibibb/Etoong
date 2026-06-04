@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Refactored to Light Theme (Dashboard styling) while retaining 'LuxTheme' naming to avoid massive refactoring errors.
-class LuxTheme {
+/// Refactored to Light Theme (Dashboard styling) while retaining 'LuxTheme' naming via typedef to avoid breaking existing imports.
+class AppColors {
   // ─── Backgrounds ───
   static const Color bg = Color(0xFFF7F9FB); 
   static const Color bgDark = Colors.white; 
@@ -58,3 +58,7 @@ class LuxTheme {
     );
   }
 }
+
+@Deprecated('Use AppColors instead')
+typedef LuxTheme = AppColors;
+

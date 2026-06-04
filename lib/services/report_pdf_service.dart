@@ -2,7 +2,8 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import '../config/app_theme.dart';
+
+import '../utils/currency_formatter.dart';
 import '../providers/report_provider.dart';
 import '../providers/settings_provider.dart';
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../config/app_theme.dart' show formatCurrency;
-import '../config/luxury_theme.dart';
-import '../models/product.dart';
+import '../../../utils/currency_formatter.dart';
+import '../../../config/luxury_theme.dart';
+import '../../../models/product.dart';
 
 class ProductCard extends StatelessWidget {
   final Product product;

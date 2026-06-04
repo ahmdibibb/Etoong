@@ -1,7 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../config/app_theme.dart';
+import '../../../config/app_theme.dart';
+import '../../../utils/currency_formatter.dart';
 
 class SalesBarChart extends StatelessWidget {
   final List<Map<String, dynamic>> dailySales;

@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../config/app_theme.dart';
+import '../../utils/currency_formatter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
+
+import 'widgets/cart_item_tile.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -128,71 +131,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       separatorBuilder: (context, index) => Divider(color: _panelBorder, height: 24),
                       itemBuilder: (context, index) {
                         final item = cart[index];
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.product.name,
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 16,
-                                      letterSpacing: 0.2,
-                                      fontWeight: FontWeight.w600,
-                                      color: _textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    formatCurrency(item.product.price),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13,
-                                      color: _textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Item Total
-                            Text(
-                              formatCurrency(item.subtotal),
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: _textPrimary,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            // Quantity Controls aligned like mockup
-                            Row(
-                              children: [
-                                _circularBtn(
-                                  Icons.remove,
-                                  () => ref.read(cartProvider.notifier).removeItem(item.product),
-                                ),
-                                Container(
-                                  width: 24,
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    '${item.quantity}',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w500,
-                                      color: _accent,
-                                    ),
-                                  ),
-                                ),
-                                _circularBtn(
-                                  Icons.add,
-                                  () => ref.read(cartProvider.notifier).addItem(item.product),
-                                ),
-                              ],
-                            ),
-                          ],
+                        return CartItemTile(
+                          item: item,
+                          onAdd: () => ref.read(cartProvider.notifier).addItem(item.product),
+                          onRemove: () => ref.read(cartProvider.notifier).removeItem(item.product),
                         );
                       },
                     ),
@@ -444,23 +386,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     );
   }
 
-  Widget _circularBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.grey.shade500, width: 1),
-        ),
-        alignment: Alignment.center,
-        child: Icon(icon, size: 14, color: _accent),
-      ),
-    );
-  }
-
   Widget _actionBtn(IconData icon, VoidCallback onTap) {
     return Container(
       decoration: BoxDecoration(
@@ -485,8 +410,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     if (activeId != null) {
       ref.read(savedOrdersProvider.notifier).updateOrder(activeId, cart);
       ref.read(cartProvider.notifier).clear();
-      ref.read(activeSavedOrderIdProvider.notifier).state = null;
-      ref.read(activeSavedOrderNameProvider.notifier).state = null;
+      ref.read(activeSavedOrderIdProvider.notifier).set(null);
+      ref.read(activeSavedOrderNameProvider.notifier).set(null);
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -655,8 +580,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final activeId = ref.read(activeSavedOrderIdProvider);
       if (activeId != null) {
         ref.read(savedOrdersProvider.notifier).deleteOrder(activeId);
-        ref.read(activeSavedOrderIdProvider.notifier).state = null;
-        ref.read(activeSavedOrderNameProvider.notifier).state = null;
+        ref.read(activeSavedOrderIdProvider.notifier).set(null);
+        ref.read(activeSavedOrderNameProvider.notifier).set(null);
       }
 
       ref.invalidate(todayTransactionsProvider);
