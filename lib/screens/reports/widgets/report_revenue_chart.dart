@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
 import '../../../config/luxury_theme.dart';
 import '../../../providers/report_provider.dart';
@@ -85,7 +86,8 @@ class ReportRevenueChart extends StatelessWidget {
       }
     } else {
       final days = report.endDate.difference(report.startDate).inDays + 1;
-      if (days <= 14) {
+      if (days <= 31) {
+        // Case 1: <= 31 hari (Harian)
         for (int i = 0; i < days; i++) {
           final d = report.startDate.add(Duration(days: i));
           labels.add('${d.day}/${d.month}');
@@ -93,14 +95,50 @@ class ReportRevenueChart extends StatelessWidget {
         for (var tx in report.transactions) {
           final d = tx.createdAt.toLocal();
           final label = '${d.day}/${d.month}';
+          if (labels.contains(label)) {
+            totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
+          }
+        }
+      } else if (days <= 180) {
+        // Case 2: 32 s/d 180 hari (Mingguan)
+        final weeks = (days / 7).ceil();
+        for (int i = 0; i < weeks; i++) {
+          final d = report.startDate.add(Duration(days: i * 7));
+          labels.add('${d.day}/${d.month}');
+        }
+        for (var tx in report.transactions) {
+          final txDate = tx.createdAt.toLocal();
+          final startMidnight = DateTime(report.startDate.year, report.startDate.month, report.startDate.day);
+          final txMidnight = DateTime(txDate.year, txDate.month, txDate.day);
+          final txDiffDays = txMidnight.difference(startMidnight).inDays;
+          int weekIndex = (txDiffDays / 7).floor();
+          if (weekIndex < 0) weekIndex = 0;
+          if (weekIndex >= weeks) weekIndex = weeks - 1;
+          
+          final label = labels[weekIndex];
           totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
         }
       } else {
-        labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+        // Case 3: > 180 hari (Bulanan)
+        var current = DateTime(report.startDate.year, report.startDate.month, 1);
+        final end = DateTime(report.endDate.year, report.endDate.month, 1);
+        final Map<String, String> monthKeysToLabels = {};
+        
+        while (current.isBefore(end) || current.isAtSameMomentAs(end)) {
+          final label = DateFormat('MMM yy').format(current);
+          final key = '${current.year}-${current.month}';
+          labels.add(label);
+          monthKeysToLabels[key] = label;
+          current = DateTime(current.year, current.month + 1, 1);
+        }
+        
         for (var tx in report.transactions) {
-          final dayIndex = tx.createdAt.toLocal().weekday - 1;
-          final label = labels[dayIndex];
-          totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
+          final txDate = tx.createdAt.toLocal();
+          final key = '${txDate.year}-${txDate.month}';
+          final label = monthKeysToLabels[key];
+          if (label != null) {
+            totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
+          }
         }
       }
     }
@@ -143,28 +181,43 @@ class ReportRevenueChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               interval: 1,
-              reservedSize: 36,
+              reservedSize: 44,
               getTitlesWidget: (value, meta) {
                 if (value % 1 != 0) return const SizedBox.shrink();
                 
                 final idx = value.toInt();
                 if (idx < 0 || idx >= labels.length) return const SizedBox.shrink();
                 
-                // Mencegah label saling bertumpuk di mode bulanan (sembunyikan angka genap dari tulisan sumbu X)
+                final isSlanted = period == ReportPeriod.custom || period == ReportPeriod.monthly;
+
+                // Mencegah label saling bertumpuk di mode bulanan
                 if (period == ReportPeriod.monthly && idx % 2 != 0) {
                   return const SizedBox.shrink();
                 }
+                // Mencegah label saling bertumpuk di mode custom date range
+                if (period == ReportPeriod.custom) {
+                  if (labels.length > 15 && idx % 2 != 0) {
+                    return const SizedBox.shrink();
+                  }
+                }
+
+                final textWidget = Text(
+                  labels[idx],
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w500,
+                    color: LuxTheme.textSecondary,
+                  ),
+                );
 
                 return Padding(
-                  padding: const EdgeInsets.only(top: 12.0),
-                  child: Text(
-                    labels[idx],
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      color: LuxTheme.textSecondary,
-                    ),
-                  ),
+                  padding: const EdgeInsets.only(top: 10.0),
+                  child: isSlanted
+                      ? Transform.rotate(
+                          angle: -0.4, // Miring miring ke kiri (~23 derajat)
+                          child: textWidget,
+                        )
+                      : textWidget,
                 );
               },
             ),

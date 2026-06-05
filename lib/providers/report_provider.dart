@@ -143,11 +143,11 @@ class ReportData {
   }
 
   double get cashPercentage =>
-      totalTransactions == 0 ? 0 : (cashCount / totalTransactions) * 100;
+      totalSales == 0 ? 0 : (cashTotal / totalSales) * 100;
   double get edcPercentage =>
-      totalTransactions == 0 ? 0 : (edcCount / totalTransactions) * 100;
+      totalSales == 0 ? 0 : (edcTotal / totalSales) * 100;
   double get transferPercentage =>
-      totalTransactions == 0 ? 0 : (transferCount / totalTransactions) * 100;
+      totalSales == 0 ? 0 : (transferTotal / totalSales) * 100;
 
   /// Total quantity of all products sold across all transactions
   int get totalProductsSold {
