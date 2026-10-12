@@ -93,7 +93,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: LuxTheme.textPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
         _iconButton(Icons.chevron_right, _nextMonth),
@@ -108,10 +108,10 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          border: Border.all(color: LuxTheme.borderLight.withValues(alpha: 0.5)),
+          border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, size: 20, color: LuxTheme.textPrimary),
+        child: Icon(icon, size: 20, color: AppColors.textPrimary),
       ),
     );
   }
@@ -130,7 +130,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: LuxTheme.textSecondary,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ),
@@ -186,7 +186,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w400,
-            color: LuxTheme.borderLight,
+            color: AppColors.borderLight,
           ),
         ),
       );
@@ -200,7 +200,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
     Widget innerCell = Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: isSelected ? LuxTheme.info : Colors.transparent,
+        color: isSelected ? AppColors.info : Colors.transparent,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
@@ -209,7 +209,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
         style: TextStyle(
           fontSize: 14,
           fontWeight: isSelected ? FontWeight.w600 : (isToday ? FontWeight.bold : FontWeight.w500),
-          color: isSelected ? Colors.white : (isToday ? LuxTheme.info : LuxTheme.textPrimary),
+          color: isSelected ? Colors.white : (isToday ? AppColors.info : AppColors.textPrimary),
         ),
       ),
     );
@@ -222,7 +222,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
 
     if (inRange) {
       return Container(
-        color: LuxTheme.infoDim.withValues(alpha: 0.5),
+        color: AppColors.infoDim.withValues(alpha: 0.5),
         child: clickableCell,
       );
     }
@@ -234,7 +234,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
           children: [
             Positioned(
               right: 0, top: 0, bottom: 0, left: 24, // draw to right
-              child: Container(color: LuxTheme.infoDim.withValues(alpha: 0.5)),
+              child: Container(color: AppColors.infoDim.withValues(alpha: 0.5)),
             ),
             clickableCell,
           ],
@@ -245,7 +245,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
           children: [
             Positioned(
               left: 0, top: 0, bottom: 0, right: 24, // draw to left
-              child: Container(color: LuxTheme.infoDim.withValues(alpha: 0.5)),
+              child: Container(color: AppColors.infoDim.withValues(alpha: 0.5)),
             ),
             clickableCell,
           ],
@@ -291,7 +291,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
                   child: const Text(
                     'Batal',
                     style: TextStyle(
-                      color: LuxTheme.textSecondary,
+                      color: AppColors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -310,7 +310,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: LuxTheme.info,
+                    backgroundColor: AppColors.info,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(

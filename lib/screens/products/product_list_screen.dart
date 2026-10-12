@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../utils/currency_formatter.dart';
 import '../../config/luxury_theme.dart';
+import '../../config/app_constants.dart';
 import '../../providers/product_provider.dart';
 
 class ProductListScreen extends ConsumerStatefulWidget {
@@ -27,7 +28,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
     final selectedCategory = ref.watch(selectedCategoryNotifierProvider);
 
     return Scaffold(
-      backgroundColor: LuxTheme.bg,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,7 +47,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
-                          color: LuxTheme.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -55,15 +56,15 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                           '${products.length} menu tersedia',
                           style: const TextStyle(
                             fontSize: 13,
-                            color: LuxTheme.textSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                         loading: () => const Text(
                           'Memuat...',
                           style: TextStyle(
-                              fontSize: 13, color: LuxTheme.textSecondary),
+                              fontSize: 13, color: AppColors.textSecondary),
                         ),
-                        error: (_, __) => const SizedBox(),
+                        error: (_, _) => const SizedBox(),
                       ),
                     ],
                   ),
@@ -72,7 +73,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: const BoxDecoration(
-                        color: LuxTheme.goldBase,
+                        color: AppColors.goldBase,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(Icons.add,
@@ -92,10 +93,10 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 decoration: InputDecoration(
                   hintText: 'Cari produk...',
                   prefixIcon: const Icon(Icons.search,
-                      size: 20, color: LuxTheme.textSecondary),
+                      size: 20, color: AppColors.textSecondary),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close, size: 20, color: LuxTheme.textSecondary),
+                          icon: const Icon(Icons.close, size: 20, color: AppColors.textSecondary),
                           onPressed: () {
                             _searchController.clear();
                             setState(() {});
@@ -106,15 +107,15 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                   fillColor: Colors.transparent,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: LuxTheme.goldBase.withValues(alpha: 0.5)),
+                    borderSide: BorderSide(color: AppColors.goldBase.withValues(alpha: 0.5)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: LuxTheme.goldBase.withValues(alpha: 0.5)),
+                    borderSide: BorderSide(color: AppColors.goldBase.withValues(alpha: 0.5)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: LuxTheme.goldBase, width: 1.5),
+                    borderSide: const BorderSide(color: AppColors.goldBase, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -123,7 +124,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                   hintStyle: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
-                    color: LuxTheme.textSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ),
@@ -146,23 +147,23 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     ),
                     Expanded(
                       child: _categoryTab(
-                        'Minuman',
-                        selectedCategory == 'Minuman',
-                        () => ref.read(selectedCategoryNotifierProvider.notifier).select('Minuman'),
+                        AppCategories.minuman,
+                        selectedCategory == AppCategories.minuman,
+                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(AppCategories.minuman),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
-                        'Makanan',
-                        selectedCategory == 'Makanan',
-                        () => ref.read(selectedCategoryNotifierProvider.notifier).select('Makanan'),
+                        AppCategories.makanan,
+                        selectedCategory == AppCategories.makanan,
+                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(AppCategories.makanan),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
-                        'Snack',
-                        selectedCategory == 'Snack',
-                        () => ref.read(selectedCategoryNotifierProvider.notifier).select('Snack'),
+                        AppCategories.snack,
+                        selectedCategory == AppCategories.snack,
+                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(AppCategories.snack),
                       ),
                     ),
                   ],
@@ -190,13 +191,13 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(Icons.search_off_outlined,
-                              size: 64, color: LuxTheme.textSecondary),
+                              size: 64, color: AppColors.textSecondary),
                           const SizedBox(height: 12),
                           const Text(
                             'Produk tidak ditemukan',
                             style: TextStyle(
                               fontSize: 16,
-                              color: LuxTheme.textSecondary,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                           if (searchQuery.isEmpty) ...[
@@ -207,8 +208,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                               icon: const Icon(Icons.add, size: 18),
                               label: const Text('Tambah Produk'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: LuxTheme.goldBase,
-                                foregroundColor: LuxTheme.bgDark,
+                                backgroundColor: AppColors.goldBase,
+                                foregroundColor: AppColors.bgDark,
                               ),
                             ),
                           ]
@@ -218,7 +219,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                   }
 
                   return RefreshIndicator(
-                    color: LuxTheme.goldBase,
+                    color: AppColors.goldBase,
                     backgroundColor: Colors.white,
                     onRefresh: () async {
                       ref.read(productsProvider.notifier).loadProducts();
@@ -233,7 +234,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: LuxTheme.border),
+                            border: Border.all(color: AppColors.border),
                             boxShadow: const [
                               BoxShadow(
                                 color: Color(0x0A000000), // 4% black shadow
@@ -260,7 +261,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                             fontFamily: 'Inter',
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600,
-                                            color: LuxTheme.textPrimary,
+                                            color: AppColors.textPrimary,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -271,7 +272,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                           style: const TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 13,
-                                            color: LuxTheme.textSecondary,
+                                            color: AppColors.textSecondary,
                                           ),
                                         ),
                                       ],
@@ -284,11 +285,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                       fontFamily: 'Inter',
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: LuxTheme.goldBase,
+                                      color: AppColors.goldBase,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Icon(Icons.chevron_right, size: 18, color: LuxTheme.textSecondary),
+                                  const Icon(Icons.chevron_right, size: 18, color: AppColors.textSecondary),
                                 ],
                               ),
                             ),
@@ -299,8 +300,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                   );
                 },
                 loading: () =>
-                    const Center(child: CircularProgressIndicator(color: LuxTheme.goldBase)),
-                error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: LuxTheme.error))),
+                    const Center(child: CircularProgressIndicator(color: AppColors.goldBase)),
+                error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: AppColors.error))),
               ),
             ),
           ],
@@ -318,7 +319,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? LuxTheme.goldBase : Colors.transparent,
+              color: isSelected ? AppColors.goldBase : Colors.transparent,
               width: 2,
             ),
           ),
@@ -330,7 +331,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
               fontFamily: 'Inter',
               fontSize: 14,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? LuxTheme.goldBase : LuxTheme.textSecondary,
+              color: isSelected ? AppColors.goldBase : AppColors.textSecondary,
             ),
           ),
         ),

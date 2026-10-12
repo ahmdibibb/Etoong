@@ -31,7 +31,7 @@ class ProductCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: quantity > 0
-                ? LuxTheme.goldBase
+                ? AppColors.goldBase
                 : Colors.transparent,
             width: quantity > 0 ? 1.5 : 0,
           ),
@@ -65,7 +65,7 @@ class ProductCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: LuxTheme.goldBase,
+                  color: AppColors.goldBase,
                 ),
               ),
               const Spacer(),
@@ -86,7 +86,7 @@ class ProductCard extends StatelessWidget {
           width: double.infinity,
           height: 36, // Fixed height for exact vertical centering
           decoration: BoxDecoration(
-            color: LuxTheme.goldBase,
+            color: AppColors.goldBase,
             borderRadius: BorderRadius.circular(8),
           ),
           child: const Row(
@@ -113,9 +113,9 @@ class ProductCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: LuxTheme.surfaceLight,
+        color: AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: LuxTheme.goldBase),
+        border: Border.all(color: AppColors.goldBase),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -125,7 +125,7 @@ class ProductCard extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Icon(Icons.remove, size: 16, color: LuxTheme.goldBase),
+              child: Icon(Icons.remove, size: 16, color: AppColors.goldBase),
             ),
           ),
           Text(
@@ -133,7 +133,7 @@ class ProductCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: LuxTheme.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           GestureDetector(
@@ -141,7 +141,7 @@ class ProductCard extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Icon(Icons.add, size: 16, color: LuxTheme.goldBase),
+              child: Icon(Icons.add, size: 16, color: AppColors.goldBase),
             ),
           ),
         ],

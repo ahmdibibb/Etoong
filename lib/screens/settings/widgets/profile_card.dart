@@ -65,7 +65,7 @@ class ProfileCard extends ConsumerWidget {
                 ],
               ),
               loading: () => const Text('Loading...', style: TextStyle(color: textSecondary)),
-              error: (_, __) => const Text('Pengguna', style: TextStyle(color: textSecondary)),
+              error: (_, _) => const Text('Pengguna', style: TextStyle(color: textSecondary)),
             ),
           ),
         ],

@@ -28,11 +28,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final reportAsync = ref.watch(reportDataProvider);
 
     return Scaffold(
-      backgroundColor: LuxTheme.bg,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: RefreshIndicator(
-          color: LuxTheme.goldBase,
-          backgroundColor: LuxTheme.surface,
+          color: AppColors.goldBase,
+          backgroundColor: AppColors.surface,
           onRefresh: () async {
             ref.invalidate(reportDataProvider);
           },
@@ -53,7 +53,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         style: GoogleFonts.playfairDisplay(
                           fontSize: 24,
                           fontWeight: FontWeight.w600,
-                          color: LuxTheme.goldBase,
+                          color: AppColors.goldBase,
                         ),
                       ),
                       GestureDetector(
@@ -61,12 +61,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: LuxTheme.surface,
+                            color: AppColors.surface,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: LuxTheme.border),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: const Icon(Icons.picture_as_pdf,
-                              color: LuxTheme.goldBase, size: 20),
+                              color: AppColors.goldBase, size: 20),
                         ),
                       ),
                     ],
@@ -97,7 +97,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                        color: LuxTheme.surface,
+                        color: AppColors.surface,
                         child: ReportRevenueChart(report: report, period: filter.period),
                       ),
 
@@ -106,7 +106,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       // Pie Chart - full width
                       Container(
                         width: double.infinity,
-                        color: LuxTheme.surface,
+                        color: AppColors.surface,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                         child: PaymentMethodPieChart(
                           cashPercentage: report.cashPercentage,
@@ -123,7 +123,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       // Product Sales - full width
                       Container(
                         width: double.infinity,
-                        color: LuxTheme.surface,
+                        color: AppColors.surface,
                         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
                         child: ReportTopProducts(report: report),
                       ),
@@ -141,7 +141,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                               style: GoogleFonts.playfairDisplay(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
-                                color: LuxTheme.textPrimary,
+                                color: AppColors.textPrimary,
                               ),
                             ),
                             if (report.transactions.length > 5)
@@ -152,7 +152,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
-                                    color: LuxTheme.goldBase,
+                                    color: AppColors.goldBase,
                                   ),
                                 ),
                               ),
@@ -166,16 +166,16 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                           ? Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(32),
-                              color: LuxTheme.surface,
+                              color: AppColors.surface,
                               child: const Center(
                                 child: Column(
                                   children: [
                                     Icon(Icons.receipt_long_outlined,
-                                        size: 48, color: LuxTheme.textSecondary),
+                                        size: 48, color: AppColors.textSecondary),
                                     SizedBox(height: 8),
                                     Text(
                                       'Tidak ada transaksi pada periode ini',
-                                      style: TextStyle(color: LuxTheme.textSecondary),
+                                      style: TextStyle(color: AppColors.textSecondary),
                                     ),
                                   ],
                                 ),
@@ -183,13 +183,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                             )
                           : Container(
                               width: double.infinity,
-                              color: LuxTheme.surface,
+                              color: AppColors.surface,
                               child: ListView.separated(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
                                 itemCount: report.transactions.length > 5 ? 5 : report.transactions.length,
-                                separatorBuilder: (_, __) => Divider(height: 1, color: LuxTheme.border.withValues(alpha: 0.5)),
+                                separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border.withValues(alpha: 0.5)),
                                 itemBuilder: (context, index) {
                                   return Padding(
                                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -209,9 +209,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   ),
                   loading: () => const Padding(
                     padding: EdgeInsets.all(40),
-                    child: Center(child: CircularProgressIndicator(color: LuxTheme.goldBase)),
+                    child: Center(child: CircularProgressIndicator(color: AppColors.goldBase)),
                   ),
-                  error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: LuxTheme.textSecondary))),
+                  error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: AppColors.textSecondary))),
                 ),
               ],
             ),

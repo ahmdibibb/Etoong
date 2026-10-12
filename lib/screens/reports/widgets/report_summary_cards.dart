@@ -14,7 +14,7 @@ class ReportSummaryCards extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-      color: LuxTheme.surface,
+      color: AppColors.surface,
       child: Column(
         children: [
           _luxuryStatRow(
@@ -24,7 +24,7 @@ class ReportSummaryCards extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Divider(color: LuxTheme.border.withValues(alpha: 0.5), height: 1),
+            child: Divider(color: AppColors.border.withValues(alpha: 0.5), height: 1),
           ),
           _luxuryStatRow(
             label: 'Total Transaksi',
@@ -60,7 +60,7 @@ class ReportSummaryCards extends StatelessWidget {
               label,
               style: const TextStyle(
                 fontSize: 12,
-                color: LuxTheme.textSecondary,
+                color: AppColors.textSecondary,
                 letterSpacing: 0.5,
               ),
             ),
@@ -70,13 +70,13 @@ class ReportSummaryCards extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: isSmall ? 24 : 32,
                 fontWeight: FontWeight.w700,
-                color: LuxTheme.goldLight,
+                color: AppColors.goldLight,
                 letterSpacing: -0.5,
               ),
             ),
           ],
         ),
-        Icon(icon, color: LuxTheme.goldBase.withValues(alpha: 0.5), size: isSmall ? 28 : 36),
+        Icon(icon, color: AppColors.goldBase.withValues(alpha: 0.5), size: isSmall ? 28 : 36),
       ],
     );
   }

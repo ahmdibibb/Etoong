@@ -58,7 +58,3 @@ class AppColors {
     );
   }
 }
-
-@Deprecated('Use AppColors instead')
-typedef LuxTheme = AppColors;
-

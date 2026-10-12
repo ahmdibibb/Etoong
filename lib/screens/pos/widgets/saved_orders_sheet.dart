@@ -35,7 +35,7 @@ class SavedOrdersSheet extends ConsumerWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        color: LuxTheme.bgDark,
+        color: AppColors.bgDark,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -46,7 +46,7 @@ class SavedOrdersSheet extends ConsumerWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: LuxTheme.borderLight,
+                color: AppColors.borderLight,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -55,31 +55,31 @@ class SavedOrdersSheet extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               children: [
-                const Icon(Icons.bookmark, color: LuxTheme.goldBase, size: 22),
+                const Icon(Icons.bookmark, color: AppColors.goldBase, size: 22),
                 const SizedBox(width: 8),
                 Text(
                   'Pesanan Tersimpan',
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: LuxTheme.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ],
             ),
           ),
-          Divider(height: 1, color: LuxTheme.border),
+          Divider(height: 1, color: AppColors.border),
           Expanded(
             child: orders.isEmpty
                 ? const Center(
                     child: Text('Tidak ada pesanan tersimpan',
-                        style: TextStyle(color: LuxTheme.textSecondary)),
+                        style: TextStyle(color: AppColors.textSecondary)),
                   )
                 : ListView.separated(
                     controller: scrollController,
                     padding: const EdgeInsets.all(20),
                     itemCount: orders.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 16),
+                    separatorBuilder: (_, _) => const SizedBox(height: 16),
                     itemBuilder: (context, index) {
                       final order = orders[index];
                       final timeAgo = DateTime.now().difference(order.createdAt);
@@ -92,7 +92,7 @@ class SavedOrdersSheet extends ConsumerWidget {
 
                       return Container(
                         padding: const EdgeInsets.all(16),
-                        decoration: LuxTheme.cardDecoration(),
+                        decoration: AppColors.cardDecoration(),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -101,10 +101,10 @@ class SavedOrdersSheet extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: LuxTheme.goldBase.withValues(alpha: 0.15),
+                                    color: AppColors.goldBase.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(Icons.table_restaurant, color: LuxTheme.goldBase, size: 20),
+                                  child: const Icon(Icons.table_restaurant, color: AppColors.goldBase, size: 20),
                                 ),
                                 const SizedBox(width: 16),
                                 Expanded(
@@ -116,7 +116,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                         style: const TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w600,
-                                          color: LuxTheme.textPrimary,
+                                          color: AppColors.textPrimary,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -124,7 +124,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                         '${order.itemCount} item • $timeLabel',
                                         style: const TextStyle(
                                           fontSize: 12,
-                                          color: LuxTheme.textSecondary,
+                                          color: AppColors.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -135,7 +135,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: LuxTheme.goldBase,
+                                    color: AppColors.goldBase,
                                   ),
                                 ),
                               ],
@@ -145,7 +145,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: LuxTheme.surfaceLight.withValues(alpha: 0.5),
+                                color: AppColors.surfaceLight.withValues(alpha: 0.5),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Column(
@@ -158,12 +158,12 @@ class SavedOrdersSheet extends ConsumerWidget {
                                         children: [
                                           SizedBox(
                                             width: 28,
-                                            child: Text('${order.items[i].quantity}x', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: LuxTheme.goldBase)),
+                                            child: Text('${order.items[i].quantity}x', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.goldBase)),
                                           ),
                                           Expanded(
-                                            child: Text(order.items[i].product.name, style: const TextStyle(fontSize: 13, color: LuxTheme.textPrimary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                            child: Text(order.items[i].product.name, style: const TextStyle(fontSize: 13, color: AppColors.textPrimary), maxLines: 1, overflow: TextOverflow.ellipsis),
                                           ),
-                                          Text(formatCurrency(order.items[i].subtotal), style: const TextStyle(fontSize: 13, color: LuxTheme.textMuted)),
+                                          Text(formatCurrency(order.items[i].subtotal), style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
                                         ],
                                       ),
                                     ),
@@ -172,7 +172,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                       padding: const EdgeInsets.only(top: 4),
                                       child: Text(
                                         '+ ${order.items.length - 3} item lainnya...',
-                                        style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: LuxTheme.textMuted),
+                                        style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppColors.textMuted),
                                       ),
                                     ),
                                 ],
@@ -189,8 +189,8 @@ class SavedOrdersSheet extends ConsumerWidget {
                                     icon: const Icon(Icons.delete_outline, size: 16),
                                     label: const Text('Hapus'),
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: LuxTheme.error,
-                                      side: const BorderSide(color: LuxTheme.error),
+                                      foregroundColor: AppColors.error,
+                                      side: const BorderSide(color: AppColors.error),
                                       padding: const EdgeInsets.symmetric(vertical: 12),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                     ),
@@ -214,16 +214,16 @@ class SavedOrdersSheet extends ConsumerWidget {
                                       Navigator.pop(context);
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
-                                          content: Text('Pesanan "${order.tableName}" dimuat ke kasir', style: const TextStyle(color: LuxTheme.bgDark)),
-                                          backgroundColor: LuxTheme.goldBase,
+                                          content: Text('Pesanan "${order.tableName}" dimuat ke kasir', style: const TextStyle(color: AppColors.bgDark)),
+                                          backgroundColor: AppColors.goldBase,
                                         ),
                                       );
                                     },
                                     icon: const Icon(Icons.shopping_cart_checkout, size: 16),
                                     label: const Text('Muat Transaksi', style: TextStyle(fontWeight: FontWeight.w600)),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: LuxTheme.goldBase,
-                                      foregroundColor: LuxTheme.bgDark,
+                                      backgroundColor: AppColors.goldBase,
+                                      foregroundColor: AppColors.bgDark,
                                       padding: const EdgeInsets.symmetric(vertical: 12),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../config/app_theme.dart';
+import '../../config/app_constants.dart';
 import '../../utils/currency_formatter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
@@ -10,7 +11,6 @@ import 'widgets/cart_item_tile.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../services/transaction_service.dart';
 import '../../services/receipt_service.dart';
 import '../../models/transaction.dart';
 import '../../models/transaction_item.dart';
@@ -24,7 +24,7 @@ class CartScreen extends ConsumerStatefulWidget {
 
 class _CartScreenState extends ConsumerState<CartScreen> {
   bool _isProcessing = false;
-  String _selectedPaymentMethod = 'Tunai'; // 'Tunai' or 'EDC'
+  String _selectedPaymentMethod = PaymentMethods.tunaiLabel;
   int _receivedAmount = 0;
   final _amountController = TextEditingController();
 
@@ -172,11 +172,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           children: [
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => setState(() => _selectedPaymentMethod = 'Tunai'),
+                                onTap: () => setState(() => _selectedPaymentMethod = PaymentMethods.tunaiLabel),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: _selectedPaymentMethod == 'Tunai' ? _iconBtnBg : Colors.transparent,
+                                    color: _selectedPaymentMethod == PaymentMethods.tunaiLabel ? _iconBtnBg : Colors.transparent,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   alignment: Alignment.center,
@@ -184,8 +184,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     'Tunai',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      fontWeight: _selectedPaymentMethod == 'Tunai' ? FontWeight.w600 : FontWeight.w500,
-                                      color: _selectedPaymentMethod == 'Tunai' ? _accent : _textSecondary,
+                                      fontWeight: _selectedPaymentMethod == PaymentMethods.tunaiLabel ? FontWeight.w600 : FontWeight.w500,
+                                      color: _selectedPaymentMethod == PaymentMethods.tunaiLabel ? _accent : _textSecondary,
                                     ),
                                   ),
                                 ),
@@ -193,11 +193,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             ),
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => setState(() => _selectedPaymentMethod = 'EDC'),
+                                onTap: () => setState(() => _selectedPaymentMethod = PaymentMethods.edcLabel),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: _selectedPaymentMethod == 'EDC' ? _iconBtnBg : Colors.transparent,
+                                    color: _selectedPaymentMethod == PaymentMethods.edcLabel ? _iconBtnBg : Colors.transparent,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   alignment: Alignment.center,
@@ -205,8 +205,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     'EDC',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      fontWeight: _selectedPaymentMethod == 'EDC' ? FontWeight.w600 : FontWeight.w500,
-                                      color: _selectedPaymentMethod == 'EDC' ? _accent : _textSecondary,
+                                      fontWeight: _selectedPaymentMethod == PaymentMethods.edcLabel ? FontWeight.w600 : FontWeight.w500,
+                                      color: _selectedPaymentMethod == PaymentMethods.edcLabel ? _accent : _textSecondary,
                                     ),
                                   ),
                                 ),
@@ -214,11 +214,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             ),
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => setState(() => _selectedPaymentMethod = 'Transfer'),
+                                onTap: () => setState(() => _selectedPaymentMethod = PaymentMethods.transferLabel),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: _selectedPaymentMethod == 'Transfer' ? _iconBtnBg : Colors.transparent,
+                                    color: _selectedPaymentMethod == PaymentMethods.transferLabel ? _iconBtnBg : Colors.transparent,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   alignment: Alignment.center,
@@ -226,8 +226,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     'Transfer',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      fontWeight: _selectedPaymentMethod == 'Transfer' ? FontWeight.w600 : FontWeight.w500,
-                                      color: _selectedPaymentMethod == 'Transfer' ? _accent : _textSecondary,
+                                      fontWeight: _selectedPaymentMethod == PaymentMethods.transferLabel ? FontWeight.w600 : FontWeight.w500,
+                                      color: _selectedPaymentMethod == PaymentMethods.transferLabel ? _accent : _textSecondary,
                                     ),
                                   ),
                                 ),
@@ -238,7 +238,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       ),
                     ),
 
-                    if (_selectedPaymentMethod == 'Tunai')
+                    if (_selectedPaymentMethod == PaymentMethods.tunaiLabel)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                         child: Row(
@@ -313,7 +313,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                 children: [
                                   const Text('Kembalian',
                                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-                                  if (_selectedPaymentMethod == 'Tunai' && _receivedAmount >= grandTotal)
+                                  if (_selectedPaymentMethod == PaymentMethods.tunaiLabel && _receivedAmount >= grandTotal)
                                     Text(
                                       formatCurrency(_receivedAmount - grandTotal),
                                       style: const TextStyle(fontSize: 13, color: _textSecondary),
@@ -324,7 +324,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.baseline,
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
-                                  if (_selectedPaymentMethod == 'Tunai')
+                                  if (_selectedPaymentMethod == PaymentMethods.tunaiLabel)
                                     Padding(
                                       padding: const EdgeInsets.only(right: 12),
                                       child: Text(
@@ -541,7 +541,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final subtotal = ref.read(cartTotalProvider);
       final userId = ref.read(currentUserProvider)?.id;
 
-      if (userId == null) return;
+      if (userId == null) {
+        if (mounted) {
+          setState(() => _isProcessing = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Sesi login telah berakhir. Silakan login ulang.'),
+              backgroundColor: AppTheme.error,
+            ),
+          );
+        }
+        return;
+      }
 
       final now = DateTime.now();
       final invoiceNumber = 'INV-${DateFormat('yyyyMMdd-HHmmss').format(now)}';
@@ -555,18 +566,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           }).toList();
 
       // Map UI payment method names to database-accepted values
-      // DB constraint: transactions_payment_method_check accepts 'Cash', 'EDC', 'Transfer'
-      final backendMethod = switch (method) {
-        'Tunai' => 'Cash',
-        'EDC' => 'EDC',
-        'Transfer' => 'Transfer',
-        _ => method,
-      };
+      final backendMethod = PaymentMethods.toDbValue(method);
 
       final taxAmount = settings.taxEnabled ? (subtotal * (settings.taxRate / 100)).round() : 0;
       final totalAmountWithTax = subtotal + taxAmount;
 
-      final transactionService = TransactionService();
+      final transactionService = ref.read(transactionServiceProvider);
       final transaction = await transactionService.createTransaction(
         invoiceNumber: invoiceNumber,
         totalAmount: totalAmountWithTax,
@@ -611,7 +616,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   }
 
   void _handlePaymentSubmit(SettingsState settings) {
-    if (_selectedPaymentMethod == 'Tunai') {
+    if (_selectedPaymentMethod == PaymentMethods.tunaiLabel) {
       final subtotal = ref.read(cartTotalProvider);
       final taxAmount = settings.taxEnabled ? (subtotal * (settings.taxRate / 100)).round() : 0;
       final total = subtotal + taxAmount;
@@ -622,9 +627,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         return;
       }
       final changeAmount = _receivedAmount - total;
-      _processPayment('Tunai', settings, receivedAmount: _receivedAmount, changeAmount: changeAmount);
+      _processPayment(PaymentMethods.tunaiLabel, settings, receivedAmount: _receivedAmount, changeAmount: changeAmount);
     } else {
-      final isEdc = _selectedPaymentMethod == 'EDC';
+      final isEdc = _selectedPaymentMethod == PaymentMethods.edcLabel;
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../utils/currency_formatter.dart';
 import '../../config/luxury_theme.dart';
+import '../../config/app_constants.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/cart_provider.dart';
 
@@ -44,7 +45,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final savedOrders = ref.watch(savedOrdersProvider);
 
     return Scaffold(
-      backgroundColor: LuxTheme.bg,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -63,7 +64,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 14,
-                        color: LuxTheme.textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                       decoration: InputDecoration(
                         hintText: 'Cari menu...',
@@ -74,7 +75,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                   icon: Icon(
                                     Icons.close,
                                     size: 20,
-                                    color: LuxTheme.goldBase.withValues(alpha: 0.7),
+                                    color: AppColors.goldBase.withValues(alpha: 0.7),
                                   ),
                                   onPressed: () {
                                     _searchController.clear();
@@ -85,7 +86,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                               : Icon(
                                   Icons.search,
                                   size: 20,
-                                  color: LuxTheme.goldBase.withValues(alpha: 0.7),
+                                  color: AppColors.goldBase.withValues(alpha: 0.7),
                                 ),
                         ),
                         filled: true,
@@ -93,19 +94,19 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: LuxTheme.goldBase.withValues(alpha: 0.5),
+                            color: AppColors.goldBase.withValues(alpha: 0.5),
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: LuxTheme.goldBase.withValues(alpha: 0.5),
+                            color: AppColors.goldBase.withValues(alpha: 0.5),
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: const BorderSide(
-                            color: LuxTheme.goldBase,
+                            color: AppColors.goldBase,
                             width: 1.5,
                           ),
                         ),
@@ -116,7 +117,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         hintStyle: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 14,
-                          color: LuxTheme.textSecondary.withValues(alpha: 0.8),
+                          color: AppColors.textSecondary.withValues(alpha: 0.8),
                         ),
                       ),
                     ),
@@ -140,25 +141,25 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: savedOrders.isNotEmpty
-                            ? LuxTheme.goldBase.withValues(alpha: 0.15)
+                            ? AppColors.goldBase.withValues(alpha: 0.15)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: savedOrders.isNotEmpty
-                              ? LuxTheme.goldBase
-                              : LuxTheme.goldBase.withValues(alpha: 0.5),
+                              ? AppColors.goldBase
+                              : AppColors.goldBase.withValues(alpha: 0.5),
                         ),
                       ),
                       child: Badge(
                         isLabelVisible: savedOrders.isNotEmpty,
                         label: Text('${savedOrders.length}'),
-                        backgroundColor: LuxTheme.goldBase,
-                        textColor: LuxTheme.bgDark,
+                        backgroundColor: AppColors.goldBase,
+                        textColor: AppColors.bgDark,
                         child: Icon(
                           Icons.bookmark_outline,
                           color: savedOrders.isNotEmpty
-                              ? LuxTheme.goldBase
-                              : LuxTheme.goldBase.withValues(alpha: 0.7),
+                              ? AppColors.goldBase
+                              : AppColors.goldBase.withValues(alpha: 0.7),
                           size: 20,
                         ),
                       ),
@@ -187,29 +188,29 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     ),
                     Expanded(
                       child: _categoryTab(
-                        'Minuman',
-                        selectedCategory == 'Minuman',
+                        AppCategories.minuman,
+                        selectedCategory == AppCategories.minuman,
                         () => ref
                             .read(selectedCategoryNotifierProvider.notifier)
-                            .select('Minuman'),
+                            .select(AppCategories.minuman),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
-                        'Makanan',
-                        selectedCategory == 'Makanan',
+                        AppCategories.makanan,
+                        selectedCategory == AppCategories.makanan,
                         () => ref
                             .read(selectedCategoryNotifierProvider.notifier)
-                            .select('Makanan'),
+                            .select(AppCategories.makanan),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
-                        'Snack',
-                        selectedCategory == 'Snack',
+                        AppCategories.snack,
+                        selectedCategory == AppCategories.snack,
                         () => ref
                             .read(selectedCategoryNotifierProvider.notifier)
-                            .select('Snack'),
+                            .select(AppCategories.snack),
                       ),
                     ),
                   ],
@@ -229,13 +230,13 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.inventory_2_outlined,
-                              size: 64, color: LuxTheme.textSecondary),
+                              size: 64, color: AppColors.textSecondary),
                           SizedBox(height: 12),
                           Text(
                             'Tidak ada produk',
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              color: LuxTheme.textSecondary,
+                              color: AppColors.textSecondary,
                               fontSize: 16,
                             ),
                           ),
@@ -286,10 +287,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   );
                 },
                 loading: () => const Center(
-                  child: CircularProgressIndicator(color: LuxTheme.goldBase),
+                  child: CircularProgressIndicator(color: AppColors.goldBase),
                 ),
                 error: (e, _) => Center(
-                  child: Text('Error: $e', style: const TextStyle(color: LuxTheme.error)),
+                  child: Text('Error: $e', style: const TextStyle(color: AppColors.error)),
                 ),
               ),
             ),
@@ -307,7 +308,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   decoration: BoxDecoration(
-                    color: LuxTheme.goldBase,
+                    color: AppColors.goldBase,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
@@ -322,11 +323,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: LuxTheme.bgDark.withValues(alpha: 0.15),
+                          color: AppColors.bgDark.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(Icons.shopping_cart,
-                            color: LuxTheme.bgDark, size: 20),
+                            color: AppColors.bgDark, size: 20),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -340,7 +341,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: LuxTheme.bgDark,
+                                color: AppColors.bgDark,
                               ),
                             ),
                             Text(
@@ -348,7 +349,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: LuxTheme.bgDark,
+                                color: AppColors.bgDark,
                               ),
                             ),
                           ],
@@ -358,7 +359,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 12),
                         decoration: BoxDecoration(
-                          color: LuxTheme.bgDark,
+                          color: AppColors.bgDark,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -368,7 +369,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                               'Bayar',
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                color: LuxTheme.goldBase,
+                                color: AppColors.goldBase,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
                                 letterSpacing: 0.5,
@@ -376,7 +377,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             ),
                             const SizedBox(width: 6),
                             const Icon(Icons.arrow_forward,
-                                color: LuxTheme.goldBase, size: 16),
+                                color: AppColors.goldBase, size: 16),
                           ],
                         ),
                       ),
@@ -398,7 +399,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? LuxTheme.goldBase : Colors.transparent,
+              color: isSelected ? AppColors.goldBase : Colors.transparent,
               width: 2,
             ),
           ),
@@ -410,7 +411,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               fontFamily: 'Inter',
               fontSize: 16,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? LuxTheme.goldBase : LuxTheme.textSecondary,
+              color: isSelected ? AppColors.goldBase : AppColors.textSecondary,
             ),
           ),
         ),

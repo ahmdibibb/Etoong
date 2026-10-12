@@ -40,7 +40,7 @@ final todayTotalSalesProvider = Provider<int>((ref) {
   return statsAsync.when(
     data: (stats) => stats['total'] as int,
     loading: () => 0,
-    error: (_, __) => 0,
+    error: (_, _) => 0,
   );
 });
 

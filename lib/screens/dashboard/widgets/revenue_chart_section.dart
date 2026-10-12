@@ -132,9 +132,9 @@ class RevenueChartSection extends ConsumerWidget {
                 getDotPainter: (spot, percent, barData, index) {
                   return FlDotCirclePainter(
                     radius: 3,
-                    color: LuxTheme.goldLight,
+                    color: AppColors.goldLight,
                     strokeWidth: 2,
-                    strokeColor: LuxTheme.bg,
+                    strokeColor: AppColors.bg,
                   );
                 },
               ),

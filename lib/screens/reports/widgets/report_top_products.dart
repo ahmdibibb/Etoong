@@ -29,7 +29,7 @@ class ReportTopProducts extends StatelessWidget {
               style: GoogleFonts.playfairDisplay(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: LuxTheme.textPrimary,
+                color: AppColors.textPrimary,
               ),
             ),
             if (products.length > 5)
@@ -40,7 +40,7 @@ class ReportTopProducts extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: LuxTheme.goldBase,
+                    color: AppColors.goldBase,
                   ),
                 ),
               ),
@@ -52,7 +52,7 @@ class ReportTopProducts extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.zero,
           itemCount: displayCount,
-          separatorBuilder: (_, __) => Divider(height: 1, color: LuxTheme.border.withValues(alpha: 0.5)),
+          separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border.withValues(alpha: 0.5)),
           itemBuilder: (context, index) {
             final product = products[index];
             return _productSalesTile(product, index + 1);
@@ -65,13 +65,13 @@ class ReportTopProducts extends StatelessWidget {
   Widget _productSalesTile(ProductSalesSummary product, int rank) {
     Color rankColor;
     if (rank == 1) {
-      rankColor = LuxTheme.goldLight;
+      rankColor = AppColors.goldLight;
     } else if (rank == 2) {
-      rankColor = LuxTheme.textSecondary;
+      rankColor = AppColors.textSecondary;
     } else if (rank == 3) {
       rankColor = const Color(0xFFCD7F32);
     } else {
-      rankColor = LuxTheme.border;
+      rankColor = AppColors.border;
     }
 
     return Padding(
@@ -83,7 +83,7 @@ class ReportTopProducts extends StatelessWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: rank <= 3 ? rankColor.withValues(alpha: 0.15) : LuxTheme.surfaceLight,
+              color: rank <= 3 ? rankColor.withValues(alpha: 0.15) : AppColors.surfaceLight,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Center(
@@ -92,7 +92,7 @@ class ReportTopProducts extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: rank <= 3 ? rankColor : LuxTheme.textSecondary,
+                  color: rank <= 3 ? rankColor : AppColors.textSecondary,
                 ),
               ),
             ),
@@ -108,7 +108,7 @@ class ReportTopProducts extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: LuxTheme.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -116,7 +116,7 @@ class ReportTopProducts extends StatelessWidget {
                   formatCurrency(product.totalRevenue),
                   style: const TextStyle(
                     fontSize: 12,
-                    color: LuxTheme.textSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -126,7 +126,7 @@ class ReportTopProducts extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: LuxTheme.goldBase.withValues(alpha: 0.15),
+              color: AppColors.goldBase.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -134,7 +134,7 @@ class ReportTopProducts extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: LuxTheme.goldBase,
+                color: AppColors.goldBase,
               ),
             ),
           ),
@@ -158,7 +158,7 @@ class ReportTopProducts extends StatelessWidget {
         maxChildSize: 0.95,
         builder: (_, scrollController) => Container(
           decoration: const BoxDecoration(
-            color: LuxTheme.bgDark,
+            color: AppColors.bgDark,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
@@ -169,7 +169,7 @@ class ReportTopProducts extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: LuxTheme.borderLight,
+                    color: AppColors.borderLight,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -184,23 +184,23 @@ class ReportTopProducts extends StatelessWidget {
                       style: GoogleFonts.playfairDisplay(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: LuxTheme.textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: LuxTheme.textSecondary),
+                      icon: const Icon(Icons.close, color: AppColors.textSecondary),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: LuxTheme.border),
+              Divider(height: 1, color: AppColors.border),
               Expanded(
                 child: ListView.separated(
                   controller: scrollController,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   itemCount: products.length,
-                  separatorBuilder: (_, __) => Divider(height: 1, color: LuxTheme.border.withValues(alpha: 0.5)),
+                  separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border.withValues(alpha: 0.5)),
                   itemBuilder: (context, index) {
                     return _productSalesTile(products[index], index + 1);
                   },

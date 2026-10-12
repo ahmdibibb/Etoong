@@ -56,7 +56,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _initBluetooth() async {
     bool? isOn = await bluetooth.isOn;
-    setState(() => _isBluetoothOn = isOn ?? false);
+    if (mounted) setState(() => _isBluetoothOn = isOn ?? false);
   }
 
   Future<void> _scanPrinters() async {
@@ -78,7 +78,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal scan bluetooth: $e')));
     } finally {
-      setState(() => _isScanning = false);
+      if (mounted) setState(() => _isScanning = false);
     }
   }
 
@@ -96,9 +96,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       
       // Auto-select matched device if any
       if (settings.printerMacAddress != null && _devices.isNotEmpty) {
-        try {
-          _selectedDevice = _devices.firstWhere((d) => d.address == settings.printerMacAddress);
-        } catch (_) {}
+        final match = _devices.where((d) => d.address == settings.printerMacAddress);
+        _selectedDevice = match.isNotEmpty ? match.first : null;
       }
 
       _isInit = true;

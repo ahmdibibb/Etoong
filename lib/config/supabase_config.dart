@@ -1,13 +1,29 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
-  static const String supabaseUrl = 'https://okuvxjxstvafytlpczpe.supabase.co';
-  static const String supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdXZ4anhzdHZhZnl0bHBjenBlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE3MDA4MTcsImV4cCI6MjA4NzI3NjgxN30.ZwTwgkV_bfXD5rbmhCCNoX2hL9o5WNGDXxgvOgfe6B4';
+  /// Supabase project URL — injected via --dart-define at build time.
+  /// NEVER hardcode credentials in source code.
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 
+  /// Supabase publishable (anon) key — injected via --dart-define at build time.
+  static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  /// Validates that environment variables are provided, then initializes Supabase.
   static Future<void> initialize() async {
+    if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
+      throw StateError(
+        'Supabase credentials tidak di-set!\n'
+        'Jalankan dengan:\n'
+        '  flutter run \\\n'
+        '    --dart-define=SUPABASE_URL=https://xxx.supabase.co \\\n'
+        '    --dart-define=SUPABASE_ANON_KEY=your-anon-key\n'
+        'Atau gunakan file .vscode/launch.json / .env untuk development.',
+      );
+    }
+
     await Supabase.initialize(
       url: supabaseUrl,
-      anonKey: supabaseAnonKey,
+      publishableKey: supabaseAnonKey,
     );
   }
 

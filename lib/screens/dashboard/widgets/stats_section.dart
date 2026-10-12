@@ -102,7 +102,7 @@ class StatsSection extends ConsumerWidget {
                   );
                 },
                 loading: () => const Text('...', style: TextStyle(fontSize: 14, color: _gray400)),
-                error: (_, __) => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
               ),
             ],
           ),
@@ -124,7 +124,7 @@ class StatsSection extends ConsumerWidget {
                   label: 'TRANSAKSI\nHARI INI',
                   value: '...',
                 ),
-                error: (_, __) => _smallStatCard(
+                error: (_, _) => _smallStatCard(
                   icon: Icons.shopping_bag_outlined,
                   label: 'TRANSAKSI\nHARI INI',
                   value: '0',
@@ -144,7 +144,7 @@ class StatsSection extends ConsumerWidget {
                   label: 'TOTAL PRODUK',
                   value: '...',
                 ),
-                error: (_, __) => _smallStatCard(
+                error: (_, _) => _smallStatCard(
                   icon: Icons.inventory_2_outlined,
                   label: 'TOTAL PRODUK',
                   value: '0',
@@ -161,7 +161,7 @@ class StatsSection extends ConsumerWidget {
     // Normalizing label to handle text overflow
     String normalizedLabel = label.replaceAll('\n', ' ');
     if (normalizedLabel.length > 20) {
-      normalizedLabel = normalizedLabel.substring(0, 17) + '...';
+      normalizedLabel = '${normalizedLabel.substring(0, 17)}...';
     }
     
     return Container(

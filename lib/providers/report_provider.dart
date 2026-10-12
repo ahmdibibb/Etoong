@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
 // Import shared transactionServiceProvider dari transaction_provider
 import 'transaction_provider.dart' show transactionServiceProvider;
+import '../config/app_constants.dart';
 
 // Report period enum
 enum ReportPeriod { daily, weekly, monthly, custom }
@@ -114,17 +115,10 @@ class ReportData {
   factory ReportData.fromTransactions(List<Transaction> transactions, ReportPeriod period, DateTime startDate, DateTime endDate) {
     final totalSales = transactions.fold(0, (sum, tx) => sum + tx.totalAmount);
 
-    // Klasifikasi berdasarkan nilai DB: 'Cash', 'EDC', 'Transfer'
-    final cashTx = transactions.where((tx) {
-      final m = tx.paymentMethod.toLowerCase();
-      return m == 'cash' || m == 'tunai';
-    });
-    final edcTx = transactions.where((tx) {
-      return tx.paymentMethod.toLowerCase() == 'edc';
-    });
-    final transferTx = transactions.where((tx) {
-      return tx.paymentMethod.toLowerCase() == 'transfer';
-    });
+    // Classify by payment method using centralized constants
+    final cashTx = transactions.where((tx) => PaymentMethods.isCash(tx.paymentMethod));
+    final edcTx = transactions.where((tx) => !PaymentMethods.isCash(tx.paymentMethod) && !PaymentMethods.isTransfer(tx.paymentMethod));
+    final transferTx = transactions.where((tx) => PaymentMethods.isTransfer(tx.paymentMethod));
 
     return ReportData(
       totalSales: totalSales,

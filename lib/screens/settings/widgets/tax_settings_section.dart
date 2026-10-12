@@ -56,7 +56,7 @@ class TaxSettingsSection extends StatelessWidget {
                 value: taxEnabled,
                 onChanged: onTaxEnabledChanged,
                 activeTrackColor: const Color(0xFF1A2B48).withValues(alpha: 0.5),
-                activeColor: const Color(0xFF1A2B48),
+                activeThumbColor: const Color(0xFF1A2B48),
               ),
             ],
           ),

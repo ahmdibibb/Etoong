@@ -20,9 +20,9 @@ class ReportDateFilter extends ConsumerWidget {
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: LuxTheme.surface,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: LuxTheme.border),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
@@ -37,7 +37,7 @@ class ReportDateFilter extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: filter.period == ReportPeriod.custom
-                          ? LuxTheme.goldBase.withValues(alpha: 0.15)
+                          ? AppColors.goldBase.withValues(alpha: 0.15)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -45,8 +45,8 @@ class ReportDateFilter extends ConsumerWidget {
                       Icons.calendar_month_outlined,
                       size: 18,
                       color: filter.period == ReportPeriod.custom
-                          ? LuxTheme.goldBase
-                          : LuxTheme.textSecondary,
+                          ? AppColors.goldBase
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -62,7 +62,7 @@ class ReportDateFilter extends ConsumerWidget {
             _getPeriodSubtitle(filter),
             style: const TextStyle(
               fontSize: 12,
-              color: LuxTheme.textSecondary,
+              color: AppColors.textSecondary,
               letterSpacing: 1,
               fontWeight: FontWeight.w500,
             ),
@@ -87,7 +87,7 @@ class ReportDateFilter extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? LuxTheme.goldBase.withValues(alpha: 0.15) : Colors.transparent,
+            color: isSelected ? AppColors.goldBase.withValues(alpha: 0.15) : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Center(
@@ -96,7 +96,7 @@ class ReportDateFilter extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? LuxTheme.goldBase : LuxTheme.textSecondary,
+                color: isSelected ? AppColors.goldBase : AppColors.textSecondary,
               ),
             ),
           ),
@@ -130,23 +130,23 @@ class ReportDateFilter extends ConsumerWidget {
         int selectedYear = filter.endDate.year;
         return StatefulBuilder(
           builder: (ctx, setDialogState) => AlertDialog(
-            backgroundColor: LuxTheme.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: LuxTheme.border)),
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.border)),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.chevron_left, color: LuxTheme.textPrimary),
+                  icon: const Icon(Icons.chevron_left, color: AppColors.textPrimary),
                   onPressed: () {
                     setDialogState(() => selectedYear--);
                   },
                 ),
                 Text(
                   '$selectedYear',
-                  style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.w600, color: LuxTheme.textPrimary),
+                  style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.chevron_right, color: LuxTheme.textPrimary),
+                  icon: const Icon(Icons.chevron_right, color: AppColors.textPrimary),
                   onPressed: selectedYear < now.year
                       ? () {
                           setDialogState(() => selectedYear++);
@@ -172,10 +172,10 @@ class ReportDateFilter extends ConsumerWidget {
                     child: Container(
                       margin: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: isCurrent ? LuxTheme.goldBase.withValues(alpha: 0.2) : Colors.transparent,
+                        color: isCurrent ? AppColors.goldBase.withValues(alpha: 0.2) : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: isCurrent ? LuxTheme.goldBase : (isDisabled ? LuxTheme.borderLight : LuxTheme.border),
+                          color: isCurrent ? AppColors.goldBase : (isDisabled ? AppColors.borderLight : AppColors.border),
                         ),
                       ),
                       child: Center(
@@ -184,7 +184,7 @@ class ReportDateFilter extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                            color: isDisabled ? LuxTheme.borderLight : (isCurrent ? LuxTheme.goldLight : LuxTheme.textPrimary),
+                            color: isDisabled ? AppColors.borderLight : (isCurrent ? AppColors.goldLight : AppColors.textPrimary),
                           ),
                         ),
                       ),

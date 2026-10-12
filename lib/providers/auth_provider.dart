@@ -68,7 +68,7 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
       );
       state = const AsyncValue.data(null);
       return null; // Return null on success
-    } catch (e, st) {
+    } catch (e) {
       String errorMessage = e.toString();
       if (e is AuthException) {
         errorMessage = e.message;

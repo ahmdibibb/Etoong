@@ -5,6 +5,7 @@ import '../../../config/luxury_theme.dart';
 import '../../../models/transaction.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
+import '../../../config/app_constants.dart';
 
 /// Shows a detailed bottom sheet for a completed transaction,
 /// with full item breakdown and a reprint button.
@@ -30,8 +31,8 @@ class TransactionDetailSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
-    final isCash = transaction.paymentMethod == 'Cash' || transaction.paymentMethod == 'Tunai';
-    final isTransfer = transaction.paymentMethod.toLowerCase() == 'transfer';
+    final isCash = PaymentMethods.isCash(transaction.paymentMethod);
+    final isTransfer = PaymentMethods.isTransfer(transaction.paymentMethod);
     final subtotal = transaction.items.fold<int>(0, (sum, item) => sum + item.subtotal);
     final taxAmount = transaction.totalAmount - subtotal;
 
@@ -113,7 +114,7 @@ class TransactionDetailSheet extends ConsumerWidget {
               ),
             ),
 
-            Divider(height: 1, color: LuxTheme.borderLight.withValues(alpha: 0.5)),
+            Divider(height: 1, color: AppColors.borderLight.withValues(alpha: 0.5)),
 
             // Content
             Expanded(
@@ -172,7 +173,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: LuxTheme.borderLight.withValues(alpha: 0.5)),
+                        border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
                       ),
                       child: Column(
                         children: [
@@ -217,7 +218,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Divider(height: 1, color: LuxTheme.borderLight.withValues(alpha: 0.5)),
+                          Divider(height: 1, color: AppColors.borderLight.withValues(alpha: 0.5)),
                           const SizedBox(height: 8),
 
                           // Item rows
@@ -288,7 +289,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: LuxTheme.border),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Column(
                         children: [
@@ -302,7 +303,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                           ],
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Divider(height: 1, color: LuxTheme.borderLight.withValues(alpha: 0.5)),
+                            child: Divider(height: 1, color: AppColors.borderLight.withValues(alpha: 0.5)),
                           ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -340,7 +341,7 @@ class TransactionDetailSheet extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border(top: BorderSide(color: LuxTheme.borderLight.withValues(alpha: 0.5))),
+                border: Border(top: BorderSide(color: AppColors.borderLight.withValues(alpha: 0.5))),
               ),
               child: SizedBox(
                 width: double.infinity,

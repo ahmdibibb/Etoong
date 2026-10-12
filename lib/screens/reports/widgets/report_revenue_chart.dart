@@ -23,7 +23,7 @@ class ReportRevenueChart extends StatelessWidget {
           style: GoogleFonts.playfairDisplay(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: LuxTheme.goldBase,
+            color: AppColors.goldBase,
           ),
         ),
         const SizedBox(height: 24),
@@ -166,7 +166,7 @@ class ReportRevenueChart extends StatelessWidget {
           horizontalInterval: maxY == 0 ? 1 : maxY / 4,
           getDrawingHorizontalLine: (value) {
             return FlLine(
-              color: LuxTheme.border.withValues(alpha: 0.5),
+              color: AppColors.border.withValues(alpha: 0.5),
               strokeWidth: 1,
               dashArray: [4, 4],
             );
@@ -206,7 +206,7 @@ class ReportRevenueChart extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w500,
-                    color: LuxTheme.textSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 );
 
@@ -225,14 +225,14 @@ class ReportRevenueChart extends StatelessWidget {
         ),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => LuxTheme.bgDark,
-            tooltipBorder: const BorderSide(color: LuxTheme.goldBase, width: 0.5),
+            getTooltipColor: (_) => AppColors.bgDark,
+            tooltipBorder: const BorderSide(color: AppColors.goldBase, width: 0.5),
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 return LineTooltipItem(
                   formatCurrency(spot.y.toInt()),
                   const TextStyle(
-                    color: LuxTheme.goldLight,
+                    color: AppColors.goldLight,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -246,7 +246,7 @@ class ReportRevenueChart extends StatelessWidget {
             spots: spots,
             isCurved: true,
             curveSmoothness: 0.3,
-            color: LuxTheme.goldBase,
+            color: AppColors.goldBase,
             barWidth: 2,
             isStrokeCapRound: true,
             dotData: FlDotData(
@@ -254,9 +254,9 @@ class ReportRevenueChart extends StatelessWidget {
               getDotPainter: (spot, percent, barData, index) {
                 return FlDotCirclePainter(
                   radius: 3,
-                  color: LuxTheme.goldLight,
+                  color: AppColors.goldLight,
                   strokeWidth: 2,
-                  strokeColor: LuxTheme.bg,
+                  strokeColor: AppColors.bg,
                 );
               },
             ),
@@ -266,8 +266,8 @@ class ReportRevenueChart extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  LuxTheme.goldBase.withValues(alpha: 0.3),
-                  LuxTheme.goldBase.withValues(alpha: 0.0),
+                  AppColors.goldBase.withValues(alpha: 0.3),
+                  AppColors.goldBase.withValues(alpha: 0.0),
                 ],
               ),
             ),

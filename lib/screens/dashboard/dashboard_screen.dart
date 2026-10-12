@@ -71,7 +71,7 @@ class DashboardScreen extends ConsumerWidget {
                               color: _posDark,
                             ),
                           ),
-                          error: (_, __) => Text(
+                          error: (_, _) => Text(
                             '${_getGreeting()},\nKasir.',
                             style: GoogleFonts.playfairDisplay(
                               fontSize: 36,
