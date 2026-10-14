@@ -15,6 +15,9 @@ import '../screens/main_shell.dart';
 import '../screens/pos/cart_screen.dart';
 import '../config/supabase_config.dart';
 import 'package:flutter/foundation.dart';
+import '../features/kalkulasi/screens/kalkulasi_screen.dart';
+import '../features/kalkulasi/screens/add_expense_screen.dart';
+import '../features/kalkulasi/screens/kalkulasi_history_screen.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
@@ -96,6 +99,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               child: SettingsScreen(),
             ),
           ),
+          GoRoute(
+            path: '/kalkulasi',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: KalkulasiScreen(),
+            ),
+          ),
         ],
       ),
 
@@ -117,6 +126,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => ProductFormScreen(
           productId: state.pathParameters['id'],
         ),
+      ),
+      GoRoute(
+        path: '/kalkulasi/tambah',
+        builder: (context, state) => const AddExpenseScreen(),
+      ),
+      GoRoute(
+        path: '/kalkulasi/riwayat',
+        builder: (context, state) => const KalkulasiHistoryScreen(),
       ),
     ],
   );

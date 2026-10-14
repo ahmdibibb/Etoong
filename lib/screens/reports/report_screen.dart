@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/luxury_theme.dart';
+import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_drawer.dart';
 import '../../providers/report_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/report_pdf_service.dart';
@@ -29,6 +31,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      drawer: const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.goldBase,
@@ -44,16 +47,19 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               children: [
                 // ─── Header ───
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Laporan Analitik',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.goldBase,
+                      const AppHamburgerButton(),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          'Laporan Analitik',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.goldBase,
+                          ),
                         ),
                       ),
                       GestureDetector(

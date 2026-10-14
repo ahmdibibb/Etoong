@@ -5,6 +5,8 @@ import '../../utils/currency_formatter.dart';
 import '../../config/luxury_theme.dart';
 import '../../config/app_constants.dart';
 import '../../providers/product_provider.dart';
+import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_drawer.dart';
 
 class ProductListScreen extends ConsumerStatefulWidget {
   const ProductListScreen({super.key});
@@ -29,6 +31,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      drawer: const AppDrawer(),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,21 +40,23 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Produk',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                  const AppHamburgerButton(),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Produk',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      productsAsync.when(
+                        const SizedBox(height: 2),
+                        productsAsync.when(
                         data: (products) => Text(
                           '${products.length} menu tersedia',
                           style: const TextStyle(
@@ -68,8 +73,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       ),
                     ],
                   ),
-                  GestureDetector(
-                    onTap: () => context.push('/products/create'),
+                ),
+                GestureDetector(
+                  onTap: () => context.push('/products/create'),
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: const BoxDecoration(

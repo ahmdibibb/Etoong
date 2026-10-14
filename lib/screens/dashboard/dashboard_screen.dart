@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_drawer.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/transaction_provider.dart';
 import 'widgets/stats_section.dart';
@@ -30,6 +32,7 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: _bg,
+      drawer: const AppDrawer(),
       body: RefreshIndicator(
         color: _posDark,
         backgroundColor: Colors.white,
@@ -46,64 +49,82 @@ class DashboardScreen extends ConsumerWidget {
               bottom: false,
               sliver: SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: profileAsync.when(
-                          data: (profile) => Text(
-                            '${_getGreeting()},\n${profile?.fullName ?? 'Kasir'}.',
-                            style: GoogleFonts.playfairDisplay(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w700,
-                              height: 1.1,
-                              color: _posDark,
-                            ),
-                          ),
-                          loading: () => Text(
-                            '${_getGreeting()},\nKasir.',
-                            style: GoogleFonts.playfairDisplay(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w700,
-                              height: 1.1,
-                              color: _posDark,
-                            ),
-                          ),
-                          error: (_, _) => Text(
-                            '${_getGreeting()},\nKasir.',
-                            style: GoogleFonts.playfairDisplay(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w700,
-                              height: 1.1,
-                              color: _posDark,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
+                      // ─── Top Bar: Hamburger Menu & Date Badge ───
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            DateFormat('dd MMM').format(DateTime.now()),
-                            style: GoogleFonts.playfairDisplay(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: _posDark,
+                          const AppHamburgerButton(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: const Color(0xFFE5E7EB)),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x08000000),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            DateFormat('yyyy').format(DateTime.now()),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: _gray500,
-                              fontWeight: FontWeight.w500,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 13,
+                                  color: _gray500,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  DateFormat('dd MMM yyyy').format(DateTime.now()),
+                                  style: GoogleFonts.playfairDisplay(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: _posDark,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // ─── Greeting Title ───
+                      profileAsync.when(
+                        data: (profile) => Text(
+                          '${_getGreeting()},\n${profile?.fullName ?? 'Kasir'}.',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                            color: _posDark,
+                          ),
+                        ),
+                        loading: () => Text(
+                          '${_getGreeting()},\nKasir.',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                            color: _posDark,
+                          ),
+                        ),
+                        error: (_, _) => Text(
+                          '${_getGreeting()},\nKasir.',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                            color: _posDark,
+                          ),
+                        ),
                       ),
                     ],
                   ),

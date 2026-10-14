@@ -8,6 +8,8 @@ import '../../providers/product_provider.dart';
 import '../../providers/cart_provider.dart';
 
 import '../../providers/saved_order_provider.dart';
+import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_drawer.dart';
 import 'widgets/product_card.dart';
 import 'widgets/saved_orders_sheet.dart';
 
@@ -46,14 +48,17 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      drawer: const AppDrawer(),
       body: SafeArea(
         child: Column(
           children: [
             // ─── Header Section ───
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Row(
                 children: [
+                  const AppHamburgerButton(),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: _searchController,

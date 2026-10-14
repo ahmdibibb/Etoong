@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:blue_thermal_printer/blue_thermal_printer.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../config/app_theme.dart';
+import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_drawer.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import 'widgets/profile_card.dart';
@@ -154,6 +156,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       backgroundColor: bgColor,
+      drawer: const AppDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -161,13 +164,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header
-              Text(
-                'Pengaturan',
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1A2B48),
-                ),
+              Row(
+                children: [
+                  const AppHamburgerButton(),
+                  const SizedBox(width: 14),
+                  Text(
+                    'Pengaturan',
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF1A2B48),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
 
