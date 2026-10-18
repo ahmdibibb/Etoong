@@ -27,7 +27,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   @override
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(productsProvider);
-    final selectedCategory = ref.watch(selectedCategoryNotifierProvider);
+    final selectedCategory = ref.watch(catalogCategoryProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -148,28 +148,28 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       child: _categoryTab(
                         'Semua',
                         selectedCategory == null,
-                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(null),
+                        () => ref.read(catalogCategoryProvider.notifier).select(null),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
                         AppCategories.minuman,
                         selectedCategory == AppCategories.minuman,
-                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(AppCategories.minuman),
+                        () => ref.read(catalogCategoryProvider.notifier).select(AppCategories.minuman),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
                         AppCategories.makanan,
                         selectedCategory == AppCategories.makanan,
-                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(AppCategories.makanan),
+                        () => ref.read(catalogCategoryProvider.notifier).select(AppCategories.makanan),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
                         AppCategories.snack,
                         selectedCategory == AppCategories.snack,
-                        () => ref.read(selectedCategoryNotifierProvider.notifier).select(AppCategories.snack),
+                        () => ref.read(catalogCategoryProvider.notifier).select(AppCategories.snack),
                       ),
                     ),
                   ],

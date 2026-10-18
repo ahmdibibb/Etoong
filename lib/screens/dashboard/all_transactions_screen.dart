@@ -235,7 +235,7 @@ class _AllTransactionsScreenState
                                   ),
                                 ),
                               ),
-                              child: TransactionTile(transaction: tx),
+                              child: TransactionTile(transaction: tx, isCard: false),
                             ),
                           );
                         }),

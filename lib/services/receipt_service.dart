@@ -40,9 +40,8 @@ class ReceiptService {
     int? changeAmount,
     bool isBill = false,
   }) async {
-    final int subtotal =
-        transaction.items.fold<int>(0, (sum, item) => sum + item.subtotal);
-    final int taxAmount = transaction.totalAmount - subtotal;
+    final int subtotal = transaction.resolvedSubtotal;
+    final int taxAmount = transaction.resolvedTax;
 
     // Route to Bluetooth if configured
     if (settings.printerMacAddress != null &&

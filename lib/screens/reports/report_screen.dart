@@ -8,13 +8,14 @@ import '../../widgets/app_drawer.dart';
 import '../../providers/report_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/report_pdf_service.dart';
-import '../dashboard/widgets/chart_widgets.dart' show PaymentMethodPieChart;
 import '../dashboard/widgets/transaction_detail_sheet.dart';
 import '../dashboard/widgets/transaction_tile.dart';
 import 'widgets/report_date_filter.dart';
 import 'widgets/report_summary_cards.dart';
+import 'widgets/report_payment_methods.dart';
 import 'widgets/report_revenue_chart.dart';
 import 'widgets/report_top_products.dart';
+import 'widgets/report_expenses_section.dart';
 
 class ReportScreen extends ConsumerStatefulWidget {
   const ReportScreen({super.key});
@@ -30,194 +31,290 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final reportAsync = ref.watch(reportDataProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppColors.stitchBg,
       drawer: const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.goldBase,
-          backgroundColor: AppColors.surface,
+          color: AppColors.stitchPrimary,
+          backgroundColor: Colors.white,
           onRefresh: () async {
             ref.invalidate(reportDataProvider);
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(vertical: 24),
+            padding: const EdgeInsets.only(top: 10, bottom: 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ─── Header ───
+                // ─── Header (Stitch Top Bar) ───
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Row(
                     children: [
                       const AppHamburgerButton(),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: AppColors.stitchAccent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.bar_chart_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Laporan Analitik',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 22,
+                          'Laporan',
+                          style: GoogleFonts.inter(
+                            fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.goldBase,
+                            color: AppColors.stitchTextDark,
+                            letterSpacing: -0.3,
                           ),
                         ),
                       ),
                       GestureDetector(
                         onTap: () => _exportPdf(context, ref),
                         child: Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
+                            color: AppColors.stitchPrimary,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.stitchPrimary.withValues(alpha: 0.25),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
-                          child: const Icon(Icons.picture_as_pdf,
-                              color: AppColors.goldBase, size: 20),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.file_download_outlined,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Unduh PDF',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                
-                const SizedBox(height: 24),
 
-                // ─── Period Date Filter Tabs ───
+                // ─── Period Date Filter Tabs & Pill ───
                 const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24),
+                  padding: EdgeInsets.symmetric(horizontal: 20),
                   child: ReportDateFilter(),
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
-                // ─── Stats & Content ───
+                // ─── Stats & Report Sections ───
                 reportAsync.when(
                   data: (report) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Stat Cards - full width tanpa padding
+                      // KPI Summary Cards
                       ReportSummaryCards(report: report),
 
-                      const SizedBox(height: 0),
+                      const SizedBox(height: 16),
 
-                      // Chart - full width
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                        color: AppColors.surface,
-                        child: ReportRevenueChart(report: report, period: filter.period),
-                      ),
+                      // Breakdown Metode Pembayaran (Stitch Card)
+                      ReportPaymentMethods(report: report),
 
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
 
-                      // Pie Chart - full width
-                      Container(
-                        width: double.infinity,
-                        color: AppColors.surface,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                        child: PaymentMethodPieChart(
-                          cashPercentage: report.cashPercentage,
-                          edcPercentage: report.edcPercentage,
-                          transferPercentage: report.transferPercentage,
-                          cashTotal: report.cashTotal,
-                          edcTotal: report.edcTotal,
-                          transferTotal: report.transferTotal,
-                        ),
-                      ),
+                      // Tren Pendapatan (Line Chart)
+                      ReportRevenueChart(report: report, period: filter.period),
 
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
 
-                      // Product Sales - full width
-                      Container(
-                        width: double.infinity,
-                        color: AppColors.surface,
-                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                        child: ReportTopProducts(report: report),
-                      ),
+                      // Produk Terlaris (Stitch Top Ranking List)
+                      ReportTopProducts(report: report),
 
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
 
-                      // Transactions header
+                      // Pengeluaran Operasional (Preserving Kalkulasi Feature)
+                      ReportExpensesSection(report: report),
+
+                      const SizedBox(height: 16),
+
+                      // Riwayat Transaksi (Stitch Section)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Riwayat Transaksi',
-                              style: GoogleFonts.playfairDisplay(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 3.5,
+                                  height: 15,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.stitchPrimary,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Riwayat Transaksi',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.stitchTextDark,
+                                  ),
+                                ),
+                              ],
                             ),
                             if (report.transactions.length > 5)
                               GestureDetector(
                                 onTap: () => context.push('/all-transactions'),
-                                child: const Text(
+                                child: Text(
                                   'Lihat Semua',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.goldBase,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.stitchPrimary,
                                   ),
                                 ),
                               ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
 
-                      // Transactions list - full width
-                      report.transactions.isEmpty
-                          ? Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(32),
-                              color: AppColors.surface,
-                              child: const Center(
-                                child: Column(
-                                  children: [
-                                    Icon(Icons.receipt_long_outlined,
-                                        size: 48, color: AppColors.textSecondary),
-                                    SizedBox(height: 8),
-                                    Text(
-                                      'Tidak ada transaksi pada periode ini',
-                                      style: TextStyle(color: AppColors.textSecondary),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Container(
+                          decoration: AppColors.cardDecoration(radius: 16),
+                          child: report.transactions.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 28),
+                                  child: Center(
+                                    child: Column(
+                                      children: [
+                                        const Icon(
+                                          Icons.receipt_long_outlined,
+                                          size: 36,
+                                          color: AppColors.stitchTextMuted,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Tidak ada transaksi pada periode ini',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            color: AppColors.stitchTextMuted,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
+                                )
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  itemCount: report.transactions.length > 5 ? 5 : report.transactions.length,
+                                  separatorBuilder: (_, _) => Divider(
+                                    height: 1,
+                                    indent: 14,
+                                    endIndent: 14,
+                                    color: AppColors.stitchBorder.withValues(alpha: 0.7),
+                                  ),
+                                  itemBuilder: (context, index) {
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      child: TransactionTile(
+                                        transaction: report.transactions[index],
+                                        onTap: () => TransactionDetailSheet.show(
+                                          context,
+                                          report.transactions[index],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ),
+
+                      // ─── Export Laporan Lengkap (Stitch Bottom Button) ───
+                      const SizedBox(height: 24),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.stitchPrimary,
+                                  foregroundColor: Colors.white,
+                                  elevation: 2,
+                                  shadowColor: AppColors.stitchPrimary.withValues(alpha: 0.35),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                onPressed: () => _exportPdf(context, ref),
+                                icon: const Icon(Icons.download_rounded, size: 20),
+                                label: Text(
+                                  'Export Laporan Lengkap (PDF)',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                            )
-                          : Container(
-                              width: double.infinity,
-                              color: AppColors.surface,
-                              child: ListView.separated(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                                itemCount: report.transactions.length > 5 ? 5 : report.transactions.length,
-                                separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border.withValues(alpha: 0.5)),
-                                itemBuilder: (context, index) {
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
-                                    child: TransactionTile(
-                                      transaction: report.transactions[index],
-                                      onTap: () => TransactionDetailSheet.show(
-                                        context,
-                                        report.transactions[index],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
                             ),
-                      const SizedBox(height: 48),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Format laporan memenuhi standar akuntansi pembukuan Kopras.',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: AppColors.stitchTextMuted,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 32),
                     ],
                   ),
                   loading: () => const Padding(
-                    padding: EdgeInsets.all(40),
-                    child: Center(child: CircularProgressIndicator(color: AppColors.goldBase)),
+                    padding: EdgeInsets.all(60),
+                    child: Center(
+                      child: CircularProgressIndicator(color: AppColors.stitchPrimary),
+                    ),
                   ),
-                  error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: AppColors.textSecondary))),
+                  error: (e, _) => Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Error: $e',
+                        style: GoogleFonts.inter(color: AppColors.stitchTextMuted),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

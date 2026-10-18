@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
-// Import shared transactionServiceProvider dari transaction_provider
 import 'transaction_provider.dart' show transactionServiceProvider;
 import '../config/app_constants.dart';
+import '../features/rekap_kas/models/daily_expense.dart';
+import '../features/rekap_kas/providers/rekap_kas_providers.dart';
+import '../utils/date_range.dart';
 
 // Report period enum
 enum ReportPeriod { daily, weekly, monthly, custom }
@@ -45,41 +47,52 @@ final reportFilterProvider =
         ReportFilterNotifier.new);
 
 // Report data provider
+({DateTime start, DateTime end}) resolveReportRange(ReportFilterState filter) {
+  switch (filter.period) {
+    case ReportPeriod.daily:
+      final day = DateRange.startOfDay(filter.endDate);
+      return (start: day, end: day);
+    case ReportPeriod.weekly:
+      final weekEnd = DateRange.startOfDay(filter.endDate);
+      final weekStart = weekEnd.subtract(const Duration(days: 6));
+      return (start: weekStart, end: weekEnd);
+    case ReportPeriod.monthly:
+      final monthEnd = DateRange.startOfDay(filter.endDate);
+      final start = DateTime(monthEnd.year, monthEnd.month, 1);
+      final lastDay = DateTime(monthEnd.year, monthEnd.month + 1, 0);
+      return (start: start, end: lastDay);
+    case ReportPeriod.custom:
+      return (
+        start: DateRange.startOfDay(filter.startDate),
+        end: DateRange.startOfDay(filter.endDate),
+      );
+  }
+}
+
 final reportDataProvider = FutureProvider<ReportData>((ref) async {
   final filter = ref.watch(reportFilterProvider);
   final service = ref.watch(transactionServiceProvider);
+  final expensesRepo = ref.watch(rekapKasRepositoryProvider);
 
-  late DateTime start;
-  late DateTime end;
+  final range = resolveReportRange(filter);
 
-  switch (filter.period) {
-    case ReportPeriod.daily:
-      start = DateTime(filter.endDate.year, filter.endDate.month, filter.endDate.day);
-      end = DateTime(filter.endDate.year, filter.endDate.month, filter.endDate.day, 23, 59, 59);
-      break;
-    case ReportPeriod.weekly:
-      final weekEnd = filter.endDate;
-      final weekStart = weekEnd.subtract(const Duration(days: 6));
-      start = DateTime(weekStart.year, weekStart.month, weekStart.day);
-      end = DateTime(weekEnd.year, weekEnd.month, weekEnd.day, 23, 59, 59);
-      break;
-    case ReportPeriod.monthly:
-      start = DateTime(filter.endDate.year, filter.endDate.month, 1);
-      final lastDay = DateTime(filter.endDate.year, filter.endDate.month + 1, 0);
-      end = DateTime(lastDay.year, lastDay.month, lastDay.day, 23, 59, 59);
-      break;
-    case ReportPeriod.custom:
-      start = DateTime(filter.startDate.year, filter.startDate.month, filter.startDate.day);
-      end = DateTime(filter.endDate.year, filter.endDate.month, filter.endDate.day, 23, 59, 59);
-      break;
-  }
-
-  final transactions = await service.fetchTransactions(
-    startDate: start,
-    endDate: end,
+  final txFuture =
+      service.fetchTransactions(startDate: range.start, endDate: range.end);
+  final expFuture = expensesRepo.getExpensesInRange(
+    startDate: range.start,
+    endDate: range.end,
   );
 
-  return ReportData.fromTransactions(transactions, filter.period, start, end);
+  final transactions = await txFuture;
+  final expenses = await expFuture;
+
+  return ReportData.fromTransactions(
+    transactions,
+    filter.period,
+    range.start,
+    range.end,
+    expenses: expenses,
+  );
 });
 
 // Report data model
@@ -93,6 +106,9 @@ class ReportData {
   final int edcTotal;
   final int transferTotal;
   final List<Transaction> transactions;
+  final List<DailyExpense> expenses;
+  final int totalExpenses;
+  final int operatingResult;
   final ReportPeriod period;
   final DateTime startDate;
   final DateTime endDate;
@@ -107,17 +123,30 @@ class ReportData {
     required this.edcTotal,
     required this.transferTotal,
     required this.transactions,
+    required this.expenses,
+    required this.totalExpenses,
+    required this.operatingResult,
     required this.period,
     required this.startDate,
     required this.endDate,
   });
 
-  factory ReportData.fromTransactions(List<Transaction> transactions, ReportPeriod period, DateTime startDate, DateTime endDate) {
-    final totalSales = transactions.fold(0, (sum, tx) => sum + tx.totalAmount);
+  bool get includesToday =>
+      DateRange.containsDay(startDate, endDate, DateTime.now());
 
-    // Classify by payment method using centralized constants
+  factory ReportData.fromTransactions(
+    List<Transaction> transactions,
+    ReportPeriod period,
+    DateTime startDate,
+    DateTime endDate, {
+    List<DailyExpense> expenses = const [],
+  }) {
+    final totalSales = transactions.fold(0, (sum, tx) => sum + tx.totalAmount);
+    final totalExpenses =
+        expenses.fold(0, (sum, expense) => sum + expense.amount);
+
     final cashTx = transactions.where((tx) => PaymentMethods.isCash(tx.paymentMethod));
-    final edcTx = transactions.where((tx) => !PaymentMethods.isCash(tx.paymentMethod) && !PaymentMethods.isTransfer(tx.paymentMethod));
+    final edcTx = transactions.where((tx) => PaymentMethods.isEdc(tx.paymentMethod));
     final transferTx = transactions.where((tx) => PaymentMethods.isTransfer(tx.paymentMethod));
 
     return ReportData(
@@ -130,6 +159,9 @@ class ReportData {
       edcTotal: edcTx.fold(0, (sum, tx) => sum + tx.totalAmount),
       transferTotal: transferTx.fold(0, (sum, tx) => sum + tx.totalAmount),
       transactions: transactions,
+      expenses: expenses,
+      totalExpenses: totalExpenses,
+      operatingResult: totalSales - totalExpenses,
       period: period,
       startDate: startDate,
       endDate: endDate,

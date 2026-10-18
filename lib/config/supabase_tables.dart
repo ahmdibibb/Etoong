@@ -9,6 +9,9 @@ class SupaTables {
   static const String products = 'products';
   static const String transactions = 'transactions';
   static const String transactionItems = 'transaction_items';
+  static const String expenseCategories = 'expense_categories';
+  static const String dailyExpenses = 'daily_expenses';
+  static const String stores = 'stores';
 }
 
 class SupaCols {
@@ -35,6 +38,8 @@ class SupaCols {
   static const String totalAmount = 'total_amount';
   static const String paymentMethod = 'payment_method';
   static const String cashierId = 'cashier_id';
+  static const String taxAmount = 'tax_amount';
+  static const String storeId = 'store_id';
 
   // ── Transaction Items ──
   static const String transactionId = 'transaction_id';
@@ -43,4 +48,9 @@ class SupaCols {
   static const String productPrice = 'product_price';
   static const String quantity = 'quantity';
   static const String subtotal = 'subtotal';
+
+  // ── Daily expenses ──
+  static const String expenseDate = 'expense_date';
+  static const String categoryId = 'category_id';
+  static const String amount = 'amount';
 }

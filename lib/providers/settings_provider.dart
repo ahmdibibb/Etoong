@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_provider.dart';
 
 class SettingsState {
   final String storeName;
@@ -68,48 +69,128 @@ class SettingsState {
 }
 
 class SettingsNotifier extends Notifier<SettingsState> {
+  static const _legacyKeys = [
+    'storeName',
+    'storeAddress',
+    'storePhone',
+    'taxEnabled',
+    'taxName',
+    'taxRate',
+    'receiptType',
+    'printerMacAddress',
+    'printerName',
+  ];
+
+  String _scoped(String userId, String key) => 'u_${userId}_$key';
+
   @override
   SettingsState build() {
-    _loadSettings();
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) {
+      return SettingsState.initial();
+    }
+    _loadSettings(userId);
     return SettingsState.initial();
   }
 
-  Future<void> _loadSettings() async {
+  Future<void> _loadSettings(String userId) async {
     final prefs = await SharedPreferences.getInstance();
-    // Update state with loaded values and mark as loaded
+    if (ref.read(currentUserIdProvider) != userId) return;
+
+    await _migrateLegacyIfNeeded(prefs, userId);
+    if (ref.read(currentUserIdProvider) != userId) return;
+
     state = SettingsState(
-      storeName: prefs.getString('storeName') ?? '',
-      storeAddress: prefs.getString('storeAddress') ?? '',
-      storePhone: prefs.getString('storePhone') ?? '',
-      taxEnabled: prefs.getBool('taxEnabled') ?? false,
-      taxName: prefs.getString('taxName') ?? 'PPN',
-      taxRate: prefs.getDouble('taxRate') ?? 11.0,
-      receiptType: prefs.getString('receiptType') ?? 'Pembayaran',
-      printerMacAddress: prefs.getString('printerMacAddress'),
-      printerName: prefs.getString('printerName'),
+      storeName: prefs.getString(_scoped(userId, 'storeName')) ?? '',
+      storeAddress: prefs.getString(_scoped(userId, 'storeAddress')) ?? '',
+      storePhone: prefs.getString(_scoped(userId, 'storePhone')) ?? '',
+      taxEnabled: prefs.getBool(_scoped(userId, 'taxEnabled')) ?? false,
+      taxName: prefs.getString(_scoped(userId, 'taxName')) ?? 'PPN',
+      taxRate: prefs.getDouble(_scoped(userId, 'taxRate')) ?? 11.0,
+      receiptType:
+          prefs.getString(_scoped(userId, 'receiptType')) ?? 'Pembayaran',
+      printerMacAddress: prefs.getString(_scoped(userId, 'printerMacAddress')),
+      printerName: prefs.getString(_scoped(userId, 'printerName')),
       isLoaded: true,
     );
   }
 
+  /// Move unscoped keys into the current user's namespace, then drop them
+  /// so the next account on this device does not inherit them.
+  Future<void> _migrateLegacyIfNeeded(
+    SharedPreferences prefs,
+    String userId,
+  ) async {
+    final alreadyScoped = prefs.containsKey(_scoped(userId, 'storeName')) ||
+        prefs.containsKey(_scoped(userId, 'taxEnabled'));
+    if (alreadyScoped) return;
+
+    final hasLegacy = _legacyKeys.any(prefs.containsKey);
+    if (!hasLegacy) return;
+
+    Future<void> copyString(String key) async {
+      final value = prefs.getString(key);
+      if (value != null) {
+        await prefs.setString(_scoped(userId, key), value);
+      }
+    }
+
+    Future<void> copyBool(String key) async {
+      final value = prefs.getBool(key);
+      if (value != null) {
+        await prefs.setBool(_scoped(userId, key), value);
+      }
+    }
+
+    Future<void> copyDouble(String key) async {
+      final value = prefs.getDouble(key);
+      if (value != null) {
+        await prefs.setDouble(_scoped(userId, key), value);
+      }
+    }
+
+    await copyString('storeName');
+    await copyString('storeAddress');
+    await copyString('storePhone');
+    await copyBool('taxEnabled');
+    await copyString('taxName');
+    await copyDouble('taxRate');
+    await copyString('receiptType');
+    await copyString('printerMacAddress');
+    await copyString('printerName');
+
+    for (final key in _legacyKeys) {
+      await prefs.remove(key);
+    }
+  }
+
   Future<void> updateSettings(SettingsState newState) async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+
     state = newState.copyWith(isLoaded: true);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('storeName', newState.storeName);
-    await prefs.setString('storeAddress', newState.storeAddress);
-    await prefs.setString('storePhone', newState.storePhone);
-    await prefs.setBool('taxEnabled', newState.taxEnabled);
-    await prefs.setString('taxName', newState.taxName);
-    await prefs.setDouble('taxRate', newState.taxRate);
-    await prefs.setString('receiptType', newState.receiptType);
+    if (ref.read(currentUserIdProvider) != userId) return;
+
+    await prefs.setString(_scoped(userId, 'storeName'), newState.storeName);
+    await prefs.setString(_scoped(userId, 'storeAddress'), newState.storeAddress);
+    await prefs.setString(_scoped(userId, 'storePhone'), newState.storePhone);
+    await prefs.setBool(_scoped(userId, 'taxEnabled'), newState.taxEnabled);
+    await prefs.setString(_scoped(userId, 'taxName'), newState.taxName);
+    await prefs.setDouble(_scoped(userId, 'taxRate'), newState.taxRate);
+    await prefs.setString(_scoped(userId, 'receiptType'), newState.receiptType);
     if (newState.printerMacAddress != null) {
-      await prefs.setString('printerMacAddress', newState.printerMacAddress!);
+      await prefs.setString(
+        _scoped(userId, 'printerMacAddress'),
+        newState.printerMacAddress!,
+      );
     } else {
-      await prefs.remove('printerMacAddress');
+      await prefs.remove(_scoped(userId, 'printerMacAddress'));
     }
     if (newState.printerName != null) {
-      await prefs.setString('printerName', newState.printerName!);
+      await prefs.setString(_scoped(userId, 'printerName'), newState.printerName!);
     } else {
-      await prefs.remove('printerName');
+      await prefs.remove(_scoped(userId, 'printerName'));
     }
   }
 
@@ -134,7 +215,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   void updatePrinter(String? mac, String? name) {
-    // Using copyWith ensures we don't accidentally lose other fields
     updateSettings(state.copyWith(
       printerMacAddress: mac,
       printerName: name,

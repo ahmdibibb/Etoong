@@ -84,12 +84,17 @@ class ReportPdfService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('Ringkasan',
+                pw.Text('Rekap Kas',
                     style: pw.TextStyle(
                         fontSize: 14, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 8),
                 _pdfRow(
-                    'Total Penjualan', formatCurrency(report.totalSales)),
+                    'Pendapatan', formatCurrency(report.totalSales)),
+                _pdfRow(
+                    'Pengeluaran', formatCurrency(report.totalExpenses)),
+                _pdfRow(
+                    'Sisa kas operasional',
+                    formatCurrency(report.operatingResult)),
                 _pdfRow(
                     'Jumlah Transaksi', '${report.totalTransactions}'),
                 pw.SizedBox(height: 8),
@@ -100,10 +105,41 @@ class ReportPdfService {
                     '${report.cashCount} transaksi (${formatCurrency(report.cashTotal)})'),
                 _pdfRow('EDC',
                     '${report.edcCount} transaksi (${formatCurrency(report.edcTotal)})'),
+                _pdfRow('Transfer',
+                    '${report.transferCount} transaksi (${formatCurrency(report.transferTotal)})'),
               ],
             ),
           ),
           pw.SizedBox(height: 20),
+
+          if (report.expenses.isNotEmpty) ...[
+            pw.Text('Pengeluaran',
+                style: pw.TextStyle(
+                    fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 8),
+            pw.TableHelper.fromTextArray(
+              headerStyle: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold, fontSize: 9),
+              cellStyle: const pw.TextStyle(fontSize: 8),
+              headerDecoration:
+                  const pw.BoxDecoration(color: PdfColors.grey300),
+              cellHeight: 28,
+              columnWidths: {
+                0: const pw.FlexColumnWidth(2),
+                1: const pw.FlexColumnWidth(3),
+                2: const pw.FlexColumnWidth(2),
+              },
+              headers: ['Kategori', 'Catatan', 'Nominal'],
+              data: report.expenses
+                  .map((e) => [
+                        e.categoryName ?? 'Lain-lain',
+                        e.description ?? '-',
+                        formatCurrency(e.amount),
+                      ])
+                  .toList(),
+            ),
+            pw.SizedBox(height: 20),
+          ],
 
           // Product sales ranking table
           if (report.productSales.isNotEmpty) ...[
@@ -205,7 +241,7 @@ class ReportPdfService {
     switch (filter.period) {
       case ReportPeriod.daily:
         return _PeriodInfo(
-          label: 'Laporan Penjualan Harian',
+          label: 'Laporan & Rekap Kas Harian',
           range: DateFormat('dd MMMM yyyy').format(filter.endDate),
           fileName:
               'Laporan_Harian_${DateFormat('yyyyMMdd').format(filter.endDate)}',
@@ -213,7 +249,7 @@ class ReportPdfService {
       case ReportPeriod.weekly:
         final start = filter.endDate.subtract(const Duration(days: 6));
         return _PeriodInfo(
-          label: 'Laporan Penjualan Mingguan',
+          label: 'Laporan & Rekap Kas Mingguan',
           range:
               '${DateFormat('dd MMM yyyy').format(start)} - ${DateFormat('dd MMM yyyy').format(filter.endDate)}',
           fileName:
@@ -221,14 +257,14 @@ class ReportPdfService {
         );
       case ReportPeriod.monthly:
         return _PeriodInfo(
-          label: 'Laporan Penjualan Bulanan',
+          label: 'Laporan & Rekap Kas Bulanan',
           range: DateFormat('MMMM yyyy').format(filter.endDate),
           fileName:
               'Laporan_Bulanan_${DateFormat('yyyyMM').format(filter.endDate)}',
         );
       case ReportPeriod.custom:
         return _PeriodInfo(
-          label: 'Laporan Penjualan',
+          label: 'Laporan & Rekap Kas',
           range:
               '${DateFormat('dd MMM yyyy').format(filter.startDate)} - ${DateFormat('dd MMM yyyy').format(filter.endDate)}',
           fileName:

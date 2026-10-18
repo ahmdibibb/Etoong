@@ -18,9 +18,8 @@ class ReceiptPreview {
     int? changeAmount,
     bool isBill = false,
   }) {
-    final int subtotal =
-        transaction.items.fold<int>(0, (sum, item) => sum + item.subtotal);
-    final int taxAmount = transaction.totalAmount - subtotal;
+    final int subtotal = transaction.resolvedSubtotal;
+    final int taxAmount = transaction.resolvedTax;
 
     showDialog(
       context: context,
@@ -28,11 +27,8 @@ class ReceiptPreview {
       builder: (ctx) => Dialog(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        insetPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Column(
           children: [
             // Header bar
@@ -41,8 +37,7 @@ class ReceiptPreview {
               child: Row(
                 children: [
                   IconButton(
-                    icon:
-                        const Icon(Icons.arrow_back, color: Colors.black87),
+                    icon: const Icon(Icons.arrow_back, color: Colors.black87),
                     onPressed: () => Navigator.pop(ctx),
                   ),
                   const SizedBox(width: 8),
@@ -68,7 +63,9 @@ class ReceiptPreview {
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
-                      vertical: 24, horizontal: 16),
+                    vertical: 24,
+                    horizontal: 16,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
@@ -101,8 +98,7 @@ class ReceiptPreview {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
-                border:
-                    Border(top: BorderSide(color: Colors.grey.shade200)),
+                border: Border(top: BorderSide(color: Colors.grey.shade200)),
               ),
               child: Row(
                 children: [
@@ -119,16 +115,19 @@ class ReceiptPreview {
                         );
                       },
                       style: OutlinedButton.styleFrom(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         side: const BorderSide(color: AppTheme.primary),
                       ),
-                      child: const Text('Cetak Struk',
-                          style: TextStyle(
-                              color: AppTheme.primary,
-                              fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Cetak Struk',
+                        style: TextStyle(
+                          color: AppTheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -136,16 +135,17 @@ class ReceiptPreview {
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(ctx),
                       style: ElevatedButton.styleFrom(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text('Selesai',
-                          style:
-                              TextStyle(fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Selesai',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ],
@@ -173,9 +173,7 @@ class ReceiptPreview {
       children: [
         // Store header
         Text(
-          settings.storeName.isNotEmpty
-              ? settings.storeName
-              : 'Etoong',
+          settings.storeName.isNotEmpty ? settings.storeName : 'Etoong',
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -188,7 +186,10 @@ class ReceiptPreview {
           Text(
             settings.storeAddress,
             style: const TextStyle(
-                fontSize: 12, color: Colors.black54, height: 1.4),
+              fontSize: 12,
+              color: Colors.black54,
+              height: 1.4,
+            ),
             textAlign: TextAlign.center,
           ),
         if (settings.storePhone.isNotEmpty)
@@ -216,16 +217,18 @@ class ReceiptPreview {
         const SizedBox(height: 16),
 
         // Transaction info
-        MockupReceiptRow(
-            'Metode Pembayaran', isBill ? '-' : method),
+        MockupReceiptRow('Metode Pembayaran', isBill ? '-' : method),
         const SizedBox(height: 8),
-        MockupReceiptRow('No. Pesanan',
-            isBill ? '-' : transaction.invoiceNumber),
+        MockupReceiptRow(
+          'No. Pesanan',
+          isBill ? '-' : transaction.invoiceNumber,
+        ),
         const SizedBox(height: 8),
         MockupReceiptRow(
           isBill ? 'Tanggal Tagihan' : 'Tanggal Bayar',
-          DateFormat('dd MMM yyyy, HH:mm')
-              .format(transaction.createdAt.toLocal()),
+          DateFormat(
+            'dd MMM yyyy, HH:mm',
+          ).format(transaction.createdAt.toLocal()),
         ),
         const SizedBox(height: 8),
         const MockupReceiptRow('Nama Kasir', 'Kasir'),
@@ -235,44 +238,49 @@ class ReceiptPreview {
         const SizedBox(height: 16),
 
         // Items
-        ...transaction.items.map((item) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 28,
-                    child: Text(
-                      '${item.quantity}x',
-                      style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black87),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      item.productName,
-                      style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                          height: 1.3),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    formatCurrency(item.subtotal),
+        ...transaction.items.map(
+          (item) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '${item.quantity}x',
                     style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black87,
+                    ),
                   ),
-                ],
-              ),
-            )),
+                ),
+                Expanded(
+                  child: Text(
+                    item.productName,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                      height: 1.3,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  formatCurrency(item.subtotal),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
 
         const SizedBox(height: 4),
         const CustomDashedDivider(),
@@ -281,13 +289,41 @@ class ReceiptPreview {
         // Subtotals
         MockupReceiptRow('Subtotal', formatCurrency(subtotal)),
         const SizedBox(height: 8),
-        if (taxAmount > 0) ...[
-          MockupReceiptRow(
-            'Pajak (${settings.taxRate.toStringAsFixed(0)}%)',
-            formatCurrency(taxAmount),
+
+        // Discount (Phase 3)
+        if (transaction.discountAmount > 0) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Diskon',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black87,
+                ),
+              ),
+              Text(
+                '- ${formatCurrency(transaction.discountAmount)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black87,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
         ],
+
+        // Tax
+        MockupReceiptRow(
+          taxAmount > 0
+              ? 'Pajak (${settings.taxRate.toStringAsFixed(0)}%)'
+              : 'Pajak',
+          taxAmount > 0 ? formatCurrency(taxAmount) : 'Rp 0',
+        ),
+        const SizedBox(height: 8),
 
         const SizedBox(height: 8),
         const CustomDashedDivider(),
@@ -297,16 +333,22 @@ class ReceiptPreview {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Total',
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87)),
-            Text(formatCurrency(transaction.totalAmount),
-                style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87)),
+            const Text(
+              'Total',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: Colors.black87,
+              ),
+            ),
+            Text(
+              formatCurrency(transaction.totalAmount),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: Colors.black87,
+              ),
+            ),
           ],
         ),
 

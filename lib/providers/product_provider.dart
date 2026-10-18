@@ -27,6 +27,7 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.createProduct(data);
       ref.invalidateSelf();
+      ref.invalidate(productCountProvider);
       return null;
     } catch (e) {
       AppLogger.error('Error creating product: $e', tag: 'ProductProvider');
@@ -39,6 +40,7 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.updateProduct(id, data);
       ref.invalidateSelf();
+      ref.invalidate(productCountProvider);
       return null;
     } catch (e) {
       AppLogger.error('Error updating product: $e', tag: 'ProductProvider');
@@ -51,6 +53,7 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.deleteProduct(id);
       ref.invalidateSelf();
+      ref.invalidate(productCountProvider);
       return true;
     } catch (e) {
       AppLogger.error('Error deleting product: $e', tag: 'ProductProvider');
@@ -68,19 +71,27 @@ final productCountProvider = FutureProvider<int>((ref) async {
   return service.getProductCount();
 });
 
-// Category filter notifier
-class SelectedCategoryNotifier extends Notifier<String?> {
+class PosCategoryNotifier extends Notifier<String?> {
   @override
   String? build() => null;
 
   void select(String? category) => state = category;
 }
 
-final selectedCategoryNotifierProvider =
-    NotifierProvider<SelectedCategoryNotifier, String?>(
-        SelectedCategoryNotifier.new);
+class CatalogCategoryNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
 
-// Search query notifier
+  void select(String? category) => state = category;
+}
+
+final posCategoryProvider =
+    NotifierProvider<PosCategoryNotifier, String?>(PosCategoryNotifier.new);
+
+final catalogCategoryProvider =
+    NotifierProvider<CatalogCategoryNotifier, String?>(
+        CatalogCategoryNotifier.new);
+
 class SearchQueryNotifier extends Notifier<String> {
   @override
   String build() => '';
@@ -88,15 +99,14 @@ class SearchQueryNotifier extends Notifier<String> {
   void update(String query) => state = query;
 }
 
-final searchQueryNotifierProvider =
+final posSearchQueryProvider =
     NotifierProvider<SearchQueryNotifier, String>(
         SearchQueryNotifier.new);
 
-// Filtered products provider
 final filteredProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
   final productsAsync = ref.watch(productsProvider);
-  final category = ref.watch(selectedCategoryNotifierProvider);
-  final query = ref.watch(searchQueryNotifierProvider).toLowerCase();
+  final category = ref.watch(posCategoryProvider);
+  final query = ref.watch(posSearchQueryProvider).toLowerCase();
 
   return productsAsync.whenData((products) {
     var filtered = products;

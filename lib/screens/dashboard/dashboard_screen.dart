@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../config/luxury_theme.dart';
 import '../../widgets/hamburger_button.dart';
 import '../../widgets/app_drawer.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/product_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../providers/transaction_provider.dart';
 import 'widgets/stats_section.dart';
 import 'widgets/revenue_chart_section.dart';
@@ -12,11 +15,6 @@ import 'widgets/recent_transactions_section.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
-
-  // Custom Light Theme Colors based on user HTML mockup
-  static const Color _bg = Color(0xFFF7F9FB);
-  static const Color _posDark = Color(0xFF1A2B48);
-  static const Color _gray500 = Color(0xFF6B7280);
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
@@ -30,137 +28,220 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileProvider);
 
+    final now = DateTime.now();
+    final formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
+
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: AppColors.stitchBg,
       drawer: const AppDrawer(),
-      body: RefreshIndicator(
-        color: _posDark,
-        backgroundColor: Colors.white,
-        onRefresh: () async {
-          ref.invalidate(todayStatsProvider);
-          ref.invalidate(recentTransactionsProvider);
-          ref.invalidate(dailySalesProvider);
-          ref.invalidate(profileProvider);
-        },
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverSafeArea(
-              bottom: false,
-              sliver: SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            // ─── 1. Fixed Stitch-Style Top Bar ───
+            Container(
+              padding: EdgeInsets.only(
+                top: MediaQuery.of(context).padding.top + 8,
+                left: 16,
+                right: 16,
+                bottom: 12,
+              ),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  bottom: BorderSide(
+                    color: AppColors.stitchBorder,
+                    width: 1,
+                  ),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x06000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Left: Hamburger + App Icon + Screen Title
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(
+                          Icons.menu_rounded,
+                          color: AppColors.stitchTextDark,
+                          size: 24,
+                        ),
+                        onPressed: () => openAppDrawer(context),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: AppColors.stitchAccent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.point_of_sale_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Beranda',
+                        style: GoogleFonts.inter(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.stitchTextDark,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // Right: Profile Avatar Button
+                  InkWell(
+                    onTap: () => openAppDrawer(context),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(
+                        color: AppColors.stitchPrimary,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: profileAsync.when(
+                        data: (profile) {
+                          final name = profile?.fullName.trim();
+                          if (name != null && name.isNotEmpty) {
+                            return Text(
+                              name[0].toUpperCase(),
+                              style: GoogleFonts.inter(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            );
+                          }
+                          return const Icon(
+                            Icons.person_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          );
+                        },
+                        loading: () => const Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        error: (_, _) => const Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ─── 2. Scrollable Body ───
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.stitchPrimary,
+                backgroundColor: Colors.white,
+                onRefresh: () async {
+                  ref.invalidate(todayStatsProvider);
+                  ref.invalidate(recentTransactionsProvider);
+                  ref.invalidate(dailySalesProvider);
+                  ref.invalidate(profileProvider);
+                  ref.invalidate(productCountProvider);
+                  ref.invalidate(settingsProvider);
+                },
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // ─── Top Bar: Hamburger Menu & Date Badge ───
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      // ─── Dynamic Greeting Section ───
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const AppHamburgerButton(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFE5E7EB)),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x08000000),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
+                          Text(
+                            formattedDate,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.stitchTextMuted,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.calendar_today_rounded,
-                                  size: 13,
-                                  color: _gray500,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  DateFormat('dd MMM yyyy').format(DateTime.now()),
-                                  style: GoogleFonts.playfairDisplay(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: _posDark,
-                                  ),
-                                ),
-                              ],
+                          ),
+                          const SizedBox(height: 2),
+                          profileAsync.when(
+                            data: (profile) => Text(
+                              '${_getGreeting()}, ${profile?.fullName ?? 'Kasir'}',
+                              style: GoogleFonts.inter(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.stitchTextDark,
+                                letterSpacing: -0.2,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            loading: () => Text(
+                              '${_getGreeting()}, Kasir',
+                              style: GoogleFonts.inter(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.stitchTextDark,
+                              ),
+                            ),
+                            error: (_, _) => Text(
+                              '${_getGreeting()}, Kasir',
+                              style: GoogleFonts.inter(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.stitchTextDark,
+                              ),
                             ),
                           ),
                         ],
                       ),
+
+                      const SizedBox(height: 16),
+
+                      // ─── 3 Stat Cards (Penjualan, Transaksi, Katalog) ───
+                      const StatsSection(),
+
+                      const SizedBox(height: 16),
+
+                      // ─── Tren Penjualan (Enclosed Card with Line Chart) ───
+                      const RevenueChartSection(),
+
                       const SizedBox(height: 20),
 
-                      // ─── Greeting Title ───
-                      profileAsync.when(
-                        data: (profile) => Text(
-                          '${_getGreeting()},\n${profile?.fullName ?? 'Kasir'}.',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                            color: _posDark,
-                          ),
-                        ),
-                        loading: () => Text(
-                          '${_getGreeting()},\nKasir.',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                            color: _posDark,
-                          ),
-                        ),
-                        error: (_, _) => Text(
-                          '${_getGreeting()},\nKasir.',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                            color: _posDark,
-                          ),
-                        ),
-                      ),
+                      // ─── Transaksi Terbaru (Card List) ───
+                      const RecentTransactionsSection(),
+
+                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
               ),
             ),
-
-            // ─── TOP STATISTICS ───
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: StatsSection(),
-              ),
-            ),
-
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
-
-            // ─── TREN PENJUALAN ───
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: RevenueChartSection(),
-              ),
-            ),
-
-            const SliverToBoxAdapter(child: SizedBox(height: 56)),
-
-            // ─── TRANSAKSI TERBARU ───
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: RecentTransactionsSection(),
-              ),
-            ),
-            
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
           ],
         ),
       ),

@@ -37,6 +37,21 @@ class AppColors {
     Color(0xFF0F1E36),
   ];
 
+  // ─── Stitch POS Design System Palette ───
+  static const Color stitchPrimary = Color(0xFF006782);
+  static const Color stitchAccent = Color(0xFF4AACCF);
+  static const Color stitchChipBg = Color(0xFFD6EBF4);
+  static const Color stitchTextDark = Color(0xFF0E1D27);
+  static const Color stitchTextMuted = Color(0xFF8A94A6);
+  static const Color stitchBorder = Color(0xFFE5E7EB);
+  static const Color stitchSurface = Colors.white;
+  static const Color stitchSurface2 = Color(0xFFF4F8FB);
+  static const Color stitchVariant = Color(0xFFD4E5F2);
+  static const Color stitchContainerLow = Color(0xFFEAF5FF);
+  static const Color stitchBg = Color(0xFFF6FAFF);
+  static const Color stitchWarningFixed = Color(0xFFFFDCC0);
+  static const Color stitchOnWarningFixed = Color(0xFF552E00);
+
   // ─── Common Card Decoration ───
   static BoxDecoration cardDecoration({
     double radius = 16,

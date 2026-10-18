@@ -31,11 +31,14 @@ class ReceiptBluetoothPrinter {
 
     if (isConnected != true) {
       try {
-        await bluetooth.connect(BluetoothDevice(
-            settings.printerName ?? '', settings.printerMacAddress!));
+        await bluetooth.connect(
+          BluetoothDevice(
+            settings.printerName ?? '',
+            settings.printerMacAddress!,
+          ),
+        );
       } catch (e) {
-        AppLogger.error('Bluetooth connect failed: $e',
-            tag: 'ReceiptService');
+        AppLogger.error('Bluetooth connect failed: $e', tag: 'ReceiptService');
         return;
       }
     }
@@ -54,21 +57,27 @@ class ReceiptBluetoothPrinter {
 
     bluetooth.printNewLine();
     bluetooth.printCustom("--------------------------------", 0, 1);
-    bluetooth.printCustom(
-        isBill ? 'BILL TAGIHAN' : 'STRUK PEMBAYARAN', 1, 1);
+    bluetooth.printCustom(isBill ? 'BILL TAGIHAN' : 'STRUK PEMBAYARAN', 1, 1);
     bluetooth.printCustom("--------------------------------", 0, 1);
     bluetooth.printCustom(
-        _pad('Metode Pembayaran', isBill ? '-' : method), 0, 0);
+      _pad('Metode Pembayaran', isBill ? '-' : method),
+      0,
+      0,
+    );
     bluetooth.printCustom(
-        _pad('No. Pesanan', isBill ? '-' : transaction.invoiceNumber),
-        0, 0);
+      _pad('No. Pesanan', isBill ? '-' : transaction.invoiceNumber),
+      0,
+      0,
+    );
     bluetooth.printCustom(
       _pad(
         isBill ? 'Tanggal Tagihan' : 'Tanggal Bayar',
-        DateFormat('dd MMM yyyy, HH:mm')
-            .format(transaction.createdAt.toLocal()),
+        DateFormat(
+          'dd MMM yyyy, HH:mm',
+        ).format(transaction.createdAt.toLocal()),
       ),
-      0, 0,
+      0,
+      0,
     );
     bluetooth.printCustom(_pad('Nama Kasir', 'Kasir'), 0, 0);
 
@@ -78,7 +87,7 @@ class ReceiptBluetoothPrinter {
       // Format: quantity x name (wrap if needed)
       final itemLine = '${item.quantity}x ${item.productName}';
       final price = formatCurrency(item.subtotal);
-      
+
       // If line is too long, print name on separate line
       if (itemLine.length + price.length > 30) {
         bluetooth.printCustom(itemLine, 0, 0);
@@ -90,20 +99,36 @@ class ReceiptBluetoothPrinter {
 
     bluetooth.printCustom("--------------------------------", 0, 1);
 
-    bluetooth.printCustom(
-        _pad('Subtotal', formatCurrency(subtotal)), 1, 0);
-    if (taxAmount > 0) {
+    bluetooth.printCustom(_pad('Subtotal', formatCurrency(subtotal)), 1, 0);
+
+    // Discount (Phase 3)
+    if (transaction.discountAmount > 0) {
       bluetooth.printCustom(
-        _pad('Pajak (${settings.taxRate.toStringAsFixed(0)}%)',
-            formatCurrency(taxAmount)),
-        1, 0,
+        _pad('Diskon', '- ${formatCurrency(transaction.discountAmount)}'),
+        1,
+        0,
       );
     }
+
+    // Tax
+    bluetooth.printCustom(
+      _pad(
+        taxAmount > 0
+            ? 'Pajak (${settings.taxRate.toStringAsFixed(0)}%)'
+            : 'Pajak',
+        formatCurrency(taxAmount),
+      ),
+      1,
+      0,
+    );
 
     bluetooth.printCustom("--------------------------------", 0, 1);
 
     bluetooth.printCustom(
-        _pad('Total', formatCurrency(transaction.totalAmount)), 1, 0);
+      _pad('Total', formatCurrency(transaction.totalAmount)),
+      1,
+      0,
+    );
 
     if (!isBill &&
         method == 'Tunai' &&
@@ -111,14 +136,19 @@ class ReceiptBluetoothPrinter {
         changeAmount != null) {
       bluetooth.printNewLine();
       bluetooth.printCustom(
-          _pad('Tunai', formatCurrency(receivedAmount)), 0, 0);
+        _pad('Tunai', formatCurrency(receivedAmount)),
+        0,
+        0,
+      );
       bluetooth.printCustom(
-          _pad('Kembalian', formatCurrency(changeAmount)), 0, 0);
+        _pad('Kembalian', formatCurrency(changeAmount)),
+        0,
+        0,
+      );
     }
 
     bluetooth.printNewLine();
-    bluetooth.printCustom(
-        "Terima kasih atas pembelian Anda", 0, 1);
+    bluetooth.printCustom("Terima kasih atas pembelian Anda", 0, 1);
     bluetooth.printCustom(storeName, 1, 1);
     bluetooth.printNewLine();
     bluetooth.printNewLine();

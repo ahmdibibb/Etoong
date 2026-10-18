@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/supabase_config.dart';
 import '../services/auth_service.dart';
 import '../models/profile.dart';
 import 'product_provider.dart';
 import 'transaction_provider.dart';
+import 'report_provider.dart';
+import '../features/rekap_kas/providers/rekap_kas_providers.dart';
 
 // Auth Service Provider
 final authServiceProvider = Provider<AuthService>((ref) => AuthService());
@@ -13,13 +16,23 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
   return ref.watch(authServiceProvider).authStateChanges;
 });
 
-// Current User Provider
+/// Reactive session user. Recomputes on every auth event, then reads the
+/// live client so login/logout/token refresh stay in sync.
 final currentUserProvider = Provider<User?>((ref) {
-  return ref.watch(authServiceProvider).currentUser;
+  ref.watch(authStateProvider);
+  return SupabaseConfig.client.auth.currentUser;
+});
+
+/// Stable user id — same string across token refresh, so cart/settings
+/// only reset when the account actually changes.
+final currentUserIdProvider = Provider<String?>((ref) {
+  return ref.watch(currentUserProvider)?.id;
 });
 
 // Profile Provider
 final profileProvider = FutureProvider<Profile?>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return null;
   final authService = ref.watch(authServiceProvider);
   final profileData = await authService.getProfile();
   if (profileData == null) return null;
@@ -41,6 +54,10 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
     ref.invalidate(todayTransactionsProvider);
     ref.invalidate(dailySalesProvider);
     ref.invalidate(filteredTransactionsProvider);
+    ref.invalidate(reportDataProvider);
+    ref.invalidate(expenseCategoriesProvider);
+    ref.invalidate(recentSummariesProvider);
+    ref.invalidate(dailySummaryProvider);
   }
 
   Future<bool> signIn(String email, String password) async {
@@ -67,13 +84,12 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
         fullName: fullName,
       );
       state = const AsyncValue.data(null);
-      return null; // Return null on success
-    } catch (e) {
-      String errorMessage = e.toString();
-      if (e is AuthException) {
-        errorMessage = e.message;
-      }
-      return errorMessage;
+      _invalidateAllData();
+      return null;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      if (e is AuthException) return e.message;
+      return e.toString();
     }
   }
 

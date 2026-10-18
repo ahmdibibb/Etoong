@@ -11,28 +11,198 @@ class ReportRevenueChart extends StatelessWidget {
   final ReportData report;
   final ReportPeriod period;
 
-  const ReportRevenueChart({super.key, required this.report, required this.period});
+  const ReportRevenueChart({
+    super.key,
+    required this.report,
+    required this.period,
+  });
 
   @override
   Widget build(BuildContext context) {
+    // Calculate average
+    final daysCount = _getDaysCount();
+    final avgDaily = daysCount > 0 ? (report.totalSales / daysCount).round() : 0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Tren Pendapatan',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.goldBase,
+        // Section Header
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 3.5,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      color: AppColors.stitchPrimary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Tren Pendapatan',
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.stitchTextDark,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'Rata-rata: ${formatCurrency(avgDaily)}',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.stitchTextMuted,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 24),
-        SizedBox(
-          height: 200,
-          child: _buildLineChart(),
+        const SizedBox(height: 8),
+
+        // Chart Card
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppColors.cardDecoration(radius: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Subheader & Legend
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _getPeriodSubtitle(),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.stitchTextMuted,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: AppColors.stitchAccent,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Tren',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: AppColors.stitchTextMuted,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: AppColors.stitchPrimary,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Puncak',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: AppColors.stitchTextMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Line Chart
+                SizedBox(
+                  height: 180,
+                  child: _buildLineChart(),
+                ),
+
+                const SizedBox(height: 14),
+
+                // Insight Snippet (Stitch Style)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: AppColors.stitchContainerLow,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 18,
+                        color: AppColors.stitchPrimary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _getInsightText(),
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            color: AppColors.stitchTextDark,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
+  }
+
+  int _getDaysCount() {
+    switch (period) {
+      case ReportPeriod.daily:
+        return 1;
+      case ReportPeriod.weekly:
+        return 7;
+      case ReportPeriod.monthly:
+        return DateTime(report.endDate.year, report.endDate.month + 1, 0).day;
+      case ReportPeriod.custom:
+        return report.endDate.difference(report.startDate).inDays + 1;
+    }
+  }
+
+  String _getPeriodSubtitle() {
+    switch (period) {
+      case ReportPeriod.daily:
+        return 'Jam Operasional';
+      case ReportPeriod.weekly:
+        return '7 Hari Terakhir';
+      case ReportPeriod.monthly:
+        return DateFormat('MMMM yyyy', 'id_ID').format(report.endDate);
+      case ReportPeriod.custom:
+        return 'Rentang Terpilih';
+    }
+  }
+
+  String _getInsightText() {
+    if (report.transactions.isEmpty) {
+      return 'Belum ada transaksi tercatat pada periode ini.';
+    }
+    return 'Total penjualan mencapai ${formatCurrency(report.totalSales)} dengan ${report.totalTransactions} transaksi berhasil.';
   }
 
   Widget _buildLineChart() {
@@ -50,7 +220,6 @@ class ReportRevenueChart extends StatelessWidget {
           if (hour < minHour) minHour = hour;
           if (hour > maxHour) maxHour = hour;
         }
-        // Berikan padding 1 jam di kiri & kanan jika memungkinkan agar diagram lebih luwes
         minHour = minHour > 0 ? minHour - 1 : 0;
         maxHour = maxHour < 23 ? maxHour + 1 : 23;
 
@@ -68,7 +237,7 @@ class ReportRevenueChart extends StatelessWidget {
       }
     } else if (period == ReportPeriod.monthly) {
       final daysInMonth = DateTime(report.startDate.year, report.startDate.month + 1, 0).day;
-      for (int i = 1; i <= daysInMonth; i++) { // Termasuk genap
+      for (int i = 1; i <= daysInMonth; i++) {
         labels.add(i.toString());
       }
       for (var tx in report.transactions) {
@@ -87,7 +256,6 @@ class ReportRevenueChart extends StatelessWidget {
     } else {
       final days = report.endDate.difference(report.startDate).inDays + 1;
       if (days <= 31) {
-        // Case 1: <= 31 hari (Harian)
         for (int i = 0; i < days; i++) {
           final d = report.startDate.add(Duration(days: i));
           labels.add('${d.day}/${d.month}');
@@ -100,7 +268,6 @@ class ReportRevenueChart extends StatelessWidget {
           }
         }
       } else if (days <= 180) {
-        // Case 2: 32 s/d 180 hari (Mingguan)
         final weeks = (days / 7).ceil();
         for (int i = 0; i < weeks; i++) {
           final d = report.startDate.add(Duration(days: i * 7));
@@ -114,24 +281,23 @@ class ReportRevenueChart extends StatelessWidget {
           int weekIndex = (txDiffDays / 7).floor();
           if (weekIndex < 0) weekIndex = 0;
           if (weekIndex >= weeks) weekIndex = weeks - 1;
-          
+
           final label = labels[weekIndex];
           totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
         }
       } else {
-        // Case 3: > 180 hari (Bulanan)
         var current = DateTime(report.startDate.year, report.startDate.month, 1);
         final end = DateTime(report.endDate.year, report.endDate.month, 1);
         final Map<String, String> monthKeysToLabels = {};
-        
+
         while (current.isBefore(end) || current.isAtSameMomentAs(end)) {
-          final label = DateFormat('MMM yy').format(current);
+          final label = DateFormat('MMM yy', 'id_ID').format(current);
           final key = '${current.year}-${current.month}';
           labels.add(label);
           monthKeysToLabels[key] = label;
           current = DateTime(current.year, current.month + 1, 1);
         }
-        
+
         for (var tx in report.transactions) {
           final txDate = tx.createdAt.toLocal();
           final key = '${txDate.year}-${txDate.month}';
@@ -145,12 +311,16 @@ class ReportRevenueChart extends StatelessWidget {
 
     final spots = <FlSpot>[];
     double maxVal = 0;
+    int peakIndex = -1;
 
     for (int i = 0; i < labels.length; i++) {
       final label = labels[i];
       final val = (totals[label] ?? 0).toDouble();
       spots.add(FlSpot(i.toDouble(), val));
-      if (val > maxVal) maxVal = val;
+      if (val > maxVal) {
+        maxVal = val;
+        peakIndex = i;
+      }
     }
 
     final maxY = maxVal == 0 ? 100000.0 : maxVal * 1.3;
@@ -166,7 +336,7 @@ class ReportRevenueChart extends StatelessWidget {
           horizontalInterval: maxY == 0 ? 1 : maxY / 4,
           getDrawingHorizontalLine: (value) {
             return FlLine(
-              color: AppColors.border.withValues(alpha: 0.5),
+              color: AppColors.stitchBorder.withValues(alpha: 0.7),
               strokeWidth: 1,
               dashArray: [4, 4],
             );
@@ -181,43 +351,32 @@ class ReportRevenueChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               interval: 1,
-              reservedSize: 44,
+              reservedSize: 28,
               getTitlesWidget: (value, meta) {
                 if (value % 1 != 0) return const SizedBox.shrink();
-                
+
                 final idx = value.toInt();
                 if (idx < 0 || idx >= labels.length) return const SizedBox.shrink();
-                
-                final isSlanted = period == ReportPeriod.custom || period == ReportPeriod.monthly;
 
-                // Mencegah label saling bertumpuk di mode bulanan
-                if (period == ReportPeriod.monthly && idx % 2 != 0) {
+                if (period == ReportPeriod.monthly && idx % 3 != 0) {
                   return const SizedBox.shrink();
                 }
-                // Mencegah label saling bertumpuk di mode custom date range
-                if (period == ReportPeriod.custom) {
-                  if (labels.length > 15 && idx % 2 != 0) {
-                    return const SizedBox.shrink();
-                  }
+                if (period == ReportPeriod.custom && labels.length > 15 && idx % 3 != 0) {
+                  return const SizedBox.shrink();
                 }
 
-                final textWidget = Text(
-                  labels[idx],
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                );
-
                 return Padding(
-                  padding: const EdgeInsets.only(top: 10.0),
-                  child: isSlanted
-                      ? Transform.rotate(
-                          angle: -0.4, // Miring miring ke kiri (~23 derajat)
-                          child: textWidget,
-                        )
-                      : textWidget,
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: Text(
+                    labels[idx],
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: idx == peakIndex
+                          ? AppColors.stitchPrimary
+                          : AppColors.stitchTextMuted,
+                    ),
+                  ),
                 );
               },
             ),
@@ -225,16 +384,17 @@ class ReportRevenueChart extends StatelessWidget {
         ),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => AppColors.bgDark,
-            tooltipBorder: const BorderSide(color: AppColors.goldBase, width: 0.5),
+            getTooltipColor: (_) => Colors.white,
+            tooltipBorder: const BorderSide(color: AppColors.stitchBorder),
+            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 return LineTooltipItem(
                   formatCurrency(spot.y.toInt()),
-                  const TextStyle(
-                    color: AppColors.goldLight,
+                  GoogleFonts.inter(
+                    color: AppColors.stitchTextDark,
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 );
               }).toList();
@@ -246,17 +406,18 @@ class ReportRevenueChart extends StatelessWidget {
             spots: spots,
             isCurved: true,
             curveSmoothness: 0.3,
-            color: AppColors.goldBase,
-            barWidth: 2,
+            color: AppColors.stitchPrimary,
+            barWidth: 2.5,
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
               getDotPainter: (spot, percent, barData, index) {
+                final isPeak = index == peakIndex && spot.y > 0;
                 return FlDotCirclePainter(
-                  radius: 3,
-                  color: AppColors.goldLight,
+                  radius: isPeak ? 4.5 : 3,
+                  color: isPeak ? AppColors.stitchPrimary : AppColors.stitchAccent,
                   strokeWidth: 2,
-                  strokeColor: AppColors.bg,
+                  strokeColor: Colors.white,
                 );
               },
             ),
@@ -266,8 +427,8 @@ class ReportRevenueChart extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  AppColors.goldBase.withValues(alpha: 0.3),
-                  AppColors.goldBase.withValues(alpha: 0.0),
+                  AppColors.stitchAccent.withValues(alpha: 0.25),
+                  AppColors.stitchAccent.withValues(alpha: 0.0),
                 ],
               ),
             ),

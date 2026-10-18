@@ -33,13 +33,19 @@ class TransactionDetailSheet extends ConsumerWidget {
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
     final isCash = PaymentMethods.isCash(transaction.paymentMethod);
     final isTransfer = PaymentMethods.isTransfer(transaction.paymentMethod);
-    final subtotal = transaction.items.fold<int>(0, (sum, item) => sum + item.subtotal);
-    final taxAmount = transaction.totalAmount - subtotal;
+    final subtotal = transaction.resolvedSubtotal;
+    final taxAmount = transaction.resolvedTax;
 
     // Status colours
-    final pillBg = isCash ? const Color(0xFFF0FDF4) : (isTransfer ? const Color(0xFFFAF5FF) : const Color(0xFFEFF6FF));
-    final pillText = isCash ? const Color(0xFF166534) : (isTransfer ? const Color(0xFF6B21A8) : const Color(0xFF1E40AF));
-    final dotColor = isCash ? const Color(0xFF4ADE80) : (isTransfer ? const Color(0xFFA855F7) : const Color(0xFF3B82F6));
+    final pillBg = isCash
+        ? const Color(0xFFF0FDF4)
+        : (isTransfer ? const Color(0xFFFAF5FF) : const Color(0xFFEFF6FF));
+    final pillText = isCash
+        ? const Color(0xFF166534)
+        : (isTransfer ? const Color(0xFF6B21A8) : const Color(0xFF1E40AF));
+    final dotColor = isCash
+        ? const Color(0xFF4ADE80)
+        : (isTransfer ? const Color(0xFFA855F7) : const Color(0xFF3B82F6));
     final statusLabel = isCash ? 'Tunai' : (isTransfer ? 'Transfer' : 'EDC');
 
     return DraggableScrollableSheet(
@@ -72,15 +78,22 @@ class TransactionDetailSheet extends ConsumerWidget {
               child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 28,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: Colors.black),
-                      borderRadius: BorderRadius.circular(4),
+                      color: AppColors.stitchChipBg,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
-                    child: isCash ? _buildCashIconInner() : (isTransfer ? _buildTransferIconInner() : _buildEdcIconInner()),
+                    child: Icon(
+                      isCash
+                          ? Icons.receipt_long_rounded
+                          : (isTransfer
+                              ? Icons.account_balance_rounded
+                              : Icons.credit_card_rounded),
+                      size: 20,
+                      color: AppColors.stitchPrimary,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -114,7 +127,10 @@ class TransactionDetailSheet extends ConsumerWidget {
               ),
             ),
 
-            Divider(height: 1, color: AppColors.borderLight.withValues(alpha: 0.5)),
+            Divider(
+              height: 1,
+              color: AppColors.borderLight.withValues(alpha: 0.5),
+            ),
 
             // Content
             Expanded(
@@ -126,7 +142,10 @@ class TransactionDetailSheet extends ConsumerWidget {
                   children: [
                     // Payment method badge
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: pillBg,
                         borderRadius: BorderRadius.circular(10),
@@ -155,6 +174,53 @@ class TransactionDetailSheet extends ConsumerWidget {
                       ),
                     ),
 
+                    // Tax exempt badge (Phase 3)
+                    if (transaction.isTaxExempt) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD6EBF4), // Light blue
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.info_outline,
+                              size: 14,
+                              color: Color(0xFF1A7A8A), // Dark teal
+                            ),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'Bebas Pajak',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF1A7A8A),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (transaction.taxExemptReason != null &&
+                          transaction.taxExemptReason!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Alasan: ${transaction.taxExemptReason}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF6B7280),
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
+                    ],
+
                     const SizedBox(height: 24),
 
                     // Items section
@@ -173,7 +239,9 @@ class TransactionDetailSheet extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
+                        border: Border.all(
+                          color: AppColors.borderLight.withValues(alpha: 0.5),
+                        ),
                       ),
                       child: Column(
                         children: [
@@ -218,65 +286,75 @@ class TransactionDetailSheet extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Divider(height: 1, color: AppColors.borderLight.withValues(alpha: 0.5)),
+                          Divider(
+                            height: 1,
+                            color: AppColors.borderLight.withValues(alpha: 0.5),
+                          ),
                           const SizedBox(height: 8),
 
                           // Item rows
-                          ...transaction.items.map((item) => Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 4,
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.productName,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF111827),
-                                            ),
+                          ...transaction.items.map(
+                            (item) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    flex: 4,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.productName,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF111827),
                                           ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '@ ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(item.productPrice)}',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Color(0xFF6B7280),
-                                            ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '@ ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(item.productPrice)}',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF6B7280),
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 1,
-                                      child: Text(
-                                        '${item.quantity}',
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF111827),
                                         ),
+                                      ],
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 1,
+                                    child: Text(
+                                      '${item.quantity}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF111827),
                                       ),
                                     ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(item.subtotal),
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF111827),
-                                        ),
+                                  ),
+                                  Expanded(
+                                    flex: 2,
+                                    child: Text(
+                                      NumberFormat.currency(
+                                        locale: 'id',
+                                        symbol: 'Rp ',
+                                        decimalDigits: 0,
+                                      ).format(item.subtotal),
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF111827),
                                       ),
                                     ),
-                                  ],
-                                ),
-                              )),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -294,16 +372,71 @@ class TransactionDetailSheet extends ConsumerWidget {
                       child: Column(
                         children: [
                           _summaryRow('Subtotal', subtotal),
-                          if (taxAmount > 0) ...[
+
+                          // Discount (Phase 3)
+                          if (transaction.discountAmount > 0) ...[
                             const SizedBox(height: 8),
-                            _summaryRow(
-                              'Pajak (${settings.taxRate.toStringAsFixed(0)}%)',
-                              taxAmount,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Diskon',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Color(0xFFfbbf24), // Orange
+                                  ),
+                                ),
+                                Text(
+                                  '- ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(transaction.discountAmount)}',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFFfbbf24),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
+
+                          // Tax
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                taxAmount > 0
+                                    ? 'Pajak (${settings.taxRate.toStringAsFixed(0)}%)'
+                                    : 'Pajak',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: taxAmount > 0
+                                      ? const Color(0xFF4AACCF)
+                                      : const Color(0xFF6B7280),
+                                ),
+                              ),
+                              Text(
+                                taxAmount > 0
+                                    ? '+ ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(taxAmount)}'
+                                    : 'Rp 0',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: taxAmount > 0
+                                      ? const Color(0xFF4AACCF)
+                                      : const Color(0xFF111827),
+                                ),
+                              ),
+                            ],
+                          ),
+
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Divider(height: 1, color: AppColors.borderLight.withValues(alpha: 0.5)),
+                            child: Divider(
+                              height: 1,
+                              color: AppColors.borderLight.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
                           ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -317,7 +450,11 @@ class TransactionDetailSheet extends ConsumerWidget {
                                 ),
                               ),
                               Text(
-                                NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(transaction.totalAmount),
+                                NumberFormat.currency(
+                                  locale: 'id',
+                                  symbol: 'Rp ',
+                                  decimalDigits: 0,
+                                ).format(transaction.totalAmount),
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
@@ -341,7 +478,11 @@ class TransactionDetailSheet extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.borderLight.withValues(alpha: 0.5))),
+                border: Border(
+                  top: BorderSide(
+                    color: AppColors.borderLight.withValues(alpha: 0.5),
+                  ),
+                ),
               ),
               child: SizedBox(
                 width: double.infinity,
@@ -357,13 +498,10 @@ class TransactionDetailSheet extends ConsumerWidget {
                   icon: const Icon(Icons.print_outlined, size: 20),
                   label: const Text(
                     'Cetak Ulang Struk',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.black, // Sleek black
+                    backgroundColor: AppColors.stitchPrimary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     elevation: 0,
@@ -386,13 +524,14 @@ class TransactionDetailSheet extends ConsumerWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 14,
-            color: Color(0xFF6B7280),
-          ),
+          style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
         ),
         Text(
-          NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(value),
+          NumberFormat.currency(
+            locale: 'id',
+            symbol: 'Rp ',
+            decimalDigits: 0,
+          ).format(value),
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -400,94 +539,6 @@ class TransactionDetailSheet extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildCashIconInner() {
-    return Container(
-      width: 28,
-      height: 14,
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.black),
-        borderRadius: BorderRadius.circular(2),
-      ),
-      alignment: Alignment.center,
-      child: Container(
-        width: 6,
-        height: 6,
-        decoration: const BoxDecoration(
-          color: Colors.black,
-          shape: BoxShape.circle,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEdcIconInner() {
-    return Padding(
-      padding: const EdgeInsets.all(4),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(height: 1.5, color: Colors.black, width: double.infinity, margin: const EdgeInsets.only(bottom: 2)),
-          Row(
-            children: [
-              Container(width: 8, height: 1.5, color: Colors.black, margin: const EdgeInsets.only(right: 4)),
-              Container(width: 4, height: 1.5, color: Colors.black, margin: const EdgeInsets.only(right: 4)),
-              Container(width: 4, height: 1.5, color: Colors.black),
-            ],
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTransferIconInner() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Container(width: 12, height: 1.5, color: Colors.black),
-              const SizedBox(width: 2),
-              Container(
-                width: 0,
-                height: 0,
-                decoration: const BoxDecoration(
-                  border: Border(
-                    left: BorderSide(width: 3, color: Colors.black),
-                    top: BorderSide(width: 2, color: Colors.transparent),
-                    bottom: BorderSide(width: 2, color: Colors.transparent),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Container(
-                width: 0,
-                height: 0,
-                decoration: const BoxDecoration(
-                  border: Border(
-                    right: BorderSide(width: 3, color: Colors.black),
-                    top: BorderSide(width: 2, color: Colors.transparent),
-                    bottom: BorderSide(width: 2, color: Colors.transparent),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Container(width: 12, height: 1.5, color: Colors.black),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

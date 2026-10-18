@@ -21,122 +21,195 @@ class ReportTopProducts extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Produk Terjual',
-              style: GoogleFonts.playfairDisplay(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            if (products.length > 5)
-              GestureDetector(
-                onTap: () => _showAllProductSales(context, products),
-                child: const Text(
-                  'Lihat Semua',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.goldBase,
+        // Section Header
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 3.5,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      color: AppColors.stitchPrimary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Produk Terlaris',
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.stitchTextDark,
+                    ),
+                  ),
+                ],
               ),
-          ],
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.stitchChipBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Top 5 Terjual',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.stitchPrimary,
+                      ),
+                    ),
+                  ),
+                  if (products.length > 5) ...[
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => _showAllProductSales(context, products),
+                      child: Text(
+                        'Lihat Semua',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.stitchPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          itemCount: displayCount,
-          separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border.withValues(alpha: 0.5)),
-          itemBuilder: (context, index) {
-            final product = products[index];
-            return _productSalesTile(product, index + 1);
-          },
+        const SizedBox(height: 8),
+
+        // Product List Card
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            decoration: AppColors.cardDecoration(radius: 16),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: displayCount,
+              separatorBuilder: (_, _) => Divider(
+                height: 1,
+                indent: 14,
+                endIndent: 14,
+                color: AppColors.stitchBorder.withValues(alpha: 0.7),
+              ),
+              itemBuilder: (context, index) {
+                final product = products[index];
+                return _buildProductTile(product, index + 1);
+              },
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _productSalesTile(ProductSalesSummary product, int rank) {
-    Color rankColor;
+  Widget _buildProductTile(ProductSalesSummary product, int rank) {
+    Color rankBg;
+    Color rankTextColor;
+
     if (rank == 1) {
-      rankColor = AppColors.goldLight;
+      rankBg = AppColors.stitchWarningFixed;
+      rankTextColor = AppColors.stitchOnWarningFixed;
     } else if (rank == 2) {
-      rankColor = AppColors.textSecondary;
+      rankBg = AppColors.stitchContainerLow;
+      rankTextColor = AppColors.stitchPrimary;
     } else if (rank == 3) {
-      rankColor = const Color(0xFFCD7F32);
+      rankBg = AppColors.stitchChipBg;
+      rankTextColor = const Color(0xFF004E5A);
     } else {
-      rankColor = AppColors.border;
+      rankBg = AppColors.stitchSurface2;
+      rankTextColor = AppColors.stitchTextMuted;
     }
 
+    final totalSold = report.totalProductsSold;
+    final volPercent = totalSold > 0
+        ? (product.totalQuantity / totalSold * 100).toStringAsFixed(1)
+        : '0';
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          // Rank badge
+          // Rank Badge
           Container(
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: rank <= 3 ? rankColor.withValues(alpha: 0.15) : AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(8),
+              color: rankBg,
+              shape: BoxShape.circle,
             ),
             child: Center(
               child: Text(
                 '$rank',
-                style: TextStyle(
+                style: GoogleFonts.inter(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: rank <= 3 ? rankColor : AppColors.textSecondary,
+                  fontWeight: FontWeight.w800,
+                  color: rankTextColor,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 16),
-          // Product name & revenue
+          const SizedBox(width: 12),
+
+          // Product Name & Quantity Sold
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   product.productName,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: AppColors.stitchTextDark,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
-                  formatCurrency(product.totalRevenue),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                  '${product.totalQuantity} Terjual',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: AppColors.stitchTextMuted,
                   ),
                 ),
               ],
             ),
           ),
-          // Quantity badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.goldBase.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              '${product.totalQuantity} pcs',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.goldBase,
+
+          // Total Revenue & Volume Percentage
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                formatCurrency(product.totalRevenue),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.stitchTextDark,
+                ),
               ),
-            ),
+              const SizedBox(height: 2),
+              Text(
+                '$volPercent% vol',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.stitchPrimary,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -158,7 +231,7 @@ class ReportTopProducts extends StatelessWidget {
         maxChildSize: 0.95,
         builder: (_, scrollController) => Container(
           decoration: const BoxDecoration(
-            color: AppColors.bgDark,
+            color: Colors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
@@ -169,7 +242,7 @@ class ReportTopProducts extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.borderLight,
+                    color: AppColors.stitchBorder,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -181,28 +254,31 @@ class ReportTopProducts extends StatelessWidget {
                   children: [
                     Text(
                       'Semua Produk (${products.length})',
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.stitchTextDark,
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                      icon: const Icon(Icons.close, color: AppColors.stitchTextMuted),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: AppColors.stitchBorder),
               Expanded(
                 child: ListView.separated(
                   controller: scrollController,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   itemCount: products.length,
-                  separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border.withValues(alpha: 0.5)),
+                  separatorBuilder: (_, _) => Divider(
+                    height: 1,
+                    color: AppColors.stitchBorder.withValues(alpha: 0.5),
+                  ),
                   itemBuilder: (context, index) {
-                    return _productSalesTile(products[index], index + 1);
+                    return _buildProductTile(products[index], index + 1);
                   },
                 ),
               ),

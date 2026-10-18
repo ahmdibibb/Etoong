@@ -27,7 +27,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   void initState() {
     super.initState();
     // Sinkronkan text awal dengan state global jika sebelumnya pengguna mencari sesuatu lalu pindah screen
-    final initialQuery = ref.read(searchQueryNotifierProvider);
+    final initialQuery = ref.read(posSearchQueryProvider);
     _searchController = TextEditingController(text: initialQuery);
   }
 
@@ -40,7 +40,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   @override
   Widget build(BuildContext context) {
     final filteredProducts = ref.watch(filteredProductsProvider);
-    final selectedCategory = ref.watch(selectedCategoryNotifierProvider);
+    final selectedCategory = ref.watch(posCategoryProvider);
     final cart = ref.watch(cartProvider);
     final cartItemCount = ref.watch(cartItemCountProvider);
     final cartTotal = ref.watch(cartTotalProvider);
@@ -63,7 +63,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     child: TextField(
                       controller: _searchController,
                       onChanged: (value) {
-                        ref.read(searchQueryNotifierProvider.notifier).update(value);
+                        ref.read(posSearchQueryProvider.notifier).update(value);
                         setState(() {}); // Untuk memicu rebuild ikon clear
                       },
                       style: const TextStyle(
@@ -84,7 +84,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                   ),
                                   onPressed: () {
                                     _searchController.clear();
-                                    ref.read(searchQueryNotifierProvider.notifier).update('');
+                                    ref.read(posSearchQueryProvider.notifier).update('');
                                     setState(() {});
                                   },
                                 )
@@ -187,7 +187,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         'Semua',
                         selectedCategory == null,
                         () => ref
-                            .read(selectedCategoryNotifierProvider.notifier)
+                            .read(posCategoryProvider.notifier)
                             .select(null),
                       ),
                     ),
@@ -196,7 +196,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         AppCategories.minuman,
                         selectedCategory == AppCategories.minuman,
                         () => ref
-                            .read(selectedCategoryNotifierProvider.notifier)
+                            .read(posCategoryProvider.notifier)
                             .select(AppCategories.minuman),
                       ),
                     ),
@@ -205,7 +205,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         AppCategories.makanan,
                         selectedCategory == AppCategories.makanan,
                         () => ref
-                            .read(selectedCategoryNotifierProvider.notifier)
+                            .read(posCategoryProvider.notifier)
                             .select(AppCategories.makanan),
                       ),
                     ),
@@ -214,7 +214,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         AppCategories.snack,
                         selectedCategory == AppCategories.snack,
                         () => ref
-                            .read(selectedCategoryNotifierProvider.notifier)
+                            .read(posCategoryProvider.notifier)
                             .select(AppCategories.snack),
                       ),
                     ),

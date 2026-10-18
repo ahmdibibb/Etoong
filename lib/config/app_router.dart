@@ -15,9 +15,9 @@ import '../screens/main_shell.dart';
 import '../screens/pos/cart_screen.dart';
 import '../config/supabase_config.dart';
 import 'package:flutter/foundation.dart';
-import '../features/kalkulasi/screens/kalkulasi_screen.dart';
-import '../features/kalkulasi/screens/add_expense_screen.dart';
-import '../features/kalkulasi/screens/kalkulasi_history_screen.dart';
+import '../features/rekap_kas/screens/add_expense_screen.dart';
+import '../features/rekap_kas/screens/rekap_kas_screen.dart';
+import '../features/rekap_kas/screens/riwayat_screen.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
@@ -52,6 +52,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (isLoggedIn && isAuthRoute) {
         return '/dashboard';
       }
+      if (state.uri.path == '/kalkulasi') {
+        return '/rekap-kas';
+      }
+      if (state.uri.path == '/kalkulasi/riwayat') {
+        return '/rekap-kas/riwayat';
+      }
       return null;
     },
     routes: [
@@ -65,7 +71,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const RegisterScreen(),
       ),
 
-      // Main app routes with shell (bottom nav)
+      // Main app routes with shell (sidebar drawer)
       ShellRoute(
         builder: (context, state, child) => MainShell(child: child),
         routes: [
@@ -88,6 +94,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/rekap-kas',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: RekapKasScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/reports',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: ReportScreen(),
@@ -99,16 +111,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               child: SettingsScreen(),
             ),
           ),
-          GoRoute(
-            path: '/kalkulasi',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: KalkulasiScreen(),
-            ),
-          ),
         ],
       ),
 
-      // Routes outside shell (no bottom nav)
+      // Routes outside shell
       GoRoute(
         path: '/cart',
         builder: (context, state) => const CartScreen(),
@@ -128,12 +134,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/rekap-kas/tambah',
+        builder: (context, state) => const AddExpenseScreen(),
+      ),
+      GoRoute(
+        path: '/rekap-kas/riwayat',
+        builder: (context, state) => const RiwayatScreen(),
+      ),
+      GoRoute(
         path: '/kalkulasi/tambah',
         builder: (context, state) => const AddExpenseScreen(),
       ),
       GoRoute(
         path: '/kalkulasi/riwayat',
-        builder: (context, state) => const KalkulasiHistoryScreen(),
+        builder: (context, state) => const RiwayatScreen(),
       ),
     ],
   );

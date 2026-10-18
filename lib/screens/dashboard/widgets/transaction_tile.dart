@@ -1,116 +1,100 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../config/luxury_theme.dart';
 import '../../../models/transaction.dart';
+import '../../../utils/currency_formatter.dart';
 
 class TransactionTile extends StatelessWidget {
   final Transaction transaction;
   final VoidCallback? onTap;
+  final bool isCard;
 
   const TransactionTile({
     super.key,
     required this.transaction,
     this.onTap,
+    this.isCard = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final formatCurrency = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
-    final isCash = transaction.paymentMethod.toLowerCase() == 'cash' || transaction.paymentMethod.toLowerCase() == 'tunai';
-    final isTransfer = transaction.paymentMethod.toLowerCase() == 'transfer';
-    
-    // Status colours
-    final pillBg = isCash ? const Color(0xFFF0FDF4) : (isTransfer ? const Color(0xFFFAF5FF) : const Color(0xFFEFF6FF));
-    final pillText = isCash ? const Color(0xFF166534) : (isTransfer ? const Color(0xFF6B21A8) : const Color(0xFF1E40AF));
-    final dotColor = isCash ? const Color(0xFF4ADE80) : (isTransfer ? const Color(0xFFA855F7) : const Color(0xFF3B82F6));
-    final statusLabel = isCash ? 'Tunai' : (isTransfer ? 'Transfer' : 'EDC');
+    final methodLower = transaction.paymentMethod.toLowerCase();
+    final isCash = methodLower == 'cash' || methodLower == 'tunai';
+    final isQris = methodLower == 'qris';
+    final isTransfer = methodLower == 'transfer';
+    final isEdc = methodLower == 'edc' ||
+        methodLower == 'card' ||
+        methodLower.contains('mandiri') ||
+        methodLower.contains('bca');
 
-    return InkWell(
-      onTap: onTap,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                // Dynamic Icon
-                Container(
-                  width: 44,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: Colors.black),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  alignment: Alignment.center,
-                  child: isCash ? _buildCashIconInner() : (isTransfer ? _buildTransferIconInner() : _buildEdcIconInner()),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        transaction.invoiceNumber,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF111827),
-                          height: 1.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+    // Method Label
+    final String statusLabel = isCash
+        ? 'Tunai'
+        : (isQris
+            ? 'QRIS'
+            : (isTransfer
+                ? 'Transfer'
+                : (isEdc ? 'EDC' : transaction.paymentMethod)));
+
+    // Dynamic Icon
+    final IconData methodIcon = isCash
+        ? Icons.receipt_long_rounded
+        : (isQris
+            ? Icons.qr_code_scanner_rounded
+            : (isTransfer
+                ? Icons.account_balance_rounded
+                : Icons.credit_card_rounded));
+
+    // Calculate total items
+    final int itemCount = transaction.items.isNotEmpty
+        ? transaction.items.fold<int>(0, (sum, i) => sum + i.quantity)
+        : 1;
+
+    final content = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        // Left: Icon + Invoice Info
+        Expanded(
+          child: Row(
             children: [
-              Text(
-                formatCurrency.format(transaction.totalAmount),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              const SizedBox(height: 4),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: pillBg,
+                  color: AppColors.stitchChipBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                alignment: Alignment.center,
+                child: Icon(
+                  methodIcon,
+                  size: 20,
+                  color: AppColors.stitchPrimary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
                     Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: pillText,
+                      transaction.invoiceNumber,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.stitchTextDark,
+                        height: 1.2,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${DateFormat('HH:mm').format(transaction.createdAt.toLocal())} WIB • $itemCount item',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.stitchTextMuted,
                       ),
                     ),
                   ],
@@ -118,95 +102,64 @@ class TransactionTile extends StatelessWidget {
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCashIconInner() {
-    return Container(
-      width: 28,
-      height: 14,
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.black),
-        borderRadius: BorderRadius.circular(2),
-      ),
-      alignment: Alignment.center,
-      child: Container(
-        width: 6,
-        height: 6,
-        decoration: const BoxDecoration(
-          color: Colors.black,
-          shape: BoxShape.circle,
         ),
-      ),
-    );
-  }
+        const SizedBox(width: 12),
 
-  Widget _buildEdcIconInner() {
-    return Padding(
-      padding: const EdgeInsets.all(4),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(height: 1.5, color: Colors.black, width: double.infinity, margin: const EdgeInsets.only(bottom: 2)),
-          Row(
-            children: [
-              Container(width: 8, height: 1.5, color: Colors.black, margin: const EdgeInsets.only(right: 4)),
-              Container(width: 4, height: 1.5, color: Colors.black, margin: const EdgeInsets.only(right: 4)),
-              Container(width: 4, height: 1.5, color: Colors.black),
-            ],
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTransferIconInner() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Container(width: 12, height: 1.5, color: Colors.black),
-              const SizedBox(width: 2),
-              Container(
-                width: 0,
-                height: 0,
-                decoration: const BoxDecoration(
-                  border: Border(
-                    left: BorderSide(width: 3, color: Colors.black),
-                    top: BorderSide(width: 2, color: Colors.transparent),
-                    bottom: BorderSide(width: 2, color: Colors.transparent),
-                  ),
+        // Right: Amount + Method Pill Badge
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              formatCurrency(transaction.totalAmount),
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.stitchTextDark,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+              decoration: BoxDecoration(
+                color: AppColors.stitchChipBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                statusLabel,
+                style: GoogleFonts.inter(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.stitchPrimary,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Container(
-                width: 0,
-                height: 0,
-                decoration: const BoxDecoration(
-                  border: Border(
-                    right: BorderSide(width: 3, color: Colors.black),
-                    top: BorderSide(width: 2, color: Colors.transparent),
-                    bottom: BorderSide(width: 2, color: Colors.transparent),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Container(width: 12, height: 1.5, color: Colors.black),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    if (!isCard) {
+      return content;
+    }
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.stitchBorder),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x06000000),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: content,
       ),
     );
   }

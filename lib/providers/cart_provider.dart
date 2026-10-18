@@ -1,11 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product.dart';
 import '../models/cart_item.dart';
+import 'auth_provider.dart';
 
 // Cart Notifier
 class CartNotifier extends Notifier<List<CartItem>> {
   @override
-  List<CartItem> build() => [];
+  List<CartItem> build() {
+    // Reset in-memory cart whenever the logged-in account changes.
+    ref.watch(currentUserIdProvider);
+    return [];
+  }
 
   void addItem(Product product) {
     final index = state.indexWhere((item) => item.product.id == product.id);
@@ -71,7 +76,10 @@ final cartItemCountProvider = Provider<int>((ref) {
 // Active loaded saved order tracking
 class ActiveSavedOrderIdNotifier extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(currentUserIdProvider);
+    return null;
+  }
 
   void set(String? val) => state = val;
 }
@@ -79,7 +87,10 @@ final activeSavedOrderIdProvider = NotifierProvider<ActiveSavedOrderIdNotifier, 
 
 class ActiveSavedOrderNameNotifier extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(currentUserIdProvider);
+    return null;
+  }
 
   void set(String? val) => state = val;
 }

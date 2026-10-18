@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/cart_item.dart';
+import 'auth_provider.dart';
 
-/// Key used in SharedPreferences to persist saved orders
-const _savedOrdersKey = 'saved_orders';
+const _legacySavedOrdersKey = 'saved_orders';
+
+String _ordersKey(String userId) => 'u_${userId}_saved_orders';
 
 /// A saved order represents an open table / pending order
 class SavedOrder {
@@ -24,7 +26,6 @@ class SavedOrder {
   int get total => items.fold(0, (sum, item) => sum + item.subtotal);
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
 
-  /// Serialize to JSON for local persistence
   Map<String, dynamic> toJson() => {
         'id': id,
         'tableName': tableName,
@@ -32,7 +33,6 @@ class SavedOrder {
         'createdAt': createdAt.toIso8601String(),
       };
 
-  /// Deserialize from JSON
   factory SavedOrder.fromJson(Map<String, dynamic> json) {
     return SavedOrder(
       id: json['id'] as String,
@@ -48,39 +48,57 @@ class SavedOrder {
 class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
   @override
   List<SavedOrder> build() {
-    // Load saved orders from disk on initialization
-    _loadFromDisk();
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null) return [];
+    _loadFromDisk(userId);
     return [];
   }
 
-  /// Load saved orders from SharedPreferences
-  Future<void> _loadFromDisk() async {
+  Future<void> _loadFromDisk(String userId) async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonString = prefs.getString(_savedOrdersKey);
-    if (jsonString != null && jsonString.isNotEmpty) {
-      try {
-        final List<dynamic> jsonList = jsonDecode(jsonString) as List<dynamic>;
-        final orders = jsonList
-            .map((item) => SavedOrder.fromJson(item as Map<String, dynamic>))
-            .toList();
-        state = orders;
-      } catch (e) {
-        // If data is corrupted, start fresh
-        state = [];
-      }
+    if (ref.read(currentUserIdProvider) != userId) return;
+
+    await _migrateLegacyIfNeeded(prefs, userId);
+    if (ref.read(currentUserIdProvider) != userId) return;
+
+    final jsonString = prefs.getString(_ordersKey(userId));
+    if (jsonString == null || jsonString.isEmpty) {
+      state = [];
+      return;
+    }
+    try {
+      final List<dynamic> jsonList = jsonDecode(jsonString) as List<dynamic>;
+      state = jsonList
+          .map((item) => SavedOrder.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      state = [];
     }
   }
 
-  /// Persist current state to SharedPreferences
-  Future<void> _saveToDisk() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonString =
-        jsonEncode(state.map((order) => order.toJson()).toList());
-    await prefs.setString(_savedOrdersKey, jsonString);
+  Future<void> _migrateLegacyIfNeeded(
+    SharedPreferences prefs,
+    String userId,
+  ) async {
+    if (prefs.containsKey(_ordersKey(userId))) return;
+    final legacy = prefs.getString(_legacySavedOrdersKey);
+    if (legacy == null || legacy.isEmpty) return;
+    await prefs.setString(_ordersKey(userId), legacy);
+    await prefs.remove(_legacySavedOrdersKey);
   }
 
-  /// Save the current cart as a pending order
+  Future<void> _saveToDisk() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (ref.read(currentUserIdProvider) != userId) return;
+    final jsonString =
+        jsonEncode(state.map((order) => order.toJson()).toList());
+    await prefs.setString(_ordersKey(userId), jsonString);
+  }
+
   void saveOrder(String tableName, List<CartItem> items) {
+    if (ref.read(currentUserIdProvider) == null) return;
     final order = SavedOrder(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       tableName: tableName,
@@ -91,19 +109,16 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
     _saveToDisk();
   }
 
-  /// Load a saved order back into the cart (keeps it in saved orders until paid/deleted)
   List<CartItem> loadOrder(String orderId) {
     final order = state.firstWhere((o) => o.id == orderId);
     return order.items;
   }
 
-  /// Delete a saved order
   void deleteOrder(String orderId) {
     state = state.where((o) => o.id != orderId).toList();
     _saveToDisk();
   }
 
-  /// Update a saved order's items (e.g. after editing)
   void updateOrder(String orderId, List<CartItem> items) {
     state = [
       for (final o in state)
