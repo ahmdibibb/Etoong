@@ -360,34 +360,15 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     tooltip: 'Tutup',
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    isPreviewOnly
-                        ? 'Pratinjau Struk: $effectiveType'
-                        : 'Struk $effectiveType',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: stitchTextDark,
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: settings.paperSize == '80mm'
-                          ? const Color(0xFFE0E7FF)
-                          : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+                  Expanded(
                     child: Text(
-                      'Format ${settings.paperSize}',
-                      style: TextStyle(
-                        fontSize: 11,
+                      'Struk $effectiveType',
+                      style: const TextStyle(
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: settings.paperSize == '80mm'
-                            ? const Color(0xFF4338CA)
-                            : const Color(0xFF475569),
+                        color: stitchTextDark,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -542,22 +523,28 @@ class ReceiptPreviewDialog extends StatelessWidget {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.print, size: 18, color: headerAccentColor),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    settings.printerName?.isNotEmpty == true
-                                        ? '${settings.printerName} (${settings.paperSize})'
-                                        : 'Thermal Printer (${settings.paperSize})',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: stitchTextDark,
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.print, size: 18, color: headerAccentColor),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        settings.printerName?.isNotEmpty == true
+                                            ? settings.printerName!
+                                            : 'Printer Thermal',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: stitchTextDark,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               Container(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -671,10 +658,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                 }
                               },
                               icon: const Icon(Icons.bluetooth_connected, size: 18),
-                              label: Text(
-                                'Cetak Thermal ($effectiveType)',
-                                style: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w700),
+                              label: const Text(
+                                'Cetak Thermal',
+                                style: TextStyle(
+                                    fontSize: 12.5, fontWeight: FontWeight.w700),
                               ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: headerAccentColor,

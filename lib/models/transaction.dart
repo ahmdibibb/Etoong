@@ -68,7 +68,7 @@ class Transaction {
 
   int get resolvedTax {
     if (taxAmount != null) return taxAmount!;
-    final inferred = totalAmount - resolvedSubtotal;
+    final inferred = totalAmount - resolvedSubtotal + discountAmount;
     return inferred < 0 ? 0 : inferred;
   }
 

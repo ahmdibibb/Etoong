@@ -78,13 +78,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cartTotal = ref.watch(cartTotalProvider);
     final settings = ref.watch(settingsProvider);
 
-    // Diskon dikurangi dulu, lalu pajak dihitung dari subtotal setelah diskon
-    // (sesuai dengan logika server: p_total_amount = subtotal - discount)
-    final subtotalAfterDiscount = cartTotal - _discountAmount;
+    // Pajak dihitung langsung dari subtotal produk (tanpa dipotong diskon)
     final taxAmount = (settings.taxEnabled && !_isTaxExempt)
-        ? (subtotalAfterDiscount * (settings.taxRate / 100)).round()
+        ? (cartTotal * (settings.taxRate / 100)).round()
         : 0;
-    final grandTotal = subtotalAfterDiscount + taxAmount;
+    final grandTotal = cartTotal - _discountAmount + taxAmount;
 
     return Scaffold(
       backgroundColor: _bg,
@@ -1043,12 +1041,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       {String receiptType = 'Tagihan'}) async {
     final cart = ref.read(cartProvider);
     final subtotal = ref.read(cartTotalProvider);
-    // Diskon dulu, pajak dari subtotal setelah diskon (sesuai server)
-    final subtotalAfterDiscount = subtotal - _discountAmount;
+    // Pajak dihitung langsung dari subtotal produk (tanpa dipotong diskon)
     final taxAmount = (settings.taxEnabled && !_isTaxExempt)
-        ? (subtotalAfterDiscount * (settings.taxRate / 100)).round()
+        ? (subtotal * (settings.taxRate / 100)).round()
         : 0;
-    final totalAmount = subtotalAfterDiscount + taxAmount;
+    final totalAmount = subtotal - _discountAmount + taxAmount;
 
     final dummyTransaction = Transaction(
       id: receiptType == 'Dapur' ? 'kitchen_order' : 'bill',
@@ -1058,6 +1055,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       cashierId: 'Kasir',
       createdAt: DateTime.now(),
       subtotalAmount: subtotal,
+      discountAmount: _discountAmount,
       taxAmount: taxAmount,
       items: cart
           .map(
@@ -1167,9 +1165,34 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
       if (mounted) {
         Navigator.pop(context);
+        final clientTaxAmount = (settings.taxEnabled && !_isTaxExempt)
+            ? (subtotal * (settings.taxRate / 100)).round()
+            : 0;
+        final clientTotalAmount = subtotal - _discountAmount + clientTaxAmount;
+        final displayTransaction = (transaction.taxAmount == null || transaction.taxAmount == 0) && clientTaxAmount > 0
+            ? Transaction(
+                id: transaction.id,
+                invoiceNumber: transaction.invoiceNumber,
+                totalAmount: clientTotalAmount,
+                paymentMethod: transaction.paymentMethod,
+                cashierId: transaction.cashierId,
+                createdAt: transaction.createdAt,
+                items: transaction.items,
+                subtotalAmount: transaction.subtotalAmount ?? subtotal,
+                discountAmount: transaction.discountAmount > 0 ? transaction.discountAmount : _discountAmount,
+                taxAmount: clientTaxAmount,
+                status: transaction.status,
+                isTaxExempt: transaction.isTaxExempt,
+                taxExemptReason: transaction.taxExemptReason,
+                voidedAt: transaction.voidedAt,
+                voidedBy: transaction.voidedBy,
+                voidReason: transaction.voidReason,
+              )
+            : transaction;
+
         ReceiptService.showReceiptDialog(
           context,
-          transaction,
+          displayTransaction,
           method,
           settings,
           receivedAmount: receivedAmount,
@@ -1229,12 +1252,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
 
     if (_selectedPaymentMethod == PaymentMethods.tunaiLabel) {
-      // Diskon dulu, pajak dari subtotal setelah diskon (sesuai server)
-      final subtotalAfterDiscount = cartTotal - _discountAmount;
+      // Pajak dihitung langsung dari subtotal produk (tanpa dipotong diskon)
       final taxAmount = (settings.taxEnabled && !_isTaxExempt)
-          ? (subtotalAfterDiscount * (settings.taxRate / 100)).round()
+          ? (cartTotal * (settings.taxRate / 100)).round()
           : 0;
-      final total = subtotalAfterDiscount + taxAmount;
+      final total = cartTotal - _discountAmount + taxAmount;
       if (_receivedAmount < total) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

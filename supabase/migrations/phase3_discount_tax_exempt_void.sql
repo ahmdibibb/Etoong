@@ -329,8 +329,8 @@ BEGIN
     v_tax := 0;
   ELSE
     -- Pajak normal: hitung dari server
-    -- Tax base = subtotal - diskon transaksi
-    v_tax := ROUND(((v_items_sum - p_discount_amount) * v_tax_rate / 100.0)::numeric, 0)::integer;
+    -- Tax base = subtotal produk (tanpa dipotong diskon)
+    v_tax := ROUND((v_items_sum * v_tax_rate / 100.0)::numeric, 0)::integer;
     IF v_tax < 0 THEN
       v_tax := 0;
     END IF;

@@ -209,11 +209,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     iconBgColor: const Color(0xFFEDE9FE),
                     title: 'Tampilan Struk',
                     subtitle: 'Atur tampilan struk usahamu.',
-                    trailingBadge: _buildBadge(
-                      text: settings.paperSize,
-                      textColor: const Color(0xFF6D28D9),
-                      bgColor: const Color(0xFFEDE9FE),
-                    ),
                     onTap: () => context.push('/settings/receipt'),
                   ),
 
