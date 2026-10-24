@@ -191,6 +191,15 @@ class AppDrawer extends ConsumerWidget {
                   ),
                   _buildMenuItem(
                     context: context,
+                    icon: Icons.badge_outlined,
+                    activeIcon: Icons.badge_rounded,
+                    title: 'Absensi',
+                    subtitle: 'Clock in/out karyawan',
+                    route: '/absensi',
+                    isActive: activeRoute.startsWith('/absensi'),
+                  ),
+                  _buildMenuItem(
+                    context: context,
                     icon: Icons.insights_outlined,
                     activeIcon: Icons.insights_rounded,
                     title: 'Laporan',

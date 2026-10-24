@@ -1,11 +1,9 @@
 -- ============================================
 -- KOPRAS POS - Atomic Transaction RPC
--- ============================================
--- This function creates a transaction and all its items
--- in a single atomic database transaction.
--- If any part fails, everything is rolled back.
---
--- Run this in Supabase SQL Editor (Dashboard > SQL Editor > New query)
+-- cashier_id is always auth.uid(); client-supplied id is not trusted.
+-- Execute this in Supabase SQL Editor, then also run
+-- supabase/migrations/harden_create_transaction_rpc.sql if this file
+-- was applied earlier without the grants/validation.
 -- ============================================
 
 CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
@@ -21,20 +19,65 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+  v_uid UUID;
   v_transaction_id UUID;
   v_result JSONB;
+  v_item JSONB;
+  v_qty INTEGER;
+  v_price INTEGER;
+  v_sub INTEGER;
+  v_items_sum INTEGER := 0;
 BEGIN
-  -- Validate payment method
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id does not match the authenticated user';
+  END IF;
+
   IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
     RAISE EXCEPTION 'Invalid payment method: %. Must be Cash, EDC, or Transfer.', p_payment_method;
   END IF;
 
-  -- Validate items array is not empty
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Items must be a JSON array';
+  END IF;
+
   IF jsonb_array_length(p_items) = 0 THEN
     RAISE EXCEPTION 'Transaction must have at least one item.';
   END IF;
 
-  -- Insert transaction
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    v_qty := (v_item->>'quantity')::INTEGER;
+    v_price := (v_item->>'product_price')::INTEGER;
+    v_sub := (v_item->>'subtotal')::INTEGER;
+
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Invalid item quantity';
+    END IF;
+    IF v_price IS NULL OR v_price < 0 THEN
+      RAISE EXCEPTION 'Invalid item price';
+    END IF;
+    IF COALESCE(btrim(v_item->>'product_name'), '') = '' THEN
+      RAISE EXCEPTION 'Item product_name is required';
+    END IF;
+    IF v_sub IS NULL OR v_sub <> (v_qty * v_price) THEN
+      RAISE EXCEPTION 'Item subtotal mismatch';
+    END IF;
+
+    v_items_sum := v_items_sum + v_sub;
+  END LOOP;
+
+  IF p_total_amount IS NULL OR p_total_amount < v_items_sum THEN
+    RAISE EXCEPTION 'Total amount cannot be less than items subtotal';
+  END IF;
+  IF p_total_amount > v_items_sum * 2 THEN
+    RAISE EXCEPTION 'Total amount exceeds allowed tax bound';
+  END IF;
+
   INSERT INTO public.transactions (
     invoice_number,
     total_amount,
@@ -45,11 +88,10 @@ BEGIN
     p_invoice_number,
     p_total_amount,
     p_payment_method,
-    p_cashier_id
+    v_uid
   )
   RETURNING id INTO v_transaction_id;
 
-  -- Insert all items atomically
   INSERT INTO public.transaction_items (
     transaction_id,
     product_id,
@@ -60,14 +102,13 @@ BEGIN
   )
   SELECT
     v_transaction_id,
-    (item->>'product_id')::UUID,
+    NULLIF(item->>'product_id', '')::UUID,
     item->>'product_name',
     (item->>'product_price')::INTEGER,
     (item->>'quantity')::INTEGER,
     (item->>'subtotal')::INTEGER
   FROM jsonb_array_elements(p_items) AS item;
 
-  -- Return the complete transaction with items
   SELECT jsonb_build_object(
     'id', t.id,
     'invoice_number', t.invoice_number,
@@ -95,3 +136,7 @@ BEGIN
   RETURN v_result;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) TO authenticated;

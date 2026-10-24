@@ -11,6 +11,8 @@ import '../screens/products/product_list_screen.dart';
 import '../screens/products/product_form_screen.dart';
 import '../screens/reports/report_screen.dart';
 import '../screens/settings/settings_screen.dart';
+import '../screens/settings/tax_settings_screen.dart';
+import '../screens/settings/receipt_display_settings_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/pos/cart_screen.dart';
 import '../config/supabase_config.dart';
@@ -18,6 +20,9 @@ import 'package:flutter/foundation.dart';
 import '../features/rekap_kas/screens/add_expense_screen.dart';
 import '../features/rekap_kas/screens/rekap_kas_screen.dart';
 import '../features/rekap_kas/screens/riwayat_screen.dart';
+import '../features/attendance/screens/attendance_screen.dart';
+import '../features/attendance/screens/daily_recap_screen.dart';
+import '../features/attendance/screens/manage_employees_screen.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
@@ -100,6 +105,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/absensi',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: AttendanceScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/reports',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: ReportScreen(),
@@ -148,6 +159,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/kalkulasi/riwayat',
         builder: (context, state) => const RiwayatScreen(),
+      ),
+      // Absensi sub-routes (outside shell — push-style)
+      GoRoute(
+        path: '/absensi/rekap',
+        builder: (context, state) => const DailyRecapScreen(),
+      ),
+      GoRoute(
+        path: '/absensi/karyawan',
+        builder: (context, state) => const ManageEmployeesScreen(),
+      ),
+      GoRoute(
+        path: '/settings/tax',
+        builder: (context, state) => const TaxSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/settings/receipt',
+        builder: (context, state) => const ReceiptDisplaySettingsScreen(),
       ),
     ],
   );

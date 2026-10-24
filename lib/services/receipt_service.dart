@@ -6,7 +6,7 @@ import 'receipt/receipt_pdf_printer.dart';
 import 'receipt/receipt_bluetooth_printer.dart';
 
 /// Service responsible for all receipt operations:
-/// - Showing the receipt preview dialog
+/// - Showing the receipt preview dialog for Pembayaran, Tagihan, or Dapur
 /// - Generating PDF receipts for system printing
 /// - Printing via Bluetooth thermal printer
 class ReceiptService {
@@ -19,6 +19,8 @@ class ReceiptService {
     int? receivedAmount,
     int? changeAmount,
     bool isBill = false,
+    String receiptType = 'Pembayaran',
+    bool isPreviewOnly = false,
   }) {
     ReceiptPreview.showReceiptDialog(
       context,
@@ -28,6 +30,21 @@ class ReceiptService {
       receivedAmount: receivedAmount,
       changeAmount: changeAmount,
       isBill: isBill,
+      receiptType: receiptType,
+      isPreviewOnly: isPreviewOnly,
+    );
+  }
+
+  /// Shows a sample receipt preview dialog for the Settings screen.
+  static void showSampleReceiptDialog(
+    BuildContext context,
+    SettingsState settings, {
+    String receiptType = 'Pembayaran',
+  }) {
+    ReceiptPreview.showSampleReceiptDialog(
+      context,
+      settings,
+      receiptType: receiptType,
     );
   }
 
@@ -39,6 +56,7 @@ class ReceiptService {
     int? receivedAmount,
     int? changeAmount,
     bool isBill = false,
+    String receiptType = 'Pembayaran',
   }) async {
     final int subtotal = transaction.resolvedSubtotal;
     final int taxAmount = transaction.resolvedTax;
@@ -55,6 +73,7 @@ class ReceiptService {
         receivedAmount: receivedAmount,
         changeAmount: changeAmount,
         isBill: isBill,
+        receiptType: receiptType,
       );
       return;
     }
@@ -69,6 +88,7 @@ class ReceiptService {
       receivedAmount: receivedAmount,
       changeAmount: changeAmount,
       isBill: isBill,
+      receiptType: receiptType,
     );
   }
 }

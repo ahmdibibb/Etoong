@@ -14,6 +14,7 @@ class PrinterSettingsSection extends StatelessWidget {
   final ValueChanged<BluetoothDevice?> onDeviceSelected;
   final VoidCallback onScanPressed;
   final VoidCallback onSavePrinterPressed;
+  final VoidCallback? onPreviewReceiptPressed;
 
   const PrinterSettingsSection({
     super.key,
@@ -27,6 +28,7 @@ class PrinterSettingsSection extends StatelessWidget {
     required this.onDeviceSelected,
     required this.onScanPressed,
     required this.onSavePrinterPressed,
+    this.onPreviewReceiptPressed,
   });
 
   @override
@@ -65,15 +67,28 @@ class PrinterSettingsSection extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: isScanning ? null : onScanPressed,
-              icon: isScanning 
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.bluetooth_searching, size: 18),
-              label: Text(isScanning ? 'Mencari...' : 'Scan Printer Paired'),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: isScanning ? null : onScanPressed,
+                  icon: isScanning 
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.bluetooth_searching, size: 18),
+                  label: Text(isScanning ? 'Mencari...' : 'Scan Printer'),
+                ),
+              ),
+              if (onPreviewReceiptPressed != null) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onPreviewReceiptPressed,
+                    icon: const Icon(Icons.receipt_long, size: 18),
+                    label: const Text('Preview Struk'),
+                  ),
+                ),
+              ],
+            ],
           ),
           
           if (devices.isNotEmpty) ...[

@@ -78,7 +78,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cartTotal = ref.watch(cartTotalProvider);
     final settings = ref.watch(settingsProvider);
 
-    // Phase 3 calculation: discount first, then tax
+    // Diskon dikurangi dulu, lalu pajak dihitung dari subtotal setelah diskon
+    // (sesuai dengan logika server: p_total_amount = subtotal - discount)
     final subtotalAfterDiscount = cartTotal - _discountAmount;
     final taxAmount = (settings.taxEnabled && !_isTaxExempt)
         ? (subtotalAfterDiscount * (settings.taxRate / 100)).round()
@@ -732,7 +733,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         children: [
                           _actionBtn(
                             Icons.print_outlined,
-                            () => _printBill(settings),
+                            () => _showPrintOptions(settings),
                           ),
                           const SizedBox(width: 12),
                           _actionBtn(
@@ -922,20 +923,139 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
   }
 
-  Future<void> _printBill(SettingsState settings) async {
+  Future<void> _showPrintOptions(SettingsState settings) async {
+    final cart = ref.read(cartProvider);
+    if (cart.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Keranjang masih kosong')),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const Text(
+              'Pilih Jenis Struk Dicetak',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1E293B),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Cetak tagihan sementara untuk pelanggan atau tiket ke dapur',
+              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF9C3),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.request_quote_rounded,
+                    color: Color(0xFFCA8A04), size: 22),
+              ),
+              title: const Text(
+                'Struk Tagihan (Bill)',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+              ),
+              subtitle: const Text(
+                'Rincian belanja & total tagihan untuk pelanggan di meja',
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+              ),
+              trailing:
+                  const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _printBill(settings, receiptType: 'Tagihan');
+              },
+            ),
+            const SizedBox(height: 10),
+            ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDE9FE),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.soup_kitchen_rounded,
+                    color: Color(0xFF7C3AED), size: 22),
+              ),
+              title: const Text(
+                'Tiket Pesanan Dapur',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+              ),
+              subtitle: const Text(
+                'Hanya nama menu & catatan tanpa harga untuk koki/barista',
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+              ),
+              trailing:
+                  const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _printBill(settings, receiptType: 'Dapur');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _printBill(SettingsState settings,
+      {String receiptType = 'Tagihan'}) async {
     final cart = ref.read(cartProvider);
     final subtotal = ref.read(cartTotalProvider);
-    final taxAmount = settings.taxEnabled
-        ? (subtotal * (settings.taxRate / 100)).round()
+    // Diskon dulu, pajak dari subtotal setelah diskon (sesuai server)
+    final subtotalAfterDiscount = subtotal - _discountAmount;
+    final taxAmount = (settings.taxEnabled && !_isTaxExempt)
+        ? (subtotalAfterDiscount * (settings.taxRate / 100)).round()
         : 0;
-    final totalAmount = subtotal + taxAmount;
+    final totalAmount = subtotalAfterDiscount + taxAmount;
 
     final dummyTransaction = Transaction(
-      id: 'bill',
-      invoiceNumber: '-',
+      id: receiptType == 'Dapur' ? 'kitchen_order' : 'bill',
+      invoiceNumber: receiptType == 'Dapur' ? 'DAPUR #04' : '-',
       totalAmount: totalAmount,
-      paymentMethod: '-',
-      cashierId: 'bill',
+      paymentMethod: receiptType == 'Dapur' ? 'Pesanan Dapur' : '-',
+      cashierId: 'Kasir',
       createdAt: DateTime.now(),
       subtotalAmount: subtotal,
       taxAmount: taxAmount,
@@ -957,9 +1077,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     ReceiptService.showReceiptDialog(
       context,
       dummyTransaction,
-      '-',
+      receiptType == 'Dapur' ? 'Pesanan Dapur' : '-',
       settings,
-      isBill: true,
+      isBill: receiptType == 'Tagihan',
+      receiptType: receiptType,
     );
   }
 
@@ -1008,23 +1129,21 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       // Map UI payment method names to database-accepted values
       final backendMethod = PaymentMethods.toDbValue(method);
 
-      // Phase 3: Calculate with discount and tax exempt
-      final subtotalAfterDiscount = subtotal - _discountAmount;
-      final taxAmount = (settings.taxEnabled && !_isTaxExempt)
-          ? (subtotalAfterDiscount * (settings.taxRate / 100)).round()
-          : 0;
-      final totalAmountWithTax = subtotalAfterDiscount + taxAmount;
+      // Server menghitung pajak sendiri berdasarkan stores.tax_rate.
+      // Server memvalidasi: p_total_amount == subtotal_items - discount.
+      // Jadi kirim subtotal setelah diskon (sebelum pajak).
+      final totalForServer = subtotal - _discountAmount;
 
       final transactionService = ref.read(transactionServiceProvider);
       final transaction = await transactionService.createTransaction(
         invoiceNumber: invoiceNumber,
-        totalAmount: totalAmountWithTax,
+        totalAmount: totalForServer,
         paymentMethod: backendMethod,
         cashierId: userId,
         items: items,
-        discountAmount: _discountAmount, // Phase 3
-        isTaxExempt: _isTaxExempt, // Phase 3
-        taxExemptReason: _isTaxExempt ? _taxExemptReason : null, // Phase 3
+        discountAmount: _discountAmount,
+        isTaxExempt: _isTaxExempt,
+        taxExemptReason: _isTaxExempt ? _taxExemptReason : null,
       );
 
       ref.read(cartProvider.notifier).clear();
@@ -1055,6 +1174,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           settings,
           receivedAmount: receivedAmount,
           changeAmount: changeAmount,
+          receiptType: 'Pembayaran',
         );
       }
     } catch (e) {
@@ -1109,6 +1229,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
 
     if (_selectedPaymentMethod == PaymentMethods.tunaiLabel) {
+      // Diskon dulu, pajak dari subtotal setelah diskon (sesuai server)
       final subtotalAfterDiscount = cartTotal - _discountAmount;
       final taxAmount = (settings.taxEnabled && !_isTaxExempt)
           ? (subtotalAfterDiscount * (settings.taxRate / 100)).round()

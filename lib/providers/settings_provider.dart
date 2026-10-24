@@ -12,8 +12,40 @@ class SettingsState {
   final String receiptType;
   final String? printerMacAddress;
   final String? printerName;
-  /// Flag indicating whether settings have been loaded from disk
   final bool isLoaded;
+
+  // Order & Store Preferences
+  final bool dineInEnabled;
+  final bool takeAwayEnabled;
+  final bool deliveryEnabled;
+  final String openingHours;
+
+  // Payment Preferences
+  final bool qrisEnabled;
+  final bool transferEnabled;
+  final String bankName;
+  final String bankAccount;
+  final String bankAccountHolder;
+
+  // Receipt & Printing Preferences
+  final String paperSize;
+  final String receiptFooter;
+
+  // Shipping Preferences
+  final bool selfPickupEnabled;
+  final bool courierEnabled;
+  final int standardDeliveryFee;
+
+  // Tax & Additional Fees
+  final bool taxInclusive;
+  final bool serviceFeeEnabled;
+  final String serviceFeeName;
+  final double serviceFeeRate;
+  final bool packagingFeeEnabled;
+  final String packagingFeeName;
+  final int packagingFeeAmount;
+  final String taxLastUpdated;
+  final String taxLastUpdatedBy;
 
   SettingsState({
     required this.storeName,
@@ -26,6 +58,29 @@ class SettingsState {
     this.printerMacAddress,
     this.printerName,
     this.isLoaded = false,
+    this.dineInEnabled = true,
+    this.takeAwayEnabled = true,
+    this.deliveryEnabled = false,
+    this.openingHours = '08:00 - 22:00',
+    this.qrisEnabled = true,
+    this.transferEnabled = true,
+    this.bankName = '',
+    this.bankAccount = '',
+    this.bankAccountHolder = '',
+    this.paperSize = '58mm',
+    this.receiptFooter = 'Terima kasih atas kunjungan Anda!',
+    this.selfPickupEnabled = true,
+    this.courierEnabled = false,
+    this.standardDeliveryFee = 10000,
+    this.taxInclusive = false,
+    this.serviceFeeEnabled = false,
+    this.serviceFeeName = 'Biaya Layanan',
+    this.serviceFeeRate = 5.0,
+    this.packagingFeeEnabled = false,
+    this.packagingFeeName = 'Biaya Kemasan',
+    this.packagingFeeAmount = 2000,
+    this.taxLastUpdated = '',
+    this.taxLastUpdatedBy = '',
   });
 
   factory SettingsState.initial() => SettingsState(
@@ -52,6 +107,29 @@ class SettingsState {
     String? printerMacAddress,
     String? printerName,
     bool? isLoaded,
+    bool? dineInEnabled,
+    bool? takeAwayEnabled,
+    bool? deliveryEnabled,
+    String? openingHours,
+    bool? qrisEnabled,
+    bool? transferEnabled,
+    String? bankName,
+    String? bankAccount,
+    String? bankAccountHolder,
+    String? paperSize,
+    String? receiptFooter,
+    bool? selfPickupEnabled,
+    bool? courierEnabled,
+    int? standardDeliveryFee,
+    bool? taxInclusive,
+    bool? serviceFeeEnabled,
+    String? serviceFeeName,
+    double? serviceFeeRate,
+    bool? packagingFeeEnabled,
+    String? packagingFeeName,
+    int? packagingFeeAmount,
+    String? taxLastUpdated,
+    String? taxLastUpdatedBy,
   }) {
     return SettingsState(
       storeName: storeName ?? this.storeName,
@@ -64,6 +142,29 @@ class SettingsState {
       printerMacAddress: printerMacAddress ?? this.printerMacAddress,
       printerName: printerName ?? this.printerName,
       isLoaded: isLoaded ?? this.isLoaded,
+      dineInEnabled: dineInEnabled ?? this.dineInEnabled,
+      takeAwayEnabled: takeAwayEnabled ?? this.takeAwayEnabled,
+      deliveryEnabled: deliveryEnabled ?? this.deliveryEnabled,
+      openingHours: openingHours ?? this.openingHours,
+      qrisEnabled: qrisEnabled ?? this.qrisEnabled,
+      transferEnabled: transferEnabled ?? this.transferEnabled,
+      bankName: bankName ?? this.bankName,
+      bankAccount: bankAccount ?? this.bankAccount,
+      bankAccountHolder: bankAccountHolder ?? this.bankAccountHolder,
+      paperSize: paperSize ?? this.paperSize,
+      receiptFooter: receiptFooter ?? this.receiptFooter,
+      selfPickupEnabled: selfPickupEnabled ?? this.selfPickupEnabled,
+      courierEnabled: courierEnabled ?? this.courierEnabled,
+      standardDeliveryFee: standardDeliveryFee ?? this.standardDeliveryFee,
+      taxInclusive: taxInclusive ?? this.taxInclusive,
+      serviceFeeEnabled: serviceFeeEnabled ?? this.serviceFeeEnabled,
+      serviceFeeName: serviceFeeName ?? this.serviceFeeName,
+      serviceFeeRate: serviceFeeRate ?? this.serviceFeeRate,
+      packagingFeeEnabled: packagingFeeEnabled ?? this.packagingFeeEnabled,
+      packagingFeeName: packagingFeeName ?? this.packagingFeeName,
+      packagingFeeAmount: packagingFeeAmount ?? this.packagingFeeAmount,
+      taxLastUpdated: taxLastUpdated ?? this.taxLastUpdated,
+      taxLastUpdatedBy: taxLastUpdatedBy ?? this.taxLastUpdatedBy,
     );
   }
 }
@@ -112,11 +213,32 @@ class SettingsNotifier extends Notifier<SettingsState> {
       printerMacAddress: prefs.getString(_scoped(userId, 'printerMacAddress')),
       printerName: prefs.getString(_scoped(userId, 'printerName')),
       isLoaded: true,
+      dineInEnabled: prefs.getBool(_scoped(userId, 'dineInEnabled')) ?? true,
+      takeAwayEnabled: prefs.getBool(_scoped(userId, 'takeAwayEnabled')) ?? true,
+      deliveryEnabled: prefs.getBool(_scoped(userId, 'deliveryEnabled')) ?? false,
+      openingHours: prefs.getString(_scoped(userId, 'openingHours')) ?? '08:00 - 22:00',
+      qrisEnabled: prefs.getBool(_scoped(userId, 'qrisEnabled')) ?? true,
+      transferEnabled: prefs.getBool(_scoped(userId, 'transferEnabled')) ?? true,
+      bankName: prefs.getString(_scoped(userId, 'bankName')) ?? '',
+      bankAccount: prefs.getString(_scoped(userId, 'bankAccount')) ?? '',
+      bankAccountHolder: prefs.getString(_scoped(userId, 'bankAccountHolder')) ?? '',
+      paperSize: prefs.getString(_scoped(userId, 'paperSize')) ?? '58mm',
+      receiptFooter: prefs.getString(_scoped(userId, 'receiptFooter')) ?? 'Terima kasih atas kunjungan Anda!',
+      selfPickupEnabled: prefs.getBool(_scoped(userId, 'selfPickupEnabled')) ?? true,
+      courierEnabled: prefs.getBool(_scoped(userId, 'courierEnabled')) ?? false,
+      standardDeliveryFee: prefs.getInt(_scoped(userId, 'standardDeliveryFee')) ?? 10000,
+      taxInclusive: prefs.getBool(_scoped(userId, 'taxInclusive')) ?? false,
+      serviceFeeEnabled: prefs.getBool(_scoped(userId, 'serviceFeeEnabled')) ?? false,
+      serviceFeeName: prefs.getString(_scoped(userId, 'serviceFeeName')) ?? 'Biaya Layanan',
+      serviceFeeRate: prefs.getDouble(_scoped(userId, 'serviceFeeRate')) ?? 5.0,
+      packagingFeeEnabled: prefs.getBool(_scoped(userId, 'packagingFeeEnabled')) ?? false,
+      packagingFeeName: prefs.getString(_scoped(userId, 'packagingFeeName')) ?? 'Biaya Kemasan',
+      packagingFeeAmount: prefs.getInt(_scoped(userId, 'packagingFeeAmount')) ?? 2000,
+      taxLastUpdated: prefs.getString(_scoped(userId, 'taxLastUpdated')) ?? '',
+      taxLastUpdatedBy: prefs.getString(_scoped(userId, 'taxLastUpdatedBy')) ?? '',
     );
   }
 
-  /// Move unscoped keys into the current user's namespace, then drop them
-  /// so the next account on this device does not inherit them.
   Future<void> _migrateLegacyIfNeeded(
     SharedPreferences prefs,
     String userId,
@@ -192,6 +314,31 @@ class SettingsNotifier extends Notifier<SettingsState> {
     } else {
       await prefs.remove(_scoped(userId, 'printerName'));
     }
+
+    await prefs.setBool(_scoped(userId, 'dineInEnabled'), newState.dineInEnabled);
+    await prefs.setBool(_scoped(userId, 'takeAwayEnabled'), newState.takeAwayEnabled);
+    await prefs.setBool(_scoped(userId, 'deliveryEnabled'), newState.deliveryEnabled);
+    await prefs.setString(_scoped(userId, 'openingHours'), newState.openingHours);
+    await prefs.setBool(_scoped(userId, 'qrisEnabled'), newState.qrisEnabled);
+    await prefs.setBool(_scoped(userId, 'transferEnabled'), newState.transferEnabled);
+    await prefs.setString(_scoped(userId, 'bankName'), newState.bankName);
+    await prefs.setString(_scoped(userId, 'bankAccount'), newState.bankAccount);
+    await prefs.setString(_scoped(userId, 'bankAccountHolder'), newState.bankAccountHolder);
+    await prefs.setString(_scoped(userId, 'paperSize'), newState.paperSize);
+    await prefs.setString(_scoped(userId, 'receiptFooter'), newState.receiptFooter);
+    await prefs.setBool(_scoped(userId, 'selfPickupEnabled'), newState.selfPickupEnabled);
+    await prefs.setBool(_scoped(userId, 'courierEnabled'), newState.courierEnabled);
+    await prefs.setInt(_scoped(userId, 'standardDeliveryFee'), newState.standardDeliveryFee);
+
+    await prefs.setBool(_scoped(userId, 'taxInclusive'), newState.taxInclusive);
+    await prefs.setBool(_scoped(userId, 'serviceFeeEnabled'), newState.serviceFeeEnabled);
+    await prefs.setString(_scoped(userId, 'serviceFeeName'), newState.serviceFeeName);
+    await prefs.setDouble(_scoped(userId, 'serviceFeeRate'), newState.serviceFeeRate);
+    await prefs.setBool(_scoped(userId, 'packagingFeeEnabled'), newState.packagingFeeEnabled);
+    await prefs.setString(_scoped(userId, 'packagingFeeName'), newState.packagingFeeName);
+    await prefs.setInt(_scoped(userId, 'packagingFeeAmount'), newState.packagingFeeAmount);
+    await prefs.setString(_scoped(userId, 'taxLastUpdated'), newState.taxLastUpdated);
+    await prefs.setString(_scoped(userId, 'taxLastUpdatedBy'), newState.taxLastUpdatedBy);
   }
 
   void updateStoreProfile({String? name, String? address, String? phone}) {
@@ -210,6 +357,36 @@ class SettingsNotifier extends Notifier<SettingsState> {
     ));
   }
 
+  void updateTaxAndFees({
+    bool? taxEnabled,
+    String? taxName,
+    double? taxRate,
+    bool? taxInclusive,
+    bool? serviceFeeEnabled,
+    String? serviceFeeName,
+    double? serviceFeeRate,
+    bool? packagingFeeEnabled,
+    String? packagingFeeName,
+    int? packagingFeeAmount,
+    String? lastUpdated,
+    String? lastUpdatedBy,
+  }) {
+    updateSettings(state.copyWith(
+      taxEnabled: taxEnabled,
+      taxName: taxName,
+      taxRate: taxRate,
+      taxInclusive: taxInclusive,
+      serviceFeeEnabled: serviceFeeEnabled,
+      serviceFeeName: serviceFeeName,
+      serviceFeeRate: serviceFeeRate,
+      packagingFeeEnabled: packagingFeeEnabled,
+      packagingFeeName: packagingFeeName,
+      packagingFeeAmount: packagingFeeAmount,
+      taxLastUpdated: lastUpdated,
+      taxLastUpdatedBy: lastUpdatedBy,
+    ));
+  }
+
   void updateReceiptType(String type) {
     updateSettings(state.copyWith(receiptType: type));
   }
@@ -218,6 +395,60 @@ class SettingsNotifier extends Notifier<SettingsState> {
     updateSettings(state.copyWith(
       printerMacAddress: mac,
       printerName: name,
+    ));
+  }
+
+  void updateOrderMethods({
+    bool? dineIn,
+    bool? takeAway,
+    bool? delivery,
+    String? openingHours,
+  }) {
+    updateSettings(state.copyWith(
+      dineInEnabled: dineIn,
+      takeAwayEnabled: takeAway,
+      deliveryEnabled: delivery,
+      openingHours: openingHours,
+    ));
+  }
+
+  void updatePaymentMethods({
+    bool? qris,
+    bool? transfer,
+    String? bankName,
+    String? bankAccount,
+    String? bankAccountHolder,
+  }) {
+    updateSettings(state.copyWith(
+      qrisEnabled: qris,
+      transferEnabled: transfer,
+      bankName: bankName,
+      bankAccount: bankAccount,
+      bankAccountHolder: bankAccountHolder,
+    ));
+  }
+
+  void updateReceiptSettings({
+    String? paperSize,
+    String? receiptFooter,
+    String? receiptType,
+  }) {
+    updateSettings(state.copyWith(
+      paperSize: paperSize,
+      receiptFooter: receiptFooter,
+      receiptType: receiptType,
+    ));
+  }
+
+  void updateShippingMethods({
+    bool? selfPickup,
+    bool? courier,
+    int? courierFee,
+  }) {
+    updateSettings(state.copyWith(
+      selfPickupEnabled: selfPickup,
+      courierEnabled: courier,
+      standardDeliveryFee: courierFee,
     ));
   }
 }
