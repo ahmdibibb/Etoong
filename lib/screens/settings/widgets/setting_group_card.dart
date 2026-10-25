@@ -18,17 +18,17 @@ class SettingGroupCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E293B),
-                  letterSpacing: -0.3,
+                  color: Color(0xFF475569),
+                  letterSpacing: 0.3,
                 ),
               ),
               ?trailing,
@@ -38,12 +38,12 @@ class SettingGroupCard extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: const Color(0xFFE2E8F0)),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x05000000),
-                blurRadius: 10,
+                color: Color(0x06000000),
+                blurRadius: 8,
                 offset: Offset(0, 2),
               ),
             ],
@@ -55,3 +55,4 @@ class SettingGroupCard extends StatelessWidget {
     );
   }
 }
+

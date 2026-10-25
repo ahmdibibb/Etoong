@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,6 +8,7 @@ import '../../widgets/hamburger_button.dart';
 import '../../widgets/app_drawer.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../models/profile.dart';
 
 import 'widgets/setting_group_card.dart';
 import 'widgets/setting_item_tile.dart';
@@ -35,29 +37,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                color: const Color(0xFFFEE2E2),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.logout_rounded,
-                color: Color(0xFFEF4444),
-                size: 22,
+                color: Color(0xFFDC2626),
+                size: 20,
               ),
             ),
             const SizedBox(width: 12),
             const Text(
               'Keluar Akun',
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF1E293B),
+                color: Color(0xFF0F172A),
               ),
             ),
           ],
         ),
         content: const Text(
-          'Apakah Anda yakin ingin keluar dari akun Kopras?',
-          style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+          'Apakah Anda yakin ingin keluar dari sesi kasir perangkat ini?',
+          style: TextStyle(
+            fontSize: 13.5,
+            color: Color(0xFF475569),
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
@@ -76,11 +82,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ref.read(authNotifierProvider.notifier).signOut();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: const Color(0xFFDC2626),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
             child: const Text('Keluar'),
@@ -90,13 +96,166 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  void _showAccountDetailsSheet(BuildContext context, Profile? profile) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Detail Akun',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildDetailRow('Nama Lengkap', profile?.fullName ?? '-'),
+              const Divider(height: 16, color: Color(0xFFF1F5F9)),
+              _buildDetailRow('Email', profile?.email ?? '-'),
+              const Divider(height: 16, color: Color(0xFFF1F5F9)),
+              _buildDetailRow(
+                'ID Pengguna',
+                profile?.id ?? '-',
+                trailingAction: profile?.id != null
+                    ? InkWell(
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: profile!.id));
+                          Navigator.of(sheetContext).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('ID Pengguna disalin ke papan klip'),
+                              behavior: SnackBarBehavior.floating,
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          child: Icon(Icons.copy_rounded, size: 16, color: Color(0xFF64748B)),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value, {Widget? trailingAction}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0F172A),
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          ?trailingAction,
+        ],
+      ),
+    );
+  }
+
+  String _getInitials(String name) {
+    if (name.trim().isEmpty) return 'U';
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length == 1) {
+      return parts[0].substring(0, parts[0].length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final profileAsync = ref.watch(profileProvider);
 
-    // Clean background color matching tablet screenshot
-    const bgColor = Color(0xFFF6F8FB);
+    // Cohesive background matching application shell
+    const bgColor = Color(0xFFF7F9FB);
+
+    // Dynamic, meaningful summary labels
+    final orderMethods = [
+      if (settings.dineInEnabled) 'Dine In',
+      if (settings.takeAwayEnabled) 'Take Away',
+      if (settings.deliveryEnabled) 'Delivery',
+    ];
+    final orderSubtitle = orderMethods.isNotEmpty
+        ? '${orderMethods.join(", ")} aktif'
+        : 'Atur metode pemesanan kasir';
+
+    final paymentMethods = [
+      if (settings.qrisEnabled) 'QRIS',
+      if (settings.transferEnabled) 'Transfer',
+    ];
+    final paymentSubtitle = paymentMethods.isNotEmpty
+        ? '${paymentMethods.join(", ")} aktif'
+        : 'Atur opsi pembayaran non-tunai';
+
+    final shippingMethods = [
+      if (settings.selfPickupEnabled) 'Ambil Sendiri',
+      if (settings.courierEnabled) 'Kurir',
+    ];
+    final shippingSubtitle = shippingMethods.isNotEmpty
+        ? shippingMethods.join(", ")
+        : 'Metode pengambilan & kurir';
+
+    final outletSubtitle = settings.storeAddress.isNotEmpty
+        ? settings.storeAddress
+        : (settings.storePhone.isNotEmpty
+            ? settings.storePhone
+            : 'Atur info outlet dan kontak');
+
+    final taxSubtitle = settings.taxEnabled
+        ? '${settings.taxName} (${settings.taxInclusive ? "termasuk" : "tambahan"})'
+        : 'Pajak penjualan nonaktif';
+
+    final receiptSubtitle = 'Kertas ${settings.paperSize}, ${settings.receiptType}';
+
+    final printerSubtitle = settings.printerName != null && settings.printerName!.isNotEmpty
+        ? settings.printerName!
+        : 'Koneksi thermal Bluetooth';
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -109,14 +268,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               // Top App Bar / Title
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const AppHamburgerButton(),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Text(
-                    'Settings',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
+                    'Pengaturan',
+                    style: GoogleFonts.inter(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
                       color: const Color(0xFF0F172A),
                       letterSpacing: -0.5,
                     ),
@@ -125,120 +285,89 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 20),
 
-              // ─── SECTION 1: Pengaturan Usaha ───
+              // ─── SECTION 1: Operasional Toko ───
               SettingGroupCard(
-                title: 'Pengaturan Usaha',
+                title: 'OPERASIONAL TOKO',
                 children: [
-                  // 1. Outlet
+                  // 1. Outlet & Profil Usaha
                   SettingItemTile(
                     icon: Icons.storefront_rounded,
-                    iconColor: const Color(0xFFD97706),
-                    iconBgColor: const Color(0xFFFEF3C7),
-                    title: 'Outlet',
-                    subtitle: 'Atur informasi outlet usahamu.',
+                    title: 'Profil Toko',
+                    subtitle: outletSubtitle,
                     trailingBadge: settings.storeName.isNotEmpty
                         ? _buildBadge(
                             text: settings.storeName,
-                            textColor: const Color(0xFFB45309),
-                            bgColor: const Color(0xFFFEF3C7),
+                            textColor: const Color(0xFF0F172A),
+                            bgColor: const Color(0xFFF1F5F9),
                           )
                         : null,
                     onTap: () => OutletSettingsSheet.show(context),
                   ),
 
-                  // 2. Pegawai
+                  // 2. Metode Pemesanan
                   SettingItemTile(
-                    icon: Icons.group_outlined,
-                    iconColor: const Color(0xFF2563EB),
-                    iconBgColor: const Color(0xFFDBEAFE),
-                    title: 'Pegawai',
-                    subtitle: 'Pengaturan seputar pegawaimu.',
-                    trailingBadge: _buildBadge(
-                      text: 'Kelola',
-                      textColor: const Color(0xFF1D4ED8),
-                      bgColor: const Color(0xFFDBEAFE),
-                    ),
-                    onTap: () => context.push('/absensi/karyawan'),
-                  ),
-
-                  // 3. Metode Pemesanan
-                  SettingItemTile(
-                    icon: Icons.shopping_cart_outlined,
-                    iconColor: const Color(0xFFEA580C),
-                    iconBgColor: const Color(0xFFFFEDD5),
-                    title: 'Metode Pemesanan',
-                    subtitle: 'Atur metode dan jam pemesanan.',
+                    icon: Icons.restaurant_rounded,
+                    title: 'Metode Transaksi',
+                    subtitle: orderSubtitle,
                     onTap: () => OrderMethodsSheet.show(context),
                   ),
 
-                  // 4. Metode Pembayaran
+                  // 3. Metode Pembayaran
                   SettingItemTile(
-                    icon: Icons.credit_card_rounded,
-                    iconColor: const Color(0xFFCA8A04),
-                    iconBgColor: const Color(0xFFFEF9C3),
+                    icon: Icons.payments_rounded,
                     title: 'Metode Pembayaran',
-                    subtitle: 'Bisa atur cara pencairan QRIS juga.',
+                    subtitle: paymentSubtitle,
                     onTap: () => PaymentMethodsSheet.show(context),
                   ),
 
-                  // 5. Biaya Tambahan
+                  // 4. Pajak & Biaya Tambahan
                   SettingItemTile(
-                    icon: Icons.sell_outlined,
-                    iconColor: const Color(0xFFE11D48),
-                    iconBgColor: const Color(0xFFFEE2E2),
-                    title: 'Biaya Tambahan',
-                    subtitle: 'Atur pajak dan biaya lainnya.',
+                    icon: Icons.receipt_long_rounded,
+                    title: 'Pajak & Biaya',
+                    subtitle: taxSubtitle,
                     trailingBadge: _buildBadge(
                       text: settings.taxEnabled
-                          ? '${settings.taxName} ${settings.taxRate.toStringAsFixed(0)}%'
+                          ? '${settings.taxRate.toStringAsFixed(0)}%'
                           : 'Nonaktif',
                       textColor: settings.taxEnabled
-                          ? const Color(0xFFBE123C)
+                          ? const Color(0xFF1D4ED8)
                           : const Color(0xFF64748B),
                       bgColor: settings.taxEnabled
-                          ? const Color(0xFFFEE2E2)
+                          ? const Color(0xFFDBEAFE)
                           : const Color(0xFFF1F5F9),
                     ),
                     onTap: () => context.push('/settings/tax'),
                   ),
 
-                  // 6. Tampilan Struk
+                  // 5. Tampilan Struk
                   SettingItemTile(
-                    icon: Icons.receipt_long_rounded,
-                    iconColor: const Color(0xFF7C3AED),
-                    iconBgColor: const Color(0xFFEDE9FE),
-                    title: 'Tampilan Struk',
-                    subtitle: 'Atur tampilan struk usahamu.',
+                    icon: Icons.description_outlined,
+                    title: 'Format Struk',
+                    subtitle: receiptSubtitle,
                     onTap: () => context.push('/settings/receipt'),
                   ),
 
-                  // 7. Metode Pengiriman
+                  // 6. Metode Pengiriman
                   SettingItemTile(
                     icon: Icons.local_shipping_outlined,
-                    iconColor: const Color(0xFF0284C7),
-                    iconBgColor: const Color(0xFFE0F2FE),
                     title: 'Metode Pengiriman',
-                    subtitle: 'Atur metode pengiriman usahamu.',
+                    subtitle: shippingSubtitle,
                     showDivider: false,
                     onTap: () => ShippingMethodsSheet.show(context),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // ─── SECTION 2: Perangkat ───
+              // ─── SECTION 2: Perangkat Kasir ───
               SettingGroupCard(
-                title: 'Perangkat',
+                title: 'PERANGKAT & HARDWARE',
                 children: [
                   SettingItemTile(
                     icon: Icons.print_outlined,
-                    iconColor: const Color(0xFF9333EA),
-                    iconBgColor: const Color(0xFFF3E8FF),
-                    title: 'Printer',
-                    subtitle: settings.printerName != null
-                        ? 'Terhubung: ${settings.printerName}'
-                        : 'Atur koneksi printer thermal Bluetooth.',
+                    title: 'Printer Thermal',
+                    subtitle: printerSubtitle,
                     trailingBadge: _buildPrinterStatusBadge(
                       settings.printerName,
                     ),
@@ -248,67 +377,92 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
 
-              const SizedBox(height: 24),
 
-              // ─── SECTION 3: Akun & Keamanan ───
+              const SizedBox(height: 20),
+
+              // ─── SECTION 3: Tim & Karyawan ───
               SettingGroupCard(
-                title: 'Akun & Sesi',
+                title: 'TIM & HAK AKSES',
                 children: [
-                  // Profile info tile
+                  SettingItemTile(
+                    icon: Icons.badge_outlined,
+                    title: 'Karyawan & Presensi',
+                    subtitle: 'Kelola data pegawai, hak akses kasir, dan PIN',
+                    showDivider: false,
+                    onTap: () => context.push('/absensi/karyawan'),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              // ─── SECTION 4: Akun & Sesi ───
+              SettingGroupCard(
+                title: 'AKUN & SESI KASIR',
+                children: [
+                  // Profile info tile with initials avatar
                   profileAsync.when(
                     data: (profile) => SettingItemTile(
                       icon: Icons.person_outline_rounded,
-                      iconColor: const Color(0xFF0284C7),
-                      iconBgColor: const Color(0xFFE0F2FE),
-                      title: profile?.fullName ?? 'Pengguna',
-                      subtitle: profile?.email ?? 'Akun Kasir',
-                      trailingBadge: _buildBadge(
-                        text: 'PENGGUNA',
-                        textColor: const Color(0xFF0369A1),
-                        bgColor: const Color(0xFFE0F2FE),
-                      ),
-                      onTap: () {
-                        // Info feedback
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Login sebagai ${profile?.fullName ?? "Pengguna"}',
-                            ),
-                            behavior: SnackBarBehavior.floating,
+                      customLeading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E293B),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          _getInitials(profile?.fullName ?? ''),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: 0.5,
                           ),
-                        );
-                      },
+                        ),
+                      ),
+                      title: profile?.fullName ?? 'Pengguna Kasir',
+                      subtitle: profile?.email ?? 'Akun kasir aktif',
+                      trailingBadge: _buildBadge(
+                        text: 'Aktif',
+                        textColor: const Color(0xFF15803D),
+                        bgColor: const Color(0xFFDCFCE7),
+                      ),
+                      onTap: () => _showAccountDetailsSheet(context, profile),
                     ),
                     loading: () => const Center(
                       child: Padding(
                         padding: EdgeInsets.all(16),
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                       ),
                     ),
                     error: (_, _) => SettingItemTile(
                       icon: Icons.person_outline_rounded,
-                      iconColor: const Color(0xFF0284C7),
-                      iconBgColor: const Color(0xFFE0F2FE),
                       title: 'Profil Pengguna',
-                      subtitle: 'Ketuk untuk melihat detail',
-                      onTap: () {},
+                      subtitle: 'Ketuk untuk melihat detail akun',
+                      onTap: () => _showAccountDetailsSheet(context, null),
                     ),
                   ),
 
                   // Logout tile
                   SettingItemTile(
                     icon: Icons.logout_rounded,
-                    iconColor: const Color(0xFFEF4444),
-                    iconBgColor: const Color(0xFFFEF2F2),
-                    title: 'Keluar dari Akun',
-                    subtitle: 'Keluar dari sesi kasir pada perangkat ini',
+                    iconColor: const Color(0xFFDC2626),
+                    iconBgColor: const Color(0xFFFEE2E2),
+                    title: 'Keluar Akun',
+                    subtitle: 'Akhiri sesi kasir pada perangkat ini',
                     showDivider: false,
                     onTap: _confirmLogout,
                   ),
                 ],
               ),
 
-              const SizedBox(height: 36),
+              const SizedBox(height: 32),
             ],
           ),
         ),
@@ -322,7 +476,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required Color bgColor,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(6),
@@ -331,9 +485,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         text,
         style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: textColor,
-          letterSpacing: -0.2,
+          letterSpacing: -0.1,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -364,7 +518,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(width: 5),
           Text(
-            isConnected ? 'Tersimpan' : 'Belum Ada',
+            isConnected ? 'Tersambung' : 'Belum Diatur',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -378,3 +532,4 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 }
+
