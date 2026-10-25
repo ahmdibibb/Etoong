@@ -16,7 +16,8 @@ class ReceiptSettingsSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<ReceiptSettingsSheet> createState() => _ReceiptSettingsSheetState();
+  ConsumerState<ReceiptSettingsSheet> createState() =>
+      _ReceiptSettingsSheetState();
 }
 
 class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
@@ -40,7 +41,9 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
   }
 
   void _save() {
-    ref.read(settingsProvider.notifier).updateReceiptSettings(
+    ref
+        .read(settingsProvider.notifier)
+        .updateReceiptSettings(
           paperSize: _paperSize,
           receiptFooter: _footerController.text.trim(),
           receiptType: _receiptType,
@@ -57,7 +60,9 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
   }
 
   void _previewReceipt() {
-    final settings = ref.read(settingsProvider).copyWith(
+    final settings = ref
+        .read(settingsProvider)
+        .copyWith(
           paperSize: _paperSize,
           receiptFooter: _footerController.text.trim(),
           receiptType: _receiptType,
@@ -142,7 +147,10 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -196,18 +204,28 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
               maxLines: 2,
               style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
               decoration: InputDecoration(
-                hintText: 'Contoh: Terima kasih atas kunjungan Anda!\nBarang yang dibeli tidak dapat ditukar.',
-                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                hintText:
+                    'Contoh: Terima kasih atas kunjungan Anda!\nBarang yang dibeli tidak dapat ditukar.',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF94A3B8),
+                ),
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF1A2B48), width: 1.5),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF1A2B48),
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -223,7 +241,11 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.remove_red_eye_outlined, color: Color(0xFF7C3AED), size: 22),
+                  const Icon(
+                    Icons.remove_red_eye_outlined,
+                    color: Color(0xFF7C3AED),
+                    size: 22,
+                  ),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Column(
@@ -239,7 +261,10 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
                         ),
                         Text(
                           'Pratinjau format struk thermal 58mm secara langsung',
-                          style: TextStyle(fontSize: 11.5, color: Color(0xFF7C3AED)),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF7C3AED),
+                          ),
                         ),
                       ],
                     ),
@@ -249,10 +274,18 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF7C3AED),
                       side: const BorderSide(color: Color(0xFF7C3AED)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
-                    child: const Text('Buka', style: TextStyle(fontWeight: FontWeight.w600)),
+                    child: const Text(
+                      'Buka',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ],
               ),
@@ -302,7 +335,9 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
           color: isSelected ? const Color(0xFFEDE9FE) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? const Color(0xFF7C3AED) : const Color(0xFFE2E8F0),
+            color: isSelected
+                ? const Color(0xFF7C3AED)
+                : const Color(0xFFE2E8F0),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -316,12 +351,18 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: isSelected ? const Color(0xFF6D28D9) : const Color(0xFF1E293B),
+                    color: isSelected
+                        ? const Color(0xFF6D28D9)
+                        : const Color(0xFF1E293B),
                   ),
                 ),
                 const Spacer(),
                 if (isSelected)
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF7C3AED), size: 18),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Color(0xFF7C3AED),
+                    size: 18,
+                  ),
               ],
             ),
             const SizedBox(height: 4),
@@ -329,7 +370,9 @@ class _ReceiptSettingsSheetState extends ConsumerState<ReceiptSettingsSheet> {
               subtitle,
               style: TextStyle(
                 fontSize: 11,
-                color: isSelected ? const Color(0xFF7C3AED) : const Color(0xFF64748B),
+                color: isSelected
+                    ? const Color(0xFF7C3AED)
+                    : const Color(0xFF64748B),
               ),
             ),
           ],

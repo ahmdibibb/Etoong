@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 /// Refactored to Light Theme (Dashboard styling) while retaining 'LuxTheme' naming via typedef to avoid breaking existing imports.
 class AppColors {
   // ─── Backgrounds ───
-  static const Color bg = Color(0xFFF7F9FB); 
-  static const Color bgDark = Colors.white; 
+  static const Color bg = Color(0xFFF7F9FB);
+  static const Color bgDark = Colors.white;
   static const Color surface = Colors.white;
   static const Color surfaceLight = Color(0xFFF3F4F6);
 
@@ -13,13 +13,13 @@ class AppColors {
   static const Color borderLight = Color(0xFFD1D5DB);
 
   // ─── Primary Accents (Replacing Gold with Navy Blue) ───
-  static const Color goldLight = Color(0xFF324A76); 
-  static const Color goldBase = Color(0xFF1A2B48); 
+  static const Color goldLight = Color(0xFF324A76);
+  static const Color goldBase = Color(0xFF1A2B48);
   static const Color goldDark = Color(0xFF0F1E36);
 
   // ─── Text ───
-  static const Color textPrimary = Color(0xFF1A2B48); 
-  static const Color textSecondary = Color(0xFF6B7280); 
+  static const Color textPrimary = Color(0xFF1A2B48);
+  static const Color textSecondary = Color(0xFF6B7280);
   static const Color textMuted = Color(0xFF9CA3AF);
 
   // ─── Status ───

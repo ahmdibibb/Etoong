@@ -24,7 +24,8 @@ class SavedOrdersSheet extends ConsumerWidget {
         initialChildSize: 0.6,
         minChildSize: 0.4,
         maxChildSize: 0.85,
-        builder: (_, scrollController) => SavedOrdersSheet(scrollController: scrollController),
+        builder: (_, scrollController) =>
+            SavedOrdersSheet(scrollController: scrollController),
       ),
     );
   }
@@ -72,8 +73,10 @@ class SavedOrdersSheet extends ConsumerWidget {
           Expanded(
             child: orders.isEmpty
                 ? const Center(
-                    child: Text('Tidak ada pesanan tersimpan',
-                        style: TextStyle(color: AppColors.textSecondary)),
+                    child: Text(
+                      'Tidak ada pesanan tersimpan',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
                   )
                 : ListView.separated(
                     controller: scrollController,
@@ -82,7 +85,9 @@ class SavedOrdersSheet extends ConsumerWidget {
                     separatorBuilder: (_, _) => const SizedBox(height: 16),
                     itemBuilder: (context, index) {
                       final order = orders[index];
-                      final timeAgo = DateTime.now().difference(order.createdAt);
+                      final timeAgo = DateTime.now().difference(
+                        order.createdAt,
+                      );
                       String timeLabel;
                       if (timeAgo.inMinutes < 60) {
                         timeLabel = '${timeAgo.inMinutes} menit lalu';
@@ -101,15 +106,22 @@ class SavedOrdersSheet extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: AppColors.goldBase.withValues(alpha: 0.15),
+                                    color: AppColors.goldBase.withValues(
+                                      alpha: 0.15,
+                                    ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(Icons.table_restaurant, color: AppColors.goldBase, size: 20),
+                                  child: const Icon(
+                                    Icons.table_restaurant,
+                                    color: AppColors.goldBase,
+                                    size: 20,
+                                  ),
                                 ),
                                 const SizedBox(width: 16),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         order.tableName,
@@ -145,25 +157,57 @@ class SavedOrdersSheet extends ConsumerWidget {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceLight.withValues(alpha: 0.5),
+                                color: AppColors.surfaceLight.withValues(
+                                  alpha: 0.5,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  for (int i = 0; i < (order.items.length > 3 ? 3 : order.items.length); i++)
+                                  for (
+                                    int i = 0;
+                                    i <
+                                        (order.items.length > 3
+                                            ? 3
+                                            : order.items.length);
+                                    i++
+                                  )
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 6),
                                       child: Row(
                                         children: [
                                           SizedBox(
                                             width: 28,
-                                            child: Text('${order.items[i].quantity}x', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.goldBase)),
+                                            child: Text(
+                                              '${order.items[i].quantity}x',
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.goldBase,
+                                              ),
+                                            ),
                                           ),
                                           Expanded(
-                                            child: Text(order.items[i].product.name, style: const TextStyle(fontSize: 13, color: AppColors.textPrimary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                            child: Text(
+                                              order.items[i].product.name,
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
                                           ),
-                                          Text(formatCurrency(order.items[i].subtotal), style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                                          Text(
+                                            formatCurrency(
+                                              order.items[i].subtotal,
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              color: AppColors.textMuted,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -172,7 +216,11 @@ class SavedOrdersSheet extends ConsumerWidget {
                                       padding: const EdgeInsets.only(top: 4),
                                       child: Text(
                                         '+ ${order.items.length - 3} item lainnya...',
-                                        style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppColors.textMuted),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontStyle: FontStyle.italic,
+                                          color: AppColors.textMuted,
+                                        ),
                                       ),
                                     ),
                                 ],
@@ -184,15 +232,26 @@ class SavedOrdersSheet extends ConsumerWidget {
                                 Expanded(
                                   child: OutlinedButton.icon(
                                     onPressed: () {
-                                      ref.read(savedOrdersProvider.notifier).deleteOrder(order.id);
+                                      ref
+                                          .read(savedOrdersProvider.notifier)
+                                          .deleteOrder(order.id);
                                     },
-                                    icon: const Icon(Icons.delete_outline, size: 16),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 16,
+                                    ),
                                     label: const Text('Hapus'),
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: AppColors.error,
-                                      side: const BorderSide(color: AppColors.error),
-                                      padding: const EdgeInsets.symmetric(vertical: 12),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      side: const BorderSide(
+                                        color: AppColors.error,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -201,31 +260,67 @@ class SavedOrdersSheet extends ConsumerWidget {
                                   flex: 2,
                                   child: ElevatedButton.icon(
                                     onPressed: () {
-                                      final items = ref.read(savedOrdersProvider.notifier).loadOrder(order.id);
+                                      final items = ref
+                                          .read(savedOrdersProvider.notifier)
+                                          .loadOrder(order.id);
                                       // Clear current cart and load saved items
                                       ref.read(cartProvider.notifier).clear();
                                       for (final item in items) {
-                                        for (int i = 0; i < item.quantity; i++) {
-                                          ref.read(cartProvider.notifier).addItem(item.product);
+                                        for (
+                                          int i = 0;
+                                          i < item.quantity;
+                                          i++
+                                        ) {
+                                          ref
+                                              .read(cartProvider.notifier)
+                                              .addItem(item.product);
                                         }
                                       }
-                                      ref.read(activeSavedOrderIdProvider.notifier).set(order.id);
-                                      ref.read(activeSavedOrderNameProvider.notifier).set(order.tableName);
+                                      ref
+                                          .read(
+                                            activeSavedOrderIdProvider.notifier,
+                                          )
+                                          .set(order.id);
+                                      ref
+                                          .read(
+                                            activeSavedOrderNameProvider
+                                                .notifier,
+                                          )
+                                          .set(order.tableName);
                                       Navigator.pop(context);
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
-                                          content: Text('Pesanan "${order.tableName}" dimuat ke kasir', style: const TextStyle(color: AppColors.bgDark)),
+                                          content: Text(
+                                            'Pesanan "${order.tableName}" dimuat ke kasir',
+                                            style: const TextStyle(
+                                              color: AppColors.bgDark,
+                                            ),
+                                          ),
                                           backgroundColor: AppColors.goldBase,
                                         ),
                                       );
                                     },
-                                    icon: const Icon(Icons.shopping_cart_checkout, size: 16),
-                                    label: const Text('Muat Transaksi', style: TextStyle(fontWeight: FontWeight.w600)),
+                                    icon: const Icon(
+                                      Icons.shopping_cart_checkout,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'Muat Transaksi',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: AppColors.goldBase,
                                       foregroundColor: AppColors.bgDark,
-                                      padding: const EdgeInsets.symmetric(vertical: 12),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                   ),
                                 ),

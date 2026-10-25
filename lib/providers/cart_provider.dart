@@ -58,8 +58,9 @@ class CartNotifier extends Notifier<List<CartItem>> {
   }
 }
 
-final cartProvider =
-    NotifierProvider<CartNotifier, List<CartItem>>(CartNotifier.new);
+final cartProvider = NotifierProvider<CartNotifier, List<CartItem>>(
+  CartNotifier.new,
+);
 
 // Total cart amount
 final cartTotalProvider = Provider<int>((ref) {
@@ -83,7 +84,11 @@ class ActiveSavedOrderIdNotifier extends Notifier<String?> {
 
   void set(String? val) => state = val;
 }
-final activeSavedOrderIdProvider = NotifierProvider<ActiveSavedOrderIdNotifier, String?>(ActiveSavedOrderIdNotifier.new);
+
+final activeSavedOrderIdProvider =
+    NotifierProvider<ActiveSavedOrderIdNotifier, String?>(
+      ActiveSavedOrderIdNotifier.new,
+    );
 
 class ActiveSavedOrderNameNotifier extends Notifier<String?> {
   @override
@@ -94,4 +99,8 @@ class ActiveSavedOrderNameNotifier extends Notifier<String?> {
 
   void set(String? val) => state = val;
 }
-final activeSavedOrderNameProvider = NotifierProvider<ActiveSavedOrderNameNotifier, String?>(ActiveSavedOrderNameNotifier.new);
+
+final activeSavedOrderNameProvider =
+    NotifierProvider<ActiveSavedOrderNameNotifier, String?>(
+      ActiveSavedOrderNameNotifier.new,
+    );

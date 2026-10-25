@@ -15,7 +15,8 @@ class PaymentMethodsSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<PaymentMethodsSheet> createState() => _PaymentMethodsSheetState();
+  ConsumerState<PaymentMethodsSheet> createState() =>
+      _PaymentMethodsSheetState();
 }
 
 class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
@@ -45,7 +46,9 @@ class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
   }
 
   void _save() {
-    ref.read(settingsProvider.notifier).updatePaymentMethods(
+    ref
+        .read(settingsProvider.notifier)
+        .updatePaymentMethods(
           qris: _qris,
           transfer: _transfer,
           bankName: _bankNameController.text.trim(),
@@ -136,7 +139,10 @@ class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -153,10 +159,17 @@ class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
                 children: [
                   // Cash tile (always available)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
-                        const Icon(Icons.payments_outlined, color: Color(0xFF10B981), size: 22),
+                        const Icon(
+                          Icons.payments_outlined,
+                          color: Color(0xFF10B981),
+                          size: 22,
+                        ),
                         const SizedBox(width: 14),
                         const Expanded(
                           child: Column(
@@ -172,26 +185,40 @@ class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
                               ),
                               Text(
                                 'Pembayaran langsung uang tunai di kasir',
-                                style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Color(0xFF64748B),
+                                ),
                               ),
                             ],
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFDCFCE7),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
                             'Wajib',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF16A34A),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFE2E8F0)),
+                  const Divider(
+                    height: 1,
+                    indent: 56,
+                    color: Color(0xFFE2E8F0),
+                  ),
 
                   // QRIS
                   _buildToggleTile(
@@ -202,7 +229,11 @@ class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
                     icon: Icons.qr_code_scanner_rounded,
                     activeColor: const Color(0xFFCA8A04),
                   ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFE2E8F0)),
+                  const Divider(
+                    height: 1,
+                    indent: 56,
+                    color: Color(0xFFE2E8F0),
+                  ),
 
                   // Transfer Bank
                   _buildToggleTile(
@@ -357,14 +388,20 @@ class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
             hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
             filled: true,
             fillColor: const Color(0xFFF8FAFC),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF1A2B48), width: 1.5),
+              borderSide: const BorderSide(
+                color: Color(0xFF1A2B48),
+                width: 1.5,
+              ),
             ),
           ),
         ),

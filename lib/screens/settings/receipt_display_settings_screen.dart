@@ -106,7 +106,8 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
                       iconBg: const Color(0xFFEDE9FE),
                       iconColor: const Color(0xFF7C3AED),
                       title: 'Dapur',
-                      subtitle: 'Struk untuk koki & barista menyiapkan pesanan.',
+                      subtitle:
+                          'Struk untuk koki & barista menyiapkan pesanan.',
                       onTap: () {
                         ReceiptService.showSampleReceiptDialog(
                           context,

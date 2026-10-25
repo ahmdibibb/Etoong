@@ -30,13 +30,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     final authNotifier = ref.read(authNotifierProvider.notifier);
     final success = await authNotifier.signIn(
       _emailController.text.trim(),
       _passwordController.text,
     );
-    
+
     if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -57,13 +57,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         builder: (context, setDialogState) {
           return AlertDialog(
             backgroundColor: AppTheme.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('Lupa Password?', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              'Lupa Password?',
+              style: TextStyle(
+                color: AppTheme.textPrimary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Masukkan email Anda untuk menerima link reset password.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+                const Text(
+                  'Masukkan email Anda untuk menerima link reset password.',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: resetEmailController,
@@ -72,7 +83,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     prefixIcon: const Icon(Icons.email_outlined),
                     filled: true,
                     fillColor: AppTheme.background,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                   keyboardType: TextInputType.emailAddress,
                 ),
@@ -81,45 +95,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             actions: [
               TextButton(
                 onPressed: isResetLoading ? null : () => Navigator.pop(ctx),
-                child: const Text('Batal', style: TextStyle(color: AppTheme.textMuted)),
+                child: const Text(
+                  'Batal',
+                  style: TextStyle(color: AppTheme.textMuted),
+                ),
               ),
               ElevatedButton(
-                onPressed: isResetLoading ? null : () async {
-                  final email = resetEmailController.text.trim();
-                  if (email.isEmpty || !email.contains('@')) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masukkan email yang valid', style: TextStyle(color: Colors.white))));
-                    return;
-                  }
-                  
-                  setDialogState(() => isResetLoading = true);
-                  
-                  try {
-                    await Supabase.instance.client.auth.resetPasswordForEmail(email);
-                    if (!context.mounted) return;
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Link reset password telah dikirim ke email Anda!', style: TextStyle(color: Colors.white)),
-                        backgroundColor: AppTheme.success,
-                      ),
-                    );
-                  } catch (e) {
-                    setDialogState(() => isResetLoading = false);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Gagal: ${e.toString()}', style: const TextStyle(color: Colors.white)),
-                        backgroundColor: AppTheme.error,
-                      ),
-                    );
-                  }
-                },
+                onPressed: isResetLoading
+                    ? null
+                    : () async {
+                        final email = resetEmailController.text.trim();
+                        if (email.isEmpty || !email.contains('@')) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Masukkan email yang valid',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+
+                        setDialogState(() => isResetLoading = true);
+
+                        try {
+                          await Supabase.instance.client.auth
+                              .resetPasswordForEmail(email);
+                          if (!context.mounted) return;
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Link reset password telah dikirim ke email Anda!',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                              backgroundColor: AppTheme.success,
+                            ),
+                          );
+                        } catch (e) {
+                          setDialogState(() => isResetLoading = false);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Gagal: ${e.toString()}',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              backgroundColor: AppTheme.error,
+                            ),
+                          );
+                        }
+                      },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 child: isResetLoading
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
                     : const Text('Kirim Link'),
               ),
             ],
@@ -171,7 +213,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     setState(() => _obscurePassword = !_obscurePassword);
                   },
                   validator: (val) {
-                    if (val == null || val.isEmpty) return 'Password wajib diisi';
+                    if (val == null || val.isEmpty)
+                      return 'Password wajib diisi';
                     return null;
                   },
                 ),
@@ -204,9 +247,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onPressed: _handleLogin,
                   isLoading: isLoading,
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -231,7 +274,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 32),
               ],
             ),

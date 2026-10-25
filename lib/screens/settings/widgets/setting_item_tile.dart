@@ -45,11 +45,7 @@ class SettingItemTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(
-                      icon,
-                      color: iconColor,
-                      size: 22,
-                    ),
+                    child: Icon(icon, color: iconColor, size: 22),
                   ),
                   const SizedBox(width: 14),
 

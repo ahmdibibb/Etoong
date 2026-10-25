@@ -15,8 +15,7 @@ class AllTransactionsScreen extends ConsumerStatefulWidget {
       _AllTransactionsScreenState();
 }
 
-class _AllTransactionsScreenState
-    extends ConsumerState<AllTransactionsScreen> {
+class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
   String? _paymentFilter;
@@ -41,7 +40,9 @@ class _AllTransactionsScreenState
   void _updateFilter() {
     Future.microtask(() {
       if (!mounted) return;
-      ref.read(transactionFilterProvider.notifier).update(
+      ref
+          .read(transactionFilterProvider.notifier)
+          .update(
             TransactionFilterState(
               startDate: _startDate,
               endDate: _endDate,
@@ -104,7 +105,10 @@ class _AllTransactionsScreenState
                   onTap: _pickDateRange,
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 16,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       border: Border.all(color: _borderLight),
@@ -124,7 +128,11 @@ class _AllTransactionsScreenState
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(Icons.keyboard_arrow_down, size: 20, color: Color(0xFF9CA3AF)),
+                        const Icon(
+                          Icons.keyboard_arrow_down,
+                          size: 20,
+                          color: Color(0xFF9CA3AF),
+                        ),
                       ],
                     ),
                   ),
@@ -134,31 +142,47 @@ class _AllTransactionsScreenState
                 Row(
                   children: [
                     Expanded(
-                      child: _buildPillFilter('Semua', _paymentFilter == null, () {
-                        setState(() => _paymentFilter = null);
-                        _updateFilter();
-                      }),
+                      child: _buildPillFilter(
+                        'Semua',
+                        _paymentFilter == null,
+                        () {
+                          setState(() => _paymentFilter = null);
+                          _updateFilter();
+                        },
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _buildPillFilter('Cash', _paymentFilter == 'Cash', () {
-                        setState(() => _paymentFilter = 'Cash');
-                        _updateFilter();
-                      }),
+                      child: _buildPillFilter(
+                        'Cash',
+                        _paymentFilter == 'Cash',
+                        () {
+                          setState(() => _paymentFilter = 'Cash');
+                          _updateFilter();
+                        },
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _buildPillFilter('EDC', _paymentFilter == 'EDC', () {
-                        setState(() => _paymentFilter = 'EDC');
-                        _updateFilter();
-                      }),
+                      child: _buildPillFilter(
+                        'EDC',
+                        _paymentFilter == 'EDC',
+                        () {
+                          setState(() => _paymentFilter = 'EDC');
+                          _updateFilter();
+                        },
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _buildPillFilter('Transfer', _paymentFilter == 'Transfer', () {
-                        setState(() => _paymentFilter = 'Transfer');
-                        _updateFilter();
-                      }),
+                      child: _buildPillFilter(
+                        'Transfer',
+                        _paymentFilter == 'Transfer',
+                        () {
+                          setState(() => _paymentFilter = 'Transfer');
+                          _updateFilter();
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -177,7 +201,11 @@ class _AllTransactionsScreenState
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.receipt_long_outlined, size: 64, color: _text500),
+                        Icon(
+                          Icons.receipt_long_outlined,
+                          size: 64,
+                          color: _text500,
+                        ),
                         SizedBox(height: 12),
                         Text(
                           'Tidak ada transaksi',
@@ -200,7 +228,10 @@ class _AllTransactionsScreenState
                         // Group Header
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 10,
+                          ),
                           decoration: const BoxDecoration(
                             color: _groupBg,
                             border: Border.symmetric(
@@ -221,21 +252,30 @@ class _AllTransactionsScreenState
                           final i = itemEntry.key;
                           final tx = itemEntry.value;
                           final isLast = i == entry.value.length - 1;
-                          
+
                           return GestureDetector(
-                            onTap: () => TransactionDetailSheet.show(context, tx),
+                            onTap: () =>
+                                TransactionDetailSheet.show(context, tx),
                             behavior: HitTestBehavior.opaque,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 14,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 border: Border(
                                   bottom: BorderSide(
-                                    color: isLast ? Colors.transparent : _groupBorder,
+                                    color: isLast
+                                        ? Colors.transparent
+                                        : _groupBorder,
                                   ),
                                 ),
                               ),
-                              child: TransactionTile(transaction: tx, isCard: false),
+                              child: TransactionTile(
+                                transaction: tx,
+                                isCard: false,
+                              ),
                             ),
                           );
                         }),
@@ -244,7 +284,9 @@ class _AllTransactionsScreenState
                   },
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator(color: _text900)),
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: _text900),
+              ),
               error: (e, _) => Center(child: Text('Error: $e')),
             ),
           ),
@@ -262,9 +304,7 @@ class _AllTransactionsScreenState
         decoration: BoxDecoration(
           color: isActive ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(30),
-          border: Border.all(
-            color: isActive ? Colors.black : _borderLight,
-          ),
+          border: Border.all(color: isActive ? Colors.black : _borderLight),
         ),
         alignment: Alignment.center,
         child: Text(

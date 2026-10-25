@@ -16,8 +16,7 @@ class ManageEmployeesScreen extends ConsumerStatefulWidget {
       _ManageEmployeesScreenState();
 }
 
-class _ManageEmployeesScreenState
-    extends ConsumerState<ManageEmployeesScreen> {
+class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
   @override
   Widget build(BuildContext context) {
     final employeesAsync = ref.watch(allEmployeesProvider);
@@ -278,8 +277,9 @@ class _ManageEmployeesScreenState
               ),
               actions: [
                 TextButton(
-                  onPressed:
-                      isSubmitting ? null : () => Navigator.of(context).pop(),
+                  onPressed: isSubmitting
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   child: const Text(
                     'Batal',
                     style: TextStyle(color: AppColors.textSecondary),
@@ -294,8 +294,9 @@ class _ManageEmployeesScreenState
                           setDialogState(() => isSubmitting = true);
 
                           try {
-                            final repository =
-                                ref.read(attendanceRepositoryProvider);
+                            final repository = ref.read(
+                              attendanceRepositoryProvider,
+                            );
                             await repository.addEmployee(
                               name: nameController.text.trim(),
                               pin: pinController.text,
@@ -333,8 +334,9 @@ class _ManageEmployeesScreenState
                             if (context.mounted) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
                                 SnackBar(
-                                  content:
-                                      Text('Gagal menambahkan karyawan: $e'),
+                                  content: Text(
+                                    'Gagal menambahkan karyawan: $e',
+                                  ),
                                   backgroundColor: AppColors.error,
                                 ),
                               );
@@ -456,9 +458,15 @@ class _ManageEmployeesScreenState
 
   Color _getAvatarColor(String name) {
     const colors = [
-      Color(0xFF3B82F6), Color(0xFF22C55E), Color(0xFFF59E0B),
-      Color(0xFFEF4444), Color(0xFF8B5CF6), Color(0xFFEC4899),
-      Color(0xFF14B8A6), Color(0xFFF97316), Color(0xFF6366F1),
+      Color(0xFF3B82F6),
+      Color(0xFF22C55E),
+      Color(0xFFF59E0B),
+      Color(0xFFEF4444),
+      Color(0xFF8B5CF6),
+      Color(0xFFEC4899),
+      Color(0xFF14B8A6),
+      Color(0xFFF97316),
+      Color(0xFF6366F1),
       Color(0xFF06B6D4),
     ];
     final hash = name.codeUnits.fold<int>(0, (sum, c) => sum + c);
@@ -482,14 +490,10 @@ class _EditEmployeeSheet extends ConsumerStatefulWidget {
   final Employee employee;
   final VoidCallback onUpdated;
 
-  const _EditEmployeeSheet({
-    required this.employee,
-    required this.onUpdated,
-  });
+  const _EditEmployeeSheet({required this.employee, required this.onUpdated});
 
   @override
-  ConsumerState<_EditEmployeeSheet> createState() =>
-      _EditEmployeeSheetState();
+  ConsumerState<_EditEmployeeSheet> createState() => _EditEmployeeSheetState();
 }
 
 class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
@@ -518,7 +522,8 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
         ),
       ),
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom +
+        bottom:
+            MediaQuery.of(context).viewInsets.bottom +
             MediaQuery.of(context).padding.bottom +
             AppTheme.spacingMd,
       ),
@@ -730,9 +735,9 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
       );
       setState(() => _isSubmitting = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengubah nama: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal mengubah nama: $e')));
       }
     }
   }
@@ -759,10 +764,7 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
                   SizedBox(width: 10),
                   Text(
                     'Reset PIN',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -792,7 +794,8 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
                         LengthLimitingTextInputFormatter(6),
                       ],
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'PIN tidak boleh kosong';
+                        if (v == null || v.isEmpty)
+                          return 'PIN tidak boleh kosong';
                         if (v.length < 4) return 'PIN minimal 4 digit';
                         return null;
                       },
@@ -837,11 +840,12 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
                           setDialogState(() => isResetting = true);
 
                           try {
-                            final repository =
-                                ref.read(attendanceRepositoryProvider);
-                            await repository.updateEmployee(
+                            final repository = ref.read(
+                              attendanceRepositoryProvider,
+                            );
+                            await repository.setPin(
                               widget.employee.id,
-                              pin: pinController.text,
+                              pinController.text,
                             );
 
                             if (context.mounted) {
@@ -867,9 +871,7 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
                             setDialogState(() => isResetting = false);
                             if (context.mounted) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Gagal reset PIN: $e'),
-                                ),
+                                SnackBar(content: Text('Gagal reset PIN: $e')),
                               );
                             }
                           }
@@ -916,10 +918,11 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: (isCurrentlyActive
-                              ? AppColors.error
-                              : AppColors.success)
-                          .withValues(alpha: 0.1),
+                      color:
+                          (isCurrentlyActive
+                                  ? AppColors.error
+                                  : AppColors.success)
+                              .withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -972,8 +975,9 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
                           setDialogState(() => isProcessing = true);
 
                           try {
-                            final repository =
-                                ref.read(attendanceRepositoryProvider);
+                            final repository = ref.read(
+                              attendanceRepositoryProvider,
+                            );
                             await repository.updateEmployee(
                               widget.employee.id,
                               isActive: !isCurrentlyActive,
@@ -1008,9 +1012,7 @@ class _EditEmployeeSheetState extends ConsumerState<_EditEmployeeSheet> {
                             setDialogState(() => isProcessing = false);
                             if (context.mounted) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Gagal: $e'),
-                                ),
+                                SnackBar(content: Text('Gagal: $e')),
                               );
                             }
                           }

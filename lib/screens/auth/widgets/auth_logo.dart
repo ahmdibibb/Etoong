@@ -10,14 +10,9 @@ class AuthLogo extends StatelessWidget {
         Container(
           width: 160,
           height: 160,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-          ),
+          decoration: const BoxDecoration(shape: BoxShape.circle),
           child: ClipOval(
-            child: Image.asset(
-              'assets/images/icon.png',
-              fit: BoxFit.cover,
-            ),
+            child: Image.asset('assets/images/icon.png', fit: BoxFit.cover),
           ),
         ),
         const SizedBox(height: 24),

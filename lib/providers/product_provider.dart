@@ -4,7 +4,9 @@ import '../services/product_service.dart';
 import '../utils/app_logger.dart';
 
 // Service providers
-final productServiceProvider = Provider<ProductService>((ref) => ProductService());
+final productServiceProvider = Provider<ProductService>(
+  (ref) => ProductService(),
+);
 
 // Products list provider
 class ProductsNotifier extends AsyncNotifier<List<Product>> {
@@ -62,9 +64,9 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
   }
 }
 
-final productsProvider =
-    AsyncNotifierProvider<ProductsNotifier, List<Product>>(
-        ProductsNotifier.new);
+final productsProvider = AsyncNotifierProvider<ProductsNotifier, List<Product>>(
+  ProductsNotifier.new,
+);
 
 final productCountProvider = FutureProvider<int>((ref) async {
   final service = ref.watch(productServiceProvider);
@@ -85,12 +87,14 @@ class CatalogCategoryNotifier extends Notifier<String?> {
   void select(String? category) => state = category;
 }
 
-final posCategoryProvider =
-    NotifierProvider<PosCategoryNotifier, String?>(PosCategoryNotifier.new);
+final posCategoryProvider = NotifierProvider<PosCategoryNotifier, String?>(
+  PosCategoryNotifier.new,
+);
 
 final catalogCategoryProvider =
     NotifierProvider<CatalogCategoryNotifier, String?>(
-        CatalogCategoryNotifier.new);
+      CatalogCategoryNotifier.new,
+    );
 
 class SearchQueryNotifier extends Notifier<String> {
   @override
@@ -99,9 +103,9 @@ class SearchQueryNotifier extends Notifier<String> {
   void update(String query) => state = query;
 }
 
-final posSearchQueryProvider =
-    NotifierProvider<SearchQueryNotifier, String>(
-        SearchQueryNotifier.new);
+final posSearchQueryProvider = NotifierProvider<SearchQueryNotifier, String>(
+  SearchQueryNotifier.new,
+);
 
 final filteredProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
   final productsAsync = ref.watch(productsProvider);

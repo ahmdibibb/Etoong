@@ -15,7 +15,8 @@ class OutletSettingsSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<OutletSettingsSheet> createState() => _OutletSettingsSheetState();
+  ConsumerState<OutletSettingsSheet> createState() =>
+      _OutletSettingsSheetState();
 }
 
 class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
@@ -41,7 +42,9 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
   }
 
   void _save() {
-    ref.read(settingsProvider.notifier).updateStoreProfile(
+    ref
+        .read(settingsProvider.notifier)
+        .updateStoreProfile(
           name: _nameController.text.trim(),
           address: _addressController.text.trim(),
           phone: _phoneController.text.trim(),
@@ -130,7 +133,10 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -221,14 +227,20 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
             prefixIcon: Icon(icon, size: 20, color: const Color(0xFF64748B)),
             filled: true,
             fillColor: const Color(0xFFF8FAFC),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF1A2B48), width: 1.5),
+              borderSide: const BorderSide(
+                color: Color(0xFF1A2B48),
+                width: 1.5,
+              ),
             ),
           ),
         ),

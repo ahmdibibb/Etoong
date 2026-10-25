@@ -29,8 +29,9 @@ class SelectedDateNotifier extends Notifier<DateTime> {
   void goToToday() => state = DateTime.now();
 }
 
-final selectedDateProvider =
-    NotifierProvider<SelectedDateNotifier, DateTime>(SelectedDateNotifier.new);
+final selectedDateProvider = NotifierProvider<SelectedDateNotifier, DateTime>(
+  SelectedDateNotifier.new,
+);
 
 // ============================================
 // EXPENSE CATEGORIES PROVIDER
@@ -38,11 +39,10 @@ final selectedDateProvider =
 
 final expenseCategoriesProvider =
     AsyncNotifierProvider<ExpenseCategoriesNotifier, List<ExpenseCategory>>(
-  ExpenseCategoriesNotifier.new,
-);
+      ExpenseCategoriesNotifier.new,
+    );
 
-class ExpenseCategoriesNotifier
-    extends AsyncNotifier<List<ExpenseCategory>> {
+class ExpenseCategoriesNotifier extends AsyncNotifier<List<ExpenseCategory>> {
   @override
   Future<List<ExpenseCategory>> build() async {
     return _fetchCategories();
@@ -74,29 +74,32 @@ class ExpenseCategoriesNotifier
 // DAILY SUMMARY PROVIDER (per tanggal, using FutureProvider.family)
 // ============================================
 
-final dailySummaryProvider = FutureProvider.family<DailySummary, DateTime>(
-  (ref, date) async {
-    try {
-      final repository = ref.read(rekapKasRepositoryProvider);
-      return await repository.getDailySummary(date);
-    } catch (e, stackTrace) {
-      dev.log(
-        'Error in dailySummaryProvider',
-        name: 'RekapKasProviders',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  },
-);
+final dailySummaryProvider = FutureProvider.family<DailySummary, DateTime>((
+  ref,
+  date,
+) async {
+  try {
+    final repository = ref.read(rekapKasRepositoryProvider);
+    return await repository.getDailySummary(date);
+  } catch (e, stackTrace) {
+    dev.log(
+      'Error in dailySummaryProvider',
+      name: 'RekapKasProviders',
+      error: e,
+      stackTrace: stackTrace,
+    );
+    rethrow;
+  }
+});
 
 // ============================================
 // RECENT SUMMARIES PROVIDER (untuk riwayat)
 // ============================================
 
-final recentSummariesProvider =
-    FutureProvider.family<List<DailySummary>, int>((ref, days) async {
+final recentSummariesProvider = FutureProvider.family<List<DailySummary>, int>((
+  ref,
+  days,
+) async {
   try {
     final repository = ref.read(rekapKasRepositoryProvider);
     return await repository.getRecentSummaries(days: days);
@@ -120,4 +123,3 @@ final todaySummaryProvider = Provider<AsyncValue<DailySummary>>((ref) {
   final today = DateTime(now.year, now.month, now.day);
   return ref.watch(dailySummaryProvider(today));
 });
-

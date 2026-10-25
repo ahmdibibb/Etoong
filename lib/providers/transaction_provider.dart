@@ -2,34 +2,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
 import '../services/transaction_service.dart';
 
-final transactionServiceProvider =
-    Provider<TransactionService>((ref) => TransactionService());
+final transactionServiceProvider = Provider<TransactionService>(
+  (ref) => TransactionService(),
+);
 
 // Lightweight today stats (count + total only, no items join)
-final todayStatsProvider =
-    FutureProvider<Map<String, dynamic>>((ref) async {
+final todayStatsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final service = ref.watch(transactionServiceProvider);
   return service.getTodayStats();
 });
 
 // Lightweight recent transactions (last 10, no items join)
-final recentTransactionsProvider =
-    FutureProvider<List<Transaction>>((ref) async {
+final recentTransactionsProvider = FutureProvider<List<Transaction>>((
+  ref,
+) async {
   final service = ref.watch(transactionServiceProvider);
   // Fetch with items so detail sheet can show order details
   return service.fetchTodayTransactions();
 });
 
 // Today's transactions provider (full data - used only when needed)
-final todayTransactionsProvider =
-    FutureProvider<List<Transaction>>((ref) async {
+final todayTransactionsProvider = FutureProvider<List<Transaction>>((
+  ref,
+) async {
   final service = ref.watch(transactionServiceProvider);
   return service.fetchTodayTransactions();
 });
 
 // Daily sales (last 7 days) provider
-final dailySalesProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+final dailySalesProvider = FutureProvider<List<Map<String, dynamic>>>((
+  ref,
+) async {
   final service = ref.watch(transactionServiceProvider);
   return service.getDailySalesSummary();
 });
@@ -67,8 +70,9 @@ class TransactionFilterState {
     return TransactionFilterState(
       startDate: clearStartDate ? null : (startDate ?? this.startDate),
       endDate: clearEndDate ? null : (endDate ?? this.endDate),
-      paymentMethod:
-          clearPaymentMethod ? null : (paymentMethod ?? this.paymentMethod),
+      paymentMethod: clearPaymentMethod
+          ? null
+          : (paymentMethod ?? this.paymentMethod),
     );
   }
 }
@@ -82,10 +86,12 @@ class TransactionFilterNotifier extends Notifier<TransactionFilterState> {
 
 final transactionFilterProvider =
     NotifierProvider<TransactionFilterNotifier, TransactionFilterState>(
-        TransactionFilterNotifier.new);
+      TransactionFilterNotifier.new,
+    );
 
-final filteredTransactionsProvider =
-    FutureProvider<List<Transaction>>((ref) async {
+final filteredTransactionsProvider = FutureProvider<List<Transaction>>((
+  ref,
+) async {
   final service = ref.watch(transactionServiceProvider);
   final filter = ref.watch(transactionFilterProvider);
 

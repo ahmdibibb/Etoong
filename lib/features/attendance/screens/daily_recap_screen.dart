@@ -90,12 +90,10 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               data: (employees) => attendanceAsync.when(
                 data: (records) =>
                     _buildContent(employees, records, normalized),
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (err, _) => _buildError(err, normalized),
               ),
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => _buildError(err, normalized),
             ),
           ),
@@ -109,25 +107,28 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
   // ══════════════════════════════════════════════
 
   Widget _buildDateNavBar(DateTime selectedDate, bool isToday) {
-    final isTomorrowOrFuture = selectedDate.add(const Duration(days: 1)).isAfter(
-      DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day + 1),
-    );
+    final isTomorrowOrFuture = selectedDate
+        .add(const Duration(days: 1))
+        .isAfter(
+          DateTime(
+            DateTime.now().year,
+            DateTime.now().month,
+            DateTime.now().day + 1,
+          ),
+        );
     final isNextDisabled = isTomorrowOrFuture || isToday;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: const Border(
-          bottom: BorderSide(color: AppColors.border),
-        ),
+        border: const Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left_rounded, size: 28),
-            onPressed: () =>
-                ref.read(rekapDateProvider.notifier).previousDay(),
+            onPressed: () => ref.read(rekapDateProvider.notifier).previousDay(),
             tooltip: 'Hari sebelumnya',
           ),
           Expanded(
@@ -142,8 +143,10 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
-                        .format(selectedDate),
+                    DateFormat(
+                      'EEEE, dd MMMM yyyy',
+                      'id_ID',
+                    ).format(selectedDate),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -294,8 +297,9 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
     final initials = _getInitials(employee.name);
 
     final bool isHadir = record != null;
-    final String jamMasuk =
-        isHadir ? DateFormat('HH:mm').format(record.clockIn) : '—';
+    final String jamMasuk = isHadir
+        ? DateFormat('HH:mm').format(record.clockIn)
+        : '—';
     final String jamPulang = isHadir && record.isCheckedOut
         ? DateFormat('HH:mm').format(record.clockOut!)
         : '—';
@@ -347,8 +351,11 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    const Icon(Icons.login_rounded,
-                        size: 14, color: AppColors.textMuted),
+                    const Icon(
+                      Icons.login_rounded,
+                      size: 14,
+                      color: AppColors.textMuted,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       jamMasuk,
@@ -361,11 +368,16 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Text('—',
-                        style: TextStyle(color: AppColors.textMuted)),
+                    const Text(
+                      '—',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.logout_rounded,
-                        size: 14, color: AppColors.textMuted),
+                    const Icon(
+                      Icons.logout_rounded,
+                      size: 14,
+                      color: AppColors.textMuted,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       jamPulang,
@@ -474,9 +486,15 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
 
   Color _getAvatarColor(String name) {
     const colors = [
-      Color(0xFF3B82F6), Color(0xFF22C55E), Color(0xFFF59E0B),
-      Color(0xFFEF4444), Color(0xFF8B5CF6), Color(0xFFEC4899),
-      Color(0xFF14B8A6), Color(0xFFF97316), Color(0xFF6366F1),
+      Color(0xFF3B82F6),
+      Color(0xFF22C55E),
+      Color(0xFFF59E0B),
+      Color(0xFFEF4444),
+      Color(0xFF8B5CF6),
+      Color(0xFFEC4899),
+      Color(0xFF14B8A6),
+      Color(0xFFF97316),
+      Color(0xFF6366F1),
       Color(0xFF06B6D4),
     ];
     final hash = name.codeUnits.fold<int>(0, (sum, c) => sum + c);

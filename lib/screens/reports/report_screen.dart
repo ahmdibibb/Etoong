@@ -81,13 +81,18 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       GestureDetector(
                         onTap: () => _exportPdf(context, ref),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.stitchPrimary,
                             borderRadius: BorderRadius.circular(20),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.stitchPrimary.withValues(alpha: 0.25),
+                                color: AppColors.stitchPrimary.withValues(
+                                  alpha: 0.25,
+                                ),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
@@ -158,7 +163,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
                       // Riwayat Transaksi (Stitch Section)
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 4,
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -206,7 +214,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                           decoration: AppColors.cardDecoration(radius: 16),
                           child: report.transactions.isEmpty
                               ? Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 28),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 28,
+                                  ),
                                   child: Center(
                                     child: Column(
                                       children: [
@@ -230,23 +240,33 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                               : ListView.separated(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.symmetric(vertical: 4),
-                                  itemCount: report.transactions.length > 5 ? 5 : report.transactions.length,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  itemCount: report.transactions.length > 5
+                                      ? 5
+                                      : report.transactions.length,
                                   separatorBuilder: (_, _) => Divider(
                                     height: 1,
                                     indent: 14,
                                     endIndent: 14,
-                                    color: AppColors.stitchBorder.withValues(alpha: 0.7),
+                                    color: AppColors.stitchBorder.withValues(
+                                      alpha: 0.7,
+                                    ),
                                   ),
                                   itemBuilder: (context, index) {
                                     return Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 8,
+                                      ),
                                       child: TransactionTile(
                                         transaction: report.transactions[index],
-                                        onTap: () => TransactionDetailSheet.show(
-                                          context,
-                                          report.transactions[index],
-                                        ),
+                                        onTap: () =>
+                                            TransactionDetailSheet.show(
+                                              context,
+                                              report.transactions[index],
+                                            ),
                                       ),
                                     );
                                   },
@@ -268,13 +288,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                                   backgroundColor: AppColors.stitchPrimary,
                                   foregroundColor: Colors.white,
                                   elevation: 2,
-                                  shadowColor: AppColors.stitchPrimary.withValues(alpha: 0.35),
+                                  shadowColor: AppColors.stitchPrimary
+                                      .withValues(alpha: 0.35),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                                 onPressed: () => _exportPdf(context, ref),
-                                icon: const Icon(Icons.download_rounded, size: 20),
+                                icon: const Icon(
+                                  Icons.download_rounded,
+                                  size: 20,
+                                ),
                                 label: Text(
                                   'Export Laporan Lengkap (PDF)',
                                   style: GoogleFonts.inter(
@@ -303,7 +327,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   loading: () => const Padding(
                     padding: EdgeInsets.all(60),
                     child: Center(
-                      child: CircularProgressIndicator(color: AppColors.stitchPrimary),
+                      child: CircularProgressIndicator(
+                        color: AppColors.stitchPrimary,
+                      ),
                     ),
                   ),
                   error: (e, _) => Center(
@@ -311,7 +337,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       padding: const EdgeInsets.all(24),
                       child: Text(
                         'Error: $e',
-                        style: GoogleFonts.inter(color: AppColors.stitchTextMuted),
+                        style: GoogleFonts.inter(
+                          color: AppColors.stitchTextMuted,
+                        ),
                       ),
                     ),
                   ),

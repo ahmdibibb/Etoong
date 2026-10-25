@@ -35,11 +35,17 @@ class AuthTextField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: const TextStyle(color: Color(0xFFB0B0B0), fontSize: 13),
-          prefixIcon: Icon(prefixIcon, size: 20, color: const Color(0xFFB0B0B0)),
+          prefixIcon: Icon(
+            prefixIcon,
+            size: 20,
+            color: const Color(0xFFB0B0B0),
+          ),
           suffixIcon: isPassword
               ? IconButton(
                   icon: Icon(
-                    obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    obscureText
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
                     size: 20,
                     color: const Color(0xFFB0B0B0),
                   ),
@@ -48,7 +54,10 @@ class AuthTextField extends StatelessWidget {
               : null,
           filled: true,
           fillColor: const Color(0xFFF9F9F9),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 18,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide.none,

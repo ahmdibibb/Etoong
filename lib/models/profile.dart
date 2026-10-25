@@ -21,8 +21,8 @@ class Profile {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'full_name': fullName,
-        'email': email,
-      };
+    'id': id,
+    'full_name': fullName,
+    'email': email,
+  };
 }

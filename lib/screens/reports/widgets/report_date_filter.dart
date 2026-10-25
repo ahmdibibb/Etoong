@@ -25,10 +25,35 @@ class ReportDateFilter extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              _buildTab(context, ref, 'Harian', ReportPeriod.daily, filter.period),
-              _buildTab(context, ref, 'Mingguan', ReportPeriod.weekly, filter.period),
-              _buildTab(context, ref, 'Bulanan', ReportPeriod.monthly, filter.period),
-              _buildTab(context, ref, null, ReportPeriod.custom, filter.period, icon: Icons.calendar_month_outlined),
+              _buildTab(
+                context,
+                ref,
+                'Harian',
+                ReportPeriod.daily,
+                filter.period,
+              ),
+              _buildTab(
+                context,
+                ref,
+                'Mingguan',
+                ReportPeriod.weekly,
+                filter.period,
+              ),
+              _buildTab(
+                context,
+                ref,
+                'Bulanan',
+                ReportPeriod.monthly,
+                filter.period,
+              ),
+              _buildTab(
+                context,
+                ref,
+                null,
+                ReportPeriod.custom,
+                filter.period,
+                icon: Icons.calendar_month_outlined,
+              ),
             ],
           ),
         ),
@@ -87,7 +112,10 @@ class ReportDateFilter extends ConsumerWidget {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.stitchContainerLow,
                         borderRadius: BorderRadius.circular(8),
@@ -132,19 +160,21 @@ class ReportDateFilter extends ConsumerWidget {
           if (period == ReportPeriod.custom) {
             _pickCustomDateRange(context, ref);
           } else if (period == ReportPeriod.monthly) {
-            ref.read(reportFilterProvider.notifier).update(
-              ref.read(reportFilterProvider).copyWith(
-                    period: period,
-                    endDate: DateTime.now(),
-                  ),
-            );
+            ref
+                .read(reportFilterProvider.notifier)
+                .update(
+                  ref
+                      .read(reportFilterProvider)
+                      .copyWith(period: period, endDate: DateTime.now()),
+                );
           } else {
-            ref.read(reportFilterProvider.notifier).update(
-              ref.read(reportFilterProvider).copyWith(
-                    period: period,
-                    endDate: DateTime.now(),
-                  ),
-            );
+            ref
+                .read(reportFilterProvider.notifier)
+                .update(
+                  ref
+                      .read(reportFilterProvider)
+                      .copyWith(period: period, endDate: DateTime.now()),
+                );
           }
         },
         child: AnimatedContainer(
@@ -168,14 +198,20 @@ class ReportDateFilter extends ConsumerWidget {
                 ? Icon(
                     icon,
                     size: 18,
-                    color: isSelected ? Colors.white : AppColors.stitchTextMuted,
+                    color: isSelected
+                        ? Colors.white
+                        : AppColors.stitchTextMuted,
                   )
                 : Text(
                     label ?? '',
                     style: GoogleFonts.inter(
                       fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? Colors.white : AppColors.stitchTextMuted,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: isSelected
+                          ? Colors.white
+                          : AppColors.stitchTextMuted,
                     ),
                   ),
           ),
@@ -209,7 +245,11 @@ class ReportDateFilter extends ConsumerWidget {
       case ReportPeriod.weekly:
         return '7 Hari';
       case ReportPeriod.monthly:
-        final days = DateTime(filter.endDate.year, filter.endDate.month + 1, 0).day;
+        final days = DateTime(
+          filter.endDate.year,
+          filter.endDate.month + 1,
+          0,
+        ).day;
         return '$days Hari';
       case ReportPeriod.custom:
         final days = filter.endDate.difference(filter.startDate).inDays + 1;
@@ -217,7 +257,11 @@ class ReportDateFilter extends ConsumerWidget {
     }
   }
 
-  Future<void> _handlePillTap(BuildContext context, WidgetRef ref, ReportFilterState filter) async {
+  Future<void> _handlePillTap(
+    BuildContext context,
+    WidgetRef ref,
+    ReportFilterState filter,
+  ) async {
     switch (filter.period) {
       case ReportPeriod.monthly:
         await _pickMonth(context, ref);
@@ -246,9 +290,9 @@ class ReportDateFilter extends ConsumerWidget {
           },
         );
         if (picked != null) {
-          ref.read(reportFilterProvider.notifier).update(
-                filter.copyWith(endDate: picked, startDate: picked),
-              );
+          ref
+              .read(reportFilterProvider.notifier)
+              .update(filter.copyWith(endDate: picked, startDate: picked));
         }
         break;
     }
@@ -273,7 +317,10 @@ class ReportDateFilter extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.chevron_left, color: AppColors.stitchTextDark),
+                  icon: const Icon(
+                    Icons.chevron_left,
+                    color: AppColors.stitchTextDark,
+                  ),
                   onPressed: () {
                     setDialogState(() => selectedYear--);
                   },
@@ -287,7 +334,10 @@ class ReportDateFilter extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.chevron_right, color: AppColors.stitchTextDark),
+                  icon: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.stitchTextDark,
+                  ),
                   onPressed: selectedYear < now.year
                       ? () {
                           setDialogState(() => selectedYear++);
@@ -304,15 +354,20 @@ class ReportDateFilter extends ConsumerWidget {
                 childAspectRatio: 2,
                 children: List.generate(12, (index) {
                   final month = index + 1;
-                  final isDisabled = selectedYear == now.year && month > now.month;
-                  final isCurrent = selectedYear == filter.endDate.year &&
+                  final isDisabled =
+                      selectedYear == now.year && month > now.month;
+                  final isCurrent =
+                      selectedYear == filter.endDate.year &&
                       month == filter.endDate.month &&
                       filter.period == ReportPeriod.monthly;
                   return GestureDetector(
                     onTap: isDisabled
                         ? null
                         : () {
-                            Navigator.pop(ctx, DateTime(selectedYear, month, 15));
+                            Navigator.pop(
+                              ctx,
+                              DateTime(selectedYear, month, 15),
+                            );
                           },
                     child: Container(
                       margin: const EdgeInsets.all(4),
@@ -324,18 +379,27 @@ class ReportDateFilter extends ConsumerWidget {
                         border: Border.all(
                           color: isCurrent
                               ? AppColors.stitchPrimary
-                              : (isDisabled ? AppColors.borderLight : AppColors.stitchBorder),
+                              : (isDisabled
+                                    ? AppColors.borderLight
+                                    : AppColors.stitchBorder),
                         ),
                       ),
                       child: Center(
                         child: Text(
-                          DateFormat('MMM', 'id_ID').format(DateTime(2024, month)),
+                          DateFormat(
+                            'MMM',
+                            'id_ID',
+                          ).format(DateTime(2024, month)),
                           style: GoogleFonts.inter(
                             fontSize: 13,
-                            fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: isCurrent
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                             color: isDisabled
                                 ? AppColors.borderLight
-                                : (isCurrent ? AppColors.stitchPrimary : AppColors.stitchTextDark),
+                                : (isCurrent
+                                      ? AppColors.stitchPrimary
+                                      : AppColors.stitchTextDark),
                           ),
                         ),
                       ),
@@ -350,7 +414,9 @@ class ReportDateFilter extends ConsumerWidget {
     );
 
     if (selectedMonth != null) {
-      ref.read(reportFilterProvider.notifier).update(
+      ref
+          .read(reportFilterProvider.notifier)
+          .update(
             filter.copyWith(
               period: ReportPeriod.monthly,
               endDate: selectedMonth,
@@ -372,11 +438,15 @@ class ReportDateFilter extends ConsumerWidget {
     );
 
     if (picked != null) {
-      ref.read(reportFilterProvider.notifier).update(filter.copyWith(
-            period: ReportPeriod.custom,
-            startDate: picked.start,
-            endDate: picked.end,
-          ));
+      ref
+          .read(reportFilterProvider.notifier)
+          .update(
+            filter.copyWith(
+              period: ReportPeriod.custom,
+              startDate: picked.start,
+              endDate: picked.end,
+            ),
+          );
     }
   }
 }

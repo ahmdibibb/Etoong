@@ -89,8 +89,8 @@ class TransactionDetailSheet extends ConsumerWidget {
                       isCash
                           ? Icons.receipt_long_rounded
                           : (isTransfer
-                              ? Icons.account_balance_rounded
-                              : Icons.credit_card_rounded),
+                                ? Icons.account_balance_rounded
+                                : Icons.credit_card_rounded),
                       size: 20,
                       color: AppColors.stitchPrimary,
                     ),

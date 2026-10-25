@@ -10,7 +10,8 @@ class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.child});
 
   /// Key global untuk mengakses Scaffold dan mengontrol Drawer dari mana saja
-  static final GlobalKey<ScaffoldState> scaffoldKey = GlobalKey<ScaffoldState>();
+  static final GlobalKey<ScaffoldState> scaffoldKey =
+      GlobalKey<ScaffoldState>();
 
   /// Buka sidebar drawer
   static void openDrawer() {

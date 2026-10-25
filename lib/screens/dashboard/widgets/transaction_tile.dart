@@ -23,7 +23,8 @@ class TransactionTile extends StatelessWidget {
     final isCash = methodLower == 'cash' || methodLower == 'tunai';
     final isQris = methodLower == 'qris';
     final isTransfer = methodLower == 'transfer';
-    final isEdc = methodLower == 'edc' ||
+    final isEdc =
+        methodLower == 'edc' ||
         methodLower == 'card' ||
         methodLower.contains('mandiri') ||
         methodLower.contains('bca');
@@ -32,19 +33,19 @@ class TransactionTile extends StatelessWidget {
     final String statusLabel = isCash
         ? 'Tunai'
         : (isQris
-            ? 'QRIS'
-            : (isTransfer
-                ? 'Transfer'
-                : (isEdc ? 'EDC' : transaction.paymentMethod)));
+              ? 'QRIS'
+              : (isTransfer
+                    ? 'Transfer'
+                    : (isEdc ? 'EDC' : transaction.paymentMethod)));
 
     // Dynamic Icon
     final IconData methodIcon = isCash
         ? Icons.receipt_long_rounded
         : (isQris
-            ? Icons.qr_code_scanner_rounded
-            : (isTransfer
-                ? Icons.account_balance_rounded
-                : Icons.credit_card_rounded));
+              ? Icons.qr_code_scanner_rounded
+              : (isTransfer
+                    ? Icons.account_balance_rounded
+                    : Icons.credit_card_rounded));
 
     // Calculate total items
     final int itemCount = transaction.items.isNotEmpty

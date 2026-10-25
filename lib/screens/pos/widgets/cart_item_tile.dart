@@ -60,10 +60,7 @@ class CartItemTile extends StatelessWidget {
         const SizedBox(width: 16),
         Row(
           children: [
-            _circularBtn(
-              Icons.remove,
-              onRemove,
-            ),
+            _circularBtn(Icons.remove, onRemove),
             Container(
               width: 24,
               alignment: Alignment.center,
@@ -76,10 +73,7 @@ class CartItemTile extends StatelessWidget {
                 ),
               ),
             ),
-            _circularBtn(
-              Icons.add,
-              onAdd,
-            ),
+            _circularBtn(Icons.add, onAdd),
           ],
         ),
       ],

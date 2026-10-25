@@ -80,7 +80,11 @@ class ReceiptBluetoothPrinter {
       bluetooth.printCustom("--------------------------------", 0, 1);
 
       for (var item in transaction.items) {
-        bluetooth.printCustom('[ ${item.quantity}x ] ${item.productName}', 1, 0);
+        bluetooth.printCustom(
+          '[ ${item.quantity}x ] ${item.productName}',
+          1,
+          0,
+        );
         final note = _getItemNote(item.productName);
         if (note.isNotEmpty) {
           bluetooth.printCustom('  * Note: $note', 0, 0);
@@ -88,7 +92,10 @@ class ReceiptBluetoothPrinter {
       }
 
       bluetooth.printCustom("--------------------------------", 0, 1);
-      final totalCount = transaction.items.fold<int>(0, (sum, i) => sum + i.quantity);
+      final totalCount = transaction.items.fold<int>(
+        0,
+        (sum, i) => sum + i.quantity,
+      );
       bluetooth.printCustom(_pad('TOTAL ITEM', '$totalCount Item'), 1, 0);
       bluetooth.printCustom("--------------------------------", 0, 1);
       bluetooth.printCustom("*** SELESAIKAN PESANAN ***", 1, 1);
@@ -112,17 +119,27 @@ class ReceiptBluetoothPrinter {
       bluetooth.printCustom("--------------------------------", 0, 1);
       bluetooth.printCustom('BILL TAGIHAN', 1, 1);
       bluetooth.printCustom("--------------------------------", 0, 1);
-      bluetooth.printCustom(_pad('No. Tagihan', transaction.invoiceNumber), 0, 0);
+      bluetooth.printCustom(
+        _pad('No. Tagihan', transaction.invoiceNumber),
+        0,
+        0,
+      );
       bluetooth.printCustom(
         _pad(
           'Tanggal',
-          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+          DateFormat(
+            'dd MMM yyyy, HH:mm',
+          ).format(transaction.createdAt.toLocal()),
         ),
         0,
         0,
       );
       bluetooth.printCustom(_pad('Meja / Order', 'Dine In #04'), 0, 0);
-      bluetooth.printCustom(_pad('Kasir', transaction.cashierId ?? 'Kasir Utama'), 0, 0);
+      bluetooth.printCustom(
+        _pad('Kasir', transaction.cashierId ?? 'Kasir Utama'),
+        0,
+        0,
+      );
       bluetooth.printCustom("--------------------------------", 0, 1);
 
       for (var item in transaction.items) {
@@ -140,17 +157,28 @@ class ReceiptBluetoothPrinter {
       bluetooth.printCustom(_pad('Subtotal', formatCurrency(subtotal)), 0, 0);
       if (taxAmount > 0) {
         bluetooth.printCustom(
-          _pad('Pajak (${settings.taxRate.toStringAsFixed(0)}%)', formatCurrency(taxAmount)),
+          _pad(
+            'Pajak (${settings.taxRate.toStringAsFixed(0)}%)',
+            formatCurrency(taxAmount),
+          ),
           0,
           0,
         );
       }
       bluetooth.printCustom("--------------------------------", 0, 1);
-      bluetooth.printCustom(_pad('TOTAL TAGIHAN', formatCurrency(transaction.totalAmount)), 2, 0);
+      bluetooth.printCustom(
+        _pad('TOTAL TAGIHAN', formatCurrency(transaction.totalAmount)),
+        2,
+        0,
+      );
       bluetooth.printCustom("--------------------------------", 0, 1);
       bluetooth.printCustom("Silakan bayar di kasir / transfer", 0, 1);
       if (settings.bankName.isNotEmpty && settings.bankAccount.isNotEmpty) {
-        bluetooth.printCustom("${settings.bankName}: ${settings.bankAccount}", 0, 1);
+        bluetooth.printCustom(
+          "${settings.bankName}: ${settings.bankAccount}",
+          0,
+          1,
+        );
         if (settings.bankAccountHolder.isNotEmpty) {
           bluetooth.printCustom("a/n ${settings.bankAccountHolder}", 0, 1);
         }
@@ -176,16 +204,8 @@ class ReceiptBluetoothPrinter {
     bluetooth.printCustom("--------------------------------", 0, 1);
     bluetooth.printCustom('STRUK PEMBAYARAN', 1, 1);
     bluetooth.printCustom("--------------------------------", 0, 1);
-    bluetooth.printCustom(
-      _pad('Metode Pembayaran', method),
-      0,
-      0,
-    );
-    bluetooth.printCustom(
-      _pad('No. Pesanan', transaction.invoiceNumber),
-      0,
-      0,
-    );
+    bluetooth.printCustom(_pad('Metode Pembayaran', method), 0, 0);
+    bluetooth.printCustom(_pad('No. Pesanan', transaction.invoiceNumber), 0, 0);
     bluetooth.printCustom(
       _pad(
         'Tanggal Bayar',
@@ -196,7 +216,11 @@ class ReceiptBluetoothPrinter {
       0,
       0,
     );
-    bluetooth.printCustom(_pad('Nama Kasir', transaction.cashierId ?? 'Kasir'), 0, 0);
+    bluetooth.printCustom(
+      _pad('Nama Kasir', transaction.cashierId ?? 'Kasir'),
+      0,
+      0,
+    );
 
     bluetooth.printCustom("--------------------------------", 0, 1);
 
@@ -260,7 +284,13 @@ class ReceiptBluetoothPrinter {
     }
 
     bluetooth.printNewLine();
-    bluetooth.printCustom(settings.receiptFooter.isNotEmpty ? settings.receiptFooter : "Terima kasih atas kunjungan Anda!", 0, 1);
+    bluetooth.printCustom(
+      settings.receiptFooter.isNotEmpty
+          ? settings.receiptFooter
+          : "Terima kasih atas kunjungan Anda!",
+      0,
+      1,
+    );
     bluetooth.printCustom(storeName, 1, 1);
     bluetooth.printNewLine();
     bluetooth.printNewLine();

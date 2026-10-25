@@ -60,17 +60,19 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       ref.invalidate(reportDataProvider);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pengeluaran dicatat ✓')),
-        );
-        Navigator.of(context).pop(true); // return true agar halaman utama refresh
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Pengeluaran dicatat ✓')));
+        Navigator.of(
+          context,
+        ).pop(true); // return true agar halaman utama refresh
       }
     } catch (e) {
       setState(() => _isSubmitting = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyimpan: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
       }
     }
   }
@@ -179,7 +181,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             TextField(
               controller: _descriptionController,
               maxLines: 1,
-              style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
+              style: const TextStyle(
+                fontSize: 15,
+                color: AppColors.textPrimary,
+              ),
               decoration: InputDecoration(
                 hintText: 'misal: beli es batu 2 kantong',
                 hintStyle: TextStyle(color: AppColors.textMuted),
@@ -252,7 +257,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             width: (MediaQuery.of(context).size.width - 52) / 2,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.goldBase.withAlpha(15) : AppColors.surface,
+              color: isSelected
+                  ? AppColors.goldBase.withAlpha(15)
+                  : AppColors.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected ? AppColors.goldBase : AppColors.border,
@@ -261,18 +268,19 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             ),
             child: Row(
               children: [
-                Text(
-                  cat.icon ?? '📦',
-                  style: const TextStyle(fontSize: 22),
-                ),
+                Text(cat.icon ?? '📦', style: const TextStyle(fontSize: 22)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     cat.name,
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? AppColors.goldBase : AppColors.textPrimary,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: isSelected
+                          ? AppColors.goldBase
+                          : AppColors.textPrimary,
                     ),
                   ),
                 ),

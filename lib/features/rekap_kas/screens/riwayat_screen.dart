@@ -71,8 +71,10 @@ class RiwayatScreen extends ConsumerWidget {
     WidgetRef ref,
     DailySummary summary,
   ) {
-    final dateStr =
-        DateFormat('EEEE, dd MMM yyyy', 'id_ID').format(summary.date);
+    final dateStr = DateFormat(
+      'EEEE, dd MMM yyyy',
+      'id_ID',
+    ).format(summary.date);
     final isProfit = summary.netProfit >= 0;
 
     return GestureDetector(
@@ -108,8 +110,10 @@ class RiwayatScreen extends ConsumerWidget {
                 ),
                 if (summary.isToday)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.goldBase.withAlpha(20),
                       borderRadius: BorderRadius.circular(8),
@@ -135,10 +139,7 @@ class RiwayatScreen extends ConsumerWidget {
                   'Masuk ${formatCurrency(summary.totalIncome)}',
                   style: TextStyle(fontSize: 13, color: AppColors.success),
                 ),
-                Text(
-                  '  ·  ',
-                  style: TextStyle(color: AppColors.textMuted),
-                ),
+                Text('  ·  ', style: TextStyle(color: AppColors.textMuted)),
                 Text(
                   'Keluar ${formatCurrency(summary.totalExpenses)}',
                   style: TextStyle(fontSize: 13, color: AppColors.error),

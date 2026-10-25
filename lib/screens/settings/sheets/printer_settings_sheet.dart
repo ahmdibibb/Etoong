@@ -18,7 +18,8 @@ class PrinterSettingsSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<PrinterSettingsSheet> createState() => _PrinterSettingsSheetState();
+  ConsumerState<PrinterSettingsSheet> createState() =>
+      _PrinterSettingsSheetState();
 }
 
 class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
@@ -80,14 +81,15 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
 
   void _savePrinter() {
     if (_selectedDevice != null) {
-      ref.read(settingsProvider.notifier).updatePrinter(
-            _selectedDevice!.address,
-            _selectedDevice!.name,
-          );
+      ref
+          .read(settingsProvider.notifier)
+          .updatePrinter(_selectedDevice!.address, _selectedDevice!.name);
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Printer ${_selectedDevice!.name ?? "Thermal"} berhasil disimpan!'),
+          content: Text(
+            'Printer ${_selectedDevice!.name ?? "Thermal"} berhasil disimpan!',
+          ),
           backgroundColor: const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
         ),
@@ -175,7 +177,10 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -193,12 +198,19 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.bluetooth_disabled, color: Color(0xFFEF4444), size: 20),
+                    Icon(
+                      Icons.bluetooth_disabled,
+                      color: Color(0xFFEF4444),
+                      size: 20,
+                    ),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Bluetooth nonaktif. Silakan aktifkan Bluetooth perangkat Anda.',
-                        style: TextStyle(fontSize: 12.5, color: Color(0xFF991B1B)),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF991B1B),
+                        ),
                       ),
                     ),
                   ],
@@ -232,7 +244,10 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
                       children: [
                         const Text(
                           'Printer Tersimpan Saat Ini:',
-                          style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF64748B),
+                          ),
                         ),
                         Text(
                           settings.printerName ?? 'Belum ada printer dipilih',
@@ -248,12 +263,20 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
                   OutlinedButton.icon(
                     onPressed: _testPreview,
                     icon: const Icon(Icons.receipt_long, size: 16),
-                    label: const Text('Preview Struk', style: TextStyle(fontSize: 12)),
+                    label: const Text(
+                      'Preview Struk',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF1A2B48),
                       side: const BorderSide(color: Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ],
@@ -285,7 +308,10 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
                   label: Text(_isScanning ? 'Memindai...' : 'Pindai Ulang'),
                   style: TextButton.styleFrom(
                     foregroundColor: const Color(0xFF9333EA),
-                    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -296,7 +322,10 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
             if (_devices.isEmpty && !_isScanning)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 24,
+                  horizontal: 16,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(12),
@@ -304,17 +333,28 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
                 ),
                 child: const Column(
                   children: [
-                    Icon(Icons.print_disabled_outlined, size: 36, color: Color(0xFF94A3B8)),
+                    Icon(
+                      Icons.print_disabled_outlined,
+                      size: 36,
+                      color: Color(0xFF94A3B8),
+                    ),
                     SizedBox(height: 8),
                     Text(
                       'Tidak ada perangkat Bluetooth ditemukan',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF475569),
+                      ),
                     ),
                     SizedBox(height: 2),
                     Text(
                       'Pastikan printer thermal sudah dipasangkan (pair) di Pengaturan Bluetooth HP/Tablet Anda.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
                   ],
                 ),
@@ -330,33 +370,55 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: _devices.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: Color(0xFFE2E8F0)),
                   itemBuilder: (context, index) {
                     final device = _devices[index];
-                    final isSelected = _selectedDevice?.address == device.address;
+                    final isSelected =
+                        _selectedDevice?.address == device.address;
 
                     return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 2,
+                      ),
                       leading: Icon(
                         Icons.print_rounded,
-                        color: isSelected ? const Color(0xFF9333EA) : const Color(0xFF64748B),
+                        color: isSelected
+                            ? const Color(0xFF9333EA)
+                            : const Color(0xFF64748B),
                         size: 22,
                       ),
                       title: Text(
                         device.name ?? 'Unknown Printer',
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected ? const Color(0xFF9333EA) : const Color(0xFF1E293B),
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: isSelected
+                              ? const Color(0xFF9333EA)
+                              : const Color(0xFF1E293B),
                         ),
                       ),
                       subtitle: Text(
                         device.address ?? '',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
                       trailing: isSelected
-                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF9333EA), size: 22)
-                          : const Icon(Icons.radio_button_unchecked, color: Color(0xFFCBD5E1), size: 22),
+                          ? const Icon(
+                              Icons.check_circle_rounded,
+                              color: Color(0xFF9333EA),
+                              size: 22,
+                            )
+                          : const Icon(
+                              Icons.radio_button_unchecked,
+                              color: Color(0xFFCBD5E1),
+                              size: 22,
+                            ),
                       onTap: () => setState(() => _selectedDevice = device),
                     );
                   },

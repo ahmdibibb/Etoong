@@ -27,11 +27,11 @@ class SavedOrder {
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'tableName': tableName,
-        'items': items.map((item) => item.toJson()).toList(),
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'tableName': tableName,
+    'items': items.map((item) => item.toJson()).toList(),
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory SavedOrder.fromJson(Map<String, dynamic> json) {
     return SavedOrder(
@@ -92,8 +92,9 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
     if (userId == null) return;
     final prefs = await SharedPreferences.getInstance();
     if (ref.read(currentUserIdProvider) != userId) return;
-    final jsonString =
-        jsonEncode(state.map((order) => order.toJson()).toList());
+    final jsonString = jsonEncode(
+      state.map((order) => order.toJson()).toList(),
+    );
     await prefs.setString(_ordersKey(userId), jsonString);
   }
 
@@ -138,4 +139,5 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
 
 final savedOrdersProvider =
     NotifierProvider<SavedOrderNotifier, List<SavedOrder>>(
-        SavedOrderNotifier.new);
+      SavedOrderNotifier.new,
+    );

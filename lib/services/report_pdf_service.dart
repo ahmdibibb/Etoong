@@ -36,22 +36,28 @@ class ReportPdfService {
                 pw.Text(
                   periodInfo.label,
                   style: pw.TextStyle(
-                      fontSize: 20, fontWeight: pw.FontWeight.bold),
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
                 ),
                 pw.SizedBox(height: 4),
                 pw.Text(
-                  settings.storeName.isNotEmpty
-                      ? settings.storeName
-                      : 'Etoong',
+                  settings.storeName.isNotEmpty ? settings.storeName : 'Etoong',
                   style: pw.TextStyle(
-                      fontSize: 16, fontWeight: pw.FontWeight.bold),
+                    fontSize: 16,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
                 ),
                 if (settings.storeAddress.isNotEmpty)
-                  pw.Text(settings.storeAddress,
-                      style: const pw.TextStyle(fontSize: 10)),
+                  pw.Text(
+                    settings.storeAddress,
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
                 if (settings.storePhone.isNotEmpty)
-                  pw.Text('Telp: ${settings.storePhone}',
-                      style: const pw.TextStyle(fontSize: 10)),
+                  pw.Text(
+                    'Telp: ${settings.storePhone}',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
               ],
             ),
           ),
@@ -64,7 +70,9 @@ class ReportPdfService {
               pw.Text(
                 'Periode: ${periodInfo.range}',
                 style: pw.TextStyle(
-                    fontSize: 11, fontWeight: pw.FontWeight.bold),
+                  fontSize: 11,
+                  fontWeight: pw.FontWeight.bold,
+                ),
               ),
               pw.Text(
                 'Dicetak: ${DateFormat('dd MMM yyyy HH:mm').format(DateTime.now())}',
@@ -84,45 +92,58 @@ class ReportPdfService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('Rekap Kas',
-                    style: pw.TextStyle(
-                        fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                pw.Text(
+                  'Rekap Kas',
+                  style: pw.TextStyle(
+                    fontSize: 14,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
                 pw.SizedBox(height: 8),
+                _pdfRow('Pendapatan', formatCurrency(report.totalSales)),
+                _pdfRow('Pengeluaran', formatCurrency(report.totalExpenses)),
                 _pdfRow(
-                    'Pendapatan', formatCurrency(report.totalSales)),
-                _pdfRow(
-                    'Pengeluaran', formatCurrency(report.totalExpenses)),
-                _pdfRow(
-                    'Sisa kas operasional',
-                    formatCurrency(report.operatingResult)),
-                _pdfRow(
-                    'Jumlah Transaksi', '${report.totalTransactions}'),
+                  'Sisa kas operasional',
+                  formatCurrency(report.operatingResult),
+                ),
+                _pdfRow('Jumlah Transaksi', '${report.totalTransactions}'),
                 pw.SizedBox(height: 8),
-                pw.Text('Metode Pembayaran:',
-                    style:
-                        pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                _pdfRow('Tunai',
-                    '${report.cashCount} transaksi (${formatCurrency(report.cashTotal)})'),
-                _pdfRow('EDC',
-                    '${report.edcCount} transaksi (${formatCurrency(report.edcTotal)})'),
-                _pdfRow('Transfer',
-                    '${report.transferCount} transaksi (${formatCurrency(report.transferTotal)})'),
+                pw.Text(
+                  'Metode Pembayaran:',
+                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+                _pdfRow(
+                  'Tunai',
+                  '${report.cashCount} transaksi (${formatCurrency(report.cashTotal)})',
+                ),
+                _pdfRow(
+                  'EDC',
+                  '${report.edcCount} transaksi (${formatCurrency(report.edcTotal)})',
+                ),
+                _pdfRow(
+                  'Transfer',
+                  '${report.transferCount} transaksi (${formatCurrency(report.transferTotal)})',
+                ),
               ],
             ),
           ),
           pw.SizedBox(height: 20),
 
           if (report.expenses.isNotEmpty) ...[
-            pw.Text('Pengeluaran',
-                style: pw.TextStyle(
-                    fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              'Pengeluaran',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
               headerStyle: pw.TextStyle(
-                  fontWeight: pw.FontWeight.bold, fontSize: 9),
+                fontWeight: pw.FontWeight.bold,
+                fontSize: 9,
+              ),
               cellStyle: const pw.TextStyle(fontSize: 8),
-              headerDecoration:
-                  const pw.BoxDecoration(color: PdfColors.grey300),
+              headerDecoration: const pw.BoxDecoration(
+                color: PdfColors.grey300,
+              ),
               cellHeight: 28,
               columnWidths: {
                 0: const pw.FlexColumnWidth(2),
@@ -131,11 +152,13 @@ class ReportPdfService {
               },
               headers: ['Kategori', 'Catatan', 'Nominal'],
               data: report.expenses
-                  .map((e) => [
-                        e.categoryName ?? 'Lain-lain',
-                        e.description ?? '-',
-                        formatCurrency(e.amount),
-                      ])
+                  .map(
+                    (e) => [
+                      e.categoryName ?? 'Lain-lain',
+                      e.description ?? '-',
+                      formatCurrency(e.amount),
+                    ],
+                  )
                   .toList(),
             ),
             pw.SizedBox(height: 20),
@@ -143,16 +166,20 @@ class ReportPdfService {
 
           // Product sales ranking table
           if (report.productSales.isNotEmpty) ...[
-            pw.Text('Produk Terlaris',
-                style: pw.TextStyle(
-                    fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              'Produk Terlaris',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
               headerStyle: pw.TextStyle(
-                  fontWeight: pw.FontWeight.bold, fontSize: 9),
+                fontWeight: pw.FontWeight.bold,
+                fontSize: 9,
+              ),
               cellStyle: const pw.TextStyle(fontSize: 8),
-              headerDecoration:
-                  const pw.BoxDecoration(color: PdfColors.grey300),
+              headerDecoration: const pw.BoxDecoration(
+                color: PdfColors.grey300,
+              ),
               cellHeight: 28,
               columnWidths: {
                 0: const pw.FlexColumnWidth(0.5),
@@ -164,12 +191,14 @@ class ReportPdfService {
               data: report.productSales
                   .asMap()
                   .entries
-                  .map((e) => [
-                        '${e.key + 1}',
-                        e.value.productName,
-                        '${e.value.totalQuantity}',
-                        formatCurrency(e.value.totalRevenue),
-                      ])
+                  .map(
+                    (e) => [
+                      '${e.key + 1}',
+                      e.value.productName,
+                      '${e.value.totalQuantity}',
+                      formatCurrency(e.value.totalRevenue),
+                    ],
+                  )
                   .toList(),
             ),
             pw.SizedBox(height: 4),
@@ -178,21 +207,28 @@ class ReportPdfService {
           ],
 
           // Transaction detail table
-          pw.Text('Detail Transaksi',
-              style: pw.TextStyle(
-                  fontSize: 14, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 8),          if (report.transactions.isEmpty)
+          pw.Text(
+            'Detail Transaksi',
+            style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 8),
+          if (report.transactions.isEmpty)
             pw.Center(
-              child: pw.Text('Tidak ada transaksi pada periode ini',
-                  style: const pw.TextStyle(fontSize: 10)),
+              child: pw.Text(
+                'Tidak ada transaksi pada periode ini',
+                style: const pw.TextStyle(fontSize: 10),
+              ),
             )
           else
             pw.TableHelper.fromTextArray(
               headerStyle: pw.TextStyle(
-                  fontWeight: pw.FontWeight.bold, fontSize: 9),
+                fontWeight: pw.FontWeight.bold,
+                fontSize: 9,
+              ),
               cellStyle: const pw.TextStyle(fontSize: 8),
-              headerDecoration:
-                  const pw.BoxDecoration(color: PdfColors.grey300),
+              headerDecoration: const pw.BoxDecoration(
+                color: PdfColors.grey300,
+              ),
               cellHeight: 28,
               columnWidths: {
                 0: const pw.FlexColumnWidth(2.5),
@@ -202,12 +238,14 @@ class ReportPdfService {
               },
               headers: ['Invoice', 'Tanggal', 'Metode', 'Total'],
               data: report.transactions
-                  .map((tx) => [
-                        tx.invoiceNumber,
-                        dateFormat.format(tx.createdAt.toLocal()),
-                        tx.paymentMethod,
-                        formatCurrency(tx.totalAmount),
-                      ])
+                  .map(
+                    (tx) => [
+                      tx.invoiceNumber,
+                      dateFormat.format(tx.createdAt.toLocal()),
+                      tx.paymentMethod,
+                      formatCurrency(tx.totalAmount),
+                    ],
+                  )
                   .toList(),
             ),
         ],
@@ -228,9 +266,10 @@ class ReportPdfService {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(label, style: const pw.TextStyle(fontSize: 10)),
-          pw.Text(value,
-              style: pw.TextStyle(
-                  fontSize: 10, fontWeight: pw.FontWeight.bold)),
+          pw.Text(
+            value,
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+          ),
         ],
       ),
     );
@@ -279,6 +318,9 @@ class _PeriodInfo {
   final String label;
   final String range;
   final String fileName;
-  const _PeriodInfo(
-      {required this.label, required this.range, required this.fileName});
+  const _PeriodInfo({
+    required this.label,
+    required this.range,
+    required this.fileName,
+  });
 }

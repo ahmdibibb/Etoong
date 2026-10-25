@@ -36,11 +36,7 @@ class StatCard extends StatelessWidget {
               color: iconBgColor ?? AppTheme.primarySurface,
               borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             ),
-            child: Icon(
-              icon,
-              size: 20,
-              color: iconColor ?? AppTheme.primary,
-            ),
+            child: Icon(icon, size: 20, color: iconColor ?? AppTheme.primary),
           ),
           const SizedBox(height: 12),
           Text(
@@ -54,10 +50,7 @@ class StatCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppTheme.textSecondary,
-            ),
+            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
           ),
         ],
       ),

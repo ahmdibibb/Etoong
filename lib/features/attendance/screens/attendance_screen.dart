@@ -186,11 +186,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.people_outline,
-              size: 64,
-              color: AppColors.textMuted,
-            ),
+            Icon(Icons.people_outline, size: 64, color: AppColors.textMuted),
             const SizedBox(height: 16),
             const Text(
               'Belum ada karyawan',
@@ -204,10 +200,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             const Text(
               'Tambahkan karyawan terlebih dahulu untuk mulai absensi',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
@@ -288,6 +281,24 @@ class _AttendanceBottomSheetState
   bool _isLoading = false;
   String? _errorMessage;
 
+  // PIN rate limiting: lock 30s after 5 wrong attempts
+  int _failedAttempts = 0;
+  DateTime? _lockoutUntil;
+  Timer? _lockoutTimer;
+
+  bool get _isLockedOut =>
+      _lockoutUntil != null && DateTime.now().isBefore(_lockoutUntil!);
+
+  int get _lockoutSecondsLeft => _isLockedOut
+      ? _lockoutUntil!.difference(DateTime.now()).inSeconds + 1
+      : 0;
+
+  @override
+  void dispose() {
+    _lockoutTimer?.cancel();
+    super.dispose();
+  }
+
   /// Apakah sudah selesai hari ini (clock in + clock out)
   bool get _isCompleted =>
       widget.todayRecord != null && widget.todayRecord!.isCheckedOut;
@@ -312,7 +323,8 @@ class _AttendanceBottomSheetState
         ),
       ),
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom +
+        bottom:
+            MediaQuery.of(context).viewInsets.bottom +
             MediaQuery.of(context).padding.bottom +
             AppTheme.spacingMd,
       ),
@@ -341,10 +353,7 @@ class _AttendanceBottomSheetState
               const SizedBox(height: 24),
 
               // ─── Konten: PIN keypad atau info read-only ───
-              if (_isCompleted)
-                _buildCompletedInfo()
-              else
-                _buildPinSection(),
+              if (_isCompleted) _buildCompletedInfo() else _buildPinSection(),
 
               const SizedBox(height: 8),
             ],
@@ -390,8 +399,8 @@ class _AttendanceBottomSheetState
                 _isCompleted
                     ? 'Absensi selesai hari ini'
                     : (_isClockedIn
-                        ? 'Masukkan PIN untuk absen pulang'
-                        : 'Masukkan PIN untuk absen masuk'),
+                          ? 'Masukkan PIN untuk absen pulang'
+                          : 'Masukkan PIN untuk absen masuk'),
                 style: const TextStyle(
                   fontSize: 13,
                   color: AppColors.textSecondary,
@@ -422,6 +431,39 @@ class _AttendanceBottomSheetState
   }
 
   Widget _buildPinSection() {
+    if (_isLockedOut) {
+      return Container(
+        padding: const EdgeInsets.all(AppTheme.spacingLg),
+        decoration: BoxDecoration(
+          color: AppColors.error.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.lock_clock, color: AppColors.error, size: 40),
+            const SizedBox(height: 12),
+            const Text(
+              'Terlalu banyak percobaan',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.error,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Coba lagi dalam $_lockoutSecondsLeft detik',
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return PinKeypad(
       onPinSubmitted: _handlePinSubmit,
       isLoading: _isLoading,
@@ -548,18 +590,38 @@ class _AttendanceBottomSheetState
       final repository = ref.read(attendanceRepositoryProvider);
 
       // 1. Verifikasi PIN
-      final isValid = await repository.verifyPin(
-        widget.employee.id,
-        pin,
-      );
+      final isValid = await repository.verifyPin(widget.employee.id, pin);
 
       if (!isValid) {
+        _failedAttempts++;
+        if (_failedAttempts >= 5) {
+          _lockoutUntil = DateTime.now().add(const Duration(seconds: 30));
+          _lockoutTimer?.cancel();
+          _lockoutTimer = Timer.periodic(
+            const Duration(seconds: 1),
+            (_) {
+              if (mounted) {
+                if (!_isLockedOut) {
+                  _lockoutTimer?.cancel();
+                  _failedAttempts = 0;
+                  _lockoutUntil = null;
+                }
+                setState(() {});
+              }
+            },
+          );
+        }
         setState(() {
           _isLoading = false;
-          _errorMessage = 'PIN salah, coba lagi';
+          _errorMessage = _isLockedOut
+              ? 'Terkunci selama 30 detik'
+              : 'PIN salah ($_failedAttempts/5)';
         });
         return;
       }
+
+      // Reset counter on success
+      _failedAttempts = 0;
 
       // 2. Clock In atau Clock Out
       AttendanceRecord result;
@@ -622,9 +684,15 @@ class _AttendanceBottomSheetState
 
   Color _getAvatarColor(String name) {
     const colors = [
-      Color(0xFF3B82F6), Color(0xFF22C55E), Color(0xFFF59E0B),
-      Color(0xFFEF4444), Color(0xFF8B5CF6), Color(0xFFEC4899),
-      Color(0xFF14B8A6), Color(0xFFF97316), Color(0xFF6366F1),
+      Color(0xFF3B82F6),
+      Color(0xFF22C55E),
+      Color(0xFFF59E0B),
+      Color(0xFFEF4444),
+      Color(0xFF8B5CF6),
+      Color(0xFFEC4899),
+      Color(0xFF14B8A6),
+      Color(0xFFF97316),
+      Color(0xFF6366F1),
       Color(0xFF06B6D4),
     ];
     final hash = name.codeUnits.fold<int>(0, (sum, c) => sum + c);

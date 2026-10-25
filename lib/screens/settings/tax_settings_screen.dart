@@ -21,7 +21,10 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
   }
 
   String _getCurrentAuditTime() {
-    return DateFormat("dd MMM yyyy 'pukul' HH:mm", 'id_ID').format(DateTime.now());
+    return DateFormat(
+      "dd MMM yyyy 'pukul' HH:mm",
+      'id_ID',
+    ).format(DateTime.now());
   }
 
   void _recordAuditAndSave(SettingsState newState) {
@@ -79,7 +82,11 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                           color: const Color(0xFFEDE9FE),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.settings, color: Color(0xFF4F46E5), size: 22),
+                        child: const Icon(
+                          Icons.settings,
+                          color: Color(0xFF4F46E5),
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       const Expanded(
@@ -96,14 +103,20 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                             ),
                             Text(
                               'Tarif dan metode perhitungan pajak pesanan',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
                     ],
                   ),
@@ -119,24 +132,39 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                           children: [
                             const Text(
                               'Nama Pajak',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF334155),
+                              ),
                             ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: nameCtrl,
-                              style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF1E293B),
+                              ),
                               decoration: InputDecoration(
                                 hintText: 'PPN / PB1',
                                 filled: true,
                                 fillColor: const Color(0xFFF8FAFC),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE2E8F0),
+                                  ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF4F46E5),
+                                    width: 1.5,
+                                  ),
                                 ),
                               ),
                             ),
@@ -151,26 +179,44 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                           children: [
                             const Text(
                               'Tarif (%)',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF334155),
+                              ),
                             ),
                             const SizedBox(height: 6),
                             TextField(
                               controller: rateCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF1E293B),
+                              ),
                               decoration: InputDecoration(
                                 hintText: '11',
                                 suffixText: '%',
                                 filled: true,
                                 fillColor: const Color(0xFFF8FAFC),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE2E8F0),
+                                  ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF4F46E5),
+                                    width: 1.5,
+                                  ),
                                 ),
                               ),
                             ),
@@ -183,7 +229,11 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
 
                   const Text(
                     'Perhitungan Pajak',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
                   ),
                   const SizedBox(height: 8),
 
@@ -194,18 +244,26 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: !isInclusive ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
+                        color: !isInclusive
+                            ? const Color(0xFFEEF2FF)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: !isInclusive ? const Color(0xFF4F46E5) : const Color(0xFFE2E8F0),
+                          color: !isInclusive
+                              ? const Color(0xFF4F46E5)
+                              : const Color(0xFFE2E8F0),
                           width: !isInclusive ? 1.5 : 1,
                         ),
                       ),
                       child: Row(
                         children: [
                           Icon(
-                            !isInclusive ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                            color: !isInclusive ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+                            !isInclusive
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                            color: !isInclusive
+                                ? const Color(0xFF4F46E5)
+                                : const Color(0xFF94A3B8),
                             size: 20,
                           ),
                           const SizedBox(width: 12),
@@ -215,11 +273,18 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                               children: [
                                 Text(
                                   'Ditambahkan ke total biaya (Exclusive)',
-                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1E293B),
+                                  ),
                                 ),
                                 Text(
                                   'Berlaku atas harga produk + total biaya tambahan',
-                                  style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: Color(0xFF64748B),
+                                  ),
                                 ),
                               ],
                             ),
@@ -237,18 +302,26 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isInclusive ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
+                        color: isInclusive
+                            ? const Color(0xFFEEF2FF)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isInclusive ? const Color(0xFF4F46E5) : const Color(0xFFE2E8F0),
+                          color: isInclusive
+                              ? const Color(0xFF4F46E5)
+                              : const Color(0xFFE2E8F0),
                           width: isInclusive ? 1.5 : 1,
                         ),
                       ),
                       child: Row(
                         children: [
                           Icon(
-                            isInclusive ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                            color: isInclusive ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+                            isInclusive
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                            color: isInclusive
+                                ? const Color(0xFF4F46E5)
+                                : const Color(0xFF94A3B8),
                             size: 20,
                           ),
                           const SizedBox(width: 12),
@@ -258,11 +331,18 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                               children: [
                                 Text(
                                   'Sudah termasuk dalam harga (Inclusive)',
-                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1E293B),
+                                  ),
                                 ),
                                 Text(
                                   'Harga produk di kasir sudah termasuk nilai pajak',
-                                  style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: Color(0xFF64748B),
+                                  ),
                                 ),
                               ],
                             ),
@@ -277,8 +357,11 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: () {
-                        final rate = (double.tryParse(rateCtrl.text) ?? 11.0).clamp(0.0, 100.0);
-                        final name = nameCtrl.text.trim().isEmpty ? 'PPN' : nameCtrl.text.trim();
+                        final rate = (double.tryParse(rateCtrl.text) ?? 11.0)
+                            .clamp(0.0, 100.0);
+                        final name = nameCtrl.text.trim().isEmpty
+                            ? 'PPN'
+                            : nameCtrl.text.trim();
 
                         _recordAuditAndSave(
                           settings.copyWith(
@@ -290,7 +373,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                         Navigator.pop(sheetContext);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Pengaturan pajak berhasil disimpan!'),
+                            content: Text(
+                              'Pengaturan pajak berhasil disimpan!',
+                            ),
                             backgroundColor: Color(0xFF10B981),
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -300,9 +385,14 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                         backgroundColor: const Color(0xFF1A2B48),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      child: const Text('Simpan Pengaturan Pajak', style: TextStyle(fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Simpan Pengaturan Pajak',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ],
@@ -317,7 +407,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
   void _showServiceFeeConfigDialog() {
     final settings = ref.read(settingsProvider);
     final nameCtrl = TextEditingController(text: settings.serviceFeeName);
-    final rateCtrl = TextEditingController(text: settings.serviceFeeRate.toString());
+    final rateCtrl = TextEditingController(
+      text: settings.serviceFeeRate.toString(),
+    );
 
     showModalBottomSheet(
       context: context,
@@ -357,7 +449,11 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     color: const Color(0xFFEDE9FE),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.settings, color: Color(0xFF4F46E5), size: 22),
+                  child: const Icon(
+                    Icons.settings,
+                    color: Color(0xFF4F46E5),
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 const Expanded(
@@ -366,21 +462,41 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     children: [
                       Text(
                         'Atur Biaya Layanan',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1E293B),
+                        ),
                       ),
-                      Text('Service charge atas pesanan', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text(
+                        'Service charge atas pesanan',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(sheetContext),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 20),
 
-            const Text('Nama Biaya', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+            const Text(
+              'Nama Biaya',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: nameCtrl,
@@ -388,26 +504,59 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 hintText: 'Biaya Layanan',
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF4F46E5),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 14),
 
-            const Text('Tarif (%)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+            const Text(
+              'Tarif (%)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: rateCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: InputDecoration(
                 hintText: '5',
                 suffixText: '%',
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF4F46E5),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -416,8 +565,13 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  final rate = (double.tryParse(rateCtrl.text) ?? 5.0).clamp(0.0, 100.0);
-                  final name = nameCtrl.text.trim().isEmpty ? 'Biaya Layanan' : nameCtrl.text.trim();
+                  final rate = (double.tryParse(rateCtrl.text) ?? 5.0).clamp(
+                    0.0,
+                    100.0,
+                  );
+                  final name = nameCtrl.text.trim().isEmpty
+                      ? 'Biaya Layanan'
+                      : nameCtrl.text.trim();
 
                   _recordAuditAndSave(
                     settings.copyWith(
@@ -438,9 +592,14 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                   backgroundColor: const Color(0xFF1A2B48),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: const Text('Simpan Biaya Layanan', style: TextStyle(fontWeight: FontWeight.w600)),
+                child: const Text(
+                  'Simpan Biaya Layanan',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ],
@@ -452,7 +611,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
   void _showPackagingFeeConfigDialog() {
     final settings = ref.read(settingsProvider);
     final nameCtrl = TextEditingController(text: settings.packagingFeeName);
-    final amountCtrl = TextEditingController(text: settings.packagingFeeAmount.toString());
+    final amountCtrl = TextEditingController(
+      text: settings.packagingFeeAmount.toString(),
+    );
 
     showModalBottomSheet(
       context: context,
@@ -492,7 +653,11 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     color: const Color(0xFFEDE9FE),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.settings, color: Color(0xFF4F46E5), size: 22),
+                  child: const Icon(
+                    Icons.settings,
+                    color: Color(0xFF4F46E5),
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 const Expanded(
@@ -501,21 +666,41 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     children: [
                       Text(
                         'Atur Biaya Kemasan',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1E293B),
+                        ),
                       ),
-                      Text('Biaya takeaway packaging pesanan', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text(
+                        'Biaya takeaway packaging pesanan',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(sheetContext),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 20),
 
-            const Text('Nama Biaya', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+            const Text(
+              'Nama Biaya',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: nameCtrl,
@@ -523,14 +708,33 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 hintText: 'Biaya Kemasan',
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF4F46E5),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 14),
 
-            const Text('Nominal Biaya (Rp)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+            const Text(
+              'Nominal Biaya (Rp)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: amountCtrl,
@@ -540,9 +744,21 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 prefixText: 'Rp ',
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF4F46E5),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -552,7 +768,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
               child: ElevatedButton(
                 onPressed: () {
                   final amount = int.tryParse(amountCtrl.text.trim()) ?? 2000;
-                  final name = nameCtrl.text.trim().isEmpty ? 'Biaya Kemasan' : nameCtrl.text.trim();
+                  final name = nameCtrl.text.trim().isEmpty
+                      ? 'Biaya Kemasan'
+                      : nameCtrl.text.trim();
 
                   _recordAuditAndSave(
                     settings.copyWith(
@@ -573,9 +791,14 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                   backgroundColor: const Color(0xFF1A2B48),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: const Text('Simpan Biaya Kemasan', style: TextStyle(fontWeight: FontWeight.w600)),
+                child: const Text(
+                  'Simpan Biaya Kemasan',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ],
@@ -626,7 +849,11 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     color: const Color(0xFFEDE9FE),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.add_circle_outline, color: Color(0xFF4F46E5), size: 22),
+                  child: const Icon(
+                    Icons.add_circle_outline,
+                    color: Color(0xFF4F46E5),
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 const Expanded(
@@ -635,21 +862,41 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     children: [
                       Text(
                         'Tambah Biaya Tambahan',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1E293B),
+                        ),
                       ),
-                      Text('Buat biaya khusus transaksi lainnya', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text(
+                        'Buat biaya khusus transaksi lainnya',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(sheetContext),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 20),
 
-            const Text('Nama Biaya', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+            const Text(
+              'Nama Biaya',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: customNameCtrl,
@@ -657,26 +904,59 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 hintText: 'Contoh: Biaya Makan di Tempat / Meja',
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF4F46E5),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 14),
 
-            const Text('Tarif (%) atau Nominal', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+            const Text(
+              'Tarif (%) atau Nominal',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: customRateCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: InputDecoration(
                 hintText: 'Contoh: 5',
                 suffixText: '%',
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF4F46E5),
+                    width: 1.5,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -688,7 +968,8 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                   final name = customNameCtrl.text.trim();
                   if (name.isEmpty) return;
 
-                  final rate = double.tryParse(customRateCtrl.text.trim()) ?? 5.0;
+                  final rate =
+                      double.tryParse(customRateCtrl.text.trim()) ?? 5.0;
                   final settings = ref.read(settingsProvider);
 
                   _recordAuditAndSave(
@@ -711,9 +992,14 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                   backgroundColor: const Color(0xFF1A2B48),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: const Text('Simpan Biaya Baru', style: TextStyle(fontWeight: FontWeight.w600)),
+                child: const Text(
+                  'Simpan Biaya Baru',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ],
@@ -792,7 +1078,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 subtitle: 'Berlaku atas harga produk.',
                 isEnabled: settings.serviceFeeEnabled,
                 onToggle: (val) {
-                  _recordAuditAndSave(settings.copyWith(serviceFeeEnabled: val));
+                  _recordAuditAndSave(
+                    settings.copyWith(serviceFeeEnabled: val),
+                  );
                 },
                 onConfigure: _showServiceFeeConfigDialog,
               ),
@@ -805,7 +1093,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 subtitle: 'Berlaku untuk pesanan dibawa pulang.',
                 isEnabled: settings.packagingFeeEnabled,
                 onToggle: (val) {
-                  _recordAuditAndSave(settings.copyWith(packagingFeeEnabled: val));
+                  _recordAuditAndSave(
+                    settings.copyWith(packagingFeeEnabled: val),
+                  );
                 },
                 onConfigure: _showPackagingFeeConfigDialog,
               ),
@@ -834,7 +1124,10 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     ),
                   ),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                   ),
                 ),
               ),
@@ -861,7 +1154,10 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       auditTime,
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF94A3B8),
+                      ),
                     ),
                   ],
                 ),
@@ -914,7 +1210,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
               Switch(
                 value: isEnabled,
                 onChanged: onToggle,
-                activeTrackColor: const Color(0xFF4F46E5).withValues(alpha: 0.4),
+                activeTrackColor: const Color(
+                  0xFF4F46E5,
+                ).withValues(alpha: 0.4),
                 activeThumbColor: const Color(0xFF4F46E5),
               ),
             ],
@@ -940,7 +1238,10 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 onTap: onConfigure,
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEDE9FE),
                     borderRadius: BorderRadius.circular(20),
@@ -948,11 +1249,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.settings,
-                        size: 15,
-                        color: Color(0xFF4F46E5),
-                      ),
+                      Icon(Icons.settings, size: 15, color: Color(0xFF4F46E5)),
                       SizedBox(width: 6),
                       Text(
                         'Atur',

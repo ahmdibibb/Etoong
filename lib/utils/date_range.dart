@@ -5,6 +5,16 @@ library;
 class DateRange {
   DateRange._();
 
+  /// Jakarta = UTC+7 (Indonesia does not observe DST).
+  static const Duration _jakartaOffset = Duration(hours: 7);
+
+  /// Current wall-clock time in Asia/Jakarta regardless of device timezone.
+  static DateTime nowJakarta() {
+    final utcNow = DateTime.now().toUtc();
+    return utcNow.add(_jakartaOffset);
+  }
+
+
   static DateTime startOfDay(DateTime date) =>
       DateTime(date.year, date.month, date.day);
 

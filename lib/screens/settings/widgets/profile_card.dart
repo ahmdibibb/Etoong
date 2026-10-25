@@ -57,15 +57,18 @@ class ProfileCard extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     profile?.email ?? '',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: textSecondary,
-                    ),
+                    style: const TextStyle(fontSize: 14, color: textSecondary),
                   ),
                 ],
               ),
-              loading: () => const Text('Loading...', style: TextStyle(color: textSecondary)),
-              error: (_, _) => const Text('Pengguna', style: TextStyle(color: textSecondary)),
+              loading: () => const Text(
+                'Loading...',
+                style: TextStyle(color: textSecondary),
+              ),
+              error: (_, _) => const Text(
+                'Pengguna',
+                style: TextStyle(color: textSecondary),
+              ),
             ),
           ),
         ],

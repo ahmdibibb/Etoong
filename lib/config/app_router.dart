@@ -41,14 +41,16 @@ class GoRouterRefreshStream extends ChangeNotifier {
   }
 }
 
-
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/dashboard',
-    refreshListenable: GoRouterRefreshStream(SupabaseConfig.client.auth.onAuthStateChange),
+    refreshListenable: GoRouterRefreshStream(
+      SupabaseConfig.client.auth.onAuthStateChange,
+    ),
     redirect: (context, state) {
       final isLoggedIn = SupabaseConfig.client.auth.currentUser != null;
-      final isAuthRoute = state.uri.toString() == '/login' ||
+      final isAuthRoute =
+          state.uri.toString() == '/login' ||
           state.uri.toString() == '/register';
 
       if (!isLoggedIn && !isAuthRoute) {
@@ -66,11 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/register',
         builder: (context, state) => const RegisterScreen(),
@@ -82,54 +80,44 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/dashboard',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: DashboardScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: DashboardScreen()),
           ),
           GoRoute(
             path: '/pos',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: PosScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: PosScreen()),
           ),
           GoRoute(
             path: '/products',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: ProductListScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: ProductListScreen()),
           ),
           GoRoute(
             path: '/rekap-kas',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: RekapKasScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: RekapKasScreen()),
           ),
           GoRoute(
             path: '/absensi',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: AttendanceScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: AttendanceScreen()),
           ),
           GoRoute(
             path: '/reports',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: ReportScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: ReportScreen()),
           ),
           GoRoute(
             path: '/settings',
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: SettingsScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: SettingsScreen()),
           ),
         ],
       ),
 
       // Routes outside shell
-      GoRoute(
-        path: '/cart',
-        builder: (context, state) => const CartScreen(),
-      ),
+      GoRoute(path: '/cart', builder: (context, state) => const CartScreen()),
       GoRoute(
         path: '/all-transactions',
         builder: (context, state) => const AllTransactionsScreen(),
@@ -140,9 +128,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/products/edit/:id',
-        builder: (context, state) => ProductFormScreen(
-          productId: state.pathParameters['id'],
-        ),
+        builder: (context, state) =>
+            ProductFormScreen(productId: state.pathParameters['id']),
       ),
       GoRoute(
         path: '/rekap-kas/tambah',

@@ -57,33 +57,38 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                         ),
                         const SizedBox(height: 2),
                         productsAsync.when(
-                        data: (products) => Text(
-                          '${products.length} menu tersedia',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
+                          data: (products) => Text(
+                            '${products.length} menu tersedia',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
+                          loading: () => const Text(
+                            'Memuat...',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          error: (_, _) => const SizedBox(),
                         ),
-                        loading: () => const Text(
-                          'Memuat...',
-                          style: TextStyle(
-                              fontSize: 13, color: AppColors.textSecondary),
-                        ),
-                        error: (_, _) => const SizedBox(),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () => context.push('/products/create'),
+                  GestureDetector(
+                    onTap: () => context.push('/products/create'),
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: const BoxDecoration(
                         color: AppColors.goldBase,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.add,
-                          color: Colors.white, size: 22),
+                      child: const Icon(
+                        Icons.add,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                     ),
                   ),
                 ],
@@ -98,11 +103,18 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 onChanged: (value) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: 'Cari produk...',
-                  prefixIcon: const Icon(Icons.search,
-                      size: 20, color: AppColors.textSecondary),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close, size: 20, color: AppColors.textSecondary),
+                          icon: const Icon(
+                            Icons.close,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
                           onPressed: () {
                             _searchController.clear();
                             setState(() {});
@@ -113,15 +125,22 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                   fillColor: Colors.transparent,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.goldBase.withValues(alpha: 0.5)),
+                    borderSide: BorderSide(
+                      color: AppColors.goldBase.withValues(alpha: 0.5),
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.goldBase.withValues(alpha: 0.5)),
+                    borderSide: BorderSide(
+                      color: AppColors.goldBase.withValues(alpha: 0.5),
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.goldBase, width: 1.5),
+                    borderSide: const BorderSide(
+                      color: AppColors.goldBase,
+                      width: 1.5,
+                    ),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -148,28 +167,36 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       child: _categoryTab(
                         'Semua',
                         selectedCategory == null,
-                        () => ref.read(catalogCategoryProvider.notifier).select(null),
+                        () => ref
+                            .read(catalogCategoryProvider.notifier)
+                            .select(null),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
                         AppCategories.minuman,
                         selectedCategory == AppCategories.minuman,
-                        () => ref.read(catalogCategoryProvider.notifier).select(AppCategories.minuman),
+                        () => ref
+                            .read(catalogCategoryProvider.notifier)
+                            .select(AppCategories.minuman),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
                         AppCategories.makanan,
                         selectedCategory == AppCategories.makanan,
-                        () => ref.read(catalogCategoryProvider.notifier).select(AppCategories.makanan),
+                        () => ref
+                            .read(catalogCategoryProvider.notifier)
+                            .select(AppCategories.makanan),
                       ),
                     ),
                     Expanded(
                       child: _categoryTab(
                         AppCategories.snack,
                         selectedCategory == AppCategories.snack,
-                        () => ref.read(catalogCategoryProvider.notifier).select(AppCategories.snack),
+                        () => ref
+                            .read(catalogCategoryProvider.notifier)
+                            .select(AppCategories.snack),
                       ),
                     ),
                   ],
@@ -183,12 +210,18 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 data: (products) {
                   var filteredProducts = products;
                   if (selectedCategory != null) {
-                    filteredProducts = filteredProducts.where((p) => p.category == selectedCategory).toList();
+                    filteredProducts = filteredProducts
+                        .where((p) => p.category == selectedCategory)
+                        .toList();
                   }
 
                   final searchQuery = _searchController.text.toLowerCase();
                   if (searchQuery.isNotEmpty) {
-                    filteredProducts = filteredProducts.where((p) => p.name.toLowerCase().contains(searchQuery)).toList();
+                    filteredProducts = filteredProducts
+                        .where(
+                          (p) => p.name.toLowerCase().contains(searchQuery),
+                        )
+                        .toList();
                   }
 
                   if (filteredProducts.isEmpty) {
@@ -196,8 +229,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.search_off_outlined,
-                              size: 64, color: AppColors.textSecondary),
+                          const Icon(
+                            Icons.search_off_outlined,
+                            size: 64,
+                            color: AppColors.textSecondary,
+                          ),
                           const SizedBox(height: 12),
                           const Text(
                             'Produk tidak ditemukan',
@@ -209,8 +245,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                           if (searchQuery.isEmpty) ...[
                             const SizedBox(height: 16),
                             ElevatedButton.icon(
-                              onPressed: () =>
-                                  context.push('/products/create'),
+                              onPressed: () => context.push('/products/create'),
                               icon: const Icon(Icons.add, size: 18),
                               label: const Text('Tambah Produk'),
                               style: ElevatedButton.styleFrom(
@@ -218,7 +253,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                 foregroundColor: AppColors.bgDark,
                               ),
                             ),
-                          ]
+                          ],
                         ],
                       ),
                     );
@@ -231,7 +266,10 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       ref.read(productsProvider.notifier).loadProducts();
                     },
                     child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
                       itemCount: filteredProducts.length,
                       itemBuilder: (context, index) {
                         final product = filteredProducts[index];
@@ -250,7 +288,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                             ],
                           ),
                           child: InkWell(
-                            onTap: () => context.push('/products/edit/${product.id}'),
+                            onTap: () =>
+                                context.push('/products/edit/${product.id}'),
                             borderRadius: BorderRadius.circular(16),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -259,7 +298,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                   // Name & category
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           product.name,
@@ -295,7 +335,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Icon(Icons.chevron_right, size: 18, color: AppColors.textSecondary),
+                                  const Icon(
+                                    Icons.chevron_right,
+                                    size: 18,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ],
                               ),
                             ),
@@ -305,9 +349,15 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     ),
                   );
                 },
-                loading: () =>
-                    const Center(child: CircularProgressIndicator(color: AppColors.goldBase)),
-                error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: AppColors.error))),
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: AppColors.goldBase),
+                ),
+                error: (e, _) => Center(
+                  child: Text(
+                    'Error: $e',
+                    style: const TextStyle(color: AppColors.error),
+                  ),
+                ),
               ),
             ),
           ],
@@ -345,4 +395,3 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
     );
   }
 }
-

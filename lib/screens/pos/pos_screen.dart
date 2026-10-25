@@ -80,18 +80,24 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                   icon: Icon(
                                     Icons.close,
                                     size: 20,
-                                    color: AppColors.goldBase.withValues(alpha: 0.7),
+                                    color: AppColors.goldBase.withValues(
+                                      alpha: 0.7,
+                                    ),
                                   ),
                                   onPressed: () {
                                     _searchController.clear();
-                                    ref.read(posSearchQueryProvider.notifier).update('');
+                                    ref
+                                        .read(posSearchQueryProvider.notifier)
+                                        .update('');
                                     setState(() {});
                                   },
                                 )
                               : Icon(
                                   Icons.search,
                                   size: 20,
-                                  color: AppColors.goldBase.withValues(alpha: 0.7),
+                                  color: AppColors.goldBase.withValues(
+                                    alpha: 0.7,
+                                  ),
                                 ),
                         ),
                         filled: true,
@@ -186,9 +192,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       child: _categoryTab(
                         'Semua',
                         selectedCategory == null,
-                        () => ref
-                            .read(posCategoryProvider.notifier)
-                            .select(null),
+                        () =>
+                            ref.read(posCategoryProvider.notifier).select(null),
                       ),
                     ),
                     Expanded(
@@ -222,7 +227,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 8),
 
             // ─── Products Grid ───
@@ -234,8 +239,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.inventory_2_outlined,
-                              size: 64, color: AppColors.textSecondary),
+                          Icon(
+                            Icons.inventory_2_outlined,
+                            size: 64,
+                            color: AppColors.textSecondary,
+                          ),
                           SizedBox(height: 12),
                           Text(
                             'Tidak ada produk',
@@ -261,12 +269,17 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
                       return GridView.builder(
                         padding: EdgeInsets.fromLTRB(
-                            20, 8, 20, cart.isNotEmpty ? 100 : 20),
+                          20,
+                          8,
+                          20,
+                          cart.isNotEmpty ? 100 : 20,
+                        ),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: crossAxisCount,
                           crossAxisSpacing: 16,
                           mainAxisSpacing: 16,
-                          mainAxisExtent: 125, // Increased for vertically stacked button
+                          mainAxisExtent:
+                              125, // Increased for vertically stacked button
                         ),
                         itemCount: products.length,
                         itemBuilder: (context, index) {
@@ -283,8 +296,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           return ProductCard(
                             product: product,
                             quantity: qty,
-                            onAdd: () => ref.read(cartProvider.notifier).addItem(product),
-                            onRemove: () => ref.read(cartProvider.notifier).removeItem(product),
+                            onAdd: () => ref
+                                .read(cartProvider.notifier)
+                                .addItem(product),
+                            onRemove: () => ref
+                                .read(cartProvider.notifier)
+                                .removeItem(product),
                           );
                         },
                       );
@@ -295,7 +312,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   child: CircularProgressIndicator(color: AppColors.goldBase),
                 ),
                 error: (e, _) => Center(
-                  child: Text('Error: $e', style: const TextStyle(color: AppColors.error)),
+                  child: Text(
+                    'Error: $e',
+                    style: const TextStyle(color: AppColors.error),
+                  ),
                 ),
               ),
             ),
@@ -311,7 +331,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               child: GestureDetector(
                 onTap: () => _showCart(context),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.goldBase,
                     borderRadius: BorderRadius.circular(16),
@@ -331,8 +354,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           color: AppColors.bgDark.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.shopping_cart,
-                            color: AppColors.bgDark, size: 20),
+                        child: const Icon(
+                          Icons.shopping_cart,
+                          color: AppColors.bgDark,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -362,7 +388,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 12),
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.bgDark,
                           borderRadius: BorderRadius.circular(12),
@@ -381,8 +409,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Icon(Icons.arrow_forward,
-                                color: AppColors.goldBase, size: 16),
+                            const Icon(
+                              Icons.arrow_forward,
+                              color: AppColors.goldBase,
+                              size: 16,
+                            ),
                           ],
                         ),
                       ),

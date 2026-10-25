@@ -30,9 +30,7 @@ class ProductCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: quantity > 0
-                ? AppColors.goldBase
-                : Colors.transparent,
+            color: quantity > 0 ? AppColors.goldBase : Colors.transparent,
             width: quantity > 0 ? 1.5 : 0,
           ),
           boxShadow: [
@@ -69,7 +67,8 @@ class ProductCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (showQuantityControls) SizedBox(width: double.infinity, child: _buildControls()),
+              if (showQuantityControls)
+                SizedBox(width: double.infinity, child: _buildControls()),
             ],
           ),
         ),

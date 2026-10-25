@@ -5,6 +5,10 @@ import '../../../utils/date_range.dart';
 import '../models/employee.dart';
 import '../models/attendance_record.dart';
 
+/// Explicit column list for employee queries.
+/// Never select pin_hash or *.
+const _employeeCols = 'id, name, is_active, created_at';
+
 class AttendanceRepository {
   final _supabase = SupabaseConfig.client;
 
@@ -17,7 +21,7 @@ class AttendanceRepository {
     try {
       final response = await _supabase
           .from(SupaTables.employees)
-          .select()
+          .select(_employeeCols)
           .eq('is_active', true)
           .order('name');
 
@@ -40,7 +44,7 @@ class AttendanceRepository {
     try {
       final response = await _supabase
           .from(SupaTables.employees)
-          .select()
+          .select(_employeeCols)
           .order('is_active', ascending: false)
           .order('name');
 
@@ -59,20 +63,21 @@ class AttendanceRepository {
   }
 
   // ============================================
-  // PIN VERIFICATION
+  // PIN VERIFICATION (via RPC)
   // ============================================
 
-  /// Verifikasi PIN karyawan (di Dart, bukan di SQL)
+  /// Verifikasi PIN karyawan via server-side bcrypt
   Future<bool> verifyPin(String employeeId, String inputPin) async {
     try {
-      final employee = await _supabase
-          .from(SupaTables.employees)
-          .select('pin')
-          .eq('id', employeeId)
-          .eq('is_active', true)
-          .single();
+      final result = await _supabase.rpc(
+        'verify_employee_pin',
+        params: {
+          'p_employee_id': employeeId,
+          'p_pin': inputPin,
+        },
+      );
 
-      return employee['pin'] == inputPin;
+      return result as bool? ?? false;
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error verifying PIN for employee $employeeId',
@@ -88,11 +93,13 @@ class AttendanceRepository {
   // ATTENDANCE RECORDS
   // ============================================
 
-  /// Ambil record absensi hari ini untuk karyawan tertentu
-  /// Return null jika belum clock in hari ini
+  /// Ambil record absensi hari ini untuk karyawan tertentu.
+  /// Return null jika belum clock in hari ini.
+  /// Menggunakan limit(1) + order desc untuk menghindari error jika
+  /// ada lebih dari satu baris (defensive).
   Future<AttendanceRecord?> getTodayRecord(String employeeId) async {
     try {
-      final now = DateTime.now();
+      final now = DateRange.nowJakarta();
       final startOfDay = DateRange.startOfDay(now);
       final endOfDay = DateRange.startOfNextDay(now);
 
@@ -102,11 +109,13 @@ class AttendanceRepository {
           .eq('employee_id', employeeId)
           .gte('clock_in', startOfDay.toUtc().toIso8601String())
           .lt('clock_in', endOfDay.toUtc().toIso8601String())
-          .maybeSingle();
+          .order('clock_in', ascending: false)
+          .limit(1);
 
-      if (response == null) return null;
+      final list = response as List;
+      if (list.isEmpty) return null;
 
-      return AttendanceRecord.fromJson(response);
+      return AttendanceRecord.fromJson(list.first);
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error getting today record for employee $employeeId',
@@ -118,26 +127,20 @@ class AttendanceRepository {
     }
   }
 
-  /// Clock in — simpan clock_in = now()
+  /// Clock in via server RPC (uses server now(), idempotent)
   Future<AttendanceRecord> clockIn(String employeeId) async {
     try {
-      final now = DateTime.now();
-
-      final response = await _supabase
-          .from(SupaTables.attendanceRecords)
-          .insert({
-            'employee_id': employeeId,
-            'clock_in': now.toUtc().toIso8601String(),
-          })
-          .select('*, ${SupaTables.employees}(name)')
-          .single();
+      final result = await _supabase.rpc(
+        'employee_clock_in',
+        params: {'p_employee_id': employeeId},
+      );
 
       AppLogger.info(
         'Employee $employeeId clocked in',
         tag: 'AttendanceRepository',
       );
 
-      return AttendanceRecord.fromJson(response);
+      return AttendanceRecord.fromJson(result as Map<String, dynamic>);
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error clocking in employee $employeeId',
@@ -149,26 +152,20 @@ class AttendanceRepository {
     }
   }
 
-  /// Clock out — simpan clock_out = now()
+  /// Clock out via server RPC (uses server now())
   Future<AttendanceRecord> clockOut(String recordId) async {
     try {
-      final now = DateTime.now();
-
-      final response = await _supabase
-          .from(SupaTables.attendanceRecords)
-          .update({
-            'clock_out': now.toUtc().toIso8601String(),
-          })
-          .eq('id', recordId)
-          .select('*, ${SupaTables.employees}(name)')
-          .single();
+      final result = await _supabase.rpc(
+        'employee_clock_out',
+        params: {'p_record_id': recordId},
+      );
 
       AppLogger.info(
         'Record $recordId clocked out',
         tag: 'AttendanceRepository',
       );
 
-      return AttendanceRecord.fromJson(response);
+      return AttendanceRecord.fromJson(result as Map<String, dynamic>);
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error clocking out record $recordId',
@@ -213,7 +210,7 @@ class AttendanceRepository {
     int limitDays = 30,
   }) async {
     try {
-      final now = DateTime.now();
+      final now = DateRange.nowJakarta();
       final startDate = DateRange.startOfDay(
         now.subtract(Duration(days: limitDays)),
       );
@@ -240,31 +237,29 @@ class AttendanceRepository {
   }
 
   // ============================================
-  // EMPLOYEE MANAGEMENT
+  // EMPLOYEE MANAGEMENT (via RPC)
   // ============================================
 
-  /// Tambah karyawan baru
+  /// Tambah karyawan baru via RPC (PIN hashed server-side)
   Future<Employee> addEmployee({
     required String name,
     required String pin,
   }) async {
     try {
-      final response = await _supabase
-          .from(SupaTables.employees)
-          .insert({
-            'name': name,
-            'pin': pin,
-            'is_active': true,
-          })
-          .select()
-          .single();
+      final result = await _supabase.rpc(
+        'create_employee',
+        params: {
+          'p_name': name,
+          'p_pin': pin,
+        },
+      );
 
       AppLogger.info(
         'Employee added: $name',
         tag: 'AttendanceRepository',
       );
 
-      return Employee.fromJson(response);
+      return Employee.fromJson(result as Map<String, dynamic>);
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error adding employee $name',
@@ -276,17 +271,16 @@ class AttendanceRepository {
     }
   }
 
-  /// Update karyawan (nama, PIN, atau status aktif)
+  /// Update nama atau status aktif karyawan.
+  /// Untuk PIN, gunakan [setPin] (RPC terpisah).
   Future<Employee> updateEmployee(
     String id, {
     String? name,
-    String? pin,
     bool? isActive,
   }) async {
     try {
       final updateData = <String, dynamic>{};
       if (name != null) updateData['name'] = name;
-      if (pin != null) updateData['pin'] = pin;
       if (isActive != null) updateData['is_active'] = isActive;
 
       if (updateData.isEmpty) {
@@ -297,7 +291,7 @@ class AttendanceRepository {
           .from(SupaTables.employees)
           .update(updateData)
           .eq('id', id)
-          .select()
+          .select(_employeeCols)
           .single();
 
       AppLogger.info(
@@ -309,6 +303,32 @@ class AttendanceRepository {
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error updating employee $id',
+        tag: 'AttendanceRepository',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  /// Set/reset PIN karyawan via RPC (hashed server-side)
+  Future<void> setPin(String employeeId, String newPin) async {
+    try {
+      await _supabase.rpc(
+        'set_employee_pin',
+        params: {
+          'p_employee_id': employeeId,
+          'p_pin': newPin,
+        },
+      );
+
+      AppLogger.info(
+        'PIN reset for employee $employeeId',
+        tag: 'AttendanceRepository',
+      );
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error setting PIN for employee $employeeId',
         tag: 'AttendanceRepository',
         error: e,
         stackTrace: stackTrace,

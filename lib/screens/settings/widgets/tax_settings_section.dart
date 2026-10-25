@@ -45,17 +45,16 @@ class TaxSettingsSection extends StatelessWidget {
                   ),
                   Text(
                     'Tambahkan pajak ke transaksi',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                   ),
                 ],
               ),
               Switch(
                 value: taxEnabled,
                 onChanged: onTaxEnabledChanged,
-                activeTrackColor: const Color(0xFF1A2B48).withValues(alpha: 0.5),
+                activeTrackColor: const Color(
+                  0xFF1A2B48,
+                ).withValues(alpha: 0.5),
                 activeThumbColor: const Color(0xFF1A2B48),
               ),
             ],

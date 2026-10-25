@@ -172,14 +172,14 @@ class _PinKeypadState extends State<PinKeypad>
                   shape: BoxShape.circle,
                   color: isFilled
                       ? (widget.errorMessage != null
-                          ? AppColors.error
-                          : AppColors.goldBase)
+                            ? AppColors.error
+                            : AppColors.goldBase)
                       : Colors.transparent,
                   border: Border.all(
                     color: isFilled
                         ? (widget.errorMessage != null
-                            ? AppColors.error
-                            : AppColors.goldBase)
+                              ? AppColors.error
+                              : AppColors.goldBase)
                         : AppColors.textMuted,
                     width: 2,
                   ),
@@ -205,14 +205,14 @@ class _PinKeypadState extends State<PinKeypad>
               ),
             )
           : (_pin.isNotEmpty && _pin.length < widget.minLength
-              ? Text(
-                  'Minimal ${widget.minLength} digit',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textMuted,
-                  ),
-                )
-              : const SizedBox.shrink()),
+                ? Text(
+                    'Minimal ${widget.minLength} digit',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  )
+                : const SizedBox.shrink()),
     );
   }
 
@@ -243,9 +243,7 @@ class _PinKeypadState extends State<PinKeypad>
               ),
             ),
             const SizedBox(width: 10),
-            Expanded(
-              child: _buildDigitButton('0'),
-            ),
+            Expanded(child: _buildDigitButton('0')),
             const SizedBox(width: 10),
             Expanded(
               child: _buildKeypadButton(
@@ -280,9 +278,7 @@ class _PinKeypadState extends State<PinKeypad>
       children: digits.asMap().entries.map((entry) {
         return Expanded(
           child: Padding(
-            padding: EdgeInsets.only(
-              left: entry.key > 0 ? 10 : 0,
-            ),
+            padding: EdgeInsets.only(left: entry.key > 0 ? 10 : 0),
             child: _buildDigitButton(entry.value),
           ),
         );

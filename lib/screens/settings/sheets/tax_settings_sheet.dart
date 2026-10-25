@@ -29,7 +29,9 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
     final settings = ref.read(settingsProvider);
     _taxEnabled = settings.taxEnabled;
     _taxNameController = TextEditingController(text: settings.taxName);
-    _taxRateController = TextEditingController(text: settings.taxRate.toString());
+    _taxRateController = TextEditingController(
+      text: settings.taxRate.toString(),
+    );
   }
 
   @override
@@ -43,9 +45,13 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
     final taxRateRaw = double.tryParse(_taxRateController.text) ?? 11.0;
     final taxRate = taxRateRaw.clamp(0.0, 100.0);
 
-    ref.read(settingsProvider.notifier).updateTax(
+    ref
+        .read(settingsProvider.notifier)
+        .updateTax(
           _taxEnabled,
-          _taxNameController.text.trim().isEmpty ? 'PPN' : _taxNameController.text.trim(),
+          _taxNameController.text.trim().isEmpty
+              ? 'PPN'
+              : _taxNameController.text.trim(),
           taxRate,
         );
 
@@ -132,7 +138,10 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -151,12 +160,16 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: _taxEnabled ? const Color(0xFFFEE2E2) : const Color(0xFFE2E8F0),
+                      color: _taxEnabled
+                          ? const Color(0xFFFEE2E2)
+                          : const Color(0xFFE2E8F0),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.receipt_long,
-                      color: _taxEnabled ? const Color(0xFFE11D48) : const Color(0xFF94A3B8),
+                      color: _taxEnabled
+                          ? const Color(0xFFE11D48)
+                          : const Color(0xFF94A3B8),
                       size: 20,
                     ),
                   ),
@@ -175,7 +188,10 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
                         ),
                         Text(
                           'Pajak otomatis dihitung ke total belanja kasir',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
                         ),
                       ],
                     ),
@@ -183,7 +199,9 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
                   Switch(
                     value: _taxEnabled,
                     onChanged: (val) => setState(() => _taxEnabled = val),
-                    activeTrackColor: const Color(0xFFE11D48).withValues(alpha: 0.4),
+                    activeTrackColor: const Color(
+                      0xFFE11D48,
+                    ).withValues(alpha: 0.4),
                     activeThumbColor: const Color(0xFFE11D48),
                   ),
                 ],
@@ -210,19 +228,30 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
                         const SizedBox(height: 6),
                         TextField(
                           controller: _taxNameController,
-                          style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF1E293B),
+                          ),
                           decoration: InputDecoration(
                             hintText: 'PPN / PB1',
                             filled: true,
                             fillColor: const Color(0xFFF8FAFC),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFF1A2B48), width: 1.5),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF1A2B48),
+                                width: 1.5,
+                              ),
                             ),
                           ),
                         ),
@@ -246,21 +275,34 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
                         const SizedBox(height: 6),
                         TextField(
                           controller: _taxRateController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF1E293B),
+                          ),
                           decoration: InputDecoration(
                             hintText: '11',
                             suffixText: '%',
                             filled: true,
                             fillColor: const Color(0xFFF8FAFC),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFF1A2B48), width: 1.5),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF1A2B48),
+                                width: 1.5,
+                              ),
                             ),
                           ),
                         ),
@@ -279,12 +321,19 @@ class _TaxSettingsSheetState extends ConsumerState<TaxSettingsSheet> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.info_outline, color: Color(0xFF2563EB), size: 18),
+                    Icon(
+                      Icons.info_outline,
+                      color: Color(0xFF2563EB),
+                      size: 18,
+                    ),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Contoh: Subtotal pesanan Rp 100.000 dengan pajak 11% akan menghasilkan total Rp 111.000.',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF)),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF1E40AF),
+                        ),
                       ),
                     ),
                   ],

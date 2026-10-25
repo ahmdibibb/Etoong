@@ -99,11 +99,7 @@ class StatsSection extends ConsumerWidget {
                 color: AppColors.stitchChipBg,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: AppColors.stitchPrimary,
-              ),
+              child: Icon(icon, size: 18, color: AppColors.stitchPrimary),
             ),
             const SizedBox(height: 10),
             Column(

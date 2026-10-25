@@ -41,7 +41,9 @@ class _OrderMethodsSheetState extends ConsumerState<OrderMethodsSheet> {
   }
 
   void _save() {
-    ref.read(settingsProvider.notifier).updateOrderMethods(
+    ref
+        .read(settingsProvider.notifier)
+        .updateOrderMethods(
           dineIn: _dineIn,
           takeAway: _takeAway,
           delivery: _delivery,
@@ -131,7 +133,10 @@ class _OrderMethodsSheetState extends ConsumerState<OrderMethodsSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -153,7 +158,11 @@ class _OrderMethodsSheetState extends ConsumerState<OrderMethodsSheet> {
                     onChanged: (val) => setState(() => _dineIn = val),
                     icon: Icons.table_restaurant_outlined,
                   ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFE2E8F0)),
+                  const Divider(
+                    height: 1,
+                    indent: 56,
+                    color: Color(0xFFE2E8F0),
+                  ),
                   _buildToggleTile(
                     title: 'Bawa Pulang (Take Away)',
                     subtitle: 'Pesanan dikemas untuk dibawa pulang pelanggan',
@@ -161,7 +170,11 @@ class _OrderMethodsSheetState extends ConsumerState<OrderMethodsSheet> {
                     onChanged: (val) => setState(() => _takeAway = val),
                     icon: Icons.shopping_bag_outlined,
                   ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFE2E8F0)),
+                  const Divider(
+                    height: 1,
+                    indent: 56,
+                    color: Color(0xFFE2E8F0),
+                  ),
                   _buildToggleTile(
                     title: 'Pesan Antar (Delivery)',
                     subtitle: 'Pesanan dikirim langsung ke alamat pembeli',
@@ -189,18 +202,31 @@ class _OrderMethodsSheetState extends ConsumerState<OrderMethodsSheet> {
               style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
               decoration: InputDecoration(
                 hintText: 'Contoh: 08:00 - 22:00 WIB',
-                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                prefixIcon: const Icon(Icons.access_time_rounded, size: 20, color: Color(0xFF64748B)),
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF94A3B8),
+                ),
+                prefixIcon: const Icon(
+                  Icons.access_time_rounded,
+                  size: 20,
+                  color: Color(0xFF64748B),
+                ),
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF1A2B48), width: 1.5),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF1A2B48),
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),

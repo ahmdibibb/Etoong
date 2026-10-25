@@ -52,14 +52,12 @@ class PaymentMethods {
   }
 
   /// Check if a payment method is cash (handles both UI and DB values).
-  static bool isCash(String method) =>
-      method == tunaiLabel || method == cashDb;
+  static bool isCash(String method) => method == tunaiLabel || method == cashDb;
 
   /// Check if a payment method is transfer (handles both UI and DB values).
   static bool isTransfer(String method) =>
       method == transferLabel || method == transferDb;
 
   /// Check if a payment method is EDC (handles both UI and DB values).
-  static bool isEdc(String method) =>
-      method == edcLabel || method == edcDb;
+  static bool isEdc(String method) => method == edcLabel || method == edcDb;
 }

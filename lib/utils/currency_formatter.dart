@@ -1,11 +1,9 @@
-
-
 // === Currency Formatter ===
 String formatCurrency(int amount) {
   final formatted = amount.toString().replaceAllMapped(
-        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-        (match) => '${match[1]}.',
-      );
+    RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+    (match) => '${match[1]}.',
+  );
   return 'Rp $formatted';
 }
 

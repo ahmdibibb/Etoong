@@ -9,8 +9,9 @@ class ReceiptDisplayEditSheets {
   /// 1. Modal Struk Pembayaran
   static void showPembayaranSettings(BuildContext context, WidgetRef ref) {
     final settings = ref.read(settingsProvider);
-    final footerController =
-        TextEditingController(text: settings.receiptFooter);
+    final footerController = TextEditingController(
+      text: settings.receiptFooter,
+    );
     String selectedPaper = settings.paperSize;
 
     showModalBottomSheet(
@@ -54,8 +55,11 @@ class ReceiptDisplayEditSheets {
                           color: const Color(0xFFDCFCE7),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.receipt_long,
-                            color: Color(0xFF16A34A), size: 22),
+                        child: const Icon(
+                          Icons.receipt_long,
+                          color: Color(0xFF16A34A),
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       const Expanded(
@@ -73,15 +77,19 @@ class ReceiptDisplayEditSheets {
                             Text(
                               'Bukti lunas transaksi untuk diserahkan ke pelanggan',
                               style: TextStyle(
-                                  fontSize: 12, color: Color(0xFF64748B)),
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close_rounded,
-                            color: Color(0xFF64748B)),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
                     ],
                   ),
@@ -90,9 +98,10 @@ class ReceiptDisplayEditSheets {
                   const Text(
                     'Lebar Kertas Printer',
                     style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155)),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -123,9 +132,10 @@ class ReceiptDisplayEditSheets {
                   const Text(
                     'Pesan Kaki Struk (Footer)',
                     style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155)),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   TextField(
@@ -137,16 +147,19 @@ class ReceiptDisplayEditSheets {
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide:
-                          const BorderSide(color: Color(0xFFE2E8F0)),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
-                            color: Color(0xFF16A34A), width: 1.5),
+                          color: Color(0xFF16A34A),
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -177,7 +190,8 @@ class ReceiptDisplayEditSheets {
                         side: const BorderSide(color: Color(0xFF16A34A)),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -199,7 +213,8 @@ class ReceiptDisplayEditSheets {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
-                                'Pengaturan struk pembayaran berhasil disimpan!'),
+                              'Pengaturan struk pembayaran berhasil disimpan!',
+                            ),
                             backgroundColor: Color(0xFF10B981),
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -210,10 +225,13 @@ class ReceiptDisplayEditSheets {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      child: const Text('Simpan Pengaturan',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Simpan Pengaturan',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ],
@@ -271,8 +289,11 @@ class ReceiptDisplayEditSheets {
                           color: const Color(0xFFFEF9C3),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.request_quote_outlined,
-                            color: Color(0xFFCA8A04), size: 22),
+                        child: const Icon(
+                          Icons.request_quote_outlined,
+                          color: Color(0xFFCA8A04),
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       const Expanded(
@@ -290,15 +311,19 @@ class ReceiptDisplayEditSheets {
                             Text(
                               'Struk untuk menagih pembayaran sebelum transaksi diselesaikan',
                               style: TextStyle(
-                                  fontSize: 12, color: Color(0xFF64748B)),
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close_rounded,
-                            color: Color(0xFF64748B)),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
                     ],
                   ),
@@ -313,14 +338,19 @@ class ReceiptDisplayEditSheets {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.info_outline,
-                            color: Color(0xFFCA8A04), size: 20),
+                        Icon(
+                          Icons.info_outline,
+                          color: Color(0xFFCA8A04),
+                          size: 20,
+                        ),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Struk tagihan menampilkan rincian pesanan dan total yang harus dibayar tanpa catatan pembayaran/kembalian.',
                             style: TextStyle(
-                                fontSize: 12, color: Color(0xFF854D0E)),
+                              fontSize: 12,
+                              color: Color(0xFF854D0E),
+                            ),
                           ),
                         ),
                       ],
@@ -331,9 +361,10 @@ class ReceiptDisplayEditSheets {
                   const Text(
                     'Lebar Kertas Printer',
                     style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155)),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -385,7 +416,8 @@ class ReceiptDisplayEditSheets {
                         side: const BorderSide(color: Color(0xFFCA8A04)),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -398,14 +430,13 @@ class ReceiptDisplayEditSheets {
                       onPressed: () {
                         ref
                             .read(settingsProvider.notifier)
-                            .updateReceiptSettings(
-                              paperSize: selectedPaper,
-                            );
+                            .updateReceiptSettings(paperSize: selectedPaper);
                         Navigator.pop(sheetContext);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
-                                'Pengaturan struk tagihan berhasil disimpan!'),
+                              'Pengaturan struk tagihan berhasil disimpan!',
+                            ),
                             backgroundColor: Color(0xFF10B981),
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -416,10 +447,13 @@ class ReceiptDisplayEditSheets {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      child: const Text('Simpan Pengaturan',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Simpan Pengaturan',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ],
@@ -477,8 +511,11 @@ class ReceiptDisplayEditSheets {
                           color: const Color(0xFFEDE9FE),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.soup_kitchen_outlined,
-                            color: Color(0xFF7C3AED), size: 22),
+                        child: const Icon(
+                          Icons.soup_kitchen_outlined,
+                          color: Color(0xFF7C3AED),
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       const Expanded(
@@ -496,15 +533,19 @@ class ReceiptDisplayEditSheets {
                             Text(
                               'Struk pesanan untuk chef/barista menyiapkan makanan',
                               style: TextStyle(
-                                  fontSize: 12, color: Color(0xFF64748B)),
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close_rounded,
-                            color: Color(0xFF64748B)),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF64748B),
+                        ),
                       ),
                     ],
                   ),
@@ -519,14 +560,19 @@ class ReceiptDisplayEditSheets {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.restaurant,
-                            color: Color(0xFF7C3AED), size: 20),
+                        Icon(
+                          Icons.restaurant,
+                          color: Color(0xFF7C3AED),
+                          size: 20,
+                        ),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Struk dapur berfokus pada jumlah item (qty), nama menu, dan catatan rasa (notes) tanpa menampilkan total harga.',
                             style: TextStyle(
-                                fontSize: 12, color: Color(0xFF5B21B6)),
+                              fontSize: 12,
+                              color: Color(0xFF5B21B6),
+                            ),
                           ),
                         ),
                       ],
@@ -537,9 +583,10 @@ class ReceiptDisplayEditSheets {
                   const Text(
                     'Lebar Kertas Printer',
                     style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155)),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -591,7 +638,8 @@ class ReceiptDisplayEditSheets {
                         side: const BorderSide(color: Color(0xFF7C3AED)),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -604,14 +652,13 @@ class ReceiptDisplayEditSheets {
                       onPressed: () {
                         ref
                             .read(settingsProvider.notifier)
-                            .updateReceiptSettings(
-                              paperSize: selectedPaper,
-                            );
+                            .updateReceiptSettings(paperSize: selectedPaper);
                         Navigator.pop(sheetContext);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
-                                'Pengaturan struk dapur berhasil disimpan!'),
+                              'Pengaturan struk dapur berhasil disimpan!',
+                            ),
                             backgroundColor: Color(0xFF10B981),
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -622,10 +669,13 @@ class ReceiptDisplayEditSheets {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      child: const Text('Simpan Pengaturan',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      child: const Text(
+                        'Simpan Pengaturan',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ],
@@ -653,7 +703,9 @@ class ReceiptDisplayEditSheets {
           color: isSelected ? const Color(0xFFF1F5F9) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? const Color(0xFF1A2B48) : const Color(0xFFE2E8F0),
+            color: isSelected
+                ? const Color(0xFF1A2B48)
+                : const Color(0xFFE2E8F0),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -667,13 +719,18 @@ class ReceiptDisplayEditSheets {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: isSelected ? const Color(0xFF1A2B48) : const Color(0xFF64748B),
+                    color: isSelected
+                        ? const Color(0xFF1A2B48)
+                        : const Color(0xFF64748B),
                   ),
                 ),
                 const Spacer(),
                 if (isSelected)
-                  const Icon(Icons.check_circle_rounded,
-                      color: Color(0xFF1A2B48), size: 18),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Color(0xFF1A2B48),
+                    size: 18,
+                  ),
               ],
             ),
             const SizedBox(height: 2),
@@ -681,7 +738,9 @@ class ReceiptDisplayEditSheets {
               subtitle,
               style: TextStyle(
                 fontSize: 11,
-                color: isSelected ? const Color(0xFF334155) : const Color(0xFF94A3B8),
+                color: isSelected
+                    ? const Color(0xFF334155)
+                    : const Color(0xFF94A3B8),
               ),
             ),
           ],

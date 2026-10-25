@@ -21,8 +21,7 @@ class AttendanceRecord {
   bool get isCheckedOut => clockOut != null;
 
   /// Helper: durasi kerja (null jika belum clock out)
-  Duration? get workDuration =>
-      clockOut?.difference(clockIn);
+  Duration? get workDuration => clockOut?.difference(clockIn);
 
   factory AttendanceRecord.fromJson(Map<String, dynamic> json) {
     // Handle joined employee data

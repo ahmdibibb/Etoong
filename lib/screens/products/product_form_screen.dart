@@ -41,9 +41,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   void _loadProduct() {
     final products = ref.read(productsProvider).value ?? [];
     try {
-      _existingProduct = products.firstWhere(
-        (p) => p.id == widget.productId,
-      );
+      _existingProduct = products.firstWhere((p) => p.id == widget.productId);
       _nameController.text = _existingProduct!.name;
       _priceController.text = _existingProduct!.price.toString();
       _descriptionController.text = _existingProduct!.description ?? '';
@@ -90,10 +88,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
     String? errorMessage;
     if (isEditing) {
-      errorMessage = await ref.read(productsProvider.notifier).updateProduct(
-            widget.productId!,
-            data,
-          );
+      errorMessage = await ref
+          .read(productsProvider.notifier)
+          .updateProduct(widget.productId!, data);
     } else {
       errorMessage = await ref
           .read(productsProvider.notifier)
@@ -132,15 +129,22 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: const Text(
+          'Hapus Produk',
+          style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold),
         ),
-        title: const Text('Hapus Produk', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold)),
-        content: const Text('Apakah Anda yakin ingin menghapus produk ini?', style: TextStyle(fontFamily: 'Inter')),
+        content: const Text(
+          'Apakah Anda yakin ingin menghapus produk ini?',
+          style: TextStyle(fontFamily: 'Inter'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -191,7 +195,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         backgroundColor: AppColors.bg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary, size: 24),
+          icon: const Icon(
+            Icons.arrow_back,
+            color: AppColors.textPrimary,
+            size: 24,
+          ),
           onPressed: () => context.pop(),
         ),
         title: Text(
@@ -216,15 +224,25 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               const SizedBox(height: 4),
               TextFormField(
                 controller: _nameController,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 18, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 18,
+                  color: AppColors.textPrimary,
+                ),
                 decoration: const InputDecoration(
                   filled: true,
                   fillColor: Colors.transparent,
                   hintText: 'Contoh: Kopi Susu Aren',
                   hintStyle: TextStyle(color: AppColors.textMuted),
-                  border: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.border)),
-                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.border)),
-                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.goldBase)),
+                  border: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.goldBase),
+                  ),
                   contentPadding: EdgeInsets.symmetric(vertical: 8),
                   isDense: true,
                 ),
@@ -245,31 +263,55 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   return DropdownMenu<String>(
                     initialSelection: _selectedCategory,
                     width: constraints.maxWidth,
-                    textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 18, color: AppColors.textPrimary),
+                    textStyle: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 18,
+                      color: AppColors.textPrimary,
+                    ),
                     inputDecorationTheme: const InputDecorationTheme(
                       filled: true,
                       fillColor: Colors.transparent,
-                      border: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.border)),
-                      enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.border)),
-                      focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.goldBase)),
+                      border: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.goldBase),
+                      ),
                       contentPadding: EdgeInsets.symmetric(vertical: 8),
                       isDense: true,
                     ),
-                    trailingIcon: const Icon(Icons.keyboard_arrow_down, color: AppColors.goldBase),
-                    selectedTrailingIcon: const Icon(Icons.keyboard_arrow_up, color: AppColors.goldBase),
+                    trailingIcon: const Icon(
+                      Icons.keyboard_arrow_down,
+                      color: AppColors.goldBase,
+                    ),
+                    selectedTrailingIcon: const Icon(
+                      Icons.keyboard_arrow_up,
+                      color: AppColors.goldBase,
+                    ),
                     menuStyle: const MenuStyle(
-                      backgroundColor: WidgetStatePropertyAll(AppColors.surface),
+                      backgroundColor: WidgetStatePropertyAll(
+                        AppColors.surface,
+                      ),
                       elevation: WidgetStatePropertyAll(4),
                     ),
                     dropdownMenuEntries: _categories
-                        .map((c) => DropdownMenuEntry(
-                              value: c,
-                              label: c,
-                              style: const ButtonStyle(
-                                textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: 'Inter', fontSize: 16)),
-                                foregroundColor: WidgetStatePropertyAll(AppColors.textPrimary),
+                        .map(
+                          (c) => DropdownMenuEntry(
+                            value: c,
+                            label: c,
+                            style: const ButtonStyle(
+                              textStyle: WidgetStatePropertyAll(
+                                TextStyle(fontFamily: 'Inter', fontSize: 16),
                               ),
-                            ))
+                              foregroundColor: WidgetStatePropertyAll(
+                                AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        )
                         .toList(),
                     onSelected: (value) {
                       if (value != null) {
@@ -287,15 +329,25 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               TextFormField(
                 controller: _priceController,
                 keyboardType: TextInputType.number,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 18, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 18,
+                  color: AppColors.textPrimary,
+                ),
                 decoration: const InputDecoration(
                   filled: true,
                   fillColor: Colors.transparent,
                   hintText: '0',
                   hintStyle: TextStyle(color: AppColors.textMuted),
-                  border: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.border)),
-                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.border)),
-                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.goldBase)),
+                  border: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.goldBase),
+                  ),
                   contentPadding: EdgeInsets.symmetric(vertical: 8),
                   isDense: true,
                 ),
@@ -317,7 +369,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 5,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 16, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
                 decoration: InputDecoration(
                   hintText: 'Masukkan deskripsi produk',
                   hintStyle: const TextStyle(color: AppColors.textMuted),
@@ -357,7 +413,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     foregroundColor: AppColors.error,
                     side: const BorderSide(color: AppColors.error),
                     padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                   child: Text(
                     'HAPUS PRODUK',
@@ -379,14 +437,19 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   backgroundColor: AppColors.goldBase,
                   foregroundColor: AppColors.bgDark,
                   padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                   elevation: 1,
                 ),
                 child: _isLoading
                     ? const SizedBox(
                         width: 24,
                         height: 24,
-                        child: CircularProgressIndicator(color: AppColors.bgDark, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: AppColors.bgDark,
+                          strokeWidth: 2,
+                        ),
                       )
                     : Text(
                         isEditing ? 'SIMPAN PERUBAHAN' : 'TAMBAH PRODUK',

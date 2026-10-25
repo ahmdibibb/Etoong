@@ -21,7 +21,9 @@ class ReportRevenueChart extends StatelessWidget {
   Widget build(BuildContext context) {
     // Calculate average
     final daysCount = _getDaysCount();
-    final avgDaily = daysCount > 0 ? (report.totalSales / daysCount).round() : 0;
+    final avgDaily = daysCount > 0
+        ? (report.totalSales / daysCount).round()
+        : 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,16 +131,16 @@ class ReportRevenueChart extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // Line Chart
-                SizedBox(
-                  height: 180,
-                  child: _buildLineChart(),
-                ),
+                SizedBox(height: 180, child: _buildLineChart()),
 
                 const SizedBox(height: 14),
 
                 // Insight Snippet (Stitch Style)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.stitchContainerLow,
                     borderRadius: BorderRadius.circular(10),
@@ -236,7 +238,11 @@ class ReportRevenueChart extends StatelessWidget {
         }
       }
     } else if (period == ReportPeriod.monthly) {
-      final daysInMonth = DateTime(report.startDate.year, report.startDate.month + 1, 0).day;
+      final daysInMonth = DateTime(
+        report.startDate.year,
+        report.startDate.month + 1,
+        0,
+      ).day;
       for (int i = 1; i <= daysInMonth; i++) {
         labels.add(i.toString());
       }
@@ -275,7 +281,11 @@ class ReportRevenueChart extends StatelessWidget {
         }
         for (var tx in report.transactions) {
           final txDate = tx.createdAt.toLocal();
-          final startMidnight = DateTime(report.startDate.year, report.startDate.month, report.startDate.day);
+          final startMidnight = DateTime(
+            report.startDate.year,
+            report.startDate.month,
+            report.startDate.day,
+          );
           final txMidnight = DateTime(txDate.year, txDate.month, txDate.day);
           final txDiffDays = txMidnight.difference(startMidnight).inDays;
           int weekIndex = (txDiffDays / 7).floor();
@@ -286,7 +296,11 @@ class ReportRevenueChart extends StatelessWidget {
           totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
         }
       } else {
-        var current = DateTime(report.startDate.year, report.startDate.month, 1);
+        var current = DateTime(
+          report.startDate.year,
+          report.startDate.month,
+          1,
+        );
         final end = DateTime(report.endDate.year, report.endDate.month, 1);
         final Map<String, String> monthKeysToLabels = {};
 
@@ -344,9 +358,15 @@ class ReportRevenueChart extends StatelessWidget {
         ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
-          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -356,12 +376,15 @@ class ReportRevenueChart extends StatelessWidget {
                 if (value % 1 != 0) return const SizedBox.shrink();
 
                 final idx = value.toInt();
-                if (idx < 0 || idx >= labels.length) return const SizedBox.shrink();
+                if (idx < 0 || idx >= labels.length)
+                  return const SizedBox.shrink();
 
                 if (period == ReportPeriod.monthly && idx % 3 != 0) {
                   return const SizedBox.shrink();
                 }
-                if (period == ReportPeriod.custom && labels.length > 15 && idx % 3 != 0) {
+                if (period == ReportPeriod.custom &&
+                    labels.length > 15 &&
+                    idx % 3 != 0) {
                   return const SizedBox.shrink();
                 }
 
@@ -386,7 +409,10 @@ class ReportRevenueChart extends StatelessWidget {
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => Colors.white,
             tooltipBorder: const BorderSide(color: AppColors.stitchBorder),
-            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 return LineTooltipItem(
@@ -415,7 +441,9 @@ class ReportRevenueChart extends StatelessWidget {
                 final isPeak = index == peakIndex && spot.y > 0;
                 return FlDotCirclePainter(
                   radius: isPeak ? 4.5 : 3,
-                  color: isPeak ? AppColors.stitchPrimary : AppColors.stitchAccent,
+                  color: isPeak
+                      ? AppColors.stitchPrimary
+                      : AppColors.stitchAccent,
                   strokeWidth: 2,
                   strokeColor: Colors.white,
                 );

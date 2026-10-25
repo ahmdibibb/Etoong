@@ -55,7 +55,14 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
           // Set to 23:59:59 for end date
           _endDate = DateTime(date.year, date.month, date.day, 23, 59, 59);
           // Ensure start date is 00:00:00
-          _startDate = DateTime(_startDate!.year, _startDate!.month, _startDate!.day, 0, 0, 0);
+          _startDate = DateTime(
+            _startDate!.year,
+            _startDate!.month,
+            _startDate!.day,
+            0,
+            0,
+            0,
+          );
         }
       } else {
         _startDate = DateTime(date.year, date.month, date.day, 0, 0, 0);
@@ -108,7 +115,9 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: AppColors.borderLight.withValues(alpha: 0.5),
+          ),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, size: 20, color: AppColors.textPrimary),
@@ -123,30 +132,44 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: days
-            .map((e) => Expanded(
-                  child: Center(
-                    child: Text(
-                      e,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
+            .map(
+              (e) => Expanded(
+                child: Center(
+                  child: Text(
+                    e,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                ))
+                ),
+              ),
+            )
             .toList(),
       ),
     );
   }
 
   Widget _buildCalendarGrid() {
-    final daysInMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 0).day;
-    final firstDayOfMonth = DateTime(_currentMonth.year, _currentMonth.month, 1);
+    final daysInMonth = DateTime(
+      _currentMonth.year,
+      _currentMonth.month + 1,
+      0,
+    ).day;
+    final firstDayOfMonth = DateTime(
+      _currentMonth.year,
+      _currentMonth.month,
+      1,
+    );
     // 0 = Sunday, 1 = Monday ... 6 = Saturday
-    int offset = firstDayOfMonth.weekday % 7; 
+    int offset = firstDayOfMonth.weekday % 7;
 
-    final prevMonthDays = DateTime(_currentMonth.year, _currentMonth.month, 0).day;
+    final prevMonthDays = DateTime(
+      _currentMonth.year,
+      _currentMonth.month,
+      0,
+    ).day;
     final totalCells = 42; // 6 rows of 7
 
     List<Widget> cells = [];
@@ -178,7 +201,11 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
     );
   }
 
-  Widget _buildDayCell(int day, {required bool isCurrentMonth, DateTime? date}) {
+  Widget _buildDayCell(
+    int day, {
+    required bool isCurrentMonth,
+    DateTime? date,
+  }) {
     if (!isCurrentMonth || date == null) {
       return Center(
         child: Text(
@@ -195,7 +222,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
     final isSelected = _isDaySelected(date);
     final inRange = _isDayInRange(date);
     final isToday = _isSameDay(date, DateTime.now());
-    
+
     // Background handling for range connecting lines
     Widget innerCell = Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -208,8 +235,12 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
         '$day',
         style: TextStyle(
           fontSize: 14,
-          fontWeight: isSelected ? FontWeight.w600 : (isToday ? FontWeight.bold : FontWeight.w500),
-          color: isSelected ? Colors.white : (isToday ? AppColors.info : AppColors.textPrimary),
+          fontWeight: isSelected
+              ? FontWeight.w600
+              : (isToday ? FontWeight.bold : FontWeight.w500),
+          color: isSelected
+              ? Colors.white
+              : (isToday ? AppColors.info : AppColors.textPrimary),
         ),
       ),
     );
@@ -226,14 +257,18 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
         child: clickableCell,
       );
     }
-    
+
     // Connective highlights for start/end dates
     if (isSelected && _startDate != null && _endDate != null) {
-      if (_isSameDay(date, _startDate!) && !_isSameDay(_startDate!, _endDate!)) {
+      if (_isSameDay(date, _startDate!) &&
+          !_isSameDay(_startDate!, _endDate!)) {
         return Stack(
           children: [
             Positioned(
-              right: 0, top: 0, bottom: 0, left: 24, // draw to right
+              right: 0,
+              top: 0,
+              bottom: 0,
+              left: 24, // draw to right
               child: Container(color: AppColors.infoDim.withValues(alpha: 0.5)),
             ),
             clickableCell,
@@ -244,7 +279,10 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
         return Stack(
           children: [
             Positioned(
-              left: 0, top: 0, bottom: 0, right: 24, // draw to left
+              left: 0,
+              top: 0,
+              bottom: 0,
+              right: 24, // draw to left
               child: Container(color: AppColors.infoDim.withValues(alpha: 0.5)),
             ),
             clickableCell,
@@ -304,7 +342,16 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
                         context,
                         DateTimeRange(
                           start: _startDate!,
-                          end: _endDate ?? DateTime(_startDate!.year, _startDate!.month, _startDate!.day, 23, 59, 59),
+                          end:
+                              _endDate ??
+                              DateTime(
+                                _startDate!.year,
+                                _startDate!.month,
+                                _startDate!.day,
+                                23,
+                                59,
+                                59,
+                              ),
                         ),
                       );
                     }
@@ -316,9 +363,15 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                   ),
-                  child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: const Text(
+                    'Simpan',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),

@@ -33,8 +33,11 @@ class RevenueChartSection extends ConsumerWidget {
     bool hasDiff = false;
 
     if (dailySales.length >= 2) {
-      final today = ((dailySales.last['total'] as num?)?.toInt() ?? 0).toDouble();
-      final yesterday = ((dailySales[dailySales.length - 2]['total'] as num?)?.toInt() ?? 0).toDouble();
+      final today = ((dailySales.last['total'] as num?)?.toInt() ?? 0)
+          .toDouble();
+      final yesterday =
+          ((dailySales[dailySales.length - 2]['total'] as num?)?.toInt() ?? 0)
+              .toDouble();
 
       if (yesterday > 0) {
         final diff = today - yesterday;
@@ -86,7 +89,10 @@ class RevenueChartSection extends ConsumerWidget {
                       ),
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF4F8FB),
                           borderRadius: BorderRadius.circular(4),
@@ -129,9 +135,13 @@ class RevenueChartSection extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          isUp ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                          isUp
+                              ? Icons.trending_up_rounded
+                              : Icons.trending_down_rounded,
                           size: 14,
-                          color: isUp ? AppColors.stitchPrimary : AppColors.error,
+                          color: isUp
+                              ? AppColors.stitchPrimary
+                              : AppColors.error,
                         ),
                         const SizedBox(width: 2),
                         Text(
@@ -139,7 +149,9 @@ class RevenueChartSection extends ConsumerWidget {
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: isUp ? AppColors.stitchPrimary : AppColors.error,
+                            color: isUp
+                                ? AppColors.stitchPrimary
+                                : AppColors.error,
                           ),
                         ),
                       ],
@@ -210,9 +222,15 @@ class RevenueChartSection extends ConsumerWidget {
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            leftTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -234,7 +252,9 @@ class RevenueChartSection extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                        color: isToday ? AppColors.stitchPrimary : AppColors.stitchTextMuted,
+                        color: isToday
+                            ? AppColors.stitchPrimary
+                            : AppColors.stitchTextMuted,
                       ),
                     ),
                   );
@@ -246,7 +266,10 @@ class RevenueChartSection extends ConsumerWidget {
             touchTooltipData: LineTouchTooltipData(
               getTooltipColor: (_) => Colors.white,
               tooltipBorder: const BorderSide(color: AppColors.stitchBorder),
-              tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              tooltipPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
               getTooltipItems: (touchedSpots) {
                 return touchedSpots.map((spot) {
                   return LineTooltipItem(
@@ -275,7 +298,9 @@ class RevenueChartSection extends ConsumerWidget {
                   final isToday = index == spots.length - 1;
                   return FlDotCirclePainter(
                     radius: isToday ? 4.5 : 3,
-                    color: isToday ? AppColors.stitchPrimary : AppColors.stitchAccent,
+                    color: isToday
+                        ? AppColors.stitchPrimary
+                        : AppColors.stitchAccent,
                     strokeWidth: 2,
                     strokeColor: Colors.white,
                   );

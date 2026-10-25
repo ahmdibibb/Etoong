@@ -11,9 +11,9 @@ class CartItem {
 
   /// Serialize for local persistence
   Map<String, dynamic> toJson() => {
-        'product': product.toFullJson(),
-        'quantity': quantity,
-      };
+    'product': product.toFullJson(),
+    'quantity': quantity,
+  };
 
   /// Deserialize from local persistence
   factory CartItem.fromJson(Map<String, dynamic> json) {
@@ -24,9 +24,6 @@ class CartItem {
   }
 
   CartItem copyWith({int? quantity}) {
-    return CartItem(
-      product: product,
-      quantity: quantity ?? this.quantity,
-    );
+    return CartItem(product: product, quantity: quantity ?? this.quantity);
   }
 }

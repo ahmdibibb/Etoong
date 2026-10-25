@@ -185,7 +185,10 @@ class PaymentMethodPieChart extends StatelessWidget {
                       centerSpaceRadius: 35,
                       sections: [
                         PieChartSectionData(
-                          value: cashPercentage == 0 && edcPercentage == 0 && transferPercentage == 0
+                          value:
+                              cashPercentage == 0 &&
+                                  edcPercentage == 0 &&
+                                  transferPercentage == 0
                               ? 1
                               : cashPercentage,
                           color: AppTheme.primary,
@@ -200,7 +203,10 @@ class PaymentMethodPieChart extends StatelessWidget {
                           ),
                         ),
                         PieChartSectionData(
-                          value: cashPercentage == 0 && edcPercentage == 0 && transferPercentage == 0
+                          value:
+                              cashPercentage == 0 &&
+                                  edcPercentage == 0 &&
+                                  transferPercentage == 0
                               ? 1
                               : edcPercentage,
                           color: AppTheme.chartSecondary,
@@ -215,7 +221,10 @@ class PaymentMethodPieChart extends StatelessWidget {
                           ),
                         ),
                         PieChartSectionData(
-                          value: cashPercentage == 0 && edcPercentage == 0 && transferPercentage == 0
+                          value:
+                              cashPercentage == 0 &&
+                                  edcPercentage == 0 &&
+                                  transferPercentage == 0
                               ? 1
                               : transferPercentage,
                           color: const Color(0xFFA855F7), // Purple for Transfer
@@ -238,11 +247,23 @@ class PaymentMethodPieChart extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _legendItem('Tunai', AppTheme.primary, formatCurrency(cashTotal)),
+                    _legendItem(
+                      'Tunai',
+                      AppTheme.primary,
+                      formatCurrency(cashTotal),
+                    ),
                     const SizedBox(height: 8),
-                    _legendItem('EDC', AppTheme.chartSecondary, formatCurrency(edcTotal)),
+                    _legendItem(
+                      'EDC',
+                      AppTheme.chartSecondary,
+                      formatCurrency(edcTotal),
+                    ),
                     const SizedBox(height: 8),
-                    _legendItem('Transfer', const Color(0xFFA855F7), formatCurrency(transferTotal)),
+                    _legendItem(
+                      'Transfer',
+                      const Color(0xFFA855F7),
+                      formatCurrency(transferTotal),
+                    ),
                   ],
                 ),
               ],
@@ -278,10 +299,7 @@ class PaymentMethodPieChart extends StatelessWidget {
             ),
             Text(
               value,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppTheme.textMuted,
-              ),
+              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
             ),
           ],
         ),

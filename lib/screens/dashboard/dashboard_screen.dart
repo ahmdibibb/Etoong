@@ -49,10 +49,7 @@ class DashboardScreen extends ConsumerWidget {
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: Border(
-                  bottom: BorderSide(
-                    color: AppColors.stitchBorder,
-                    width: 1,
-                  ),
+                  bottom: BorderSide(color: AppColors.stitchBorder, width: 1),
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -172,7 +169,10 @@ class DashboardScreen extends ConsumerWidget {
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

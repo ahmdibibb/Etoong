@@ -59,7 +59,8 @@ class ReceiptPreview {
           id: 'sample-k2',
           transactionId: 'sample-kitchen-tx',
           productId: 'prod-2',
-          productName: 'Nasi Goreng Spesial (Pedas Sedang, Telur Ceplok Matang)',
+          productName:
+              'Nasi Goreng Spesial (Pedas Sedang, Telur Ceplok Matang)',
           productPrice: 28000,
           quantity: 1,
           subtotal: 28000,
@@ -150,7 +151,9 @@ class ReceiptPreview {
       ];
 
       const int subtotal = 102000;
-      final int tax = settings.taxEnabled ? (subtotal * settings.taxRate / 100).round() : 0;
+      final int tax = settings.taxEnabled
+          ? (subtotal * settings.taxRate / 100).round()
+          : 0;
       final int total = subtotal + tax;
 
       final sampleTx = Transaction(
@@ -219,7 +222,9 @@ class ReceiptPreview {
     ];
 
     const int subtotal = 102000;
-    final int tax = settings.taxEnabled ? (subtotal * settings.taxRate / 100).round() : 0;
+    final int tax = settings.taxEnabled
+        ? (subtotal * settings.taxRate / 100).round()
+        : 0;
     final int total = subtotal + tax;
 
     final sampleTx = Transaction(
@@ -287,9 +292,12 @@ class ReceiptPreviewDialog extends StatelessWidget {
     final subtotal = transaction.resolvedSubtotal;
     final taxAmount = transaction.resolvedTax;
     final isPrinterConfigured =
-        settings.printerMacAddress != null && settings.printerMacAddress!.isNotEmpty;
-    final totalItemCount =
-        transaction.items.fold<int>(0, (sum, item) => sum + item.quantity);
+        settings.printerMacAddress != null &&
+        settings.printerMacAddress!.isNotEmpty;
+    final totalItemCount = transaction.items.fold<int>(
+      0,
+      (sum, item) => sum + item.quantity,
+    );
     final effectiveType = _effectiveType;
 
     // Theme tokens based on receipt type
@@ -306,7 +314,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
       headerBannerBg = const Color(0xFFEDE9FE);
       headerAccentColor = const Color(0xFF7C3AED);
       headerIcon = Icons.soup_kitchen_rounded;
-      headerTitle = isPreviewOnly ? 'Pratinjau Struk Dapur' : 'Pesanan Masuk Dapur';
+      headerTitle = isPreviewOnly
+          ? 'Pratinjau Struk Dapur'
+          : 'Pesanan Masuk Dapur';
       headerSubtitle = 'Tiket pesanan untuk koki & barista';
       statusBadge = 'Dapur / KOT';
       badgeBg = const Color(0xFFDDD6FE);
@@ -315,7 +325,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
       headerBannerBg = const Color(0xFFFEF9C3);
       headerAccentColor = const Color(0xFFCA8A04);
       headerIcon = Icons.request_quote_rounded;
-      headerTitle = isPreviewOnly ? 'Pratinjau Struk Tagihan' : 'Tagihan Sementara (Bill)';
+      headerTitle = isPreviewOnly
+          ? 'Pratinjau Struk Tagihan'
+          : 'Tagihan Sementara (Bill)';
       headerSubtitle = 'Menunggu pembayaran di kasir';
       statusBadge = 'Belum Lunas';
       badgeBg = const Color(0xFFFEF08A);
@@ -324,7 +336,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
       headerBannerBg = const Color(0xFFDCFCE7);
       headerAccentColor = const Color(0xFF16A34A);
       headerIcon = Icons.check_circle_rounded;
-      headerTitle = isPreviewOnly ? 'Pratinjau Struk Pembayaran' : 'Transaksi Berhasil';
+      headerTitle = isPreviewOnly
+          ? 'Pratinjau Struk Pembayaran'
+          : 'Transaksi Berhasil';
       headerSubtitle = transaction.cashierId?.isNotEmpty == true
           ? 'Kasir: ${transaction.cashierId}'
           : 'Kasir Utama';
@@ -355,7 +369,11 @@ class ReceiptPreviewDialog extends StatelessWidget {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.close, color: stitchTextDark, size: 24),
+                    icon: const Icon(
+                      Icons.close,
+                      color: stitchTextDark,
+                      size: 24,
+                    ),
                     onPressed: () => Navigator.pop(context),
                     tooltip: 'Tutup',
                   ),
@@ -387,14 +405,19 @@ class ReceiptPreviewDialog extends StatelessWidget {
                       children: [
                         // Status announcement banner
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           margin: const EdgeInsets.only(bottom: 16),
                           decoration: BoxDecoration(
                             color: headerBannerBg,
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
-                                color: headerAccentColor.withValues(alpha: 0.08),
+                                color: headerAccentColor.withValues(
+                                  alpha: 0.08,
+                                ),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
                               ),
@@ -440,8 +463,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                 ),
                               ),
                               Container(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: badgeBg,
                                   borderRadius: BorderRadius.circular(20),
@@ -483,15 +508,28 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               // Paper Content
                               Container(
                                 color: Colors.white,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 14,
+                                ),
                                 child: effectiveType == 'Dapur'
-                                    ? _buildDapurReceipt(context, totalItemCount)
+                                    ? _buildDapurReceipt(
+                                        context,
+                                        totalItemCount,
+                                      )
                                     : (effectiveType == 'Tagihan'
-                                        ? _buildTagihanReceipt(
-                                            context, subtotal, taxAmount, totalItemCount)
-                                        : _buildPembayaranReceipt(
-                                            context, subtotal, taxAmount, totalItemCount)),
+                                          ? _buildTagihanReceipt(
+                                              context,
+                                              subtotal,
+                                              taxAmount,
+                                              totalItemCount,
+                                            )
+                                          : _buildPembayaranReceipt(
+                                              context,
+                                              subtotal,
+                                              taxAmount,
+                                              totalItemCount,
+                                            )),
                               ),
 
                               // Bottom Serrated Sawtooth Edge
@@ -508,7 +546,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
                         // ─── Thermal Printer Status Bar ───
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(12),
@@ -526,7 +567,11 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               Expanded(
                                 child: Row(
                                   children: [
-                                    Icon(Icons.print, size: 18, color: headerAccentColor),
+                                    Icon(
+                                      Icons.print,
+                                      size: 18,
+                                      color: headerAccentColor,
+                                    ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
@@ -546,12 +591,16 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Container(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -568,7 +617,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      isPrinterConfigured ? 'Terhubung' : 'Siap Cetak',
+                                      isPrinterConfigured
+                                          ? 'Terhubung'
+                                          : 'Siap Cetak',
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w600,
@@ -657,16 +708,23 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                   );
                                 }
                               },
-                              icon: const Icon(Icons.bluetooth_connected, size: 18),
+                              icon: const Icon(
+                                Icons.bluetooth_connected,
+                                size: 18,
+                              ),
                               label: const Text(
                                 'Cetak Thermal',
                                 style: TextStyle(
-                                    fontSize: 12.5, fontWeight: FontWeight.w700),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: headerAccentColor,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -690,8 +748,11 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                   receiptType: effectiveType,
                                 );
                               },
-                              icon: Icon(Icons.picture_as_pdf,
-                                  size: 18, color: headerAccentColor),
+                              icon: Icon(
+                                Icons.picture_as_pdf,
+                                size: 18,
+                                color: headerAccentColor,
+                              ),
                               label: const Text(
                                 'Simpan PDF',
                                 style: TextStyle(
@@ -702,7 +763,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: headerBannerBg,
                                 foregroundColor: headerAccentColor,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -727,7 +790,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
                             color: stitchPrimary,
                           ),
                           label: Text(
-                            isPreviewOnly ? 'Tutup Pratinjau' : 'Selesai & Transaksi Baru',
+                            isPreviewOnly
+                                ? 'Tutup Pratinjau'
+                                : 'Selesai & Transaksi Baru',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -835,7 +900,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu Masuk',
-          DateFormat('dd MMM yyyy, HH:mm:ss').format(transaction.createdAt.toLocal()),
+          DateFormat(
+            'dd MMM yyyy, HH:mm:ss',
+          ).format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -862,7 +929,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF111827),
                         borderRadius: BorderRadius.circular(4),
@@ -896,7 +966,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(left: 32),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFEF2F2),
                         borderRadius: BorderRadius.circular(4),
@@ -948,7 +1021,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     width: 14,
                     height: 14,
                     decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFF374151), width: 1.5),
+                      border: Border.all(
+                        color: const Color(0xFF374151),
+                        width: 1.5,
+                      ),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1043,20 +1119,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
           settings.storeAddress.isNotEmpty
               ? settings.storeAddress
               : 'Jl. Sudirman No. 42, Senayan, Jakarta Selatan',
-          style: const TextStyle(
-            fontSize: 11,
-            color: stitchTextMuted,
-          ),
+          style: const TextStyle(fontSize: 11, color: stitchTextMuted),
           textAlign: TextAlign.center,
         ),
         if (settings.storePhone.isNotEmpty) ...[
           const SizedBox(height: 1),
           Text(
             'Telp: ${settings.storePhone}',
-            style: const TextStyle(
-              fontSize: 11,
-              color: stitchTextMuted,
-            ),
+            style: const TextStyle(fontSize: 11, color: stitchTextMuted),
             textAlign: TextAlign.center,
           ),
         ],
@@ -1087,12 +1157,18 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         const ThermalDashedDivider(verticalPadding: 8),
 
-        MockupReceiptRow('No. Tagihan', transaction.invoiceNumber,
-            isBold: true, isMono: true),
+        MockupReceiptRow(
+          'No. Tagihan',
+          transaction.invoiceNumber,
+          isBold: true,
+          isMono: true,
+        ),
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu',
-          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+          DateFormat(
+            'dd MMM yyyy, HH:mm',
+          ).format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -1257,7 +1333,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (settings.bankName.isNotEmpty && settings.bankAccount.isNotEmpty) ...[
+              if (settings.bankName.isNotEmpty &&
+                  settings.bankAccount.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   'Transfer Bank: ${settings.bankName} ${settings.bankAccount}',
@@ -1270,7 +1347,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
                 if (settings.bankAccountHolder.isNotEmpty)
                   Text(
                     'a.n. ${settings.bankAccountHolder}',
-                    style: const TextStyle(fontSize: 10, color: Color(0xFF854D0E)),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF854D0E),
+                    ),
                   ),
               ],
               const SizedBox(height: 4),
@@ -1353,20 +1433,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
           settings.storeAddress.isNotEmpty
               ? settings.storeAddress
               : 'Jl. Sudirman No. 42, Senayan, Jakarta Selatan',
-          style: const TextStyle(
-            fontSize: 11,
-            color: stitchTextMuted,
-          ),
+          style: const TextStyle(fontSize: 11, color: stitchTextMuted),
           textAlign: TextAlign.center,
         ),
         if (settings.storePhone.isNotEmpty) ...[
           const SizedBox(height: 1),
           Text(
             'Telp: ${settings.storePhone}',
-            style: const TextStyle(
-              fontSize: 11,
-              color: stitchTextMuted,
-            ),
+            style: const TextStyle(fontSize: 11, color: stitchTextMuted),
             textAlign: TextAlign.center,
           ),
         ],
@@ -1404,12 +1478,18 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         const ThermalDashedDivider(verticalPadding: 8),
 
-        MockupReceiptRow('No. Struk', transaction.invoiceNumber,
-            isBold: true, isMono: true),
+        MockupReceiptRow(
+          'No. Struk',
+          transaction.invoiceNumber,
+          isBold: true,
+          isMono: true,
+        ),
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu',
-          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+          DateFormat(
+            'dd MMM yyyy, HH:mm',
+          ).format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -1573,11 +1653,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     color: Color(0xFF15803D),
                   ),
                 ),
-                Icon(
-                  Icons.verified,
-                  size: 14,
-                  color: Color(0xFF16A34A),
-                ),
+                Icon(Icons.verified, size: 14, color: Color(0xFF16A34A)),
               ],
             ),
           ),

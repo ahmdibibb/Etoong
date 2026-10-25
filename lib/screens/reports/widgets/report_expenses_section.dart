@@ -51,7 +51,10 @@ class ReportExpensesSection extends ConsumerWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.stitchContainerLow,
                       borderRadius: BorderRadius.circular(12),
@@ -69,7 +72,10 @@ class ReportExpensesSection extends ConsumerWidget {
                   GestureDetector(
                     onTap: () => context.go('/rekap-kas'),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.stitchContainerLow,
                         borderRadius: BorderRadius.circular(12),
@@ -112,7 +118,10 @@ class ReportExpensesSection extends ConsumerWidget {
             decoration: AppColors.cardDecoration(radius: 16),
             child: report.expenses.isEmpty
                 ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 24,
+                      horizontal: 16,
+                    ),
                     child: Center(
                       child: Column(
                         children: [
@@ -191,7 +200,10 @@ class _ExpenseTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canDelete = DateRange.isToday(expense.expenseDate);
-    final timeStr = DateFormat('dd MMM, HH:mm', 'id_ID').format(expense.createdAt);
+    final timeStr = DateFormat(
+      'dd MMM, HH:mm',
+      'id_ID',
+    ).format(expense.createdAt);
 
     final tile = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -223,7 +235,8 @@ class _ExpenseTile extends ConsumerWidget {
                     color: AppColors.stitchTextDark,
                   ),
                 ),
-                if (expense.description != null && expense.description!.isNotEmpty)
+                if (expense.description != null &&
+                    expense.description!.isNotEmpty)
                   Text(
                     expense.description!,
                     style: GoogleFonts.inter(
@@ -311,7 +324,9 @@ class _ExpenseTile extends ConsumerWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: () async {
               Navigator.pop(ctx, true);
@@ -320,11 +335,15 @@ class _ExpenseTile extends ConsumerWidget {
                 await repo.deleteExpense(expense.id, expense.expenseDate);
                 ref.invalidate(reportDataProvider);
                 ref.invalidate(
-                  dailySummaryProvider(DateRange.startOfDay(expense.expenseDate)),
+                  dailySummaryProvider(
+                    DateRange.startOfDay(expense.expenseDate),
+                  ),
                 );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Pengeluaran berhasil dihapus')),
+                    const SnackBar(
+                      content: Text('Pengeluaran berhasil dihapus'),
+                    ),
                   );
                 }
               } catch (e) {

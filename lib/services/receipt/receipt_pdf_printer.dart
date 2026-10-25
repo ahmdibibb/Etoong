@@ -33,8 +33,10 @@ class ReceiptPdfPrinter {
         build: (pw.Context context) {
           // ─── 1. STRUK DAPUR (KITCHEN TICKET) ───
           if (effectiveType == 'Dapur') {
-            final totalCount =
-                transaction.items.fold<int>(0, (sum, i) => sum + i.quantity);
+            final totalCount = transaction.items.fold<int>(
+              0,
+              (sum, i) => sum + i.quantity,
+            );
             return pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
@@ -82,8 +84,9 @@ class ReceiptPdfPrinter {
                 _pdfRow('No. Pesanan', transaction.invoiceNumber, isBold: true),
                 _pdfRow(
                   'Waktu Masuk',
-                  DateFormat('dd MMM yyyy, HH:mm:ss')
-                      .format(transaction.createdAt.toLocal()),
+                  DateFormat(
+                    'dd MMM yyyy, HH:mm:ss',
+                  ).format(transaction.createdAt.toLocal()),
                 ),
                 _pdfRow('Server / Kasir', transaction.cashierId ?? 'Kasir 1'),
 
@@ -104,7 +107,9 @@ class ReceiptPdfPrinter {
                           children: [
                             pw.Container(
                               padding: const pw.EdgeInsets.symmetric(
-                                  horizontal: 4, vertical: 1),
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
                               decoration: pw.BoxDecoration(
                                 color: PdfColors.black,
                                 borderRadius: pw.BorderRadius.circular(2),
@@ -227,22 +232,30 @@ class ReceiptPdfPrinter {
               pw.SizedBox(height: 6),
 
               // Info
-              _pdfRow('Metode Pembayaran',
-                  effectiveType == 'Tagihan' ? '-' : method,
-                  isBold: true),
+              _pdfRow(
+                'Metode Pembayaran',
+                effectiveType == 'Tagihan' ? '-' : method,
+                isBold: true,
+              ),
               _pdfRow(
                 effectiveType == 'Tagihan' ? 'No. Tagihan' : 'No. Pesanan',
                 transaction.invoiceNumber,
                 isBold: true,
               ),
               _pdfRow(
-                effectiveType == 'Tagihan' ? 'Tanggal Tagihan' : 'Tanggal Bayar',
-                DateFormat('dd MMM yyyy, HH:mm')
-                    .format(transaction.createdAt.toLocal()),
+                effectiveType == 'Tagihan'
+                    ? 'Tanggal Tagihan'
+                    : 'Tanggal Bayar',
+                DateFormat(
+                  'dd MMM yyyy, HH:mm',
+                ).format(transaction.createdAt.toLocal()),
                 isBold: true,
               ),
-              _pdfRow('Kasir', transaction.cashierId ?? 'Kasir Utama',
-                  isBold: true),
+              _pdfRow(
+                'Kasir',
+                transaction.cashierId ?? 'Kasir Utama',
+                isBold: true,
+              ),
 
               pw.SizedBox(height: 4),
               pw.Divider(thickness: 1, borderStyle: pw.BorderStyle.dashed),
@@ -363,8 +376,8 @@ class ReceiptPdfPrinter {
                   effectiveType == 'Tagihan'
                       ? 'Mohon periksa pesanan Anda sebelum membayar.'
                       : (settings.receiptFooter.isNotEmpty
-                          ? settings.receiptFooter
-                          : 'Terima kasih atas pembelian Anda'),
+                            ? settings.receiptFooter
+                            : 'Terima kasih atas pembelian Anda'),
                   style: const pw.TextStyle(
                     fontSize: 8.5,
                     color: PdfColors.grey800,

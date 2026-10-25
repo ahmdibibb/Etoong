@@ -20,7 +20,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  
+
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
 
@@ -56,7 +56,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (errorMessage == null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Registrasi berhasil! Silakan login untuk melanjutkan.'),
+          content: Text(
+            'Registrasi berhasil! Silakan login untuk melanjutkan.',
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -121,7 +123,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     setState(() => _obscurePassword = !_obscurePassword);
                   },
                   validator: (val) {
-                    if (val == null || val.isEmpty) return 'Password wajib diisi';
+                    if (val == null || val.isEmpty)
+                      return 'Password wajib diisi';
                     if (val.length < 6) return 'Password minimal 6 karakter';
                     return null;
                   },
@@ -160,10 +163,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   children: [
                     const Text(
                       "Sudah punya akun? ",
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.black87,
-                      ),
+                      style: TextStyle(fontSize: 14, color: Colors.black87),
                     ),
                     GestureDetector(
                       onTap: () => context.pushReplacement('/login'),

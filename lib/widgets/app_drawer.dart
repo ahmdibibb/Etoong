@@ -13,7 +13,11 @@ class AppDrawer extends ConsumerWidget {
 
   const AppDrawer({super.key, this.currentRoute});
 
-  void _navigate(BuildContext context, String targetRoute, {bool isPush = false}) {
+  void _navigate(
+    BuildContext context,
+    String targetRoute, {
+    bool isPush = false,
+  }) {
     // Tutup drawer terlebih dahulu
     final navigator = Navigator.of(context, rootNavigator: true);
     if (navigator.canPop()) {
@@ -35,9 +39,7 @@ class AppDrawer extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             Container(
@@ -65,10 +67,7 @@ class AppDrawer extends ConsumerWidget {
         ),
         content: const Text(
           'Apakah Anda yakin ingin keluar dari aplikasi Kopras?',
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.textSecondary,
-          ),
+          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
@@ -121,7 +120,9 @@ class AppDrawer extends ConsumerWidget {
         activeRoute = GoRouterState.of(context).uri.toString();
       } catch (_) {
         try {
-          activeRoute = GoRouter.of(context).routerDelegate.currentConfiguration.uri.toString();
+          activeRoute = GoRouter.of(
+            context,
+          ).routerDelegate.currentConfiguration.uri.toString();
         } catch (_) {
           activeRoute = '/dashboard';
         }
@@ -148,7 +149,10 @@ class AppDrawer extends ConsumerWidget {
             // ─── Navigation List ───
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 children: [
                   _buildSectionHeader('MENU UTAMA'),
                   _buildMenuItem(
@@ -186,7 +190,8 @@ class AppDrawer extends ConsumerWidget {
                     title: 'Rekap Kas',
                     subtitle: 'Kas harian & pengeluaran',
                     route: '/rekap-kas',
-                    isActive: activeRoute.startsWith('/rekap-kas') ||
+                    isActive:
+                        activeRoute.startsWith('/rekap-kas') ||
                         activeRoute.startsWith('/kalkulasi'),
                   ),
                   _buildMenuItem(
@@ -256,11 +261,7 @@ class AppDrawer extends ConsumerWidget {
       ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF0F1E36),
-            Color(0xFF1A2B48),
-            Color(0xFF243B61),
-          ],
+          colors: [Color(0xFF0F1E36), Color(0xFF1A2B48), Color(0xFF243B61)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -345,7 +346,9 @@ class AppDrawer extends ConsumerWidget {
               children: [
                 profileAsync.when(
                   data: (profile) {
-                    final initial = (profile?.fullName != null && profile!.fullName.isNotEmpty)
+                    final initial =
+                        (profile?.fullName != null &&
+                            profile!.fullName.isNotEmpty)
                         ? profile.fullName[0].toUpperCase()
                         : 'K';
                     return CircleAvatar(
@@ -376,7 +379,11 @@ class AppDrawer extends ConsumerWidget {
                   error: (_, _) => CircleAvatar(
                     radius: 20,
                     backgroundColor: Colors.white.withValues(alpha: 0.15),
-                    child: const Icon(Icons.person, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.person,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -406,7 +413,9 @@ class AppDrawer extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        settings.storeName.isNotEmpty ? settings.storeName : 'Toko Utama',
+                        settings.storeName.isNotEmpty
+                            ? settings.storeName
+                            : 'Toko Utama',
                         style: const TextStyle(
                           fontSize: 11,
                           color: Color(0xFFCBD5E1),
@@ -419,7 +428,10 @@ class AppDrawer extends ConsumerWidget {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF22C55E).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(20),
@@ -521,8 +533,12 @@ class AppDrawer extends ConsumerWidget {
                         title,
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                          color: isActive ? activeTextColor : const Color(0xFF1F2937),
+                          fontWeight: isActive
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isActive
+                              ? activeTextColor
+                              : const Color(0xFF1F2937),
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -541,7 +557,10 @@ class AppDrawer extends ConsumerWidget {
                 ),
                 if (badgeText != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: isActive ? Colors.white : AppColors.error,
                       borderRadius: BorderRadius.circular(12),
@@ -577,12 +596,7 @@ class AppDrawer extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: Color(0xFFF3F4F6),
-            width: 1,
-          ),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFFF3F4F6), width: 1)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -594,14 +608,14 @@ class AppDrawer extends ConsumerWidget {
               onTap: () => _confirmLogout(context, ref),
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEF2F2),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFFFEE2E2),
-                    width: 1,
-                  ),
+                  border: Border.all(color: const Color(0xFFFEE2E2), width: 1),
                 ),
                 child: const Row(
                   children: [

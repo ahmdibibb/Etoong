@@ -101,6 +101,6 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
   }
 }
 
-final authNotifierProvider =
-    NotifierProvider<AuthNotifier, AsyncValue<void>>(AuthNotifier.new);
-
+final authNotifierProvider = NotifierProvider<AuthNotifier, AsyncValue<void>>(
+  AuthNotifier.new,
+);

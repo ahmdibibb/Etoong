@@ -47,8 +47,8 @@ class ActiveEmployeesNotifier extends AsyncNotifier<List<Employee>> {
 
 final activeEmployeesProvider =
     AsyncNotifierProvider<ActiveEmployeesNotifier, List<Employee>>(
-  ActiveEmployeesNotifier.new,
-);
+      ActiveEmployeesNotifier.new,
+    );
 
 // ============================================
 // ALL EMPLOYEES PROVIDER (Screen E — Kelola Karyawan)
@@ -84,8 +84,8 @@ class AllEmployeesNotifier extends AsyncNotifier<List<Employee>> {
 
 final allEmployeesProvider =
     AsyncNotifierProvider<AllEmployeesNotifier, List<Employee>>(
-  AllEmployeesNotifier.new,
-);
+      AllEmployeesNotifier.new,
+    );
 
 // ============================================
 // DAILY ATTENDANCE PROVIDER (Screen D — Rekap Harian)
@@ -93,22 +93,20 @@ final allEmployeesProvider =
 // ============================================
 
 final dailyAttendanceProvider =
-    FutureProvider.family<List<AttendanceRecord>, DateTime>(
-  (ref, date) async {
-    try {
-      final repository = ref.read(attendanceRepositoryProvider);
-      return await repository.getDailyAttendance(date);
-    } catch (e, stackTrace) {
-      AppLogger.error(
-        'Error in dailyAttendanceProvider',
-        tag: 'AttendanceProviders',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  },
-);
+    FutureProvider.family<List<AttendanceRecord>, DateTime>((ref, date) async {
+      try {
+        final repository = ref.read(attendanceRepositoryProvider);
+        return await repository.getDailyAttendance(date);
+      } catch (e, stackTrace) {
+        AppLogger.error(
+          'Error in dailyAttendanceProvider',
+          tag: 'AttendanceProviders',
+          error: e,
+          stackTrace: stackTrace,
+        );
+        rethrow;
+      }
+    });
 
 // ============================================
 // REKAP DATE PROVIDER (navigasi tanggal di Screen D)
@@ -120,8 +118,7 @@ class RekapDateNotifier extends Notifier<DateTime> {
 
   void select(DateTime date) => state = date;
 
-  void previousDay() =>
-      state = state.subtract(const Duration(days: 1));
+  void previousDay() => state = state.subtract(const Duration(days: 1));
 
   void nextDay() {
     final tomorrow = state.add(const Duration(days: 1));
@@ -138,5 +135,6 @@ class RekapDateNotifier extends Notifier<DateTime> {
   void goToToday() => state = DateTime.now();
 }
 
-final rekapDateProvider =
-    NotifierProvider<RekapDateNotifier, DateTime>(RekapDateNotifier.new);
+final rekapDateProvider = NotifierProvider<RekapDateNotifier, DateTime>(
+  RekapDateNotifier.new,
+);

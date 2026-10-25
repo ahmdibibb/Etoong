@@ -21,10 +21,10 @@ class ExpenseCategory {
   }
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'icon': icon,
-        'is_default': isDefault,
-      };
+    'name': name,
+    'icon': icon,
+    'is_default': isDefault,
+  };
 
   ExpenseCategory copyWith({
     String? id,

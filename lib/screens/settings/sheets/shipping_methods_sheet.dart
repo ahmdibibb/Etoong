@@ -15,7 +15,8 @@ class ShippingMethodsSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<ShippingMethodsSheet> createState() => _ShippingMethodsSheetState();
+  ConsumerState<ShippingMethodsSheet> createState() =>
+      _ShippingMethodsSheetState();
 }
 
 class _ShippingMethodsSheetState extends ConsumerState<ShippingMethodsSheet> {
@@ -29,7 +30,9 @@ class _ShippingMethodsSheetState extends ConsumerState<ShippingMethodsSheet> {
     final settings = ref.read(settingsProvider);
     _selfPickup = settings.selfPickupEnabled;
     _courier = settings.courierEnabled;
-    _feeController = TextEditingController(text: settings.standardDeliveryFee.toString());
+    _feeController = TextEditingController(
+      text: settings.standardDeliveryFee.toString(),
+    );
   }
 
   @override
@@ -40,7 +43,9 @@ class _ShippingMethodsSheetState extends ConsumerState<ShippingMethodsSheet> {
 
   void _save() {
     final fee = int.tryParse(_feeController.text.trim()) ?? 10000;
-    ref.read(settingsProvider.notifier).updateShippingMethods(
+    ref
+        .read(settingsProvider.notifier)
+        .updateShippingMethods(
           selfPickup: _selfPickup,
           courier: _courier,
           courierFee: fee,
@@ -129,7 +134,10 @@ class _ShippingMethodsSheetState extends ConsumerState<ShippingMethodsSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -151,7 +159,11 @@ class _ShippingMethodsSheetState extends ConsumerState<ShippingMethodsSheet> {
                     onChanged: (val) => setState(() => _selfPickup = val),
                     icon: Icons.storefront_outlined,
                   ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFE2E8F0)),
+                  const Divider(
+                    height: 1,
+                    indent: 56,
+                    color: Color(0xFFE2E8F0),
+                  ),
                   _buildToggleTile(
                     title: 'Kurir Internal Toko',
                     subtitle: 'Pengantaran menggunakan kurir armada outlet',
@@ -181,17 +193,26 @@ class _ShippingMethodsSheetState extends ConsumerState<ShippingMethodsSheet> {
                 decoration: InputDecoration(
                   hintText: '10000',
                   prefixText: 'Rp ',
-                  prefixStyle: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w600),
+                  prefixStyle: const TextStyle(
+                    color: Color(0xFF1E293B),
+                    fontWeight: FontWeight.w600,
+                  ),
                   filled: true,
                   fillColor: const Color(0xFFF8FAFC),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF1A2B48), width: 1.5),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF1A2B48),
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),

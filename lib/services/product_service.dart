@@ -9,7 +9,9 @@ class ProductService {
   Future<List<Product>> fetchProducts() async {
     final response = await _client
         .from(SupaTables.products)
-        .select('id, name, category, price, description, created_by, created_at, updated_at')
+        .select(
+          'id, name, category, price, description, created_by, created_at, updated_at',
+        )
         .order('created_at', ascending: false);
 
     return (response as List)
@@ -24,8 +26,11 @@ class ProductService {
 
   /// Create a new product
   Future<Product> createProduct(Map<String, dynamic> data) async {
-    final response =
-        await _client.from(SupaTables.products).insert(data).select().single();
+    final response = await _client
+        .from(SupaTables.products)
+        .insert(data)
+        .select()
+        .single();
     return Product.fromJson(response);
   }
 

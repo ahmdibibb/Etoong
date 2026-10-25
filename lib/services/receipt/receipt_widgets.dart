@@ -92,7 +92,9 @@ class ThermalDashedDivider extends StatelessWidget {
                 width: dashWidth,
                 height: 1.2,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.6)),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.6),
+                  ),
                 ),
               );
             }),
@@ -194,7 +196,9 @@ class ReceiptQrSimulator extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFBEC8CE).withValues(alpha: 0.4)),
+        border: Border.all(
+          color: const Color(0xFFBEC8CE).withValues(alpha: 0.4),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -209,9 +213,7 @@ class ReceiptQrSimulator extends StatelessWidget {
           SizedBox(
             width: size,
             height: size,
-            child: const CustomPaint(
-              painter: _QrSimulatorPainter(),
-            ),
+            child: const CustomPaint(painter: _QrSimulatorPainter()),
           ),
           const SizedBox(height: 4),
           Text(
@@ -252,17 +254,32 @@ class _QrSimulatorPainter extends CustomPainter {
     void drawFinder(int startX, int startY) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(startX * cellSize, startY * cellSize, 7 * cellSize, 7 * cellSize),
+          Rect.fromLTWH(
+            startX * cellSize,
+            startY * cellSize,
+            7 * cellSize,
+            7 * cellSize,
+          ),
           Radius.circular(cellSize * 0.8),
         ),
         paint,
       );
       canvas.drawRect(
-        Rect.fromLTWH((startX + 1) * cellSize, (startY + 1) * cellSize, 5 * cellSize, 5 * cellSize),
+        Rect.fromLTWH(
+          (startX + 1) * cellSize,
+          (startY + 1) * cellSize,
+          5 * cellSize,
+          5 * cellSize,
+        ),
         clearPaint,
       );
       canvas.drawRect(
-        Rect.fromLTWH((startX + 2) * cellSize, (startY + 2) * cellSize, 3 * cellSize, 3 * cellSize),
+        Rect.fromLTWH(
+          (startX + 2) * cellSize,
+          (startY + 2) * cellSize,
+          3 * cellSize,
+          3 * cellSize,
+        ),
         paint,
       );
     }
@@ -274,12 +291,34 @@ class _QrSimulatorPainter extends CustomPainter {
 
     // Simulated data grid points matching Stitch thermal receipt
     const points = [
-      [9, 2, 2, 1], [12, 1, 1, 3], [14, 3, 2, 2], [9, 5, 2, 3], [12, 6, 3, 1],
-      [2, 9, 2, 2], [5, 10, 1, 3], [7, 9, 2, 1], [10, 9, 2, 2], [13, 9, 3, 2],
-      [17, 9, 1, 2], [19, 10, 3, 1], [23, 9, 1, 3], [9, 12, 1, 3], [11, 12, 2, 2],
-      [14, 13, 2, 2], [17, 13, 1, 3], [20, 12, 2, 2], [9, 16, 3, 1], [13, 16, 2, 3],
-      [16, 17, 2, 1], [19, 16, 1, 2], [22, 16, 2, 2], [9, 18, 2, 3], [12, 20, 1, 2],
-      [15, 21, 3, 2], [19, 19, 2, 2], [22, 20, 2, 3],
+      [9, 2, 2, 1],
+      [12, 1, 1, 3],
+      [14, 3, 2, 2],
+      [9, 5, 2, 3],
+      [12, 6, 3, 1],
+      [2, 9, 2, 2],
+      [5, 10, 1, 3],
+      [7, 9, 2, 1],
+      [10, 9, 2, 2],
+      [13, 9, 3, 2],
+      [17, 9, 1, 2],
+      [19, 10, 3, 1],
+      [23, 9, 1, 3],
+      [9, 12, 1, 3],
+      [11, 12, 2, 2],
+      [14, 13, 2, 2],
+      [17, 13, 1, 3],
+      [20, 12, 2, 2],
+      [9, 16, 3, 1],
+      [13, 16, 2, 3],
+      [16, 17, 2, 1],
+      [19, 16, 1, 2],
+      [22, 16, 2, 2],
+      [9, 18, 2, 3],
+      [12, 20, 1, 2],
+      [15, 21, 3, 2],
+      [19, 19, 2, 2],
+      [22, 20, 2, 3],
     ];
 
     for (final p in points) {

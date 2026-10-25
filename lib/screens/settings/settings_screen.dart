@@ -239,7 +239,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     subtitle: settings.printerName != null
                         ? 'Terhubung: ${settings.printerName}'
                         : 'Atur koneksi printer thermal Bluetooth.',
-                    trailingBadge: _buildPrinterStatusBadge(settings.printerName),
+                    trailingBadge: _buildPrinterStatusBadge(
+                      settings.printerName,
+                    ),
                     showDivider: false,
                     onTap: () => PrinterSettingsSheet.show(context),
                   ),
@@ -355,7 +357,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             height: 6,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isConnected ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+              color: isConnected
+                  ? const Color(0xFF16A34A)
+                  : const Color(0xFF94A3B8),
             ),
           ),
           const SizedBox(width: 5),
@@ -364,7 +368,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: isConnected ? const Color(0xFF15803D) : const Color(0xFF64748B),
+              color: isConnected
+                  ? const Color(0xFF15803D)
+                  : const Color(0xFF64748B),
             ),
           ),
         ],

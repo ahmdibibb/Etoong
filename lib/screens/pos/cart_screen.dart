@@ -924,9 +924,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   Future<void> _showPrintOptions(SettingsState settings) async {
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Keranjang masih kosong')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Keranjang masih kosong')));
       return;
     }
 
@@ -969,8 +969,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             ),
             const SizedBox(height: 16),
             ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 4,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -981,8 +983,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   color: const Color(0xFFFEF9C3),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.request_quote_rounded,
-                    color: Color(0xFFCA8A04), size: 22),
+                child: const Icon(
+                  Icons.request_quote_rounded,
+                  color: Color(0xFFCA8A04),
+                  size: 22,
+                ),
               ),
               title: const Text(
                 'Struk Tagihan (Bill)',
@@ -992,8 +997,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 'Rincian belanja & total tagihan untuk pelanggan di meja',
                 style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
               ),
-              trailing:
-                  const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: Color(0xFF94A3B8),
+              ),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _printBill(settings, receiptType: 'Tagihan');
@@ -1001,8 +1008,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             ),
             const SizedBox(height: 10),
             ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 4,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -1013,8 +1022,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   color: const Color(0xFFEDE9FE),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.soup_kitchen_rounded,
-                    color: Color(0xFF7C3AED), size: 22),
+                child: const Icon(
+                  Icons.soup_kitchen_rounded,
+                  color: Color(0xFF7C3AED),
+                  size: 22,
+                ),
               ),
               title: const Text(
                 'Tiket Pesanan Dapur',
@@ -1024,8 +1036,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 'Hanya nama menu & catatan tanpa harga untuk koki/barista',
                 style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
               ),
-              trailing:
-                  const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: Color(0xFF94A3B8),
+              ),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _printBill(settings, receiptType: 'Dapur');
@@ -1037,8 +1051,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     );
   }
 
-  Future<void> _printBill(SettingsState settings,
-      {String receiptType = 'Tagihan'}) async {
+  Future<void> _printBill(
+    SettingsState settings, {
+    String receiptType = 'Tagihan',
+  }) async {
     final cart = ref.read(cartProvider);
     final subtotal = ref.read(cartTotalProvider);
     // Pajak dihitung langsung dari subtotal produk (tanpa dipotong diskon)
@@ -1169,7 +1185,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             ? (subtotal * (settings.taxRate / 100)).round()
             : 0;
         final clientTotalAmount = subtotal - _discountAmount + clientTaxAmount;
-        final displayTransaction = (transaction.taxAmount == null || transaction.taxAmount == 0) && clientTaxAmount > 0
+        final displayTransaction =
+            (transaction.taxAmount == null || transaction.taxAmount == 0) &&
+                clientTaxAmount > 0
             ? Transaction(
                 id: transaction.id,
                 invoiceNumber: transaction.invoiceNumber,
@@ -1179,7 +1197,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 createdAt: transaction.createdAt,
                 items: transaction.items,
                 subtotalAmount: transaction.subtotalAmount ?? subtotal,
-                discountAmount: transaction.discountAmount > 0 ? transaction.discountAmount : _discountAmount,
+                discountAmount: transaction.discountAmount > 0
+                    ? transaction.discountAmount
+                    : _discountAmount,
                 taxAmount: clientTaxAmount,
                 status: transaction.status,
                 isTaxExempt: transaction.isTaxExempt,

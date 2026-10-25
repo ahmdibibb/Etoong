@@ -51,7 +51,10 @@ class ReportTopProducts extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.stitchChipBg,
                       borderRadius: BorderRadius.circular(12),
@@ -144,10 +147,7 @@ class ReportTopProducts extends StatelessWidget {
           Container(
             width: 28,
             height: 28,
-            decoration: BoxDecoration(
-              color: rankBg,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: rankBg, shape: BoxShape.circle),
             child: Center(
               child: Text(
                 '$rank',
@@ -216,7 +216,10 @@ class ReportTopProducts extends StatelessWidget {
     );
   }
 
-  void _showAllProductSales(BuildContext context, List<ProductSalesSummary> products) {
+  void _showAllProductSales(
+    BuildContext context,
+    List<ProductSalesSummary> products,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -248,7 +251,10 @@ class ReportTopProducts extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -261,7 +267,10 @@ class ReportTopProducts extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.stitchTextMuted),
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColors.stitchTextMuted,
+                      ),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -271,7 +280,10 @@ class ReportTopProducts extends StatelessWidget {
               Expanded(
                 child: ListView.separated(
                   controller: scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   itemCount: products.length,
                   separatorBuilder: (_, _) => Divider(
                     height: 1,

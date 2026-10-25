@@ -19,8 +19,8 @@ class ReportFilterState {
     this.period = ReportPeriod.daily,
     DateTime? startDate,
     DateTime? endDate,
-  })  : startDate = startDate ?? DateTime.now(),
-        endDate = endDate ?? DateTime.now();
+  }) : startDate = startDate ?? DateTime.now(),
+       endDate = endDate ?? DateTime.now();
 
   ReportFilterState copyWith({
     ReportPeriod? period,
@@ -44,7 +44,8 @@ class ReportFilterNotifier extends Notifier<ReportFilterState> {
 
 final reportFilterProvider =
     NotifierProvider<ReportFilterNotifier, ReportFilterState>(
-        ReportFilterNotifier.new);
+      ReportFilterNotifier.new,
+    );
 
 // Report data provider
 ({DateTime start, DateTime end}) resolveReportRange(ReportFilterState filter) {
@@ -76,8 +77,10 @@ final reportDataProvider = FutureProvider<ReportData>((ref) async {
 
   final range = resolveReportRange(filter);
 
-  final txFuture =
-      service.fetchTransactions(startDate: range.start, endDate: range.end);
+  final txFuture = service.fetchTransactions(
+    startDate: range.start,
+    endDate: range.end,
+  );
   final expFuture = expensesRepo.getExpensesInRange(
     startDate: range.start,
     endDate: range.end,
@@ -142,12 +145,20 @@ class ReportData {
     List<DailyExpense> expenses = const [],
   }) {
     final totalSales = transactions.fold(0, (sum, tx) => sum + tx.totalAmount);
-    final totalExpenses =
-        expenses.fold(0, (sum, expense) => sum + expense.amount);
+    final totalExpenses = expenses.fold(
+      0,
+      (sum, expense) => sum + expense.amount,
+    );
 
-    final cashTx = transactions.where((tx) => PaymentMethods.isCash(tx.paymentMethod));
-    final edcTx = transactions.where((tx) => PaymentMethods.isEdc(tx.paymentMethod));
-    final transferTx = transactions.where((tx) => PaymentMethods.isTransfer(tx.paymentMethod));
+    final cashTx = transactions.where(
+      (tx) => PaymentMethods.isCash(tx.paymentMethod),
+    );
+    final edcTx = transactions.where(
+      (tx) => PaymentMethods.isEdc(tx.paymentMethod),
+    );
+    final transferTx = transactions.where(
+      (tx) => PaymentMethods.isTransfer(tx.paymentMethod),
+    );
 
     return ReportData(
       totalSales: totalSales,
@@ -177,8 +188,10 @@ class ReportData {
 
   /// Total quantity of all products sold across all transactions
   int get totalProductsSold {
-    return transactions.fold(0, (sum, tx) =>
-      sum + tx.items.fold(0, (s, item) => s + item.quantity));
+    return transactions.fold(
+      0,
+      (sum, tx) => sum + tx.items.fold(0, (s, item) => s + item.quantity),
+    );
   }
 
   /// Aggregates product sales from all transaction items, sorted by qty desc
@@ -195,11 +208,15 @@ class ReportData {
         }
       }
     }
-    final result = agg.entries.map((e) => ProductSalesSummary(
-      productName: e.key,
-      totalQuantity: e.value[0],
-      totalRevenue: e.value[1],
-    )).toList();
+    final result = agg.entries
+        .map(
+          (e) => ProductSalesSummary(
+            productName: e.key,
+            totalQuantity: e.value[0],
+            totalRevenue: e.value[1],
+          ),
+        )
+        .toList();
     result.sort((a, b) => b.totalQuantity.compareTo(a.totalQuantity));
     return result;
   }

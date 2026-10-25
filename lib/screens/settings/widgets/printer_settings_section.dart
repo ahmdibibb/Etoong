@@ -45,23 +45,38 @@ class PrinterSettingsSection extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: const Row(
                 children: [
                   Icon(Icons.bluetooth_disabled, color: Colors.red, size: 20),
                   SizedBox(width: 8),
-                  Expanded(child: Text('Bluetooth dimatikan.', style: TextStyle(color: Colors.red, fontSize: 13))),
+                  Expanded(
+                    child: Text(
+                      'Bluetooth dimatikan.',
+                      style: TextStyle(color: Colors.red, fontSize: 13),
+                    ),
+                  ),
                 ],
               ),
             ),
-          
+
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Printer Terpilih:', style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+              const Text(
+                'Printer Terpilih:',
+                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+              ),
               Text(
                 currentPrinterName ?? 'Belum ada',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.primary),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.primary,
+                ),
               ),
             ],
           ),
@@ -72,8 +87,12 @@ class PrinterSettingsSection extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: isScanning ? null : onScanPressed,
-                  icon: isScanning 
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  icon: isScanning
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Icons.bluetooth_searching, size: 18),
                   label: Text(isScanning ? 'Mencari...' : 'Scan Printer'),
                 ),
@@ -90,7 +109,7 @@ class PrinterSettingsSection extends StatelessWidget {
               ],
             ],
           ),
-          
+
           if (devices.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
@@ -107,10 +126,19 @@ class PrinterSettingsSection extends StatelessWidget {
                   final device = devices[index];
                   final isSelected = selectedDevice?.address == device.address;
                   return ListTile(
-                    title: Text(device.name ?? 'Unknown', style: const TextStyle(fontSize: 14)),
-                    subtitle: Text(device.address ?? '', style: const TextStyle(fontSize: 11)),
-                    trailing: isSelected 
-                        ? const Icon(Icons.check_circle, color: AppTheme.primary)
+                    title: Text(
+                      device.name ?? 'Unknown',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    subtitle: Text(
+                      device.address ?? '',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    trailing: isSelected
+                        ? const Icon(
+                            Icons.check_circle,
+                            color: AppTheme.primary,
+                          )
                         : null,
                     onTap: () => onDeviceSelected(device),
                   );
@@ -122,8 +150,13 @@ class PrinterSettingsSection extends StatelessWidget {
               children: [
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: selectedDevice == null ? null : onSavePrinterPressed,
-                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: Colors.white),
+                    onPressed: selectedDevice == null
+                        ? null
+                        : onSavePrinterPressed,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                    ),
                     child: const Text('Simpan Printer'),
                   ),
                 ),
