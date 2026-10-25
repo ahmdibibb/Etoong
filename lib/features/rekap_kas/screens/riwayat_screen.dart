@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../utils/currency_formatter.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../models/daily_summary.dart';

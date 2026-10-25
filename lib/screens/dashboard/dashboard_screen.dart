@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../config/luxury_theme.dart';
+import '../../config/app_theme.dart';
 import '../../widgets/hamburger_button.dart';
 import '../../widgets/app_drawer.dart';
 import '../../providers/auth_provider.dart';
@@ -12,12 +12,13 @@ import '../../providers/transaction_provider.dart';
 import 'widgets/stats_section.dart';
 import 'widgets/revenue_chart_section.dart';
 import 'widgets/recent_transactions_section.dart';
+import '../../utils/date_range.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   String _getGreeting() {
-    final hour = DateTime.now().hour;
+    final hour = DateRange.nowJakarta().hour;
     if (hour < 11) return 'Selamat Pagi';
     if (hour < 15) return 'Selamat Siang';
     if (hour < 18) return 'Selamat Sore';
@@ -28,7 +29,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileProvider);
 
-    final now = DateTime.now();
+    final now = DateRange.nowJakarta();
     final formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
 
     return Scaffold(

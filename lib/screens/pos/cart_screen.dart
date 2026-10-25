@@ -1175,7 +1175,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       ref.invalidate(todayStatsProvider);
       ref.invalidate(reportDataProvider);
       ref.invalidate(
-        dailySummaryProvider(DateRange.startOfDay(DateTime.now())),
+        dailySummaryProvider(DateRange.startOfDay(DateRange.nowJakarta())),
       );
       ref.invalidate(recentSummariesProvider(30));
 

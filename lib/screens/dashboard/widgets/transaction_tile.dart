@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../models/transaction.dart';
 import '../../../utils/currency_formatter.dart';
 

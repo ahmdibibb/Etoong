@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../config/luxury_theme.dart';
+import '../../config/app_theme.dart';
 import '../../widgets/hamburger_button.dart';
 import '../../widgets/app_drawer.dart';
 import '../../providers/report_provider.dart';
@@ -156,7 +156,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
                       const SizedBox(height: 16),
 
-                      // Pengeluaran Operasional (Preserving Kalkulasi Feature)
+                      // Pengeluaran Operasional (Rekap Kas)
                       ReportExpensesSection(report: report),
 
                       const SizedBox(height: 16),

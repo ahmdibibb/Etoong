@@ -59,12 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (isLoggedIn && isAuthRoute) {
         return '/dashboard';
       }
-      if (state.uri.path == '/kalkulasi') {
-        return '/rekap-kas';
-      }
-      if (state.uri.path == '/kalkulasi/riwayat') {
-        return '/rekap-kas/riwayat';
-      }
+
       return null;
     },
     routes: [
@@ -139,14 +134,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/rekap-kas/riwayat',
         builder: (context, state) => const RiwayatScreen(),
       ),
-      GoRoute(
-        path: '/kalkulasi/tambah',
-        builder: (context, state) => const AddExpenseScreen(),
-      ),
-      GoRoute(
-        path: '/kalkulasi/riwayat',
-        builder: (context, state) => const RiwayatScreen(),
-      ),
+
       // Absensi sub-routes (outside shell — push-style)
       GoRoute(
         path: '/absensi/rekap',

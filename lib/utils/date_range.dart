@@ -1,5 +1,7 @@
 /// Local-calendar date helpers so reports, dashboard, and rekap kas
 /// all use the same half-open range: `[startOfDay, startOfNextDay)`.
+///
+/// Single source of truth for "now in Jakarta" (UTC+7, no DST).
 library;
 
 class DateRange {
@@ -14,6 +16,8 @@ class DateRange {
     return utcNow.add(_jakartaOffset);
   }
 
+  /// Today in Jakarta as a midnight DateTime.
+  static DateTime todayJakarta() => startOfDay(nowJakarta());
 
   static DateTime startOfDay(DateTime date) =>
       DateTime(date.year, date.month, date.day);
@@ -21,7 +25,7 @@ class DateRange {
   static DateTime startOfNextDay(DateTime date) =>
       startOfDay(date).add(const Duration(days: 1));
 
-  /// `YYYY-MM-DD` in the device local calendar (never UTC-shifted).
+  /// `YYYY-MM-DD` in Jakarta calendar (never UTC-shifted).
   static String toDateString(DateTime date) {
     final local = startOfDay(date);
     final y = local.year.toString().padLeft(4, '0');
@@ -30,10 +34,12 @@ class DateRange {
     return '$y-$m-$d';
   }
 
+  /// Compare two dates by Jakarta calendar day.
   static bool isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  static bool isToday(DateTime date) => isSameDay(date, DateTime.now());
+  /// Is [date] today in Jakarta?
+  static bool isToday(DateTime date) => isSameDay(date, nowJakarta());
 
   static bool containsDay(DateTime start, DateTime end, DateTime day) {
     final d = startOfDay(day);

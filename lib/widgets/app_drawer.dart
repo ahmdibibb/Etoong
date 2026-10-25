@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../config/luxury_theme.dart';
+import '../config/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
@@ -190,9 +190,7 @@ class AppDrawer extends ConsumerWidget {
                     title: 'Rekap Kas',
                     subtitle: 'Kas harian & pengeluaran',
                     route: '/rekap-kas',
-                    isActive:
-                        activeRoute.startsWith('/rekap-kas') ||
-                        activeRoute.startsWith('/kalkulasi'),
+                    isActive: activeRoute.startsWith('/rekap-kas'),
                   ),
                   _buildMenuItem(
                     context: context,

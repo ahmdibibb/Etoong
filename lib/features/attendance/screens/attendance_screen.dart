@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../config/luxury_theme.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/app_logger.dart';
+import '../../../utils/date_range.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../models/employee.dart';
 import '../models/attendance_record.dart';
@@ -75,7 +75,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final employeesAsync = ref.watch(activeEmployeesProvider);
-    final today = DateTime.now();
+    final today = DateRange.nowJakarta();
 
     return Scaffold(
       appBar: AppBar(

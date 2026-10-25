@@ -1,58 +1,49 @@
-# Fitur Kalkulasi Harian (Rekap Kas)
+# Fitur Rekap Kas
 
-## 📋 Deskripsi
-Fitur pencatatan pengeluaran operasional dan kalkulasi ringkasan harian (Pemasukan POS - Pengeluaran = Laba Bersih) untuk aplikasi Flutter Kopras POS dengan backend Supabase.
+Pencatatan pengeluaran operasional dan ringkasan kas harian (Pemasukan POS − Pengeluaran = Laba Bersih) untuk aplikasi Flutter Kopras POS dengan backend Supabase.
 
-Fitur ini didesain sesuai spesifikasi `expenses.md`:
-1. **Catat Pengeluaran**: Input cepat dengan kategori dan format nominal ribuan otomatis.
-2. **Kalkulasi Otomatis**:
-   - `Pemasukan` = SUM transaksi POS hari ini (otomatis dari tabel `transactions`)
-   - `Pengeluaran` = SUM pengeluaran yang dicatat hari ini (`daily_expenses`)
-   - `Laba Bersih` = `Pemasukan` - `Pengeluaran` (hijau jika $\ge 0$, merah jika $< 0$)
-3. **Locking Otomatis**: Hari kemarin otomatis terkunci (read-only) tanpa tombol closing manual. Hanya data hari ini yang bisa ditambah atau dihapus.
+## Fitur Utama
+1. **Catat Pengeluaran**: Tambah pengeluaran harian per kategori (Belanja, Lain-lain, dll).
+2. **Ringkasan Harian**: Pemasukan (subtotal tanpa pajak), pajak, pengeluaran, dan laba bersih per hari.
+3. **Navigasi Tanggal**: Lihat ringkasan hari sebelumnya; hanya hari ini yang bisa diedit.
+4. **Riwayat**: Daftar ringkasan 30 hari terakhir.
+5. **Hapus Pengeluaran**: Hanya untuk pengeluaran hari ini.
 
----
-
-## 📁 Struktur Kode
+## Struktur Folder
 
 ```
-lib/features/kalkulasi/
+lib/features/rekap_kas/
 ├── models/
-│   ├── expense_category.dart  # Model kategori pengeluaran (id, name, icon, is_default)
-│   ├── daily_expense.dart     # Model pengeluaran harian
-│   └── daily_summary.dart     # Model ringkasan harian (income, expense, net profit, lock state)
+│   ├── expense_category.dart  # Model kategori pengeluaran
+│   ├── daily_expense.dart     # Model pencatatan pengeluaran
+│   └── daily_summary.dart     # Model ringkasan harian (income, tax, expenses, net)
 ├── repositories/
-│   └── kalkulasi_repository.dart # Query Supabase transactions & daily_expenses + lock validation
+│   └── rekap_kas_repository.dart  # Query Supabase: transactions, daily_expenses, dan RPC get_daily_summaries
 ├── providers/
-│   └── kalkulasi_providers.dart  # State management Riverpod 3.x (Notifier & FutureProvider.family)
+│   └── rekap_kas_providers.dart   # State management Riverpod 3.x (Notifier & FutureProvider.family)
 ├── screens/
-│   ├── kalkulasi_screen.dart     # Halaman utama (ringkasan + daftar pengeluaran + navigasi tanggal)
-│   ├── add_expense_screen.dart   # Form input pengeluaran sederhana
-│   └── riwayat_screen.dart       # Layar riwayat kalkulasi (30 hari terakhir)
+│   ├── rekap_kas_screen.dart      # Halaman utama (ringkasan + daftar pengeluaran + navigasi tanggal)
+│   ├── add_expense_screen.dart    # Form tambah pengeluaran
+│   └── riwayat_screen.dart        # Layar riwayat rekap kas (30 hari terakhir)
 └── README.md
 ```
 
----
+## Routes
 
-## 🧭 Rute & Navigasi
+| Path                | Screen             | Keterangan                        |
+|---------------------|--------------------|------------------------------------|
+| `/rekap-kas`        | RekapKasScreen     | Halaman utama rekap kas            |
+| `/rekap-kas/tambah` | AddExpenseScreen    | Form catat pengeluaran baru        |
+| `/rekap-kas/riwayat`| RiwayatScreen      | Riwayat ringkasan 30 hari terakhir |
 
-- `/kalkulasi` → `KalkulasiScreen` (Halaman utama)
-- `/kalkulasi/tambah` → `AddExpenseScreen` (Form tambah pengeluaran)
-- `/kalkulasi/riwayat` → `RiwayatScreen` (Daftar ringkasan 30 hari terakhir)
-- Terintegrasi di Sidebar Navigation (`AppDrawer` & Hamburger Menu).
+## Alur Pengguna
+1. Buka menu **Rekap Kas** dari drawer.
+2. Tampil ringkasan hari ini: pemasukan, pajak, pengeluaran, laba bersih.
+3. Tekan **+ Catat Pengeluaran** → pilih kategori → isi nominal → Simpan.
+4. Navigasi `◀ ▶` untuk lihat hari sebelumnya (read-only).
+5. Tekan **Riwayat** → daftar 30 hari terakhir; ketuk salah satu hari untuk membuka ringkasannya.
 
----
-
-## 🔒 Aturan Bisnis & Validasi
-
-1. **Locking Rule**:
-   - `isToday == true`: Tombol Tambah Pengeluaran aktif, item pengeluaran dapat di-swipe untuk hapus.
-   - `isLocked == true`: Mode read-only, tombol tambah dan opsi hapus disembunyikan, badge status "Terkunci" ditampilkan.
-2. **Validasi Repository**:
-   - `addExpense`: Hanya diizinkan untuk hari ini (`DateTime.now()`).
-   - `deleteExpense`: Hanya diizinkan jika tanggal pengeluaran adalah hari ini.
-3. **Navigasi Tanggal**:
-   - Navigasi mundur (`<`) dapat melihat hari-hari sebelumnya (dalam status terkunci).
-   - Navigasi maju (`>`) dinonaktifkan jika sudah mencapai hari ini (tidak bisa membuka hari esok).
-4. **Riwayat Interaktif**:
-   - Mengetuk salah satu hari di `RiwayatScreen` akan membuka data hari tersebut di `KalkulasiScreen` dalam mode read-only.
+## Catatan
+- Kategori pengeluaran dikelola via Supabase Dashboard (Table Editor), bukan dari aplikasi.
+- Semua perhitungan tanggal menggunakan `DateRange.nowJakarta()` (UTC+7).
+- Logging menggunakan `AppLogger` (tersentralisasi di `lib/utils/app_logger.dart`).

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../providers/saved_order_provider.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../utils/currency_formatter.dart';

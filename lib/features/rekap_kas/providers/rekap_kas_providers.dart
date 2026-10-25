@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'dart:developer' as dev;
+import '../../../utils/app_logger.dart';
+
+import '../../../utils/date_range.dart';
 
 import '../models/expense_category.dart';
 import '../models/daily_summary.dart';
@@ -13,8 +15,6 @@ final rekapKasRepositoryProvider = Provider<RekapKasRepository>((ref) {
   return RekapKasRepository();
 });
 
-/// Backward compatibility alias
-final kalkulasiRepositoryProvider = rekapKasRepositoryProvider;
 
 // ============================================
 // SELECTED DATE PROVIDER (Notifier-based for Riverpod 3.x)
@@ -22,11 +22,11 @@ final kalkulasiRepositoryProvider = rekapKasRepositoryProvider;
 
 class SelectedDateNotifier extends Notifier<DateTime> {
   @override
-  DateTime build() => DateTime.now();
+  DateTime build() => DateRange.nowJakarta();
 
   void select(DateTime date) => state = date;
 
-  void goToToday() => state = DateTime.now();
+  void goToToday() => state = DateRange.nowJakarta();
 }
 
 final selectedDateProvider = NotifierProvider<SelectedDateNotifier, DateTime>(
@@ -53,9 +53,9 @@ class ExpenseCategoriesNotifier extends AsyncNotifier<List<ExpenseCategory>> {
       final repository = ref.read(rekapKasRepositoryProvider);
       return await repository.getCategories();
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error in ExpenseCategoriesNotifier',
-        name: 'RekapKasProviders',
+        tag: 'RekapKasProviders',
         error: e,
         stackTrace: stackTrace,
       );
@@ -82,9 +82,9 @@ final dailySummaryProvider = FutureProvider.family<DailySummary, DateTime>((
     final repository = ref.read(rekapKasRepositoryProvider);
     return await repository.getDailySummary(date);
   } catch (e, stackTrace) {
-    dev.log(
+    AppLogger.error(
       'Error in dailySummaryProvider',
-      name: 'RekapKasProviders',
+      tag: 'RekapKasProviders',
       error: e,
       stackTrace: stackTrace,
     );
@@ -104,9 +104,9 @@ final recentSummariesProvider = FutureProvider.family<List<DailySummary>, int>((
     final repository = ref.read(rekapKasRepositoryProvider);
     return await repository.getRecentSummaries(days: days);
   } catch (e, stackTrace) {
-    dev.log(
+    AppLogger.error(
       'Error in recentSummariesProvider',
-      name: 'RekapKasProviders',
+      tag: 'RekapKasProviders',
       error: e,
       stackTrace: stackTrace,
     );
@@ -119,7 +119,7 @@ final recentSummariesProvider = FutureProvider.family<List<DailySummary>, int>((
 // ============================================
 
 final todaySummaryProvider = Provider<AsyncValue<DailySummary>>((ref) {
-  final now = DateTime.now();
+  final now = DateRange.nowJakarta();
   final today = DateTime(now.year, now.month, now.day);
   return ref.watch(dailySummaryProvider(today));
 });

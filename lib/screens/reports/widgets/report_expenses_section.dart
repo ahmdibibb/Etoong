@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import 'package:go_router/go_router.dart';
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../features/rekap_kas/models/daily_expense.dart';
 import '../../../features/rekap_kas/providers/rekap_kas_providers.dart';
 import '../../../providers/report_provider.dart';

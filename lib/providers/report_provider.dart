@@ -19,8 +19,8 @@ class ReportFilterState {
     this.period = ReportPeriod.daily,
     DateTime? startDate,
     DateTime? endDate,
-  }) : startDate = startDate ?? DateTime.now(),
-       endDate = endDate ?? DateTime.now();
+  }) : startDate = startDate ?? DateRange.nowJakarta(),
+       endDate = endDate ?? DateRange.nowJakarta();
 
   ReportFilterState copyWith({
     ReportPeriod? period,
@@ -135,7 +135,7 @@ class ReportData {
   });
 
   bool get includesToday =>
-      DateRange.containsDay(startDate, endDate, DateTime.now());
+      DateRange.containsDay(startDate, endDate, DateRange.nowJakarta());
 
   factory ReportData.fromTransactions(
     List<Transaction> transactions,

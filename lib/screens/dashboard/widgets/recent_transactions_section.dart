@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'transaction_tile.dart';
 import 'transaction_detail_sheet.dart';
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../providers/transaction_provider.dart';
 
 class RecentTransactionsSection extends ConsumerWidget {

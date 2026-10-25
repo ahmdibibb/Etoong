@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../models/daily_summary.dart';
 import '../models/daily_expense.dart';
 import '../../../providers/report_provider.dart';
+import '../../../utils/date_range.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
   const RekapKasScreen({super.key});
@@ -18,25 +19,22 @@ class RekapKasScreen extends ConsumerStatefulWidget {
   ConsumerState<RekapKasScreen> createState() => _RekapKasScreenState();
 }
 
-/// Backward compatibility alias
-typedef KalkulasiScreen = RekapKasScreen;
-
 class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
   bool _isSameDay(DateTime a, DateTime b) {
     return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
-  bool _isToday(DateTime date) => _isSameDay(date, DateTime.now());
+  bool _isToday(DateTime date) => _isSameDay(date, DateRange.nowJakarta());
 
   bool _isTomorrow(DateTime date) {
-    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final tomorrow = DateRange.nowJakarta().add(const Duration(days: 1));
     return _isSameDay(date, tomorrow) || date.isAfter(tomorrow);
   }
 
   void _shiftDate(DateTime currentDate, int days) {
     final newDate = currentDate.add(Duration(days: days));
     // Tidak bisa navigasi ke hari yang belum terjadi
-    if (newDate.isAfter(DateTime.now())) return;
+    if (newDate.isAfter(DateRange.nowJakarta())) return;
     ref.read(selectedDateProvider.notifier).select(newDate);
   }
 

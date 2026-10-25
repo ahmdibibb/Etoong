@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../../../utils/date_range.dart';
 import 'daily_expense.dart';
 
 class DailySummary {
@@ -39,7 +39,7 @@ class DailySummary {
   }
 
   /// Apakah tanggal ini adalah hari ini
-  bool get isToday => DateUtils.isSameDay(date, DateTime.now());
+  bool get isToday => DateRange.isToday(date);
 
   /// Hari kemarin atau sebelumnya = read-only (terkunci)
   bool get isLocked => !isToday;

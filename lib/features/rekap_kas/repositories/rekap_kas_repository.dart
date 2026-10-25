@@ -1,4 +1,4 @@
-import 'dart:developer' as dev;
+import '../../../utils/app_logger.dart';
 import '../../../config/supabase_config.dart';
 import '../../../config/supabase_tables.dart';
 import '../../../utils/date_range.dart';
@@ -33,9 +33,9 @@ class RekapKasRepository {
           .map((json) => ExpenseCategory.fromJson(json))
           .toList();
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error getting categories',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
       );
@@ -58,7 +58,7 @@ class RekapKasRepository {
       if (userId == null) throw Exception('User not authenticated');
 
       final data = {
-        'expense_date': DateRange.toDateString(DateTime.now()),
+        'expense_date': DateRange.toDateString(DateRange.nowJakarta()),
         'category_id': categoryId,
         'amount': amount,
         'description': description,
@@ -71,13 +71,13 @@ class RekapKasRepository {
           .select('*, ${SupaTables.expenseCategories}(*)')
           .single();
 
-      dev.log('Expense added successfully', name: 'RekapKasRepository');
+      AppLogger.info('Expense added successfully', tag: 'RekapKasRepository');
 
       return DailyExpense.fromJson(response);
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error adding expense',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
       );
@@ -103,9 +103,9 @@ class RekapKasRepository {
           .map((json) => DailyExpense.fromJson(json))
           .toList();
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error getting expenses by date',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
       );
@@ -137,9 +137,9 @@ class RekapKasRepository {
           .map((json) => DailyExpense.fromJson(json))
           .toList();
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error getting expenses in range',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
       );
@@ -156,11 +156,11 @@ class RekapKasRepository {
 
       await _supabase.from(SupaTables.dailyExpenses).delete().eq('id', id);
 
-      dev.log('Expense deleted successfully', name: 'RekapKasRepository');
+      AppLogger.info('Expense deleted successfully', tag: 'RekapKasRepository');
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error deleting expense',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
       );
@@ -221,9 +221,9 @@ class RekapKasRepository {
       // Calculate net profit (income tanpa pajak - expenses)
       final netProfit = totalIncome - totalExpenses;
 
-      dev.log(
+      AppLogger.debug(
         'Daily summary: Income=$totalIncome, Discount=0, Tax=$totalTax, Gross=$grossTotal, Expenses=$totalExpenses, Net=$netProfit',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
       );
 
       return DailySummary(
@@ -238,9 +238,9 @@ class RekapKasRepository {
         expenses: expenses,
       );
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error getting daily summary',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
       );
@@ -265,9 +265,9 @@ class RekapKasRepository {
           )
           .toList();
     } catch (e, stackTrace) {
-      dev.log(
+      AppLogger.error(
         'Error getting recent summaries',
-        name: 'RekapKasRepository',
+        tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
       );
@@ -275,6 +275,3 @@ class RekapKasRepository {
     }
   }
 }
-
-/// Backward compatibility alias
-typedef KalkulasiRepository = RekapKasRepository;

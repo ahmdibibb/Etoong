@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../utils/currency_formatter.dart';

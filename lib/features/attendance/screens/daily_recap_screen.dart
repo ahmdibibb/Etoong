@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../config/luxury_theme.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/date_range.dart';
 import '../models/employee.dart';
@@ -110,11 +109,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
     final isTomorrowOrFuture = selectedDate
         .add(const Duration(days: 1))
         .isAfter(
-          DateTime(
-            DateTime.now().year,
-            DateTime.now().month,
-            DateTime.now().day + 1,
-          ),
+          DateRange.startOfNextDay(DateRange.nowJakarta()),
         );
     final isNextDisabled = isTomorrowOrFuture || isToday;
 

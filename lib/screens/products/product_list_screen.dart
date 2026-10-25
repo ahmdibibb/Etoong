@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../utils/currency_formatter.dart';
-import '../../config/luxury_theme.dart';
+import '../../config/app_theme.dart';
 import '../../config/app_constants.dart';
 import '../../providers/product_provider.dart';
 import '../../widgets/hamburger_button.dart';

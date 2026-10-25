@@ -5,6 +5,7 @@ class Product {
   final int price;
   final String? description;
   final String? createdBy;
+  final int currentStock;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -15,6 +16,7 @@ class Product {
     required this.price,
     this.description,
     this.createdBy,
+    this.currentStock = 0,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -27,6 +29,7 @@ class Product {
       price: json['price'] as int,
       description: json['description'] as String?,
       createdBy: json['created_by'] as String?,
+      currentStock: (json['current_stock'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -49,6 +52,7 @@ class Product {
     'price': price,
     'description': description,
     'created_by': createdBy,
+    'current_stock': currentStock,
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt.toIso8601String(),
   };
@@ -60,6 +64,7 @@ class Product {
     int? price,
     String? description,
     String? createdBy,
+    int? currentStock,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -70,8 +75,10 @@ class Product {
       price: price ?? this.price,
       description: description ?? this.description,
       createdBy: createdBy ?? this.createdBy,
+      currentStock: currentStock ?? this.currentStock,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 }
+

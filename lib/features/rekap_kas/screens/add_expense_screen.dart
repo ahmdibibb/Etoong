@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../config/luxury_theme.dart';
+import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/date_range.dart';
 import '../providers/rekap_kas_providers.dart';
@@ -46,7 +46,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final normalizedToday = DateRange.startOfDay(DateTime.now());
+      final normalizedToday = DateRange.startOfDay(DateRange.nowJakarta());
 
       final repository = ref.read(rekapKasRepositoryProvider);
       await repository.addExpense(

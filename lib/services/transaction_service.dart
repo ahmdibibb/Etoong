@@ -107,13 +107,13 @@ class TransactionService {
 
   /// Fetch today's transactions (full data with items for receipt/detail)
   Future<List<Transaction>> fetchTodayTransactions() async {
-    final today = DateRange.startOfDay(DateTime.now());
+    final today = DateRange.startOfDay(DateRange.nowJakarta());
     return fetchTransactions(startDate: today, endDate: today);
   }
 
   /// Lightweight: get today's transaction count and total (no items join)
   Future<Map<String, dynamic>> getTodayStats() async {
-    final today = DateRange.startOfDay(DateTime.now());
+    final today = DateRange.startOfDay(DateRange.nowJakarta());
 
     final response = await _client
         .from(SupaTables.transactions)
@@ -134,7 +134,7 @@ class TransactionService {
 
   /// Lightweight: fetch today's transactions without items (for list display)
   Future<List<Transaction>> fetchTodayTransactionsLight() async {
-    final today = DateRange.startOfDay(DateTime.now());
+    final today = DateRange.startOfDay(DateRange.nowJakarta());
 
     final response = await _client
         .from(SupaTables.transactions)
@@ -161,7 +161,7 @@ class TransactionService {
 
   /// Get daily sales summary for chart (last 7 days)
   Future<List<Map<String, dynamic>>> getDailySalesSummary() async {
-    final today = DateRange.startOfDay(DateTime.now());
+    final today = DateRange.startOfDay(DateRange.nowJakarta());
     final startOfDay = today.subtract(const Duration(days: 6));
 
     final response = await _client

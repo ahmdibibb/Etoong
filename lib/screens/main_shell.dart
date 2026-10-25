@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../config/luxury_theme.dart';
+import '../config/app_theme.dart';
 import '../widgets/app_drawer.dart';
 
 class MainShell extends ConsumerStatefulWidget {
