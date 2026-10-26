@@ -44,43 +44,48 @@ class DashboardScreen extends ConsumerWidget {
     final now = DateRange.nowJakarta();
     final formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
 
+    final topPadding = MediaQuery.of(context).padding.top;
+    final headerBannerHeight = topPadding + 205.0;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
       drawer: const AppDrawer(),
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
-        child: Stack(
-          children: [
-            // ─── 1. Atmospheric Navy Brand Header Backdrop ───
-            Container(
-              height: 245,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                color: Color(0xFF0F172A),
-              ),
-            ),
+        child: RefreshIndicator(
+          color: Colors.white,
+          backgroundColor: const Color(0xFF0F172A),
+          onRefresh: () async {
+            ref.invalidate(todayStatsProvider);
+            ref.invalidate(recentTransactionsProvider);
+            ref.invalidate(dailySalesProvider);
+            ref.invalidate(profileProvider);
+            ref.invalidate(productCountProvider);
+            ref.invalidate(settingsProvider);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // ─── 1. Atmospheric Navy Banner (Scrolls with page & covers overscroll) ───
+                Positioned(
+                  top: -400,
+                  left: 0,
+                  right: 0,
+                  height: 400 + headerBannerHeight,
+                  child: Container(
+                    color: const Color(0xFF0F172A),
+                  ),
+                ),
 
-            // ─── 2. Scrollable Body with Pull-to-Refresh ───
-            SafeArea(
-              bottom: false,
-              child: RefreshIndicator(
-                color: const Color(0xFF0F172A),
-                backgroundColor: Colors.white,
-                onRefresh: () async {
-                  ref.invalidate(todayStatsProvider);
-                  ref.invalidate(recentTransactionsProvider);
-                  ref.invalidate(dailySalesProvider);
-                  ref.invalidate(profileProvider);
-                  ref.invalidate(productCountProvider);
-                  ref.invalidate(settingsProvider);
-                },
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
+                // ─── 2. Content Column ───
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 8),
+                      SizedBox(height: topPadding + 8),
 
                       // ─── Top App Bar on Dark Header ───
                       Row(
@@ -234,9 +239,9 @@ class DashboardScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

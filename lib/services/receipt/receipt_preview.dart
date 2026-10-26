@@ -276,10 +276,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
     this.receiptType = 'Pembayaran',
   });
 
-  static const Color stitchPrimary = Color(0xFF006782);
-  static const Color stitchSurface = Color(0xFFF6FAFF);
-  static const Color stitchTextDark = Color(0xFF0E1D27);
-  static const Color stitchTextMuted = Color(0xFF556066);
+  // Solid Slate Navy Design System
+  static const Color _bgCanvas = Color(0xFFF1F5F9);
+  static const Color _surface = Colors.white;
+  static const Color _border = Color(0xFFE2E8F0);
+  static const Color _navy = Color(0xFF0F172A);
+  static const Color _textMuted = Color(0xFF64748B);
+  static const Color _paperInk = Color(0xFF0F172A);
+  static const Color _paperSubInk = Color(0xFF475569);
 
   String get _effectiveType {
     if (receiptType == 'Dapur') return 'Dapur';
@@ -300,199 +304,120 @@ class ReceiptPreviewDialog extends StatelessWidget {
     );
     final effectiveType = _effectiveType;
 
-    // Theme tokens based on receipt type
-    final Color headerBannerBg;
-    final Color headerAccentColor;
-    final IconData headerIcon;
-    final String headerTitle;
-    final String headerSubtitle;
+    // Paper width constraints
+    final double maxPaperWidth = settings.paperSize == '80mm' ? 410.0 : 350.0;
+
+    // Header badge values
     final String statusBadge;
     final Color badgeBg;
+    final Color badgeBorder;
     final Color badgeTextColor;
 
     if (effectiveType == 'Dapur') {
-      headerBannerBg = const Color(0xFFEDE9FE);
-      headerAccentColor = const Color(0xFF7C3AED);
-      headerIcon = Icons.soup_kitchen_rounded;
-      headerTitle = isPreviewOnly
-          ? 'Pratinjau Struk Dapur'
-          : 'Pesanan Masuk Dapur';
-      headerSubtitle = 'Tiket pesanan untuk koki & barista';
-      statusBadge = 'Dapur / KOT';
-      badgeBg = const Color(0xFFDDD6FE);
-      badgeTextColor = const Color(0xFF6D28D9);
+      statusBadge = 'Pesanan Dapur';
+      badgeBg = const Color(0xFFF8FAFC);
+      badgeBorder = const Color(0xFFCBD5E1);
+      badgeTextColor = _navy;
     } else if (effectiveType == 'Tagihan') {
-      headerBannerBg = const Color(0xFFFEF9C3);
-      headerAccentColor = const Color(0xFFCA8A04);
-      headerIcon = Icons.request_quote_rounded;
-      headerTitle = isPreviewOnly
-          ? 'Pratinjau Struk Tagihan'
-          : 'Tagihan Sementara (Bill)';
-      headerSubtitle = 'Menunggu pembayaran di kasir';
       statusBadge = 'Belum Lunas';
-      badgeBg = const Color(0xFFFEF08A);
-      badgeTextColor = const Color(0xFF854D0E);
+      badgeBg = const Color(0xFFFFFBEB);
+      badgeBorder = const Color(0xFFFDE68A);
+      badgeTextColor = const Color(0xFFD97706);
     } else {
-      headerBannerBg = const Color(0xFFDCFCE7);
-      headerAccentColor = const Color(0xFF16A34A);
-      headerIcon = Icons.check_circle_rounded;
-      headerTitle = isPreviewOnly
-          ? 'Pratinjau Struk Pembayaran'
-          : 'Transaksi Berhasil';
-      headerSubtitle = transaction.cashierId?.isNotEmpty == true
-          ? 'Kasir: ${transaction.cashierId}'
-          : 'Kasir Utama';
       statusBadge = 'Lunas';
-      badgeBg = const Color(0xFFBBF7D0);
-      badgeTextColor = const Color(0xFF15803D);
+      badgeBg = const Color(0xFFF0FDF4);
+      badgeBorder = const Color(0xFFBBF7D0);
+      badgeTextColor = const Color(0xFF16A34A);
     }
 
-    // Adapt container width according to paper size (58mm vs 80mm)
-    final double maxPaperWidth = settings.paperSize == '80mm' ? 410.0 : 350.0;
-
     return Dialog.fullscreen(
-      backgroundColor: stitchSurface,
+      backgroundColor: _bgCanvas,
       child: SafeArea(
         child: Column(
           children: [
             // ─── Header Top Bar ───
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: stitchSurface,
-                border: Border(
-                  bottom: BorderSide(
-                    color: const Color(0xFFBEC8CE).withValues(alpha: 0.25),
-                  ),
-                ),
+              decoration: const BoxDecoration(
+                color: _surface,
+                border: Border(bottom: BorderSide(color: _border)),
               ),
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(
-                      Icons.close,
-                      color: stitchTextDark,
-                      size: 24,
-                    ),
+                    icon: const Icon(Icons.close_rounded, color: _navy, size: 22),
                     onPressed: () => Navigator.pop(context),
                     tooltip: 'Tutup',
                   ),
                   const SizedBox(width: 8),
                   Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Struk $effectiveType',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                            color: _navy,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'Format Kertas ${settings.paperSize}',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: _textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: badgeBorder),
+                    ),
                     child: Text(
-                      'Struk $effectiveType',
-                      style: const TextStyle(
-                        fontSize: 18,
+                      statusBadge,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: stitchTextDark,
+                        color: badgeTextColor,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
             ),
 
-            // ─── Scrollable Body ───
+            // ─── Scrollable Receipt Paper Body ───
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxPaperWidth),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Status announcement banner
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          margin: const EdgeInsets.only(bottom: 16),
-                          decoration: BoxDecoration(
-                            color: headerBannerBg,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: headerAccentColor.withValues(
-                                  alpha: 0.08,
-                                ),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 30,
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: headerAccentColor,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  headerIcon,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      headerTitle,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: stitchTextDark,
-                                      ),
-                                    ),
-                                    Text(
-                                      headerSubtitle,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: stitchTextMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: badgeBg,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  statusBadge,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: badgeTextColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
                         // ─── Thermal Paper Container ───
                         Container(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
-                            boxShadow: [
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(2),
+                            boxShadow: const [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 18,
-                                offset: const Offset(0, 6),
+                                color: Color(0x140F172A),
+                                blurRadius: 20,
+                                offset: Offset(0, 6),
                               ),
                             ],
                           ),
@@ -502,21 +427,17 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               const SawtoothEdge(
                                 color: Colors.white,
                                 isTop: true,
-                                height: 11,
+                                height: 10,
                               ),
 
                               // Paper Content
-                              Container(
-                                color: Colors.white,
+                              Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 18,
                                   vertical: 14,
                                 ),
                                 child: effectiveType == 'Dapur'
-                                    ? _buildDapurReceipt(
-                                        context,
-                                        totalItemCount,
-                                      )
+                                    ? _buildDapurReceipt(context, totalItemCount)
                                     : (effectiveType == 'Tagihan'
                                           ? _buildTagihanReceipt(
                                               context,
@@ -536,100 +457,76 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               const SawtoothEdge(
                                 color: Colors.white,
                                 isTop: false,
-                                height: 11,
+                                height: 10,
                               ),
                             ],
                           ),
                         ),
 
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
 
                         // ─── Thermal Printer Status Bar ───
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: 12,
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.02),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            color: _surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: _border),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.print,
-                                      size: 18,
-                                      color: headerAccentColor,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        settings.printerName?.isNotEmpty == true
-                                            ? settings.printerName!
-                                            : 'Printer Thermal',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: stitchTextDark,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: const Color(0xFFE2E8F0),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.print_outlined,
+                                    size: 16,
+                                    color: _navy,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        color: isPrinterConfigured
-                                            ? const Color(0xFF10B981)
-                                            : Colors.grey,
-                                        shape: BoxShape.circle,
-                                      ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    settings.printerName?.isNotEmpty == true
+                                        ? settings.printerName!
+                                        : 'Printer Thermal',
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: _navy,
                                     ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      isPrinterConfigured
-                                          ? 'Terhubung'
-                                          : 'Siap Cetak',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                        color: isPrinterConfigured
-                                            ? const Color(0xFF15803D)
-                                            : Colors.grey.shade700,
-                                      ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: isPrinterConfigured
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFF94A3B8),
+                                      shape: BoxShape.circle,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    isPrinterConfigured
+                                        ? 'Terhubung'
+                                        : 'Siap Cetak',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: isPrinterConfigured
+                                          ? const Color(0xFF16A34A)
+                                          : _textMuted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -644,20 +541,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
             // ─── Fixed Bottom Actions ───
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: stitchSurface,
-                border: Border(
-                  top: BorderSide(
-                    color: const Color(0xFFBEC8CE).withValues(alpha: 0.3),
-                  ),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
+              decoration: const BoxDecoration(
+                color: _surface,
+                border: Border(top: BorderSide(color: _border)),
               ),
               child: Center(
                 child: ConstrainedBox(
@@ -665,7 +551,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Action Row 1: Cetak Thermal & Cetak PDF
+                      // Action Row 1: Cetak Thermal & Simpan PDF
                       Row(
                         children: [
                           Expanded(
@@ -709,22 +595,21 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                 }
                               },
                               icon: const Icon(
-                                Icons.bluetooth_connected,
+                                Icons.print_outlined,
                                 size: 18,
                               ),
                               label: const Text(
                                 'Cetak Thermal',
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: headerAccentColor,
+                                backgroundColor: _navy,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
+                                padding: const EdgeInsets.symmetric(vertical: 13),
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -734,7 +619,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: ElevatedButton.icon(
+                            child: OutlinedButton.icon(
                               onPressed: () {
                                 ReceiptPdfPrinter.printPdf(
                                   transaction,
@@ -748,25 +633,24 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                   receiptType: effectiveType,
                                 );
                               },
-                              icon: Icon(
-                                Icons.picture_as_pdf,
+                              icon: const Icon(
+                                Icons.picture_as_pdf_outlined,
                                 size: 18,
-                                color: headerAccentColor,
+                                color: _navy,
                               ),
                               label: const Text(
                                 'Simpan PDF',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
+                                  color: _navy,
                                 ),
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: headerBannerBg,
-                                foregroundColor: headerAccentColor,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                elevation: 0,
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF8FAFC),
+                                side: const BorderSide(color: _border),
+                                padding: const EdgeInsets.symmetric(vertical: 13),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -780,32 +664,28 @@ class ReceiptPreviewDialog extends StatelessWidget {
                       // Action Row 2: Selesai / Tutup
                       SizedBox(
                         width: double.infinity,
-                        child: OutlinedButton.icon(
+                        child: TextButton.icon(
                           onPressed: () => Navigator.pop(context),
                           icon: Icon(
                             isPreviewOnly
-                                ? Icons.check_circle_outline
-                                : Icons.add_circle_outline,
-                            size: 18,
-                            color: stitchPrimary,
+                                ? Icons.close_rounded
+                                : Icons.done_all_rounded,
+                            size: 17,
+                            color: _textMuted,
                           ),
                           label: Text(
                             isPreviewOnly
                                 ? 'Tutup Pratinjau'
                                 : 'Selesai & Transaksi Baru',
                             style: const TextStyle(
+                              fontFamily: 'Inter',
                               fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: stitchPrimary,
+                              fontWeight: FontWeight.w600,
+                              color: _textMuted,
                             ),
                           ),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
                           ),
                         ),
                       ),
@@ -827,12 +707,12 @@ class ReceiptPreviewDialog extends StatelessWidget {
       children: [
         const Center(
           child: Text(
-            '*** PESANAN DAPUR ***',
+            'PESANAN DAPUR / BARISTA',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF1E1B4B),
-              letterSpacing: 1.2,
+              color: _paperInk,
+              letterSpacing: 0.8,
               fontFamily: 'monospace',
             ),
             textAlign: TextAlign.center,
@@ -841,36 +721,37 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 2),
         const Center(
           child: Text(
-            '( KITCHEN ORDER TICKET )',
+            'KITCHEN ORDER TICKET',
             style: TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF6B7280),
+              fontWeight: FontWeight.w600,
+              color: _paperSubInk,
               letterSpacing: 0.8,
+              fontFamily: 'monospace',
             ),
             textAlign: TextAlign.center,
           ),
         ),
         const SizedBox(height: 8),
 
-        // Prominent Table & Order Callout Box
+        // Table & Ticket Box (Clean POS style without em dash)
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFF1F2937), width: 1.5),
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: _paperInk, width: 1.2),
           ),
           child: Column(
             children: [
               const Text(
-                'MEJA #04 — DINE IN',
+                'MEJA #04 (DINE IN)',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF111827),
-                  letterSpacing: 1.0,
+                  color: _paperInk,
+                  letterSpacing: 0.8,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -880,7 +761,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF4B5563),
+                  color: _paperSubInk,
                   fontFamily: 'monospace',
                 ),
                 textAlign: TextAlign.center,
@@ -900,9 +781,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu Masuk',
-          DateFormat(
-            'dd MMM yyyy, HH:mm:ss',
-          ).format(transaction.createdAt.toLocal()),
+          DateFormat('dd MMM yyyy, HH:mm:ss').format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -921,7 +800,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
           final note = _extractItemNote(item.productName);
           final cleanName = _extractCleanName(item.productName);
           return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 9),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -929,18 +808,15 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF111827),
+                        color: _paperInk,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         '${item.quantity}x',
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w900,
                           color: Colors.white,
                           fontFamily: 'monospace',
@@ -954,7 +830,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
+                          color: _paperInk,
                           height: 1.2,
                         ),
                       ),
@@ -966,21 +842,18 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(left: 32),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFFFECACA)),
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
                       ),
                       child: Text(
-                        '👉 Note: $note',
+                        'Catatan: $note',
                         style: const TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFDC2626),
+                          fontWeight: FontWeight.w600,
+                          color: _paperSubInk,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -1008,9 +881,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: const Color(0xFFF9FAFB),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1021,10 +894,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     width: 14,
                     height: 14,
                     decoration: BoxDecoration(
-                      border: Border.all(
-                        color: const Color(0xFF374151),
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: _paperInk, width: 1.2),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1034,7 +904,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF374151),
+                      color: _paperInk,
                     ),
                   ),
                 ],
@@ -1045,11 +915,11 @@ class ReceiptPreviewDialog extends StatelessWidget {
                 children: [
                   Text(
                     'Koki / Barista:',
-                    style: TextStyle(fontSize: 10, color: Color(0xFF6B7280)),
+                    style: TextStyle(fontSize: 10, color: _paperSubInk),
                   ),
                   Text(
                     '____________________',
-                    style: TextStyle(fontSize: 10, color: Color(0xFF6B7280)),
+                    style: TextStyle(fontSize: 10, color: _paperSubInk),
                   ),
                 ],
               ),
@@ -1057,15 +927,15 @@ class ReceiptPreviewDialog extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         const Center(
           child: Text(
             '*** HARAP SEGERA DIPROSES ***',
             style: TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF6B7280),
-              letterSpacing: 1.0,
+              fontWeight: FontWeight.w700,
+              color: _paperSubInk,
+              letterSpacing: 0.8,
               fontFamily: 'monospace',
             ),
             textAlign: TextAlign.center,
@@ -1085,69 +955,54 @@ class ReceiptPreviewDialog extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Store Icon & Profile
+        // Store Header Profile
         Center(
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFCA8A04).withValues(alpha: 0.12),
-              shape: BoxShape.circle,
+          child: Text(
+            settings.storeName.isNotEmpty
+                ? settings.storeName.toUpperCase()
+                : 'KOPRAS COFFEE & EATERY',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: _paperInk,
+              letterSpacing: 0.6,
             ),
-            child: const Icon(
-              Icons.receipt_long,
-              color: Color(0xFFCA8A04),
-              size: 20,
-            ),
+            textAlign: TextAlign.center,
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          settings.storeName.isNotEmpty
-              ? settings.storeName.toUpperCase()
-              : 'KOPRAS COFFEE & EATERY',
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: stitchTextDark,
-            letterSpacing: 0.5,
-          ),
-          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 2),
         Text(
           settings.storeAddress.isNotEmpty
               ? settings.storeAddress
               : 'Jl. Sudirman No. 42, Senayan, Jakarta Selatan',
-          style: const TextStyle(fontSize: 11, color: stitchTextMuted),
+          style: const TextStyle(fontSize: 11, color: _paperSubInk),
           textAlign: TextAlign.center,
         ),
         if (settings.storePhone.isNotEmpty) ...[
           const SizedBox(height: 1),
           Text(
             'Telp: ${settings.storePhone}',
-            style: const TextStyle(fontSize: 11, color: stitchTextMuted),
+            style: const TextStyle(fontSize: 11, color: _paperSubInk),
             textAlign: TextAlign.center,
           ),
         ],
 
         const ThermalDashedDivider(verticalPadding: 8),
 
-        // Tagihan Badge Title
+        // Tagihan Stamp
         Center(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3.5),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF9C3),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFFFEF08A)),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: _paperInk, width: 1.2),
             ),
             child: const Text(
-              '=== STRUK TAGIHAN (BILL) ===',
+              'STRUK TAGIHAN (BILL)',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF854D0E),
+                color: _paperInk,
                 letterSpacing: 0.8,
                 fontFamily: 'monospace',
               ),
@@ -1166,9 +1021,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu',
-          DateFormat(
-            'dd MMM yyyy, HH:mm',
-          ).format(transaction.createdAt.toLocal()),
+          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -1192,7 +1045,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
           'BELUM LUNAS',
           isBold: true,
           isMono: true,
-          valueColor: Color(0xFFCA8A04),
+          valueColor: Color(0xFFD97706),
         ),
 
         const ThermalDashedDivider(verticalPadding: 8),
@@ -1200,7 +1053,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         // Items Breakdown
         ...transaction.items.map(
           (item) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 7),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1213,7 +1066,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: stitchTextDark,
+                          color: _paperInk,
                         ),
                       ),
                     ),
@@ -1223,7 +1076,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: stitchTextDark,
+                        color: _paperInk,
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -1236,7 +1089,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     '@ ${formatCurrency(item.productPrice)}',
                     style: const TextStyle(
                       fontSize: 11,
-                      color: stitchTextMuted,
+                      color: _paperSubInk,
                       fontFamily: 'monospace',
                     ),
                   ),
@@ -1259,13 +1112,13 @@ class ReceiptPreviewDialog extends StatelessWidget {
             'Diskon',
             '- ${formatCurrency(transaction.discountAmount)}',
             isMono: true,
-            valueColor: const Color(0xFFEF4444),
+            valueColor: const Color(0xFFDC2626),
           ),
         ],
         if (taxAmount > 0 || settings.taxEnabled) ...[
           const SizedBox(height: 4),
           MockupReceiptRow(
-            '${settings.taxName.isNotEmpty ? settings.taxName : 'PPN'} (${settings.taxRate.toStringAsFixed(0)}%)',
+            '${settings.taxName.isNotEmpty ? settings.taxName : 'Pajak'} (${settings.taxRate.toStringAsFixed(0)}%)',
             formatCurrency(taxAmount),
             isMono: true,
           ),
@@ -1273,7 +1126,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         const ThermalDashedDivider(verticalPadding: 8),
 
-        // Total Tagihan Row
+        // Total Tagihan Row (Authentic Dark Charcoal Ink)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1282,16 +1135,16 @@ class ReceiptPreviewDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: stitchTextDark,
-                letterSpacing: 0.8,
+                color: _paperInk,
+                letterSpacing: 0.6,
               ),
             ),
             Text(
               formatCurrency(transaction.totalAmount),
               style: const TextStyle(
-                fontSize: 19,
+                fontSize: 18,
                 fontWeight: FontWeight.w900,
-                color: Color(0xFFCA8A04),
+                color: _paperInk,
               ),
             ),
           ],
@@ -1301,70 +1154,51 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         // Payment Instruction Box
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: const Color(0xFFFEFCE8),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFFEF08A)),
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
-                children: [
-                  Icon(Icons.payment, size: 15, color: Color(0xFFCA8A04)),
-                  SizedBox(width: 6),
-                  Text(
-                    'Instruksi Pembayaran',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF854D0E),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
               const Text(
-                'Silakan lakukan pembayaran di Kasir.',
+                'Instruksi Pembayaran:',
                 style: TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF713F12),
-                  fontWeight: FontWeight.w600,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: _paperInk,
                 ),
               ),
-              if (settings.bankName.isNotEmpty &&
-                  settings.bankAccount.isNotEmpty) ...[
-                const SizedBox(height: 4),
+              const SizedBox(height: 3),
+              const Text(
+                'Silakan lakukan pembayaran di Kasir.',
+                style: TextStyle(fontSize: 10.5, color: _paperSubInk),
+              ),
+              if (settings.bankName.isNotEmpty && settings.bankAccount.isNotEmpty) ...[
+                const SizedBox(height: 3),
                 Text(
-                  'Transfer Bank: ${settings.bankName} ${settings.bankAccount}',
+                  'Transfer: ${settings.bankName} ${settings.bankAccount}',
                   style: const TextStyle(
-                    fontSize: 10.5,
-                    color: Color(0xFF713F12),
+                    fontSize: 10,
+                    color: _paperInk,
                     fontFamily: 'monospace',
                   ),
                 ),
                 if (settings.bankAccountHolder.isNotEmpty)
                   Text(
                     'a.n. ${settings.bankAccountHolder}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: Color(0xFF854D0E),
-                    ),
+                    style: const TextStyle(fontSize: 9.5, color: _paperSubInk),
                   ),
               ],
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               const Text(
-                'Menerima Tunai, QRIS, & Kartu Debit',
-                style: TextStyle(fontSize: 10, color: Color(0xFF854D0E)),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                '* Struk ini BUKAN bukti pembayaran sah (Belum Lunas)',
+                '* Struk ini bukan bukti pembayaran sah (Belum Lunas)',
                 style: TextStyle(
                   fontSize: 9.5,
                   fontStyle: FontStyle.italic,
-                  color: Color(0xFFCA8A04),
+                  color: Color(0xFFD97706),
                 ),
               ),
             ],
@@ -1380,7 +1214,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               : 'Harap periksa kembali pesanan Anda sebelum membayar.\nTerima kasih atas kunjungan Anda!',
           style: const TextStyle(
             fontSize: 11,
-            color: Color(0xFF8A94A6),
+            color: _paperSubInk,
             height: 1.3,
           ),
           textAlign: TextAlign.center,
@@ -1399,79 +1233,57 @@ class ReceiptPreviewDialog extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Store Icon & Profile
+        // Store Header Profile
         Center(
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFF16A34A).withValues(alpha: 0.12),
-              shape: BoxShape.circle,
+          child: Text(
+            settings.storeName.isNotEmpty
+                ? settings.storeName.toUpperCase()
+                : 'KOPRAS COFFEE & EATERY',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: _paperInk,
+              letterSpacing: 0.6,
             ),
-            child: const Icon(
-              Icons.coffee_rounded,
-              color: Color(0xFF16A34A),
-              size: 20,
-            ),
+            textAlign: TextAlign.center,
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          settings.storeName.isNotEmpty
-              ? settings.storeName.toUpperCase()
-              : 'KOPRAS COFFEE & EATERY',
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: stitchTextDark,
-            letterSpacing: 0.5,
-          ),
-          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 2),
         Text(
           settings.storeAddress.isNotEmpty
               ? settings.storeAddress
               : 'Jl. Sudirman No. 42, Senayan, Jakarta Selatan',
-          style: const TextStyle(fontSize: 11, color: stitchTextMuted),
+          style: const TextStyle(fontSize: 11, color: _paperSubInk),
           textAlign: TextAlign.center,
         ),
         if (settings.storePhone.isNotEmpty) ...[
           const SizedBox(height: 1),
           Text(
             'Telp: ${settings.storePhone}',
-            style: const TextStyle(fontSize: 11, color: stitchTextMuted),
+            style: const TextStyle(fontSize: 11, color: _paperSubInk),
             textAlign: TextAlign.center,
           ),
         ],
 
         const ThermalDashedDivider(verticalPadding: 8),
 
-        // Pembayaran Lunas Title
+        // Pembayaran Lunas Box Stamp
         Center(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3.5),
             decoration: BoxDecoration(
-              color: const Color(0xFFDCFCE7),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFFBBF7D0)),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: _paperInk, width: 1.2),
             ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.check_circle, size: 14, color: Color(0xFF16A34A)),
-                SizedBox(width: 6),
-                Text(
-                  'STRUK PEMBAYARAN (LUNAS)',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF15803D),
-                    letterSpacing: 0.8,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ],
+            child: const Text(
+              'BUKTI PEMBAYARAN (LUNAS)',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: _paperInk,
+                letterSpacing: 0.8,
+                fontFamily: 'monospace',
+              ),
             ),
           ),
         ),
@@ -1487,9 +1299,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu',
-          DateFormat(
-            'dd MMM yyyy, HH:mm',
-          ).format(transaction.createdAt.toLocal()),
+          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -1513,7 +1323,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         // Items Breakdown
         ...transaction.items.map(
           (item) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 7),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1526,7 +1336,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: stitchTextDark,
+                          color: _paperInk,
                         ),
                       ),
                     ),
@@ -1536,7 +1346,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: stitchTextDark,
+                        color: _paperInk,
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -1549,7 +1359,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     '@ ${formatCurrency(item.productPrice)}',
                     style: const TextStyle(
                       fontSize: 11,
-                      color: stitchTextMuted,
+                      color: _paperSubInk,
                       fontFamily: 'monospace',
                     ),
                   ),
@@ -1572,13 +1382,13 @@ class ReceiptPreviewDialog extends StatelessWidget {
             'Diskon',
             '- ${formatCurrency(transaction.discountAmount)}',
             isMono: true,
-            valueColor: const Color(0xFFEF4444),
+            valueColor: const Color(0xFFDC2626),
           ),
         ],
         if (taxAmount > 0 || settings.taxEnabled) ...[
           const SizedBox(height: 4),
           MockupReceiptRow(
-            '${settings.taxName.isNotEmpty ? settings.taxName : 'PPN'} (${settings.taxRate.toStringAsFixed(0)}%)',
+            '${settings.taxName.isNotEmpty ? settings.taxName : 'Pajak'} (${settings.taxRate.toStringAsFixed(0)}%)',
             formatCurrency(taxAmount),
             isMono: true,
           ),
@@ -1586,7 +1396,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         const ThermalDashedDivider(verticalPadding: 8),
 
-        // TOTAL Row
+        // TOTAL Row (Authentic Dark Charcoal Ink)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1595,16 +1405,16 @@ class ReceiptPreviewDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
-                color: stitchTextDark,
-                letterSpacing: 0.8,
+                color: _paperInk,
+                letterSpacing: 0.6,
               ),
             ),
             Text(
               formatCurrency(transaction.totalAmount),
               style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF16A34A),
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+                color: _paperInk,
               ),
             ),
           ],
@@ -1614,7 +1424,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         // Payment Info
         MockupReceiptRow(
-          'Metode Pembayaran',
+          'Metode Bayar',
           method == 'Tunai' ? 'Tunai (Cash)' : method,
           isBold: true,
           isMono: true,
@@ -1635,27 +1445,12 @@ class ReceiptPreviewDialog extends StatelessWidget {
           ),
         ],
         if (method != 'Tunai') ...[
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFFDCFCE7),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Status: LUNAS (Ref: QRIS-902382)',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF15803D),
-                  ),
-                ),
-                Icon(Icons.verified, size: 14, color: Color(0xFF16A34A)),
-              ],
-            ),
+          const SizedBox(height: 4),
+          const MockupReceiptRow(
+            'Status',
+            'LUNAS (Ref: QRIS-902382)',
+            isBold: true,
+            isMono: true,
           ),
         ],
 
@@ -1668,7 +1463,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               : 'Terima kasih atas kunjungan Anda!\nBarang yang sudah dibeli tidak dapat ditukar atau dikembalikan.',
           style: const TextStyle(
             fontSize: 11,
-            color: Color(0xFF8A94A6),
+            color: _paperSubInk,
             height: 1.3,
           ),
           textAlign: TextAlign.center,
@@ -1679,13 +1474,13 @@ class ReceiptPreviewDialog extends StatelessWidget {
         ReceiptQrSimulator(
           receiptCode: 'kopras.pos/r/${transaction.invoiceNumber}',
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         const Text(
           'Simpan struk untuk loyalty point',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 9.5,
             fontFamily: 'monospace',
-            color: Color(0xFF8A94A6),
+            color: _paperSubInk,
           ),
           textAlign: TextAlign.center,
         ),

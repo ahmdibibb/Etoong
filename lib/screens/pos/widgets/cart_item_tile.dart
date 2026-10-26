@@ -14,85 +14,142 @@ class CartItemTile extends StatelessWidget {
     required this.onRemove,
   });
 
-  static const Color _textPrimary = Color(0xFF1A2B48);
-  static const Color _textSecondary = Color(0xFF6B7280);
-  static const Color _accent = Color(0xFF1A2B48);
+  static const Color _textPrimary = Color(0xFF0F172A);
+  static const Color _textSecondary = Color(0xFF64748B);
+  static const Color _border = Color(0xFFE2E8F0);
+  static const Color _bgSurface = Colors.white;
+  static const Color _stepperBg = Color(0xFFF8FAFC);
+  static const Color _deleteColor = Color(0xFFEF4444);
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final isSingle = item.quantity <= 1;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: _bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Product Info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.product.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '@ ${formatCurrency(item.product.price)}',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: _textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // Total Price & Stepper
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                item.product.name,
+                formatCurrency(item.subtotal),
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 16,
-                  letterSpacing: 0.2,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
                   color: _textPrimary,
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                formatCurrency(item.product.price),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: _textSecondary,
+              const SizedBox(height: 8),
+              Container(
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _stepperBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _stepperBtn(
+                      icon: isSingle
+                          ? Icons.delete_outline_rounded
+                          : Icons.remove_rounded,
+                      color: isSingle ? _deleteColor : _textPrimary,
+                      onTap: onRemove,
+                      tooltip: isSingle ? 'Hapus item' : 'Kurangi jumlah',
+                    ),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${item.quantity}',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary,
+                        ),
+                      ),
+                    ),
+                    _stepperBtn(
+                      icon: Icons.add_rounded,
+                      color: _textPrimary,
+                      onTap: onAdd,
+                      tooltip: 'Tambah jumlah',
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-        ),
-        Text(
-          formatCurrency(item.subtotal),
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: _textPrimary,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Row(
-          children: [
-            _circularBtn(Icons.remove, onRemove),
-            Container(
-              width: 24,
-              alignment: Alignment.center,
-              child: Text(
-                '${item.quantity}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: _accent,
-                ),
-              ),
-            ),
-            _circularBtn(Icons.add, onAdd),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _circularBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.grey.shade500, width: 1),
+  Widget _stepperBtn({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    required String tooltip,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(7),
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Icon(icon, size: 16, color: color),
+          ),
         ),
-        alignment: Alignment.center,
-        child: Icon(icon, size: 14, color: _accent),
       ),
     );
   }
