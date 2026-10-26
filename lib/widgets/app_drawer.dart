@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../config/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
@@ -44,38 +43,42 @@ class AppDrawer extends ConsumerWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFEE2E2),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.logout_rounded,
-                color: AppColors.error,
-                size: 22,
+                color: Color(0xFFDC2626),
+                size: 20,
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
+            Text(
               'Keluar Akun',
-              style: TextStyle(
-                fontSize: 18,
+              style: GoogleFonts.inter(
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: const Color(0xFF0F172A),
               ),
             ),
           ],
         ),
-        content: const Text(
+        content: Text(
           'Apakah Anda yakin ingin keluar dari aplikasi Kopras?',
-          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+          style: GoogleFonts.inter(
+            fontSize: 13.5,
+            color: const Color(0xFF475569),
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text(
+            child: Text(
               'Batal',
-              style: TextStyle(
-                color: AppColors.textSecondary,
+              style: GoogleFonts.inter(
+                color: const Color(0xFF64748B),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -85,21 +88,21 @@ class AppDrawer extends ConsumerWidget {
               Navigator.of(dialogContext).pop();
               final navigator = Navigator.of(context, rootNavigator: true);
               if (navigator.canPop()) {
-                navigator.pop(); // tutup drawer jika masih terbuka
+                navigator.pop();
               }
               ref.read(authNotifierProvider.notifier).signOut();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
+              backgroundColor: const Color(0xFFDC2626),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Ya, Keluar',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -134,8 +137,8 @@ class AppDrawer extends ConsumerWidget {
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.only(
-          topRight: Radius.circular(24),
-          bottomRight: Radius.circular(24),
+          topRight: Radius.circular(20),
+          bottomRight: Radius.circular(20),
         ),
       ),
       child: SafeArea(
@@ -149,10 +152,7 @@ class AppDrawer extends ConsumerWidget {
             // ─── Navigation List ───
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
                   _buildSectionHeader('MENU UTAMA'),
                   _buildMenuItem(
@@ -160,7 +160,6 @@ class AppDrawer extends ConsumerWidget {
                     icon: Icons.dashboard_outlined,
                     activeIcon: Icons.dashboard_rounded,
                     title: 'Beranda',
-                    subtitle: 'Ringkasan & tren toko',
                     route: '/dashboard',
                     isActive: activeRoute == '/dashboard' || activeRoute == '/',
                   ),
@@ -169,17 +168,15 @@ class AppDrawer extends ConsumerWidget {
                     icon: Icons.point_of_sale_outlined,
                     activeIcon: Icons.point_of_sale_rounded,
                     title: 'Kasir (POS)',
-                    subtitle: 'Transaksi & penjualan',
                     route: '/pos',
                     isActive: activeRoute.startsWith('/pos'),
-                    badgeText: cartCount > 0 ? '$cartCount item' : null,
+                    badgeText: cartCount > 0 ? '$cartCount' : null,
                   ),
                   _buildMenuItem(
                     context: context,
                     icon: Icons.inventory_2_outlined,
                     activeIcon: Icons.inventory_2_rounded,
                     title: 'Katalog Produk',
-                    subtitle: 'Kelola menu & stok',
                     route: '/products',
                     isActive: activeRoute.startsWith('/products'),
                   ),
@@ -188,7 +185,6 @@ class AppDrawer extends ConsumerWidget {
                     icon: Icons.account_balance_wallet_outlined,
                     activeIcon: Icons.account_balance_wallet_rounded,
                     title: 'Rekap Kas',
-                    subtitle: 'Kas harian & pengeluaran',
                     route: '/rekap-kas',
                     isActive: activeRoute.startsWith('/rekap-kas'),
                   ),
@@ -197,7 +193,6 @@ class AppDrawer extends ConsumerWidget {
                     icon: Icons.badge_outlined,
                     activeIcon: Icons.badge_rounded,
                     title: 'Absensi',
-                    subtitle: 'Clock in/out karyawan',
                     route: '/absensi',
                     isActive: activeRoute.startsWith('/absensi'),
                   ),
@@ -206,7 +201,6 @@ class AppDrawer extends ConsumerWidget {
                     icon: Icons.insights_outlined,
                     activeIcon: Icons.insights_rounded,
                     title: 'Laporan',
-                    subtitle: 'Statistik, tren & ekspor PDF',
                     route: '/reports',
                     isActive: activeRoute.startsWith('/reports'),
                   ),
@@ -215,19 +209,17 @@ class AppDrawer extends ConsumerWidget {
                     icon: Icons.settings_outlined,
                     activeIcon: Icons.settings_suggest_rounded,
                     title: 'Pengaturan Toko',
-                    subtitle: 'Printer, profil & pajak',
                     route: '/settings',
                     isActive: activeRoute.startsWith('/settings'),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   _buildSectionHeader('AKSES CEPAT'),
                   _buildMenuItem(
                     context: context,
                     icon: Icons.receipt_long_outlined,
                     activeIcon: Icons.receipt_long_rounded,
                     title: 'Riwayat Transaksi',
-                    subtitle: 'Seluruh arsip struk kasir',
                     route: '/all-transactions',
                     isActive: activeRoute == '/all-transactions',
                     isPush: true,
@@ -249,66 +241,65 @@ class AppDrawer extends ConsumerWidget {
     AsyncValue<dynamic> profileAsync,
     SettingsState settings,
   ) {
+    final storeName = settings.storeName.isNotEmpty ? settings.storeName : 'Toko Utama';
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        20,
-        MediaQuery.of(context).padding.top + 20,
+        18,
+        MediaQuery.of(context).padding.top + 16,
+        14,
         16,
-        20,
       ),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0F1E36), Color(0xFF1A2B48), Color(0xFF243B61)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Color(0xFF0F172A),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Baris Atas: Logo App & Tombol Close
+          // Baris Atas: Brand & Tombol Close
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
+                        color: Colors.white.withValues(alpha: 0.18),
                         width: 1,
                       ),
                     ),
+                    alignment: Alignment.center,
                     child: const Icon(
                       Icons.storefront_rounded,
                       color: Colors.white,
-                      size: 20,
+                      size: 19,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'KOPRAS',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 20,
+                        style: GoogleFonts.inter(
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
-                          letterSpacing: 1.5,
+                          letterSpacing: 0.6,
                         ),
                       ),
-                      const Text(
-                        'Etoong POS & Finance',
-                        style: TextStyle(
+                      Text(
+                        'Point of Sale & Kasir',
+                        style: GoogleFonts.inter(
                           fontSize: 11,
-                          color: Color(0xFF94A3B8),
-                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF94A3B8),
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                     ],
@@ -318,142 +309,41 @@ class AppDrawer extends ConsumerWidget {
               IconButton(
                 icon: const Icon(
                   Icons.close_rounded,
-                  color: Colors.white70,
-                  size: 22,
+                  color: Color(0xFF94A3B8),
+                  size: 20,
                 ),
                 onPressed: () => Navigator.of(context).pop(),
-                splashRadius: 20,
+                visualDensity: VisualDensity.compact,
+                splashRadius: 18,
               ),
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // Profil Card
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
-                width: 1,
+          // Profil Card (Ketuk untuk ke Pengaturan)
+          InkWell(
+            onTap: () => _navigate(context, '/settings'),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  width: 1,
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                profileAsync.when(
-                  data: (profile) {
-                    final initial =
-                        (profile?.fullName != null &&
-                            profile!.fullName.isNotEmpty)
-                        ? profile.fullName[0].toUpperCase()
-                        : 'K';
-                    return CircleAvatar(
-                      radius: 20,
-                      backgroundColor: Colors.white.withValues(alpha: 0.2),
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
-                      ),
-                    );
-                  },
-                  loading: () => CircleAvatar(
-                    radius: 20,
-                    backgroundColor: Colors.white.withValues(alpha: 0.15),
-                    child: const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  error: (_, _) => CircleAvatar(
-                    radius: 20,
-                    backgroundColor: Colors.white.withValues(alpha: 0.15),
-                    child: const Icon(
-                      Icons.person,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      profileAsync.when(
-                        data: (profile) => Text(
-                          profile?.fullName ?? 'Kasir',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        loading: () => const Text(
-                          'Memuat...',
-                          style: TextStyle(fontSize: 14, color: Colors.white70),
-                        ),
-                        error: (_, _) => const Text(
-                          'Kasir',
-                          style: TextStyle(fontSize: 14, color: Colors.white),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        settings.storeName.isNotEmpty
-                            ? settings.storeName
-                            : 'Toko Utama',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFFCBD5E1),
-                          fontWeight: FontWeight.w400,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF22C55E).withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: const Color(0xFF22C55E).withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.circle, color: Color(0xFF4ADE80), size: 7),
-                      SizedBox(width: 4),
-                      Text(
-                        'Aktif',
-                        style: TextStyle(
-                          color: Color(0xFF4ADE80),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              child: profileAsync.when(
+                data: (profile) {
+                  final name = profile?.fullName?.trim() ?? '';
+                  final initial = name.isNotEmpty ? name[0].toUpperCase() : 'K';
+                  return _buildProfileCardContent(name.isNotEmpty ? name : 'Kasir', initial, storeName);
+                },
+                loading: () => _buildProfileCardContent('Memuat...', 'K', storeName),
+                error: (_, _) => _buildProfileCardContent('Kasir', 'K', storeName),
+              ),
             ),
           ),
         ],
@@ -461,16 +351,103 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
+  Widget _buildProfileCardContent(String displayName, String initial, String storeName) {
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.15),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            initial,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                displayName,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                storeName,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: const Color(0xFF94A3B8),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 7,
+            vertical: 3,
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xFF14532D).withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: const Color(0xFF22C55E).withValues(alpha: 0.4),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF4ADE80),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'Aktif',
+                style: GoogleFonts.inter(
+                  color: const Color(0xFF4ADE80),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: Text(
         title,
-        style: const TextStyle(
+        style: GoogleFonts.inter(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF9CA3AF),
-          letterSpacing: 1.2,
+          color: const Color(0xFF64748B),
+          letterSpacing: 0.8,
         ),
       ),
     );
@@ -481,104 +458,59 @@ class AppDrawer extends ConsumerWidget {
     required IconData icon,
     required IconData activeIcon,
     required String title,
-    required String subtitle,
     required String route,
     required bool isActive,
     bool isPush = false,
     String? badgeText,
   }) {
-    const activeBgColor = Color(0xFF003B73); // Navy theme
-    const activeTextColor = Colors.white;
-
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 3),
+      margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
       decoration: BoxDecoration(
-        color: isActive ? activeBgColor : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: isActive
-            ? [
-                BoxShadow(
-                  color: activeBgColor.withValues(alpha: 0.25),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : null,
+        color: isActive ? const Color(0xFF0F172A) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () => _navigate(context, route, isPush: isPush),
-          borderRadius: BorderRadius.circular(14),
-          splashColor: activeBgColor.withValues(alpha: 0.1),
-          highlightColor: activeBgColor.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(10),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10.5),
             child: Row(
               children: [
                 Icon(
                   isActive ? activeIcon : icon,
-                  size: 22,
-                  color: isActive ? activeTextColor : const Color(0xFF4B5563),
+                  size: 20,
+                  color: isActive ? Colors.white : const Color(0xFF475569),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: isActive
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: isActive
-                              ? activeTextColor
-                              : const Color(0xFF1F2937),
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          color: isActive
-                              ? Colors.white.withValues(alpha: 0.75)
-                              : const Color(0xFF9CA3AF),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    title,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                      color: isActive ? Colors.white : const Color(0xFF1E293B),
+                    ),
                   ),
                 ),
                 if (badgeText != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
+                      horizontal: 7,
+                      vertical: 2.5,
                     ),
                     decoration: BoxDecoration(
-                      color: isActive ? Colors.white : AppColors.error,
-                      borderRadius: BorderRadius.circular(12),
+                      color: isActive ? Colors.white : const Color(0xFFDC2626),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       badgeText,
-                      style: TextStyle(
-                        color: isActive ? activeBgColor : Colors.white,
-                        fontSize: 10,
+                      style: GoogleFonts.inter(
+                        color: isActive ? const Color(0xFF0F172A) : Colors.white,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                       ),
-                    ),
-                  ),
-                if (isActive)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 6),
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      color: Colors.white,
-                      size: 18,
                     ),
                   ),
               ],
@@ -591,10 +523,10 @@ class AppDrawer extends ConsumerWidget {
 
   Widget _buildDrawerFooter(BuildContext context, WidgetRef ref) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF3F4F6), width: 1)),
+        border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -604,39 +536,32 @@ class AppDrawer extends ConsumerWidget {
             color: Colors.transparent,
             child: InkWell(
               onTap: () => _confirmLogout(context, ref),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 10,
+                  vertical: 10.5,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFEE2E2), width: 1),
+                  color: const Color(0xFFFFF1F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECDD3), width: 1),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.logout_rounded,
-                      color: Color(0xFFEF4444),
-                      size: 20,
+                      color: Color(0xFFE11D48),
+                      size: 18,
                     ),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Keluar Akun',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFDC2626),
-                        ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Keluar Akun',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFE11D48),
                       ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 13,
-                      color: Color(0xFFF87171),
                     ),
                   ],
                 ),
@@ -644,15 +569,15 @@ class AppDrawer extends ConsumerWidget {
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           // Versi Aplikasi
-          const Text(
-            'Kopras POS • v1.0.0',
-            style: TextStyle(
+          Text(
+            'Kopras POS v1.0.0',
+            style: GoogleFonts.inter(
               fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF9CA3AF),
+              fontWeight: FontWeight.w400,
+              color: const Color(0xFF94A3B8),
             ),
           ),
         ],

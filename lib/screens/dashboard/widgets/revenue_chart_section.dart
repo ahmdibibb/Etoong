@@ -2,7 +2,6 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../config/app_theme.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
 
@@ -21,35 +20,13 @@ class RevenueChartSection extends ConsumerWidget {
   }
 
   Widget _buildCard(List<Map<String, dynamic>> dailySales) {
-    // 7-day cumulative total
     final total7Days = dailySales.fold<int>(
       0,
       (sum, e) => sum + ((e['total'] as num?)?.toInt() ?? 0),
     );
 
-    // Calculate diff between today and yesterday for the trend badge
-    double percentDiff = 0.0;
-    bool isUp = true;
-    bool hasDiff = false;
-
-    if (dailySales.length >= 2) {
-      final today = ((dailySales.last['total'] as num?)?.toInt() ?? 0)
-          .toDouble();
-      final yesterday =
-          ((dailySales[dailySales.length - 2]['total'] as num?)?.toInt() ?? 0)
-              .toDouble();
-
-      if (yesterday > 0) {
-        final diff = today - yesterday;
-        percentDiff = (diff / yesterday * 100).abs();
-        isUp = diff >= 0;
-        hasDiff = true;
-      } else if (today > 0) {
-        percentDiff = 100.0;
-        isUp = true;
-        hasDiff = true;
-      }
-    }
+    final validDaysCount = dailySales.isEmpty ? 1 : dailySales.length;
+    final avgDaily = total7Days ~/ validDaysCount;
 
     return Container(
       width: double.infinity,
@@ -57,7 +34,7 @@ class RevenueChartSection extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.stitchBorder),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -77,43 +54,21 @@ class RevenueChartSection extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Tren Penjualan',
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.stitchTextDark,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF4F8FB),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '7 Hari',
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.stitchTextMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
                   Text(
-                    'Akumulasi omzet minggu ini',
+                    'Tren Penjualan 7 Hari',
+                    style: GoogleFonts.inter(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Total: ${formatCurrency(total7Days)}',
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: AppColors.stitchTextMuted,
+                      fontWeight: FontWeight.w400,
+                      color: const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -121,69 +76,59 @@ class RevenueChartSection extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    formatCurrency(total7Days),
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.stitchPrimary,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  if (hasDiff)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isUp
-                              ? Icons.trending_up_rounded
-                              : Icons.trending_down_rounded,
-                          size: 14,
-                          color: isUp
-                              ? AppColors.stitchPrimary
-                              : AppColors.error,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          '${isUp ? '+' : '-'}${percentDiff.toStringAsFixed(1)}%',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isUp
-                                ? AppColors.stitchPrimary
-                                : AppColors.error,
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    Text(
-                      '0.0%',
+                    child: Text(
+                      'Rata-rata',
                       style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.stitchTextMuted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF475569),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${formatCurrency(avgDaily)}/hari',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
                 ],
               ),
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
           // ─── Line Chart Visualization ───
-          if (dailySales.isEmpty)
-            SizedBox(
-              height: 150,
-              child: Center(
-                child: Text(
-                  'Belum ada data penjualan',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: AppColors.stitchTextMuted,
+          if (dailySales.isEmpty || total7Days == 0 && dailySales.every((e) => (e['total'] ?? 0) == 0))
+            Container(
+              height: 140,
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.show_chart_rounded,
+                    size: 28,
+                    color: Color(0xFFCBD5E1),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Belum ada transaksi dalam 7 hari terakhir',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -235,7 +180,7 @@ class RevenueChartSection extends ConsumerWidget {
               sideTitles: SideTitles(
                 showTitles: true,
                 interval: 1,
-                reservedSize: 32,
+                reservedSize: 30,
                 getTitlesWidget: (value, meta) {
                   if (value % 1 != 0) return const SizedBox.shrink();
                   final idx = value.toInt();
@@ -246,15 +191,15 @@ class RevenueChartSection extends ConsumerWidget {
                   final isToday = idx == dayLabels.length - 1;
 
                   return Padding(
-                    padding: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       dayLabels[idx],
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
                         color: isToday
-                            ? AppColors.stitchPrimary
-                            : AppColors.stitchTextMuted,
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                   );
@@ -264,8 +209,8 @@ class RevenueChartSection extends ConsumerWidget {
           ),
           lineTouchData: LineTouchData(
             touchTooltipData: LineTouchTooltipData(
-              getTooltipColor: (_) => Colors.white,
-              tooltipBorder: const BorderSide(color: AppColors.stitchBorder),
+              getTooltipColor: (_) => const Color(0xFF0F172A),
+              tooltipBorder: BorderSide.none,
               tooltipPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
                 vertical: 6,
@@ -275,7 +220,7 @@ class RevenueChartSection extends ConsumerWidget {
                   return LineTooltipItem(
                     formatCurrency(spot.y.toInt()),
                     GoogleFonts.inter(
-                      color: AppColors.stitchTextDark,
+                      color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -289,8 +234,8 @@ class RevenueChartSection extends ConsumerWidget {
               spots: spots,
               isCurved: true,
               curveSmoothness: 0.35,
-              color: AppColors.stitchPrimary,
-              barWidth: 2.5,
+              color: const Color(0xFF0F172A),
+              barWidth: 2.2,
               isStrokeCapRound: true,
               dotData: FlDotData(
                 show: true,
@@ -299,8 +244,8 @@ class RevenueChartSection extends ConsumerWidget {
                   return FlDotCirclePainter(
                     radius: isToday ? 4.5 : 3,
                     color: isToday
-                        ? AppColors.stitchPrimary
-                        : AppColors.stitchAccent,
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFF475569),
                     strokeWidth: 2,
                     strokeColor: Colors.white,
                   );
@@ -312,8 +257,8 @@ class RevenueChartSection extends ConsumerWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    AppColors.stitchAccent.withValues(alpha: 0.28),
-                    AppColors.stitchPrimary.withValues(alpha: 0.0),
+                    const Color(0xFF0F172A).withValues(alpha: 0.08),
+                    const Color(0xFF0F172A).withValues(alpha: 0.0),
                   ],
                 ),
               ),
@@ -326,19 +271,19 @@ class RevenueChartSection extends ConsumerWidget {
 
   Widget _buildLoadingCard() {
     return Container(
-      height: 220,
+      height: 200,
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.stitchBorder),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Center(
         child: Text(
           'Memuat grafik penjualan...',
           style: GoogleFonts.inter(
             fontSize: 12,
-            color: AppColors.stitchTextMuted,
+            color: const Color(0xFF64748B),
           ),
         ),
       ),
@@ -347,22 +292,23 @@ class RevenueChartSection extends ConsumerWidget {
 
   Widget _buildErrorCard() {
     return Container(
-      height: 220,
+      height: 200,
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.stitchBorder),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Center(
         child: Text(
           'Gagal memuat grafik penjualan',
           style: GoogleFonts.inter(
             fontSize: 12,
-            color: AppColors.stitchTextMuted,
+            color: const Color(0xFF64748B),
           ),
         ),
       ),
     );
   }
 }
+

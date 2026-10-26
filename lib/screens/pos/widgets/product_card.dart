@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../utils/currency_formatter.dart';
-import '../../../config/app_theme.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../../models/product.dart';
+import '../../../utils/currency_formatter.dart';
 
 class ProductCard extends StatelessWidget {
   final Product product;
@@ -23,53 +23,154 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: quantity > 0 ? AppColors.goldBase : Colors.transparent,
-            width: quantity > 0 ? 1.5 : 0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+    final bool isSelected = quantity > 0;
+    final catLower = product.category.toLowerCase().trim();
+
+    // Contextual badge colors and icons by category (anti-slop hierarchy for no-image cards)
+    Color badgeBg;
+    Color badgeText;
+    IconData catIcon;
+
+    if (catLower.contains('minuman') || catLower.contains('drink') || catLower.contains('kopi')) {
+      badgeBg = const Color(0xFFEFF6FF); // Soft blue
+      badgeText = const Color(0xFF1D4ED8);
+      catIcon = Icons.local_cafe_rounded;
+    } else if (catLower.contains('makanan') || catLower.contains('food')) {
+      badgeBg = const Color(0xFFFEF3C7); // Warm amber
+      badgeText = const Color(0xFFB45309);
+      catIcon = Icons.restaurant_rounded;
+    } else if (catLower.contains('snack') || catLower.contains('cemilan')) {
+      badgeBg = const Color(0xFFDCFCE7); // Mint green
+      badgeText = const Color(0xFF15803D);
+      catIcon = Icons.cookie_outlined;
+    } else {
+      badgeBg = const Color(0xFFF1F5F9); // Neutral slate
+      badgeText = const Color(0xFF475569);
+      catIcon = Icons.label_outline_rounded;
+    }
+
+    final categoryLabel = product.category.isNotEmpty ? product.category : 'Umum';
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap ?? onAdd,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFFF8FAFC) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+              width: isSelected ? 1.5 : 1,
             ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                product.name,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x06000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
               ),
-              const SizedBox(height: 4),
-              Text(
-                formatCurrency(product.price),
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.goldBase,
-                ),
-              ),
-              const Spacer(),
-              if (showQuantityControls)
-                SizedBox(width: double.infinity, child: _buildControls()),
             ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ─── Top Row: Category Tag & Selected Indicator ───
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(catIcon, size: 11, color: badgeText),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 80),
+                            child: Text(
+                              categoryLabel,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: badgeText,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isSelected)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '$quantity',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+
+                const SizedBox(height: 6),
+
+                // ─── Product Name ───
+                Text(
+                  product.name,
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+
+                const Spacer(),
+
+                // ─── Bottom Row: Price (Left) + Quick Add / Stepper (Right) ───
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Price
+                    Expanded(
+                      child: Text(
+                        formatCurrency(product.price),
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F172A),
+                          letterSpacing: -0.3,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+
+                    // Add Button / Stepper Controls (side-by-side with price)
+                    if (showQuantityControls) _buildControls(),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -82,65 +183,69 @@ class ProductCard extends StatelessWidget {
         onTap: onAdd,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          width: double.infinity,
-          height: 36, // Fixed height for exact vertical centering
-          decoration: BoxDecoration(
-            color: AppColors.goldBase,
-            borderRadius: BorderRadius.circular(8),
+          width: 30,
+          height: 30,
+          decoration: const BoxDecoration(
+            color: Color(0xFF0F172A),
+            shape: BoxShape.circle,
           ),
-          child: const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Icon(Icons.add, size: 16, color: Colors.white),
-              SizedBox(width: 4),
-              Text(
-                'Tambah',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                  height: 1.0, // Force line height to avoid baseline weirdness
-                ),
-              ),
-            ],
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.add_rounded,
+            size: 17,
+            color: Colors.white,
           ),
         ),
       );
     }
 
+    // Stepper capsule when quantity > 0
     return Container(
-      width: double.infinity,
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.goldBase),
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(15),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: MainAxisSize.min,
         children: [
+          // Decrement
           GestureDetector(
             onTap: onRemove,
             behavior: HitTestBehavior.opaque,
             child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Icon(Icons.remove, size: 16, color: AppColors.goldBase),
+              padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              child: Icon(
+                Icons.remove_rounded,
+                size: 14,
+                color: Colors.white,
+              ),
             ),
           ),
-          Text(
-            '$quantity',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+          // Quantity
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Text(
+              '$quantity',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
           ),
+          // Increment
           GestureDetector(
             onTap: onAdd,
             behavior: HitTestBehavior.opaque,
             child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Icon(Icons.add, size: 16, color: AppColors.goldBase),
+              padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              child: Icon(
+                Icons.add_rounded,
+                size: 14,
+                color: Colors.white,
+              ),
             ),
           ),
         ],

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../config/app_theme.dart';
 import '../../../models/transaction.dart';
 import '../../../utils/currency_formatter.dart';
 
@@ -38,9 +37,26 @@ class TransactionTile extends StatelessWidget {
                     ? 'Transfer'
                     : (isEdc ? 'EDC' : transaction.paymentMethod)));
 
+    // Method Badge Colors
+    final Color badgeBg = isCash
+        ? const Color(0xFFF1F5F9)
+        : (isQris
+              ? const Color(0xFFDCFCE7)
+              : (isTransfer
+                    ? const Color(0xFFDBEAFE)
+                    : const Color(0xFFFEF3C7)));
+
+    final Color badgeText = isCash
+        ? const Color(0xFF334155)
+        : (isQris
+              ? const Color(0xFF15803D)
+              : (isTransfer
+                    ? const Color(0xFF1D4ED8)
+                    : const Color(0xFFB45309)));
+
     // Dynamic Icon
     final IconData methodIcon = isCash
-        ? Icons.receipt_long_rounded
+        ? Icons.payments_rounded
         : (isQris
               ? Icons.qr_code_scanner_rounded
               : (isTransfer
@@ -60,17 +76,17 @@ class TransactionTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: AppColors.stitchChipBg,
+                  color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   methodIcon,
-                  size: 20,
-                  color: AppColors.stitchPrimary,
+                  size: 18,
+                  color: const Color(0xFF334155),
                 ),
               ),
               const SizedBox(width: 12),
@@ -83,7 +99,7 @@ class TransactionTile extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.stitchTextDark,
+                        color: const Color(0xFF0F172A),
                         height: 1.2,
                       ),
                       maxLines: 1,
@@ -95,7 +111,7 @@ class TransactionTile extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w400,
-                        color: AppColors.stitchTextMuted,
+                        color: const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -113,24 +129,24 @@ class TransactionTile extends StatelessWidget {
             Text(
               formatCurrency(transaction.totalAmount),
               style: GoogleFonts.inter(
-                fontSize: 14,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.stitchTextDark,
+                color: const Color(0xFF0F172A),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
               decoration: BoxDecoration(
-                color: AppColors.stitchChipBg,
-                borderRadius: BorderRadius.circular(12),
+                color: badgeBg,
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 statusLabel,
-                style: GoogleFonts.inter(
-                  fontSize: 10,
+                style: TextStyle(
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.stitchPrimary,
+                  color: badgeText,
                 ),
               ),
             ),
@@ -147,14 +163,14 @@ class TransactionTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.stitchBorder),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x06000000),
+              color: Color(0x05000000),
               blurRadius: 8,
               offset: Offset(0, 2),
             ),
@@ -165,3 +181,4 @@ class TransactionTile extends StatelessWidget {
     );
   }
 }
+
