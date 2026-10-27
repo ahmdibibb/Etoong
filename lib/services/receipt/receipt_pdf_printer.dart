@@ -19,12 +19,19 @@ class ReceiptPdfPrinter {
     int? changeAmount,
     bool isBill = false,
     String receiptType = 'Pembayaran',
+    String? cashierName,
+    String? orderName,
   }) async {
     final pdf = pw.Document();
 
     final effectiveType = receiptType == 'Dapur'
         ? 'Dapur'
         : (isBill || receiptType == 'Tagihan' ? 'Tagihan' : 'Pembayaran');
+
+    final resolvedCashier = _resolveCashier(transaction.cashierId, cashierName);
+    final resolvedOrder = (orderName != null && orderName.trim().isNotEmpty)
+        ? orderName.trim()
+        : 'Dine In';
 
     pdf.addPage(
       pw.Page(
@@ -69,7 +76,7 @@ class ReceiptPdfPrinter {
                   ),
                   child: pw.Center(
                     child: pw.Text(
-                      'MEJA #04 — DINE IN',
+                      resolvedOrder.toUpperCase(),
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -88,7 +95,7 @@ class ReceiptPdfPrinter {
                     'dd MMM yyyy, HH:mm:ss',
                   ).format(transaction.createdAt.toLocal()),
                 ),
-                _pdfRow('Server / Kasir', transaction.cashierId ?? 'Kasir 1'),
+                _pdfRow('Server / Kasir', resolvedCashier),
 
                 pw.SizedBox(height: 4),
                 pw.Divider(thickness: 1, borderStyle: pw.BorderStyle.dashed),
@@ -253,7 +260,7 @@ class ReceiptPdfPrinter {
               ),
               _pdfRow(
                 'Kasir',
-                transaction.cashierId ?? 'Kasir Utama',
+                resolvedCashier,
                 isBold: true,
               ),
 
@@ -432,5 +439,18 @@ class ReceiptPdfPrinter {
         ],
       ),
     );
+  }
+
+  static String _resolveCashier(String? cashierId, String? cashierName) {
+    if (cashierName != null && cashierName.trim().isNotEmpty) {
+      return cashierName.trim();
+    }
+    if (cashierId == null || cashierId.trim().isEmpty) {
+      return 'Kasir';
+    }
+    if (cashierId.contains('-') && cashierId.length >= 32) {
+      return 'Kasir';
+    }
+    return cashierId.trim();
   }
 }

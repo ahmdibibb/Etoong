@@ -1580,13 +1580,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ? (subtotal * (settings.taxRate / 100)).round()
         : 0;
     final totalAmount = subtotal - _discountAmount + taxAmount;
+    final activeOrderName = ref.read(activeSavedOrderNameProvider);
+    final profile = ref.read(profileProvider).asData?.value;
+    final cashierName = profile?.fullName.isNotEmpty == true ? profile!.fullName : 'Kasir';
 
     final dummyTransaction = Transaction(
       id: receiptType == 'Dapur' ? 'kitchen_order' : 'bill',
-      invoiceNumber: receiptType == 'Dapur' ? 'DAPUR #04' : '-',
+      invoiceNumber: receiptType == 'Dapur'
+          ? (activeOrderName != null ? 'DAPUR: $activeOrderName' : 'PESANAN DAPUR')
+          : (activeOrderName != null ? 'TAGIHAN: $activeOrderName' : '-'),
       totalAmount: totalAmount,
-      paymentMethod: receiptType == 'Dapur' ? 'Pesanan Dapur' : '-',
-      cashierId: 'Kasir',
+      paymentMethod: receiptType == 'Dapur' ? 'Pesanan Dapur' : 'Belum Lunas',
+      cashierId: cashierName,
       createdAt: DateRange.nowJakarta(),
       subtotalAmount: subtotal,
       discountAmount: _discountAmount,
@@ -1609,10 +1614,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     ReceiptService.showReceiptDialog(
       context,
       dummyTransaction,
-      receiptType == 'Dapur' ? 'Pesanan Dapur' : '-',
+      receiptType == 'Dapur' ? 'Pesanan Dapur' : 'Belum Lunas',
       settings,
       isBill: receiptType == 'Tagihan',
       receiptType: receiptType,
+      cashierName: cashierName,
+      orderName: activeOrderName ?? 'Dine In',
     );
   }
 
@@ -1684,6 +1691,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
       ref.read(cartProvider.notifier).clear();
 
+      final activeOrderName = ref.read(activeSavedOrderNameProvider);
+      final profile = ref.read(profileProvider).asData?.value;
+      final cashierDisplayName = profile?.fullName.isNotEmpty == true ? profile!.fullName : 'Kasir';
+
       final activeId = ref.read(activeSavedOrderIdProvider);
       if (activeId != null) {
         ref.read(savedOrdersProvider.notifier).deleteOrder(activeId);
@@ -1745,6 +1756,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           receivedAmount: receivedAmount,
           changeAmount: changeAmount,
           receiptType: 'Pembayaran',
+          cashierName: cashierDisplayName,
+          orderName: activeOrderName ?? 'Dine In',
         );
       }
     } catch (e) {

@@ -20,6 +20,8 @@ class ReceiptPreview {
     bool isBill = false,
     String receiptType = 'Pembayaran',
     bool isPreviewOnly = false,
+    String? cashierName,
+    String? orderName,
   }) {
     showDialog(
       context: context,
@@ -33,6 +35,8 @@ class ReceiptPreview {
         isBill: isBill,
         receiptType: receiptType,
         isPreviewOnly: isPreviewOnly,
+        cashierName: cashierName,
+        orderName: orderName,
       ),
     );
   }
@@ -263,6 +267,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
   final bool isBill;
   final bool isPreviewOnly;
   final String receiptType;
+  final String? cashierName;
+  final String? orderName;
 
   const ReceiptPreviewDialog({
     super.key,
@@ -274,6 +280,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
     this.isBill = false,
     this.isPreviewOnly = false,
     this.receiptType = 'Pembayaran',
+    this.cashierName,
+    this.orderName,
   });
 
   // Solid Slate Navy Design System
@@ -289,6 +297,19 @@ class ReceiptPreviewDialog extends StatelessWidget {
     if (receiptType == 'Dapur') return 'Dapur';
     if (isBill || receiptType == 'Tagihan') return 'Tagihan';
     return 'Pembayaran';
+  }
+
+  String _resolveCashier(String? cashierId, String? cashierName) {
+    if (cashierName != null && cashierName.trim().isNotEmpty) {
+      return cashierName.trim();
+    }
+    if (cashierId == null || cashierId.trim().isEmpty) {
+      return 'Kasir';
+    }
+    if (cashierId.contains('-') && cashierId.length >= 32) {
+      return 'Kasir';
+    }
+    return cashierId.trim();
   }
 
   @override
@@ -578,6 +599,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                       changeAmount: changeAmount,
                                       isBill: isBill,
                                       receiptType: effectiveType,
+                                      cashierName: cashierName,
+                                      orderName: orderName,
                                     );
                                   }
                                 } else {
@@ -591,6 +614,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                     changeAmount: changeAmount,
                                     isBill: isBill,
                                     receiptType: effectiveType,
+                                    cashierName: cashierName,
+                                    orderName: orderName,
                                   );
                                 }
                               },
@@ -631,6 +656,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                   changeAmount: changeAmount,
                                   isBill: isBill,
                                   receiptType: effectiveType,
+                                  cashierName: cashierName,
+                                  orderName: orderName,
                                 );
                               },
                               icon: const Icon(
@@ -745,9 +772,11 @@ class ReceiptPreviewDialog extends StatelessWidget {
           ),
           child: Column(
             children: [
-              const Text(
-                'MEJA #04 (DINE IN)',
-                style: TextStyle(
+              Text(
+                orderName?.isNotEmpty == true
+                    ? orderName!.toUpperCase()
+                    : 'MEJA #04 (DINE IN)',
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
                   color: _paperInk,
@@ -787,9 +816,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Server / Kasir',
-          transaction.cashierId?.isNotEmpty == true
-              ? transaction.cashierId!
-              : 'Budi Santoso',
+          _resolveCashier(transaction.cashierId, cashierName),
           isMono: true,
         ),
 
@@ -1027,15 +1054,13 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Kasir',
-          transaction.cashierId?.isNotEmpty == true
-              ? transaction.cashierId!
-              : 'Budi Santoso',
+          _resolveCashier(transaction.cashierId, cashierName),
           isMono: true,
         ),
         const SizedBox(height: 4),
-        const MockupReceiptRow(
+        MockupReceiptRow(
           'Order Mode',
-          'Meja #04 (Dine In)',
+          orderName ?? 'Dine In',
           isBold: true,
           isMono: true,
         ),
@@ -1305,15 +1330,13 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Kasir',
-          transaction.cashierId?.isNotEmpty == true
-              ? transaction.cashierId!
-              : 'Budi Santoso',
+          _resolveCashier(transaction.cashierId, cashierName),
           isMono: true,
         ),
         const SizedBox(height: 4),
-        const MockupReceiptRow(
+        MockupReceiptRow(
           'Order Mode',
-          'Dine In #04',
+          orderName ?? 'Dine In',
           isBold: true,
           isMono: true,
         ),

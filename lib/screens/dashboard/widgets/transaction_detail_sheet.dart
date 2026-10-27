@@ -6,6 +6,7 @@ import '../../../models/transaction.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../config/app_constants.dart';
+import '../../../providers/auth_provider.dart';
 
 /// Shows a detailed bottom sheet for a completed transaction,
 /// with full item breakdown and a reprint button.
@@ -488,11 +489,15 @@ class TransactionDetailSheet extends ConsumerWidget {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
+                    final profile = ref.read(profileProvider).asData?.value;
+                    final cashierDisplayName =
+                        profile?.fullName.isNotEmpty == true ? profile!.fullName : 'Kasir';
                     ReceiptService.showReceiptDialog(
                       context,
                       transaction,
                       statusLabel,
                       settings,
+                      cashierName: cashierDisplayName,
                     );
                   },
                   icon: const Icon(Icons.print_outlined, size: 20),

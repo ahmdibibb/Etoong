@@ -21,6 +21,8 @@ class ReceiptService {
     bool isBill = false,
     String receiptType = 'Pembayaran',
     bool isPreviewOnly = false,
+    String? cashierName,
+    String? orderName,
   }) {
     ReceiptPreview.showReceiptDialog(
       context,
@@ -32,6 +34,8 @@ class ReceiptService {
       isBill: isBill,
       receiptType: receiptType,
       isPreviewOnly: isPreviewOnly,
+      cashierName: cashierName,
+      orderName: orderName,
     );
   }
 
@@ -57,6 +61,8 @@ class ReceiptService {
     int? changeAmount,
     bool isBill = false,
     String receiptType = 'Pembayaran',
+    String? cashierName,
+    String? orderName,
   }) async {
     final int subtotal = transaction.resolvedSubtotal;
     final int taxAmount = transaction.resolvedTax;
@@ -74,6 +80,8 @@ class ReceiptService {
         changeAmount: changeAmount,
         isBill: isBill,
         receiptType: receiptType,
+        cashierName: cashierName,
+        orderName: orderName,
       );
       return;
     }
@@ -89,6 +97,8 @@ class ReceiptService {
       changeAmount: changeAmount,
       isBill: isBill,
       receiptType: receiptType,
+      cashierName: cashierName,
+      orderName: orderName,
     );
   }
 }
