@@ -213,8 +213,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     setState(() => _obscurePassword = !_obscurePassword);
                   },
                   validator: (val) {
-                    if (val == null || val.isEmpty)
+                    if (val == null || val.isEmpty) {
                       return 'Password wajib diisi';
+                    }
                     return null;
                   },
                 ),

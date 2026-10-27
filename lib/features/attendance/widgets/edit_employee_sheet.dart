@@ -319,9 +319,12 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                         LengthLimitingTextInputFormatter(6),
                       ],
                       validator: (v) {
-                        if (v == null || v.isEmpty)
+                        if (v == null || v.isEmpty) {
                           return 'PIN tidak boleh kosong';
-                        if (v.length < 4) return 'PIN minimal 4 digit';
+                        }
+                        if (v.length < 4) {
+                          return 'PIN minimal 4 digit';
+                        }
                         return null;
                       },
                     ),
@@ -375,30 +378,30 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
 
                             if (context.mounted) {
                               Navigator.of(context).pop(); // tutup dialog
-                              Navigator.of(this.context).pop(); // tutup sheet
+                            }
+                            if (!mounted) return;
+                            Navigator.of(this.context).pop(); // tutup sheet
 
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'PIN ${widget.employee.name} berhasil direset',
-                                  ),
-                                  backgroundColor: AppColors.success,
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.radiusSm,
-                                    ),
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'PIN ${widget.employee.name} berhasil direset',
+                                ),
+                                backgroundColor: AppColors.success,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.radiusSm,
                                   ),
                                 ),
-                              );
-                            }
+                              ),
+                            );
                           } catch (e) {
                             setDialogState(() => isResetting = false);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(content: Text('Gagal reset PIN: $e')),
-                              );
-                            }
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(content: Text('Gagal reset PIN: $e')),
+                            );
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -512,34 +515,34 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
 
                             if (context.mounted) {
                               Navigator.of(context).pop(); // dialog
-                              Navigator.of(this.context).pop(); // sheet
+                            }
+                            if (!mounted) return;
+                            Navigator.of(this.context).pop(); // sheet
 
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    isCurrentlyActive
-                                        ? '$name dinonaktifkan'
-                                        : '$name diaktifkan kembali',
-                                  ),
-                                  backgroundColor: isCurrentlyActive
-                                      ? AppColors.warning
-                                      : AppColors.success,
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.radiusSm,
-                                    ),
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isCurrentlyActive
+                                      ? '$name dinonaktifkan'
+                                      : '$name diaktifkan kembali',
+                                ),
+                                backgroundColor: isCurrentlyActive
+                                    ? AppColors.warning
+                                    : AppColors.success,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.radiusSm,
                                   ),
                                 ),
-                              );
-                            }
+                              ),
+                            );
                           } catch (e) {
                             setDialogState(() => isProcessing = false);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(content: Text('Gagal: $e')),
-                              );
-                            }
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(content: Text('Gagal: $e')),
+                            );
                           }
                         },
                   style: ElevatedButton.styleFrom(

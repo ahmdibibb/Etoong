@@ -20,6 +20,27 @@ void main() {
     });
   });
 
+  group('DateRange.toJakarta()', () {
+    test('converts UTC time to UTC+7 wall clock', () {
+      final utcTime = DateTime.utc(2026, 10, 25, 10, 0);
+      final jakartaTime = DateRange.toJakarta(utcTime);
+      expect(jakartaTime.year, equals(2026));
+      expect(jakartaTime.month, equals(10));
+      expect(jakartaTime.day, equals(25));
+      expect(jakartaTime.hour, equals(17));
+    });
+
+    test('crosses midnight boundary correctly when UTC is late', () {
+      // 18:00 UTC = 01:00 next day in Jakarta (+7 hours)
+      final utcLate = DateTime.utc(2026, 10, 25, 18, 0);
+      final jakartaNextDay = DateRange.toJakarta(utcLate);
+      expect(jakartaNextDay.year, equals(2026));
+      expect(jakartaNextDay.month, equals(10));
+      expect(jakartaNextDay.day, equals(26));
+      expect(jakartaNextDay.hour, equals(1));
+    });
+  });
+
   group('DateRange.isToday()', () {
     test('now Jakarta is today', () {
       expect(DateRange.isToday(DateRange.nowJakarta()), isTrue);

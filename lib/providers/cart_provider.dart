@@ -12,8 +12,23 @@ class CartNotifier extends Notifier<List<CartItem>> {
     return [];
   }
 
-  void addItem(Product product) {
+  /// Menambah satu unit produk ke keranjang.
+  ///
+  /// [checkStock] aktifkan pembatasan jumlah; [availableStock] adalah sisa
+  /// stok fisik yang boleh dijual. Mengembalikan `false` bila penambahan
+  /// ditolak karena akan melebihi stok.
+  bool addItem(
+    Product product, {
+    bool checkStock = false,
+    int availableStock = 0,
+  }) {
     final index = state.indexWhere((item) => item.product.id == product.id);
+    final currentQty = index >= 0 ? state[index].quantity : 0;
+
+    if (checkStock && currentQty + 1 > availableStock) {
+      return false;
+    }
+
     if (index >= 0) {
       state = [
         for (int i = 0; i < state.length; i++)
@@ -25,6 +40,7 @@ class CartNotifier extends Notifier<List<CartItem>> {
     } else {
       state = [...state, CartItem(product: product, quantity: 1)];
     }
+    return true;
   }
 
   void removeItem(Product product) {

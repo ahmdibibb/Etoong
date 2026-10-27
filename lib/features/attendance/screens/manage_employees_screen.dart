@@ -308,21 +308,22 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
 
                             if (context.mounted) {
                               Navigator.of(context).pop();
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${nameController.text.trim()} berhasil ditambahkan',
-                                  ),
-                                  backgroundColor: AppColors.success,
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.radiusSm,
-                                    ),
+                            }
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '${nameController.text.trim()} berhasil ditambahkan',
+                                ),
+                                backgroundColor: AppColors.success,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.radiusSm,
                                   ),
                                 ),
-                              );
-                            }
+                              ),
+                            );
                           } catch (e, stackTrace) {
                             AppLogger.error(
                               'Error adding employee',
@@ -331,16 +332,15 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
                               stackTrace: stackTrace,
                             );
                             setDialogState(() => isSubmitting = false);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Gagal menambahkan karyawan: $e',
-                                  ),
-                                  backgroundColor: AppColors.error,
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Gagal menambahkan karyawan: $e',
                                 ),
-                              );
-                            }
+                                backgroundColor: AppColors.error,
+                              ),
+                            );
                           }
                         },
                   child: isSubmitting

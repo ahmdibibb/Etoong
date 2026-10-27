@@ -5,13 +5,19 @@ import '../models/product.dart';
 class ProductService {
   final _client = SupabaseConfig.client;
 
-  /// Fetch all products, ordered by created_at desc
+  static const String _selectColumns =
+      'id, store_id, name, category, price, description, current_stock, '
+      'track_stock, created_by, created_at, updated_at';
+
+  /// Fetch all products of the current store.
+  ///
+  /// Isolasi tidak lagi dilakukan di client: RLS `products` memakai
+  /// `store_id = current_store_id()`, jadi hanya produk toko aktif yang
+  /// dikembalikan.
   Future<List<Product>> fetchProducts() async {
     final response = await _client
         .from(SupaTables.products)
-        .select(
-          'id, name, category, price, description, created_by, created_at, updated_at',
-        )
+        .select(_selectColumns)
         .order('created_at', ascending: false);
 
     return (response as List)

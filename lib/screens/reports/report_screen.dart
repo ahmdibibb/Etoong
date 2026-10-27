@@ -31,11 +31,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final reportAsync = ref.watch(reportDataProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.stitchBg,
+      backgroundColor: const Color(0xFFF8FAFC),
       drawer: const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.stitchPrimary,
+          color: const Color(0xFF0F172A),
           backgroundColor: Colors.white,
           onRefresh: () async {
             ref.invalidate(reportDataProvider);
@@ -46,7 +46,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ─── Header (Stitch Top Bar) ───
+                // ─── Header Top Bar ───
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Row(
@@ -57,13 +57,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: AppColors.stitchAccent,
+                          color: const Color(0xFF0F172A),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(
-                          Icons.bar_chart_rounded,
+                          Icons.analytics_outlined,
                           color: Colors.white,
-                          size: 20,
+                          size: 18,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -73,30 +73,22 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.stitchTextDark,
+                            color: const Color(0xFF0F172A),
                             letterSpacing: -0.3,
                           ),
                         ),
                       ),
-                      GestureDetector(
+                      InkWell(
                         onTap: () => _exportPdf(context, ref),
+                        borderRadius: BorderRadius.circular(8),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
                             vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.stitchPrimary,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.stitchPrimary.withValues(
-                                  alpha: 0.25,
-                                ),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            color: const Color(0xFF0F172A),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -110,7 +102,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                               Text(
                                 'Unduh PDF',
                                 style: GoogleFonts.inter(
-                                  fontSize: 11,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,
                                 ),
@@ -123,7 +115,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   ),
                 ),
 
-                // ─── Period Date Filter Tabs & Pill ───
+                // ─── Period Date Filter Tabs & Navigation ───
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
                   child: ReportDateFilter(),
@@ -161,7 +153,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
                       const SizedBox(height: 16),
 
-                      // Riwayat Transaksi (Stitch Section)
+                      // Riwayat Transaksi Section
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 20,
@@ -170,26 +162,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 3.5,
-                                  height: 15,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.stitchPrimary,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Riwayat Transaksi',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.stitchTextDark,
-                                  ),
-                                ),
-                              ],
+                            Text(
+                              'Riwayat Transaksi',
+                              style: GoogleFonts.inter(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F172A),
+                              ),
                             ),
                             if (report.transactions.length > 5)
                               GestureDetector(
@@ -199,7 +178,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.stitchPrimary,
+                                    color: const Color(0xFF0F172A),
                                   ),
                                 ),
                               ),
@@ -211,7 +190,18 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Container(
-                          decoration: AppColors.cardDecoration(radius: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x040F172A),
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
                           child: report.transactions.isEmpty
                               ? Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -223,14 +213,14 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                                         const Icon(
                                           Icons.receipt_long_outlined,
                                           size: 36,
-                                          color: AppColors.stitchTextMuted,
+                                          color: Color(0xFF94A3B8),
                                         ),
                                         const SizedBox(height: 8),
                                         Text(
                                           'Tidak ada transaksi pada periode ini',
                                           style: GoogleFonts.inter(
-                                            fontSize: 12,
-                                            color: AppColors.stitchTextMuted,
+                                            fontSize: 12.5,
+                                            color: const Color(0xFF64748B),
                                           ),
                                         ),
                                       ],
@@ -246,13 +236,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                                   itemCount: report.transactions.length > 5
                                       ? 5
                                       : report.transactions.length,
-                                  separatorBuilder: (_, _) => Divider(
+                                  separatorBuilder: (_, _) => const Divider(
                                     height: 1,
                                     indent: 14,
                                     endIndent: 14,
-                                    color: AppColors.stitchBorder.withValues(
-                                      alpha: 0.7,
-                                    ),
+                                    color: Color(0xFFF1F5F9),
                                   ),
                                   itemBuilder: (context, index) {
                                     return Padding(
@@ -274,7 +262,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         ),
                       ),
 
-                      // ─── Export Laporan Lengkap (Stitch Bottom Button) ───
+                      // ─── Export Laporan Lengkap Bottom Button ───
                       const SizedBox(height: 24),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -285,35 +273,33 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                               height: 48,
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.stitchPrimary,
+                                  backgroundColor: const Color(0xFF0F172A),
                                   foregroundColor: Colors.white,
-                                  elevation: 2,
-                                  shadowColor: AppColors.stitchPrimary
-                                      .withValues(alpha: 0.35),
+                                  elevation: 0,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
                                 onPressed: () => _exportPdf(context, ref),
                                 icon: const Icon(
                                   Icons.download_rounded,
-                                  size: 20,
+                                  size: 18,
                                 ),
                                 label: Text(
                                   'Export Laporan Lengkap (PDF)',
                                   style: GoogleFonts.inter(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Format laporan memenuhi standar akuntansi pembukuan Kopras.',
+                              'Format laporan memenuhi standar pembukuan ritel Kopras.',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
-                                color: AppColors.stitchTextMuted,
+                                color: const Color(0xFF64748B),
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -328,7 +314,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     padding: EdgeInsets.all(60),
                     child: Center(
                       child: CircularProgressIndicator(
-                        color: AppColors.stitchPrimary,
+                        color: Color(0xFF0F172A),
                       ),
                     ),
                   ),

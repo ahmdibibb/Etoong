@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../config/app_constants.dart';
+import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/saved_order_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../utils/currency_formatter.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
@@ -22,6 +24,35 @@ class PosScreen extends ConsumerStatefulWidget {
 
 class _PosScreenState extends ConsumerState<PosScreen> {
   late final TextEditingController _searchController;
+
+  /// Tambah ke keranjang dengan pembatasan sisa stok (hanya bila toko
+  /// mengaktifkan inventaris DAN produk melacak stok).
+  void _addToCart(Product product) {
+    final inventoryEnabled = ref.read(settingsProvider).inventoryEnabled;
+    final added = ref
+        .read(cartProvider.notifier)
+        .addItem(
+          product,
+          checkStock: inventoryEnabled && product.trackStock,
+          availableStock: product.currentStock,
+        );
+
+    if (!added) {
+      final remaining = product.currentStock < 0 ? 0 : product.currentStock;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            remaining == 0
+                ? 'Stok ${product.name} habis.'
+                : 'Stok ${product.name} hanya tersisa $remaining. '
+                      'Kurangi jumlah di keranjang untuk menambah lagi.',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -332,10 +363,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
                           return ProductCard(
                             product: product,
+                            inventoryEnabled: ref
+                                .watch(settingsProvider)
+                                .inventoryEnabled,
                             quantity: qty,
-                            onAdd: () => ref
-                                .read(cartProvider.notifier)
-                                .addItem(product),
+                            onAdd: () => _addToCart(product),
                             onRemove: () => ref
                                 .read(cartProvider.notifier)
                                 .removeItem(product),

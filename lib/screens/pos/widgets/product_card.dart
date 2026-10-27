@@ -11,6 +11,9 @@ class ProductCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool showQuantityControls;
 
+  /// stores.inventory_enabled — jika false, badge stok tidak pernah tampil.
+  final bool inventoryEnabled;
+
   const ProductCard({
     super.key,
     required this.product,
@@ -19,12 +22,25 @@ class ProductCard extends StatelessWidget {
     this.onRemove,
     this.onTap,
     this.showQuantityControls = true,
+    this.inventoryEnabled = false,
   });
+
+  /// Badge & pembatasan hanya berlaku bila toko + produk sama-sama
+  /// mengaktifkan pelacakan stok.
+  bool get _stockTracked => inventoryEnabled && product.trackStock;
+
+  bool get _outOfStock => _stockTracked && product.currentStock <= 0;
+
+  /// Kuantitas di keranjang sudah menyentuh sisa stok: tombol `+` dimatikan.
+  bool get _atStockLimit => _stockTracked && quantity >= product.currentStock;
 
   @override
   Widget build(BuildContext context) {
     final bool isSelected = quantity > 0;
     final catLower = product.category.toLowerCase().trim();
+    final stockTracked = _stockTracked;
+    final outOfStock = _outOfStock;
+    final lowStock = stockTracked && !outOfStock && product.currentStock <= 5;
 
     // Contextual badge colors and icons by category (anti-slop hierarchy for no-image cards)
     Color badgeBg;
@@ -54,11 +70,15 @@ class ProductCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap ?? onAdd,
+        onTap: outOfStock ? null : (onTap ?? onAdd),
         borderRadius: BorderRadius.circular(14),
         child: Ink(
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFF8FAFC) : Colors.white,
+            color: outOfStock
+                ? const Color(0xFFF1F5F9)
+                : isSelected
+                ? const Color(0xFFF8FAFC)
+                : Colors.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
@@ -108,21 +128,59 @@ class ProductCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (isSelected)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0F172A),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '$quantity',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
+                    if (stockTracked || isSelected)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (stockTracked) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: outOfStock
+                                    ? const Color(0xFFFEE2E2)
+                                    : lowStock
+                                    ? const Color(0xFFFFEDD5)
+                                    : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                outOfStock ? 'Stok Habis' : 'Sisa: ${product.currentStock}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: outOfStock
+                                      ? const Color(0xFFB91C1C)
+                                      : lowStock
+                                      ? const Color(0xFFC2410C)
+                                      : const Color(0xFF475569),
+                                ),
+                              ),
+                            ),
+                            if (isSelected) const SizedBox(width: 4),
+                          ],
+                          if (isSelected)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0F172A),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '$quantity',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                   ],
                 ),
@@ -166,7 +224,7 @@ class ProductCard extends StatelessWidget {
                     const SizedBox(width: 6),
 
                     // Add Button / Stepper Controls (side-by-side with price)
-                    if (showQuantityControls) _buildControls(),
+                    if (showQuantityControls && !outOfStock) _buildControls(),
                   ],
                 ),
               ],
@@ -235,16 +293,18 @@ class ProductCard extends StatelessWidget {
               ),
             ),
           ),
-          // Increment
+          // Increment — dimatikan bila keranjang sudah mencapai sisa stok
           GestureDetector(
-            onTap: onAdd,
+            onTap: _atStockLimit ? null : onAdd,
             behavior: HitTestBehavior.opaque,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
               child: Icon(
                 Icons.add_rounded,
                 size: 14,
-                color: Colors.white,
+                color: _atStockLimit
+                    ? const Color(0xFF94A3B8)
+                    : Colors.white,
               ),
             ),
           ),

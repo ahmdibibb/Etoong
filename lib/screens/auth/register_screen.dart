@@ -123,9 +123,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     setState(() => _obscurePassword = !_obscurePassword);
                   },
                   validator: (val) {
-                    if (val == null || val.isEmpty)
+                    if (val == null || val.isEmpty) {
                       return 'Password wajib diisi';
-                    if (val.length < 6) return 'Password minimal 6 karakter';
+                    }
+                    if (val.length < 6) {
+                      return 'Password minimal 6 karakter';
+                    }
                     return null;
                   },
                 ),

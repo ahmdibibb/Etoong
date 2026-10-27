@@ -85,6 +85,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               ),
             ),
           IconButton(
+            icon: const Icon(Icons.category_outlined, size: 22),
+            tooltip: 'Kelola Kategori',
+            onPressed: () => context.push('/rekap-kas/kategori'),
+          ),
+          IconButton(
             icon: const Icon(Icons.history_rounded, size: 22),
             tooltip: 'Riwayat',
             onPressed: () => context.push('/rekap-kas/riwayat'),

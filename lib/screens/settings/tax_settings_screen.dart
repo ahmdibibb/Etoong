@@ -27,12 +27,33 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
     ).format(DateTime.now());
   }
 
-  void _recordAuditAndSave(SettingsState newState) {
+  Future<void> _recordAuditAndSave(SettingsState newState) async {
     final updatedState = newState.copyWith(
       taxLastUpdated: _getCurrentAuditTime(),
       taxLastUpdatedBy: _getCurrentAuditUser(),
     );
-    ref.read(settingsProvider.notifier).updateSettings(updatedState);
+
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await ref
+        .read(settingsProvider.notifier)
+        .updateSettings(updatedState);
+
+    // Push ke Supabase bisa gagal (offline / bukan owner toko). State lokal
+    // sengaja tidak berubah, jadi beri tahu pengguna alih-alih diam.
+    if (!saved && mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Gagal menyimpan pengaturan pajak ke server. '
+              'Periksa koneksi lalu coba lagi.',
+            ),
+            backgroundColor: Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   void _showTaxConfigDialog() {

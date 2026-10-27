@@ -27,26 +27,13 @@ class ReportExpensesSection extends ConsumerWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 3.5,
-                    height: 15,
-                    decoration: BoxDecoration(
-                      color: AppColors.stitchPrimary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Pengeluaran Operasional',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.stitchTextDark,
-                    ),
-                  ),
-                ],
+              Text(
+                'Pengeluaran Operasional',
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
               ),
               Row(
                 children: [

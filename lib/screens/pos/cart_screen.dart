@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +7,7 @@ import '../../config/app_constants.dart';
 import '../../utils/currency_formatter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/product_provider.dart';
 import 'widgets/cart_item_tile.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../providers/transaction_provider.dart';
@@ -16,6 +18,7 @@ import '../../utils/date_range.dart';
 import '../../services/receipt_service.dart';
 import '../../models/transaction.dart';
 import '../../models/transaction_item.dart';
+import '../../models/product.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
@@ -97,52 +100,143 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     return list.take(4).toList();
   }
 
-  Future<void> _confirmClearCart(BuildContext context) async {
-    final confirm = await showDialog<bool>(
+  Future<void> _confirmClearCart() async {
+    final confirm = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Hapus Semua Item?',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: _textPrimary,
-          ),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        decoration: const BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        content: const Text(
-          'Semua produk yang ada di keranjang akan dikosongkan.',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 13.5,
-            color: _textSecondary,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            style: TextButton.styleFrom(foregroundColor: _textSecondary),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _redDanger,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            child: const Text('Hapus'),
-          ),
-        ],
+            const SizedBox(height: 18),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: const Icon(
+                Icons.delete_sweep_outlined,
+                color: _redDanger,
+                size: 26,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Kosongkan Keranjang?',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: _textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Semua produk yang ada di keranjang akan dihapus dan Anda akan kembali ke layar kasir.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13.5,
+                color: Color(0xFF475569),
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Batal',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _redDanger,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Kosongkan',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
 
-    if (confirm == true && mounted) {
-      ref.read(cartProvider.notifier).clear();
+    if (confirm != true || !mounted) return;
+
+    ref.read(cartProvider.notifier).clear();
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Keranjang berhasil dikosongkan'),
+        backgroundColor: _navyPrimary,
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _handleRemoveItem(Product product) {
+    ref.read(cartProvider.notifier).removeItem(product);
+    if (ref.read(cartProvider).isEmpty && mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Semua produk telah dihapus dari keranjang'),
+          backgroundColor: _navyPrimary,
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
     }
   }
 
@@ -203,7 +297,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: TextButton.icon(
-                onPressed: () => _confirmClearCart(context),
+                onPressed: _confirmClearCart,
                 icon: const Icon(Icons.delete_outline_rounded, size: 16, color: _redDanger),
                 label: const Text(
                   'Hapus',
@@ -238,14 +332,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         children: [
                           Container(
                             padding: const EdgeInsets.all(18),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF1F5F9),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
                               shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
                             ),
                             child: const Icon(
                               Icons.remove_shopping_cart_outlined,
                               size: 44,
-                              color: Color(0xFF94A3B8),
+                              color: Color(0xFF64748B),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -254,7 +349,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: _textPrimary,
                             ),
                           ),
@@ -267,8 +362,33 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 13,
-                                color: _textSecondary,
-                                height: 1.3,
+                                color: Color(0xFF475569),
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          ElevatedButton.icon(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                            label: const Text(
+                              'Kembali ke Kasir',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _navyPrimary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 22,
+                                vertical: 12,
+                              ),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
                           ),
@@ -283,8 +403,16 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         final item = cart[index];
                         return CartItemTile(
                           item: item,
-                          onAdd: () => ref.read(cartProvider.notifier).addItem(item.product),
-                          onRemove: () => ref.read(cartProvider.notifier).removeItem(item.product),
+                          onAdd: () => ref
+                              .read(cartProvider.notifier)
+                              .addItem(
+                                item.product,
+                                checkStock:
+                                    settings.inventoryEnabled &&
+                                    item.product.trackStock,
+                                availableStock: item.product.currentStock,
+                              ),
+                          onRemove: () => _handleRemoveItem(item.product),
                         );
                       },
                     ),
@@ -963,111 +1091,317 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
 
     final tableController = TextEditingController();
-    final tableName = await showDialog<String>(
+    const quickPresets = [
+      'Meja 1',
+      'Meja 2',
+      'Meja 3',
+      'Meja 4',
+      'Meja 5',
+      'Takeaway',
+      'Bungkus',
+      'Ojol',
+    ];
+
+    final tableName = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.table_restaurant_rounded, color: _navyPrimary),
-            SizedBox(width: 8),
-            Text(
-              'Simpan Pesanan',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: _textPrimary,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final currentText = tableController.text.trim();
+            return Container(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 12,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
               ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Masukkan nama meja atau pelanggan:',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: _textSecondary,
+              decoration: const BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: tableController,
-              autofocus: true,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                color: _textPrimary,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: const Icon(
+                            Icons.table_restaurant_rounded,
+                            color: Color(0xFFB45309),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Simpan Pesanan',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Tahan pesanan untuk dilanjutkan nanti',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12.5,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: Color(0xFF64748B),
+                          ),
+                          tooltip: 'Tutup',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Pilihan Cepat',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: quickPresets.map((preset) {
+                        final isSelected = currentText == preset;
+                        return InkWell(
+                          onTap: () {
+                            setModalState(() {
+                              tableController.text = preset;
+                              tableController.selection = TextSelection.fromPosition(
+                                TextPosition(offset: preset.length),
+                              );
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? _navyPrimary
+                                  : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isSelected
+                                    ? _navyPrimary
+                                    : const Color(0xFFCBD5E1),
+                              ),
+                            ),
+                            child: Text(
+                              preset,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF334155),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Nama Meja atau Pelanggan',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1E293B),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: tableController,
+                      autofocus: false,
+                      onChanged: (_) => setModalState(() {}),
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: _textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(
+                          Icons.edit_note_rounded,
+                          color: Color(0xFF64748B),
+                          size: 20,
+                        ),
+                        suffixIcon: tableController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(
+                                  Icons.clear_rounded,
+                                  size: 18,
+                                  color: Color(0xFF64748B),
+                                ),
+                                onPressed: () {
+                                  setModalState(() {
+                                    tableController.clear();
+                                  });
+                                },
+                              )
+                            : null,
+                        hintText: 'contoh: Meja 3, Kak Budi, dll',
+                        hintStyle: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Color(0xFF64748B),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                            color: _navyPrimary,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Jika dikosongkan, pesanan akan dinamai otomatis berdasarkan jam.',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: const Text(
+                              'Batal',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF334155),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              final name = tableController.text.trim();
+                              if (name.isEmpty) {
+                                Navigator.pop(
+                                  ctx,
+                                  'Pesanan ${DateFormat('HH:mm').format(DateTime.now())}',
+                                );
+                              } else {
+                                Navigator.pop(ctx, name);
+                              }
+                            },
+                            icon: const Icon(
+                              Icons.bookmark_add_rounded,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Simpan Pesanan',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _navyPrimary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              decoration: InputDecoration(
-                hintText: 'contoh: Meja 3, Budi, dll',
-                hintStyle: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: Color(0xFF94A3B8),
-                ),
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: _border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: _border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: _navyPrimary,
-                    width: 1.5,
-                  ),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: TextButton.styleFrom(
-              foregroundColor: _textSecondary,
-            ),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = tableController.text.trim();
-              if (name.isEmpty) {
-                Navigator.pop(
-                  ctx,
-                  'Pesanan ${DateFormat('HH:mm').format(DateTime.now())}',
-                );
-              } else {
-                Navigator.pop(ctx, name);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _navyPrimary,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+            );
+          },
+        );
+      },
     );
+
+    tableController.dispose();
 
     if (tableName != null && mounted) {
       ref.read(savedOrdersProvider.notifier).saveOrder(tableName, cart);
@@ -1253,7 +1587,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       totalAmount: totalAmount,
       paymentMethod: receiptType == 'Dapur' ? 'Pesanan Dapur' : '-',
       cashierId: 'Kasir',
-      createdAt: DateTime.now(),
+      createdAt: DateRange.nowJakarta(),
       subtotalAmount: subtotal,
       discountAmount: _discountAmount,
       taxAmount: taxAmount,
@@ -1308,8 +1642,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         return;
       }
 
-      final now = DateTime.now();
-      final invoiceNumber = 'INV-${DateFormat('yyyyMMdd-HHmmss').format(now)}';
+      final nowJakarta = DateRange.nowJakarta();
+      final datePart = DateFormat('yyyyMMdd-HHmmss').format(nowJakarta);
+      final randomSuffix = (Random().nextInt(9000) + 1000).toString();
+      final invoiceNumber = 'INV-$datePart-$randomSuffix';
 
       final items = cart
           .map(
@@ -1328,8 +1664,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final backendMethod = PaymentMethods.toDbValue(method);
 
       // Server calculates tax based on stores.tax_rate
-      // Server validates: p_total_amount == subtotal_items - discount
-      final totalForServer = subtotal - _discountAmount;
+      // Calculate total payable (subtotal - discount + tax)
+      final clientTaxAmount = (settings.taxEnabled && !_isTaxExempt)
+          ? (subtotal * (settings.taxRate / 100)).round()
+          : 0;
+      final totalForServer = subtotal - _discountAmount + clientTaxAmount;
 
       final transactionService = ref.read(transactionServiceProvider);
       final transaction = await transactionService.createTransaction(
@@ -1361,6 +1700,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         dailySummaryProvider(DateRange.startOfDay(DateRange.nowJakarta())),
       );
       ref.invalidate(recentSummariesProvider(30));
+
+      // Stok produk dipotong di server oleh RPC: refresh cache produk agar
+      // badge sisa stok di POS & daftar produk langsung ikut berubah.
+      ref.invalidate(productsProvider);
+      ref.invalidate(productCountProvider);
 
       if (mounted) {
         Navigator.pop(context);

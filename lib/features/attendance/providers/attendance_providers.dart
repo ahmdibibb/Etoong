@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
+import '../../../providers/auth_provider.dart';
 import '../models/employee.dart';
 import '../models/attendance_record.dart';
 import '../repositories/attendance_repository.dart';
@@ -21,6 +22,7 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
 class ActiveEmployeesNotifier extends AsyncNotifier<List<Employee>> {
   @override
   Future<List<Employee>> build() async {
+    ref.watch(currentUserIdProvider);
     return _fetch();
   }
 
@@ -58,6 +60,7 @@ final activeEmployeesProvider =
 class AllEmployeesNotifier extends AsyncNotifier<List<Employee>> {
   @override
   Future<List<Employee>> build() async {
+    ref.watch(currentUserIdProvider);
     return _fetch();
   }
 
@@ -95,6 +98,7 @@ final allEmployeesProvider =
 
 final dailyAttendanceProvider =
     FutureProvider.family<List<AttendanceRecord>, DateTime>((ref, date) async {
+      ref.watch(currentUserIdProvider);
       try {
         final repository = ref.read(attendanceRepositoryProvider);
         return await repository.getDailyAttendance(date);

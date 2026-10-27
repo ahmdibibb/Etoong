@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/cart_item.dart';
+import '../utils/app_logger.dart';
 import 'auth_provider.dart';
 
 const _legacySavedOrdersKey = 'saved_orders';
@@ -71,7 +72,13 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
       state = jsonList
           .map((item) => SavedOrder.fromJson(item as Map<String, dynamic>))
           .toList();
-    } catch (_) {
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Failed to decode saved orders from disk for user $userId',
+        tag: 'SavedOrderProvider',
+        error: e,
+        stackTrace: stackTrace,
+      );
       state = [];
     }
   }

@@ -250,3 +250,60 @@ Semua screen sekarang menggunakan tema yang konsisten:
 | Products | Light | ✅ |
 | Reports | Dark/Luxury | ✅ |
 | Settings | Light | ✅ (Updated) |
+
+---
+
+## Strict Tenant Isolation + Stok On/Off + Isolasi Kategori Pengeluaran
+
+**Migration:** `supabase/migrations/fix_rpc_overload_and_stock_pricing.sql` (idempotent, jalankan ulang aman)
+
+### Yang berubah di database
+1. `stores.inventory_enabled BOOLEAN NOT NULL DEFAULT FALSE` — fitur stok default OFF.
+2. `products.track_stock BOOLEAN NOT NULL DEFAULT FALSE` + `products.current_stock`.
+3. Semua policy RLS pada `stores`, `products`, `transactions`, `transaction_items`,
+   `expense_categories`, `daily_expenses` dihapus dulu (policy bersifat OR, satu policy
+   permisif cukup untuk membocorkan data), lalu dibuat ulang STRICT:
+   `store_id = public.current_store_id()` — tanpa `OR created_by` dan tanpa `OR store_id IS NULL`.
+4. `transactions` tidak punya policy INSERT: transaksi hanya lewat RPC
+   `create_transaction_with_items` (SECURITY DEFINER).
+5. `expense_categories.store_id` + unique `(store_id, name)`; kategori global lama
+   diduplikasi ke setiap toko, pengeluaran lama di-repoint, sisa kategori global dihapus.
+6. RPC `create_transaction_with_items`: lookup produk STRICT `pr.store_id = v_store`,
+   stok dipotong **hanya jika** `stores.inventory_enabled` AND `products.track_stock`
+   (dengan `FOR UPDATE` + cek sisa, error "Stok tidak cukup"). Toko stok OFF tidak
+   pernah divalidasi stok.
+7. `void_transaction`: restore stok hanya bila `inventory_enabled` dan produk `track_stock`.
+
+### Yang berubah di aplikasi
+- `Product.trackStock`, `Profile.storeId`, `ExpenseCategory.storeId`.
+- `StoreService` (baru): baca/update tabel `stores`.
+- `SettingsProvider`: `storeName/storeAddress/storePhone/taxEnabled/taxRate/inventoryEnabled`
+  kini disimpan ke Supabase (`stores`), bukan hanya SharedPreferences. Preferensi lokal
+  di-scope per toko (`s_{storeId}_key`) dan dimigrasikan otomatis dari `u_{userId}_key`.
+- Form produk: switch "Lacak stok" + input "Stok awal" (saat tambah produk, atau saat
+  produk lama yang belum melacak stok diaktifkan); produk yang sudah melacak stok
+  menampilkan sisa stok read-only.
+- Pengaturan Outlet: toggle "Manajemen Stok / Inventaris" → `stores.inventory_enabled`.
+- Kartu produk POS: badge "Sisa: N" (oranye bila ≤ 5), "Stok Habis" + kartu nonaktif bila 0.
+- Halaman baru `/rekap-kas/kategori` — kelola kategori pengeluaran milik toko aktif.
+
+### Remediasi (8 temuan review)
+| # | Perbaikan | File |
+|---|---|---|
+| 1 | Setelah bayar, cache produk di-invalidate → badge sisa stok POS langsung akurat | `lib/screens/pos/cart_screen.dart` |
+| 2 | `handle_new_user()` + trigger `on_auth_user_created` kembali ada di migration (profil + toko default `inventory_enabled = FALSE` + `profiles.store_id`) | migration SQL §1b |
+| 3 | Produk lama yang belum melacak stok bisa mengisi **stok awal** saat switch "Lacak stok" dinyalakan | `lib/screens/products/product_form_screen.dart` |
+| 4 | Update toko tidak lagi menelan error: push ke Supabase **dulu**, state lokal hanya berubah bila sukses; sheet outlet punya loading + snackbar sukses/gagal | `lib/providers/settings_provider.dart`, `outlet_settings_sheet.dart` |
+| 5 | Kategori pengeluaran kosong → empty state + tombol "Buat Kategori Pengeluaran" ke `/rekap-kas/kategori` | `lib/features/rekap_kas/screens/add_expense_screen.dart` |
+| 6 | Policy UPDATE `stores` diperketat: hanya `owner_id = auth.uid()` | migration SQL §7.1 |
+| 7 | `Product.storeId` (`fromJson`/`toFullJson`/`copyWith`) + `store_id` ikut di-select | `lib/models/product.dart`, `lib/services/product_service.dart` |
+| 8 | `CartNotifier.addItem(checkStock:, availableStock:)` menolak item melebihi sisa stok; tombol `+` di POS/Pembayaran dimatikan saat kuota habis | `lib/providers/cart_provider.dart`, `pos_screen.dart`, `product_card.dart`, `cart_screen.dart` |
+
+**Catatan stok:** `addItem` hanya membatasi bila `stores.inventory_enabled` **dan**
+`products.track_stock`. Toko tanpa inventaris tetap bebas menjual berapa pun.
+Pemulihan pesanan tersimpan (`saved_orders_sheet`) sengaja tidak dibatasi; validasi
+final tetap di RPC server.
+
+### Cara menjalankan
+1. Supabase Dashboard → SQL Editor → paste isi migration → Run.
+2. Aktifkan inventaris per toko lewat Pengaturan → Informasi Outlet bila ingin memakai stok.

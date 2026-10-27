@@ -6,22 +6,31 @@ import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import 'custom_date_picker.dart';
 
+import '../../../utils/date_range.dart';
+
 class ReportDateFilter extends ConsumerWidget {
   const ReportDateFilter({super.key});
+
+  static const Color _navyPrimary = Color(0xFF0F172A);
+  static const Color _border = Color(0xFFE2E8F0);
+  static const Color _textPrimary = Color(0xFF0F172A);
+  static const Color _textSecondary = Color(0xFF475569);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(reportFilterProvider);
+    final canShiftForward = _canShiftForward(filter);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ─── Period Tabs (Segmented Tabs in Stitch Style) ───
+        // ─── Period Segmented Tabs ───
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: AppColors.stitchVariant.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(14),
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _border),
           ),
           child: Row(
             children: [
@@ -49,7 +58,7 @@ class ReportDateFilter extends ConsumerWidget {
               _buildTab(
                 context,
                 ref,
-                null,
+                'Kustom',
                 ReportPeriod.custom,
                 filter.period,
                 icon: Icons.calendar_month_outlined,
@@ -60,89 +69,136 @@ class ReportDateFilter extends ConsumerWidget {
 
         const SizedBox(height: 10),
 
-        // ─── Date Range Selector Pill ───
-        GestureDetector(
-          onTap: () => _handlePillTap(context, ref, filter),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: AppColors.cardDecoration(radius: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: AppColors.stitchChipBg,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.calendar_today_rounded,
-                        size: 16,
-                        color: AppColors.stitchPrimary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        // ─── Date Range Selector with Quick Shift Navigation ───
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _border),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x060F172A),
+                blurRadius: 10,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              // Shift backward button
+              IconButton(
+                icon: const Icon(Icons.chevron_left_rounded, size: 22),
+                color: _textPrimary,
+                tooltip: 'Periode Sebelumnya',
+                onPressed: () => _shiftDate(ref, filter, -1),
+              ),
+
+              // Date center info button (taps opens picker)
+              Expanded(
+                child: InkWell(
+                  onTap: () => _handlePillTap(context, ref, filter),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Rentang Periode',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.stitchTextMuted,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _getDateRangeText(filter),
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.inter(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: _textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: _textSecondary,
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _getDateRangeText(filter),
+                          'Rentang: ${_getDurationBadge(filter)}',
                           style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.stitchTextDark,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: _textSecondary,
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.stitchContainerLow,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        _getDurationBadge(filter),
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.stitchPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 20,
-                      color: AppColors.stitchTextMuted,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+
+              // Shift forward button
+              IconButton(
+                icon: const Icon(Icons.chevron_right_rounded, size: 22),
+                color: canShiftForward ? _textPrimary : const Color(0xFFCBD5E1),
+                tooltip: 'Periode Berikutnya',
+                onPressed: canShiftForward ? () => _shiftDate(ref, filter, 1) : null,
+              ),
+            ],
           ),
         ),
       ],
     );
+  }
+
+  void _shiftDate(WidgetRef ref, ReportFilterState filter, int direction) {
+    final now = DateRange.nowJakarta();
+    switch (filter.period) {
+      case ReportPeriod.daily:
+        final nextDate = filter.endDate.add(Duration(days: direction));
+        if (direction > 0 && nextDate.isAfter(now)) return;
+        ref.read(reportFilterProvider.notifier).update(
+          filter.copyWith(endDate: nextDate, startDate: nextDate),
+        );
+        break;
+      case ReportPeriod.weekly:
+        final nextDate = filter.endDate.add(Duration(days: direction * 7));
+        if (direction > 0 && nextDate.isAfter(now)) return;
+        ref.read(reportFilterProvider.notifier).update(
+          filter.copyWith(endDate: nextDate),
+        );
+        break;
+      case ReportPeriod.monthly:
+        final currentMonth = filter.endDate;
+        final nextMonth = DateTime(currentMonth.year, currentMonth.month + direction, 1);
+        if (direction > 0 &&
+            (nextMonth.year > now.year ||
+                (nextMonth.year == now.year && nextMonth.month > now.month))) {
+          return;
+        }
+        ref.read(reportFilterProvider.notifier).update(
+          filter.copyWith(endDate: nextMonth),
+        );
+        break;
+      case ReportPeriod.custom:
+        break;
+    }
+  }
+
+  bool _canShiftForward(ReportFilterState filter) {
+    final now = DateRange.nowJakarta();
+    switch (filter.period) {
+      case ReportPeriod.daily:
+        return filter.endDate.isBefore(DateRange.startOfDay(now));
+      case ReportPeriod.weekly:
+        return filter.endDate.isBefore(DateRange.startOfDay(now));
+      case ReportPeriod.monthly:
+        return filter.endDate.year < now.year ||
+            (filter.endDate.year == now.year && filter.endDate.month < now.month);
+      case ReportPeriod.custom:
+        return false;
+    }
   }
 
   Widget _buildTab(
@@ -159,61 +215,45 @@ class ReportDateFilter extends ConsumerWidget {
         onTap: () {
           if (period == ReportPeriod.custom) {
             _pickCustomDateRange(context, ref);
-          } else if (period == ReportPeriod.monthly) {
-            ref
-                .read(reportFilterProvider.notifier)
-                .update(
-                  ref
-                      .read(reportFilterProvider)
-                      .copyWith(period: period, endDate: DateTime.now()),
-                );
           } else {
-            ref
-                .read(reportFilterProvider.notifier)
-                .update(
-                  ref
-                      .read(reportFilterProvider)
-                      .copyWith(period: period, endDate: DateTime.now()),
-                );
+            ref.read(reportFilterProvider.notifier).update(
+              ref.read(reportFilterProvider).copyWith(
+                period: period,
+                endDate: DateRange.nowJakarta(),
+              ),
+            );
           }
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.stitchAccent : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: AppColors.stitchAccent.withValues(alpha: 0.3),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            color: isSelected ? _navyPrimary : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Center(
-            child: icon != null
-                ? Icon(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
                     icon,
-                    size: 18,
-                    color: isSelected
-                        ? Colors.white
-                        : AppColors.stitchTextMuted,
-                  )
-                : Text(
-                    label ?? '',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: isSelected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: isSelected
-                          ? Colors.white
-                          : AppColors.stitchTextMuted,
-                    ),
+                    size: 15,
+                    color: isSelected ? Colors.white : _textSecondary,
                   ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label ?? '',
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected ? Colors.white : _textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

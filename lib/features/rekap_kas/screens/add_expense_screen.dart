@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
@@ -246,6 +247,40 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
   // ── Category Grid: 2 kolom ──
   Widget _buildCategoryGrid(List<ExpenseCategory> categories) {
+    if (categories.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          children: [
+            const Text(
+              'Belum ada kategori pengeluaran untuk toko ini.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: () => context.push('/rekap-kas/kategori'),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Buat Kategori Pengeluaran'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.goldBase,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Wrap(
       spacing: 12,
       runSpacing: 12,

@@ -23,6 +23,7 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _addressController;
   late final TextEditingController _phoneController;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -41,23 +42,83 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
     super.dispose();
   }
 
-  void _save() {
-    ref
-        .read(settingsProvider.notifier)
-        .updateStoreProfile(
-          name: _nameController.text.trim(),
-          address: _addressController.text.trim(),
-          phone: _phoneController.text.trim(),
-        );
+  Future<void> _save() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
 
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Informasi outlet berhasil disimpan!'),
-        backgroundColor: Color(0xFF10B981),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    bool saved;
+    try {
+      saved = await ref
+          .read(settingsProvider.notifier)
+          .updateStoreProfile(
+            name: _nameController.text.trim(),
+            address: _addressController.text.trim(),
+            phone: _phoneController.text.trim(),
+          );
+    } catch (_) {
+      saved = false;
+    }
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (saved) {
+      navigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Informasi outlet berhasil disimpan!'),
+          backgroundColor: Color(0xFF10B981),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Gagal menyimpan ke server. Periksa koneksi lalu coba lagi.',
+          ),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  /// Toggle inventaris langsung ke Supabase. Bila gagal, switch kembali ke
+  /// nilai lama (state tidak diubah) dan pengguna diberi tahu.
+  Future<void> _toggleInventory(bool value) async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    bool saved;
+    try {
+      saved = await ref
+          .read(settingsProvider.notifier)
+          .updateInventoryEnabled(value);
+    } catch (_) {
+      saved = false;
+    }
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (!saved) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal ${value ? 'mengaktifkan' : 'menonaktifkan'} manajemen stok. '
+            'Periksa koneksi lalu coba lagi.',
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -169,19 +230,84 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
             ),
             const SizedBox(height: 24),
 
+            // ── Fitur Inventaris (stores.inventory_enabled) ──
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.inventory_2_outlined,
+                    size: 20,
+                    color: Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Manajemen Stok / Inventaris',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Jika nonaktif, penjualan tidak memotong stok '
+                          '(cocok untuk F&B / jasa).',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.35,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: ref.watch(settingsProvider).inventoryEnabled,
+                    activeThumbColor: const Color(0xFF1A2B48),
+                    onChanged: _isSaving ? null : _toggleInventory,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
             // Save button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check_circle_outline, size: 20),
-                label: const Text(
-                  'Simpan Informasi Outlet',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                onPressed: _isSaving ? null : _save,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_circle_outline, size: 20),
+                label: Text(
+                  _isSaving ? 'Menyimpan...' : 'Simpan Informasi Outlet',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1A2B48),
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: const Color(0xFF94A3B8),
+                  disabledForegroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   elevation: 0,
                   shape: RoundedRectangleBorder(

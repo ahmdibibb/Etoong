@@ -20,7 +20,10 @@ class RekapKasRepository {
   // EXPENSE CATEGORIES
   // ============================================
 
-  /// Get all expense categories
+  /// Get all expense categories of the current store.
+  ///
+  /// Tidak perlu filter tambahan: RLS `expense_categories` membatasi
+  /// `store_id = current_store_id()`, jadi kategori toko lain tidak terlihat.
   Future<List<ExpenseCategory>> getCategories() async {
     try {
       final response = await _supabase
@@ -35,6 +38,49 @@ class RekapKasRepository {
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error getting categories',
+        tag: 'RekapKasRepository',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  /// Buat kategori pengeluaran baru untuk toko aktif.
+  /// `store_id` diisi otomatis oleh trigger DB.
+  Future<ExpenseCategory> createCategory({
+    required String name,
+    String? icon,
+  }) async {
+    try {
+      final response = await _supabase
+          .from(SupaTables.expenseCategories)
+          .insert({'name': name, 'icon': icon, 'is_default': false})
+          .select()
+          .single();
+
+      return ExpenseCategory.fromJson(response);
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error creating category',
+        tag: 'RekapKasRepository',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  /// Hapus kategori. Gagal (FK RESTRICT) bila masih dipakai pengeluaran.
+  Future<void> deleteCategory(String id) async {
+    try {
+      await _supabase
+          .from(SupaTables.expenseCategories)
+          .delete()
+          .eq('id', id);
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error deleting category',
         tag: 'RekapKasRepository',
         error: e,
         stackTrace: stackTrace,
@@ -62,8 +108,10 @@ class RekapKasRepository {
         'category_id': categoryId,
         'amount': amount,
         'description': description,
-        'created_by': userId,
       };
+      // `store_id` & `created_by` TIDAK dikirim dari client — trigger
+      // `set_daily_expense_store_id` mengisinya dari current_store_id()
+      // dan auth.uid() sehingga data selalu terikat ke toko yang benar.
 
       final response = await _supabase
           .from(SupaTables.dailyExpenses)

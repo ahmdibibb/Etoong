@@ -16,6 +16,11 @@ class DateRange {
     return utcNow.add(_jakartaOffset);
   }
 
+  /// Convert any DateTime (UTC or other timezone) to Asia/Jakarta wall-clock time.
+  static DateTime toJakarta(DateTime date) {
+    return date.toUtc().add(_jakartaOffset);
+  }
+
   /// Today in Jakarta as a midnight DateTime.
   static DateTime todayJakarta() => startOfDay(nowJakarta());
 

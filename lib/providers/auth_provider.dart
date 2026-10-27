@@ -7,6 +7,10 @@ import 'product_provider.dart';
 import 'transaction_provider.dart';
 import 'report_provider.dart';
 import '../features/rekap_kas/providers/rekap_kas_providers.dart';
+import '../features/attendance/providers/attendance_providers.dart';
+import 'saved_order_provider.dart';
+import 'settings_provider.dart';
+import 'cart_provider.dart';
 
 // Auth Service Provider
 final authServiceProvider = Provider<AuthService>((ref) => AuthService());
@@ -58,6 +62,13 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
     ref.invalidate(expenseCategoriesProvider);
     ref.invalidate(recentSummariesProvider);
     ref.invalidate(dailySummaryProvider);
+    ref.invalidate(allEmployeesProvider);
+    ref.invalidate(activeEmployeesProvider);
+    ref.invalidate(savedOrdersProvider);
+    ref.invalidate(activeSavedOrderIdProvider);
+    ref.invalidate(activeSavedOrderNameProvider);
+    ref.invalidate(settingsProvider);
+    ref.invalidate(cartProvider);
   }
 
   Future<bool> signIn(String email, String password) async {

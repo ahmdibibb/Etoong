@@ -48,4 +48,5 @@ android/app/build/
 
 # Environment secrets
 .env
+.env.*
 *.env.local

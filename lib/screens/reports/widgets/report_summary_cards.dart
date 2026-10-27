@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
 
@@ -9,334 +8,339 @@ class ReportSummaryCards extends StatelessWidget {
 
   const ReportSummaryCards({super.key, required this.report});
 
+  static const Color _border = Color(0xFFE2E8F0);
+  static const Color _textPrimary = Color(0xFF0F172A);
+  static const Color _textSecondary = Color(0xFF475569);
+  static const Color _textMuted = Color(0xFF64748B);
+  static const Color _greenSuccess = Color(0xFF16A34A);
+  static const Color _redDanger = Color(0xFFDC2626);
+
   @override
   Widget build(BuildContext context) {
     final ticketSize = report.totalTransactions > 0
         ? (report.totalSales / report.totalTransactions).round()
         : 0;
+    final isSurplus = report.operatingResult >= 0;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ─── Card 1: Total Penjualan ───
+          // ─── 1. Hero Financial Card (Net Cash Flow / P&L) ───
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: AppColors.cardDecoration(radius: 16),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _border),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x060F172A),
+                  blurRadius: 12,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Top Header Row
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Total Penjualan',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.stitchTextMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          formatCurrency(report.totalSales),
-                          style: GoogleFonts.inter(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.stitchTextDark,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Sisa Kas Operasional',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textSecondary,
+                      ),
                     ),
                     Container(
-                      width: 38,
-                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: AppColors.stitchChipBg,
-                        borderRadius: BorderRadius.circular(10),
+                        color: isSurplus ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(
-                        Icons.payments_outlined,
-                        size: 20,
-                        color: AppColors.stitchPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.stitchSurface2,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            report.operatingResult >= 0
-                                ? Icons.trending_up_rounded
-                                : Icons.warning_amber_rounded,
-                            size: 16,
-                            color: report.operatingResult >= 0
-                                ? AppColors.stitchPrimary
-                                : const Color(0xFFE04F5F),
+                            isSurplus ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                            size: 13,
+                            color: isSurplus ? _greenSuccess : _redDanger,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 4),
                           Text(
-                            'Sisa Kas Operasional',
+                            isSurplus ? 'Surplus' : 'Defisit',
                             style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: AppColors.stitchTextMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isSurplus ? _greenSuccess : _redDanger,
                             ),
                           ),
                         ],
                       ),
-                      Text(
-                        formatCurrency(report.operatingResult),
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: report.operatingResult >= 0
-                              ? AppColors.stitchPrimary
-                              : const Color(0xFFE04F5F),
-                        ),
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+
+                // Main Big Amount
+                Text(
+                  formatCurrency(report.operatingResult),
+                  style: GoogleFonts.inter(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: _textPrimary,
+                    letterSpacing: -0.6,
                   ),
                 ),
-              ],
-            ),
-          ),
+                const SizedBox(height: 2),
+                Text(
+                  'Pendapatan kotor setelah dikurangi pengeluaran operasional',
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    color: _textMuted,
+                  ),
+                ),
 
-          const SizedBox(height: 12),
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                const SizedBox(height: 14),
 
-          // ─── Card 2: Total Transaksi & Nilai Rata-rata ───
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: AppColors.cardDecoration(radius: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+                // Two-Column Breakdown (Penjualan vs Pengeluaran)
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Total Transaksi',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.stitchTextMuted,
+                    // Total Sales
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDCFCE7),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Icon(
+                                  Icons.arrow_downward_rounded,
+                                  size: 13,
+                                  color: _greenSuccess,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Total Penjualan',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              '${report.totalTransactions}',
-                              style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.stitchTextDark,
-                              ),
+                          const SizedBox(height: 4),
+                          Text(
+                            formatCurrency(report.totalSales),
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: _textPrimary,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Transaksi Berhasil',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                color: AppColors.stitchTextMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: AppColors.stitchContainerLow,
-                        borderRadius: BorderRadius.circular(10),
+                          ),
+                        ],
                       ),
-                      child: const Icon(
-                        Icons.receipt_long_outlined,
-                        size: 20,
-                        color: AppColors.stitchPrimary,
+                    ),
+
+                    Container(
+                      width: 1,
+                      height: 34,
+                      color: const Color(0xFFE2E8F0),
+                    ),
+                    const SizedBox(width: 14),
+
+                    // Total Expenses
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEE2E2),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Icon(
+                                  Icons.arrow_upward_rounded,
+                                  size: 13,
+                                  color: _redDanger,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Pengeluaran',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            formatCurrency(report.totalExpenses),
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: report.totalExpenses > 0 ? _redDanger : _textPrimary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.stitchSurface2,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.calculate_outlined,
-                        size: 18,
-                        color: AppColors.stitchAccent,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Nilai Rata-rata (Ticket Size)',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: AppColors.stitchTextMuted,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        formatCurrency(ticketSize),
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.stitchTextDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),
 
           const SizedBox(height: 12),
 
-          // ─── Card 3: Dual Stat (Pengeluaran & Produk Terjual) ───
+          // ─── 2. Operational Metrics Grid (2x2 Matrix) ───
           Row(
             children: [
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: AppColors.cardDecoration(radius: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Pengeluaran',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.stitchTextMuted,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEECEE),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Icon(
-                              Icons.trending_down_rounded,
-                              size: 14,
-                              color: Color(0xFFF04F5F),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        formatCurrency(report.totalExpenses),
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.stitchTextDark,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${report.expenses.length} item tercatat',
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          color: AppColors.stitchTextMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: _buildMetricTile(
+                  title: 'Total Transaksi',
+                  value: '${report.totalTransactions}',
+                  subtitle: 'Nota tercatat',
+                  icon: Icons.receipt_long_rounded,
+                  iconColor: const Color(0xFF0284C7),
+                  iconBg: const Color(0xFFF0F9FF),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: AppColors.cardDecoration(radius: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Produk Terjual',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.stitchTextMuted,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: AppColors.stitchContainerLow,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Icon(
-                              Icons.inventory_2_outlined,
-                              size: 14,
-                              color: AppColors.stitchPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${report.totalProductsSold}',
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.stitchTextDark,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Total item terjual',
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          color: AppColors.stitchTextMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: _buildMetricTile(
+                  title: 'Rata-rata Nota',
+                  value: formatCurrency(ticketSize),
+                  subtitle: 'Basket size / nota',
+                  icon: Icons.point_of_sale_rounded,
+                  iconColor: const Color(0xFF6366F1),
+                  iconBg: const Color(0xFFEEF2FF),
                 ),
               ),
             ],
+          ),
+
+          const SizedBox(height: 10),
+
+          Row(
+            children: [
+              Expanded(
+                child: _buildMetricTile(
+                  title: 'Produk Terjual',
+                  value: '${report.totalProductsSold}',
+                  subtitle: 'Item barang',
+                  icon: Icons.inventory_2_outlined,
+                  iconColor: const Color(0xFF0F766E),
+                  iconBg: const Color(0xFFF0FDFA),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildMetricTile(
+                  title: 'Pos Pengeluaran',
+                  value: '${report.expenses.length} entri',
+                  subtitle: report.totalExpenses > 0
+                      ? formatCurrency(report.totalExpenses)
+                      : 'Nihil beban',
+                  icon: Icons.account_balance_wallet_outlined,
+                  iconColor: _redDanger,
+                  iconBg: const Color(0xFFFEF2F2),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricTile({
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x040F172A),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: _textSecondary,
+                ),
+              ),
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Icon(icon, size: 14, color: iconColor),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: GoogleFonts.inter(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              color: _textPrimary,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: GoogleFonts.inter(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+              color: _textMuted,
+            ),
           ),
         ],
       ),

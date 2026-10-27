@@ -34,26 +34,13 @@ class ReportRevenueChart extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 3.5,
-                    height: 15,
-                    decoration: BoxDecoration(
-                      color: AppColors.stitchPrimary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Tren Pendapatan',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.stitchTextDark,
-                    ),
-                  ),
-                ],
+              Text(
+                'Tren Pendapatan',
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
               ),
               Text(
                 'Rata-rata: ${formatCurrency(avgDaily)}',
@@ -376,8 +363,9 @@ class ReportRevenueChart extends StatelessWidget {
                 if (value % 1 != 0) return const SizedBox.shrink();
 
                 final idx = value.toInt();
-                if (idx < 0 || idx >= labels.length)
+                if (idx < 0 || idx >= labels.length) {
                   return const SizedBox.shrink();
+                }
 
                 if (period == ReportPeriod.monthly && idx % 3 != 0) {
                   return const SizedBox.shrink();

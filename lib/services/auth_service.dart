@@ -47,7 +47,7 @@ class AuthService {
 
     final response = await _client
         .from(SupaTables.profiles)
-        .select()
+        .select('id, full_name, email, store_id, created_at')
         .eq('id', userId)
         .maybeSingle();
 

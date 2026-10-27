@@ -118,6 +118,7 @@ class TransactionService {
     final response = await _client
         .from(SupaTables.transactions)
         .select('total_amount, payment_method')
+        .eq('status', 'completed')
         .gte('created_at', today.toUtc().toIso8601String())
         .lt(
           'created_at',
@@ -139,8 +140,9 @@ class TransactionService {
     final response = await _client
         .from(SupaTables.transactions)
         .select(
-          'id, invoice_number, subtotal, tax_amount, total_amount, payment_method, cashier_id, created_at',
+          'id, invoice_number, subtotal, tax_amount, total_amount, payment_method, cashier_id, created_at, status',
         )
+        .eq('status', 'completed')
         .gte('created_at', today.toUtc().toIso8601String())
         .lt(
           'created_at',
@@ -167,27 +169,28 @@ class TransactionService {
     final response = await _client
         .from(SupaTables.transactions)
         .select('created_at, total_amount')
+        .eq('status', 'completed')
         .gte('created_at', startOfDay.toUtc().toIso8601String())
         .lt(
           'created_at',
           DateRange.startOfNextDay(today).toUtc().toIso8601String(),
-        );
+        )
+        .limit(5000);
 
     final transactionsData = response as List;
 
-    // Group by date
+    // Group by date in Asia/Jakarta timezone
     final Map<String, int> dailySales = {};
     for (var i = 0; i < 7; i++) {
       final date = startOfDay.add(Duration(days: i));
-      final key =
-          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      final key = DateRange.toDateString(date);
       dailySales[key] = 0;
     }
 
     for (final tx in transactionsData) {
-      final createdAt = DateTime.parse(tx['created_at'] as String).toLocal();
-      final key =
-          '${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}-${createdAt.day.toString().padLeft(2, '0')}';
+      final rawUtc = DateTime.parse(tx['created_at'] as String);
+      final createdAtJakarta = DateRange.toJakarta(rawUtc);
+      final key = DateRange.toDateString(createdAtJakarta);
       if (dailySales.containsKey(key)) {
         dailySales[key] =
             dailySales[key]! + (tx['total_amount'] as num).toInt();

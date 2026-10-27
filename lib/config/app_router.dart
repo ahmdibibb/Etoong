@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import '../features/rekap_kas/screens/add_expense_screen.dart';
 import '../features/rekap_kas/screens/rekap_kas_screen.dart';
 import '../features/rekap_kas/screens/riwayat_screen.dart';
+import '../features/rekap_kas/screens/manage_categories_screen.dart';
 import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/attendance/screens/manage_employees_screen.dart';
@@ -133,6 +134,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/rekap-kas/riwayat',
         builder: (context, state) => const RiwayatScreen(),
+      ),
+      GoRoute(
+        path: '/rekap-kas/kategori',
+        builder: (context, state) => const ManageCategoriesScreen(),
       ),
 
       // Absensi sub-routes (outside shell — push-style)

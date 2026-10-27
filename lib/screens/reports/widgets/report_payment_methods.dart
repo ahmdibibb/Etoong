@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
 
@@ -9,51 +8,36 @@ class ReportPaymentMethods extends StatelessWidget {
 
   const ReportPaymentMethods({super.key, required this.report});
 
+  static const Color _border = Color(0xFFE2E8F0);
+  static const Color _textPrimary = Color(0xFF0F172A);
+  static const Color _textSecondary = Color(0xFF475569);
+  static const Color _textMuted = Color(0xFF64748B);
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header
+        // Section Header (No vertical stripe, pure clean typography)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 3.5,
-                    height: 15,
-                    decoration: BoxDecoration(
-                      color: AppColors.stitchPrimary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Metode Pembayaran',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.stitchTextDark,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.stitchChipBg,
-                  borderRadius: BorderRadius.circular(12),
+              Text(
+                'Metode Pembayaran',
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: _textPrimary,
                 ),
-                child: Text(
-                  '100% Tercatat',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.stitchPrimary,
-                  ),
+              ),
+              Text(
+                '${report.totalTransactions} transaksi',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: _textMuted,
                 ),
               ),
             ],
@@ -66,40 +50,51 @@ class ReportPaymentMethods extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
             padding: const EdgeInsets.all(16),
-            decoration: AppColors.cardDecoration(radius: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _border),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x040F172A),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
             child: Column(
               children: [
                 _buildMethodItem(
                   icon: Icons.payments_outlined,
-                  iconBg: AppColors.stitchChipBg,
-                  iconColor: AppColors.stitchPrimary,
-                  title: 'Tunai',
+                  iconBg: const Color(0xFFDCFCE7),
+                  iconColor: const Color(0xFF16A34A),
+                  title: 'Tunai (Cash)',
                   count: report.cashCount,
                   total: report.cashTotal,
                   percentage: report.cashPercentage,
-                  barColor: AppColors.stitchAccent,
+                  barColor: const Color(0xFF16A34A),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 _buildMethodItem(
-                  icon: Icons.credit_card_outlined,
-                  iconBg: AppColors.stitchContainerLow,
-                  iconColor: AppColors.stitchPrimary,
+                  icon: Icons.credit_card_rounded,
+                  iconBg: const Color(0xFFE0F2FE),
+                  iconColor: const Color(0xFF0284C7),
                   title: 'Mesin EDC',
                   count: report.edcCount,
                   total: report.edcTotal,
                   percentage: report.edcPercentage,
-                  barColor: AppColors.stitchPrimary,
+                  barColor: const Color(0xFF0284C7),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 _buildMethodItem(
-                  icon: Icons.qr_code_scanner_rounded,
-                  iconBg: AppColors.stitchVariant.withValues(alpha: 0.4),
-                  iconColor: const Color(0xFF006877),
+                  icon: Icons.qr_code_2_rounded,
+                  iconBg: const Color(0xFFEEF2FF),
+                  iconColor: const Color(0xFF6366F1),
                   title: 'Transfer / QRIS',
                   count: report.transferCount,
                   total: report.transferTotal,
                   percentage: report.transferPercentage,
-                  barColor: const Color(0xFF81D3E4),
+                  barColor: const Color(0xFF6366F1),
                 ),
               ],
             ),
@@ -122,6 +117,7 @@ class ReportPaymentMethods extends StatelessWidget {
     final progress = (percentage / 100.0).clamp(0.0, 1.0);
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -135,7 +131,7 @@ class ReportPaymentMethods extends StatelessWidget {
                     color: iconBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon, size: 18, color: iconColor),
+                  child: Icon(icon, size: 17, color: iconColor),
                 ),
                 const SizedBox(width: 10),
                 Column(
@@ -146,14 +142,14 @@ class ReportPaymentMethods extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.stitchTextDark,
+                        color: _textPrimary,
                       ),
                     ),
                     Text(
                       '$count Transaksi',
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: AppColors.stitchTextMuted,
+                        color: _textSecondary,
                       ),
                     ),
                   ],
@@ -166,16 +162,16 @@ class ReportPaymentMethods extends StatelessWidget {
                 Text(
                   formatCurrency(total),
                   style: GoogleFonts.inter(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.stitchTextDark,
+                    color: _textPrimary,
                   ),
                 ),
                 Text(
-                  '${percentage.toStringAsFixed(0)}%',
+                  '${percentage.toStringAsFixed(0)}% dari omzet',
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: barColor,
                   ),
                 ),
@@ -187,9 +183,9 @@ class ReportPaymentMethods extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: Container(
-            height: 6,
+            height: 5,
             width: double.infinity,
-            color: AppColors.stitchVariant.withValues(alpha: 0.5),
+            color: const Color(0xFFF1F5F9),
             child: FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: progress,
