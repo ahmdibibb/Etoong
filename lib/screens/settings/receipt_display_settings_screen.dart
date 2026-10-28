@@ -256,7 +256,7 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
                       label: 'Nama Toko',
                       value: settings.storeName.isNotEmpty
                           ? settings.storeName
-                          : 'Kopras Coffee & Eatery',
+                          : 'Etoong Coffee & Eatery',
                     ),
                     const Divider(color: _border, height: 16),
                     _buildInfoRow(

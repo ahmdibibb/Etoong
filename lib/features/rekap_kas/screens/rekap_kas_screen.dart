@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
-import '../../../utils/currency_formatter.dart';
-import '../../../widgets/hamburger_button.dart';
-import '../providers/rekap_kas_providers.dart';
-import '../models/daily_summary.dart';
-import '../models/daily_expense.dart';
 import '../../../providers/report_provider.dart';
+import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
+import '../../../widgets/app_drawer.dart';
+import '../../../widgets/hamburger_button.dart';
+import '../models/daily_expense.dart';
+import '../models/daily_summary.dart';
+import '../providers/rekap_kas_providers.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
   const RekapKasScreen({super.key});
@@ -33,13 +35,41 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
   void _shiftDate(DateTime currentDate, int days) {
     final newDate = currentDate.add(Duration(days: days));
-    // Tidak bisa navigasi ke hari yang belum terjadi
     if (newDate.isAfter(DateRange.nowJakarta())) return;
     ref.read(selectedDateProvider.notifier).select(newDate);
   }
 
   DateTime _normalizeDate(DateTime date) =>
       DateTime(date.year, date.month, date.day);
+
+  Future<void> _pickDate(DateTime currentDate) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: currentDate,
+      firstDate: DateTime(2023),
+      lastDate: DateRange.nowJakarta(),
+      helpText: 'Pilih Tanggal Rekap Kas',
+      confirmText: 'Pilih',
+      cancelText: 'Batal',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF0F172A),
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Color(0xFF0F172A),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      ref.read(selectedDateProvider.notifier).select(picked);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,419 +79,630 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     final summaryAsync = ref.watch(dailySummaryProvider(normalizedDate));
 
     return Scaffold(
-      appBar: AppBar(
-        leading: const AppHamburgerButton(),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: const Color(0xFFF8FAFC),
+      drawer: const AppDrawer(),
+      body: SafeArea(
+        child: Column(
           children: [
-            const Text(
-              'Rekap Kas',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+            // ─── Header Top Bar ───
+            _buildTopBar(selectedDate, isToday),
+
+            // ─── Date Navigator Strip ───
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: _buildDateNavBar(selectedDate, isToday),
             ),
-            Text(
-              DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(selectedDate),
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w400,
+
+            // ─── Main Content ───
+            Expanded(
+              child: summaryAsync.when(
+                data: (summary) =>
+                    _buildContent(summary, normalizedDate, isToday),
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF0F172A)),
+                ),
+                error: (err, _) => _buildError(err, normalizedDate),
               ),
             ),
           ],
         ),
-        actions: [
-          if (!isToday)
-            TextButton.icon(
-              onPressed: () {
-                ref.read(selectedDateProvider.notifier).goToToday();
-              },
-              icon: const Icon(Icons.today, size: 18),
-              label: const Text('Hari Ini'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.goldBase,
-                textStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          IconButton(
-            icon: const Icon(Icons.category_outlined, size: 22),
-            tooltip: 'Kelola Kategori',
-            onPressed: () => context.push('/rekap-kas/kategori'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.history_rounded, size: 22),
-            tooltip: 'Riwayat',
-            onPressed: () => context.push('/rekap-kas/riwayat'),
-          ),
-        ],
       ),
-      body: Column(
-        children: [
-          // ── Date navigation bar ──
-          _buildDateNavBar(selectedDate, isToday),
-
-          // ── Content ──
-          Expanded(
-            child: summaryAsync.when(
-              data: (summary) =>
-                  _buildContent(summary, normalizedDate, isToday),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => _buildError(err, normalizedDate),
-            ),
-          ),
-        ],
-      ),
-      // FAB: hanya tampil jika hari ini (tidak terkunci)
-      floatingActionButton: isToday
-          ? FloatingActionButton.extended(
-              onPressed: () async {
-                final result = await context.push<bool>('/rekap-kas/tambah');
-                if (result == true) {
-                  ref.invalidate(dailySummaryProvider(normalizedDate));
-                  ref.invalidate(reportDataProvider);
-                }
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Tambah Pengeluaran'),
-              backgroundColor: AppColors.goldBase,
-              foregroundColor: Colors.white,
-            )
-          : null,
     );
   }
 
-  // ── Date Navigation Bar ──
+  // ─── Header Top Bar ───
+  Widget _buildTopBar(DateTime selectedDate, bool isToday) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Row(
+        children: [
+          const AppHamburgerButton(),
+          const SizedBox(width: 10),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.account_balance_wallet_outlined,
+              color: Colors.white,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Rekap Kas',
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                Text(
+                  DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(selectedDate),
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: const Color(0xFF64748B),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Kelola Kategori Button
+          IconButton(
+            onPressed: () => context.push('/rekap-kas/kategori'),
+            icon: const Icon(Icons.category_outlined, size: 21),
+            tooltip: 'Kelola Kategori',
+            color: const Color(0xFF334155),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.all(8),
+              minimumSize: const Size(38, 38),
+            ),
+          ),
+          const SizedBox(width: 6),
+          // Riwayat Button
+          IconButton(
+            onPressed: () => context.push('/rekap-kas/riwayat'),
+            icon: const Icon(Icons.history_rounded, size: 21),
+            tooltip: 'Riwayat Harian',
+            color: const Color(0xFF334155),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.all(8),
+              minimumSize: const Size(38, 38),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Date Navigation Bar ───
   Widget _buildDateNavBar(DateTime selectedDate, bool isToday) {
     final isNextDisabled = _isTomorrow(selectedDate) || isToday;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
+          // Previous day button
           IconButton(
-            icon: const Icon(Icons.chevron_left_rounded, size: 28),
+            icon: const Icon(Icons.chevron_left_rounded, size: 24),
             onPressed: () => _shiftDate(selectedDate, -1),
-            tooltip: 'Hari sebelumnya',
+            tooltip: 'Hari Sebelumnya',
+            color: const Color(0xFF0F172A),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           ),
+          // Center clickable date pill
           Expanded(
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.calendar_today,
-                    size: 16,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    DateFormat('dd MMM yyyy', 'id_ID').format(selectedDate),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+            child: InkWell(
+              onTap: () => _pickDate(selectedDate),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 15,
+                      color: Color(0xFF64748B),
                     ),
-                  ),
-                  if (!isToday) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      DateFormat('dd MMM yyyy', 'id_ID').format(selectedDate),
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 2,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.warning.withAlpha(30),
-                        borderRadius: BorderRadius.circular(12),
+                        color: isToday
+                            ? const Color(0xFFDCFCE7)
+                            : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.lock, size: 12, color: AppColors.warning),
+                          Icon(
+                            isToday ? Icons.check_circle_outline : Icons.lock_outline,
+                            size: 11,
+                            color: isToday
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFD97706),
+                          ),
                           const SizedBox(width: 4),
                           Text(
-                            'Terkunci',
-                            style: TextStyle(
+                            isToday ? 'Hari Ini' : 'Arsip',
+                            style: GoogleFonts.inter(
                               fontSize: 11,
-                              color: AppColors.warning,
                               fontWeight: FontWeight.w600,
+                              color: isToday
+                                  ? const Color(0xFF15803D)
+                                  : const Color(0xFFB45309),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           ),
+          // Next day button
           IconButton(
             icon: Icon(
               Icons.chevron_right_rounded,
-              size: 28,
-              color: isNextDisabled ? AppColors.border : null,
+              size: 24,
+              color: isNextDisabled
+                  ? const Color(0xFFCBD5E1)
+                  : const Color(0xFF0F172A),
             ),
             onPressed: isNextDisabled
                 ? null
                 : () => _shiftDate(selectedDate, 1),
-            tooltip: 'Hari berikutnya',
+            tooltip: 'Hari Berikutnya',
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           ),
         ],
       ),
     );
   }
 
-  // ── Main Content ──
+  // ─── Main Scrollable Content ───
   Widget _buildContent(
     DailySummary summary,
     DateTime normalizedDate,
     bool isToday,
   ) {
     return RefreshIndicator(
+      color: const Color(0xFF0F172A),
+      backgroundColor: Colors.white,
       onRefresh: () async {
         ref.invalidate(dailySummaryProvider(normalizedDate));
         ref.invalidate(reportDataProvider);
       },
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          // ── Summary Card ──
-          _buildSummaryCard(summary),
-
-          const SizedBox(height: 24),
-
-          // ── Pengeluaran section header ──
-          Text(
-            isToday
-                ? 'Pengeluaran Hari Ini'
-                : 'Pengeluaran ${DateFormat('dd MMM yyyy', 'id_ID').format(summary.date)}',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${summary.expenses.length} item tercatat',
-            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-          ),
+          // ── Hero Sisa Kas Card ──
+          _buildHeroCashCard(summary),
 
           const SizedBox(height: 12),
 
-          // ── Expense list ──
+          // ── Rincian Arus Kas (Breakdown Table) ──
+          _buildCashFlowBreakdownCard(summary),
+
+          const SizedBox(height: 18),
+
+          // ── Section Header: Pengeluaran Operasional ──
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pengeluaran Operasional',
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F172A),
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isToday
+                        ? 'Pengeluaran hari ini yang mengurangi saldo kas'
+                        : 'Pengeluaran tanggal ${DateFormat('dd MMMM yyyy', 'id_ID').format(summary.date)}',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${summary.expenses.length} Item',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                  if (isToday && summary.expenses.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () async {
+                        final result = await context.push<bool>('/rekap-kas/tambah');
+                        if (result == true) {
+                          ref.invalidate(dailySummaryProvider(normalizedDate));
+                          ref.invalidate(reportDataProvider);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.add_rounded, size: 14, color: Colors.white),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Catat',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // ── List Pengeluaran ──
           if (summary.expenses.isEmpty)
-            _buildEmptyState(isToday)
+            _buildEmptyExpensesState(isToday, normalizedDate)
           else
             ...summary.expenses.map(
               (e) => _buildExpenseItem(e, summary.isLocked, normalizedDate),
             ),
-
-          // Extra padding for FAB
-          if (isToday) const SizedBox(height: 80),
         ],
       ),
     );
   }
 
-  // ── Summary Card ──
-  Widget _buildSummaryCard(DailySummary summary) {
-    final isProfit = summary.netProfit >= 0;
+  // ─── Hero Sisa Kas Operasional Card ───
+  Widget _buildHeroCashCard(DailySummary summary) {
+    final isSurplus = summary.netProfit >= 0;
+    final int effectiveGross = summary.grossIncome > 0
+        ? summary.grossIncome
+        : (summary.totalIncome - summary.totalDiscount + summary.totalTax);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: isSurplus
+                          ? const Color(0xFF34D399)
+                          : const Color(0xFFF87171),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'SISA KAS OPERASIONAL',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF94A3B8),
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isSurplus
+                      ? const Color(0x2610B981)
+                      : const Color(0x26EF4444),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  isSurplus ? 'SURPLUS KAS' : 'DEFISIT KAS',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isSurplus
+                        ? const Color(0xFF34D399)
+                        : const Color(0xFFF87171),
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            formatCurrency(summary.netProfit),
+            style: GoogleFonts.inter(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                // Inflow
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 13,
+                            color: Color(0xFF34D399),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Kas Masuk (Gross)',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: const Color(0xFF94A3B8),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        formatCurrency(effectiveGross),
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF34D399),
+                        ),
+                      ),
+                      Text(
+                        '${summary.transactionCount} transaksi POS',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 38,
+                  color: const Color(0xFF334155),
+                ),
+                const SizedBox(width: 14),
+                // Outflow
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 13,
+                            color: Color(0xFFF87171),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Kas Keluar (Biaya)',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: const Color(0xFF94A3B8),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        formatCurrency(summary.totalExpenses),
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFFF87171),
+                        ),
+                      ),
+                      Text(
+                        '${summary.expenses.length} item tercatat',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Rincian Arus Kas Card ───
+  Widget _buildCashFlowBreakdownCard(DailySummary summary) {
     final hasDiscount = summary.totalDiscount > 0;
     final hasTax = summary.totalTax > 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppColors.cardDecoration(),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Pemasukan (subtotal sebelum diskon dan pajak)
-          _buildMetricRow(
-            icon: Icons.trending_up_rounded,
-            iconColor: AppColors.success,
-            iconBgColor: AppColors.successDim,
-            label: 'Pemasukan',
+          Text(
+            'Rincian Pendapatan POS',
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildRowItem(
+            label: 'Penjualan Subtotal',
             value: formatCurrency(summary.totalIncome),
-            valueColor: AppColors.success,
-            subtitle: '${summary.transactionCount} transaksi POS',
+            valueColor: const Color(0xFF0F172A),
           ),
-
-          // Diskon (hanya tampil jika ada)
           if (hasDiscount) ...[
-            const SizedBox(height: 12),
-            _buildBreakdownRow(
-              label: 'Diskon',
-              value: formatCurrency(summary.totalDiscount),
-              valueColor: AppColors.warning,
-              isNegative: true,
+            const SizedBox(height: 8),
+            _buildRowItem(
+              label: 'Diskon Diberikan',
+              value: '- ${formatCurrency(summary.totalDiscount)}',
+              valueColor: const Color(0xFFD97706),
             ),
           ],
-
-          // Pajak (hanya tampil jika ada)
           if (hasTax) ...[
-            const SizedBox(height: 12),
-            _buildBreakdownRow(
-              label: 'Pajak',
-              value: formatCurrency(summary.totalTax),
-              valueColor: const Color(0xFF4AACCF), // Light blue from design
-              isNegative: false,
+            const SizedBox(height: 8),
+            _buildRowItem(
+              label: 'Pajak Terkumpul',
+              value: '+ ${formatCurrency(summary.totalTax)}',
+              valueColor: const Color(0xFF0284C7),
             ),
           ],
-
-          // Total Masuk Kas (jika ada diskon atau pajak, tampilkan breakdown)
-          if (hasDiscount || hasTax) ...[
-            const SizedBox(height: 12),
-            _buildBreakdownRow(
-              label: 'Total masuk kas',
-              value: formatCurrency(summary.grossIncome),
-              valueColor: const Color(0xFF1A7A8A), // Dark blue/teal from design
-              isBold: true,
-            ),
-          ],
-
-          const SizedBox(height: 16),
-
-          // Pengeluaran
-          _buildMetricRow(
-            icon: Icons.trending_down_rounded,
-            iconColor: AppColors.error,
-            iconBgColor: AppColors.error.withAlpha(25),
-            label: 'Pengeluaran',
-            value: formatCurrency(summary.totalExpenses),
-            valueColor: AppColors.error,
-            subtitle: '${summary.expenses.length} item tercatat',
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1, color: Color(0xFFE2E8F0)),
           ),
-
-          const SizedBox(height: 16),
-
-          // Divider
-          const Divider(height: 1),
-
-          const SizedBox(height: 16),
-
-          // Sisa kas operasional
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isProfit
-                      ? AppColors.successDim
-                      : AppColors.error.withAlpha(25),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  isProfit
-                      ? Icons.emoji_events_rounded
-                      : Icons.warning_amber_rounded,
-                  size: 20,
-                  color: isProfit ? AppColors.success : AppColors.error,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Sisa kas operasional',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                formatCurrency(summary.netProfit),
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: isProfit ? AppColors.success : AppColors.error,
-                ),
-              ),
-            ],
+          _buildRowItem(
+            label: 'Total Masuk Kas',
+            value: formatCurrency(
+              summary.grossIncome > 0
+                  ? summary.grossIncome
+                  : (summary.totalIncome - summary.totalDiscount + summary.totalTax),
+            ),
+            valueColor: const Color(0xFF0F172A),
+            isBold: true,
           ),
         ],
       ),
     );
   }
 
-  // ── Breakdown Row (for discount/tax/total kas) ──
-  Widget _buildBreakdownRow({
+  Widget _buildRowItem({
     required String label,
     required String value,
     required Color valueColor,
-    bool isNegative = false,
     bool isBold = false,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 52), // Align with metric row text
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: isBold ? 14 : 13,
-              fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
-              color: isBold ? AppColors.textPrimary : AppColors.textSecondary,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            '${isNegative ? '- ' : ''}$value',
-            style: TextStyle(
-              fontSize: isBold ? 16 : 15,
-              fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
-              color: valueColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMetricRow({
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBgColor,
-    required String label,
-    required String value,
-    required Color valueColor,
-    required String subtitle,
-  }) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: iconBgColor, shape: BoxShape.circle),
-          child: Icon(icon, size: 20, color: iconColor),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-            ],
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: isBold ? 13 : 12.5,
+            fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
+            color: isBold ? const Color(0xFF0F172A) : const Color(0xFF64748B),
           ),
         ),
         Text(
           value,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
+          style: GoogleFonts.inter(
+            fontSize: isBold ? 14 : 13,
+            fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
             color: valueColor,
           ),
         ),
@@ -469,7 +710,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
-  // ── Expense Item ──
+  // ─── Expense Item Tile ───
   Widget _buildExpenseItem(
     DailyExpense expense,
     bool locked,
@@ -480,69 +721,93 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
     final tile = Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: AppColors.cardDecoration(radius: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
       child: Row(
         children: [
-          // Category icon
+          // Emoji avatar box
           Container(
-            width: 40,
-            height: 40,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: AppColors.surfaceLight,
+              color: const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(10),
             ),
             alignment: Alignment.center,
-            child: Text(iconEmoji, style: const TextStyle(fontSize: 20)),
+            child: Text(
+              iconEmoji,
+              style: const TextStyle(fontSize: 20),
+            ),
           ),
           const SizedBox(width: 12),
-
           // Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  expense.categoryName ?? 'Lain-lain',
-                  style: const TextStyle(
-                    fontSize: 14,
+                  expense.categoryName ?? 'Pengeluaran Umum',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: const Color(0xFF0F172A),
                   ),
                 ),
                 if (expense.description != null &&
-                    expense.description!.isNotEmpty)
+                    expense.description!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
                   Text(
-                    expense.description!,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
+                    expense.description!.trim(),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF64748B),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                ],
+                const SizedBox(height: 2),
                 Text(
-                  timeStr,
-                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  'Pukul $timeStr WIB',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: const Color(0xFF94A3B8),
+                  ),
                 ),
               ],
             ),
           ),
-
           // Amount
           Text(
-            formatCurrency(expense.amount),
-            style: const TextStyle(
-              fontSize: 15,
+            '- ${formatCurrency(expense.amount)}',
+            style: GoogleFonts.inter(
+              fontSize: 14.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: const Color(0xFFEF4444),
             ),
           ),
+          if (!locked) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                size: 19,
+                color: Color(0xFF94A3B8),
+              ),
+              onPressed: () => _confirmDelete(expense, normalizedDate),
+              tooltip: 'Hapus Pengeluaran',
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              padding: EdgeInsets.zero,
+            ),
+          ],
         ],
       ),
     );
 
-    // Swipe-to-delete hanya jika tidak terkunci
     if (locked) return tile;
 
     return Dismissible(
@@ -553,11 +818,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
-          color: AppColors.error,
+          color: const Color(0xFFEF4444),
           borderRadius: BorderRadius.circular(12),
         ),
         alignment: Alignment.centerRight,
-        child: const Icon(Icons.delete_rounded, color: Colors.white),
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
       ),
       child: tile,
     );
@@ -570,19 +835,41 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Pengeluaran?'),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Hapus Pengeluaran?',
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
         content: Text(
-          'Hapus "${expense.description ?? expense.categoryName}" sebesar ${formatCurrency(expense.amount)}?',
+          'Yakin ingin menghapus catatan "${expense.description ?? expense.categoryName}" sebesar ${formatCurrency(expense.amount)}?',
+          style: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF475569)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.inter(
+                color: const Color(0xFF64748B),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-          TextButton(
+          ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Hapus'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(
+              'Hapus',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -596,57 +883,108 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         ref.invalidate(reportDataProvider);
 
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Pengeluaran dihapus')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Catatan pengeluaran berhasil dihapus'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
         }
         return true;
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal menghapus: $e'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
         }
       }
     }
     return false;
   }
 
-  // ── Empty State ──
-  Widget _buildEmptyState(bool isToday) {
+  // ─── Empty Expenses State ───
+  Widget _buildEmptyExpensesState(bool isToday, DateTime normalizedDate) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
       alignment: Alignment.center,
       child: Column(
         children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 48,
-            color: AppColors.textMuted,
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.receipt_long_outlined,
+              size: 24,
+              color: Color(0xFF64748B),
+            ),
           ),
           const SizedBox(height: 12),
           Text(
-            'Belum ada pengeluaran',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
+            'Belum Ada Pengeluaran',
+            style: GoogleFonts.inter(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF0F172A),
             ),
           ),
-          if (isToday)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Tap tombol + untuk mencatat pengeluaran',
-                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+          const SizedBox(height: 4),
+          Text(
+            isToday
+                ? 'Biaya operasional seperti belanja bahan, listrik, atau bensin dapat dicatat di sini.'
+                : 'Tidak ada catatan pengeluaran operasional pada tanggal ini.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              color: const Color(0xFF64748B),
+              height: 1.4,
+            ),
+          ),
+          if (isToday) ...[
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final result = await context.push<bool>('/rekap-kas/tambah');
+                if (result == true) {
+                  ref.invalidate(dailySummaryProvider(normalizedDate));
+                  ref.invalidate(reportDataProvider);
+                }
+              },
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(
+                'Catat Pengeluaran Baru',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF0F172A),
+                side: const BorderSide(color: Color(0xFF0F172A)),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
+          ],
         ],
       ),
     );
   }
 
-  // ── Error State ──
+  // ─── Error State ───
   Widget _buildError(Object error, DateTime normalizedDate) {
     return Center(
       child: Padding(
@@ -654,29 +992,36 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, size: 48, color: AppColors.error),
+            const Icon(Icons.error_outline_rounded, size: 44, color: AppColors.error),
             const SizedBox(height: 12),
             Text(
-              'Gagal memuat data',
-              style: TextStyle(
+              'Gagal Memuat Rekap Kas',
+              style: GoogleFonts.inter(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 4),
             Text(
               '$error',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: () {
                 ref.invalidate(dailySummaryProvider(normalizedDate));
               },
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text('Coba Lagi', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
             ),
           ],
         ),

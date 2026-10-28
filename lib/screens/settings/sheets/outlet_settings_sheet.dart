@@ -206,7 +206,7 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
             // Fields
             _buildField(
               label: 'Nama Outlet / Usaha',
-              hint: 'Contoh: Kopras Coffee & Roastery',
+              hint: 'Contoh: Etoong Coffee & Roastery',
               controller: _nameController,
               icon: Icons.store,
             ),

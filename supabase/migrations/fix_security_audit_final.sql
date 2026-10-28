@@ -1,5 +1,5 @@
 -- ============================================
--- KOPRAS POS - Security Audit Fix (Final)
+-- ETOONG POS - Security Audit Fix (Final)
 -- Memperbaiki 4 masalah keamanan:
 -- 1. Harga produk diambil dari server (bukan dari client)
 -- 2. Pajak dihitung di server dengan tarif tetap per toko

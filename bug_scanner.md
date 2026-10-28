@@ -1,4 +1,4 @@
-Lakukan SCAN BUG TERSEMBUNYI pada Flutter POS app "Kopras POS" (Supabase + Riverpod 3 + GoRouter 17). Ini AUDIT BACA-SAJA: jangan ubah file apa pun sampai saya menyetujui daftar temuan.
+Lakukan SCAN BUG TERSEMBUNYI pada Flutter POS app "Etoong POS" (Supabase + Riverpod 3 + GoRouter 17). Ini AUDIT BACA-SAJA: jangan ubah file apa pun sampai saya menyetujui daftar temuan.
 
 ## TUJUAN
 Cari bug yang TIDAK tertangkap `flutter analyze`: bug yang hanya muncul di kondisi tertentu (jaringan putus, tap ganda, pergantian hari, pindah akun, build release, data banyak). Fokus pada hal yang bisa membuat uang, stok, atau data antar toko menjadi salah.

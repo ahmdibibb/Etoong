@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/models/transaction.dart';
+import 'package:etoong/models/transaction.dart';
 
 void main() {
   group('Transaction model (B-01, B-02 regression)', () {

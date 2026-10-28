@@ -1,5 +1,5 @@
 -- ============================================
--- KOPRAS POS - Data Isolation Migration
+-- ETOONG POS - Data Isolation Migration
 -- Setiap akun (toko) hanya bisa lihat datanya sendiri
 -- ============================================
 -- JALANKAN SCRIPT INI DI SUPABASE SQL EDITOR

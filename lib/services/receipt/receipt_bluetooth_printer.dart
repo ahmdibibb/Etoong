@@ -56,7 +56,7 @@ class ReceiptBluetoothPrinter {
 
     final storeName = settings.storeName.isNotEmpty
         ? settings.storeName
-        : 'KOPRAS POS';
+        : 'ETOONG POS';
 
     final resolvedCashier = _resolveCashierName(transaction.cashierId, cashierName);
     final resolvedOrder = (orderName != null && orderName.trim().isNotEmpty)

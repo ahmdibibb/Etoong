@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/features/rekap_kas/models/expense_category.dart';
+import 'package:etoong/features/rekap_kas/models/expense_category.dart';
 
 void main() {
   group('ExpenseCategory model — isolasi per toko', () {

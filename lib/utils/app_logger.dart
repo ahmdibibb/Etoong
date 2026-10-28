@@ -4,17 +4,17 @@ import 'dart:developer' as developer;
 /// Uses dart:developer log() which is stripped in release builds,
 /// keeping the APK lean and logs visible only during development.
 class AppLogger {
-  static void info(String message, {String tag = 'KOPRAS'}) {
+  static void info(String message, {String tag = 'ETOONG'}) {
     developer.log('[INFO] $message', name: tag);
   }
 
-  static void warning(String message, {String tag = 'KOPRAS'}) {
+  static void warning(String message, {String tag = 'ETOONG'}) {
     developer.log('[WARN] $message', name: tag);
   }
 
   static void error(
     String message, {
-    String tag = 'KOPRAS',
+    String tag = 'ETOONG',
     Object? error,
     StackTrace? stackTrace,
   }) {
@@ -26,7 +26,7 @@ class AppLogger {
     );
   }
 
-  static void debug(String message, {String tag = 'KOPRAS'}) {
+  static void debug(String message, {String tag = 'ETOONG'}) {
     developer.log('[DEBUG] $message', name: tag);
   }
 }

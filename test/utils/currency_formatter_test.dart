@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/utils/currency_formatter.dart';
+import 'package:etoong/utils/currency_formatter.dart';
 
 void main() {
   group('formatCurrency', () {

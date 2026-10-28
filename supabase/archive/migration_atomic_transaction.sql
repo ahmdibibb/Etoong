@@ -1,5 +1,5 @@
 -- ============================================
--- KOPRAS POS - Atomic Transaction RPC
+-- ETOONG POS - Atomic Transaction RPC
 -- cashier_id is always auth.uid(); client-supplied id is not trusted.
 -- Execute this in Supabase SQL Editor, then also run
 -- supabase/migrations/harden_create_transaction_rpc.sql if this file

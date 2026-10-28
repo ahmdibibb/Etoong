@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../config/app_theme.dart';
-import '../models/employee.dart';
 import '../models/attendance_record.dart';
+import '../models/employee.dart';
 
-/// Widget item karyawan untuk grid/list di halaman absensi.
-/// Menampilkan avatar inisial, nama, dan status absensi hari ini.
+/// Item kartu karyawan modern untuk operasional absensi harian.
+/// Menampilkan avatar inisial, status kerja real-time, dan tombol aksi langsung.
 class EmployeeGridItem extends StatelessWidget {
   final Employee employee;
   final AttendanceRecord? todayRecord;
@@ -19,25 +19,21 @@ class EmployeeGridItem extends StatelessWidget {
     required this.onTap,
   });
 
-  /// Warna avatar berdasarkan nama (konsisten per nama)
   Color _avatarColor(String name) {
     const colors = [
-      Color(0xFF3B82F6), // Blue
-      Color(0xFF22C55E), // Green
-      Color(0xFFF59E0B), // Amber
-      Color(0xFFEF4444), // Red
-      Color(0xFF8B5CF6), // Purple
-      Color(0xFFEC4899), // Pink
-      Color(0xFF14B8A6), // Teal
-      Color(0xFFF97316), // Orange
-      Color(0xFF6366F1), // Indigo
-      Color(0xFF06B6D4), // Cyan
+      Color(0xFF0284C7), // Sky
+      Color(0xFF16A34A), // Emerald
+      Color(0xFFD97706), // Amber
+      Color(0xFF7C3AED), // Violet
+      Color(0xFF0F766E), // Teal
+      Color(0xFFEA580C), // Orange
+      Color(0xFF4338CA), // Indigo
+      Color(0xFF0891B2), // Cyan
     ];
     final hash = name.codeUnits.fold<int>(0, (sum, c) => sum + c);
     return colors[hash % colors.length];
   }
 
-  /// Inisial dari nama karyawan (maks 2 huruf)
   String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.length >= 2) {
@@ -55,23 +51,45 @@ class EmployeeGridItem extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.spacingMd,
-            vertical: AppTheme.spacingMd,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: todayRecord != null && !todayRecord!.isCheckedOut
+                  ? const Color(0xFFBBF7D0) // Soft green highlight for actively working
+                  : const Color(0xFFE2E8F0),
+              width: todayRecord != null && !todayRecord!.isCheckedOut ? 1.5 : 1.0,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x06000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
           ),
-          decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
           child: Row(
             children: [
               // ─── Avatar Inisial ───
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: color.withValues(alpha: 0.15),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: color.withValues(alpha: 0.25),
+                    width: 1.5,
+                  ),
+                ),
+                alignment: Alignment.center,
                 child: Text(
                   initials,
-                  style: TextStyle(
-                    fontSize: 16,
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: color,
                   ),
@@ -80,7 +98,7 @@ class EmployeeGridItem extends StatelessWidget {
 
               const SizedBox(width: 12),
 
-              // ─── Nama + Status ───
+              // ─── Nama & Status Kerja ───
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,26 +106,25 @@ class EmployeeGridItem extends StatelessWidget {
                   children: [
                     Text(
                       employee.name,
-                      style: const TextStyle(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF0F172A),
+                        letterSpacing: -0.2,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
-                    _buildStatusBadge(),
+                    const SizedBox(height: 3),
+                    _buildStatusSubtitle(),
                   ],
                 ),
               ),
 
-              // ─── Chevron ───
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
-                size: 20,
-              ),
+              const SizedBox(width: 8),
+
+              // ─── Direct Action Button ───
+              _buildActionButton(),
             ],
           ),
         ),
@@ -115,57 +132,172 @@ class EmployeeGridItem extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusBadge() {
+  Widget _buildStatusSubtitle() {
     if (todayRecord == null) {
-      // Belum absen
-      return _badge(
-        label: 'Belum Absen',
-        color: AppColors.textMuted,
-        bgColor: AppColors.surfaceLight,
+      return Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: Color(0xFF94A3B8),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            'Belum absen hari ini',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+        ],
       );
     }
 
     if (todayRecord!.isCheckedOut) {
-      // Sudah pulang
       final duration = todayRecord!.workDuration!;
       final hours = duration.inHours;
       final minutes = duration.inMinutes % 60;
       final durasiText = '${hours}j ${minutes}m';
+      final inTime = DateFormat('HH:mm').format(todayRecord!.clockIn);
+      final outTime = DateFormat('HH:mm').format(todayRecord!.clockOut!);
 
-      return _badge(
-        label: 'Sudah Pulang • $durasiText',
-        color: AppColors.info,
-        bgColor: AppColors.infoDim,
+      return Row(
+        children: [
+          const Icon(
+            Icons.check_circle_outline,
+            size: 13,
+            color: Color(0xFF0284C7),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            'Pulang • $durasiText ($inTime-$outTime)',
+            style: GoogleFonts.inter(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF0284C7),
+            ),
+          ),
+        ],
       );
     }
 
-    // Sudah masuk, belum pulang
+    // Aktif Bekerja (Sudah Masuk, belum pulang)
     final jamMasuk = DateFormat('HH:mm').format(todayRecord!.clockIn);
-    return _badge(
-      label: 'Sudah Masuk • $jamMasuk',
-      color: AppColors.success,
-      bgColor: AppColors.successDim,
+    return Row(
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: const BoxDecoration(
+            color: Color(0xFF16A34A),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          'Sedang Bekerja • Masuk $jamMasuk WIB',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF16A34A),
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _badge({
-    required String label,
-    required Color color,
-    required Color bgColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
+  Widget _buildActionButton() {
+    if (todayRecord == null) {
+      // Tombol Absen Masuk
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0FDF4),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF86EFAC)),
         ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.login_rounded,
+              size: 14,
+              color: Color(0xFF15803D),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'Absen Masuk',
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF15803D),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!todayRecord!.isCheckedOut) {
+      // Tombol Absen Pulang
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F9FF),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF7DD3FC)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.logout_rounded,
+              size: 14,
+              color: Color(0xFF0369A1),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'Absen Pulang',
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0369A1),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Sudah selesai
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.done_all_rounded,
+            size: 14,
+            color: Color(0xFF64748B),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            'Selesai',
+            style: GoogleFonts.inter(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+        ],
       ),
     );
   }

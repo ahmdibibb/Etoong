@@ -1,4 +1,4 @@
-/// Centralized constants for the Kopras POS application.
+/// Centralized constants for the Etoong POS application.
 /// All magic strings that appear in multiple places should live here.
 library;
 

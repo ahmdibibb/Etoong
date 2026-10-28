@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/features/rekap_kas/models/daily_summary.dart';
-import 'package:kopras/features/rekap_kas/models/daily_expense.dart';
-import 'package:kopras/utils/date_range.dart';
+import 'package:etoong/features/rekap_kas/models/daily_summary.dart';
+import 'package:etoong/features/rekap_kas/models/daily_expense.dart';
+import 'package:etoong/utils/date_range.dart';
 
 void main() {
   group('DailySummary — net profit', () {

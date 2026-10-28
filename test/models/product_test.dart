@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/models/product.dart';
+import 'package:etoong/models/product.dart';
 
 void main() {
   group('Product model (B-04 regression)', () {

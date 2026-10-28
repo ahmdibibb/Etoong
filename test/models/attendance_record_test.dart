@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/features/attendance/models/attendance_record.dart';
+import 'package:etoong/features/attendance/models/attendance_record.dart';
 
 void main() {
   group('AttendanceRecord — isCheckedOut', () {

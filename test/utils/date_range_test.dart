@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/utils/date_range.dart';
+import 'package:etoong/utils/date_range.dart';
 
 void main() {
   group('DateRange.nowJakarta()', () {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../config/feature_flags.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
@@ -65,7 +66,7 @@ class AppDrawer extends ConsumerWidget {
           ],
         ),
         content: Text(
-          'Apakah Anda yakin ingin keluar dari aplikasi Kopras?',
+          'Apakah Anda yakin ingin keluar dari aplikasi Etoong?',
           style: GoogleFonts.inter(
             fontSize: 13.5,
             color: const Color(0xFF475569),
@@ -187,6 +188,7 @@ class AppDrawer extends ConsumerWidget {
                     title: 'Rekap Kas',
                     route: '/rekap-kas',
                     isActive: activeRoute.startsWith('/rekap-kas'),
+                    isLocked: !FeatureFlags.isRekapKasEnabled,
                   ),
                   _buildMenuItem(
                     context: context,
@@ -195,6 +197,7 @@ class AppDrawer extends ConsumerWidget {
                     title: 'Absensi',
                     route: '/absensi',
                     isActive: activeRoute.startsWith('/absensi'),
+                    isLocked: !FeatureFlags.isAbsensiEnabled,
                   ),
                   _buildMenuItem(
                     context: context,
@@ -286,7 +289,7 @@ class AppDrawer extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'KOPRAS',
+                        'ETOONG',
                         style: GoogleFonts.inter(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800,
@@ -461,6 +464,7 @@ class AppDrawer extends ConsumerWidget {
     required String route,
     required bool isActive,
     bool isPush = false,
+    bool isLocked = false,
     String? badgeText,
   }) {
     return Container(
@@ -472,7 +476,35 @@ class AppDrawer extends ConsumerWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => _navigate(context, route, isPush: isPush),
+          onTap: () {
+            if (isLocked) {
+              final navigator = Navigator.of(context, rootNavigator: true);
+              if (navigator.canPop()) {
+                navigator.pop();
+              }
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Row(
+                    children: [
+                      const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Fitur $title sedang dalam pemeliharaan (Segera hadir)',
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                  backgroundColor: const Color(0xFF0F172A),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              );
+              return;
+            }
+            _navigate(context, route, isPush: isPush);
+          },
           borderRadius: BorderRadius.circular(10),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10.5),
@@ -481,7 +513,9 @@ class AppDrawer extends ConsumerWidget {
                 Icon(
                   isActive ? activeIcon : icon,
                   size: 20,
-                  color: isActive ? Colors.white : const Color(0xFF475569),
+                  color: isLocked
+                      ? const Color(0xFF94A3B8)
+                      : (isActive ? Colors.white : const Color(0xFF475569)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -490,11 +524,37 @@ class AppDrawer extends ConsumerWidget {
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isActive ? Colors.white : const Color(0xFF1E293B),
+                      color: isLocked
+                          ? const Color(0xFF94A3B8)
+                          : (isActive ? Colors.white : const Color(0xFF1E293B)),
                     ),
                   ),
                 ),
-                if (badgeText != null)
+                if (isLocked)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.lock_rounded, size: 10, color: Color(0xFF64748B)),
+                        const SizedBox(width: 3),
+                        Text(
+                          'Terkunci',
+                          style: GoogleFonts.inter(
+                            color: const Color(0xFF64748B),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (badgeText != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 7,
@@ -573,7 +633,7 @@ class AppDrawer extends ConsumerWidget {
 
           // Versi Aplikasi
           Text(
-            'Kopras POS v1.0.0',
+            'Etoong POS v1.0.0',
             style: GoogleFonts.inter(
               fontSize: 11,
               fontWeight: FontWeight.w400,

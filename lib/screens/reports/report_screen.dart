@@ -296,7 +296,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Format laporan memenuhi standar pembukuan ritel Kopras.',
+                              'Format laporan memenuhi standar pembukuan ritel Etoong.',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 color: const Color(0xFF64748B),

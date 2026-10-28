@@ -1,4 +1,4 @@
-Lakukan MAINTENANCE pada Flutter POS app "Kopras POS" (Supabase + Riverpod 3 + GoRouter 17) sebelum saya menambah fitur Stok Opname. Fitur Absensi dan Rekap Kas sudah ada dan berjalan; tugas ini memperbaiki fondasinya, BUKAN menambah fitur.
+Lakukan MAINTENANCE pada Flutter POS app "Etoong POS" (Supabase + Riverpod 3 + GoRouter 17) sebelum saya menambah fitur Stok Opname. Fitur Absensi dan Rekap Kas sudah ada dan berjalan; tugas ini memperbaiki fondasinya, BUKAN menambah fitur.
 
 ## ATURAN UTAMA
 1. Jangan ubah logika bisnis atau tampilan yang sudah berjalan, kecuali yang disebut eksplisit di bawah.

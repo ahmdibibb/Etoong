@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kopras/models/product.dart';
-import 'package:kopras/providers/auth_provider.dart';
-import 'package:kopras/providers/cart_provider.dart';
+import 'package:etoong/models/product.dart';
+import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/cart_provider.dart';
 
 Product _product({
   String id = 'p-1',

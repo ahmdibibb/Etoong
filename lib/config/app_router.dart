@@ -25,6 +25,8 @@ import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/attendance/screens/manage_employees_screen.dart';
 
+import 'feature_flags.dart';
+
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
     notifyListeners();
@@ -58,6 +60,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/login';
       }
       if (isLoggedIn && isAuthRoute) {
+        return '/dashboard';
+      }
+
+      // Feature locks: cegah akses ke fitur yang sedang dikunci
+      final currentUri = state.uri.toString();
+      if (!FeatureFlags.isRekapKasEnabled && currentUri.startsWith('/rekap-kas')) {
+        return '/dashboard';
+      }
+      if (!FeatureFlags.isAbsensiEnabled && currentUri.startsWith('/absensi')) {
         return '/dashboard';
       }
 

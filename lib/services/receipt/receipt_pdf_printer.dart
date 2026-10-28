@@ -191,7 +191,7 @@ class ReceiptPdfPrinter {
                 child: pw.Text(
                   settings.storeName.isNotEmpty
                       ? settings.storeName.toUpperCase()
-                      : 'KOPRAS POS',
+                      : 'ETOONG POS',
                   style: pw.TextStyle(
                     fontSize: 12,
                     fontWeight: pw.FontWeight.bold,

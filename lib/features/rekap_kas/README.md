@@ -1,6 +1,6 @@
 # Fitur Rekap Kas
 
-Pencatatan pengeluaran operasional dan ringkasan kas harian (Pemasukan POS − Pengeluaran = Laba Bersih) untuk aplikasi Flutter Kopras POS dengan backend Supabase.
+Pencatatan pengeluaran operasional dan ringkasan kas harian (Pemasukan POS − Pengeluaran = Laba Bersih) untuk aplikasi Flutter Etoong POS dengan backend Supabase.
 
 ## Fitur Utama
 1. **Catat Pengeluaran**: Tambah pengeluaran harian per kategori (Belanja, Lain-lain, dll).

@@ -282,7 +282,7 @@ class _PaymentMethodsSheetState extends ConsumerState<PaymentMethodsSheet> {
 
             _buildField(
               label: 'Nama Pemilik Rekening',
-              hint: 'Contoh: KOPRAS JAYA',
+              hint: 'Contoh: ETOONG JAYA',
               controller: _holderController,
             ),
             const SizedBox(height: 24),

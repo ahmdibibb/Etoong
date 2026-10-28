@@ -1,4 +1,4 @@
-# Supabase — Kopras POS
+# Supabase — Etoong POS
 
 ## Urutan Eksekusi Migration (Database Baru)
 

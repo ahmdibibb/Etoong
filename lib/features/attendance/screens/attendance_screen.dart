@@ -2,17 +2,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
+import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
-import '../models/employee.dart';
 import '../models/attendance_record.dart';
+import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
 import '../widgets/employee_grid_item.dart';
 import '../widgets/pin_keypad.dart';
+
+enum AttendanceFilterTab { all, notCheckedIn, working, checkedOut }
 
 class AttendanceScreen extends ConsumerStatefulWidget {
   const AttendanceScreen({super.key});
@@ -22,14 +26,13 @@ class AttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
-  /// Cache status absensi hari ini per karyawan
   final Map<String, AttendanceRecord?> _todayRecords = {};
   bool _isLoadingRecords = false;
+  AttendanceFilterTab _activeTab = AttendanceFilterTab.all;
 
   @override
   void initState() {
     super.initState();
-    // Load today records setelah frame pertama
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadTodayRecords();
     });
@@ -67,7 +70,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   Future<void> _refreshAll() async {
     _todayRecords.clear();
     ref.invalidate(activeEmployeesProvider);
-    // Tunggu data employees dimuat ulang
     await ref.read(activeEmployeesProvider.future);
     await _loadTodayRecords();
   }
@@ -78,81 +80,480 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final today = DateRange.nowJakarta();
 
     return Scaffold(
-      appBar: AppBar(
-        leading: const AppHamburgerButton(),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: const Color(0xFFF8FAFC),
+      drawer: const AppDrawer(),
+      body: SafeArea(
+        child: Column(
           children: [
-            const Text(
-              'Absensi',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-            ),
-            Text(
-              DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(today),
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w400,
+            // ─── Header Top Bar ───
+            _buildTopBar(today),
+
+            // ─── Main Content ───
+            Expanded(
+              child: employeesAsync.when(
+                data: (employees) {
+                  if (employees.isEmpty) {
+                    return _buildEmptyEmployeesState();
+                  }
+
+                  if (_todayRecords.isEmpty && !_isLoadingRecords) {
+                    Future.microtask(() => _loadTodayRecords());
+                  }
+
+                  return _buildEmployeeDashboard(employees);
+                },
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF0F172A)),
+                ),
+                error: (err, _) => _buildError(err),
               ),
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.summarize_outlined, size: 22),
-            tooltip: 'Rekap Harian',
-            onPressed: () => context.push('/absensi/rekap'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.people_outline, size: 22),
-            tooltip: 'Kelola Karyawan',
-            onPressed: () async {
-              await context.push('/absensi/karyawan');
-              // Refresh setelah kembali dari kelola karyawan
-              _refreshAll();
-            },
-          ),
-        ],
-      ),
-      body: employeesAsync.when(
-        data: (employees) {
-          if (employees.isEmpty) {
-            return _buildEmptyState();
-          }
-
-          // Load today records saat data employees sudah ready
-          if (_todayRecords.isEmpty && !_isLoadingRecords) {
-            Future.microtask(() => _loadTodayRecords());
-          }
-
-          return RefreshIndicator(
-            onRefresh: _refreshAll,
-            child: ListView.separated(
-              padding: const EdgeInsets.all(AppTheme.spacingMd),
-              itemCount: employees.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: AppTheme.spacingSm),
-              itemBuilder: (context, index) {
-                final employee = employees[index];
-                return EmployeeGridItem(
-                  employee: employee,
-                  todayRecord: _todayRecords[employee.id],
-                  onTap: () => _showAttendanceSheet(employee),
-                );
-              },
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => _buildError(err),
       ),
     );
   }
 
-  // ══════════════════════════════════════════════
-  // BOTTOM SHEET — PIN Input & Clock In/Out
-  // ══════════════════════════════════════════════
+  // ─── Header Top Bar ───
+  Widget _buildTopBar(DateTime today) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Row(
+        children: [
+          const AppHamburgerButton(),
+          const SizedBox(width: 10),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.badge_outlined,
+              color: Colors.white,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Absensi & Tim',
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                Text(
+                  DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(today),
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: const Color(0xFF64748B),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Tombol Rekap Harian
+          IconButton(
+            onPressed: () => context.push('/absensi/rekap'),
+            icon: const Icon(Icons.summarize_outlined, size: 21),
+            tooltip: 'Rekap Absensi',
+            color: const Color(0xFF334155),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.all(8),
+              minimumSize: const Size(38, 38),
+            ),
+          ),
+          const SizedBox(width: 6),
+          // Tombol Kelola Karyawan
+          IconButton(
+            onPressed: () async {
+              await context.push('/absensi/karyawan');
+              _refreshAll();
+            },
+            icon: const Icon(Icons.people_outline_rounded, size: 21),
+            tooltip: 'Kelola Karyawan',
+            color: const Color(0xFF334155),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.all(8),
+              minimumSize: const Size(38, 38),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
+  // ─── Dashboard Body with Overview Banner & List ───
+  Widget _buildEmployeeDashboard(List<Employee> employees) {
+    // Hitung status absensi
+    int workingCount = 0;
+    int checkedOutCount = 0;
+    int notCheckedInCount = 0;
+
+    for (final e in employees) {
+      final record = _todayRecords[e.id];
+      if (record == null) {
+        notCheckedInCount++;
+      } else if (record.isCheckedOut) {
+        checkedOutCount++;
+      } else {
+        workingCount++;
+      }
+    }
+
+    // Filter daftar sesuai tab aktif
+    final filteredEmployees = employees.where((e) {
+      final record = _todayRecords[e.id];
+      switch (_activeTab) {
+        case AttendanceFilterTab.all:
+          return true;
+        case AttendanceFilterTab.notCheckedIn:
+          return record == null;
+        case AttendanceFilterTab.working:
+          return record != null && !record.isCheckedOut;
+        case AttendanceFilterTab.checkedOut:
+          return record != null && record.isCheckedOut;
+      }
+    }).toList();
+
+    return RefreshIndicator(
+      color: const Color(0xFF0F172A),
+      backgroundColor: Colors.white,
+      onRefresh: _refreshAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          // ── KPI Overview Pulse Banner ──
+          _buildKpiOverview(
+            total: employees.length,
+            working: workingCount,
+            notCheckedIn: notCheckedInCount,
+            checkedOut: checkedOutCount,
+          ),
+
+          const SizedBox(height: 16),
+
+          // ── Filter Segment Tabs ──
+          _buildFilterTabs(
+            total: employees.length,
+            working: workingCount,
+            notCheckedIn: notCheckedInCount,
+            checkedOut: checkedOutCount,
+          ),
+
+          const SizedBox(height: 14),
+
+          // ── Subheader ──
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Daftar Karyawan',
+                  style: GoogleFonts.inter(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  '${filteredEmployees.length} dari ${employees.length} staf',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          // ── Filtered Employee List ──
+          if (filteredEmployees.isEmpty)
+            _buildEmptyFilteredState()
+          else
+            ...filteredEmployees.map((employee) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: EmployeeGridItem(
+                  employee: employee,
+                  todayRecord: _todayRecords[employee.id],
+                  onTap: () => _showAttendanceSheet(employee),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  // ─── Operational KPI Card ───
+  Widget _buildKpiOverview({
+    required int total,
+    required int working,
+    required int notCheckedIn,
+    required int checkedOut,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'RINGKASAN KEHADIRAN HARI INI',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF94A3B8),
+                  letterSpacing: 0.8,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$total Karyawan Aktif',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              // Working
+              Expanded(
+                child: _buildKpiTile(
+                  title: 'Sedang Kerja',
+                  count: working,
+                  color: const Color(0xFF34D399),
+                  icon: Icons.work_outline_rounded,
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Not yet clocked in
+              Expanded(
+                child: _buildKpiTile(
+                  title: 'Belum Absen',
+                  count: notCheckedIn,
+                  color: const Color(0xFFFBBF24),
+                  icon: Icons.schedule_rounded,
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Checked out
+              Expanded(
+                child: _buildKpiTile(
+                  title: 'Sudah Pulang',
+                  count: checkedOut,
+                  color: const Color(0xFF38BDF8),
+                  icon: Icons.done_all_rounded,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiTile({
+    required String title,
+    required int count,
+    required Color color,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$count',
+            style: GoogleFonts.inter(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Filter Tabs ───
+  Widget _buildFilterTabs({
+    required int total,
+    required int working,
+    required int notCheckedIn,
+    required int checkedOut,
+  }) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _buildFilterChip(
+            tab: AttendanceFilterTab.all,
+            label: 'Semua ($total)',
+          ),
+          const SizedBox(width: 6),
+          _buildFilterChip(
+            tab: AttendanceFilterTab.notCheckedIn,
+            label: 'Belum Absen ($notCheckedIn)',
+          ),
+          const SizedBox(width: 6),
+          _buildFilterChip(
+            tab: AttendanceFilterTab.working,
+            label: 'Sedang Kerja ($working)',
+          ),
+          const SizedBox(width: 6),
+          _buildFilterChip(
+            tab: AttendanceFilterTab.checkedOut,
+            label: 'Sudah Pulang ($checkedOut)',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required AttendanceFilterTab tab,
+    required String label,
+  }) {
+    final isSelected = _activeTab == tab;
+
+    return InkWell(
+      onTap: () => setState(() => _activeTab = tab),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF0F172A) : Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF0F172A)
+                : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyFilteredState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      alignment: Alignment.center,
+      child: Column(
+        children: [
+          const Icon(
+            Icons.done_all_rounded,
+            size: 32,
+            color: Color(0xFF94A3B8),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Tidak ada karyawan dalam kategori ini',
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF475569),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Semua data absensi untuk tab ini sudah diperbarui.',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF94A3B8),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─── Modal Bottom Sheet: PIN Input ───
   void _showAttendanceSheet(Employee employee) {
     final record = _todayRecords[employee.id];
 
@@ -165,7 +566,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           employee: employee,
           todayRecord: record,
           onSuccess: (updatedRecord) {
-            // Update cache dan refresh UI
             setState(() {
               _todayRecords[employee.id] = updatedRecord;
             });
@@ -175,48 +575,88 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════
-  // STATES
-  // ══════════════════════════════════════════════
-
-  Widget _buildEmptyState() {
+  // ─── Empty State (No Employees in DB) ───
+  Widget _buildEmptyEmployeesState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingLg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.people_outline, size: 64, color: AppColors.textMuted),
-            const SizedBox(height: 16),
-            const Text(
-              'Belum ada karyawan',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.people_outline_rounded,
+                  size: 30,
+                  color: Color(0xFF475569),
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Tambahkan karyawan terlebih dahulu untuk mulai absensi',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () async {
-                await context.push('/absensi/karyawan');
-                _refreshAll();
-              },
-              icon: const Icon(Icons.person_add),
-              label: const Text('Tambah Karyawan'),
-            ),
-          ],
+              const SizedBox(height: 16),
+              Text(
+                'Belum Ada Karyawan Terdaftar',
+                style: GoogleFonts.inter(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Daftarkan karyawan atau staf kasir toko Anda untuk mulai mencatat jam masuk, jam pulang, dan rekap kehadiran.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: const Color(0xFF64748B),
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  await context.push('/absensi/karyawan');
+                  _refreshAll();
+                },
+                icon: const Icon(Icons.person_add_rounded, size: 18),
+                label: Text(
+                  'Tambah Karyawan Baru',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F172A),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  // ─── Error State ───
   Widget _buildError(Object error) {
     return Center(
       child: Padding(
@@ -224,30 +664,44 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 44,
+              color: AppColors.error,
+            ),
             const SizedBox(height: 12),
-            const Text(
-              'Gagal memuat data karyawan',
-              style: TextStyle(
+            Text(
+              'Gagal Memuat Data Staf',
+              style: GoogleFonts.inter(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 4),
             Text(
               '$error',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                color: const Color(0xFF64748B),
               ),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: () => ref.invalidate(activeEmployeesProvider),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(
+                'Coba Lagi',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
             ),
           ],
         ),
@@ -257,7 +711,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 }
 
 // ══════════════════════════════════════════════════════
-// BOTTOM SHEET WIDGET (StatefulWidget terpisah)
+// BOTTOM SHEET WIDGET: PIN AUTH & CLOCK IN/OUT
 // ══════════════════════════════════════════════════════
 
 class _AttendanceBottomSheet extends ConsumerStatefulWidget {
@@ -281,7 +735,6 @@ class _AttendanceBottomSheetState
   bool _isLoading = false;
   String? _errorMessage;
 
-  // PIN rate limiting: lock 30s after 5 wrong attempts
   int _failedAttempts = 0;
   DateTime? _lockoutUntil;
   Timer? _lockoutTimer;
@@ -299,19 +752,16 @@ class _AttendanceBottomSheetState
     super.dispose();
   }
 
-  /// Apakah sudah selesai hari ini (clock in + clock out)
   bool get _isCompleted =>
       widget.todayRecord != null && widget.todayRecord!.isCheckedOut;
 
-  /// Apakah sudah clock in tapi belum clock out
   bool get _isClockedIn =>
       widget.todayRecord != null && !widget.todayRecord!.isCheckedOut;
 
-  /// Label aksi: MASUK atau PULANG
-  String get _actionLabel => _isClockedIn ? 'Pulang' : 'Masuk';
+  String get _actionLabel => _isClockedIn ? 'Absen Pulang' : 'Absen Masuk';
 
-  /// Warna aksi
-  Color get _actionColor => _isClockedIn ? AppColors.info : AppColors.success;
+  Color get _actionColor =>
+      _isClockedIn ? const Color(0xFF0284C7) : const Color(0xFF16A34A);
 
   @override
   Widget build(BuildContext context) {
@@ -319,40 +769,39 @@ class _AttendanceBottomSheetState
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radiusXl),
+          top: Radius.circular(20),
         ),
       ),
       padding: EdgeInsets.only(
-        bottom:
-            MediaQuery.of(context).viewInsets.bottom +
+        bottom: MediaQuery.of(context).viewInsets.bottom +
             MediaQuery.of(context).padding.bottom +
-            AppTheme.spacingMd,
+            16,
       ),
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingLg),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // ─── Handle bar ───
+              // Handle pill
               const SizedBox(height: 12),
               Container(
-                width: 40,
+                width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: const Color(0xFFCBD5E1),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
-              // ─── Nama karyawan + status ───
+              // Employee Identity & Action Header
               _buildHeader(),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // ─── Konten: PIN keypad atau info read-only ───
+              // PIN Keypad or Completed Summary
               if (_isCompleted) _buildCompletedInfo() else _buildPinSection(),
 
               const SizedBox(height: 8),
@@ -369,13 +818,22 @@ class _AttendanceBottomSheetState
 
     return Row(
       children: [
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: avatarColor.withValues(alpha: 0.15),
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: avatarColor.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: avatarColor.withValues(alpha: 0.25),
+              width: 1.5,
+            ),
+          ),
+          alignment: Alignment.center,
           child: Text(
             initials,
-            style: TextStyle(
-              fontSize: 18,
+            style: GoogleFonts.inter(
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: avatarColor,
             ),
@@ -388,41 +846,45 @@ class _AttendanceBottomSheetState
             children: [
               Text(
                 widget.employee.name,
-                style: const TextStyle(
-                  fontSize: 18,
+                style: GoogleFonts.inter(
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: const Color(0xFF0F172A),
+                  letterSpacing: -0.2,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 _isCompleted
-                    ? 'Absensi selesai hari ini'
+                    ? 'Absensi hari ini sudah selesai'
                     : (_isClockedIn
-                          ? 'Masukkan PIN untuk absen pulang'
-                          : 'Masukkan PIN untuk absen masuk'),
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
+                        ? 'Ketik PIN untuk konfirmasi jam pulang'
+                        : 'Ketik PIN untuk konfirmasi jam masuk'),
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: const Color(0xFF64748B),
                 ),
               ),
             ],
           ),
         ),
-        // Badge aksi
         if (!_isCompleted)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: _actionColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _actionColor.withValues(alpha: 0.25),
+              ),
             ),
             child: Text(
               _actionLabel.toUpperCase(),
-              style: TextStyle(
+              style: GoogleFonts.inter(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: _actionColor,
+                letterSpacing: 0.4,
               ),
             ),
           ),
@@ -433,30 +895,31 @@ class _AttendanceBottomSheetState
   Widget _buildPinSection() {
     if (_isLockedOut) {
       return Container(
-        padding: const EdgeInsets.all(AppTheme.spacingLg),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+          color: const Color(0xFFFEF2F2),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFFECACA)),
         ),
         child: Column(
           children: [
-            const Icon(Icons.lock_clock, color: AppColors.error, size: 40),
-            const SizedBox(height: 12),
-            const Text(
-              'Terlalu banyak percobaan',
-              style: TextStyle(
-                fontSize: 16,
+            const Icon(Icons.lock_clock, color: Color(0xFFEF4444), size: 38),
+            const SizedBox(height: 10),
+            Text(
+              'Terlalu Banyak Percobaan',
+              style: GoogleFonts.inter(
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.error,
+                color: const Color(0xFFEF4444),
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              'Coba lagi dalam $_lockoutSecondsLeft detik',
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.textSecondary,
+              'Mohon tunggu $_lockoutSecondsLeft detik sebelum mencoba lagi.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: const Color(0xFF64748B),
               ),
             ),
           ],
@@ -485,51 +948,55 @@ class _AttendanceBottomSheetState
     final minutes = duration.inMinutes % 60;
 
     return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingLg),
-      decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
       child: Column(
         children: [
           const Icon(
             Icons.check_circle_rounded,
-            color: AppColors.success,
-            size: 48,
+            color: Color(0xFF16A34A),
+            size: 42,
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'Absensi Lengkap',
-            style: TextStyle(
-              fontSize: 16,
+          const SizedBox(height: 10),
+          Text(
+            'Absensi Hari Ini Lengkap',
+            style: GoogleFonts.inter(
+              fontSize: 15.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: const Color(0xFF0F172A),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: _infoTile(
                   icon: Icons.login_rounded,
-                  label: 'Masuk',
-                  value: jamMasuk,
-                  color: AppColors.success,
+                  label: 'Jam Masuk',
+                  value: '$jamMasuk WIB',
+                  color: const Color(0xFF16A34A),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: _infoTile(
                   icon: Icons.logout_rounded,
-                  label: 'Pulang',
-                  value: jamPulang,
-                  color: AppColors.info,
+                  label: 'Jam Pulang',
+                  value: '$jamPulang WIB',
+                  color: const Color(0xFF0284C7),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: _infoTile(
                   icon: Icons.timer_outlined,
-                  label: 'Durasi',
+                  label: 'Total Kerja',
                   value: '${hours}j ${minutes}m',
-                  color: AppColors.goldBase,
+                  color: const Color(0xFF0F172A),
                 ),
               ),
             ],
@@ -546,19 +1013,20 @@ class _AttendanceBottomSheetState
     required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 20, color: color),
+          Icon(icon, size: 18, color: color),
           const SizedBox(height: 6),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 16,
+            style: GoogleFonts.inter(
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: color,
             ),
@@ -566,9 +1034,9 @@ class _AttendanceBottomSheetState
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
+            style: GoogleFonts.inter(
               fontSize: 11,
-              color: AppColors.textSecondary,
+              color: const Color(0xFF64748B),
             ),
           ),
         ],
@@ -576,10 +1044,7 @@ class _AttendanceBottomSheetState
     );
   }
 
-  // ══════════════════════════════════════════════
-  // ACTION HANDLER
-  // ══════════════════════════════════════════════
-
+  // ── Action Handler ──
   Future<void> _handlePinSubmit(String pin) async {
     setState(() {
       _isLoading = true;
@@ -588,8 +1053,6 @@ class _AttendanceBottomSheetState
 
     try {
       final repository = ref.read(attendanceRepositoryProvider);
-
-      // 1. Verifikasi PIN
       final isValid = await repository.verifyPin(widget.employee.id, pin);
 
       if (!isValid) {
@@ -620,19 +1083,15 @@ class _AttendanceBottomSheetState
         return;
       }
 
-      // Reset counter on success
       _failedAttempts = 0;
 
-      // 2. Clock In atau Clock Out
       AttendanceRecord result;
       String successMsg;
 
       if (_isClockedIn) {
-        // Clock Out
         result = await repository.clockOut(widget.todayRecord!.id);
         successMsg = '${widget.employee.name} berhasil absen pulang';
       } else {
-        // Clock In
         result = await repository.clockIn(widget.employee.id);
         successMsg = '${widget.employee.name} berhasil absen masuk';
       }
@@ -640,13 +1099,9 @@ class _AttendanceBottomSheetState
       AppLogger.info(successMsg, tag: 'AttendanceScreen');
 
       if (mounted) {
-        // Callback ke parent untuk update cache
         widget.onSuccess(result);
-
-        // Tutup bottom sheet
         Navigator.of(context).pop();
 
-        // SnackBar sukses
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -656,10 +1111,10 @@ class _AttendanceBottomSheetState
                 Expanded(child: Text(successMsg)),
               ],
             ),
-            backgroundColor: AppColors.success,
+            backgroundColor: const Color(0xFF16A34A),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         );
@@ -680,20 +1135,16 @@ class _AttendanceBottomSheetState
     }
   }
 
-  // ── Helpers (sama dengan EmployeeGridItem) ──
-
   Color _getAvatarColor(String name) {
     const colors = [
-      Color(0xFF3B82F6),
-      Color(0xFF22C55E),
-      Color(0xFFF59E0B),
-      Color(0xFFEF4444),
-      Color(0xFF8B5CF6),
-      Color(0xFFEC4899),
-      Color(0xFF14B8A6),
-      Color(0xFFF97316),
-      Color(0xFF6366F1),
-      Color(0xFF06B6D4),
+      Color(0xFF0284C7),
+      Color(0xFF16A34A),
+      Color(0xFFD97706),
+      Color(0xFF7C3AED),
+      Color(0xFF0F766E),
+      Color(0xFFEA580C),
+      Color(0xFF4338CA),
+      Color(0xFF0891B2),
     ];
     final hash = name.codeUnits.fold<int>(0, (sum, c) => sum + c);
     return colors[hash % colors.length];

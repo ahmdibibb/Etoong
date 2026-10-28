@@ -307,3 +307,31 @@ final tetap di RPC server.
 ### Cara menjalankan
 1. Supabase Dashboard → SQL Editor → paste isi migration → Run.
 2. Aktifkan inventaris per toko lewat Pengaturan → Informasi Outlet bila ingin memakai stok.
+
+---
+
+## Branding Aplikasi: Etoong
+
+Seluruh identitas aplikasi kini memakai nama **Etoong** (tidak ada lagi nama lama)
+pada setiap lapisan:
+
+| Lapisan | Nilai baru | File |
+|---|---|---|
+| Nama package Dart | `etoong` | `pubspec.yaml` (import `package:etoong/...`) |
+| Application ID & namespace Android | `com.etoong.etoong` | `android/app/build.gradle.kts` |
+| Package Kotlin `MainActivity` | `com.etoong.etoong` | `android/app/src/main/kotlin/com/etoong/etoong/MainActivity.kt` |
+| Bundle ID iOS | `com.etoong.etoong` (+ `.RunnerTests`) | `ios/Runner.xcodeproj/project.pbxproj` |
+| Label Android / `CFBundleName` iOS | `Etoong` | `AndroidManifest.xml`, `ios/Runner/Info.plist` |
+| Judul aplikasi & teks UI | `Etoong` / `ETOONG` | `lib/app.dart`, `app_drawer.dart`, `dashboard_screen.dart`, struk (`receipt_*.dart`), `app_logger.dart` |
+| Nama modul IDE | `etoong.iml`, `android/etoong_android.iml` | `.idea/modules.xml` |
+
+**Catatan teknis:**
+1. Ganti nama package Dart wajib diikuti `flutter pub get` agar
+   `.dart_tool/package_config.json` menunjuk ke `etoong`.
+2. Perubahan `applicationId`/bundle ID membuat aplikasi terpasang sebagai identitas
+   baru: versi lama di perangkat harus di-uninstall dulu. Bila aplikasi sudah
+   dipublikasikan, ID lama tidak boleh diubah tanpa migrasi Play Store/App Store.
+3. Nama folder proyek di disk masih menempuh jalur lama; file generated
+   `ios/Flutter/Generated.xcconfig` dan `ios/Flutter/flutter_export_environment.sh`
+   (keduanya gitignored) memuat path absolut folder tersebut dan akan diperbarui
+   otomatis oleh `flutter` saat folder proyek diganti nama.

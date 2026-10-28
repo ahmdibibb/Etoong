@@ -987,7 +987,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
           child: Text(
             settings.storeName.isNotEmpty
                 ? settings.storeName.toUpperCase()
-                : 'KOPRAS COFFEE & EATERY',
+                : 'ETOONG COFFEE & EATERY',
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
@@ -1263,7 +1263,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
           child: Text(
             settings.storeName.isNotEmpty
                 ? settings.storeName.toUpperCase()
-                : 'KOPRAS COFFEE & EATERY',
+                : 'ETOONG COFFEE & EATERY',
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
@@ -1495,7 +1495,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         // Simulated QR Code
         ReceiptQrSimulator(
-          receiptCode: 'kopras.pos/r/${transaction.invoiceNumber}',
+          receiptCode: 'etoong.pos/r/${transaction.invoiceNumber}',
         ),
         const SizedBox(height: 5),
         const Text(

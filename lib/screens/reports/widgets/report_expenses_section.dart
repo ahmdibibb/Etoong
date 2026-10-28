@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:go_router/go_router.dart';
 import '../../../config/app_theme.dart';
+import '../../../config/feature_flags.dart';
 import '../../../features/rekap_kas/models/daily_expense.dart';
 import '../../../features/rekap_kas/providers/rekap_kas_providers.dart';
 import '../../../providers/report_provider.dart';
@@ -57,7 +58,31 @@ class ReportExpensesSection extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   GestureDetector(
-                    onTap: () => context.go('/rekap-kas'),
+                    onTap: () {
+                      if (FeatureFlags.isRekapKasEnabled) {
+                        context.go('/rekap-kas');
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Row(
+                              children: [
+                                const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Fitur Rekap Kas sedang dalam pemeliharaan (Segera hadir)',
+                                    style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            backgroundColor: const Color(0xFF0F172A),
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        );
+                      }
+                    },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,

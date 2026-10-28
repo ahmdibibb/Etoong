@@ -1,5 +1,5 @@
 -- ============================================
--- KOPRAS POS - Supabase Database Schema
+-- ETOONG POS - Supabase Database Schema
 -- ============================================
 
 -- 1. Profiles table (auto-created on user signup)
