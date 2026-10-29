@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
+import '../../../utils/responsive.dart';
+import '../../../utils/adaptive_modal.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../models/attendance_record.dart';
@@ -81,7 +83,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      drawer: const AppDrawer(),
+      // Di tablet navigasi sudah ada di rail, drawer tidak dipakai.
+      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Column(
           children: [
@@ -294,6 +297,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           // ── Filtered Employee List ──
           if (filteredEmployees.isEmpty)
             _buildEmptyFilteredState()
+          else if (context.isTablet)
+            _buildEmployeeGrid(filteredEmployees)
           else
             ...filteredEmployees.map((employee) {
               return Padding(
@@ -307,6 +312,35 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             }),
         ],
       ),
+    );
+  }
+
+  /// Grid kartu karyawan untuk tablet: 3 kolom di portrait, 4 kolom di
+  /// landscape supaya semua staf muat dalam satu layar.
+  Widget _buildEmployeeGrid(List<Employee> employees) {
+    final columns = context.isTabletLandscape && context.screenWidth >= 1100
+        ? 4
+        : 3;
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        mainAxisExtent: 96,
+      ),
+      itemCount: employees.length,
+      itemBuilder: (context, index) {
+        final employee = employees[index];
+        return EmployeeGridItem(
+          employee: employee,
+          todayRecord: _todayRecords[employee.id],
+          onTap: () => _showAttendanceSheet(employee),
+        );
+      },
     );
   }
 
@@ -557,10 +591,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   void _showAttendanceSheet(Employee employee) {
     final record = _todayRecords[employee.id];
 
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      maxWidth: 400,
       builder: (sheetContext) {
         return _AttendanceBottomSheet(
           employee: employee,

@@ -7,6 +7,7 @@ import '../../../utils/app_logger.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
 import '../widgets/edit_employee_sheet.dart';
+import '../../../utils/adaptive_modal.dart';
 
 class ManageEmployeesScreen extends ConsumerStatefulWidget {
   const ManageEmployeesScreen({super.key});
@@ -367,7 +368,7 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
   // ══════════════════════════════════════════════
 
   void _showEditEmployeeSheet(Employee employee) {
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/adaptive_modal.dart';
 
 class ReportTopProducts extends StatelessWidget {
   final ReportData report;
@@ -207,7 +208,7 @@ class ReportTopProducts extends StatelessWidget {
     BuildContext context,
     List<ProductSalesSummary> products,
   ) {
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

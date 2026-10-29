@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../utils/adaptive_modal.dart';
 
 class TaxSettingsScreen extends ConsumerStatefulWidget {
   const TaxSettingsScreen({super.key});
@@ -62,7 +63,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
     final rateCtrl = TextEditingController(text: settings.taxRate.toString());
     bool isInclusive = settings.taxInclusive;
 
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -432,7 +433,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
       text: settings.serviceFeeRate.toString(),
     );
 
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -636,7 +637,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
       text: settings.packagingFeeAmount.toString(),
     );
 
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -832,7 +833,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
     final customNameCtrl = TextEditingController();
     final customRateCtrl = TextEditingController(text: '5');
 
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

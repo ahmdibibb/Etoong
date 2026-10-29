@@ -8,6 +8,7 @@ import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../models/daily_expense.dart';
@@ -80,7 +81,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      drawer: const AppDrawer(),
+      // Di tablet navigasi sudah ada di rail, drawer tidak dipakai.
+      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Column(
           children: [
@@ -307,6 +309,30 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     DateTime normalizedDate,
     bool isToday,
   ) {
+    // Tablet: ringkasan dan daftar pengeluaran berdampingan supaya kasir tidak
+    // perlu menggulir untuk melihat keduanya.
+    if (context.isTablet) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 10, 20),
+              child: _buildSummaryPanel(summary, normalizedDate, isToday),
+            ),
+          ),
+          Expanded(
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 20, 20),
+              child: _buildExpensePanel(summary, normalizedDate, isToday),
+            ),
+          ),
+        ],
+      );
+    }
+
     return RefreshIndicator(
       color: const Color(0xFF0F172A),
       backgroundColor: Colors.white,
@@ -329,89 +355,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           const SizedBox(height: 18),
 
           // ── Section Header: Pengeluaran Operasional ──
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pengeluaran Operasional',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isToday
-                        ? 'Pengeluaran hari ini yang mengurangi saldo kas'
-                        : 'Pengeluaran tanggal ${DateFormat('dd MMMM yyyy', 'id_ID').format(summary.date)}',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${summary.expenses.length} Item',
-                      style: GoogleFonts.inter(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF475569),
-                      ),
-                    ),
-                  ),
-                  if (isToday && summary.expenses.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: () async {
-                        final result = await context.push<bool>('/rekap-kas/tambah');
-                        if (result == true) {
-                          ref.invalidate(dailySummaryProvider(normalizedDate));
-                          ref.invalidate(reportDataProvider);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0F172A),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.add_rounded, size: 14, color: Colors.white),
-                            const SizedBox(width: 3),
-                            Text(
-                              'Catat',
-                              style: GoogleFonts.inter(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+          _buildExpenseHeader(
+            summary,
+            normalizedDate,
+            isToday,
+            showAddButton: true,
           ),
 
           const SizedBox(height: 10),
@@ -425,6 +373,209 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  // ─── Hero Sisa Kas Operasional Card ───
+  void _openAddExpense(DateTime normalizedDate) async {
+    final result = await context.push<bool>('/rekap-kas/tambah');
+    if (result == true) {
+      ref.invalidate(dailySummaryProvider(normalizedDate));
+      ref.invalidate(reportDataProvider);
+    }
+  }
+
+  // ─── Panel kiri tablet: ringkasan kas + tombol catat ───
+  Widget _buildSummaryPanel(
+    DailySummary summary,
+    DateTime normalizedDate,
+    bool isToday,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              _buildHeroCashCard(summary),
+              const SizedBox(height: 12),
+              _buildCashFlowBreakdownCard(summary),
+            ],
+          ),
+        ),
+        if (isToday) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 48,
+            child: FilledButton.icon(
+              onPressed: () => _openAddExpense(normalizedDate),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(
+                'Catat Pengeluaran',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ─── Panel kanan tablet: daftar pengeluaran ───
+  Widget _buildExpensePanel(
+    DailySummary summary,
+    DateTime normalizedDate,
+    bool isToday,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
+            child: _buildExpenseHeader(
+              summary,
+              normalizedDate,
+              isToday,
+              showAddButton: false,
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              children: summary.expenses.isEmpty
+                  ? [_buildEmptyExpensesState(isToday, normalizedDate)]
+                  : summary.expenses
+                        .map(
+                          (e) => _buildExpenseItem(
+                            e,
+                            summary.isLocked,
+                            normalizedDate,
+                          ),
+                        )
+                        .toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpenseHeader(
+    DailySummary summary,
+    DateTime normalizedDate,
+    bool isToday, {
+    required bool showAddButton,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        // Judul boleh menyusut: di panel tablet lebarnya hanya setengah layar.
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pengeluaran Operasional',
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                  letterSpacing: -0.2,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                isToday
+                    ? 'Pengeluaran hari ini yang mengurangi saldo kas'
+                    : 'Pengeluaran tanggal ${DateFormat('dd MMMM yyyy', 'id_ID').format(summary.date)}',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: const Color(0xFF64748B),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '${summary.expenses.length} Item',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF475569),
+                ),
+              ),
+            ),
+            if (showAddButton && isToday && summary.expenses.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => _openAddExpense(normalizedDate),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.add_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        'Catat',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 

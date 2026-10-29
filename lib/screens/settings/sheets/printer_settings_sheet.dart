@@ -4,12 +4,13 @@ import 'package:blue_thermal_printer/blue_thermal_printer.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
+import '../../../utils/adaptive_modal.dart';
 
 class PrinterSettingsSheet extends ConsumerStatefulWidget {
   const PrinterSettingsSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

@@ -7,6 +7,7 @@ import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../config/app_constants.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../utils/adaptive_modal.dart';
 
 /// Shows a detailed bottom sheet for a completed transaction,
 /// with full item breakdown and a reprint button.
@@ -16,7 +17,7 @@ class TransactionDetailSheet extends ConsumerWidget {
   const TransactionDetailSheet({super.key, required this.transaction});
 
   static void show(BuildContext context, Transaction transaction) {
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

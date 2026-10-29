@@ -9,6 +9,9 @@ import '../../widgets/app_drawer.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../models/profile.dart';
+import '../../config/app_theme.dart';
+import '../../utils/responsive.dart';
+import '../../utils/adaptive_modal.dart';
 
 import 'widgets/setting_group_card.dart';
 import 'widgets/setting_item_tile.dart';
@@ -36,8 +39,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEE2E2),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFEE2E2),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -97,7 +100,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _showAccountDetailsSheet(BuildContext context, Profile? profile) {
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
@@ -211,6 +214,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final profileAsync = ref.watch(profileProvider);
+    final isTablet = context.isTablet;
 
     // Cohesive background matching application shell
     const bgColor = Color(0xFFF7F9FB);
@@ -257,218 +261,248 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ? settings.printerName!
         : 'Koneksi thermal Bluetooth';
 
+    // ─── SECTION 1: Operasional Toko ───
+    final sectionOperasionalToko = SettingGroupCard(
+      title: 'OPERASIONAL TOKO',
+      children: [
+        SettingItemTile(
+          icon: Icons.storefront_rounded,
+          title: 'Profil Toko',
+          subtitle: outletSubtitle,
+          trailingBadge: settings.storeName.isNotEmpty
+              ? _buildBadge(
+                  text: settings.storeName,
+                  textColor: const Color(0xFF0F172A),
+                  bgColor: const Color(0xFFF1F5F9),
+                )
+              : null,
+          onTap: () => OutletSettingsSheet.show(context),
+        ),
+        SettingItemTile(
+          icon: Icons.restaurant_rounded,
+          title: 'Metode Transaksi',
+          subtitle: orderSubtitle,
+          onTap: () => OrderMethodsSheet.show(context),
+        ),
+        SettingItemTile(
+          icon: Icons.payments_rounded,
+          title: 'Metode Pembayaran',
+          subtitle: paymentSubtitle,
+          onTap: () => PaymentMethodsSheet.show(context),
+        ),
+        SettingItemTile(
+          icon: Icons.receipt_long_rounded,
+          title: 'Pajak & Biaya',
+          subtitle: taxSubtitle,
+          trailingBadge: _buildBadge(
+            text: settings.taxEnabled
+                ? '${settings.taxRate.toStringAsFixed(0)}%'
+                : 'Nonaktif',
+            textColor: settings.taxEnabled
+                ? const Color(0xFF1D4ED8)
+                : const Color(0xFF64748B),
+            bgColor: settings.taxEnabled
+                ? const Color(0xFFDBEAFE)
+                : const Color(0xFFF1F5F9),
+          ),
+          onTap: () => context.push('/settings/tax'),
+        ),
+        SettingItemTile(
+          icon: Icons.description_outlined,
+          title: 'Format Struk',
+          subtitle: receiptSubtitle,
+          onTap: () => context.push('/settings/receipt'),
+        ),
+        SettingItemTile(
+          icon: Icons.local_shipping_outlined,
+          title: 'Metode Pengiriman',
+          subtitle: shippingSubtitle,
+          showDivider: false,
+          onTap: () => ShippingMethodsSheet.show(context),
+        ),
+      ],
+    );
+
+    // ─── SECTION 2: Perangkat Kasir ───
+    final sectionPerangkat = SettingGroupCard(
+      title: 'PERANGKAT & HARDWARE',
+      children: [
+        SettingItemTile(
+          icon: Icons.print_outlined,
+          title: 'Printer Thermal',
+          subtitle: printerSubtitle,
+          trailingBadge: _buildPrinterStatusBadge(
+            settings.printerName,
+          ),
+          showDivider: false,
+          onTap: () => PrinterSettingsSheet.show(context),
+        ),
+      ],
+    );
+
+    // ─── SECTION 3: Tim & Karyawan ───
+    final sectionTim = SettingGroupCard(
+      title: 'TIM & HAK AKSES',
+      children: [
+        SettingItemTile(
+          icon: Icons.badge_outlined,
+          title: 'Karyawan & Presensi',
+          subtitle: 'Kelola data pegawai, hak akses kasir, dan PIN',
+          showDivider: false,
+          onTap: () => context.push('/absensi/karyawan'),
+        ),
+      ],
+    );
+
+    // ─── SECTION 4: Akun & Sesi ───
+    final sectionAkun = SettingGroupCard(
+      title: 'AKUN & SESI KASIR',
+      children: [
+        profileAsync.when(
+          data: (profile) => SettingItemTile(
+            icon: Icons.person_outline_rounded,
+            customLeading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                _getInitials(profile?.fullName ?? ''),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            title: profile?.fullName ?? 'Pengguna Kasir',
+            subtitle: profile?.email ?? 'Akun kasir aktif',
+            trailingBadge: _buildBadge(
+              text: 'Aktif',
+              textColor: const Color(0xFF15803D),
+              bgColor: const Color(0xFFDCFCE7),
+            ),
+            onTap: () => _showAccountDetailsSheet(context, profile),
+          ),
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+          error: (_, _) => SettingItemTile(
+            icon: Icons.person_outline_rounded,
+            title: 'Profil Pengguna',
+            subtitle: 'Ketuk untuk melihat detail akun',
+            onTap: () => _showAccountDetailsSheet(context, null),
+          ),
+        ),
+        SettingItemTile(
+          icon: Icons.logout_rounded,
+          iconColor: const Color(0xFFDC2626),
+          iconBgColor: const Color(0xFFFEE2E2),
+          title: 'Keluar Akun',
+          subtitle: 'Akhiri sesi kasir pada perangkat ini',
+          showDivider: false,
+          onTap: _confirmLogout,
+        ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: bgColor,
       drawer: const AppDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top App Bar / Title
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const AppHamburgerButton(),
-                  const SizedBox(width: 14),
-                  Text(
-                    'Pengaturan',
-                    style: GoogleFonts.inter(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ],
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isTablet ? AppTheme.kMaxSettingsWidth : double.infinity,
               ),
-              const SizedBox(height: 20),
-
-              // ─── SECTION 1: Operasional Toko ───
-              SettingGroupCard(
-                title: 'OPERASIONAL TOKO',
-                children: [
-                  // 1. Outlet & Profil Usaha
-                  SettingItemTile(
-                    icon: Icons.storefront_rounded,
-                    title: 'Profil Toko',
-                    subtitle: outletSubtitle,
-                    trailingBadge: settings.storeName.isNotEmpty
-                        ? _buildBadge(
-                            text: settings.storeName,
-                            textColor: const Color(0xFF0F172A),
-                            bgColor: const Color(0xFFF1F5F9),
-                          )
-                        : null,
-                    onTap: () => OutletSettingsSheet.show(context),
-                  ),
-
-                  // 2. Metode Pemesanan
-                  SettingItemTile(
-                    icon: Icons.restaurant_rounded,
-                    title: 'Metode Transaksi',
-                    subtitle: orderSubtitle,
-                    onTap: () => OrderMethodsSheet.show(context),
-                  ),
-
-                  // 3. Metode Pembayaran
-                  SettingItemTile(
-                    icon: Icons.payments_rounded,
-                    title: 'Metode Pembayaran',
-                    subtitle: paymentSubtitle,
-                    onTap: () => PaymentMethodsSheet.show(context),
-                  ),
-
-                  // 4. Pajak & Biaya Tambahan
-                  SettingItemTile(
-                    icon: Icons.receipt_long_rounded,
-                    title: 'Pajak & Biaya',
-                    subtitle: taxSubtitle,
-                    trailingBadge: _buildBadge(
-                      text: settings.taxEnabled
-                          ? '${settings.taxRate.toStringAsFixed(0)}%'
-                          : 'Nonaktif',
-                      textColor: settings.taxEnabled
-                          ? const Color(0xFF1D4ED8)
-                          : const Color(0xFF64748B),
-                      bgColor: settings.taxEnabled
-                          ? const Color(0xFFDBEAFE)
-                          : const Color(0xFFF1F5F9),
-                    ),
-                    onTap: () => context.push('/settings/tax'),
-                  ),
-
-                  // 5. Tampilan Struk
-                  SettingItemTile(
-                    icon: Icons.description_outlined,
-                    title: 'Format Struk',
-                    subtitle: receiptSubtitle,
-                    onTap: () => context.push('/settings/receipt'),
-                  ),
-
-                  // 6. Metode Pengiriman
-                  SettingItemTile(
-                    icon: Icons.local_shipping_outlined,
-                    title: 'Metode Pengiriman',
-                    subtitle: shippingSubtitle,
-                    showDivider: false,
-                    onTap: () => ShippingMethodsSheet.show(context),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              // ─── SECTION 2: Perangkat Kasir ───
-              SettingGroupCard(
-                title: 'PERANGKAT & HARDWARE',
-                children: [
-                  SettingItemTile(
-                    icon: Icons.print_outlined,
-                    title: 'Printer Thermal',
-                    subtitle: printerSubtitle,
-                    trailingBadge: _buildPrinterStatusBadge(
-                      settings.printerName,
-                    ),
-                    showDivider: false,
-                    onTap: () => PrinterSettingsSheet.show(context),
-                  ),
-                ],
-              ),
-
-
-              const SizedBox(height: 20),
-
-              // ─── SECTION 3: Tim & Karyawan ───
-              SettingGroupCard(
-                title: 'TIM & HAK AKSES',
-                children: [
-                  SettingItemTile(
-                    icon: Icons.badge_outlined,
-                    title: 'Karyawan & Presensi',
-                    subtitle: 'Kelola data pegawai, hak akses kasir, dan PIN',
-                    showDivider: false,
-                    onTap: () => context.push('/absensi/karyawan'),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              // ─── SECTION 4: Akun & Sesi ───
-              SettingGroupCard(
-                title: 'AKUN & SESI KASIR',
-                children: [
-                  // Profile info tile with initials avatar
-                  profileAsync.when(
-                    data: (profile) => SettingItemTile(
-                      icon: Icons.person_outline_rounded,
-                      customLeading: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
-                          borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isTablet ? 32 : 20,
+                  vertical: isTablet ? 24 : 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                  // Top App Bar / Title
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const AppHamburgerButton(),
+                      const SizedBox(width: 14),
+                      Text(
+                        'Pengaturan',
+                        style: GoogleFonts.inter(
+                          fontSize: isTablet ? 26 : 24,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F172A),
+                          letterSpacing: -0.5,
                         ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          _getInitials(profile?.fullName ?? ''),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                            letterSpacing: 0.5,
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: isTablet ? 24 : 20),
+
+                  // Content Layout: 2 Columns on Tablet, 1 Column on Mobile
+                  if (isTablet)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Left Column: Operasional Toko
+                        Expanded(
+                          flex: 11,
+                          child: sectionOperasionalToko,
+                        ),
+                        const SizedBox(width: 24),
+                        // Right Column: Hardware, Tim, Akun
+                        Expanded(
+                          flex: 10,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              sectionPerangkat,
+                              const SizedBox(height: 20),
+                              sectionTim,
+                              const SizedBox(height: 20),
+                              sectionAkun,
+                            ],
                           ),
                         ),
-                      ),
-                      title: profile?.fullName ?? 'Pengguna Kasir',
-                      subtitle: profile?.email ?? 'Akun kasir aktif',
-                      trailingBadge: _buildBadge(
-                        text: 'Aktif',
-                        textColor: const Color(0xFF15803D),
-                        bgColor: const Color(0xFFDCFCE7),
-                      ),
-                      onTap: () => _showAccountDetailsSheet(context, profile),
-                    ),
-                    loading: () => const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
-                    error: (_, _) => SettingItemTile(
-                      icon: Icons.person_outline_rounded,
-                      title: 'Profil Pengguna',
-                      subtitle: 'Ketuk untuk melihat detail akun',
-                      onTap: () => _showAccountDetailsSheet(context, null),
-                    ),
-                  ),
+                      ],
+                    )
+                  else ...[
+                    sectionOperasionalToko,
+                    const SizedBox(height: 20),
+                    sectionPerangkat,
+                    const SizedBox(height: 20),
+                    sectionTim,
+                    const SizedBox(height: 20),
+                    sectionAkun,
+                  ],
 
-                  // Logout tile
-                  SettingItemTile(
-                    icon: Icons.logout_rounded,
-                    iconColor: const Color(0xFFDC2626),
-                    iconBgColor: const Color(0xFFFEE2E2),
-                    title: 'Keluar Akun',
-                    subtitle: 'Akhiri sesi kasir pada perangkat ini',
-                    showDivider: false,
-                    onTap: _confirmLogout,
-                  ),
+                  const SizedBox(height: 32),
                 ],
               ),
-
-              const SizedBox(height: 32),
-            ],
+            ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildBadge({
     required String text,
@@ -532,4 +566,3 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 }
-

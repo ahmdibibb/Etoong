@@ -5,6 +5,7 @@ import '../../../config/app_theme.dart';
 import '../../../providers/saved_order_provider.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/adaptive_modal.dart';
 
 class SavedOrdersSheet extends ConsumerWidget {
   final ScrollController? scrollController;
@@ -12,7 +13,7 @@ class SavedOrdersSheet extends ConsumerWidget {
   const SavedOrdersSheet({super.key, this.scrollController});
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../utils/currency_formatter.dart';
 import '../../config/app_theme.dart';
 import '../../config/app_constants.dart';
+import '../../models/product.dart';
 import '../../providers/product_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/hamburger_button.dart';
 import '../../widgets/app_drawer.dart';
 
@@ -31,7 +34,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      drawer: const AppDrawer(),
+      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,6 +262,17 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     );
                   }
 
+                  if (context.isTablet) {
+                    return RefreshIndicator(
+                      color: AppColors.goldBase,
+                      backgroundColor: Colors.white,
+                      onRefresh: () async {
+                        ref.read(productsProvider.notifier).loadProducts();
+                      },
+                      child: _buildProductGrid(context, filteredProducts),
+                    );
+                  }
+
                   return RefreshIndicator(
                     color: AppColors.goldBase,
                     backgroundColor: Colors.white,
@@ -366,8 +380,40 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
     );
   }
 
-  Widget _categoryTab(String label, bool isSelected, VoidCallback onTap) {
-    return GestureDetector(
+  /// Grid produk untuk tablet: 3 kolom di tablet portrait, 4 kolom di
+  /// landscape lebar. Kartu memuat nama, kategori, harga, dan badge stok.
+  Widget _buildProductGrid(BuildContext context, List<Product> products) {
+    final inventoryEnabled = ref.watch(settingsProvider).inventoryEnabled;
+    final columns = context.isTabletLandscape ? 3 : 2;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = constraints.maxWidth >= 1100
+            ? 4
+            : (constraints.maxWidth >= 820 ? 3 : columns);
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: count,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 132,
+          ),
+          itemCount: products.length,
+          itemBuilder: (context, index) {
+            final product = products[index];
+            return _ProductGridCard(
+              product: product,
+              inventoryEnabled: inventoryEnabled,
+              onTap: () => context.push('/products/edit/${product.id}'),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _categoryTab(String label, bool isSelected, VoidCallback onTap) {    return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
@@ -390,6 +436,133 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
               color: isSelected ? AppColors.goldBase : AppColors.textSecondary,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu produk untuk grid tablet. Badge stok hanya muncul bila toko
+/// mengaktifkan inventaris DAN produk melacak stok; produk tanpa pelacakan
+/// tidak diberi label stok supaya tidak terbaca sebagai stok nol.
+class _ProductGridCard extends StatelessWidget {
+  const _ProductGridCard({
+    required this.product,
+    required this.inventoryEnabled,
+    required this.onTap,
+  });
+
+  final Product product;
+  final bool inventoryEnabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final showStock = inventoryEnabled && product.trackStock;
+    final isOut = showStock && product.currentStock <= 0;
+    final isLow =
+        showStock && product.currentStock > 0 && product.currentStock <= 5;
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  height: 1.25,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  _badge(
+                    label: product.category,
+                    background: const Color(0xFFF1F5F9),
+                    foreground: AppColors.textSecondary,
+                  ),
+                  if (showStock)
+                    _badge(
+                      label: isOut
+                          ? 'Stok habis'
+                          : 'Sisa ${product.currentStock}',
+                      background: isOut
+                          ? const Color(0xFFFEE2E2)
+                          : (isLow
+                                ? const Color(0xFFFEF3C7)
+                                : const Color(0xFFDCFCE7)),
+                      foreground: isOut
+                          ? const Color(0xFFB91C1C)
+                          : (isLow
+                                ? const Color(0xFFB45309)
+                                : const Color(0xFF15803D)),
+                    ),
+                ],
+              ),
+              const Spacer(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    formatCurrency(product.price),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.goldBase,
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _badge({
+    required String label,
+    required Color background,
+    required Color foreground,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: foreground,
         ),
       ),
     );

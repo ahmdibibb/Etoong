@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../providers/auth_provider.dart';
 import '../../config/app_theme.dart';
+import '../../utils/responsive.dart';
 import 'widgets/auth_logo.dart';
 import 'widgets/auth_text_field.dart';
 import 'widgets/auth_button.dart';
@@ -176,108 +177,141 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final isLoading = authState.isLoading;
+    final isTablet = context.isTablet;
+
+    final formContent = Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: isTablet ? 12 : 40),
+          const Center(child: AuthLogo()),
+          SizedBox(height: isTablet ? 36 : 60),
+
+          // Fields
+          AuthTextField(
+            controller: _emailController,
+            hint: 'Email',
+            prefixIcon: Icons.email_outlined,
+            keyboardType: TextInputType.emailAddress,
+            validator: (val) {
+              if (val == null || val.isEmpty) return 'Email wajib diisi';
+              if (!val.contains('@')) return 'Email tidak valid';
+              return null;
+            },
+          ),
+          AuthTextField(
+            controller: _passwordController,
+            hint: 'Password',
+            prefixIcon: Icons.lock_outline,
+            isPassword: true,
+            obscureText: _obscurePassword,
+            onToggleVisibility: () {
+              setState(() => _obscurePassword = !_obscurePassword);
+            },
+            validator: (val) {
+              if (val == null || val.isEmpty) {
+                return 'Password wajib diisi';
+              }
+              return null;
+            },
+          ),
+
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton(
+              onPressed: _showForgotPasswordDialog,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 0),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                overlayColor: Colors.transparent,
+              ),
+              child: const Text(
+                'Lupa password?',
+                style: TextStyle(
+                  color: Color(0xFFA0A0A0),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+
+          SizedBox(height: isTablet ? 40 : 64),
+
+          AuthButton(
+            label: 'Login',
+            onPressed: _handleLogin,
+            isLoading: isLoading,
+          ),
+
+          const SizedBox(height: 24),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'Belum punya akun? ',
+                style: TextStyle(
+                  color: Color(0xFF4A4A4A),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              GestureDetector(
+                onTap: () => context.pushReplacement('/register'),
+                child: const Text(
+                  'Daftar',
+                  style: TextStyle(
+                    color: Color(0xFFC290FF),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 40),
-                const Center(child: AuthLogo()),
-                const SizedBox(height: 60),
-
-                // Fields
-                AuthTextField(
-                  controller: _emailController,
-                  hint: 'Email',
-                  prefixIcon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (val) {
-                    if (val == null || val.isEmpty) return 'Email wajib diisi';
-                    if (!val.contains('@')) return 'Email tidak valid';
-                    return null;
-                  },
-                ),
-                AuthTextField(
-                  controller: _passwordController,
-                  hint: 'Password',
-                  prefixIcon: Icons.lock_outline,
-                  isPassword: true,
-                  obscureText: _obscurePassword,
-                  onToggleVisibility: () {
-                    setState(() => _obscurePassword = !_obscurePassword);
-                  },
-                  validator: (val) {
-                    if (val == null || val.isEmpty) {
-                      return 'Password wajib diisi';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 16),
-                Center(
-                  child: TextButton(
-                    onPressed: _showForgotPasswordDialog,
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 0),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      overlayColor: Colors.transparent,
-                    ),
-                    child: const Text(
-                      'Lupa password?',
-                      style: TextStyle(
-                        color: Color(0xFFA0A0A0),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: isTablet ? 32 : 40,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppTheme.kMaxAuthWidth,
+              ),
+              child: isTablet
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 32,
+                        vertical: 36,
                       ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 64),
-
-                AuthButton(
-                  label: 'Login',
-                  onPressed: _handleLogin,
-                  isLoading: isLoading,
-                ),
-
-                const SizedBox(height: 24),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'Belum punya akun? ',
-                      style: TextStyle(
-                        color: Color(0xFF4A4A4A),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppTheme.border),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0C000000),
+                            blurRadius: 24,
+                            offset: Offset(0, 6),
+                          ),
+                        ],
                       ),
-                    ),
-                    GestureDetector(
-                      onTap: () => context.pushReplacement('/register'),
-                      child: const Text(
-                        'Daftar',
-                        style: TextStyle(
-                          color: Color(0xFFC290FF),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 32),
-              ],
+                      child: formContent,
+                    )
+                  : formContent,
             ),
           ),
         ),

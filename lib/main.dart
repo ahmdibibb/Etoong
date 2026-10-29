@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/supabase_config.dart';
 import 'app.dart';
+import 'utils/orientation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Ponsel portrait, tablet landscape-first. Dibaca dari ukuran fisik layar,
+  // bukan viewport, karena belum ada widget yang bisa ditanyai.
+  final view = WidgetsBinding.instance.platformDispatcher.views.first;
+  await OrientationPolicy.apply(view);
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);

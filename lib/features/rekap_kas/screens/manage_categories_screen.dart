@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../utils/adaptive_modal.dart';
 import '../models/expense_category.dart';
 import '../providers/rekap_kas_providers.dart';
 
@@ -42,7 +43,7 @@ class _ManageCategoriesScreenState
     final nameController = TextEditingController();
     String selectedEmoji = _emojiChoices.first;
 
-    final result = await showModalBottomSheet<bool>(
+    final result = await showAdaptiveSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,

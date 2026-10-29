@@ -133,27 +133,19 @@ class EmployeeGridItem extends StatelessWidget {
   }
 
   Widget _buildStatusSubtitle() {
+    // Sel grid di tablet bisa sempit; teks status tidak boleh menentukan
+    // lebar kartu, jadi selalu dipotong dengan elipsis.
+    final style = GoogleFonts.inter(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      color: const Color(0xFF64748B),
+    );
+
     if (todayRecord == null) {
-      return Row(
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: Color(0xFF94A3B8),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            'Belum absen hari ini',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF64748B),
-            ),
-          ),
-        ],
+      return _statusRow(
+        dotColor: const Color(0xFF94A3B8),
+        text: 'Belum absen hari ini',
+        style: style,
       );
     }
 
@@ -165,45 +157,55 @@ class EmployeeGridItem extends StatelessWidget {
       final inTime = DateFormat('HH:mm').format(todayRecord!.clockIn);
       final outTime = DateFormat('HH:mm').format(todayRecord!.clockOut!);
 
-      return Row(
-        children: [
-          const Icon(
-            Icons.check_circle_outline,
-            size: 13,
-            color: Color(0xFF0284C7),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            'Pulang • $durasiText ($inTime-$outTime)',
-            style: GoogleFonts.inter(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF0284C7),
-            ),
-          ),
-        ],
+      return _statusRow(
+        icon: Icons.check_circle_outline,
+        iconColor: const Color(0xFF0284C7),
+        text: 'Pulang • $durasiText ($inTime-$outTime)',
+        style: GoogleFonts.inter(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+          color: const Color(0xFF0284C7),
+        ),
       );
     }
 
     // Aktif Bekerja (Sudah Masuk, belum pulang)
     final jamMasuk = DateFormat('HH:mm').format(todayRecord!.clockIn);
+    return _statusRow(
+      dotColor: const Color(0xFF16A34A),
+      text: 'Sedang Bekerja • Masuk $jamMasuk WIB',
+      style: GoogleFonts.inter(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: const Color(0xFF16A34A),
+      ),
+    );
+  }
+
+  Widget _statusRow({
+    Color? dotColor,
+    IconData? icon,
+    Color? iconColor,
+    required String text,
+    required TextStyle style,
+  }) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: const BoxDecoration(
-            color: Color(0xFF16A34A),
-            shape: BoxShape.circle,
+        if (dotColor != null)
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
-        ),
+        if (icon != null) Icon(icon, size: 13, color: iconColor),
         const SizedBox(width: 5),
-        Text(
-          'Sedang Bekerja • Masuk $jamMasuk WIB',
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF16A34A),
+        Expanded(
+          child: Text(
+            text,
+            style: style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],
@@ -214,7 +216,7 @@ class EmployeeGridItem extends StatelessWidget {
     if (todayRecord == null) {
       // Tombol Absen Masuk
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: const Color(0xFFF0FDF4),
           borderRadius: BorderRadius.circular(8),
@@ -231,6 +233,8 @@ class EmployeeGridItem extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               'Absen Masuk',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -245,7 +249,7 @@ class EmployeeGridItem extends StatelessWidget {
     if (!todayRecord!.isCheckedOut) {
       // Tombol Absen Pulang
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: const Color(0xFFF0F9FF),
           borderRadius: BorderRadius.circular(8),
@@ -262,6 +266,8 @@ class EmployeeGridItem extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               'Absen Pulang',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -291,6 +297,8 @@ class EmployeeGridItem extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             'Selesai',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,

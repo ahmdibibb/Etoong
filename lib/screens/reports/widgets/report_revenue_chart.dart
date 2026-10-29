@@ -11,10 +11,14 @@ class ReportRevenueChart extends StatelessWidget {
   final ReportData report;
   final ReportPeriod period;
 
+  /// Tinggi area grafik; di tablet dinaikkan agar garis tren terbaca dari jauh.
+  final double chartHeight;
+
   const ReportRevenueChart({
     super.key,
     required this.report,
     required this.period,
+    this.chartHeight = 180,
   });
 
   @override
@@ -118,7 +122,7 @@ class ReportRevenueChart extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // Line Chart
-                SizedBox(height: 180, child: _buildLineChart()),
+                SizedBox(height: chartHeight, child: _buildLineChart()),
 
                 const SizedBox(height: 14),
 

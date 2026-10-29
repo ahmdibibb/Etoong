@@ -7,6 +7,7 @@ import '../../widgets/hamburger_button.dart';
 import '../../widgets/app_drawer.dart';
 import '../../providers/report_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../utils/responsive.dart';
 import '../../services/report_pdf_service.dart';
 import '../dashboard/widgets/transaction_detail_sheet.dart';
 import '../dashboard/widgets/transaction_tile.dart';
@@ -32,7 +33,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      drawer: const AppDrawer(),
+      // Di tablet navigasi sudah ada di rail, drawer tidak dipakai.
+      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
           color: const Color(0xFF0F172A),
@@ -125,191 +127,44 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
                 // ─── Stats & Report Sections ───
                 reportAsync.when(
-                  data: (report) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // KPI Summary Cards
-                      ReportSummaryCards(report: report),
-
-                      const SizedBox(height: 16),
-
-                      // Breakdown Metode Pembayaran (Stitch Card)
-                      ReportPaymentMethods(report: report),
-
-                      const SizedBox(height: 16),
-
-                      // Tren Pendapatan (Line Chart)
-                      ReportRevenueChart(report: report, period: filter.period),
-
-                      const SizedBox(height: 16),
-
-                      // Produk Terlaris (Stitch Top Ranking List)
-                      ReportTopProducts(report: report),
-
-                      const SizedBox(height: 16),
-
-                      // Pengeluaran Operasional (Rekap Kas)
-                      ReportExpensesSection(report: report),
-
-                      const SizedBox(height: 16),
-
-                      // Riwayat Transaksi Section
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  data: (report) => context.isTablet
+                      ? _buildTabletBody(report)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Riwayat Transaksi',
-                              style: GoogleFonts.inter(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
-                              ),
+                            // KPI Summary Cards
+                            ReportSummaryCards(report: report),
+
+                            const SizedBox(height: 16),
+
+                            // Breakdown Metode Pembayaran (Stitch Card)
+                            ReportPaymentMethods(report: report),
+
+                            const SizedBox(height: 16),
+
+                            // Tren Pendapatan (Line Chart)
+                            ReportRevenueChart(
+                              report: report,
+                              period: filter.period,
                             ),
-                            if (report.transactions.length > 5)
-                              GestureDetector(
-                                onTap: () => context.push('/all-transactions'),
-                                child: Text(
-                                  'Lihat Semua',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF0F172A),
-                                  ),
-                                ),
-                              ),
+
+                            const SizedBox(height: 16),
+
+                            // Produk Terlaris (Stitch Top Ranking List)
+                            ReportTopProducts(report: report),
+
+                            const SizedBox(height: 16),
+
+                            // Pengeluaran Operasional (Rekap Kas)
+                            ReportExpensesSection(report: report),
+
+                            const SizedBox(height: 16),
+
+                            _buildTransactionHistory(report),
+
+                            _buildExportFooter(),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x040F172A),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: report.transactions.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 28,
-                                  ),
-                                  child: Center(
-                                    child: Column(
-                                      children: [
-                                        const Icon(
-                                          Icons.receipt_long_outlined,
-                                          size: 36,
-                                          color: Color(0xFF94A3B8),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          'Tidak ada transaksi pada periode ini',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 12.5,
-                                            color: const Color(0xFF64748B),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  itemCount: report.transactions.length > 5
-                                      ? 5
-                                      : report.transactions.length,
-                                  separatorBuilder: (_, _) => const Divider(
-                                    height: 1,
-                                    indent: 14,
-                                    endIndent: 14,
-                                    color: Color(0xFFF1F5F9),
-                                  ),
-                                  itemBuilder: (context, index) {
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
-                                      child: TransactionTile(
-                                        transaction: report.transactions[index],
-                                        onTap: () =>
-                                            TransactionDetailSheet.show(
-                                              context,
-                                              report.transactions[index],
-                                            ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                        ),
-                      ),
-
-                      // ─── Export Laporan Lengkap Bottom Button ───
-                      const SizedBox(height: 24),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          children: [
-                            SizedBox(
-                              width: double.infinity,
-                              height: 48,
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0F172A),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: () => _exportPdf(context, ref),
-                                icon: const Icon(
-                                  Icons.download_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  'Export Laporan Lengkap (PDF)',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Format laporan memenuhi standar pembukuan ritel Etoong.',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                color: const Color(0xFF64748B),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 32),
-                    ],
-                  ),
                   loading: () => const Padding(
                     padding: EdgeInsets.all(60),
                     child: Center(
@@ -333,6 +188,216 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Tablet: dua kolom supaya laporan terbaca tanpa menggulir panjang ───
+  Widget _buildTabletBody(ReportData report) {
+    final filter = ref.watch(reportFilterProvider);
+    final chartHeight = context.screenHeight > 800 ? 310.0 : 250.0;
+
+    // Tinggi baris atas mengikuti isi kolom kanan, bukan angka tetap: chart,
+    // metode pembayaran, dan produk terlaris berpindah baris di bawah satu
+    // sama lain tanpa batas tinggi yang bisa memicu overflow.
+    return IntrinsicHeight(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 5,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ReportSummaryCards(report: report),
+                ),
+              ),
+              Expanded(
+                flex: 6,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 20, bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ReportRevenueChart(
+                        report: report,
+                        period: filter.period,
+                        chartHeight: chartHeight,
+                      ),
+                      const SizedBox(height: 16),
+                      ReportPaymentMethods(report: report),
+                      const SizedBox(height: 16),
+                      ReportTopProducts(report: report),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: ReportExpensesSection(report: report)),
+              Expanded(child: _buildTransactionHistory(report)),
+            ],
+          ),
+          _buildExportFooter(),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTransactionHistory(ReportData report) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Riwayat Transaksi',
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              if (report.transactions.length > 5)
+                GestureDetector(
+                  onTap: () => context.push('/all-transactions'),
+                  child: Text(
+                    'Lihat Semua',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x040F172A),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: report.transactions.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.receipt_long_outlined,
+                            size: 36,
+                            color: Color(0xFF94A3B8),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Tidak ada transaksi pada periode ini',
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              color: const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    itemCount: report.transactions.length > 5
+                        ? 5
+                        : report.transactions.length,
+                    separatorBuilder: (_, _) => const Divider(
+                      height: 1,
+                      indent: 14,
+                      endIndent: 14,
+                      color: Color(0xFFF1F5F9),
+                    ),
+                    itemBuilder: (context, index) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        child: TransactionTile(
+                          transaction: report.transactions[index],
+                          onTap: () => TransactionDetailSheet.show(
+                            context,
+                            report.transactions[index],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExportFooter() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F172A),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => _exportPdf(context, ref),
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: Text(
+                  'Export Laporan Lengkap (PDF)',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Format laporan memenuhi standar pembukuan ritel Etoong.',
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                color: const Color(0xFF64748B),
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
       ),
     );

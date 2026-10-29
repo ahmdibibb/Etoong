@@ -13,6 +13,9 @@ import '../../providers/saved_order_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/report_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/ticket_provider.dart';
+import '../../utils/adaptive_modal.dart';
+import '../../utils/responsive.dart';
 import '../../features/rekap_kas/providers/rekap_kas_providers.dart';
 import '../../utils/date_range.dart';
 import '../../services/receipt_service.dart';
@@ -33,12 +36,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   int _receivedAmount = 0;
   final _amountController = TextEditingController();
 
-  // Phase 3: Discount and Tax Exempt
-  int _discountAmount = 0;
+  // Diskon & pembebasan pajak tinggal di ticketDiscountProvider, supaya panel
+  // tiket tablet dan layar ini menampilkan angka yang sama.
   final _discountController = TextEditingController();
-  bool _isTaxExempt = false;
-  String _taxExemptReason = '';
   final _taxExemptReasonController = TextEditingController();
+
+  int get _discountAmount => ref.read(ticketDiscountProvider).amount;
+  bool get _isTaxExempt => ref.read(ticketDiscountProvider).isTaxExempt;
+  String get _taxExemptReason =>
+      ref.read(ticketDiscountProvider).taxExemptReason;
 
   // Design Tokens (Slate Navy palette matching POS and Dashboard)
   static const Color _bg = Color(0xFFF8FAFC);
@@ -101,8 +107,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   }
 
   Future<void> _confirmClearCart() async {
-    final confirm = await showModalBottomSheet<bool>(
+    final confirm = await showAdaptiveSheet<bool>(
       context: context,
+      isScrollControlled: false,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -245,15 +252,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cart = ref.watch(cartProvider);
     final cartTotal = ref.watch(cartTotalProvider);
     final settings = ref.watch(settingsProvider);
+    final totals = ref.watch(ticketTotalsProvider);
 
-    // Tax calculation based on subtotal (before discount)
-    final taxAmount = (settings.taxEnabled && !_isTaxExempt)
-        ? (cartTotal * (settings.taxRate / 100)).round()
-        : 0;
-    final grandTotal = (cartTotal - _discountAmount + taxAmount).clamp(0, 999999999);
+    // Satu sumber hitungan dengan panel tiket tablet.
+    final taxAmount = totals.tax;
+    final grandTotal = totals.total;
     final itemCount = cart.fold<int>(0, (sum, i) => sum + i.quantity);
 
-    return Scaffold(
+    final screen = Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
         backgroundColor: _surface,
@@ -630,7 +636,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                 ? IconButton(
                                     icon: const Icon(Icons.close_rounded, size: 16, color: _textSecondary),
                                     onPressed: () {
-                                      setState(() => _discountAmount = 0);
+                                      ref.read(ticketDiscountProvider.notifier).setAmount(0);
                                       _discountController.clear();
                                     },
                                   )
@@ -654,7 +660,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           onChanged: (val) {
                             final rawString = val.replaceAll(RegExp(r'[^0-9]'), '');
                             final rawInt = int.tryParse(rawString) ?? 0;
-                            setState(() => _discountAmount = rawInt);
+                            ref.read(ticketDiscountProvider.notifier).setAmount(rawInt);
                             final formatted = _currencyFormatter.format(rawInt);
                             _discountController.value = TextEditingValue(
                               text: formatted,
@@ -681,13 +687,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                               SwitchListTile(
                                 value: _isTaxExempt,
                                 onChanged: (val) {
-                                  setState(() {
-                                    _isTaxExempt = val;
-                                    if (!val) {
-                                      _taxExemptReason = '';
-                                      _taxExemptReasonController.clear();
-                                    }
-                                  });
+                                  ref
+                                      .read(ticketDiscountProvider.notifier)
+                                      .setTaxExempt(isExempt: val);
+                                  if (!val) {
+                                    _taxExemptReasonController.clear();
+                                  }
                                 },
                                 dense: true,
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
@@ -745,7 +750,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                         ),
                                       ),
                                       onChanged: (val) {
-                                        setState(() => _taxExemptReason = val.trim());
+                                        ref
+                                          .read(ticketDiscountProvider.notifier)
+                                          .setTaxExempt(
+                                            isExempt: _isTaxExempt,
+                                            reason: val.trim(),
+                                          );
                                       },
                                     ),
                                   ),
@@ -998,6 +1008,20 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ),
       ),
     );
+
+    // Kasir tablet memakai panel tiket, tapi /cart tetap bisa dibuka langsung
+    // (deep link, pesanan tersimpan). Di layar lebar isinya tidak dibiarkan
+    // melar penuh, cukup kolom selebar 480dp di tengah.
+    if (!context.isTablet) return screen;
+    return Scaffold(
+      backgroundColor: _bg,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: screen,
+        ),
+      ),
+    );
   }
 
   Widget _buildPaymentMethodTab({
@@ -1102,7 +1126,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       'Ojol',
     ];
 
-    final tableName = await showModalBottomSheet<String>(
+    final tableName = await showAdaptiveSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1425,7 +1449,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       return;
     }
 
-    showModalBottomSheet(
+    showAdaptiveSheet(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => Container(
