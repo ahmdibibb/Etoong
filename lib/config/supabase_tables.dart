@@ -14,6 +14,8 @@ class SupaTables {
   static const String stores = 'stores';
   static const String employees = 'employees';
   static const String attendanceRecords = 'attendance_records';
+  static const String stockOpnameSessions = 'stock_opname_sessions';
+  static const String stockOpnameItems = 'stock_opname_items';
 }
 
 class SupaCols {

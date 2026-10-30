@@ -48,14 +48,14 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
   @override
   AsyncValue<void> build() => const AsyncValue.data(null);
 
-  /// Invalidate all cached data providers so fresh data loads
+  /// Invalidate all cached data providers so fresh data loads.
+  // PENTING: Update list ini setiap kali menambah provider baru yang harus di-reset saat login/logout.
   void _invalidateAllData() {
     ref.invalidate(profileProvider);
     ref.invalidate(productsProvider);
     ref.invalidate(productCountProvider);
     ref.invalidate(todayStatsProvider);
     ref.invalidate(recentTransactionsProvider);
-    ref.invalidate(todayTransactionsProvider);
     ref.invalidate(dailySalesProvider);
     ref.invalidate(filteredTransactionsProvider);
     ref.invalidate(reportDataProvider);

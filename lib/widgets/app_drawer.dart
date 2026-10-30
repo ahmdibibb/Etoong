@@ -183,6 +183,14 @@ class AppDrawer extends ConsumerWidget {
                   ),
                   _buildMenuItem(
                     context: context,
+                    icon: Icons.fact_check_outlined,
+                    activeIcon: Icons.fact_check_rounded,
+                    title: 'Stok Opname',
+                    route: '/stock-opname',
+                    isActive: activeRoute.startsWith('/stock-opname'),
+                  ),
+                  _buildMenuItem(
+                    context: context,
                     icon: Icons.account_balance_wallet_outlined,
                     activeIcon: Icons.account_balance_wallet_rounded,
                     title: 'Rekap Kas',
@@ -244,7 +252,9 @@ class AppDrawer extends ConsumerWidget {
     AsyncValue<dynamic> profileAsync,
     SettingsState settings,
   ) {
-    final storeName = settings.storeName.isNotEmpty ? settings.storeName : 'Toko Utama';
+    final storeName = settings.storeName.isNotEmpty
+        ? settings.storeName
+        : 'Toko Utama';
 
     return Container(
       width: double.infinity,
@@ -254,9 +264,7 @@ class AppDrawer extends ConsumerWidget {
         14,
         16,
       ),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0F172A),
-      ),
+      decoration: const BoxDecoration(color: Color(0xFF0F172A)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -342,10 +350,16 @@ class AppDrawer extends ConsumerWidget {
                 data: (profile) {
                   final name = profile?.fullName?.trim() ?? '';
                   final initial = name.isNotEmpty ? name[0].toUpperCase() : 'K';
-                  return _buildProfileCardContent(name.isNotEmpty ? name : 'Kasir', initial, storeName);
+                  return _buildProfileCardContent(
+                    name.isNotEmpty ? name : 'Kasir',
+                    initial,
+                    storeName,
+                  );
                 },
-                loading: () => _buildProfileCardContent('Memuat...', 'K', storeName),
-                error: (_, _) => _buildProfileCardContent('Kasir', 'K', storeName),
+                loading: () =>
+                    _buildProfileCardContent('Memuat...', 'K', storeName),
+                error: (_, _) =>
+                    _buildProfileCardContent('Kasir', 'K', storeName),
               ),
             ),
           ),
@@ -354,7 +368,11 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildProfileCardContent(String displayName, String initial, String storeName) {
+  Widget _buildProfileCardContent(
+    String displayName,
+    String initial,
+    String storeName,
+  ) {
     return Row(
       children: [
         Container(
@@ -403,10 +421,7 @@ class AppDrawer extends ConsumerWidget {
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 7,
-            vertical: 3,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
             color: const Color(0xFF14532D).withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(6),
@@ -486,7 +501,11 @@ class AppDrawer extends ConsumerWidget {
                 SnackBar(
                   content: Row(
                     children: [
-                      const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 18),
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -498,7 +517,9 @@ class AppDrawer extends ConsumerWidget {
                   ),
                   backgroundColor: const Color(0xFF0F172A),
                   behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               );
               return;
@@ -532,7 +553,10 @@ class AppDrawer extends ConsumerWidget {
                 ),
                 if (isLocked)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(4),
@@ -541,7 +565,11 @@ class AppDrawer extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.lock_rounded, size: 10, color: Color(0xFF64748B)),
+                        const Icon(
+                          Icons.lock_rounded,
+                          size: 10,
+                          color: Color(0xFF64748B),
+                        ),
                         const SizedBox(width: 3),
                         Text(
                           'Terkunci',
@@ -567,7 +595,9 @@ class AppDrawer extends ConsumerWidget {
                     child: Text(
                       badgeText,
                       style: GoogleFonts.inter(
-                        color: isActive ? const Color(0xFF0F172A) : Colors.white,
+                        color: isActive
+                            ? const Color(0xFF0F172A)
+                            : Colors.white,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                       ),

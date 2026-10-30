@@ -21,14 +21,6 @@ final recentTransactionsProvider = FutureProvider<List<Transaction>>((
   return service.fetchTodayTransactions();
 });
 
-// Today's transactions provider (full data - used only when needed)
-final todayTransactionsProvider = FutureProvider<List<Transaction>>((
-  ref,
-) async {
-  final service = ref.watch(transactionServiceProvider);
-  return service.fetchTodayTransactions();
-});
-
 // Daily sales (last 7 days) provider
 final dailySalesProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,

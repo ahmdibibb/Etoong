@@ -43,6 +43,7 @@ class AppColors {
   static const Color stitchChipBg = Color(0xFFD6EBF4);
   static const Color stitchTextDark = Color(0xFF0E1D27);
   static const Color stitchTextMuted = Color(0xFF8A94A6);
+  static const Color stitchTextSecondary = Color(0xFF8A94A6);
   static const Color stitchBorder = Color(0xFFE5E7EB);
   static const Color stitchSurface = Colors.white;
   static const Color stitchSurface2 = Color(0xFFF4F8FB);
@@ -51,6 +52,8 @@ class AppColors {
   static const Color stitchBg = Color(0xFFF6FAFF);
   static const Color stitchWarningFixed = Color(0xFFFFDCC0);
   static const Color stitchOnWarningFixed = Color(0xFF552E00);
+  static const Color stitchUnpaid = Color(0xFFF04F5F);
+  static const Color stitchUnpaidBg = Color(0xFFFEECEE);
 
   // ─── Common Card Decoration ───
   static BoxDecoration cardDecoration({
@@ -75,6 +78,18 @@ class AppColors {
 }
 
 class AppTheme {
+  // === RESPONSIVE BREAKPOINTS & DIMENSIONS ===
+  static const double kTabletBreakpoint = 600.0;
+  static const double kLargeTabletBreakpoint = 900.0;
+  static const double kDesktopBreakpoint = 1200.0;
+
+  static const double kNavRailWidth = 88.0;
+  static const double kCartPanelWidth = 380.0;
+  static const double kMaxAuthWidth = 420.0;
+  static const double kMaxFormWidth = 640.0;
+  static const double kMaxSettingsWidth = 960.0;
+  static const double kMaxModalWidth = 540.0;
+
   // === COLORS (Mapped to AppColors) ===
   static const Color background = AppColors.bg;
   static const Color surface = AppColors.surface;

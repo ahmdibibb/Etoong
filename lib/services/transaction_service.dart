@@ -133,33 +133,6 @@ class TransactionService {
     return {'count': data.length, 'total': total};
   }
 
-  /// Lightweight: fetch today's transactions without items (for list display)
-  Future<List<Transaction>> fetchTodayTransactionsLight() async {
-    final today = DateRange.startOfDay(DateRange.nowJakarta());
-
-    final response = await _client
-        .from(SupaTables.transactions)
-        .select(
-          'id, invoice_number, subtotal, tax_amount, total_amount, payment_method, cashier_id, created_at, status',
-        )
-        .eq('status', 'completed')
-        .gte('created_at', today.toUtc().toIso8601String())
-        .lt(
-          'created_at',
-          DateRange.startOfNextDay(today).toUtc().toIso8601String(),
-        )
-        .order('created_at', ascending: false)
-        .limit(10);
-
-    return (response as List)
-        .map(
-          (json) => Transaction.fromJson({
-            ...json as Map<String, dynamic>,
-            'transaction_items': [],
-          }),
-        )
-        .toList();
-  }
 
   /// Get daily sales summary for chart (last 7 days)
   Future<List<Map<String, dynamic>>> getDailySalesSummary() async {

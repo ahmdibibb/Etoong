@@ -15,3 +15,16 @@ String formatCurrencyShort(int amount) {
   }
   return 'Rp $amount';
 }
+
+class CurrencyFormatter {
+  static String format(int amount) => formatCurrency(amount);
+
+  static String formatNumber(dynamic number) {
+    if (number == null) return '0';
+    final n = number is num ? number.toInt() : (int.tryParse(number.toString()) ?? 0);
+    return n.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (match) => '${match[1]}.',
+    );
+  }
+}

@@ -28,7 +28,7 @@ class RekapKasRepository {
     try {
       final response = await _supabase
           .from(SupaTables.expenseCategories)
-          .select()
+          .select('id, name, icon, is_default, store_id')
           .order('is_default', ascending: false)
           .order('name');
 
@@ -56,7 +56,7 @@ class RekapKasRepository {
       final response = await _supabase
           .from(SupaTables.expenseCategories)
           .insert({'name': name, 'icon': icon, 'is_default': false})
-          .select()
+          .select('id, name, icon, is_default, store_id')
           .single();
 
       return ExpenseCategory.fromJson(response);

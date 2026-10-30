@@ -24,6 +24,9 @@ import '../features/rekap_kas/screens/manage_categories_screen.dart';
 import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/attendance/screens/manage_employees_screen.dart';
+import '../features/stock_opname/screens/stock_opname_list_screen.dart';
+import '../features/stock_opname/screens/stock_opname_detail_screen.dart';
+import '../features/stock_opname/screens/stock_opname_review_screen.dart';
 
 import 'feature_flags.dart';
 
@@ -45,11 +48,14 @@ class GoRouterRefreshStream extends ChangeNotifier {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final refreshStream = GoRouterRefreshStream(
+    SupabaseConfig.client.auth.onAuthStateChange,
+  );
+  ref.onDispose(() => refreshStream.dispose());
+
   return GoRouter(
     initialLocation: '/dashboard',
-    refreshListenable: GoRouterRefreshStream(
-      SupabaseConfig.client.auth.onAuthStateChange,
-    ),
+    refreshListenable: refreshStream,
     redirect: (context, state) {
       final isLoggedIn = SupabaseConfig.client.auth.currentUser != null;
       final isAuthRoute =
@@ -65,7 +71,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // Feature locks: cegah akses ke fitur yang sedang dikunci
       final currentUri = state.uri.toString();
-      if (!FeatureFlags.isRekapKasEnabled && currentUri.startsWith('/rekap-kas')) {
+      if (!FeatureFlags.isRekapKasEnabled &&
+          currentUri.startsWith('/rekap-kas')) {
         return '/dashboard';
       }
       if (!FeatureFlags.isAbsensiEnabled && currentUri.startsWith('/absensi')) {
@@ -109,6 +116,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/absensi',
             pageBuilder: (context, state) =>
                 const NoTransitionPage(child: AttendanceScreen()),
+          ),
+          GoRoute(
+            path: '/stock-opname',
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: StockOpnameListScreen()),
           ),
           GoRoute(
             path: '/reports',
@@ -160,6 +172,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/absensi/karyawan',
         builder: (context, state) => const ManageEmployeesScreen(),
       ),
+
+      // Stock Opname sub-routes
+      GoRoute(
+        path: '/stock-opname/:id',
+        builder: (context, state) =>
+            StockOpnameDetailScreen(sessionId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/stock-opname/:id/review',
+        builder: (context, state) =>
+            StockOpnameReviewScreen(sessionId: state.pathParameters['id']!),
+      ),
+
       GoRoute(
         path: '/settings/tax',
         builder: (context, state) => const TaxSettingsScreen(),

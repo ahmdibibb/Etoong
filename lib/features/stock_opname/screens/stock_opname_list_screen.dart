@@ -1,0 +1,318 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../providers/stock_opname_provider.dart';
+import '../../../models/stock_opname_session.dart';
+
+class StockOpnameListScreen extends ConsumerStatefulWidget {
+  const StockOpnameListScreen({super.key});
+
+  @override
+  ConsumerState<StockOpnameListScreen> createState() =>
+      _StockOpnameListScreenState();
+}
+
+class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
+  String _selectedStatus = 'all';
+
+  @override
+  Widget build(BuildContext context) {
+    final sessionsAsync = ref.watch(stockOpnameSessionsProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Stok Opname'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              ref.read(stockOpnameSessionsProvider.notifier).refresh();
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Filter status
+          _buildStatusFilter(),
+
+          // List sesi
+          Expanded(
+            child: sessionsAsync.when(
+              data: (sessions) {
+                // Filter berdasarkan status
+                var filtered = sessions;
+                if (_selectedStatus != 'all') {
+                  filtered = sessions
+                      .where((s) => s.status == _selectedStatus)
+                      .toList();
+                }
+
+                if (filtered.isEmpty) {
+                  return _buildEmptyState();
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    await ref
+                        .read(stockOpnameSessionsProvider.notifier)
+                        .refresh();
+                  },
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      return _buildSessionCard(filtered[index]);
+                    },
+                  ),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stack) => Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 48,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(height: 16),
+                    Text('Terjadi kesalahan: $error'),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        ref
+                            .read(stockOpnameSessionsProvider.notifier)
+                            .refresh();
+                      },
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createNewSession,
+        icon: const Icon(Icons.add),
+        label: const Text('Sesi Baru'),
+      ),
+    );
+  }
+
+  Widget _buildStatusFilter() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _buildFilterChip('Semua', 'all'),
+            const SizedBox(width: 8),
+            _buildFilterChip('Draft', 'draft'),
+            const SizedBox(width: 8),
+            _buildFilterChip('Berlangsung', 'in_progress'),
+            const SizedBox(width: 8),
+            _buildFilterChip('Selesai', 'completed'),
+            const SizedBox(width: 8),
+            _buildFilterChip('Dibatalkan', 'cancelled'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, String value) {
+    final isSelected = _selectedStatus == value;
+    return FilterChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (selected) {
+        setState(() {
+          _selectedStatus = value;
+        });
+      },
+    );
+  }
+
+  Widget _buildSessionCard(StockOpnameSession session) {
+    final dateFormat = DateFormat('dd MMMM yyyy', 'id_ID');
+    final timeFormat = DateFormat('HH:mm', 'id_ID');
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: () {
+          context.push('/stock-opname/${session.id}');
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      dateFormat.format(session.sessionDate),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  _buildStatusBadge(session),
+                ],
+              ),
+              if (session.notes != null && session.notes!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  session.notes!,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (session.startedAt != null) ...[
+                    Icon(Icons.play_arrow, size: 16, color: Colors.grey[600]),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Mulai: ${timeFormat.format(session.startedAt!)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(width: 16),
+                  ],
+                  if (session.completedAt != null) ...[
+                    Icon(Icons.check_circle, size: 16, color: Colors.grey[600]),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Selesai: ${timeFormat.format(session.completedAt!)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(StockOpnameSession session) {
+    final color = _parseColor(session.statusColor);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        session.statusLabel,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Color _parseColor(String hexColor) {
+    final hex = hexColor.replaceAll('#', '');
+    return Color(int.parse('FF$hex', radix: 16));
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text(
+            'Belum ada sesi stok opname',
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: Colors.grey[600]),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Buat sesi baru untuk memulai',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: Colors.grey[500]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _createNewSession() async {
+    final notesController = TextEditingController();
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Buat Sesi Stok Opname Baru'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Sesi ini akan mengambil snapshot stok semua produk saat ini.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: notesController,
+              decoration: const InputDecoration(
+                labelText: 'Catatan (opsional)',
+                hintText: 'Contoh: Stok opname bulanan Oktober 2026',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 3,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Buat Sesi'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true && mounted) {
+      final error = await ref
+          .read(stockOpnameSessionsProvider.notifier)
+          .createSession(notes: notesController.text.trim());
+
+      if (error != null && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal membuat sesi: $error')));
+      } else if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Sesi berhasil dibuat')));
+      }
+    }
+
+    notesController.dispose();
+  }
+}

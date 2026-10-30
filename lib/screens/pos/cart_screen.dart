@@ -1726,7 +1726,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ref.read(activeSavedOrderNameProvider.notifier).set(null);
       }
 
-      ref.invalidate(todayTransactionsProvider);
       ref.invalidate(recentTransactionsProvider);
       ref.invalidate(dailySalesProvider);
       ref.invalidate(todayStatsProvider);

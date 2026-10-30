@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -16,6 +17,13 @@ import '../../widgets/hamburger_button.dart';
 import 'widgets/recent_transactions_section.dart';
 import 'widgets/revenue_chart_section.dart';
 import 'widgets/stats_section.dart';
+import 'widgets/stitch_low_stock_card.dart';
+import 'widgets/stitch_metrics_row.dart';
+import 'widgets/stitch_payment_methods_card.dart';
+import 'widgets/stitch_recent_transactions_card.dart';
+import 'widgets/stitch_tablet_header.dart';
+import 'widgets/stitch_weekly_chart_card.dart';
+import 'widgets/stitch_welcome_banner.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -37,28 +45,119 @@ class DashboardScreen extends ConsumerWidget {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
+  Future<void> _refresh(WidgetRef ref) async {
+    ref.invalidate(todayStatsProvider);
+    ref.invalidate(recentTransactionsProvider);
+    ref.invalidate(dailySalesProvider);
+    ref.invalidate(profileProvider);
+    ref.invalidate(productCountProvider);
+    ref.invalidate(settingsProvider);
+    ref.invalidate(productsProvider);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (context.isTablet) {
+      return _buildTabletScreen(context, ref);
+    }
+    return _buildMobileScreen(context, ref);
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════════
+  // TABLET SCREEN (Stitch POS Dashboard Design)
+  // ═════════════════════════════════════════════════════════════════════════════
+  Widget _buildTabletScreen(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6FAFF),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // ─── 1. Top Fixed Header Bar (Search, Statuses, Notifications, Profile) ───
+            const StitchTabletHeader(),
+            const Divider(height: 1, thickness: 1, color: AppColors.stitchBorder),
+
+            // ─── 2. Scrollable Body Content ───
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.stitchPrimary,
+                backgroundColor: Colors.white,
+                onRefresh: () async => _refresh(ref),
+                child: const SingleChildScrollView(
+                  physics: AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // A. Welcome Greeting & Action CTAs
+                      StitchWelcomeBanner(),
+                      SizedBox(height: 20),
+
+                      // B. 4 Key Stat Metric Cards Row
+                      StitchMetricsRow(),
+                      SizedBox(height: 24),
+
+                      // C. Two-Column Split Layout
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Left Column (flex 7): Weekly Sales Chart & Payment Methods
+                          Expanded(
+                            flex: 7,
+                            child: Column(
+                              children: [
+                                StitchWeeklyChartCard(),
+                                SizedBox(height: 20),
+                                StitchPaymentMethodsCard(),
+                              ],
+                            ),
+                          ),
+                          SizedBox(width: 20),
+
+                          // Right Column (flex 5): Recent Transactions & Low Stock Alerts
+                          Expanded(
+                            flex: 5,
+                            child: Column(
+                              children: [
+                                StitchRecentTransactionsCard(),
+                                SizedBox(height: 20),
+                                StitchLowStockCard(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════════
+  // MOBILE SCREEN (Original Unchanged Phone UI)
+  // ═════════════════════════════════════════════════════════════════════════════
+  Widget _buildMobileScreen(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileProvider);
     final settings = ref.watch(settingsProvider);
 
     final now = DateRange.nowJakarta();
     final formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
-
-    final isTablet = context.isTablet;
     final topPadding = MediaQuery.of(context).padding.top;
     final headerBannerHeight = topPadding + _headerContentHeight(context);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
-      // Rail tablet menggantikan drawer, jadi drawer hanya dipasang di ponsel.
-      drawer: isTablet ? null : const AppDrawer(),
+      drawer: const AppDrawer(),
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // ─── 1. Atmospheric Navy Banner (Scrolls with page & covers overscroll) ───
+            // ─── Atmospheric Navy Banner (Scrolls with page & covers overscroll) ───
             Positioned(
               top: -400,
               left: 0,
@@ -67,7 +166,7 @@ class DashboardScreen extends ConsumerWidget {
               child: Container(color: const Color(0xFF0F172A)),
             ),
 
-            // ─── 2. Header navy, penuh lebar di ponsel maupun tablet ───
+            // ─── Header navy ───
             Positioned(
               top: 0,
               left: 0,
@@ -92,7 +191,7 @@ class DashboardScreen extends ConsumerWidget {
                                 backgroundColor: Color(0x1FFFFFFF),
                                 iconColor: Colors.white,
                               ),
-                              SizedBox(width: isTablet ? 0 : 12),
+                              const SizedBox(width: 12),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -125,8 +224,8 @@ class DashboardScreen extends ConsumerWidget {
                             onTap: () => openAppDrawer(context),
                             borderRadius: BorderRadius.circular(22),
                             child: Container(
-                              width: isTablet ? 44 : 38,
-                              height: isTablet ? 44 : 38,
+                              width: 38,
+                              height: 38,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
@@ -141,7 +240,7 @@ class DashboardScreen extends ConsumerWidget {
                                   return Text(
                                     _getInitials(name),
                                     style: GoogleFonts.inter(
-                                      fontSize: isTablet ? 15 : 13,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w700,
                                       color: Colors.white,
                                     ),
@@ -181,7 +280,7 @@ class DashboardScreen extends ConsumerWidget {
                         data: (profile) => Text(
                           '${_getGreeting()}, ${profile?.fullName ?? 'Kasir'}',
                           style: GoogleFonts.inter(
-                            fontSize: isTablet ? 26 : 21,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                             letterSpacing: -0.4,
@@ -192,7 +291,7 @@ class DashboardScreen extends ConsumerWidget {
                         loading: () => Text(
                           '${_getGreeting()}, Kasir',
                           style: GoogleFonts.inter(
-                            fontSize: isTablet ? 26 : 21,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
@@ -200,7 +299,7 @@ class DashboardScreen extends ConsumerWidget {
                         error: (_, _) => Text(
                           '${_getGreeting()}, Kasir',
                           style: GoogleFonts.inter(
-                            fontSize: isTablet ? 26 : 21,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
@@ -213,15 +312,13 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ),
 
-            // ─── 3. Body: satu kolom di ponsel, dua kolom di tablet ───
+            // ─── Body ponsel ───
             Positioned.fill(
               child: RefreshIndicator(
                 color: Colors.white,
                 backgroundColor: const Color(0xFF0F172A),
                 onRefresh: () async => _refresh(ref),
-                child: isTablet
-                    ? _buildTabletBody(context)
-                    : _buildMobileBody(context),
+                child: _buildMobileBody(context),
               ),
             ),
           ],
@@ -230,19 +327,7 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  /// Tinggi header navy di bawah status bar. Angka ini dipakai bersama oleh
-  /// banner dan jarak awal body, supaya konten tidak pernah menabrak header.
-  double _headerContentHeight(BuildContext context) =>
-      context.isTablet ? 128.0 : 148.0;
-
-  Future<void> _refresh(WidgetRef ref) async {
-    ref.invalidate(todayStatsProvider);
-    ref.invalidate(recentTransactionsProvider);
-    ref.invalidate(dailySalesProvider);
-    ref.invalidate(profileProvider);
-    ref.invalidate(productCountProvider);
-    ref.invalidate(settingsProvider);
-  }
+  double _headerContentHeight(BuildContext context) => 148.0;
 
   Widget _buildMobileBody(BuildContext context) {
     final topPadding = MediaQuery.of(context).padding.top;
@@ -260,7 +345,7 @@ class DashboardScreen extends ConsumerWidget {
 
             const SizedBox(height: 20),
 
-            // ─── Quick Actions Row (Inspired by reference shortcuts) ───
+            // ─── Quick Actions Row ───
             _buildQuickActions(context),
 
             const SizedBox(height: 22),
@@ -277,101 +362,6 @@ class DashboardScreen extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-
-  /// Dua kolom yang scroll sendiri-sendiri: ringkasan kiri, tren & transaksi
-  /// kanan. Keduanya mulai di bawah header navy sehingga tidak ada yang
-  /// tertutup, dan di tablet landscape semuanya terbaca tanpa scroll panjang.
-  Widget _buildTabletBody(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-    final startGap = topPadding + _headerContentHeight(context) + 8;
-    final sidePadding = context.isLargeTablet ? 28.0 : 20.0;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 5,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(sidePadding, startGap, 10, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const StatsSection(),
-                const SizedBox(height: 20),
-                _buildQuickActionsGrid(context),
-              ],
-            ),
-          ),
-        ),
-        Expanded(
-          flex: 6,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(10, startGap, sidePadding, 32),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                RevenueChartSection(),
-                SizedBox(height: 22),
-                RecentTransactionsSection(),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Quick actions 2x2 di tablet. Dua kolom lebar, bukan satu baris empat ikon
-  /// kecil: label dan keterangan tetap terbaca, dan sasaran sentuh jauh lebih
-  /// besar untuk kasir yang bekerja sambil berdiri.
-  Widget _buildQuickActionsGrid(BuildContext context) {
-    final actions = <_QuickAction>[
-      _QuickAction(
-        icon: Icons.point_of_sale_rounded,
-        label: 'Kasir POS',
-        hint: 'Mulai transaksi baru',
-        onTap: () => context.push('/pos'),
-      ),
-      _QuickAction(
-        icon: Icons.inventory_2_rounded,
-        label: 'Katalog',
-        hint: 'Kelola produk & stok',
-        onTap: () => context.push('/products'),
-      ),
-      _QuickAction(
-        icon: Icons.account_balance_wallet_rounded,
-        label: 'Rekap Kas',
-        hint: 'Kas fisik & pengeluaran',
-        onTap: () => context.push('/rekap-kas'),
-      ),
-      _QuickAction(
-        icon: Icons.receipt_long_rounded,
-        label: 'Riwayat',
-        hint: 'Semua transaksi',
-        onTap: () => context.push('/all-transactions'),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 12.0;
-        final tileWidth = (constraints.maxWidth - gap) / 2;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final action in actions)
-              SizedBox(
-                width: tileWidth,
-                child: _QuickActionTile(action: action),
-              ),
-          ],
-        );
-      },
     );
   }
 
@@ -449,92 +439,6 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickAction {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.hint,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String hint;
-  final VoidCallback onTap;
-}
-
-/// Tautan cepat bergaya kartu untuk tablet: ikon, judul, dan keterangan satu
-/// baris yang menjelaskan ke mana tombol ini membawa kasir.
-class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({required this.action});
-
-  final _QuickAction action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: action.onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 76),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Icon(action.icon, size: 20, color: const Color(0xFF0F172A)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      action.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      action.hint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w400,
-                        color: const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
