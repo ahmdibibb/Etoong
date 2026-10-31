@@ -204,38 +204,6 @@ class AttendanceRepository {
     }
   }
 
-  /// Ambil riwayat absensi karyawan (default 30 hari terakhir)
-  Future<List<AttendanceRecord>> getEmployeeHistory(
-    String employeeId, {
-    int limitDays = 30,
-  }) async {
-    try {
-      final now = DateRange.nowJakarta();
-      final startDate = DateRange.startOfDay(
-        now.subtract(Duration(days: limitDays)),
-      );
-
-      final response = await _supabase
-          .from(SupaTables.attendanceRecords)
-          .select('*, ${SupaTables.employees}(name)')
-          .eq('employee_id', employeeId)
-          .gte('clock_in', startDate.toUtc().toIso8601String())
-          .order('clock_in', ascending: false);
-
-      return (response as List)
-          .map((json) => AttendanceRecord.fromJson(json))
-          .toList();
-    } catch (e, stackTrace) {
-      AppLogger.error(
-        'Error getting history for employee $employeeId',
-        tag: 'AttendanceRepository',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  }
-
   // ============================================
   // EMPLOYEE MANAGEMENT (via RPC)
   // ============================================

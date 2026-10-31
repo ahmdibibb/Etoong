@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../utils/currency_formatter.dart';
 import '../../models/transaction.dart';
 import '../../providers/settings_provider.dart';
+import '../../config/app_constants.dart';
+import '../../utils/date_format.dart';
 
 class ReceiptPdfPrinter {
   /// Generates and sends PDF receipt to system print spooler for
@@ -253,9 +255,7 @@ class ReceiptPdfPrinter {
                 effectiveType == 'Tagihan'
                     ? 'Tanggal Tagihan'
                     : 'Tanggal Bayar',
-                DateFormat(
-                  'dd MMM yyyy, HH:mm',
-                ).format(transaction.createdAt.toLocal()),
+                AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
                 isBold: true,
               ),
               _pdfRow(
@@ -366,11 +366,14 @@ class ReceiptPdfPrinter {
                       ),
                     ),
                   ),
-              ] else if (method == 'Tunai' &&
+              ] else if (PaymentMethods.isCash(method) &&
                   receivedAmount != null &&
                   changeAmount != null) ...[
                 pw.SizedBox(height: 6),
-                _pdfRow('Tunai', formatCurrency(receivedAmount)),
+                _pdfRow(
+                  PaymentMethods.tunaiLabel,
+                  formatCurrency(receivedAmount),
+                ),
                 _pdfRow('Kembalian', formatCurrency(changeAmount)),
               ],
 

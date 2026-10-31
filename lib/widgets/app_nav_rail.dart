@@ -64,14 +64,14 @@ class AppNavRail extends ConsumerWidget {
       label: 'Produk',
       route: '/products',
     ),
-    NavRailDestination(
+    const NavRailDestination(
       icon: Icons.account_balance_wallet_outlined,
       activeIcon: Icons.account_balance_wallet_rounded,
       label: 'Rekap Kas',
       route: '/rekap-kas',
       isLocked: !FeatureFlags.isRekapKasEnabled,
     ),
-    NavRailDestination(
+    const NavRailDestination(
       icon: Icons.badge_outlined,
       activeIcon: Icons.badge_rounded,
       label: 'Absensi',
@@ -309,16 +309,18 @@ class _RailProfile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(profileProvider);
-    final settings = ref.watch(settingsProvider);
+    final storeName = ref.watch(
+      settingsProvider.select((s) => s.storeName),
+    );
     final name = profileAsync.maybeWhen(
       data: (profile) => profile?.fullName.trim() ?? '',
       orElse: () => '',
     );
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'K';
-    final storeName = settings.storeName.isNotEmpty ? settings.storeName : 'Toko';
+    final storeLabel = storeName.isNotEmpty ? storeName : 'Toko';
 
     return Tooltip(
-      message: '${name.isEmpty ? 'Kasir' : name} · $storeName',
+      message: '${name.isEmpty ? 'Kasir' : name} · $storeLabel',
       child: Material(
         color: Colors.transparent,
         child: InkWell(

@@ -7,15 +7,6 @@ String formatCurrency(int amount) {
   return 'Rp $formatted';
 }
 
-String formatCurrencyShort(int amount) {
-  if (amount >= 1000000) {
-    return 'Rp ${(amount / 1000000).toStringAsFixed(1)}jt';
-  } else if (amount >= 1000) {
-    return 'Rp ${(amount / 1000).toStringAsFixed(0)}rb';
-  }
-  return 'Rp $amount';
-}
-
 class CurrencyFormatter {
   static String format(int amount) => formatCurrency(amount);
 

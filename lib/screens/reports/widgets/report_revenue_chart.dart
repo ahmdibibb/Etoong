@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
 
 class ReportRevenueChart extends StatelessWidget {
   final ReportData report;
@@ -51,7 +52,7 @@ class ReportRevenueChart extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.stitchTextMuted,
+                  color: AppColors.inkMuted,
                 ),
               ),
             ],
@@ -77,7 +78,7 @@ class ReportRevenueChart extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.stitchTextMuted,
+                        color: AppColors.inkMuted,
                       ),
                     ),
                     Row(
@@ -86,7 +87,7 @@ class ReportRevenueChart extends StatelessWidget {
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: AppColors.stitchAccent,
+                            color: AppColors.accentLight,
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -95,7 +96,7 @@ class ReportRevenueChart extends StatelessWidget {
                           'Tren',
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: AppColors.stitchTextMuted,
+                            color: AppColors.inkMuted,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -103,7 +104,7 @@ class ReportRevenueChart extends StatelessWidget {
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: AppColors.stitchPrimary,
+                            color: AppColors.accent,
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -112,7 +113,7 @@ class ReportRevenueChart extends StatelessWidget {
                           'Puncak',
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: AppColors.stitchTextMuted,
+                            color: AppColors.inkMuted,
                           ),
                         ),
                       ],
@@ -126,14 +127,14 @@ class ReportRevenueChart extends StatelessWidget {
 
                 const SizedBox(height: 14),
 
-                // Insight Snippet (Stitch Style)
+                // Insight Snippet (Gaya Kartu)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.stitchContainerLow,
+                    color: AppColors.accentContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -141,7 +142,7 @@ class ReportRevenueChart extends StatelessWidget {
                       const Icon(
                         Icons.lightbulb_outline_rounded,
                         size: 18,
-                        color: AppColors.stitchPrimary,
+                        color: AppColors.accent,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -149,7 +150,7 @@ class ReportRevenueChart extends StatelessWidget {
                           _getInsightText(),
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
-                            color: AppColors.stitchTextDark,
+                            color: AppColors.ink,
                             height: 1.3,
                           ),
                         ),
@@ -185,7 +186,7 @@ class ReportRevenueChart extends StatelessWidget {
       case ReportPeriod.weekly:
         return '7 Hari Terakhir';
       case ReportPeriod.monthly:
-        return DateFormat('MMMM yyyy', 'id_ID').format(report.endDate);
+        return AppDateFormat.monthYearId.format(report.endDate);
       case ReportPeriod.custom:
         return 'Rentang Terpilih';
     }
@@ -341,7 +342,7 @@ class ReportRevenueChart extends StatelessWidget {
           horizontalInterval: maxY == 0 ? 1 : maxY / 4,
           getDrawingHorizontalLine: (value) {
             return FlLine(
-              color: AppColors.stitchBorder.withValues(alpha: 0.7),
+              color: AppColors.border.withValues(alpha: 0.7),
               strokeWidth: 1,
               dashArray: [4, 4],
             );
@@ -388,8 +389,8 @@ class ReportRevenueChart extends StatelessWidget {
                       fontSize: 10,
                       fontWeight: FontWeight.w500,
                       color: idx == peakIndex
-                          ? AppColors.stitchPrimary
-                          : AppColors.stitchTextMuted,
+                          ? AppColors.accent
+                          : AppColors.inkMuted,
                     ),
                   ),
                 );
@@ -400,7 +401,7 @@ class ReportRevenueChart extends StatelessWidget {
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => Colors.white,
-            tooltipBorder: const BorderSide(color: AppColors.stitchBorder),
+            tooltipBorder: const BorderSide(color: AppColors.border),
             tooltipPadding: const EdgeInsets.symmetric(
               horizontal: 10,
               vertical: 6,
@@ -410,7 +411,7 @@ class ReportRevenueChart extends StatelessWidget {
                 return LineTooltipItem(
                   formatCurrency(spot.y.toInt()),
                   GoogleFonts.inter(
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -424,7 +425,7 @@ class ReportRevenueChart extends StatelessWidget {
             spots: spots,
             isCurved: true,
             curveSmoothness: 0.3,
-            color: AppColors.stitchPrimary,
+            color: AppColors.accent,
             barWidth: 2.5,
             isStrokeCapRound: true,
             dotData: FlDotData(
@@ -434,8 +435,8 @@ class ReportRevenueChart extends StatelessWidget {
                 return FlDotCirclePainter(
                   radius: isPeak ? 4.5 : 3,
                   color: isPeak
-                      ? AppColors.stitchPrimary
-                      : AppColors.stitchAccent,
+                      ? AppColors.accent
+                      : AppColors.accentLight,
                   strokeWidth: 2,
                   strokeColor: Colors.white,
                 );
@@ -447,8 +448,8 @@ class ReportRevenueChart extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  AppColors.stitchAccent.withValues(alpha: 0.25),
-                  AppColors.stitchAccent.withValues(alpha: 0.0),
+                  AppColors.accentLight.withValues(alpha: 0.25),
+                  AppColors.accentLight.withValues(alpha: 0.0),
                 ],
               ),
             ),

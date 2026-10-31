@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
@@ -14,6 +13,7 @@ import '../../../widgets/hamburger_button.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
+import '../../../utils/date_format.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
   const RekapKasScreen({super.key});
@@ -149,7 +149,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                   ),
                 ),
                 Text(
-                  DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(selectedDate),
+                  AppDateFormat.dayDateLongId.format(selectedDate),
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: const Color(0xFF64748B),
@@ -235,7 +235,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      DateFormat('dd MMM yyyy', 'id_ID').format(selectedDate),
+                      AppDateFormat.dateShortId.format(selectedDate),
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -507,7 +507,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               Text(
                 isToday
                     ? 'Pengeluaran hari ini yang mengurangi saldo kas'
-                    : 'Pengeluaran tanggal ${DateFormat('dd MMMM yyyy', 'id_ID').format(summary.date)}',
+                    : 'Pengeluaran tanggal ${AppDateFormat.dateLongId.format(summary.date)}',
                 style: GoogleFonts.inter(
                   fontSize: 12,
                   color: const Color(0xFF64748B),
@@ -867,7 +867,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     bool locked,
     DateTime normalizedDate,
   ) {
-    final timeStr = DateFormat('HH:mm').format(expense.createdAt);
+    final timeStr = AppDateFormat.timeHm.format(expense.createdAt);
     final iconEmoji = expense.categoryIcon ?? '📦';
 
     final tile = Container(

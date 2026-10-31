@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product.dart';
 import '../models/cart_item.dart';
 import 'auth_provider.dart';
+import 'auth_epoch_provider.dart';
 
 // Cart Notifier
 class CartNotifier extends Notifier<List<CartItem>> {
   @override
   List<CartItem> build() {
+    ref.watch(authEpochProvider);
     // Reset in-memory cart whenever the logged-in account changes.
     ref.watch(currentUserIdProvider);
     return [];
@@ -60,15 +62,6 @@ class CartNotifier extends Notifier<List<CartItem>> {
     }
   }
 
-  void removeProduct(Product product) {
-    state = state.where((item) => item.product.id != product.id).toList();
-  }
-
-  int getQuantity(String productId) {
-    final index = state.indexWhere((item) => item.product.id == productId);
-    return index >= 0 ? state[index].quantity : 0;
-  }
-
   void clear() {
     state = [];
   }
@@ -94,6 +87,7 @@ final cartItemCountProvider = Provider<int>((ref) {
 class ActiveSavedOrderIdNotifier extends Notifier<String?> {
   @override
   String? build() {
+    ref.watch(authEpochProvider);
     ref.watch(currentUserIdProvider);
     return null;
   }
@@ -109,6 +103,7 @@ final activeSavedOrderIdProvider =
 class ActiveSavedOrderNameNotifier extends Notifier<String?> {
   @override
   String? build() {
+    ref.watch(authEpochProvider);
     ref.watch(currentUserIdProvider);
     return null;
   }

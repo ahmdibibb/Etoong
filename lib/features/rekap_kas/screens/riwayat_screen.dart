@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../utils/currency_formatter.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../models/daily_summary.dart';
+import '../../../utils/date_format.dart';
 
 class RiwayatScreen extends ConsumerWidget {
   const RiwayatScreen({super.key});
@@ -35,12 +35,12 @@ class RiwayatScreen extends ConsumerWidget {
     List<DailySummary> summaries,
   ) {
     if (summaries.isEmpty) {
-      return Center(
+      return const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.history, size: 48, color: AppColors.textMuted),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text(
               'Belum ada riwayat',
               style: TextStyle(fontSize: 15, color: AppColors.textMuted),
@@ -71,10 +71,7 @@ class RiwayatScreen extends ConsumerWidget {
     WidgetRef ref,
     DailySummary summary,
   ) {
-    final dateStr = DateFormat(
-      'EEEE, dd MMM yyyy',
-      'id_ID',
-    ).format(summary.date);
+    final dateStr = AppDateFormat.dayDateLongId.format(summary.date);
     final isProfit = summary.netProfit >= 0;
 
     return GestureDetector(
@@ -92,7 +89,7 @@ class RiwayatScreen extends ConsumerWidget {
             // Date header
             Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.calendar_today,
                   size: 14,
                   color: AppColors.textSecondary,
@@ -137,12 +134,12 @@ class RiwayatScreen extends ConsumerWidget {
               children: [
                 Text(
                   'Masuk ${formatCurrency(summary.totalIncome)}',
-                  style: TextStyle(fontSize: 13, color: AppColors.success),
+                  style: const TextStyle(fontSize: 13, color: AppColors.success),
                 ),
-                Text('  ·  ', style: TextStyle(color: AppColors.textMuted)),
+                const Text('  ·  ', style: TextStyle(color: AppColors.textMuted)),
                 Text(
                   'Keluar ${formatCurrency(summary.totalExpenses)}',
-                  style: TextStyle(fontSize: 13, color: AppColors.error),
+                  style: const TextStyle(fontSize: 13, color: AppColors.error),
                 ),
               ],
             ),
@@ -162,7 +159,7 @@ class RiwayatScreen extends ConsumerWidget {
                 ),
                 Text(
                   '  ·  ${summary.transactionCount} trx',
-                  style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -179,9 +176,9 @@ class RiwayatScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, size: 48, color: AppColors.error),
+            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
             const SizedBox(height: 12),
-            Text(
+            const Text(
               'Gagal memuat riwayat',
               style: TextStyle(
                 fontSize: 16,
@@ -193,7 +190,7 @@ class RiwayatScreen extends ConsumerWidget {
             Text(
               '$error',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(

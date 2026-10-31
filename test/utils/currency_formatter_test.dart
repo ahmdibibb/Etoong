@@ -37,31 +37,4 @@ void main() {
       expect(result, contains('50.000'));
     });
   });
-
-  group('formatCurrencyShort', () {
-    test('below 1000 shows exact amount', () {
-      expect(formatCurrencyShort(999), equals('Rp 999'));
-      expect(formatCurrencyShort(0), equals('Rp 0'));
-    });
-
-    test('thousands abbreviated as rb', () {
-      expect(formatCurrencyShort(5000), equals('Rp 5rb'));
-      expect(formatCurrencyShort(25000), equals('Rp 25rb'));
-      expect(formatCurrencyShort(999000), equals('Rp 999rb'));
-    });
-
-    test('millions abbreviated as jt', () {
-      expect(formatCurrencyShort(1000000), equals('Rp 1.0jt'));
-      expect(formatCurrencyShort(1500000), equals('Rp 1.5jt'));
-      expect(formatCurrencyShort(10000000), equals('Rp 10.0jt'));
-    });
-
-    test('boundary: exactly 1000 → rb', () {
-      expect(formatCurrencyShort(1000), equals('Rp 1rb'));
-    });
-
-    test('boundary: exactly 1000000 → jt', () {
-      expect(formatCurrencyShort(1000000), equals('Rp 1.0jt'));
-    });
-  });
 }

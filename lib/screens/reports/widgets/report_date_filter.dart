@@ -320,9 +320,9 @@ class ReportDateFilter extends ConsumerWidget {
             return Theme(
               data: Theme.of(context).copyWith(
                 colorScheme: const ColorScheme.light(
-                  primary: AppColors.stitchPrimary,
+                  primary: AppColors.accent,
                   onPrimary: Colors.white,
-                  onSurface: AppColors.stitchTextDark,
+                  onSurface: AppColors.ink,
                 ),
               ),
               child: child!,
@@ -351,7 +351,7 @@ class ReportDateFilter extends ConsumerWidget {
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.stitchBorder),
+              side: const BorderSide(color: AppColors.border),
             ),
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -359,7 +359,7 @@ class ReportDateFilter extends ConsumerWidget {
                 IconButton(
                   icon: const Icon(
                     Icons.chevron_left,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                   ),
                   onPressed: () {
                     setDialogState(() => selectedYear--);
@@ -370,13 +370,13 @@ class ReportDateFilter extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                   ),
                 ),
                 IconButton(
                   icon: const Icon(
                     Icons.chevron_right,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                   ),
                   onPressed: selectedYear < now.year
                       ? () {
@@ -413,15 +413,15 @@ class ReportDateFilter extends ConsumerWidget {
                       margin: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: isCurrent
-                            ? AppColors.stitchChipBg
+                            ? AppColors.accentSurface
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isCurrent
-                              ? AppColors.stitchPrimary
+                              ? AppColors.accent
                               : (isDisabled
                                     ? AppColors.borderLight
-                                    : AppColors.stitchBorder),
+                                    : AppColors.border),
                         ),
                       ),
                       child: Center(
@@ -438,8 +438,8 @@ class ReportDateFilter extends ConsumerWidget {
                             color: isDisabled
                                 ? AppColors.borderLight
                                 : (isCurrent
-                                      ? AppColors.stitchPrimary
-                                      : AppColors.stitchTextDark),
+                                      ? AppColors.accent
+                                      : AppColors.ink),
                           ),
                         ),
                       ),

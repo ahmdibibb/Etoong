@@ -6,6 +6,7 @@ import '../../../utils/date_range.dart';
 import '../models/expense_category.dart';
 import '../models/daily_summary.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../../../providers/auth_epoch_provider.dart';
 
 // ============================================
 // REPOSITORY PROVIDER
@@ -22,7 +23,10 @@ final rekapKasRepositoryProvider = Provider<RekapKasRepository>((ref) {
 
 class SelectedDateNotifier extends Notifier<DateTime> {
   @override
-  DateTime build() => DateRange.nowJakarta();
+  DateTime build() {
+    ref.watch(authEpochProvider);
+    return DateRange.nowJakarta();
+  }
 
   void select(DateTime date) => state = date;
 
@@ -45,6 +49,7 @@ final expenseCategoriesProvider =
 class ExpenseCategoriesNotifier extends AsyncNotifier<List<ExpenseCategory>> {
   @override
   Future<List<ExpenseCategory>> build() async {
+    ref.watch(authEpochProvider);
     return _fetchCategories();
   }
 
@@ -78,6 +83,7 @@ final dailySummaryProvider = FutureProvider.family<DailySummary, DateTime>((
   ref,
   date,
 ) async {
+  ref.watch(authEpochProvider);
   try {
     final repository = ref.read(rekapKasRepositoryProvider);
     return await repository.getDailySummary(date);
@@ -100,6 +106,7 @@ final recentSummariesProvider = FutureProvider.family<List<DailySummary>, int>((
   ref,
   days,
 ) async {
+  ref.watch(authEpochProvider);
   try {
     final repository = ref.read(rekapKasRepositoryProvider);
     return await repository.getRecentSummaries(days: days);

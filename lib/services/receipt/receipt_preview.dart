@@ -7,6 +7,8 @@ import '../../providers/settings_provider.dart';
 import 'receipt_widgets.dart';
 import 'receipt_pdf_printer.dart';
 import 'receipt_bluetooth_printer.dart';
+import '../../config/app_constants.dart';
+import '../../utils/date_format.dart';
 
 class ReceiptPreview {
   /// Shows a full-screen receipt preview dialog with print/done actions.
@@ -238,7 +240,7 @@ class ReceiptPreview {
       subtotalAmount: subtotal,
       taxAmount: tax,
       discountAmount: 0,
-      paymentMethod: 'Tunai',
+      paymentMethod: PaymentMethods.cashDb,
       cashierId: 'Budi Santoso',
       createdAt: DateTime.now(),
       items: sampleItems,
@@ -247,7 +249,7 @@ class ReceiptPreview {
     showReceiptDialog(
       context,
       sampleTx,
-      'Tunai',
+      PaymentMethods.tunaiLabel,
       settings,
       receivedAmount: 120000,
       changeAmount: (120000 - total).clamp(0, 1000000),
@@ -1048,7 +1050,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu',
-          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+          AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -1324,7 +1326,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Waktu',
-          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+          AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -1448,11 +1450,13 @@ class ReceiptPreviewDialog extends StatelessWidget {
         // Payment Info
         MockupReceiptRow(
           'Metode Bayar',
-          method == 'Tunai' ? 'Tunai (Cash)' : method,
+          PaymentMethods.isCash(method)
+              ? '${PaymentMethods.tunaiLabel} (Cash)'
+              : method,
           isBold: true,
           isMono: true,
         ),
-        if (method == 'Tunai' && receivedAmount != null) ...[
+        if (PaymentMethods.isCash(method) && receivedAmount != null) ...[
           const SizedBox(height: 4),
           MockupReceiptRow(
             'Bayar (Diterima)',
@@ -1467,7 +1471,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
             isMono: true,
           ),
         ],
-        if (method != 'Tunai') ...[
+        if (!PaymentMethods.isCash(method)) ...[
           const SizedBox(height: 4),
           const MockupReceiptRow(
             'Status',

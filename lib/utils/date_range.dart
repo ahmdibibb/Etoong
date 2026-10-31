@@ -21,9 +21,6 @@ class DateRange {
     return date.toUtc().add(_jakartaOffset);
   }
 
-  /// Today in Jakarta as a midnight DateTime.
-  static DateTime todayJakarta() => startOfDay(nowJakarta());
-
   static DateTime startOfDay(DateTime date) =>
       DateTime(date.year, date.month, date.day);
 

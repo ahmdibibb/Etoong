@@ -3,6 +3,7 @@ import '../models/stock_opname_session.dart';
 import '../models/stock_opname_item.dart';
 import '../services/stock_opname_service.dart';
 import '../utils/app_logger.dart';
+import 'auth_epoch_provider.dart';
 
 // ══════════════════════════════════════════
 // SERVICE PROVIDER
@@ -20,6 +21,7 @@ class StockOpnameSessionsNotifier
     extends AsyncNotifier<List<StockOpnameSession>> {
   @override
   Future<List<StockOpnameSession>> build() async {
+    ref.watch(authEpochProvider);
     final service = ref.watch(stockOpnameServiceProvider);
     return service.getSessions(limit: 50);
   }
@@ -102,6 +104,7 @@ final stockOpnameSessionsProvider =
 
 final stockOpnameSessionDetailProvider = FutureProvider.autoDispose
     .family<StockOpnameSession, String>((ref, sessionId) async {
+      ref.watch(authEpochProvider);
       final service = ref.watch(stockOpnameServiceProvider);
       return service.getSession(sessionId);
     });
@@ -116,6 +119,7 @@ class StockOpnameItemsNotifier
   final String sessionId;
   @override
   Future<List<StockOpnameItem>> build() async {
+    ref.watch(authEpochProvider);
     final service = ref.watch(stockOpnameServiceProvider);
     return service.getSessionItems(sessionId);
   }
@@ -152,6 +156,7 @@ final stockOpnameItemsProvider = AsyncNotifierProvider.autoDispose
 
 final stockOpnameSessionSummaryProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, sessionId) async {
+      ref.watch(authEpochProvider);
       final service = ref.watch(stockOpnameServiceProvider);
       return service.getSessionSummary(sessionId);
     });
@@ -162,7 +167,10 @@ final stockOpnameSessionSummaryProvider = FutureProvider.autoDispose
 
 class StockOpnameFilterNotifier extends Notifier<String> {
   @override
-  String build() => 'all';
+  String build() {
+    ref.watch(authEpochProvider);
+    return 'all';
+  }
 
   void setFilter(String filter) => state = filter;
 }
@@ -174,7 +182,10 @@ final stockOpnameFilterProvider =
 
 class StockOpnameSearchQueryNotifier extends Notifier<String> {
   @override
-  String build() => '';
+  String build() {
+    ref.watch(authEpochProvider);
+    return '';
+  }
 
   void setQuery(String query) => state = query;
 }

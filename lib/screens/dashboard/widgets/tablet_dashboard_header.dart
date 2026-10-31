@@ -6,11 +6,11 @@ import '../../../config/app_theme.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/settings_provider.dart';
 
-/// Top App Bar untuk Tablet Dashboard (Stitch POS Style).
+/// Top App Bar untuk Tablet Dashboard (Tablet Dashboard Style).
 /// Menampilkan Search Input, Indikator Shift Kasir, Status Printer,
 /// Notifikasi, dan Avatar Profil.
-class StitchTabletHeader extends ConsumerWidget {
-  const StitchTabletHeader({
+class TabletDashboardHeader extends ConsumerWidget {
+  const TabletDashboardHeader({
     super.key,
     this.onSearchChanged,
   });
@@ -29,7 +29,9 @@ class StitchTabletHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileProvider);
-    final settings = ref.watch(settingsProvider);
+    final printerName = ref.watch(
+      settingsProvider.select((s) => s.printerName),
+    );
 
     final cashierName = profileAsync.when(
       data: (p) => p?.fullName.trim(),
@@ -41,8 +43,8 @@ class StitchTabletHeader extends ConsumerWidget {
         : 'Kasir';
     final initials = _getInitials(cashierName ?? 'K');
 
-    final hasPrinter = settings.printerName != null && settings.printerName!.isNotEmpty;
-    final printerLabel = hasPrinter ? '${settings.printerName} Siap' : 'Printer Siap';
+    final hasPrinter = printerName != null && printerName.isNotEmpty;
+    final printerLabel = hasPrinter ? '$printerName Siap' : 'Printer Siap';
 
     return Container(
       height: 64,
@@ -50,7 +52,7 @@ class StitchTabletHeader extends ConsumerWidget {
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(
-          bottom: BorderSide(color: AppColors.stitchBorder, width: 1),
+          bottom: BorderSide(color: AppColors.border, width: 1),
         ),
       ),
       child: Row(
@@ -64,36 +66,36 @@ class StitchTabletHeader extends ConsumerWidget {
               textAlignVertical: TextAlignVertical.center,
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: AppColors.stitchTextDark,
+                color: AppColors.ink,
                 fontWeight: FontWeight.w500,
               ),
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
-                fillColor: AppColors.stitchSurface2,
+                fillColor: AppColors.surfaceMuted,
                 hintText: 'Cari pesanan, item, atau SKU (F2)...',
                 hintStyle: GoogleFonts.inter(
                   fontSize: 12.5,
-                  color: AppColors.stitchTextMuted,
+                  color: AppColors.inkMuted,
                   fontWeight: FontWeight.w400,
                 ),
                 prefixIcon: const Icon(
                   Icons.search_rounded,
                   size: 20,
-                  color: AppColors.stitchTextMuted,
+                  color: AppColors.inkMuted,
                 ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.stitchBorder),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.stitchBorder),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.stitchPrimary, width: 1.5),
+                  borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
                 ),
               ),
             ),
@@ -105,9 +107,9 @@ class StitchTabletHeader extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-              color: AppColors.stitchSurface2,
+              color: AppColors.surfaceMuted,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.stitchBorder),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -115,7 +117,7 @@ class StitchTabletHeader extends ConsumerWidget {
                 const Icon(
                   Icons.schedule_rounded,
                   size: 17,
-                  color: AppColors.stitchPrimary,
+                  color: AppColors.accent,
                 ),
                 const SizedBox(width: 8),
                 Column(
@@ -127,7 +129,7 @@ class StitchTabletHeader extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.stitchTextMuted,
+                        color: AppColors.inkMuted,
                         height: 1.1,
                       ),
                     ),
@@ -136,7 +138,7 @@ class StitchTabletHeader extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.stitchTextDark,
+                        color: AppColors.ink,
                         height: 1.2,
                       ),
                     ),
@@ -152,7 +154,7 @@ class StitchTabletHeader extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.stitchChipBg,
+              color: AppColors.accentSurface,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -161,7 +163,7 @@ class StitchTabletHeader extends ConsumerWidget {
                 const Icon(
                   Icons.print_rounded,
                   size: 15,
-                  color: AppColors.stitchPrimary,
+                  color: AppColors.accent,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -169,7 +171,7 @@ class StitchTabletHeader extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.stitchPrimary,
+                    color: AppColors.accent,
                   ),
                 ),
               ],
@@ -183,9 +185,9 @@ class StitchTabletHeader extends ConsumerWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.stitchSurface2,
+              color: AppColors.surfaceMuted,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.stitchBorder),
+              border: Border.all(color: AppColors.border),
             ),
             alignment: Alignment.center,
             child: Stack(
@@ -194,7 +196,7 @@ class StitchTabletHeader extends ConsumerWidget {
                 const Icon(
                   Icons.notifications_none_rounded,
                   size: 20,
-                  color: AppColors.stitchTextDark,
+                  color: AppColors.ink,
                 ),
                 Positioned(
                   top: 0,
@@ -203,7 +205,7 @@ class StitchTabletHeader extends ConsumerWidget {
                     width: 7,
                     height: 7,
                     decoration: const BoxDecoration(
-                      color: AppColors.stitchUnpaid,
+                      color: AppColors.unpaid,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -219,7 +221,7 @@ class StitchTabletHeader extends ConsumerWidget {
             width: 36,
             height: 36,
             decoration: const BoxDecoration(
-              color: AppColors.stitchPrimary,
+              color: AppColors.accent,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,

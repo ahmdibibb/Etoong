@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../utils/date_range.dart';
 import '../models/employee.dart';
 import '../models/attendance_record.dart';
 import '../providers/attendance_providers.dart';
+import '../../../utils/date_format.dart';
 
 class DailyRecapScreen extends ConsumerStatefulWidget {
   const DailyRecapScreen({super.key});
@@ -115,9 +115,9 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: const Border(bottom: BorderSide(color: AppColors.border)),
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
@@ -138,10 +138,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    DateFormat(
-                      'EEEE, dd MMMM yyyy',
-                      'id_ID',
-                    ).format(selectedDate),
+                    AppDateFormat.dayDateLongId.format(selectedDate),
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -293,10 +290,10 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
 
     final bool isHadir = record != null;
     final String jamMasuk = isHadir
-        ? DateFormat('HH:mm').format(record.clockIn)
+        ? AppDateFormat.timeHm.format(record.clockIn)
         : '—';
     final String jamPulang = isHadir && record.isCheckedOut
-        ? DateFormat('HH:mm').format(record.clockOut!)
+        ? AppDateFormat.timeHm.format(record.clockOut!)
         : '—';
 
     String? durasiText;

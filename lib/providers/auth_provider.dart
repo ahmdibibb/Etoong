@@ -3,14 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../services/auth_service.dart';
 import '../models/profile.dart';
-import 'product_provider.dart';
-import 'transaction_provider.dart';
-import 'report_provider.dart';
-import '../features/rekap_kas/providers/rekap_kas_providers.dart';
-import '../features/attendance/providers/attendance_providers.dart';
-import 'saved_order_provider.dart';
-import 'settings_provider.dart';
-import 'cart_provider.dart';
+import 'auth_epoch_provider.dart';
 
 // Auth Service Provider
 final authServiceProvider = Provider<AuthService>((ref) => AuthService());
@@ -48,28 +41,10 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
   @override
   AsyncValue<void> build() => const AsyncValue.data(null);
 
-  /// Invalidate all cached data providers so fresh data loads.
-  // PENTING: Update list ini setiap kali menambah provider baru yang harus di-reset saat login/logout.
-  void _invalidateAllData() {
-    ref.invalidate(profileProvider);
-    ref.invalidate(productsProvider);
-    ref.invalidate(productCountProvider);
-    ref.invalidate(todayStatsProvider);
-    ref.invalidate(recentTransactionsProvider);
-    ref.invalidate(dailySalesProvider);
-    ref.invalidate(filteredTransactionsProvider);
-    ref.invalidate(reportDataProvider);
-    ref.invalidate(expenseCategoriesProvider);
-    ref.invalidate(recentSummariesProvider);
-    ref.invalidate(dailySummaryProvider);
-    ref.invalidate(allEmployeesProvider);
-    ref.invalidate(activeEmployeesProvider);
-    ref.invalidate(savedOrdersProvider);
-    ref.invalidate(activeSavedOrderIdProvider);
-    ref.invalidate(activeSavedOrderNameProvider);
-    ref.invalidate(settingsProvider);
-    ref.invalidate(cartProvider);
-  }
+  /// Naikkan generasi akun: seluruh provider yang menyimpan data akun
+  /// (produk, transaksi, laporan, pengaturan, keranjang, dll.) otomatis
+  /// dibuang cache-nya dan dimuat ulang untuk sesi yang baru.
+  void _bumpAuthEpoch() => ref.read(authEpochProvider.notifier).bump();
 
   Future<bool> signIn(String email, String password) async {
     state = const AsyncValue.loading();
@@ -77,7 +52,7 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
       final authService = ref.read(authServiceProvider);
       await authService.signIn(email: email, password: password);
       state = const AsyncValue.data(null);
-      _invalidateAllData();
+      _bumpAuthEpoch();
       return true;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -95,7 +70,7 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
         fullName: fullName,
       );
       state = const AsyncValue.data(null);
-      _invalidateAllData();
+      _bumpAuthEpoch();
       return null;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -107,7 +82,7 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
   Future<void> signOut() async {
     final authService = ref.read(authServiceProvider);
     await authService.signOut();
-    _invalidateAllData();
+    _bumpAuthEpoch();
     state = const AsyncValue.data(null);
   }
 }

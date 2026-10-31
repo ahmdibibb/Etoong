@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../config/app_theme.dart';
+import '../../../utils/date_format.dart';
 
 class ModernDateRangePicker extends StatefulWidget {
   final DateTime initialStartDate;
@@ -96,7 +96,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
       children: [
         _iconButton(Icons.chevron_left, _prevMonth),
         Text(
-          DateFormat('MMMM yyyy').format(_currentMonth),
+          AppDateFormat.monthYear.format(_currentMonth),
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -170,7 +170,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
       _currentMonth.month,
       0,
     ).day;
-    final totalCells = 42; // 6 rows of 7
+    const totalCells = 42; // 6 rows of 7
 
     List<Widget> cells = [];
     for (int i = 0; i < totalCells; i++) {

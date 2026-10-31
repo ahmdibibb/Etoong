@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../models/attendance_record.dart';
 import '../models/employee.dart';
+import '../../../utils/date_format.dart';
 
 /// Item kartu karyawan modern untuk operasional absensi harian.
 /// Menampilkan avatar inisial, status kerja real-time, dan tombol aksi langsung.
@@ -154,8 +154,8 @@ class EmployeeGridItem extends StatelessWidget {
       final hours = duration.inHours;
       final minutes = duration.inMinutes % 60;
       final durasiText = '${hours}j ${minutes}m';
-      final inTime = DateFormat('HH:mm').format(todayRecord!.clockIn);
-      final outTime = DateFormat('HH:mm').format(todayRecord!.clockOut!);
+      final inTime = AppDateFormat.timeHm.format(todayRecord!.clockIn);
+      final outTime = AppDateFormat.timeHm.format(todayRecord!.clockOut!);
 
       return _statusRow(
         icon: Icons.check_circle_outline,
@@ -170,7 +170,7 @@ class EmployeeGridItem extends StatelessWidget {
     }
 
     // Aktif Bekerja (Sudah Masuk, belum pulang)
-    final jamMasuk = DateFormat('HH:mm').format(todayRecord!.clockIn);
+    final jamMasuk = AppDateFormat.timeHm.format(todayRecord!.clockIn);
     return _statusRow(
       dotColor: const Color(0xFF16A34A),
       text: 'Sedang Bekerja • Masuk $jamMasuk WIB',

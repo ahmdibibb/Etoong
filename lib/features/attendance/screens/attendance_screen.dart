@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../utils/app_logger.dart';
@@ -17,6 +16,7 @@ import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
 import '../widgets/employee_grid_item.dart';
 import '../widgets/pin_keypad.dart';
+import '../../../utils/date_format.dart';
 
 enum AttendanceFilterTab { all, notCheckedIn, working, checkedOut }
 
@@ -154,7 +154,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   ),
                 ),
                 Text(
-                  DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(today),
+                  AppDateFormat.dayDateLongId.format(today),
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: const Color(0xFF64748B),
@@ -976,8 +976,8 @@ class _AttendanceBottomSheetState
 
   Widget _buildCompletedInfo() {
     final record = widget.todayRecord!;
-    final jamMasuk = DateFormat('HH:mm').format(record.clockIn);
-    final jamPulang = DateFormat('HH:mm').format(record.clockOut!);
+    final jamMasuk = AppDateFormat.timeHm.format(record.clockIn);
+    final jamPulang = AppDateFormat.timeHm.format(record.clockOut!);
     final duration = record.workDuration!;
     final hours = duration.inHours;
     final minutes = duration.inMinutes % 60;

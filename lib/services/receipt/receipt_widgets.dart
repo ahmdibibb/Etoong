@@ -178,7 +178,7 @@ class _SawtoothPainter extends CustomPainter {
       oldDelegate.color != color || oldDelegate.isTop != isTop;
 }
 
-/// Simulated Vector QR Code matching Stitch design.
+/// Simulated Vector QR Code matching dashboard design.
 class ReceiptQrSimulator extends StatelessWidget {
   final String receiptCode;
   final double size;
@@ -289,7 +289,7 @@ class _QrSimulatorPainter extends CustomPainter {
     drawFinder(17, 1);
     drawFinder(1, 17);
 
-    // Simulated data grid points matching Stitch thermal receipt
+    // Simulated data grid points matching thermal receipt
     const points = [
       [9, 2, 2, 1],
       [12, 1, 1, 3],

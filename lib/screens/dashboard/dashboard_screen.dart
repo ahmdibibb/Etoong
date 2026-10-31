@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -17,13 +16,14 @@ import '../../widgets/hamburger_button.dart';
 import 'widgets/recent_transactions_section.dart';
 import 'widgets/revenue_chart_section.dart';
 import 'widgets/stats_section.dart';
-import 'widgets/stitch_low_stock_card.dart';
-import 'widgets/stitch_metrics_row.dart';
-import 'widgets/stitch_payment_methods_card.dart';
-import 'widgets/stitch_recent_transactions_card.dart';
-import 'widgets/stitch_tablet_header.dart';
-import 'widgets/stitch_weekly_chart_card.dart';
-import 'widgets/stitch_welcome_banner.dart';
+import 'widgets/tablet_low_stock_card.dart';
+import 'widgets/tablet_metrics_row.dart';
+import 'widgets/tablet_payment_methods_card.dart';
+import 'widgets/tablet_recent_transactions_card.dart';
+import 'widgets/tablet_dashboard_header.dart';
+import 'widgets/tablet_weekly_sales_chart_card.dart';
+import 'widgets/tablet_welcome_banner.dart';
+import '../../utils/date_format.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -64,7 +64,7 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   // ═════════════════════════════════════════════════════════════════════════════
-  // TABLET SCREEN (Stitch POS Dashboard Design)
+  // TABLET SCREEN (Tablet Dashboard Design)
   // ═════════════════════════════════════════════════════════════════════════════
   Widget _buildTabletScreen(BuildContext context, WidgetRef ref) {
     return Scaffold(
@@ -73,13 +73,13 @@ class DashboardScreen extends ConsumerWidget {
         child: Column(
           children: [
             // ─── 1. Top Fixed Header Bar (Search, Statuses, Notifications, Profile) ───
-            const StitchTabletHeader(),
-            const Divider(height: 1, thickness: 1, color: AppColors.stitchBorder),
+            const TabletDashboardHeader(),
+            const Divider(height: 1, thickness: 1, color: AppColors.border),
 
             // ─── 2. Scrollable Body Content ───
             Expanded(
               child: RefreshIndicator(
-                color: AppColors.stitchPrimary,
+                color: AppColors.accent,
                 backgroundColor: Colors.white,
                 onRefresh: () async => _refresh(ref),
                 child: const SingleChildScrollView(
@@ -89,11 +89,11 @@ class DashboardScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // A. Welcome Greeting & Action CTAs
-                      StitchWelcomeBanner(),
+                      TabletWelcomeBanner(),
                       SizedBox(height: 20),
 
                       // B. 4 Key Stat Metric Cards Row
-                      StitchMetricsRow(),
+                      TabletMetricsRow(),
                       SizedBox(height: 24),
 
                       // C. Two-Column Split Layout
@@ -105,9 +105,9 @@ class DashboardScreen extends ConsumerWidget {
                             flex: 7,
                             child: Column(
                               children: [
-                                StitchWeeklyChartCard(),
+                                TabletWeeklySalesChartCard(),
                                 SizedBox(height: 20),
-                                StitchPaymentMethodsCard(),
+                                TabletPaymentMethodsCard(),
                               ],
                             ),
                           ),
@@ -118,9 +118,9 @@ class DashboardScreen extends ConsumerWidget {
                             flex: 5,
                             child: Column(
                               children: [
-                                StitchRecentTransactionsCard(),
+                                TabletRecentTransactionsCard(),
                                 SizedBox(height: 20),
-                                StitchLowStockCard(),
+                                TabletLowStockCard(),
                               ],
                             ),
                           ),
@@ -142,43 +142,43 @@ class DashboardScreen extends ConsumerWidget {
   // ═════════════════════════════════════════════════════════════════════════════
   Widget _buildMobileScreen(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileProvider);
-    final settings = ref.watch(settingsProvider);
+    final storeName = ref.watch(settingsProvider.select((s) => s.storeName));
 
     final now = DateRange.nowJakarta();
-    final formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
+    final formattedDate = AppDateFormat.dayDateLongNId.format(now);
     final topPadding = MediaQuery.of(context).padding.top;
-    final headerBannerHeight = topPadding + _headerContentHeight(context);
+    final headerBannerHeight = topPadding + 205.0;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
       drawer: const AppDrawer(),
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // ─── Atmospheric Navy Banner (Scrolls with page & covers overscroll) ───
-            Positioned(
-              top: -400,
-              left: 0,
-              right: 0,
-              height: 400 + headerBannerHeight,
-              child: Container(color: const Color(0xFF0F172A)),
-            ),
+        child: RefreshIndicator(
+          color: Colors.white,
+          backgroundColor: const Color(0xFF0F172A),
+          onRefresh: () async => _refresh(ref),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // ─── 1. Atmospheric Navy Banner (Scrolls with page & covers overscroll) ───
+                Positioned(
+                  top: -400,
+                  left: 0,
+                  right: 0,
+                  height: 400 + headerBannerHeight,
+                  child: Container(color: const Color(0xFF0F172A)),
+                ),
 
-            // ─── Header navy ───
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
+                // ─── 2. Content Column ───
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 8),
+                      SizedBox(height: topPadding + 8),
 
                       // ─── Top App Bar on Dark Header ───
                       Row(
@@ -205,8 +205,8 @@ class DashboardScreen extends ConsumerWidget {
                                     ),
                                   ),
                                   Text(
-                                    settings.storeName.isNotEmpty
-                                        ? settings.storeName
+                                    storeName.isNotEmpty
+                                        ? storeName
                                         : 'Toko Utama',
                                     style: GoogleFonts.inter(
                                       fontSize: 11,
@@ -305,61 +305,34 @@ class DashboardScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+
+                      const SizedBox(height: 18),
+
+                      // ─── Floating Hero Card (StatsSection overlapping header into body) ───
+                      const StatsSection(),
+
+                      const SizedBox(height: 20),
+
+                      // ─── Quick Actions Row ───
+                      _buildQuickActions(context),
+
+                      const SizedBox(height: 22),
+
+                      // ─── Tren Penjualan 7 Hari ───
+                      const RevenueChartSection(),
+
+                      const SizedBox(height: 22),
+
+                      // ─── Transaksi Terakhir ───
+                      const RecentTransactionsSection(),
+
+                      const SizedBox(height: 32),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
-
-            // ─── Body ponsel ───
-            Positioned.fill(
-              child: RefreshIndicator(
-                color: Colors.white,
-                backgroundColor: const Color(0xFF0F172A),
-                onRefresh: () async => _refresh(ref),
-                child: _buildMobileBody(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  double _headerContentHeight(BuildContext context) => 148.0;
-
-  Widget _buildMobileBody(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(height: topPadding + _headerContentHeight(context) + 8),
-
-            // ─── Floating Hero Card (StatsSection overlapping header into body) ───
-            const StatsSection(),
-
-            const SizedBox(height: 20),
-
-            // ─── Quick Actions Row ───
-            _buildQuickActions(context),
-
-            const SizedBox(height: 22),
-
-            // ─── Tren Penjualan 7 Hari ───
-            const RevenueChartSection(),
-
-            const SizedBox(height: 22),
-
-            // ─── Transaksi Terakhir ───
-            const RecentTransactionsSection(),
-
-            const SizedBox(height: 32),
-          ],
+          ),
         ),
       ),
     );

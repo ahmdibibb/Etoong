@@ -1,24 +1,38 @@
 import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 import '../models/transaction.dart';
+import '../utils/app_logger.dart';
 import '../utils/date_range.dart';
 
 class TransactionService {
   final _client = SupabaseConfig.client;
 
+  /// Ukuran satu halaman query daftar transaksi.
+  static const int _pageSize = 500;
+
+  /// Kolom transaksi yang benar-benar dibaca `Transaction.fromJson`.
+  /// Menghindari `select('*')` yang ikut menarik kolom tak terpakai.
+  static const String _transactionColumns =
+      'id, invoice_number, total_amount, payment_method, cashier_id, '
+      'created_at, subtotal, discount_amount, tax_amount, status, '
+      'is_tax_exempt, tax_exempt_reason, voided_at, voided_by, void_reason';
+
   /// Create a transaction with its items atomically via Supabase RPC.
   ///
-  /// PENTING: Setelah migrasi Phase 3:
-  /// - Harga tetap dari client (bukan dari database)
+  /// PENTING: seluruh angka uang dihitung ulang di server
+  /// (`create_transaction_with_items`), bukan dipercaya dari client:
+  /// - `product_name` dan `product_price` diambil dari tabel `products`
+  ///   (nilai yang dikirim client diabaikan → harga tidak bisa diakali)
   /// - Diskon bisa per item DAN per transaksi
-  /// - Pajak dihitung server berdasarkan stores.tax_rate
+  /// - Pajak dihitung server berdasarkan `stores.tax_rate`
   /// - Kasir bisa pilih tax exempt dengan alasan
-  /// - Parameter totalAmount hanya untuk validasi (toleransi ±1 rupiah)
+  /// - `totalAmount` ikut dikirim tetapi hanya untuk kompatibilitas;
+  ///   server menghitung `total_amount` sendiri dari item + diskon + pajak
   ///
   /// Parameter items harus berisi:
-  /// - product_id: UUID produk (optional, bisa null)
-  /// - product_name: Nama produk (wajib)
-  /// - product_price: Harga produk (wajib, dari client)
+  /// - product_id: UUID produk (wajib, harus milik toko ini)
+  /// - product_name: nama tampilan (server menimpa dengan nama di database)
+  /// - product_price: harga saat ini (server menimpa dengan harga di database)
   /// - discount_amount: Diskon per item dalam rupiah (optional, default 0)
   /// - quantity: Jumlah item (wajib)
   ///
@@ -61,48 +75,72 @@ class TransactionService {
     );
   }
 
-  /// Fetch a single transaction with its items
-  Future<Transaction> fetchTransactionById(String id) async {
-    final response = await _client
-        .from(SupaTables.transactions)
-        .select('*, ${SupaTables.transactionItems}(*)')
-        .eq('id', id)
-        .single();
-    return Transaction.fromJson(response);
-  }
-
-  /// Fetch transactions within a date range
+  /// Fetch transactions within a date range.
+  ///
+  /// Dibaca per halaman 500 baris (`.range()`) supaya satu request tidak
+  /// pernah menarik seluruh riwayat sekaligus, sementara isi daftar tetap
+  /// lengkap untuk rentang tanggal yang diminta — termasuk rentang "Custom"
+  /// di laporan. Kolom diambil eksplisit, bukan `*`.
   Future<List<Transaction>> fetchTransactions({
     DateTime? startDate,
     DateTime? endDate,
     String? paymentMethod,
   }) async {
-    var query = _client
-        .from(SupaTables.transactions)
-        .select('*, ${SupaTables.transactionItems}(*)')
-        .eq('status', 'completed');
+    try {
+      final transactions = <Transaction>[];
+      var offset = 0;
 
-    if (startDate != null) {
-      query = query.gte(
-        'created_at',
-        DateRange.startOfDay(startDate).toUtc().toIso8601String(),
+      while (true) {
+        var query = _client
+            .from(SupaTables.transactions)
+            .select(
+              '$_transactionColumns, ${SupaTables.transactionItems}(*)',
+            )
+            .eq('status', 'completed');
+
+        if (startDate != null) {
+          query = query.gte(
+            'created_at',
+            DateRange.startOfDay(startDate).toUtc().toIso8601String(),
+          );
+        }
+        if (endDate != null) {
+          query = query.lt(
+            'created_at',
+            DateRange.startOfNextDay(endDate).toUtc().toIso8601String(),
+          );
+        }
+        if (paymentMethod != null && paymentMethod.isNotEmpty) {
+          query = query.eq('payment_method', paymentMethod);
+        }
+
+        final page =
+            await query
+                .order('created_at', ascending: false)
+                .order('id', ascending: true)
+                .range(offset, offset + _pageSize - 1)
+                as List;
+
+        transactions.addAll(
+          page.map(
+            (json) => Transaction.fromJson(json as Map<String, dynamic>),
+          ),
+        );
+
+        if (page.length < _pageSize) break;
+        offset += _pageSize;
+      }
+
+      return transactions;
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error fetching transactions',
+        tag: 'TransactionService',
+        error: e,
+        stackTrace: stackTrace,
       );
+      rethrow;
     }
-    if (endDate != null) {
-      query = query.lt(
-        'created_at',
-        DateRange.startOfNextDay(endDate).toUtc().toIso8601String(),
-      );
-    }
-    if (paymentMethod != null && paymentMethod.isNotEmpty) {
-      query = query.eq('payment_method', paymentMethod);
-    }
-
-    final response = await query.order('created_at', ascending: false);
-
-    return (response as List)
-        .map((json) => Transaction.fromJson(json as Map<String, dynamic>))
-        .toList();
   }
 
   /// Fetch today's transactions (full data with items for receipt/detail)
@@ -111,67 +149,76 @@ class TransactionService {
     return fetchTransactions(startDate: today, endDate: today);
   }
 
-  /// Lightweight: get today's transaction count and total (no items join)
+  /// Lightweight: get today's transaction count and total (no items join).
+  ///
+  /// Memakai RPC agregat `get_daily_summaries(1)`: server yang menjumlahkan,
+  /// jadi tidak ada baris transaksi yang perlu diunduh dan di-`fold` di
+  /// perangkat. Angkanya identik dengan sebelumnya karena `gross_total`
+  /// adalah `SUM(total_amount)` untuk transaksi berstatus `completed`.
   Future<Map<String, dynamic>> getTodayStats() async {
-    final today = DateRange.startOfDay(DateRange.nowJakarta());
+    try {
+      final response = await _client.rpc(
+        'get_daily_summaries',
+        params: {'p_days': 1},
+      );
 
-    final response = await _client
-        .from(SupaTables.transactions)
-        .select('total_amount, payment_method')
-        .eq('status', 'completed')
-        .gte('created_at', today.toUtc().toIso8601String())
-        .lt(
-          'created_at',
-          DateRange.startOfNextDay(today).toUtc().toIso8601String(),
-        );
+      final rows = response as List?;
+      if (rows == null || rows.isEmpty) {
+        return {'count': 0, 'total': 0};
+      }
 
-    final data = response as List;
-    final total = data.fold<int>(
-      0,
-      (sum, tx) => sum + (tx['total_amount'] as num).toInt(),
-    );
-    return {'count': data.length, 'total': total};
+      final today = rows.first as Map<String, dynamic>;
+      return {
+        'count': (today['transaction_count'] as num?)?.toInt() ?? 0,
+        'total': (today['gross_total'] as num?)?.toInt() ?? 0,
+      };
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error getting today stats',
+        tag: 'TransactionService',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
-
   /// Get daily sales summary for chart (last 7 days)
+  ///
+  /// Memakai RPC agregat `get_daily_summaries(7)` lalu mengurutkan hasilnya
+  /// naik (terlama → hari ini) supaya urutan pembacaan grafik tidak berubah.
   Future<List<Map<String, dynamic>>> getDailySalesSummary() async {
-    final today = DateRange.startOfDay(DateRange.nowJakarta());
-    final startOfDay = today.subtract(const Duration(days: 6));
+    try {
+      final response = await _client.rpc(
+        'get_daily_summaries',
+        params: {'p_days': 7},
+      );
 
-    final response = await _client
-        .from(SupaTables.transactions)
-        .select('created_at, total_amount')
-        .eq('status', 'completed')
-        .gte('created_at', startOfDay.toUtc().toIso8601String())
-        .lt(
-          'created_at',
-          DateRange.startOfNextDay(today).toUtc().toIso8601String(),
-        )
-        .limit(5000);
+      final rows = response as List?;
+      if (rows == null) return [];
 
-    final transactionsData = response as List;
+      final dailySales = rows.map((row) {
+        final entry = row as Map<String, dynamic>;
+        return {
+          'date': entry['date'].toString(),
+          'total': (entry['gross_total'] as num?)?.toInt() ?? 0,
+        };
+      }).toList();
 
-    // Group by date in Asia/Jakarta timezone
-    final Map<String, int> dailySales = {};
-    for (var i = 0; i < 7; i++) {
-      final date = startOfDay.add(Duration(days: i));
-      final key = DateRange.toDateString(date);
-      dailySales[key] = 0;
+      // RPC mengembalikan urutan turun (hari ini lebih dulu).
+      dailySales.sort(
+        (a, b) => (a['date'] as String).compareTo(b['date'] as String),
+      );
+
+      return dailySales;
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error getting daily sales summary',
+        tag: 'TransactionService',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
     }
-
-    for (final tx in transactionsData) {
-      final rawUtc = DateTime.parse(tx['created_at'] as String);
-      final createdAtJakarta = DateRange.toJakarta(rawUtc);
-      final key = DateRange.toDateString(createdAtJakarta);
-      if (dailySales.containsKey(key)) {
-        dailySales[key] =
-            dailySales[key]! + (tx['total_amount'] as num).toInt();
-      }
-    }
-
-    return dailySales.entries
-        .map((e) => {'date': e.key, 'total': e.value})
-        .toList();
   }
 }

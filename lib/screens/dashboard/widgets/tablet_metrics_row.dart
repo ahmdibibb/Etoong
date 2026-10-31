@@ -7,10 +7,10 @@ import '../../../features/rekap_kas/providers/rekap_kas_providers.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
 
-/// Key Metrics Row (4 Cards - Stitch POS Style)
+/// Key Metrics Row (4 Cards - Tablet Dashboard Style)
 /// Menampilkan: Penjualan Hari Ini, Total Pengeluaran, Kas di Laci, dan Rata-rata Transaksi.
-class StitchMetricsRow extends ConsumerWidget {
-  const StitchMetricsRow({super.key});
+class TabletMetricsRow extends ConsumerWidget {
+  const TabletMetricsRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,8 +42,8 @@ class StitchMetricsRow extends ConsumerWidget {
             title: 'Penjualan Hari Ini',
             amount: formatCurrency(todayTotal),
             icon: Icons.trending_up_rounded,
-            iconBg: AppColors.stitchChipBg,
-            iconColor: AppColors.stitchPrimary,
+            iconBg: AppColors.accentSurface,
+            iconColor: AppColors.accent,
             bottomWidget: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -51,13 +51,13 @@ class StitchMetricsRow extends ConsumerWidget {
                   '$txCount Pesanan selesai',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: AppColors.stitchTextMuted,
+                    color: AppColors.inkMuted,
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.stitchChipBg,
+                    color: AppColors.accentSurface,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -65,7 +65,7 @@ class StitchMetricsRow extends ConsumerWidget {
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.stitchPrimary,
+                      color: AppColors.accent,
                     ),
                   ),
                 ),
@@ -82,15 +82,15 @@ class StitchMetricsRow extends ConsumerWidget {
             title: 'Total Pengeluaran',
             amount: formatCurrency(totalExpenses),
             icon: Icons.receipt_long_rounded,
-            iconBg: AppColors.stitchUnpaidBg,
-            iconColor: AppColors.stitchUnpaid,
+            iconBg: AppColors.unpaidSurface,
+            iconColor: AppColors.unpaid,
             bottomWidget: Text(
               'Belanja Bahan & Operasional',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: AppColors.stitchTextMuted,
+                color: AppColors.inkMuted,
               ),
             ),
           ),
@@ -103,9 +103,9 @@ class StitchMetricsRow extends ConsumerWidget {
           child: _MetricCard(
             title: 'Kas di Laci (Cash Drawer)',
             amount: formatCurrency(netCash),
-            amountColor: AppColors.stitchPrimary,
+            amountColor: AppColors.accent,
             icon: Icons.savings_outlined,
-            iconBg: AppColors.stitchContainerLow,
+            iconBg: AppColors.accentContainer,
             iconColor: const Color(0xFF006877),
             bottomWidget: Text(
               'Saldo Awal + Tunai Masuk',
@@ -113,7 +113,7 @@ class StitchMetricsRow extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: AppColors.stitchTextMuted,
+                color: AppColors.inkMuted,
               ),
             ),
           ),
@@ -128,14 +128,14 @@ class StitchMetricsRow extends ConsumerWidget {
             amount: formatCurrency(avgBasket),
             icon: Icons.calculate_outlined,
             iconBg: const Color(0xFFDAEAF8),
-            iconColor: AppColors.stitchAccent,
+            iconColor: AppColors.accentLight,
             bottomWidget: Text(
               'Rasio basket belanja stabil',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: AppColors.stitchTextMuted,
+                color: AppColors.inkMuted,
               ),
             ),
           ),
@@ -171,7 +171,7 @@ class _MetricCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.stitchBorder),
+        border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -196,7 +196,7 @@ class _MetricCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.stitchTextMuted,
+                    color: AppColors.inkMuted,
                   ),
                 ),
               ),
@@ -221,7 +221,7 @@ class _MetricCard extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: amountColor ?? AppColors.stitchTextDark,
+              color: amountColor ?? AppColors.ink,
               letterSpacing: -0.5,
             ),
           ),

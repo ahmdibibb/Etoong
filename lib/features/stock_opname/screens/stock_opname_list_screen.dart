@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_session.dart';
+import '../../../utils/date_format.dart';
 
 class StockOpnameListScreen extends ConsumerStatefulWidget {
   const StockOpnameListScreen({super.key});
@@ -141,8 +141,8 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
   }
 
   Widget _buildSessionCard(StockOpnameSession session) {
-    final dateFormat = DateFormat('dd MMMM yyyy', 'id_ID');
-    final timeFormat = DateFormat('HH:mm', 'id_ID');
+    final dateFormat = AppDateFormat.dateLongId;
+    final timeFormat = AppDateFormat.timeHmId;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),

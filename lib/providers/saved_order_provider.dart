@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item.dart';
 import '../utils/app_logger.dart';
 import 'auth_provider.dart';
+import 'auth_epoch_provider.dart';
 
 const _legacySavedOrdersKey = 'saved_orders';
 
@@ -49,6 +50,7 @@ class SavedOrder {
 class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
   @override
   List<SavedOrder> build() {
+    ref.watch(authEpochProvider);
     final userId = ref.watch(currentUserIdProvider);
     if (userId == null) return [];
     _loadFromDisk(userId);
@@ -105,6 +107,10 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
     await prefs.setString(_ordersKey(userId), jsonString);
   }
 
+  /// Jumlah order tersimpan yang dipertahankan. Order paling lama dibuang
+  /// lebih dulu supaya SharedPreferences tidak tumbuh tanpa batas.
+  static const int maxSavedOrders = 20;
+
   void saveOrder(String tableName, List<CartItem> items) {
     if (ref.read(currentUserIdProvider) == null) return;
     final order = SavedOrder(
@@ -113,7 +119,10 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
       items: List.from(items),
       createdAt: DateTime.now(),
     );
-    state = [...state, order];
+    final next = [...state, order];
+    state = next.length > maxSavedOrders
+        ? next.sublist(next.length - maxSavedOrders)
+        : next;
     _saveToDisk();
   }
 

@@ -7,11 +7,11 @@ import '../../../config/app_theme.dart';
 import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
 
-/// Low Stock Alert Card (Stitch POS Style)
+/// Low Stock Alert Card (Tablet Dashboard Style)
 /// Menampilkan daftar produk dengan stok di bawah batas minimum (<= 10 unit),
 /// tingkat urgensi restock, dan tombol cepat ke halaman inventori/produk.
-class StitchLowStockCard extends ConsumerWidget {
-  const StitchLowStockCard({super.key});
+class TabletLowStockCard extends ConsumerWidget {
+  const TabletLowStockCard({super.key});
 
   IconData _getProductIcon(Product product) {
     final cat = product.category.toLowerCase();
@@ -37,7 +37,7 @@ class StitchLowStockCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.stitchBorder),
+        border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -52,7 +52,7 @@ class StitchLowStockCard extends ConsumerWidget {
           child: Center(
             child: CircularProgressIndicator(
               strokeWidth: 2.5,
-              color: AppColors.stitchPrimary,
+              color: AppColors.accent,
             ),
           ),
         ),
@@ -63,7 +63,7 @@ class StitchLowStockCard extends ConsumerWidget {
               'Gagal memuat status stok: $err',
               style: GoogleFonts.inter(
                 fontSize: 12.5,
-                color: AppColors.stitchTextSecondary,
+                color: AppColors.inkMuted,
               ),
             ),
           ),
@@ -89,7 +89,7 @@ class StitchLowStockCard extends ConsumerWidget {
                       const Icon(
                         Icons.warning_amber_rounded,
                         size: 22,
-                        color: AppColors.stitchUnpaid,
+                        color: AppColors.unpaid,
                       ),
                       const SizedBox(width: 8),
                       Text(
@@ -97,7 +97,7 @@ class StitchLowStockCard extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.stitchTextDark,
+                          color: AppColors.ink,
                           letterSpacing: -0.2,
                         ),
                       ),
@@ -106,7 +106,7 @@ class StitchLowStockCard extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: count > 0 ? AppColors.stitchUnpaidBg : const Color(0xFFE8F5E9),
+                      color: count > 0 ? AppColors.unpaidSurface : const Color(0xFFE8F5E9),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -114,7 +114,7 @@ class StitchLowStockCard extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: count > 0 ? AppColors.stitchUnpaid : const Color(0xFF2E7D32),
+                        color: count > 0 ? AppColors.unpaid : const Color(0xFF2E7D32),
                       ),
                     ),
                   ),
@@ -128,7 +128,7 @@ class StitchLowStockCard extends ConsumerWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.stitchSurface2,
+                    color: AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
@@ -144,7 +144,7 @@ class StitchLowStockCard extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.stitchTextDark,
+                          color: AppColors.ink,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -153,7 +153,7 @@ class StitchLowStockCard extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
-                          color: AppColors.stitchTextSecondary,
+                          color: AppColors.inkMuted,
                         ),
                       ),
                     ],
@@ -172,10 +172,10 @@ class StitchLowStockCard extends ConsumerWidget {
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: AppColors.stitchUnpaidBg.withValues(alpha: 0.45),
+                        color: AppColors.unpaidSurface.withValues(alpha: 0.45),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: AppColors.stitchUnpaid.withValues(alpha: 0.15),
+                          color: AppColors.unpaid.withValues(alpha: 0.15),
                         ),
                       ),
                       child: Row(
@@ -198,7 +198,7 @@ class StitchLowStockCard extends ConsumerWidget {
                             child: Icon(
                               _getProductIcon(item),
                               size: 20,
-                              color: AppColors.stitchUnpaid,
+                              color: AppColors.unpaid,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -215,7 +215,7 @@ class StitchLowStockCard extends ConsumerWidget {
                                   style: GoogleFonts.inter(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.stitchTextDark,
+                                    color: AppColors.ink,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -223,7 +223,7 @@ class StitchLowStockCard extends ConsumerWidget {
                                   'Batas Minimum: 10 Unit',
                                   style: GoogleFonts.inter(
                                     fontSize: 11.5,
-                                    color: AppColors.stitchTextSecondary,
+                                    color: AppColors.inkMuted,
                                   ),
                                 ),
                               ],
@@ -239,7 +239,7 @@ class StitchLowStockCard extends ConsumerWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.stitchUnpaid,
+                                  color: AppColors.unpaid,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -251,8 +251,8 @@ class StitchLowStockCard extends ConsumerWidget {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: isCritical
-                                      ? AppColors.stitchUnpaid
-                                      : AppColors.stitchTextSecondary,
+                                      ? AppColors.unpaid
+                                      : AppColors.inkMuted,
                                 ),
                               ),
                             ],
@@ -275,9 +275,9 @@ class StitchLowStockCard extends ConsumerWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: AppColors.stitchSurface2,
+                      color: AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.stitchBorder.withValues(alpha: 0.5)),
+                      border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
                     ),
                     child: Center(
                       child: Row(
@@ -286,7 +286,7 @@ class StitchLowStockCard extends ConsumerWidget {
                           const Icon(
                             Icons.inventory_rounded,
                             size: 17,
-                            color: AppColors.stitchPrimary,
+                            color: AppColors.accent,
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -294,7 +294,7 @@ class StitchLowStockCard extends ConsumerWidget {
                             style: GoogleFonts.inter(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.stitchPrimary,
+                              color: AppColors.accent,
                             ),
                           ),
                         ],

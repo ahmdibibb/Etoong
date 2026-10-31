@@ -1,30 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AuthLogo extends StatelessWidget {
-  const AuthLogo({super.key});
+  final double size;
+  final bool showText;
+  final double fontSize;
+
+  const AuthLogo({
+    super.key,
+    this.size = 64,
+    this.showText = true,
+    this.fontSize = 26,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 160,
-          height: 160,
-          decoration: const BoxDecoration(shape: BoxShape.circle),
+          width: size,
+          height: size,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x12000000),
+                blurRadius: 16,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
           child: ClipOval(
             child: Image.asset('assets/images/icon.png', fit: BoxFit.cover),
           ),
         ),
-        const SizedBox(height: 24),
-        const Text(
-          'Etoong',
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF1A1A1A),
-            letterSpacing: -0.5,
+        if (showText) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Etoong',
+            style: GoogleFonts.inter(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF1A2B48),
+              letterSpacing: -0.5,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

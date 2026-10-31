@@ -209,7 +209,7 @@ class _ManageCategoriesScreenState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
               'Kategori tidak bisa dihapus karena masih dipakai pengeluaran.',
             ),

@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import '../models/transaction.dart';
 import '../providers/settings_provider.dart';
 import 'receipt/receipt_preview.dart';
-import 'receipt/receipt_pdf_printer.dart';
-import 'receipt/receipt_bluetooth_printer.dart';
 
 /// Service responsible for all receipt operations:
 /// - Showing the receipt preview dialog for Pembayaran, Tagihan, or Dapur
@@ -52,53 +50,4 @@ class ReceiptService {
     );
   }
 
-  /// Routes to Bluetooth or system PDF printing based on settings.
-  static Future<void> printReceipt(
-    Transaction transaction,
-    SettingsState settings,
-    String method, {
-    int? receivedAmount,
-    int? changeAmount,
-    bool isBill = false,
-    String receiptType = 'Pembayaran',
-    String? cashierName,
-    String? orderName,
-  }) async {
-    final int subtotal = transaction.resolvedSubtotal;
-    final int taxAmount = transaction.resolvedTax;
-
-    // Route to Bluetooth if configured
-    if (settings.printerMacAddress != null &&
-        settings.printerMacAddress!.isNotEmpty) {
-      await ReceiptBluetoothPrinter.printBluetooth(
-        transaction,
-        settings,
-        method,
-        subtotal,
-        taxAmount,
-        receivedAmount: receivedAmount,
-        changeAmount: changeAmount,
-        isBill: isBill,
-        receiptType: receiptType,
-        cashierName: cashierName,
-        orderName: orderName,
-      );
-      return;
-    }
-
-    // Fallback: system PDF print dialog
-    await ReceiptPdfPrinter.printPdf(
-      transaction,
-      settings,
-      method,
-      subtotal,
-      taxAmount,
-      receivedAmount: receivedAmount,
-      changeAmount: changeAmount,
-      isBill: isBill,
-      receiptType: receiptType,
-      cashierName: cashierName,
-      orderName: orderName,
-    );
-  }
 }

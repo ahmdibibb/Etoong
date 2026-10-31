@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
 import '../services/transaction_service.dart';
+import 'auth_epoch_provider.dart';
 
 final transactionServiceProvider = Provider<TransactionService>(
   (ref) => TransactionService(),
@@ -8,6 +9,7 @@ final transactionServiceProvider = Provider<TransactionService>(
 
 // Lightweight today stats (count + total only, no items join)
 final todayStatsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  ref.watch(authEpochProvider);
   final service = ref.watch(transactionServiceProvider);
   return service.getTodayStats();
 });
@@ -16,6 +18,7 @@ final todayStatsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
 final recentTransactionsProvider = FutureProvider<List<Transaction>>((
   ref,
 ) async {
+  ref.watch(authEpochProvider);
   final service = ref.watch(transactionServiceProvider);
   // Fetch with items so detail sheet can show order details
   return service.fetchTodayTransactions();
@@ -25,6 +28,7 @@ final recentTransactionsProvider = FutureProvider<List<Transaction>>((
 final dailySalesProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
 ) async {
+  ref.watch(authEpochProvider);
   final service = ref.watch(transactionServiceProvider);
   return service.getDailySalesSummary();
 });
@@ -71,7 +75,10 @@ class TransactionFilterState {
 
 class TransactionFilterNotifier extends Notifier<TransactionFilterState> {
   @override
-  TransactionFilterState build() => const TransactionFilterState();
+  TransactionFilterState build() {
+    ref.watch(authEpochProvider);
+    return const TransactionFilterState();
+  }
 
   void update(TransactionFilterState newState) => state = newState;
 }
@@ -84,6 +91,7 @@ final transactionFilterProvider =
 final filteredTransactionsProvider = FutureProvider<List<Transaction>>((
   ref,
 ) async {
+  ref.watch(authEpochProvider);
   final service = ref.watch(transactionServiceProvider);
   final filter = ref.watch(transactionFilterProvider);
 

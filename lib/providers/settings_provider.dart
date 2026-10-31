@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/store_service.dart';
 import '../utils/app_logger.dart';
 import 'auth_provider.dart';
+import 'auth_epoch_provider.dart';
 
 class SettingsState {
   /// id toko aktif (profiles.store_id). Null jika user belum punya toko.
@@ -242,6 +243,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   @override
   SettingsState build() {
+    ref.watch(authEpochProvider);
     final userId = ref.watch(currentUserIdProvider);
     if (userId == null) {
       return SettingsState.initial();
@@ -560,48 +562,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
   /// Toggle fitur manajemen stok/inventaris untuk toko aktif.
   Future<bool> updateInventoryEnabled(bool enabled) {
     return updateSettings(state.copyWith(inventoryEnabled: enabled));
-  }
-
-  void updateTax(bool enabled, String name, double rate) {
-    updateSettings(
-      state.copyWith(taxEnabled: enabled, taxName: name, taxRate: rate),
-    );
-  }
-
-  void updateTaxAndFees({
-    bool? taxEnabled,
-    String? taxName,
-    double? taxRate,
-    bool? taxInclusive,
-    bool? serviceFeeEnabled,
-    String? serviceFeeName,
-    double? serviceFeeRate,
-    bool? packagingFeeEnabled,
-    String? packagingFeeName,
-    int? packagingFeeAmount,
-    String? lastUpdated,
-    String? lastUpdatedBy,
-  }) {
-    updateSettings(
-      state.copyWith(
-        taxEnabled: taxEnabled,
-        taxName: taxName,
-        taxRate: taxRate,
-        taxInclusive: taxInclusive,
-        serviceFeeEnabled: serviceFeeEnabled,
-        serviceFeeName: serviceFeeName,
-        serviceFeeRate: serviceFeeRate,
-        packagingFeeEnabled: packagingFeeEnabled,
-        packagingFeeName: packagingFeeName,
-        packagingFeeAmount: packagingFeeAmount,
-        taxLastUpdated: lastUpdated,
-        taxLastUpdatedBy: lastUpdatedBy,
-      ),
-    );
-  }
-
-  void updateReceiptType(String type) {
-    updateSettings(state.copyWith(receiptType: type));
   }
 
   void updatePrinter(String? mac, String? name) {

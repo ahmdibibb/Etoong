@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/supabase_config.dart';
 import 'app.dart';
+import 'utils/app_logger.dart';
 import 'utils/orientation.dart';
 
 void main() async {
@@ -14,6 +15,14 @@ void main() async {
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
+    // Log lewat AppLogger supaya error tak tertangani juga tercatat di
+    // log perangkat, bukan hanya di stdout debug.
+    AppLogger.error(
+      'Flutter error: ${details.exceptionAsString()}',
+      tag: 'FlutterError',
+      error: details.exception,
+      stackTrace: details.stack,
+    );
     debugPrint('Flutter Error: ${details.exceptionAsString()}');
   };
 

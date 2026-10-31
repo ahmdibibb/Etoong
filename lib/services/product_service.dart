@@ -1,6 +1,7 @@
 import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 import '../models/product.dart';
+import '../utils/app_logger.dart';
 
 class ProductService {
   final _client = SupabaseConfig.client;
@@ -15,44 +16,79 @@ class ProductService {
   /// `store_id = current_store_id()`, jadi hanya produk toko aktif yang
   /// dikembalikan.
   Future<List<Product>> fetchProducts() async {
-    final response = await _client
-        .from(SupaTables.products)
-        .select(_selectColumns)
-        .order('created_at', ascending: false);
+    try {
+      final response = await _client
+          .from(SupaTables.products)
+          .select(_selectColumns)
+          .order('created_at', ascending: false);
 
-    return (response as List)
-        .map((json) => Product.fromJson(json as Map<String, dynamic>))
-        .toList();
-  }
-
-  /// Get total product count
-  Future<int> getProductCount() async {
-    return await _client.from(SupaTables.products).count();
+      return (response as List)
+          .map((json) => Product.fromJson(json as Map<String, dynamic>))
+          .toList();
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error fetching products',
+        tag: 'ProductService',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
   /// Create a new product
   Future<Product> createProduct(Map<String, dynamic> data) async {
-    final response = await _client
-        .from(SupaTables.products)
-        .insert(data)
-        .select()
-        .single();
-    return Product.fromJson(response);
+    try {
+      final response = await _client
+          .from(SupaTables.products)
+          .insert(data)
+          .select(_selectColumns)
+          .single();
+      return Product.fromJson(response);
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error creating product',
+        tag: 'ProductService',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
   /// Update a product
   Future<Product> updateProduct(String id, Map<String, dynamic> data) async {
-    final response = await _client
-        .from(SupaTables.products)
-        .update(data)
-        .eq('id', id)
-        .select()
-        .single();
-    return Product.fromJson(response);
+    try {
+      final response = await _client
+          .from(SupaTables.products)
+          .update(data)
+          .eq('id', id)
+          .select(_selectColumns)
+          .single();
+      return Product.fromJson(response);
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error updating product $id',
+        tag: 'ProductService',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
   /// Delete a product
   Future<void> deleteProduct(String id) async {
-    await _client.from(SupaTables.products).delete().eq('id', id);
+    try {
+      await _client.from(SupaTables.products).delete().eq('id', id);
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error deleting product $id',
+        tag: 'ProductService',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 }

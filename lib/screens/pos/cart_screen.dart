@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../config/app_theme.dart';
 import '../../config/app_constants.dart';
 import '../../utils/currency_formatter.dart';
@@ -22,6 +21,8 @@ import '../../services/receipt_service.dart';
 import '../../models/transaction.dart';
 import '../../models/transaction_item.dart';
 import '../../models/product.dart';
+import '../../utils/date_format.dart';
+import 'package:intl/intl.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
@@ -1385,7 +1386,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                               if (name.isEmpty) {
                                 Navigator.pop(
                                   ctx,
-                                  'Pesanan ${DateFormat('HH:mm').format(DateTime.now())}',
+                                  'Pesanan ${AppDateFormat.timeHm.format(DateTime.now())}',
                                 );
                               } else {
                                 Navigator.pop(ctx, name);
@@ -1674,7 +1675,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       }
 
       final nowJakarta = DateRange.nowJakarta();
-      final datePart = DateFormat('yyyyMMdd-HHmmss').format(nowJakarta);
+      final datePart = AppDateFormat.compactDateTimestamp.format(nowJakarta);
       final randomSuffix = (Random().nextInt(9000) + 1000).toString();
       final invoiceNumber = 'INV-$datePart-$randomSuffix';
 

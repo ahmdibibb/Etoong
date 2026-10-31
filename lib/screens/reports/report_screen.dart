@@ -137,7 +137,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
                             const SizedBox(height: 16),
 
-                            // Breakdown Metode Pembayaran (Stitch Card)
+                            // Breakdown Metode Pembayaran (Kartu Metode Pembayaran)
                             ReportPaymentMethods(report: report),
 
                             const SizedBox(height: 16),
@@ -150,7 +150,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
                             const SizedBox(height: 16),
 
-                            // Produk Terlaris (Stitch Top Ranking List)
+                            // Produk Terlaris (Daftar Peringkat)
                             ReportTopProducts(report: report),
 
                             const SizedBox(height: 16),
@@ -179,7 +179,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       child: Text(
                         'Error: $e',
                         style: GoogleFonts.inter(
-                          color: AppColors.stitchTextMuted,
+                          color: AppColors.inkMuted,
                         ),
                       ),
                     ),

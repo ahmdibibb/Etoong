@@ -44,7 +44,7 @@ class ReportExpensesSection extends ConsumerWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.stitchContainerLow,
+                      color: AppColors.accentContainer,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -52,7 +52,7 @@ class ReportExpensesSection extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.stitchPrimary,
+                        color: AppColors.accent,
                       ),
                     ),
                   ),
@@ -89,10 +89,10 @@ class ReportExpensesSection extends ConsumerWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.stitchContainerLow,
+                        color: AppColors.accentContainer,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: AppColors.stitchBorder.withValues(alpha: 0.6),
+                          color: AppColors.border.withValues(alpha: 0.6),
                         ),
                       ),
                       child: Row(
@@ -103,14 +103,14 @@ class ReportExpensesSection extends ConsumerWidget {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.stitchPrimary,
+                              color: AppColors.accent,
                             ),
                           ),
                           const SizedBox(width: 2),
                           const Icon(
                             Icons.chevron_right_rounded,
                             size: 14,
-                            color: AppColors.stitchPrimary,
+                            color: AppColors.accent,
                           ),
                         ],
                       ),
@@ -140,14 +140,14 @@ class ReportExpensesSection extends ConsumerWidget {
                           const Icon(
                             Icons.receipt_long_outlined,
                             size: 36,
-                            color: AppColors.stitchTextMuted,
+                            color: AppColors.inkMuted,
                           ),
                           const SizedBox(height: 8),
                           Text(
                             'Belum ada pengeluaran operasional pada periode ini',
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: AppColors.stitchTextMuted,
+                              color: AppColors.inkMuted,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -165,7 +165,7 @@ class ReportExpensesSection extends ConsumerWidget {
                               ),
                             ),
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.stitchPrimary,
+                              foregroundColor: AppColors.accent,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 6,
@@ -187,7 +187,7 @@ class ReportExpensesSection extends ConsumerWidget {
                       height: 1,
                       indent: 14,
                       endIndent: 14,
-                      color: AppColors.stitchBorder.withValues(alpha: 0.7),
+                      color: AppColors.border.withValues(alpha: 0.7),
                     ),
                     itemBuilder: (context, index) {
                       return _ExpenseTile(
@@ -225,7 +225,7 @@ class _ExpenseTile extends ConsumerWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.stitchChipBg,
+              color: AppColors.accentSurface,
               borderRadius: BorderRadius.circular(10),
             ),
             alignment: Alignment.center,
@@ -244,7 +244,7 @@ class _ExpenseTile extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                   ),
                 ),
                 if (expense.description != null &&
@@ -253,7 +253,7 @@ class _ExpenseTile extends ConsumerWidget {
                     expense.description!,
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: AppColors.stitchTextMuted,
+                      color: AppColors.inkMuted,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -262,7 +262,7 @@ class _ExpenseTile extends ConsumerWidget {
                   timeStr,
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.stitchTextMuted,
+                    color: AppColors.inkMuted,
                   ),
                 ),
               ],
@@ -273,7 +273,7 @@ class _ExpenseTile extends ConsumerWidget {
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: AppColors.stitchTextDark,
+              color: AppColors.ink,
             ),
           ),
         ],
@@ -311,14 +311,14 @@ class _ExpenseTile extends ConsumerWidget {
           style: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppColors.stitchTextDark,
+            color: AppColors.ink,
           ),
         ),
         content: Text(
           'Apakah Anda yakin ingin menghapus pengeluaran ini?',
           style: GoogleFonts.inter(
             fontSize: 13,
-            color: AppColors.stitchTextMuted,
+            color: AppColors.inkMuted,
           ),
         ),
         actions: [
@@ -328,7 +328,7 @@ class _ExpenseTile extends ConsumerWidget {
               'Batal',
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
-                color: AppColors.stitchTextMuted,
+                color: AppColors.inkMuted,
               ),
             ),
           ),

@@ -6,11 +6,11 @@ import '../../../config/app_theme.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
 
-/// Payment Methods Distribution Breakdown (Stitch POS Style)
+/// Payment Methods Distribution Breakdown (Tablet Dashboard Style)
 /// Menampilkan perbandingan penerimaan kas berdasarkan metode pembayaran hari ini
 /// (Tunai, QRIS, Transfer/Debit) dengan progress bar proporsional.
-class StitchPaymentMethodsCard extends ConsumerWidget {
-  const StitchPaymentMethodsCard({super.key});
+class TabletPaymentMethodsCard extends ConsumerWidget {
+  const TabletPaymentMethodsCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,7 +22,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.stitchBorder),
+        border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -37,7 +37,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
           height: 180,
           child: Center(
             child: CircularProgressIndicator(
-              color: AppColors.stitchPrimary,
+              color: AppColors.accent,
               strokeWidth: 2,
             ),
           ),
@@ -47,7 +47,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
           child: Center(
             child: Text(
               'Gagal memuat metode pembayaran',
-              style: GoogleFonts.inter(color: AppColors.stitchTextMuted),
+              style: GoogleFonts.inter(color: AppColors.inkMuted),
             ),
           ),
         ),
@@ -92,7 +92,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -102,7 +102,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w400,
-                    color: AppColors.stitchTextMuted,
+                    color: AppColors.inkMuted,
                   ),
                 ),
               ],
@@ -110,7 +110,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.stitchChipBg,
+                color: AppColors.accentSurface,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -118,7 +118,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.stitchPrimary,
+                  color: AppColors.accent,
                 ),
               ),
             ),
@@ -132,8 +132,8 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
           title: 'Tunai (Cash)',
           amount: formatCurrency(cashTotal),
           percentage: cashPct,
-          dotColor: AppColors.stitchPrimary,
-          barColor: AppColors.stitchPrimary,
+          dotColor: AppColors.accent,
+          barColor: AppColors.accent,
         ),
 
         const SizedBox(height: 14),
@@ -142,8 +142,8 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
           title: 'QRIS Dinamis',
           amount: formatCurrency(qrisTotal),
           percentage: qrisPct,
-          dotColor: AppColors.stitchAccent,
-          barColor: AppColors.stitchAccent,
+          dotColor: AppColors.accentLight,
+          barColor: AppColors.accentLight,
         ),
 
         const SizedBox(height: 14),
@@ -152,7 +152,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
           title: 'Transfer Bank & Kartu Debit',
           amount: formatCurrency(transferTotal),
           percentage: transferPct,
-          dotColor: AppColors.stitchVariant,
+          dotColor: AppColors.accentMuted,
           barColor: const Color(0xFFBEC8CE),
         ),
       ],
@@ -190,7 +190,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                   ),
                 ),
               ],
@@ -202,7 +202,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w400,
-                    color: AppColors.stitchTextMuted,
+                    color: AppColors.inkMuted,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -211,7 +211,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                   ),
                 ),
               ],
@@ -226,7 +226,7 @@ class StitchPaymentMethodsCard extends ConsumerWidget {
           height: 8,
           width: double.infinity,
           decoration: BoxDecoration(
-            color: AppColors.stitchSurface2,
+            color: AppColors.surfaceMuted,
             borderRadius: BorderRadius.circular(4),
           ),
           child: FractionallySizedBox(

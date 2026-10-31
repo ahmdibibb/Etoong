@@ -44,7 +44,7 @@ class ReportTopProducts extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.stitchChipBg,
+                      color: AppColors.accentSurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -52,7 +52,7 @@ class ReportTopProducts extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.stitchPrimary,
+                        color: AppColors.accent,
                       ),
                     ),
                   ),
@@ -65,7 +65,7 @@ class ReportTopProducts extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.stitchPrimary,
+                          color: AppColors.accent,
                         ),
                       ),
                     ),
@@ -91,7 +91,7 @@ class ReportTopProducts extends StatelessWidget {
                 height: 1,
                 indent: 14,
                 endIndent: 14,
-                color: AppColors.stitchBorder.withValues(alpha: 0.7),
+                color: AppColors.border.withValues(alpha: 0.7),
               ),
               itemBuilder: (context, index) {
                 final product = products[index];
@@ -109,17 +109,17 @@ class ReportTopProducts extends StatelessWidget {
     Color rankTextColor;
 
     if (rank == 1) {
-      rankBg = AppColors.stitchWarningFixed;
-      rankTextColor = AppColors.stitchOnWarningFixed;
+      rankBg = AppColors.warningSurface;
+      rankTextColor = AppColors.warningOn;
     } else if (rank == 2) {
-      rankBg = AppColors.stitchContainerLow;
-      rankTextColor = AppColors.stitchPrimary;
+      rankBg = AppColors.accentContainer;
+      rankTextColor = AppColors.accent;
     } else if (rank == 3) {
-      rankBg = AppColors.stitchChipBg;
+      rankBg = AppColors.accentSurface;
       rankTextColor = const Color(0xFF004E5A);
     } else {
-      rankBg = AppColors.stitchSurface2;
-      rankTextColor = AppColors.stitchTextMuted;
+      rankBg = AppColors.surfaceMuted;
+      rankTextColor = AppColors.inkMuted;
     }
 
     final totalSold = report.totalProductsSold;
@@ -159,7 +159,7 @@ class ReportTopProducts extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.stitchTextDark,
+                    color: AppColors.ink,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -169,7 +169,7 @@ class ReportTopProducts extends StatelessWidget {
                   '${product.totalQuantity} Terjual',
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.stitchTextMuted,
+                    color: AppColors.inkMuted,
                   ),
                 ),
               ],
@@ -185,7 +185,7 @@ class ReportTopProducts extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.stitchTextDark,
+                  color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 2),
@@ -194,7 +194,7 @@ class ReportTopProducts extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.stitchPrimary,
+                  color: AppColors.accent,
                 ),
               ),
             ],
@@ -233,7 +233,7 @@ class ReportTopProducts extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.stitchBorder,
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -251,20 +251,20 @@ class ReportTopProducts extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.stitchTextDark,
+                        color: AppColors.ink,
                       ),
                     ),
                     IconButton(
                       icon: const Icon(
                         Icons.close,
-                        color: AppColors.stitchTextMuted,
+                        color: AppColors.inkMuted,
                       ),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: AppColors.stitchBorder),
+              const Divider(height: 1, color: AppColors.border),
               Expanded(
                 child: ListView.separated(
                   controller: scrollController,
@@ -275,7 +275,7 @@ class ReportTopProducts extends StatelessWidget {
                   itemCount: products.length,
                   separatorBuilder: (_, _) => Divider(
                     height: 1,
-                    color: AppColors.stitchBorder.withValues(alpha: 0.5),
+                    color: AppColors.border.withValues(alpha: 0.5),
                   ),
                   itemBuilder: (context, index) {
                     return _buildProductTile(products[index], index + 1);

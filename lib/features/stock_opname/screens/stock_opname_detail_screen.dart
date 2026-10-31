@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_session.dart';
 import '../../../models/stock_opname_item.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
 
 class StockOpnameDetailScreen extends ConsumerStatefulWidget {
   final String sessionId;
@@ -112,7 +112,7 @@ class _StockOpnameDetailScreenState
     StockOpnameSession session,
     AsyncValue<Map<String, dynamic>> summaryAsync,
   ) {
-    final dateFormat = DateFormat('dd MMMM yyyy', 'id_ID');
+    final dateFormat = AppDateFormat.dateLongId;
 
     return Container(
       padding: const EdgeInsets.all(16),

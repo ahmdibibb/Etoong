@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import '../../../models/transaction.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../config/app_constants.dart';
+import '../../../utils/date_format.dart';
 
 class TransactionTile extends StatelessWidget {
   final Transaction transaction;
@@ -30,12 +31,14 @@ class TransactionTile extends StatelessWidget {
 
     // Method Label
     final String statusLabel = isCash
-        ? 'Tunai'
+        ? PaymentMethods.tunaiLabel
         : (isQris
-              ? 'QRIS'
+              ? PaymentMethods.qrisLabel
               : (isTransfer
-                    ? 'Transfer'
-                    : (isEdc ? 'EDC' : transaction.paymentMethod)));
+                    ? PaymentMethods.transferLabel
+                    : (isEdc
+                          ? PaymentMethods.edcLabel
+                          : PaymentMethods.toUiLabel(transaction.paymentMethod))));
 
     // Method Badge Colors
     final Color badgeBg = isCash
@@ -107,7 +110,7 @@ class TransactionTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${DateFormat('HH:mm').format(transaction.createdAt.toLocal())} WIB • $itemCount item',
+                      '${AppDateFormat.timeHm.format(transaction.createdAt.toLocal())} WIB • $itemCount item',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w400,

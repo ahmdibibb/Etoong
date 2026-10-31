@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../config/app_theme.dart';
 import '../../../providers/saved_order_provider.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/date_format.dart';
 
 class SavedOrdersSheet extends ConsumerWidget {
   final ScrollController? scrollController;
@@ -53,15 +53,15 @@ class SavedOrdersSheet extends ConsumerWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               children: [
-                const Icon(Icons.bookmark, color: AppColors.goldBase, size: 22),
-                const SizedBox(width: 8),
+                Icon(Icons.bookmark, color: AppColors.goldBase, size: 22),
+                SizedBox(width: 8),
                 Text(
                   'Pesanan Tersimpan',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -70,7 +70,7 @@ class SavedOrdersSheet extends ConsumerWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: AppColors.border),
+          const Divider(height: 1, color: AppColors.border),
           Expanded(
             child: orders.isEmpty
                 ? const Center(
@@ -93,7 +93,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                       if (timeAgo.inMinutes < 60) {
                         timeLabel = '${timeAgo.inMinutes} menit lalu';
                       } else {
-                        timeLabel = DateFormat('HH:mm').format(order.createdAt);
+                        timeLabel = AppDateFormat.timeHm.format(order.createdAt);
                       }
 
                       return Container(

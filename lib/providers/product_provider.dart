@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product.dart';
 import '../services/product_service.dart';
 import '../utils/app_logger.dart';
+import 'auth_epoch_provider.dart';
 
 // Service providers
 final productServiceProvider = Provider<ProductService>(
@@ -12,6 +13,7 @@ final productServiceProvider = Provider<ProductService>(
 class ProductsNotifier extends AsyncNotifier<List<Product>> {
   @override
   Future<List<Product>> build() async {
+    ref.watch(authEpochProvider);
     final service = ref.watch(productServiceProvider);
     return service.fetchProducts();
   }
@@ -29,7 +31,6 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.createProduct(data);
       ref.invalidateSelf();
-      ref.invalidate(productCountProvider);
       return null;
     } catch (e) {
       AppLogger.error('Error creating product: $e', tag: 'ProductProvider');
@@ -42,7 +43,6 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.updateProduct(id, data);
       ref.invalidateSelf();
-      ref.invalidate(productCountProvider);
       return null;
     } catch (e) {
       AppLogger.error('Error updating product: $e', tag: 'ProductProvider');
@@ -55,7 +55,6 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.deleteProduct(id);
       ref.invalidateSelf();
-      ref.invalidate(productCountProvider);
       return true;
     } catch (e) {
       AppLogger.error('Error deleting product: $e', tag: 'ProductProvider');
@@ -68,21 +67,28 @@ final productsProvider = AsyncNotifierProvider<ProductsNotifier, List<Product>>(
   ProductsNotifier.new,
 );
 
-final productCountProvider = FutureProvider<int>((ref) async {
-  final service = ref.watch(productServiceProvider);
-  return service.getProductCount();
+/// Jumlah produk diturunkan langsung dari productsProvider secara reaktif.
+/// Tidak ada query count terpisah dan bebas dari circular dependency.
+final productCountProvider = Provider<AsyncValue<int>>((ref) {
+  return ref.watch(productsProvider).whenData((products) => products.length);
 });
 
 class PosCategoryNotifier extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(authEpochProvider);
+    return null;
+  }
 
   void select(String? category) => state = category;
 }
 
 class CatalogCategoryNotifier extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(authEpochProvider);
+    return null;
+  }
 
   void select(String? category) => state = category;
 }
@@ -98,7 +104,10 @@ final catalogCategoryProvider =
 
 class SearchQueryNotifier extends Notifier<String> {
   @override
-  String build() => '';
+  String build() {
+    ref.watch(authEpochProvider);
+    return '';
+  }
 
   void update(String query) => state = query;
 }

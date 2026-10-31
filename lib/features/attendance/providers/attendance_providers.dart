@@ -6,6 +6,7 @@ import '../../../providers/auth_provider.dart';
 import '../models/employee.dart';
 import '../models/attendance_record.dart';
 import '../repositories/attendance_repository.dart';
+import '../../../providers/auth_epoch_provider.dart';
 
 // ============================================
 // REPOSITORY PROVIDER
@@ -23,6 +24,7 @@ class ActiveEmployeesNotifier extends AsyncNotifier<List<Employee>> {
   @override
   Future<List<Employee>> build() async {
     ref.watch(currentUserIdProvider);
+    ref.watch(authEpochProvider);
     return _fetch();
   }
 
@@ -61,6 +63,7 @@ class AllEmployeesNotifier extends AsyncNotifier<List<Employee>> {
   @override
   Future<List<Employee>> build() async {
     ref.watch(currentUserIdProvider);
+    ref.watch(authEpochProvider);
     return _fetch();
   }
 
@@ -98,6 +101,7 @@ final allEmployeesProvider =
 
 final dailyAttendanceProvider =
     FutureProvider.family<List<AttendanceRecord>, DateTime>((ref, date) async {
+  ref.watch(authEpochProvider);
       ref.watch(currentUserIdProvider);
       try {
         final repository = ref.read(attendanceRepositoryProvider);
@@ -119,7 +123,10 @@ final dailyAttendanceProvider =
 
 class RekapDateNotifier extends Notifier<DateTime> {
   @override
-  DateTime build() => DateRange.nowJakarta();
+  DateTime build() {
+    ref.watch(authEpochProvider);
+    return DateRange.nowJakarta();
+  }
 
   void select(DateTime date) => state = date;
 

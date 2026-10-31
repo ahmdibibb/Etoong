@@ -5,6 +5,7 @@ import '../config/app_constants.dart';
 import '../features/rekap_kas/models/daily_expense.dart';
 import '../features/rekap_kas/providers/rekap_kas_providers.dart';
 import '../utils/date_range.dart';
+import 'auth_epoch_provider.dart';
 
 // Report period enum
 enum ReportPeriod { daily, weekly, monthly, custom }
@@ -37,7 +38,10 @@ class ReportFilterState {
 
 class ReportFilterNotifier extends Notifier<ReportFilterState> {
   @override
-  ReportFilterState build() => ReportFilterState();
+  ReportFilterState build() {
+    ref.watch(authEpochProvider);
+    return ReportFilterState();
+  }
 
   void update(ReportFilterState newState) => state = newState;
 }
@@ -71,6 +75,7 @@ final reportFilterProvider =
 }
 
 final reportDataProvider = FutureProvider<ReportData>((ref) async {
+  ref.watch(authEpochProvider);
   final filter = ref.watch(reportFilterProvider);
   final service = ref.watch(transactionServiceProvider);
   final expensesRepo = ref.watch(rekapKasRepositoryProvider);
@@ -186,16 +191,22 @@ class ReportData {
   double get transferPercentage =>
       totalSales == 0 ? 0 : (transferTotal / totalSales) * 100;
 
-  /// Total quantity of all products sold across all transactions
-  int get totalProductsSold {
-    return transactions.fold(
-      0,
-      (sum, tx) => sum + tx.items.fold(0, (s, item) => s + item.quantity),
-    );
-  }
+  /// Total quantity of all products sold across all transactions.
+  ///
+  /// Dihitung sekali saat pertama dibaca (bukan setiap akses) karena dipakai
+  /// di beberapa widget dan di PDF dalam satu layar.
+  late final int totalProductsSold = transactions.fold(
+    0,
+    (sum, tx) => sum + tx.items.fold(0, (s, item) => s + item.quantity),
+  );
 
-  /// Aggregates product sales from all transaction items, sorted by qty desc
-  List<ProductSalesSummary> get productSales {
+  /// Aggregates product sales from all transaction items, sorted by qty desc.
+  ///
+  /// Sama seperti [totalProductsSold]: agregasi O(n·m) ini di-cache supaya
+  /// rebuild widget tidak menghitung ulang seluruh item transaksi.
+  late final List<ProductSalesSummary> productSales = _aggregateProductSales();
+
+  List<ProductSalesSummary> _aggregateProductSales() {
     final Map<String, List<int>> agg = {};
     for (final tx in transactions) {
       for (final item in tx.items) {

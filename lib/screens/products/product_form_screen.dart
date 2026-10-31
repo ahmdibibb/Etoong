@@ -425,12 +425,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     ],
                   ),
                   if (!storeInventoryEnabled)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
                       child: Text(
                         'Manajemen stok belum aktif untuk toko ini. '
                         'Aktifkan di Pengaturan → Informasi Outlet.',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
                           color: AppColors.textMuted,

@@ -94,15 +94,6 @@ void main() {
     });
   });
 
-  group('DateRange.todayJakarta()', () {
-    test('returns midnight of current Jakarta day', () {
-      final today = DateRange.todayJakarta();
-      expect(today.hour, equals(0));
-      expect(today.minute, equals(0));
-      expect(today.second, equals(0));
-    });
-  });
-
   group('DateRange.toDateString()', () {
     test('formats correctly', () {
       final date = DateTime(2026, 1, 5, 15, 30);

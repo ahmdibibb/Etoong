@@ -335,3 +335,42 @@ pada setiap lapisan:
    `ios/Flutter/Generated.xcconfig` dan `ios/Flutter/flutter_export_environment.sh`
    (keduanya gitignored) memuat path absolut folder tersebut dan akan diperbarui
    otomatis oleh `flutter` saat folder proyek diganti nama.
+
+---
+
+## 15. Maintenance Pass — FASE 2 (2026-10-30)
+
+Eksekusi penuh laporan audit `docs/MAINTENANCE_AUDIT.md`. Verifikasi:
+`flutter analyze` → 0 issue, `bash tool/test.sh` → 103 test lulus.
+
+### Yang berubah
+
+| # | Perubahan | File |
+|---|---|---|
+| 1 | **Build pulih**: `widgets/stitch_weekly_chart_card.dart` tidak pernah ada di repo (4 error analyzer). Dibuat sebagai `tablet_weekly_sales_chart_card.dart` mengikuti pola 6 widget dashboard tablet lainnya, memakai `dailySalesProvider` | `lib/screens/dashboard/widgets/tablet_weekly_sales_chart_card.dart`, `dashboard_screen.dart` |
+| 2 | **Rename semua nama ber-`stitch`** → `tablet_*` (file + kelas) dan token `AppColors.stitch*` → `accent*/ink*/surface*` | 7 file widget + `app_theme.dart` + `reports/`, `receipt/` |
+| 3 | **Kredensial Supabase tidak lagi di kode.** `defaultValue` URL & anon key dihapus; `StateError` di `initialize()` yang menangani `.env` kosong | `lib/config/supabase_config.dart` |
+| 4 | **Invalidasi otomatis saat ganti akun**: `authEpochProvider` (int yang naik saat login/daftar/logout). 28 provider data menontonnya, jadi cache dibuang tanpa daftar manual yang mudah tertinggal | `providers/auth_epoch_provider.dart` (baru) + 10 file provider + `auth_provider.dart` |
+| 5 | **Query transaksi berhalaman**: `fetchTransactions` membaca 500 baris per request (`.range()` + urutan stabil `created_at, id`) dan memilih kolom eksplisit, bukan `select('*')`. Isi daftar tetap lengkap | `lib/services/transaction_service.dart` |
+| 6 | **Dashboard tidak lagi mengunduh seluruh transaksi hari ini**: `getTodayStats` dan `getDailySalesSummary` memakai RPC agregat `get_daily_summaries` (`gross_total` = `SUM(total_amount)`, jadi angkanya sama) | `lib/services/transaction_service.dart` |
+| 7 | **Pembatalan transaksi bisa diakses kasir**: tombol "Batalkan" di detail transaksi → dialog alasan wajib → RPC `void_transaction` → ringkasan/daftar/laporan ikut di-refresh | `transaction_detail_sheet.dart` |
+| 8 | **13 fungsi mati dihapus** (12 + `getProductCount` yang jadi mati setelah #10) | lihat laporan audit Tabel 2 |
+| 9 | `productCountProvider` diturunkan dari `productsProvider` (tidak ada `count()` terpisah); `productSales`/`totalProductsSold` di-cache `late final` | `product_provider.dart`, `report_provider.dart` |
+| 10 | **18 literal `'Tunai'`/`'Cash'` diganti** `PaymentMethods.*`; `toUiLabel` akhirnya dipakai dan dibuat toleran nilai lama (`cash`, `qris`, `debit bca`) | `app_constants.dart` + 6 file |
+| 11 | **`DateFormat` terpusat** di `AppDateFormat` (45 pemanggilan di 19 file) — varian `Id` dipertahankan agar nama bulan/hari tidak berubah | `lib/utils/date_format.dart` (baru) + 19 file |
+| 12 | **Rebuild lebih sempit**: 9 pemakaian `settingsProvider` diganti `.select()` (satu field atau record bernama) | `app_drawer`, `app_nav_rail`, `dashboard_screen`, banner/header tablet, detail transaksi, `ticket_provider`, `cart_screen`, `printer_settings_sheet` |
+| 13 | **37 peluang `const`** dituntaskan; order tersimpan dibatasi 20 terakhir; `FlutterError.onError` menulis ke `AppLogger`; error handling `product_service` diseragamkan | beberapa file |
+
+### Keputusan yang diambil
+- **Tabel 6 #1**: `FeatureFlags` (`false`/`false`) memang sengaja — modul sedang
+  pemeliharaan. Hanya komentar yang diperjelas.
+- **Tabel 6 #7**: premis "harga dari client" **tidak akurat** — RPC aktif sudah
+  `SELECT price FROM products` dan mengabaikan `product_price` kiriman client.
+  Tidak ada migration baru. Yang masih client-controlled adalah `discount_amount`
+  per item; menutupnya butuh aturan bisnis (batas diskon / PIN owner).
+
+### Belum dikerjakan
+Split file besar (Tabel 4), `TextTheme` statis menggantikan 290 `GoogleFonts.inter(`
+(Tabel 3 #8), `SettingsLocalStore` (#15), penyatuan dua desain dashboard (#16),
+`ListView.builder` (Tabel 5 #8/#9), logging `stock_opname_service` (#10).
+Alasan lengkap ada di `docs/MAINTENANCE_AUDIT.md` bagian FASE 2.

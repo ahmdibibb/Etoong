@@ -106,11 +106,6 @@ class _PinKeypadState extends State<PinKeypad>
     widget.onPinSubmitted(_pin);
   }
 
-  /// Reset PIN dari luar (misalnya setelah berhasil clock in/out)
-  void resetPin() {
-    setState(() => _pin = '');
-  }
-
   @override
   Widget build(BuildContext context) {
     return Column(

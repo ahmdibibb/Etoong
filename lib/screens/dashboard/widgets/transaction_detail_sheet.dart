@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../config/app_theme.dart';
 import '../../../models/transaction.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../config/app_constants.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/report_provider.dart';
+import '../../../providers/transaction_provider.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/date_format.dart';
+import 'package:intl/intl.dart';
 
 /// Shows a detailed bottom sheet for a completed transaction,
 /// with full item breakdown and a reprint button.
@@ -32,7 +35,7 @@ class TransactionDetailSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
+    final dateFormat = AppDateFormat.dateTimeShort;
     final isCash = PaymentMethods.isCash(transaction.paymentMethod);
     final isTransfer = PaymentMethods.isTransfer(transaction.paymentMethod);
     final subtotal = transaction.resolvedSubtotal;
@@ -48,7 +51,9 @@ class TransactionDetailSheet extends ConsumerWidget {
     final dotColor = isCash
         ? const Color(0xFF4ADE80)
         : (isTransfer ? const Color(0xFFA855F7) : const Color(0xFF3B82F6));
-    final statusLabel = isCash ? 'Tunai' : (isTransfer ? 'Transfer' : 'EDC');
+    final statusLabel = PaymentMethods.toUiLabel(
+      transaction.paymentMethod,
+    );
 
     return DraggableScrollableSheet(
       initialChildSize: 0.75,
@@ -83,7 +88,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: AppColors.stitchChipBg,
+                      color: AppColors.accentSurface,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
@@ -94,7 +99,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                                 ? Icons.account_balance_rounded
                                 : Icons.credit_card_rounded),
                       size: 20,
-                      color: AppColors.stitchPrimary,
+                      color: AppColors.accent,
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -188,16 +193,16 @@ class TransactionDetailSheet extends ConsumerWidget {
                           color: const Color(0xFFD6EBF4), // Light blue
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Row(
+                        child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.info_outline,
                               size: 14,
                               color: Color(0xFF1A7A8A), // Dark teal
                             ),
-                            const SizedBox(width: 6),
-                            const Text(
+                            SizedBox(width: 6),
+                            Text(
                               'Bebas Pajak',
                               style: TextStyle(
                                 fontSize: 12,
@@ -475,7 +480,7 @@ class TransactionDetailSheet extends ConsumerWidget {
               ),
             ),
 
-            // Bottom action: reprint
+            // Bottom action: reprint (+ batalkan bila transaksi masih aktif)
             Container(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
               decoration: BoxDecoration(
@@ -486,42 +491,182 @@ class TransactionDetailSheet extends ConsumerWidget {
                   ),
                 ),
               ),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    final profile = ref.read(profileProvider).asData?.value;
-                    final cashierDisplayName =
-                        profile?.fullName.isNotEmpty == true ? profile!.fullName : 'Kasir';
-                    ReceiptService.showReceiptDialog(
-                      context,
-                      transaction,
-                      statusLabel,
-                      settings,
-                      cashierName: cashierDisplayName,
-                    );
-                  },
-                  icon: const Icon(Icons.print_outlined, size: 20),
-                  label: const Text(
-                    'Cetak Ulang Struk',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.stitchPrimary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        final profile = ref.read(profileProvider).asData?.value;
+                        final cashierDisplayName =
+                            profile?.fullName.isNotEmpty == true
+                            ? profile!.fullName
+                            : 'Kasir';
+                        ReceiptService.showReceiptDialog(
+                          context,
+                          transaction,
+                          statusLabel,
+                          settings,
+                          cashierName: cashierDisplayName,
+                        );
+                      },
+                      icon: const Icon(Icons.print_outlined, size: 20),
+                      label: const Text(
+                        'Cetak Ulang Struk',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (!transaction.isVoided) ...[
+                    const SizedBox(width: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => _confirmVoid(context, ref),
+                      icon: const Icon(Icons.undo_rounded, size: 20),
+                      label: const Text(
+                        'Batalkan',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error,
+                        side: BorderSide(
+                          color: AppColors.error.withValues(alpha: 0.5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// Minta alasan pembatalan, lalu panggil RPC `void_transaction`.
+  ///
+  /// RPC akan menandai transaksi `voided`, mencatat alasan + pelakunya, dan
+  /// mengembalikan stok produk bila inventaris toko aktif. Karena semua
+  /// ringkasan memfilter `status = completed`, transaksi yang dibatalkan
+  /// langsung hilang dari dashboard, daftar transaksi, dan laporan.
+  Future<void> _confirmVoid(BuildContext context, WidgetRef ref) async {
+    final reason = await _askVoidReason(context);
+    if (reason == null || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    try {
+      await ref
+          .read(transactionServiceProvider)
+          .voidTransaction(transaction.id, reason);
+
+      ref.invalidate(todayStatsProvider);
+      ref.invalidate(recentTransactionsProvider);
+      ref.invalidate(dailySalesProvider);
+      ref.invalidate(filteredTransactionsProvider);
+      ref.invalidate(reportDataProvider);
+
+      navigator.pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Transaksi ${transaction.invoiceNumber} dibatalkan'),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Gagal membatalkan transaksi: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  /// Dialog alasan pembatalan. Mengembalikan `null` bila pengguna menolak.
+  Future<String?> _askVoidReason(BuildContext context) async {
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (dialogContext, setDialogState) {
+              final canSubmit = controller.text.trim().isNotEmpty;
+              return AlertDialog(
+                title: const Text('Batalkan transaksi?'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Transaksi ${transaction.invoiceNumber} akan ditandai '
+                      'batal dan tidak dihitung di ringkasan maupun laporan. '
+                      'Stok yang terpakai dikembalikan bila inventaris aktif.',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: controller,
+                      autofocus: true,
+                      maxLines: 2,
+                      onChanged: (_) => setDialogState(() {}),
+                      decoration: const InputDecoration(
+                        hintText: 'Alasan pembatalan (wajib diisi)',
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Tidak'),
+                  ),
+                  TextButton(
+                    onPressed: canSubmit
+                        ? () => Navigator.pop(
+                            dialogContext,
+                            controller.text.trim(),
+                          )
+                        : null,
+                    child: const Text(
+                      'Ya, batalkan',
+                      style: TextStyle(color: AppColors.error),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   Widget _summaryRow(String label, int value) {

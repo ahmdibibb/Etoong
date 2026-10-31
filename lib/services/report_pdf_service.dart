@@ -6,6 +6,8 @@ import 'package:printing/printing.dart';
 import '../utils/currency_formatter.dart';
 import '../providers/report_provider.dart';
 import '../providers/settings_provider.dart';
+import '../config/app_constants.dart';
+import '../utils/date_format.dart';
 
 /// Service responsible for generating and exporting PDF reports.
 /// Handles period label formatting, summary section, and transaction table.
@@ -17,7 +19,7 @@ class ReportPdfService {
     required ReportFilterState filter,
   }) async {
     final pdf = pw.Document();
-    final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
+    final dateFormat = AppDateFormat.dateTimeShort;
 
     // Determine period-specific labels and filename
     final periodInfo = _getPeriodInfo(filter);
@@ -113,7 +115,7 @@ class ReportPdfService {
                   style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                 ),
                 _pdfRow(
-                  'Tunai',
+                  PaymentMethods.tunaiLabel,
                   '${report.cashCount} transaksi (${formatCurrency(report.cashTotal)})',
                 ),
                 _pdfRow(
@@ -281,23 +283,23 @@ class ReportPdfService {
       case ReportPeriod.daily:
         return _PeriodInfo(
           label: 'Laporan & Rekap Kas Harian',
-          range: DateFormat('dd MMMM yyyy').format(filter.endDate),
+          range: AppDateFormat.dateLong.format(filter.endDate),
           fileName:
-              'Laporan_Harian_${DateFormat('yyyyMMdd').format(filter.endDate)}',
+              'Laporan_Harian_${AppDateFormat.compactDate.format(filter.endDate)}',
         );
       case ReportPeriod.weekly:
         final start = filter.endDate.subtract(const Duration(days: 6));
         return _PeriodInfo(
           label: 'Laporan & Rekap Kas Mingguan',
           range:
-              '${DateFormat('dd MMM yyyy').format(start)} - ${DateFormat('dd MMM yyyy').format(filter.endDate)}',
+              '${AppDateFormat.dateShort.format(start)} - ${AppDateFormat.dateShort.format(filter.endDate)}',
           fileName:
-              'Laporan_Mingguan_${DateFormat('yyyyMMdd').format(start)}-${DateFormat('yyyyMMdd').format(filter.endDate)}',
+              'Laporan_Mingguan_${AppDateFormat.compactDate.format(start)}-${AppDateFormat.compactDate.format(filter.endDate)}',
         );
       case ReportPeriod.monthly:
         return _PeriodInfo(
           label: 'Laporan & Rekap Kas Bulanan',
-          range: DateFormat('MMMM yyyy').format(filter.endDate),
+          range: AppDateFormat.monthYear.format(filter.endDate),
           fileName:
               'Laporan_Bulanan_${DateFormat('yyyyMM').format(filter.endDate)}',
         );
@@ -305,9 +307,9 @@ class ReportPdfService {
         return _PeriodInfo(
           label: 'Laporan & Rekap Kas',
           range:
-              '${DateFormat('dd MMM yyyy').format(filter.startDate)} - ${DateFormat('dd MMM yyyy').format(filter.endDate)}',
+              '${AppDateFormat.dateShort.format(filter.startDate)} - ${AppDateFormat.dateShort.format(filter.endDate)}',
           fileName:
-              'Laporan_${DateFormat('yyyyMMdd').format(filter.startDate)}_${DateFormat('yyyyMMdd').format(filter.endDate)}',
+              'Laporan_${AppDateFormat.compactDate.format(filter.startDate)}_${AppDateFormat.compactDate.format(filter.endDate)}',
         );
     }
   }

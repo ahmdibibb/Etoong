@@ -1,10 +1,11 @@
-import 'package:intl/intl.dart';
 import 'package:blue_thermal_printer/blue_thermal_printer.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../utils/currency_formatter.dart';
 import '../../models/transaction.dart';
 import '../../providers/settings_provider.dart';
 import '../../utils/app_logger.dart';
+import '../../config/app_constants.dart';
+import '../../utils/date_format.dart';
 
 class ReceiptBluetoothPrinter {
   /// Prints receipt via Bluetooth thermal printer.
@@ -74,7 +75,7 @@ class ReceiptBluetoothPrinter {
       _printRow(
         bluetooth,
         'Waktu Masuk',
-        DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+        AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
         maxCols,
       );
       _printRow(bluetooth, 'Server / Kasir', resolvedCashier, maxCols);
@@ -129,7 +130,7 @@ class ReceiptBluetoothPrinter {
       _printRow(
         bluetooth,
         'Tanggal',
-        DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+        AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
         maxCols,
       );
       _printRow(bluetooth, 'Meja / Order', resolvedOrder, maxCols);
@@ -225,7 +226,7 @@ class ReceiptBluetoothPrinter {
     _printRow(
       bluetooth,
       'Tanggal Bayar',
-      DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toLocal()),
+      AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
       maxCols,
     );
     _printRow(bluetooth, 'Nama Kasir', resolvedCashier, maxCols);
@@ -281,9 +282,16 @@ class ReceiptBluetoothPrinter {
       size: 1,
     );
 
-    if (method == 'Tunai' && receivedAmount != null && changeAmount != null) {
+    if (PaymentMethods.isCash(method) &&
+        receivedAmount != null &&
+        changeAmount != null) {
       bluetooth.printCustom(_divider(maxCols), 0, 1);
-      _printRow(bluetooth, 'Tunai', formatCurrency(receivedAmount), maxCols);
+      _printRow(
+        bluetooth,
+        PaymentMethods.tunaiLabel,
+        formatCurrency(receivedAmount),
+        maxCols,
+      );
       _printRow(bluetooth, 'Kembalian', formatCurrency(changeAmount), maxCols);
     }
 

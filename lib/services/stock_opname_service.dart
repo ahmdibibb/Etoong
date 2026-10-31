@@ -170,18 +170,4 @@ class StockOpnameService {
     };
   }
 
-  /// Update catatan sesi
-  Future<StockOpnameSession> updateSessionNotes(
-    String sessionId,
-    String notes,
-  ) async {
-    final response = await _client
-        .from('stock_opname_sessions')
-        .update({'notes': notes})
-        .eq('id', sessionId)
-        .select(_sessionSelect)
-        .single();
-
-    return StockOpnameSession.fromJson(response);
-  }
 }

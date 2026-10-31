@@ -24,6 +24,7 @@ class PaymentMethods {
   static const String tunaiLabel = 'Tunai';
   static const String edcLabel = 'EDC';
   static const String transferLabel = 'Transfer';
+  static const String qrisLabel = 'QRIS';
 
   // ── DB values (stored in Supabase) ──
   // Must match: `CHECK (payment_method IN ('Cash', 'EDC', 'Transfer'))`
@@ -42,13 +43,20 @@ class PaymentMethods {
   }
 
   /// Convert DB value → UI label.
+  ///
+  /// Selain tiga nilai resmi, nilai lama/tidak baku dinormalisasi supaya
+  /// label tidak pernah menampilkan isi mentah basis data ("cash", "qris",
+  /// "debit bca", dsb.). Nilai yang tidak dikenal dikembalikan apa adanya.
   static String toUiLabel(String dbValue) {
-    return switch (dbValue) {
-      cashDb => tunaiLabel,
-      edcDb => edcLabel,
-      transferDb => transferLabel,
-      _ => dbValue,
-    };
+    final value = dbValue.trim();
+    final lower = value.toLowerCase();
+    if (lower == 'cash' || lower == 'tunai') return tunaiLabel;
+    if (lower == 'edc' || lower == 'card' || lower.contains('debit')) {
+      return edcLabel;
+    }
+    if (lower == 'transfer') return transferLabel;
+    if (lower == 'qris') return qrisLabel;
+    return value;
   }
 
   /// Check if a payment method is cash (handles both UI and DB values).

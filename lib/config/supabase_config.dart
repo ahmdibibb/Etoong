@@ -1,17 +1,14 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
-  /// Supabase project URL — injected via --dart-define or fallback to project default.
-  static const String supabaseUrl = String.fromEnvironment(
-    'SUPABASE_URL',
-    defaultValue: 'https://okuvxjxstvafytlpczpe.supabase.co',
-  );
+  /// Supabase project URL — wajib di-set lewat `--dart-define-from-file=.env`.
+  ///
+  /// Tidak ada fallback di kode: kredensial tidak boleh ikut ter-commit.
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 
-  /// Supabase publishable (anon) key — injected via --dart-define or fallback to project default.
+  /// Supabase publishable (anon) key — wajib dari `.env` (lihat `.env.example`).
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdXZ4anhzdHZhZnl0bHBjenBlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE3MDA4MTcsImV4cCI6MjA4NzI3NjgxN30.ZwTwgkV_bfXD5rbmhCCNoX2hL9o5WNGDXxgvOgfe6B4',
   );
 
   /// Validates that environment variables are provided, then initializes Supabase.

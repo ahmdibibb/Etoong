@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_provider.dart';
 import 'cart_provider.dart';
 import 'settings_provider.dart';
+import 'auth_epoch_provider.dart';
 
 /// Potongan dan pembebasan pajak untuk tiket yang sedang dibuka.
 ///
@@ -78,6 +79,7 @@ TicketTotals computeTicketTotals({
 class TicketDiscountNotifier extends Notifier<TicketDiscount> {
   @override
   TicketDiscount build() {
+    ref.watch(authEpochProvider);
     // Tiket milik sesi kasir, jadi ikut direset saat akun berganti.
     ref.watch(currentUserIdProvider);
     return const TicketDiscount();
@@ -100,7 +102,11 @@ final ticketDiscountProvider =
 final ticketTotalsProvider = Provider<TicketTotals>((ref) {
   final subtotal = ref.watch(cartTotalProvider);
   final discount = ref.watch(ticketDiscountProvider);
-  final settings = ref.watch(settingsProvider);
+  final settings = ref.watch(
+    settingsProvider.select(
+      (s) => (taxEnabled: s.taxEnabled, taxRate: s.taxRate),
+    ),
+  );
   return computeTicketTotals(
     subtotal: subtotal,
     discount: discount,

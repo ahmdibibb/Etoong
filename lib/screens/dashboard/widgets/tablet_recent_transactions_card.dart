@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../models/transaction.dart';
@@ -10,12 +9,13 @@ import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import 'transaction_detail_sheet.dart';
+import '../../../utils/date_format.dart';
 
-/// Recent Transactions List Card (Stitch POS Style)
+/// Recent Transactions List Card (Tablet Dashboard Style)
 /// Menampilkan daftar transaksi terbaru dengan nomor invoice, badge metode bayar,
 /// waktu, jumlah item, total nominal, dan tombol cetak/lihat struk.
-class StitchRecentTransactionsCard extends ConsumerWidget {
-  const StitchRecentTransactionsCard({super.key});
+class TabletRecentTransactionsCard extends ConsumerWidget {
+  const TabletRecentTransactionsCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,7 +27,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.stitchBorder),
+        border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -48,7 +48,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                   const Icon(
                     Icons.history_rounded,
                     size: 22,
-                    color: AppColors.stitchPrimary,
+                    color: AppColors.accent,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -56,7 +56,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                     style: GoogleFonts.inter(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.stitchTextDark,
+                      color: AppColors.ink,
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -72,7 +72,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.stitchPrimary,
+                      color: AppColors.accent,
                     ),
                   ),
                 ),
@@ -94,14 +94,14 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                       const Icon(
                         Icons.receipt_long_outlined,
                         size: 32,
-                        color: AppColors.stitchBorder,
+                        color: AppColors.border,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Belum ada transaksi hari ini',
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
-                          color: AppColors.stitchTextMuted,
+                          color: AppColors.inkMuted,
                         ),
                       ),
                     ],
@@ -119,7 +119,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(
                 child: CircularProgressIndicator(
-                  color: AppColors.stitchPrimary,
+                  color: AppColors.accent,
                   strokeWidth: 2,
                 ),
               ),
@@ -129,7 +129,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
               child: Center(
                 child: Text(
                   'Gagal memuat transaksi',
-                  style: GoogleFonts.inter(color: AppColors.stitchTextMuted),
+                  style: GoogleFonts.inter(color: AppColors.inkMuted),
                 ),
               ),
             ),
@@ -144,7 +144,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
     final isQris = methodLower.contains('qris');
 
     final createdAtJakarta = DateRange.toJakarta(tx.createdAt);
-    final timeStr = DateFormat('HH:mm').format(createdAtJakarta);
+    final timeStr = AppDateFormat.timeHm.format(createdAtJakarta);
     final itemCount = tx.items.fold<int>(
       0,
       (sum, item) => sum + item.quantity,
@@ -154,7 +154,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.stitchSurface2,
+        color: AppColors.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -176,7 +176,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.stitchTextDark,
+                          color: AppColors.ink,
                         ),
                       ),
                     ),
@@ -184,7 +184,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: isQris ? const Color(0xFF9AECFE) : AppColors.stitchChipBg,
+                        color: isQris ? const Color(0xFF9AECFE) : AppColors.accentSurface,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -192,7 +192,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: isQris ? const Color(0xFF006D7C) : AppColors.stitchPrimary,
+                          color: isQris ? const Color(0xFF006D7C) : AppColors.accent,
                         ),
                       ),
                     ),
@@ -205,7 +205,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                       '$timeStr WIB',
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
-                        color: AppColors.stitchTextMuted,
+                        color: AppColors.inkMuted,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -213,7 +213,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                       '•',
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: AppColors.stitchTextMuted,
+                        color: AppColors.inkMuted,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -221,7 +221,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                       itemCount > 0 ? '$itemCount Items' : 'Pesanan',
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
-                        color: AppColors.stitchTextMuted,
+                        color: AppColors.inkMuted,
                       ),
                     ),
                   ],
@@ -241,7 +241,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.stitchTextDark,
+                  color: AppColors.ink,
                 ),
               ),
               const SizedBox(width: 10),
@@ -256,7 +256,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.stitchBorder),
+                      border: Border.all(color: AppColors.border),
                       boxShadow: const [
                         BoxShadow(
                           color: Color(0x06000000),
@@ -269,7 +269,7 @@ class StitchRecentTransactionsCard extends ConsumerWidget {
                     child: const Icon(
                       Icons.receipt_outlined,
                       size: 16,
-                      color: AppColors.stitchPrimary,
+                      color: AppColors.accent,
                     ),
                   ),
                 ),

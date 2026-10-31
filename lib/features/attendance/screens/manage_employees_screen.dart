@@ -389,15 +389,15 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
   // ══════════════════════════════════════════════
 
   Widget _buildEmptyState() {
-    return Center(
+    return const Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingLg),
+        padding: EdgeInsets.all(AppTheme.spacingLg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.people_outline, size: 64, color: AppColors.textMuted),
-            const SizedBox(height: 16),
-            const Text(
+            SizedBox(height: 16),
+            Text(
               'Belum ada karyawan',
               style: TextStyle(
                 fontSize: 16,
@@ -405,8 +405,8 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 4),
-            const Text(
+            SizedBox(height: 4),
+            Text(
               'Tap tombol + untuk menambah karyawan baru',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),

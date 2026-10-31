@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
+import '../screens/auth/onboarding_screen.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/dashboard/all_transactions_screen.dart';
 import '../screens/pos/pos_screen.dart';
@@ -60,10 +61,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isLoggedIn = SupabaseConfig.client.auth.currentUser != null;
       final isAuthRoute =
           state.uri.toString() == '/login' ||
-          state.uri.toString() == '/register';
+          state.uri.toString() == '/register' ||
+          state.uri.toString() == '/onboarding';
 
       if (!isLoggedIn && !isAuthRoute) {
-        return '/login';
+        return '/onboarding';
       }
       if (isLoggedIn && isAuthRoute) {
         return '/dashboard';
@@ -82,6 +84,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingScreen(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/register',

@@ -19,6 +19,8 @@ Jalankan di **Supabase SQL Editor** sesuai urutan berikut:
 | 11 | `migrations/secure_employee_pin.sql` | Kolom pin → pin_hash, RPC: `verify_employee_pin`, `set_employee_pin`, `create_employee`, `employee_clock_in`, `employee_clock_out` |
 | 12 | `migrations/lock_expense_categories.sql` | Dedup kategori, UNIQUE(name), DROP policy INSERT/UPDATE/DELETE |
 | 13 | `migrations/prepare_stock_opname.sql` | Kolom `current_stock` pada products, RPC `create_transaction_with_items` v5 (stok deduction), `void_transaction` v4 (stok restore) |
+| 14 | `migrations/fix_rpc_overload_and_stock_pricing.sql` | Dedupe overload RPC, `create_transaction_with_items` v6 (AKTIF — harga & nama produk SELALU diambil dari tabel `products`), `void_transaction` v5 (AKTIF) |
+| 15 | `migrations/create_stock_opname_tables.sql` | Tabel `stock_opname_sessions` & `stock_opname_items`, RLS, RPC `start_stock_opname_session`, `finalize_stock_opname` |
 
 ## Definisi Fungsi AKTIF
 
@@ -26,8 +28,8 @@ Karena beberapa fungsi didefinisikan ulang di migration lebih baru (`CREATE OR R
 
 | Fungsi | File Definisi Aktif |
 |--------|---------------------|
-| `create_transaction_with_items(...)` | `migrations/prepare_stock_opname.sql` |
-| `void_transaction(...)` | `migrations/prepare_stock_opname.sql` |
+| `create_transaction_with_items(...)` | `migrations/fix_rpc_overload_and_stock_pricing.sql` (harga produk dibaca dari tabel `products`, bukan dari client) |
+| `void_transaction(...)` | `migrations/fix_rpc_overload_and_stock_pricing.sql` |
 | `get_daily_summaries(p_days)` | `migrations/harden_pricing_tax_void.sql` |
 | `current_store_id()` | `migrations/create_attendance_tables.sql` |
 | `set_store_id_from_profile()` | `migrations/create_attendance_tables.sql` |
@@ -39,6 +41,8 @@ Karena beberapa fungsi didefinisikan ulang di migration lebih baru (`CREATE OR R
 | `employee_clock_in(...)` | `migrations/secure_employee_pin.sql` |
 | `employee_clock_out(...)` | `migrations/secure_employee_pin.sql` |
 | `update_updated_at_column()` | `schema.sql` |
+| `start_stock_opname_session(p_session_id)` | `migrations/create_stock_opname_tables.sql` |
+| `finalize_stock_opname(p_session_id)` | `migrations/create_stock_opname_tables.sql` |
 
 ## Folder `archive/`
 
@@ -48,6 +52,13 @@ File lama yang sudah **digantikan** oleh migration di atas. Disimpan untuk refer
 |------|-------------------|
 | `migration_atomic_transaction.sql` | RPC `create_transaction_with_items` sudah digantikan oleh `harden_pricing_tax_void.sql` |
 | `migration_data_isolation.sql` | RLS & data cleanup sudah digantikan oleh `add_tax_store_expense_guards.sql` dan `fix_security_audit_final.sql` |
+
+## Sumber Kebenaran SQL
+
+`complete_fresh_setup.sql` adalah **snapshot gabungan** untuk membuat database baru sekaligus.
+Bila snapshot dan `migrations/` berbeda, yang berlaku adalah **migration bernomor tertinggi**
+pada tabel di atas. Regenerasi snapshot hanya lewat `supabase db dump --schema public`,
+jangan mengeditnya manual.
 
 ## Catatan
 - Semua migration bersifat **idempotent** (aman dijalankan ulang).

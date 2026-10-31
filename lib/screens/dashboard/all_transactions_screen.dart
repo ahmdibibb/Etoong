@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/transaction.dart';
 import '../../providers/transaction_provider.dart';
 import '../reports/widgets/custom_date_picker.dart';
 import 'widgets/transaction_detail_sheet.dart';
 import 'widgets/transaction_tile.dart';
+import '../../config/app_constants.dart';
+import '../../utils/date_format.dart';
 
 class AllTransactionsScreen extends ConsumerStatefulWidget {
   const AllTransactionsScreen({super.key});
@@ -75,7 +76,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final transactionsAsync = ref.watch(filteredTransactionsProvider);
-    final dateFormat = DateFormat('dd MMM yyyy');
+    final dateFormat = AppDateFormat.dateShort;
 
     return Scaffold(
       backgroundColor: _bg,
@@ -154,10 +155,10 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: _buildPillFilter(
-                        'Cash',
-                        _paymentFilter == 'Cash',
+                        PaymentMethods.tunaiLabel,
+                        _paymentFilter == PaymentMethods.cashDb,
                         () {
-                          setState(() => _paymentFilter = 'Cash');
+                          setState(() => _paymentFilter = PaymentMethods.cashDb);
                           _updateFilter();
                         },
                       ),
@@ -320,7 +321,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   }
 
   Map<String, List<Transaction>> _groupByDate(List<Transaction> transactions) {
-    final dateFormat = DateFormat('dd MMMM yyyy');
+    final dateFormat = AppDateFormat.dateLong;
     final Map<String, List<Transaction>> grouped = {};
 
     for (final tx in transactions) {
