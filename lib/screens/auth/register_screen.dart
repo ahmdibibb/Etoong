@@ -21,13 +21,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
-  final _referralController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
-  bool _agreeTerms = true;
-  bool _showReferralField = false;
+  bool _agreeTerms = false;
 
   @override
   void dispose() {
@@ -35,28 +33,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
-    _referralController.dispose();
     super.dispose();
   }
 
   Future<void> _handleRegister() async {
+    if (ref.read(authNotifierProvider).isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     if (!_agreeTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Anda harus menyetujui Ketentuan Layanan & Kebijakan Privasi.'),
+          content: Text(
+            'Anda harus menyetujui Ketentuan Layanan & Kebijakan Privasi.',
+          ),
           backgroundColor: Colors.orangeAccent,
-        ),
-      );
-      return;
-    }
-
-    if (_passwordController.text != _confirmController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kata sandi dan Konfirmasi Kata Sandi tidak cocok.'),
-          backgroundColor: Colors.redAccent,
         ),
       );
       return;
@@ -70,15 +60,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
 
     if (errorMessage == null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Registrasi berhasil! Silakan periksa email Anda untuk verifikasi akun.',
-          ),
-          backgroundColor: Colors.green,
-        ),
-      );
-      context.pushReplacement('/login');
+      final email = Uri.encodeQueryComponent(_emailController.text.trim());
+      context.go('/verify-email?email=$email');
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -103,9 +86,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         children: [
           // On mobile, show logo at top of form
           if (!isTablet) ...[
-            const Center(
-              child: AuthLogo(size: 58, fontSize: 24),
-            ),
+            const Center(child: AuthLogo(size: 58, fontSize: 24)),
             const SizedBox(height: 16),
           ],
 
@@ -123,9 +104,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SizedBox(height: 6),
 
           // Switch to Login
-          Row(
-            mainAxisAlignment:
-                isTablet ? MainAxisAlignment.start : MainAxisAlignment.center,
+          Wrap(
+            alignment: isTablet ? WrapAlignment.start : WrapAlignment.center,
             children: [
               Text(
                 'Sudah memiliki akun? ',
@@ -149,15 +129,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 20),
 
-          // Nama Lengkap / Usaha
+          // Personal identity is separate from the business profile.
           AuthTextField(
             controller: _nameController,
-            label: 'Nama Lengkap / Usaha',
-            hint: 'Contoh: Budi Santoso (Toko Berkah)',
-            prefixIcon: Icons.storefront_outlined,
+            label: 'Nama Lengkap',
+            hint: 'Contoh: Budi Santoso',
+            prefixIcon: Icons.person_outline,
             validator: (val) {
               if (val == null || val.trim().isEmpty) {
-                return 'Nama lengkap atau nama usaha wajib diisi';
+                return 'Nama lengkap wajib diisi';
               }
               return null;
             },
@@ -172,7 +152,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             keyboardType: TextInputType.emailAddress,
             validator: (val) {
               if (val == null || val.trim().isEmpty) return 'Email wajib diisi';
-              if (!val.contains('@')) return 'Email tidak valid';
+              final email = val.trim();
+              final valid = RegExp(
+                r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+              ).hasMatch(email);
+              if (!valid) return 'Masukkan format email yang valid';
               return null;
             },
           ),
@@ -192,8 +176,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               if (val == null || val.isEmpty) {
                 return 'Kata sandi wajib diisi';
               }
-              if (val.length < 6) {
-                return 'Kata sandi minimal 6 karakter';
+              if (val.length < 8) {
+                return 'Kata sandi minimal 8 karakter';
               }
               return null;
             },
@@ -214,48 +198,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               if (val == null || val.isEmpty) {
                 return 'Konfirmasi kata sandi wajib diisi';
               }
+              if (val != _passwordController.text) {
+                return 'Konfirmasi kata sandi tidak sama';
+              }
               return null;
             },
           ),
 
-          // Referral Code Toggle
-          Row(
-            children: [
-              Text(
-                'Punya kode referral? ',
-                style: GoogleFonts.inter(
-                  color: const Color(0xFF64748B),
-                  fontSize: 12,
-                ),
-              ),
-              GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _showReferralField = !_showReferralField;
-                  });
-                },
-                child: Text(
-                  _showReferralField ? 'Tutup' : 'Gunakan Referral',
-                  style: GoogleFonts.inter(
-                    color: const Color(0xFF4D3CDD),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          if (_showReferralField) ...[
-            const SizedBox(height: 8),
-            AuthTextField(
-              controller: _referralController,
-              hint: 'Masukkan kode referral (opsional)',
-              prefixIcon: Icons.card_giftcard_outlined,
-            ),
-          ],
-
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
 
           // Checkbox Terms & Conditions
           Row(
@@ -266,7 +216,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 height: 22,
                 child: Checkbox(
                   value: _agreeTerms,
-                  onChanged: (val) => setState(() => _agreeTerms = val ?? false),
+                  onChanged: (val) =>
+                      setState(() => _agreeTerms = val ?? false),
                   activeColor: const Color(0xFF4D3CDD),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(4),
@@ -313,9 +264,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   vertical: isTablet ? 36 : 20,
                 ),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: isTablet ? 900 : 420,
-                  ),
+                  constraints: BoxConstraints(maxWidth: isTablet ? 900 : 420),
                   child: isTablet
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,7 +273,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             Expanded(
                               flex: 5,
                               child: Padding(
-                                padding: const EdgeInsets.only(right: 40, top: 16),
+                                padding: const EdgeInsets.only(
+                                  right: 40,
+                                  top: 16,
+                                ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -409,9 +361,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color(0xFFE2E8F0),
-                            ),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: formWidget,
                         ),

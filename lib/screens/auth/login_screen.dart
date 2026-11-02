@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../config/app_theme.dart';
@@ -45,13 +44,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
 
     if (!success && mounted) {
+      final error = ref.read(authNotifierProvider).error;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Login gagal. Periksa email dan kata sandi Anda.'),
+        SnackBar(
+          content: Text(_loginErrorMessage(error)),
           backgroundColor: Colors.redAccent,
         ),
       );
     }
+  }
+
+  String _loginErrorMessage(Object? error) {
+    final message = error?.toString().toLowerCase() ?? '';
+    if (message.contains('email') &&
+        (message.contains('confirm') || message.contains('verifikasi'))) {
+      return 'Email belum diverifikasi. Buka tautan konfirmasi di email Anda.';
+    }
+    if (message.contains('invalid login') ||
+        message.contains('invalid credential')) {
+      return 'Email atau kata sandi salah.';
+    }
+    if (message.contains('socket') ||
+        message.contains('network') ||
+        message.contains('connection')) {
+      return 'Tidak dapat terhubung. Periksa koneksi internet Anda.';
+    }
+    if (message.contains('expired') || message.contains('session')) {
+      return 'Sesi telah berakhir. Silakan masuk kembali.';
+    }
+    return 'Login gagal. Coba lagi beberapa saat.';
   }
 
   Future<void> _showForgotPasswordDialog() async {
@@ -128,8 +149,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         setDialogState(() => isResetLoading = true);
 
                         try {
-                          await Supabase.instance.client.auth
-                              .resetPasswordForEmail(email);
+                          await ref
+                              .read(authServiceProvider)
+                              .sendPasswordReset(email);
                           if (!context.mounted) return;
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -144,7 +166,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           setDialogState(() => isResetLoading = false);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Gagal: ${e.toString()}'),
+                              content: Text(
+                                'Tautan belum dapat dikirim. Coba lagi.',
+                              ),
                               backgroundColor: AppTheme.error,
                             ),
                           );
@@ -194,9 +218,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   vertical: isTablet ? 36 : 24,
                 ),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: isTablet ? 580 : 380,
-                  ),
+                  constraints: BoxConstraints(maxWidth: isTablet ? 580 : 380),
                   child: Container(
                     padding: EdgeInsets.symmetric(
                       horizontal: isTablet ? 36 : 22,
@@ -258,16 +280,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Logo centered at top
-          const Center(
-            child: AuthLogo(size: 58, fontSize: 26),
-          ),
+          const Center(child: AuthLogo(size: 58, fontSize: 26)),
           const SizedBox(height: 24),
 
           // Header Row: "Masuk ke Akun" on left, "Belum memiliki akun? Daftar" on right
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
             children: [
               Text(
                 'Masuk ke Akun',
@@ -422,7 +443,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Silakan hubungi support di support@etoong.id'),
+                      content: Text(
+                        'Silakan hubungi support di support@etoong.id',
+                      ),
                     ),
                   );
                 },
@@ -453,9 +476,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Logo centered
-          const Center(
-            child: AuthLogo(size: 58, fontSize: 24),
-          ),
+          const Center(child: AuthLogo(size: 58, fontSize: 24)),
           const SizedBox(height: 18),
 
           // Title: "Masuk ke Akun"
@@ -472,7 +493,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 6),
 
           // Subtitle / Register switch
-          Row(
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
             children: [
               Text(
                 'Belum memiliki akun? ',
@@ -530,8 +553,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
 
           // Options Row: Ingat Saya & Lupa kata sandi
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -639,8 +665,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 16),
 
           // Footer: "Butuh bantuan? Hubungi Support"
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
             children: [
               Text(
                 'Butuh bantuan? ',
@@ -653,7 +681,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Silakan hubungi support di support@etoong.id'),
+                      content: Text(
+                        'Silakan hubungi support di support@etoong.id',
+                      ),
                     ),
                   );
                 },

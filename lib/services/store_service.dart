@@ -13,7 +13,8 @@ class StoreService {
 
   static const String _columns =
       'id, name, address, phone, tax_enabled, tax_rate, '
-      'inventory_enabled, owner_id, created_at, updated_at';
+      'inventory_enabled, owner_id, business_type, years_in_business, '
+      'onboarding_state, onboarding_completed_at, created_at, updated_at';
 
   /// Tolong baca toko dari `profiles.store_id` milik user yang login.
   /// RLS pada `stores` memfilter baris yang bukan milik user.

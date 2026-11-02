@@ -57,10 +57,66 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final products = ref.watch(productsProvider);
+    if (products.hasValue && products.requireValue.isEmpty) {
+      return _buildEmptyDashboard(context);
+    }
     if (context.isTablet) {
       return _buildTabletScreen(context, ref);
     }
     return _buildMobileScreen(context, ref);
+  }
+
+  Widget _buildEmptyDashboard(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FB),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.inventory_2_outlined,
+                        size: 64,
+                        color: Color(0xFF4D3CDD),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Tambahkan produk pertama',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Toko Anda sudah siap. Tambahkan produk untuk mulai '
+                        'menerima transaksi di POS.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton.icon(
+                          onPressed: () => context.go('/products/create'),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Tambah produk'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ═════════════════════════════════════════════════════════════════════════════

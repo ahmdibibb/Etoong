@@ -1,0 +1,84 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../features/business_onboarding/models/business_onboarding.dart';
+import '../features/business_onboarding/providers/bootstrap_provider.dart';
+import '../features/business_onboarding/providers/business_onboarding_provider.dart';
+import '../providers/auth_epoch_provider.dart';
+import '../providers/auth_provider.dart';
+
+enum AppAccessState {
+  anonymous,
+  passwordRecovery,
+  emailUnverified,
+  needsBusinessType,
+  needsBusinessProfile,
+  needsInitialSync,
+  ready,
+}
+
+final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
+  ref.watch(authEpochProvider);
+  final authEvent = ref.watch(authStateProvider).value?.event;
+  if (authEvent == AuthChangeEvent.passwordRecovery) {
+    return AppAccessState.passwordRecovery;
+  }
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return AppAccessState.anonymous;
+  if (user.emailConfirmedAt == null) return AppAccessState.emailUnverified;
+
+  final onboarding = await ref.watch(businessOnboardingProvider.future);
+  if (onboarding == null) {
+    throw StateError('Status onboarding tidak ditemukan');
+  }
+  switch (onboarding.step) {
+    case BusinessSetupStep.needsBusinessType:
+      return AppAccessState.needsBusinessType;
+    case BusinessSetupStep.needsBusinessProfile:
+      return AppAccessState.needsBusinessProfile;
+    case BusinessSetupStep.needsInitialSync:
+      return AppAccessState.needsInitialSync;
+    case BusinessSetupStep.ready:
+      final deviceReady = await ref
+          .read(bootstrapServiceProvider)
+          .isReady(user.id, onboarding.storeId);
+      return deviceReady
+          ? AppAccessState.ready
+          : AppAccessState.needsInitialSync;
+  }
+});
+
+String? redirectForAccess({
+  required AppAccessState access,
+  required String location,
+  String? email,
+}) {
+  final public =
+      location == '/onboarding' ||
+      location == '/login' ||
+      location == '/register' ||
+      location.startsWith('/verify-email');
+  final setup =
+      location == '/business-type' ||
+      location == '/business-profile' ||
+      location == '/initial-setup' ||
+      location == '/setup-complete';
+
+  return switch (access) {
+    AppAccessState.anonymous => public ? null : '/onboarding',
+    AppAccessState.passwordRecovery =>
+      location == '/reset-password' ? null : '/reset-password',
+    AppAccessState.emailUnverified =>
+      location.startsWith('/verify-email')
+          ? null
+          : '/verify-email?email=${Uri.encodeQueryComponent(email ?? '')}',
+    AppAccessState.needsBusinessType =>
+      location == '/business-type' ? null : '/business-type',
+    AppAccessState.needsBusinessProfile =>
+      location == '/business-profile' ? null : '/business-profile',
+    AppAccessState.needsInitialSync =>
+      location == '/initial-setup' ? null : '/initial-setup',
+    AppAccessState.ready =>
+      public || (setup && location != '/setup-complete') ? '/dashboard' : null,
+  };
+}

@@ -21,6 +21,8 @@ Jalankan di **Supabase SQL Editor** sesuai urutan berikut:
 | 13 | `migrations/prepare_stock_opname.sql` | Kolom `current_stock` pada products, RPC `create_transaction_with_items` v5 (stok deduction), `void_transaction` v4 (stok restore) |
 | 14 | `migrations/fix_rpc_overload_and_stock_pricing.sql` | Dedupe overload RPC, `create_transaction_with_items` v6 (AKTIF — harga & nama produk SELALU diambil dari tabel `products`), `void_transaction` v5 (AKTIF) |
 | 15 | `migrations/create_stock_opname_tables.sql` | Tabel `stock_opname_sessions` & `stock_opname_items`, RLS, RPC `start_stock_opname_session`, `finalize_stock_opname` |
+| 16 | `migrations/20261102_phase1_business_onboarding.sql` | State onboarding usaha, repair relasi akun lama, backfill legacy selektif, RPC wizard terverifikasi, dan pembatasan update kolom onboarding |
+| 17 | `migrations/20261102_phase1_require_legacy_business_profile.sql` | Koreksi toko aktif tanpa profil usaha agar mengisi wizard tanpa memindahkan data operasional |
 
 ## Definisi Fungsi AKTIF
 
@@ -33,7 +35,7 @@ Karena beberapa fungsi didefinisikan ulang di migration lebih baru (`CREATE OR R
 | `get_daily_summaries(p_days)` | `migrations/harden_pricing_tax_void.sql` |
 | `current_store_id()` | `migrations/create_attendance_tables.sql` |
 | `set_store_id_from_profile()` | `migrations/create_attendance_tables.sql` |
-| `handle_new_user()` | `migrations/add_tax_store_expense_guards.sql` |
+| `handle_new_user()` | `migrations/20261102_phase1_business_onboarding.sql` |
 | `guard_expense_today()` | `migrations/add_tax_store_expense_guards.sql` |
 | `verify_employee_pin(...)` | `migrations/secure_employee_pin.sql` |
 | `set_employee_pin(...)` | `migrations/secure_employee_pin.sql` |
@@ -43,6 +45,26 @@ Karena beberapa fungsi didefinisikan ulang di migration lebih baru (`CREATE OR R
 | `update_updated_at_column()` | `schema.sql` |
 | `start_stock_opname_session(p_session_id)` | `migrations/create_stock_opname_tables.sql` |
 | `finalize_stock_opname(p_session_id)` | `migrations/create_stock_opname_tables.sql` |
+
+## Verifikasi Repair Akun Lama
+
+Integration test migration berjalan di PostgreSQL terisolasi berbasis PGlite dan tidak terhubung ke project Supabase:
+
+```powershell
+cd supabase/tests
+npm.cmd install --ignore-scripts
+npm.cmd run test:phase1-legacy
+```
+
+Setelah migration dijalankan, kasus yang sengaja tidak diperbaiki otomatis dapat diperiksa melalui SQL Editor:
+
+```sql
+SELECT *
+FROM public.legacy_account_repair_issues
+ORDER BY detected_at;
+```
+
+Tabel audit tersebut mengaktifkan RLS dan tidak memberikan akses kepada `anon` maupun `authenticated`.
 
 ## Folder `archive/`
 

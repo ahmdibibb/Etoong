@@ -1,0 +1,11 @@
+{
+  "name": "etoong-supabase-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:phase1-legacy": "node --test phase1_legacy_account_repair.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14"
+  }
+}

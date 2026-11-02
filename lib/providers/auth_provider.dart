@@ -50,7 +50,16 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
     try {
       final authService = ref.read(authServiceProvider);
-      await authService.signIn(email: email, password: password);
+      final response = await authService.signIn(
+        email: email.trim(),
+        password: password,
+      );
+      if (response.user?.emailConfirmedAt == null) {
+        await authService.signOut();
+        throw const AuthException(
+          'Email belum diverifikasi. Periksa kotak masuk Anda.',
+        );
+      }
       state = const AsyncValue.data(null);
       _bumpAuthEpoch();
       return true;
@@ -64,18 +73,34 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
     try {
       final authService = ref.read(authServiceProvider);
-      await authService.signUp(
-        email: email,
+      final response = await authService.signUp(
+        email: email.trim(),
         password: password,
-        fullName: fullName,
+        fullName: fullName.trim(),
       );
+      // Registration and login remain separate steps. This also prevents a
+      // backend with confirmation accidentally disabled from opening private
+      // routes immediately after sign-up.
+      if (response.session != null) await authService.signOut();
       state = const AsyncValue.data(null);
-      _bumpAuthEpoch();
       return null;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       if (e is AuthException) return e.message;
       return e.toString();
+    }
+  }
+
+  Future<String?> resendConfirmation(String email) async {
+    state = const AsyncValue.loading();
+    try {
+      await ref.read(authServiceProvider).resendConfirmation(email.trim());
+      state = const AsyncValue.data(null);
+      return null;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      if (e is AuthException) return e.message;
+      return 'Tidak dapat mengirim tautan. Periksa koneksi lalu coba lagi.';
     }
   }
 

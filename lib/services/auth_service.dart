@@ -3,6 +3,9 @@ import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 
 class AuthService {
+  static const String authRedirectUrl = 'etoong://auth-callback';
+  static const String passwordRecoveryRedirectUrl = 'etoong://reset-password';
+
   final _client = SupabaseConfig.client;
 
   // Get current user
@@ -21,7 +24,29 @@ class AuthService {
       email: email,
       password: password,
       data: {'full_name': fullName},
+      emailRedirectTo: authRedirectUrl,
     );
+  }
+
+  Future<void> resendConfirmation(String email) async {
+    await _client.auth.resend(
+      type: OtpType.signup,
+      email: email,
+      emailRedirectTo: authRedirectUrl,
+    );
+  }
+
+  Future<AuthResponse> refreshSession() => _client.auth.refreshSession();
+
+  Future<void> sendPasswordReset(String email) {
+    return _client.auth.resetPasswordForEmail(
+      email,
+      redirectTo: passwordRecoveryRedirectUrl,
+    );
+  }
+
+  Future<void> updatePassword(String password) async {
+    await _client.auth.updateUser(UserAttributes(password: password));
   }
 
   // Sign in
