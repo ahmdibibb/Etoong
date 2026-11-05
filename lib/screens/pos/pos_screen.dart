@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../config/app_constants.dart';
-import '../../config/app_theme.dart';
 import '../../models/cart_item.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
@@ -78,38 +77,51 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final cartTotal = ref.watch(cartTotalProvider);
     final isTablet = context.isTablet;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FB),
-      drawer: isTablet ? null : const AppDrawer(),
-      body: SafeArea(
-        child: isTablet
-            // Zona katalog di kiri, tiket permanen di kanan.
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _buildCatalogPanel(context, cart)),
-                  const CartPanel(width: AppTheme.kCartPanelWidth),
-                ],
-              )
-            : _buildCatalogPanel(context, cart),
-      ),
-      // Di tablet tiket sudah permanen di kanan, jadi bar melayang hanya ponsel.
-      floatingActionButtonLocation: isTablet
-          ? null
-          : FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: isTablet || cart.isEmpty
-          ? null
-          : _buildMobileCartBar(context, cartItemCount, cartTotal),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final hasPermanentCart = isTablet && constraints.maxWidth >= 720;
+        final cartWidth = (constraints.maxWidth * 0.38).clamp(320.0, 380.0);
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF7F9FB),
+          drawer: isTablet ? null : const AppDrawer(),
+          body: SafeArea(
+            child: hasPermanentCart
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _buildCatalogPanel(
+                          context,
+                          cart,
+                          hasPermanentCart: true,
+                        ),
+                      ),
+                      CartPanel(width: cartWidth),
+                    ],
+                  )
+                : _buildCatalogPanel(
+                    context,
+                    cart,
+                    hasPermanentCart: false,
+                  ),
+          ),
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerFloat,
+          floatingActionButton: hasPermanentCart || cart.isEmpty
+              ? null
+              : _buildMobileCartBar(context, cartItemCount, cartTotal),
+        );
+      },
     );
   }
 
   /// Katalog produk: pencarian, filter kategori, dan grid kartu produk.
   /// Dipakai utuh di ponsel dan sebagai zona kiri di tablet.
-  Widget _buildCatalogPanel(BuildContext context, List<CartItem> cart) {
+  Widget _buildCatalogPanel(BuildContext context, List<CartItem> cart, {bool hasPermanentCart = false}) {
     final filteredProducts = ref.watch(filteredProductsProvider);
     final selectedCategory = ref.watch(posCategoryProvider);
     final savedOrders = ref.watch(savedOrdersProvider);
-    final isTablet = context.isTablet;
 
     return Column(
       children: [
@@ -369,7 +381,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       4,
                       16,
                       // Bar melayang hanya ada di ponsel.
-                      !isTablet && cart.isNotEmpty ? 100 : 20,
+                      !hasPermanentCart && cart.isNotEmpty ? 100 : 20,
                     ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: crossAxisCount,
@@ -575,3 +587,4 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     context.push('/cart');
   }
 }
+

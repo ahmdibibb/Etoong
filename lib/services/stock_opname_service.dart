@@ -1,28 +1,38 @@
 import '../config/supabase_config.dart';
+import '../utils/idempotency.dart';
+import '../utils/app_logger.dart';
 import '../models/stock_opname_session.dart';
 import '../models/stock_opname_item.dart';
 
+/// Akses stok opname Phase 2.
+///
+/// Seluruh transisi status lewat RPC (SECURITY DEFINER) yang memeriksa izin
+/// `opname.count/review/approve/post/exception`. Tabelnya sendiri read-only
+/// dari client, jadi hitungan tidak bisa diubah tanpa jejak versi.
 class StockOpnameService {
   final _client = SupabaseConfig.client;
 
-  static const String _sessionSelect = '''
-    id, store_id, session_date, status, notes, created_by,
-    started_at, completed_at, cancelled_at, created_at, updated_at
-  ''';
+  static const String _sessionSelect =
+      'id, store_id, session_date, status, notes, reference_number, '
+      'scope_category, created_by, started_at, completed_at, cancelled_at, '
+      'approved_at, posted_at, rejection_reason, cancel_reason, '
+      'requires_recount, recount_reason, variance_surplus, variance_deficit, '
+      'variance_value, created_at, updated_at';
 
-  static const String _itemSelect = '''
-    id, session_id, product_id, product_name, system_stock,
-    physical_count, discrepancy, notes, counted_at, counted_by, created_at
-  ''';
+  static const String _itemSelect =
+      'id, session_id, product_id, product_name, system_stock, '
+      'physical_count, discrepancy, notes, counted_at, counted_by, created_at, '
+      'expected_at_count, expected_sequence, variance, variance_reason, '
+      'count_version, first_physical_count, recount_physical_count, '
+      'variance_value';
 
-  /// Ambil daftar sesi stok opname
   Future<List<StockOpnameSession>> getSessions({
-    int limit = 20,
+    int limit = 50,
     String? status,
   }) async {
     var query = _client.from('stock_opname_sessions').select(_sessionSelect);
 
-    if (status != null && status.isNotEmpty) {
+    if (status != null && status.isNotEmpty && status != 'all') {
       query = query.eq('status', status);
     }
 
@@ -38,7 +48,6 @@ class StockOpnameService {
         .toList();
   }
 
-  /// Ambil detail sesi
   Future<StockOpnameSession> getSession(String sessionId) async {
     final response = await _client
         .from('stock_opname_sessions')
@@ -49,28 +58,33 @@ class StockOpnameService {
     return StockOpnameSession.fromJson(response);
   }
 
-  /// Buat sesi baru
-  Future<StockOpnameSession> createSession({String? notes}) async {
-    final response = await _client
-        .from('stock_opname_sessions')
-        .insert({'notes': notes})
-        .select(_sessionSelect)
-        .single();
-
-    return StockOpnameSession.fromJson(response);
+  /// Buat sesi baru (status `draft`). Server menolak bila ada sesi lain yang
+  /// masih berjalan untuk toko yang sama.
+  Future<Map<String, dynamic>> createSession({
+    String? notes,
+    String? referenceNumber,
+    String? scopeCategory,
+  }) async {
+    final response = await _client.rpc(
+      'create_stock_opname_session',
+      params: {
+        'p_notes': notes,
+        'p_reference_number': referenceNumber,
+        'p_scope_category': scopeCategory,
+      },
+    );
+    return Map<String, dynamic>.from(response as Map);
   }
 
-  /// Mulai sesi: snapshot produk ke items
+  /// Mulai sesi: snapshot produk terlacak ke item (status `counting`).
   Future<Map<String, dynamic>> startSession(String sessionId) async {
     final response = await _client.rpc(
       'start_stock_opname_session',
       params: {'p_session_id': sessionId},
     );
-
-    return response as Map<String, dynamic>;
+    return Map<String, dynamic>.from(response as Map);
   }
 
-  /// Ambil items dalam sesi
   Future<List<StockOpnameItem>> getSessionItems(String sessionId) async {
     final response = await _client
         .from('stock_opname_items')
@@ -83,59 +97,104 @@ class StockOpnameService {
         .toList();
   }
 
-  /// Update hitungan fisik per item
-  Future<StockOpnameItem> updatePhysicalCount(
-    String itemId,
-    int physicalCount, {
+  /// Catat hitungan fisik satu item.
+  ///
+  /// `expectedVersion` adalah `countVersion` yang dilihat petugas. Bila item
+  /// sudah diubah orang lain, server menolak (kode 40001) sehingga hitungan
+  /// tidak saling menimpa. `varianceReason` wajib bila ada selisih.
+  Future<Map<String, dynamic>> recordCount({
+    required String sessionId,
+    required String itemId,
+    required int physicalCount,
+    int? expectedVersion,
     String? notes,
+    String? varianceReason,
   }) async {
-    final userId = _client.auth.currentUser?.id;
-
-    final response = await _client
-        .from('stock_opname_items')
-        .update({
-          'physical_count': physicalCount,
-          'notes': notes,
-          'counted_at': DateTime.now().toIso8601String(),
-          'counted_by': userId,
-        })
-        .eq('id', itemId)
-        .select(_itemSelect)
-        .single();
-
-    return StockOpnameItem.fromJson(response);
-  }
-
-  /// Finalisasi sesi: update stok produk
-  Future<Map<String, dynamic>> finalizeSession(String sessionId) async {
     final response = await _client.rpc(
-      'finalize_stock_opname',
-      params: {'p_session_id': sessionId},
+      'record_opname_count',
+      params: {
+        'p_session_id': sessionId,
+        'p_item_id': itemId,
+        'p_physical_count': physicalCount,
+        'p_expected_version': expectedVersion,
+        'p_notes': notes,
+        'p_variance_reason': varianceReason,
+      },
     );
-
-    return response as Map<String, dynamic>;
+    return Map<String, dynamic>.from(response as Map);
   }
 
-  /// Batalkan sesi
-  Future<StockOpnameSession> cancelSession(
-    String sessionId, {
+  /// Ajukan hasil hitung untuk persetujuan.
+  Future<Map<String, dynamic>> submitForApproval({
+    required String sessionId,
+    bool allowUncounted = false,
     String? reason,
   }) async {
-    final response = await _client
-        .from('stock_opname_sessions')
-        .update({
-          'status': 'cancelled',
-          'cancelled_at': DateTime.now().toIso8601String(),
-          'notes': reason,
-        })
-        .eq('id', sessionId)
-        .select(_sessionSelect)
-        .single();
-
-    return StockOpnameSession.fromJson(response);
+    final response = await _client.rpc(
+      'submit_opname_for_approval',
+      params: {
+        'p_session_id': sessionId,
+        'p_allow_uncounted': allowUncounted,
+        'p_reason': reason,
+      },
+    );
+    return Map<String, dynamic>.from(response as Map);
   }
 
-  /// Ringkasan sesi: jumlah item, progress, selisih
+  Future<Map<String, dynamic>> requestRecount({
+    required String sessionId,
+    required String reason,
+  }) async {
+    final response = await _client.rpc(
+      'request_opname_recount',
+      params: {'p_session_id': sessionId, 'p_reason': reason},
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<Map<String, dynamic>> approve(String sessionId) async {
+    final response = await _client.rpc(
+      'approve_opname',
+      params: {'p_session_id': sessionId},
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<Map<String, dynamic>> reject({
+    required String sessionId,
+    required String reason,
+  }) async {
+    final response = await _client.rpc(
+      'reject_opname',
+      params: {'p_session_id': sessionId, 'p_reason': reason},
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  /// Posting: menulis penyesuaian stok (delta) ke ledger secara atomik.
+  /// Idempoten — kirim kunci yang sama saat retry.
+  Future<Map<String, dynamic>> post({
+    required String sessionId,
+    required String idempotencyKey,
+  }) async {
+    final response = await _client.rpc(
+      'post_stock_opname',
+      params: {'p_session_id': sessionId, 'p_idempotency_key': idempotencyKey},
+    );
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  Future<void> cancel({
+    required String sessionId,
+    required String reason,
+  }) async {
+    await _client.rpc(
+      'cancel_stock_opname_session',
+      params: {'p_session_id': sessionId, 'p_reason': reason},
+    );
+  }
+
+  /// Ringkasan lokal (dipakai UI). Angka pembanding memakai `expectedAtCount`.
   Future<Map<String, dynamic>> getSessionSummary(String sessionId) async {
     final items = await getSessionItems(sessionId);
 
@@ -143,18 +202,17 @@ class StockOpnameService {
     final countedItems = items.where((i) => i.isCounted).length;
     final itemsWithDiscrepancy = items.where((i) => i.hasDiscrepancy).length;
 
-    // Hitung total selisih positif & negatif
-    int totalSurplus = 0;
-    int totalDeficit = 0;
+    var totalSurplus = 0;
+    var totalDeficit = 0;
+    var varianceValue = 0;
 
     for (final item in items) {
-      if (item.discrepancy != null) {
-        if (item.discrepancy! > 0) {
-          totalSurplus += item.discrepancy!;
-        } else if (item.discrepancy! < 0) {
-          totalDeficit += item.discrepancy!.abs();
-        }
-      }
+      if (!item.isCounted) continue;
+      final variance = item.signedVariance;
+      if (variance > 0) totalSurplus += variance;
+      if (variance < 0) totalDeficit += variance.abs();
+      final price = item.product?.price ?? 0;
+      varianceValue += variance * price;
     }
 
     return {
@@ -164,10 +222,35 @@ class StockOpnameService {
       'items_with_discrepancy': itemsWithDiscrepancy,
       'total_surplus': totalSurplus,
       'total_deficit': totalDeficit,
+      'variance_value': varianceValue,
       'progress_percentage': totalItems > 0
           ? ((countedItems / totalItems) * 100).round()
           : 0,
     };
   }
 
+  /// Pesan error yang bisa ditampilkan ke pengguna.
+  static String errorText(Object error) {
+    final text = error.toString();
+    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
+    if (match != null) return match.group(1)!.trim();
+    return text.replaceFirst('Exception: ', '');
+  }
+
+  /// Apakah error berasal dari konflik versi hitungan (kode 40001).
+  static bool isVersionConflict(Object error) {
+    final text = error.toString();
+    return text.contains('40001') || text.contains('sudah diubah');
+  }
+
+  static String newPostKey() => Idempotency.newKey('opname-post');
+
+  void logError(String message, Object error, StackTrace stackTrace) {
+    AppLogger.error(
+      message,
+      tag: 'StockOpnameService',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
 }

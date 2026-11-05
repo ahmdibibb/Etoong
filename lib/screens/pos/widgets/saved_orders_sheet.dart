@@ -233,6 +233,15 @@ class SavedOrdersSheet extends ConsumerWidget {
                                 Expanded(
                                   child: OutlinedButton.icon(
                                     onPressed: () {
+                                      if (order.isConverted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Pesanan ini sudah dibayar di kasir lain.'),
+                                            backgroundColor: AppColors.error,
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       ref
                                           .read(savedOrdersProvider.notifier)
                                           .deleteOrder(order.id);
@@ -261,6 +270,15 @@ class SavedOrdersSheet extends ConsumerWidget {
                                   flex: 2,
                                   child: ElevatedButton.icon(
                                     onPressed: () {
+                                      if (order.isConverted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Pesanan ini sudah dibayar di kasir lain.'),
+                                            backgroundColor: AppColors.error,
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       final items = ref
                                           .read(savedOrdersProvider.notifier)
                                           .loadOrder(order.id);

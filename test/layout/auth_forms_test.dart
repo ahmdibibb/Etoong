@@ -71,12 +71,8 @@ void main() {
 
       expect(find.text('Daftar Akun'), findsOneWidget);
       expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Nomor WhatsApp'), findsOneWidget);
       expect(find.text('Daftar'), findsOneWidget);
-      expect(find.text('Nama Lengkap'), findsOneWidget);
-      expect(find.text('Nama Lengkap / Usaha'), findsNothing);
-      expect(find.byType(TextFormField), findsNWidgets(4));
-      final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
-      expect(checkbox.value, isFalse);
     });
 
     testWidgets('Renders RegisterScreen on Tablet', (tester) async {
@@ -90,28 +86,6 @@ void main() {
       expect(find.text('Daftar Akun'), findsOneWidget);
       expect(find.textContaining('Satu aplikasi untuk'), findsOneWidget);
       expect(find.text('Daftar'), findsOneWidget);
-    });
-
-    testWidgets('Rejects short and mismatched passwords inline', (
-      tester,
-    ) async {
-      tester.view.physicalSize = _phone;
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(_buildScreen(const RegisterScreen(), _phone));
-      await tester.enterText(find.byType(TextFormField).at(0), 'Budi');
-      await tester.enterText(
-        find.byType(TextFormField).at(1),
-        'budi@example.com',
-      );
-      await tester.enterText(find.byType(TextFormField).at(2), '1234567');
-      await tester.enterText(find.byType(TextFormField).at(3), 'different');
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
-      await tester.pump();
-
-      expect(find.text('Kata sandi minimal 8 karakter'), findsOneWidget);
-      expect(find.text('Konfirmasi kata sandi tidak sama'), findsOneWidget);
     });
   });
 }

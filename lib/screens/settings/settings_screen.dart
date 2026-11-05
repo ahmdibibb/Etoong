@@ -4,14 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../widgets/hamburger_button.dart';
-import '../../widgets/app_drawer.dart';
-import '../../providers/auth_provider.dart';
-import '../../providers/settings_provider.dart';
-import '../../models/profile.dart';
 import '../../config/app_theme.dart';
-import '../../utils/responsive.dart';
+import '../../config/permissions.dart';
+import '../../models/profile.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/rbac_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../utils/adaptive_modal.dart';
+import '../../utils/responsive.dart';
+import '../../widgets/app_drawer.dart';
+import '../../widgets/hamburger_button.dart';
 
 import 'widgets/setting_group_card.dart';
 import 'widgets/setting_item_tile.dart';
@@ -146,15 +148,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           Navigator.of(sheetContext).pop();
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('ID Pengguna disalin ke papan klip'),
+                              content: Text(
+                                'ID Pengguna disalin ke papan klip',
+                              ),
                               behavior: SnackBarBehavior.floating,
                               duration: Duration(seconds: 2),
                             ),
                           );
                         },
                         child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          child: Icon(Icons.copy_rounded, size: 16, color: Color(0xFF64748B)),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Icon(
+                            Icons.copy_rounded,
+                            size: 16,
+                            color: Color(0xFF64748B),
+                          ),
                         ),
                       )
                     : null,
@@ -216,10 +227,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final profileAsync = ref.watch(profileProvider);
     final isTablet = context.isTablet;
 
-    // Cohesive background matching application shell
     const bgColor = Color(0xFFF7F9FB);
 
-    // Dynamic, meaningful summary labels
     final orderMethods = [
       if (settings.dineInEnabled) 'Dine In',
       if (settings.takeAwayEnabled) 'Take Away',
@@ -248,16 +257,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final outletSubtitle = settings.storeAddress.isNotEmpty
         ? settings.storeAddress
         : (settings.storePhone.isNotEmpty
-            ? settings.storePhone
-            : 'Atur info outlet dan kontak');
+              ? settings.storePhone
+              : 'Atur info outlet dan kontak');
 
     final taxSubtitle = settings.taxEnabled
         ? '${settings.taxName} (${settings.taxInclusive ? "termasuk" : "tambahan"})'
         : 'Pajak penjualan nonaktif';
 
-    final receiptSubtitle = 'Kertas ${settings.paperSize}, ${settings.receiptType}';
+    final receiptSubtitle =
+        'Kertas ${settings.paperSize}, ${settings.receiptType}';
 
-    final printerSubtitle = settings.printerName != null && settings.printerName!.isNotEmpty
+    final printerSubtitle =
+        settings.printerName != null && settings.printerName!.isNotEmpty
         ? settings.printerName!
         : 'Koneksi thermal Bluetooth';
 
@@ -331,9 +342,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: Icons.print_outlined,
           title: 'Printer Thermal',
           subtitle: printerSubtitle,
-          trailingBadge: _buildPrinterStatusBadge(
-            settings.printerName,
-          ),
+          trailingBadge: _buildPrinterStatusBadge(settings.printerName),
           showDivider: false,
           onTap: () => PrinterSettingsSheet.show(context),
         ),
@@ -341,15 +350,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     // ─── SECTION 3: Tim & Karyawan ───
+    final canManageTeam = canWidget(ref, Perm.staffManage);
+
     final sectionTim = SettingGroupCard(
       title: 'TIM & HAK AKSES',
       children: [
         SettingItemTile(
+          icon: Icons.admin_panel_settings_outlined,
+          title: 'Hak Akses & Anggota Tim',
+          subtitle: canManageTeam
+              ? 'Kelola staf, kasir, manajer, dan peran RBAC toko'
+              : 'Perlu izin kelola tim toko',
+          trailingBadge: canManageTeam
+              ? _buildBadge(
+                  text: 'RBAC',
+                  textColor: const Color(0xFF1D4ED8),
+                  bgColor: const Color(0xFFDBEAFE),
+                )
+              : _buildBadge(
+                  text: 'Terkunci',
+                  textColor: const Color(0xFF64748B),
+                  bgColor: const Color(0xFFF1F5F9),
+                ),
+          onTap: canManageTeam
+              ? () => context.push('/access')
+              : () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Anda tidak memiliki izin mengelola anggota tim toko.',
+                      ),
+                    ),
+                  );
+                },
+        ),
+        SettingItemTile(
           icon: Icons.badge_outlined,
-          title: 'Karyawan & Presensi',
-          subtitle: 'Kelola data pegawai, hak akses kasir, dan PIN',
+          title: 'Presensi Karyawan',
+          subtitle: 'Pencatatan absensi & shift (Dalam Pemeliharaan)',
+          trailingBadge: _buildBadge(
+            text: 'Terkunci',
+            textColor: const Color(0xFF64748B),
+            bgColor: const Color(0xFFF1F5F9),
+          ),
           showDivider: false,
-          onTap: () => context.push('/absensi/karyawan'),
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Modul Presensi Karyawan sedang dalam pemeliharaan berkala.',
+                ),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -427,7 +480,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: isTablet ? AppTheme.kMaxSettingsWidth : double.infinity,
+                maxWidth: isTablet
+                    ? AppTheme.kMaxSettingsWidth
+                    : double.infinity,
               ),
               child: Padding(
                 padding: EdgeInsets.symmetric(
@@ -437,72 +492,78 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  // Top App Bar / Title
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      const AppHamburgerButton(),
-                      const SizedBox(width: 14),
-                      Text(
-                        'Pengaturan',
-                        style: GoogleFonts.inter(
-                          fontSize: isTablet ? 26 : 24,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: isTablet ? 24 : 20),
-
-                  // Content Layout: 2 Columns on Tablet, 1 Column on Mobile
-                  if (isTablet)
+                    // Top App Bar / Title
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Left Column: Operasional Toko
-                        Expanded(
-                          flex: 11,
-                          child: sectionOperasionalToko,
-                        ),
-                        const SizedBox(width: 24),
-                        // Right Column: Hardware, Tim, Akun
-                        Expanded(
-                          flex: 10,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              sectionPerangkat,
-                              const SizedBox(height: 20),
-                              sectionTim,
-                              const SizedBox(height: 20),
-                              sectionAkun,
-                            ],
+                        const AppHamburgerButton(),
+                        const SizedBox(width: 14),
+                        Text(
+                          'Pengaturan',
+                          style: GoogleFonts.inter(
+                            fontSize: isTablet ? 26 : 24,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0F172A),
+                            letterSpacing: -0.5,
                           ),
                         ),
                       ],
-                    )
-                  else ...[
-                    sectionOperasionalToko,
-                    const SizedBox(height: 20),
-                    sectionPerangkat,
-                    const SizedBox(height: 20),
-                    sectionTim,
-                    const SizedBox(height: 20),
-                    sectionAkun,
-                  ],
+                    ),
+                    SizedBox(height: isTablet ? 24 : 20),
 
-                  const SizedBox(height: 32),
-                ],
+                    // Content Layout: Adaptive 2-Columns on Wide Tablet, 1 Column on Mobile / Narrow Tablet
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (isTablet && constraints.maxWidth >= 720) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Left Column: Operasional Toko
+                              Expanded(flex: 11, child: sectionOperasionalToko),
+                              const SizedBox(width: 24),
+                              // Right Column: Hardware, Tim, Akun
+                              Expanded(
+                                flex: 10,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    sectionPerangkat,
+                                    const SizedBox(height: 20),
+                                    sectionTim,
+                                    const SizedBox(height: 20),
+                                    sectionAkun,
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            sectionOperasionalToko,
+                            const SizedBox(height: 20),
+                            sectionPerangkat,
+                            const SizedBox(height: 20),
+                            sectionTim,
+                            const SizedBox(height: 20),
+                            sectionAkun,
+                          ],
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 32),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildBadge({
     required String text,
@@ -530,11 +591,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _buildPrinterStatusBadge(String? printerName) {
-    final isConnected = printerName != null && printerName.isNotEmpty;
+    final hasConfiguration = printerName != null && printerName.isNotEmpty;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: isConnected ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+        color: hasConfiguration
+            ? const Color(0xFFDBEAFE)
+            : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
@@ -545,19 +608,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             height: 6,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isConnected
-                  ? const Color(0xFF16A34A)
+              color: hasConfiguration
+                  ? const Color(0xFF3B82F6)
                   : const Color(0xFF94A3B8),
             ),
           ),
           const SizedBox(width: 5),
           Text(
-            isConnected ? 'Tersambung' : 'Belum Diatur',
+            hasConfiguration ? 'Tersimpan' : 'Belum Diatur',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: isConnected
-                  ? const Color(0xFF15803D)
+              color: hasConfiguration
+                  ? const Color(0xFF1D4ED8)
                   : const Color(0xFF64748B),
             ),
           ),

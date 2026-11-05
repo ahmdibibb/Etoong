@@ -7,6 +7,8 @@ import '../config/feature_flags.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/rbac_provider.dart';
+import '../config/permissions.dart';
 
 class AppDrawer extends ConsumerWidget {
   final String? currentRoute;
@@ -189,6 +191,33 @@ class AppDrawer extends ConsumerWidget {
                     route: '/stock-opname',
                     isActive: activeRoute.startsWith('/stock-opname'),
                   ),
+                  if (canWidget(ref, Perm.purchasingManage))
+                    _buildMenuItem(
+                      context: context,
+                      icon: Icons.local_shipping_outlined,
+                      activeIcon: Icons.local_shipping_rounded,
+                      title: 'Pembelian',
+                      route: '/purchasing',
+                      isActive: activeRoute.startsWith('/purchasing'),
+                    ),
+                  if (canWidget(ref, Perm.inventoryView))
+                    _buildMenuItem(
+                      context: context,
+                      icon: Icons.swap_vert_circle_outlined,
+                      activeIcon: Icons.swap_vert_circle_rounded,
+                      title: 'Mutasi Stok',
+                      route: '/inventory',
+                      isActive: activeRoute.startsWith('/inventory'),
+                    ),
+                  if (canWidget(ref, Perm.shiftOpen))
+                    _buildMenuItem(
+                      context: context,
+                      icon: Icons.lock_clock_outlined,
+                      activeIcon: Icons.lock_clock_rounded,
+                      title: 'Shift Kasir',
+                      route: '/cash-shift',
+                      isActive: activeRoute.startsWith('/cash-shift'),
+                    ),
                   _buildMenuItem(
                     context: context,
                     icon: Icons.account_balance_wallet_outlined,
@@ -223,6 +252,15 @@ class AppDrawer extends ConsumerWidget {
                     route: '/settings',
                     isActive: activeRoute.startsWith('/settings'),
                   ),
+                  if (canWidget(ref, Perm.staffManage))
+                    _buildMenuItem(
+                      context: context,
+                      icon: Icons.shield_outlined,
+                      activeIcon: Icons.shield_rounded,
+                      title: 'Kelola Akses',
+                      route: '/access',
+                      isActive: activeRoute.startsWith('/access'),
+                    ),
 
                   const SizedBox(height: 12),
                   _buildSectionHeader('AKSES CEPAT'),

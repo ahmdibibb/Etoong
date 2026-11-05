@@ -47,6 +47,7 @@ class TransactionService {
     int discountAmount = 0,
     bool isTaxExempt = false,
     String? taxExemptReason,
+    String? idempotencyKey,
   }) async {
     final result = await _client.rpc(
       'create_transaction_with_items',
@@ -59,6 +60,42 @@ class TransactionService {
         'p_discount_amount': discountAmount,
         'p_is_tax_exempt': isTaxExempt,
         'p_tax_exempt_reason': taxExemptReason,
+        'p_idempotency_key': idempotencyKey,
+      },
+    );
+
+    return Transaction.fromJson(result as Map<String, dynamic>);
+  }
+
+  /// Membayar saved order dan membuat sale dalam satu transaksi database.
+  ///
+  /// Row saved order dikunci server sebelum sale dibuat. Dengan demikian dua
+  /// perangkat tidak dapat mengonversi order yang sama menjadi dua transaksi.
+  Future<Transaction> checkoutSavedOrder({
+    required String orderId,
+    required String invoiceNumber,
+    required int totalAmount,
+    required String paymentMethod,
+    required String cashierId,
+    required List<Map<String, dynamic>> items,
+    required String idempotencyKey,
+    int discountAmount = 0,
+    bool isTaxExempt = false,
+    String? taxExemptReason,
+  }) async {
+    final result = await _client.rpc(
+      'convert_held_order_to_sale',
+      params: {
+        'p_order_id': orderId,
+        'p_invoice_number': invoiceNumber,
+        'p_total_amount': totalAmount,
+        'p_payment_method': paymentMethod,
+        'p_cashier_id': cashierId,
+        'p_items': items,
+        'p_discount_amount': discountAmount,
+        'p_is_tax_exempt': isTaxExempt,
+        'p_tax_exempt_reason': taxExemptReason,
+        'p_idempotency_key': idempotencyKey,
       },
     );
 
@@ -93,9 +130,7 @@ class TransactionService {
       while (true) {
         var query = _client
             .from(SupaTables.transactions)
-            .select(
-              '$_transactionColumns, ${SupaTables.transactionItems}(*)',
-            )
+            .select('$_transactionColumns, ${SupaTables.transactionItems}(*)')
             .eq('status', 'completed');
 
         if (startDate != null) {
@@ -116,9 +151,9 @@ class TransactionService {
 
         final page =
             await query
-                .order('created_at', ascending: false)
-                .order('id', ascending: true)
-                .range(offset, offset + _pageSize - 1)
+                    .order('created_at', ascending: false)
+                    .order('id', ascending: true)
+                    .range(offset, offset + _pageSize - 1)
                 as List;
 
         transactions.addAll(

@@ -63,6 +63,7 @@ String? redirectForAccess({
       location == '/business-profile' ||
       location == '/initial-setup' ||
       location == '/setup-complete';
+  final transient = location == '/auth-loading' || location == '/access-error';
 
   return switch (access) {
     AppAccessState.anonymous => public ? null : '/onboarding',
@@ -79,6 +80,8 @@ String? redirectForAccess({
     AppAccessState.needsInitialSync =>
       location == '/initial-setup' ? null : '/initial-setup',
     AppAccessState.ready =>
-      public || (setup && location != '/setup-complete') ? '/dashboard' : null,
+      public || transient || (setup && location != '/setup-complete')
+          ? '/dashboard'
+          : null,
   };
 }

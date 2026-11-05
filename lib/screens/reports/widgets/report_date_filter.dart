@@ -105,14 +105,19 @@ class ReportDateFilter extends ConsumerWidget {
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              _getDateRangeText(filter),
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.inter(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: _textPrimary,
+                            Flexible(
+                              child: Text(
+                                _getDateRangeText(filter),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textPrimary,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -232,27 +237,34 @@ class ReportDateFilter extends ConsumerWidget {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 15,
-                    color: isSelected ? Colors.white : _textSecondary,
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Text(
-                  label ?? '',
-                  style: GoogleFonts.inter(
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected ? Colors.white : _textSecondary,
-                  ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(
+                        icon,
+                        size: 15,
+                        color: isSelected ? Colors.white : _textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      label ?? '',
+                      maxLines: 1,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                        color: isSelected ? Colors.white : _textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

@@ -3,144 +3,139 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../../features/rekap_kas/providers/rekap_kas_providers.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
 
 /// Key Metrics Row (4 Cards - Tablet Dashboard Style)
 /// Menampilkan: Penjualan Hari Ini, Total Pengeluaran, Kas di Laci, dan Rata-rata Transaksi.
+/// Adaptif terhadap lebar layar (2x2 pada tablet sempit/portrait, 4 kolom pada tablet lebar).
 class TabletMetricsRow extends ConsumerWidget {
   const TabletMetricsRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final todayTotal = ref.watch(todayTotalSalesProvider);
     final todayStatsAsync = ref.watch(todayStatsProvider);
     final todaySummaryAsync = ref.watch(todaySummaryProvider);
+    final activeShiftAsync = ref.watch(activeShiftProvider);
+    final activeShift = activeShiftAsync.value;
 
-    final txCount = todayStatsAsync.when(
-      data: (stats) => (stats['count'] as num?)?.toInt() ?? 0,
-      loading: () => 0,
-      error: (_, _) => 0,
-    );
+    final todayStats = todayStatsAsync.asData?.value;
+    final todayTotal = (todayStats?['total'] as num?)?.toInt();
+    final txCount = (todayStats?['count'] as num?)?.toInt();
 
     final dailySummary = todaySummaryAsync.when(
       data: (val) => val,
       loading: () => null,
       error: (e, s) => null,
     );
-    final totalExpenses = dailySummary?.totalExpenses ?? 0;
-    final grossIncome = dailySummary?.grossIncome ?? todayTotal;
-    final netCash = dailySummary != null ? dailySummary.netProfit : (grossIncome - totalExpenses);
-    final avgBasket = txCount > 0 ? (todayTotal ~/ txCount) : 0;
+    final totalExpenses = dailySummary?.totalExpenses;
+    final avgBasket = todayTotal != null && txCount != null && txCount > 0
+        ? (todayTotal ~/ txCount)
+        : null;
 
-    return Row(
-      children: [
-        // ─── Stat 1: Penjualan Hari Ini ───
-        Expanded(
-          child: _MetricCard(
-            title: 'Penjualan Hari Ini',
-            amount: formatCurrency(todayTotal),
-            icon: Icons.trending_up_rounded,
-            iconBg: AppColors.accentSurface,
-            iconColor: AppColors.accent,
-            bottomWidget: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '$txCount Pesanan selesai',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: AppColors.inkMuted,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentSurface,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '+14.2%',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    final card1 = _MetricCard(
+      title: 'Penjualan Hari Ini',
+      amount: todayTotal == null ? '—' : formatCurrency(todayTotal),
+      icon: Icons.trending_up_rounded,
+      iconBg: AppColors.accentSurface,
+      iconColor: AppColors.accent,
+      bottomWidget: Text(
+        txCount == null ? 'Data belum tersedia' : '$txCount pesanan selesai',
+        style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+      ),
+    );
 
-        const SizedBox(width: 14),
+    final card2 = _MetricCard(
+      title: 'Total Pengeluaran',
+      amount: totalExpenses == null ? '—' : formatCurrency(totalExpenses),
+      icon: Icons.receipt_long_rounded,
+      iconBg: AppColors.unpaidSurface,
+      iconColor: AppColors.unpaid,
+      bottomWidget: Text(
+        'Belanja Bahan & Operasional',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+      ),
+    );
 
-        // ─── Stat 2: Total Pengeluaran ───
-        Expanded(
-          child: _MetricCard(
-            title: 'Total Pengeluaran',
-            amount: formatCurrency(totalExpenses),
-            icon: Icons.receipt_long_rounded,
-            iconBg: AppColors.unpaidSurface,
-            iconColor: AppColors.unpaid,
-            bottomWidget: Text(
-              'Belanja Bahan & Operasional',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: AppColors.inkMuted,
+    final card3 = _MetricCard(
+      title: 'Kas di Laci (Cash Drawer)',
+      amount: activeShift == null
+          ? '—'
+          : formatCurrency(activeShift.computedExpectedCash),
+      amountColor: AppColors.accent,
+      icon: Icons.savings_outlined,
+      iconBg: AppColors.accentContainer,
+      iconColor: const Color(0xFF006877),
+      bottomWidget: Text(
+        activeShiftAsync.isLoading
+            ? 'Memuat shift...'
+            : activeShiftAsync.hasError
+            ? 'Status shift tidak tersedia'
+            : activeShift == null
+            ? 'Tidak ada shift aktif'
+            : 'Saldo berdasarkan shift aktif',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+      ),
+    );
+
+    final card4 = _MetricCard(
+      title: 'Rata-rata Transaksi',
+      amount: avgBasket == null ? '—' : formatCurrency(avgBasket),
+      icon: Icons.calculate_outlined,
+      iconBg: const Color(0xFFDAEAF8),
+      iconColor: AppColors.accentLight,
+      bottomWidget: Text(
+        'Rasio basket belanja',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 680) {
+          // 2x2 layout for 600dp mini tablet portrait
+          return Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: card1),
+                  const SizedBox(width: 14),
+                  Expanded(child: card2),
+                ],
               ),
-            ),
-          ),
-        ),
-
-        const SizedBox(width: 14),
-
-        // ─── Stat 3: Kas di Laci ───
-        Expanded(
-          child: _MetricCard(
-            title: 'Kas di Laci (Cash Drawer)',
-            amount: formatCurrency(netCash),
-            amountColor: AppColors.accent,
-            icon: Icons.savings_outlined,
-            iconBg: AppColors.accentContainer,
-            iconColor: const Color(0xFF006877),
-            bottomWidget: Text(
-              'Saldo Awal + Tunai Masuk',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: AppColors.inkMuted,
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: card3),
+                  const SizedBox(width: 14),
+                  Expanded(child: card4),
+                ],
               ),
-            ),
-          ),
-        ),
+            ],
+          );
+        }
 
-        const SizedBox(width: 14),
-
-        // ─── Stat 4: Rata-rata Transaksi ───
-        Expanded(
-          child: _MetricCard(
-            title: 'Rata-rata Transaksi',
-            amount: formatCurrency(avgBasket),
-            icon: Icons.calculate_outlined,
-            iconBg: const Color(0xFFDAEAF8),
-            iconColor: AppColors.accentLight,
-            bottomWidget: Text(
-              'Rasio basket belanja stabil',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: AppColors.inkMuted,
-              ),
-            ),
-          ),
-        ),
-      ],
+        // 4 in a row for full tablet landscape
+        return Row(
+          children: [
+            Expanded(child: card1),
+            const SizedBox(width: 14),
+            Expanded(child: card2),
+            const SizedBox(width: 14),
+            Expanded(child: card3),
+            const SizedBox(width: 14),
+            Expanded(child: card4),
+          ],
+        );
+      },
     );
   }
 }
@@ -216,13 +211,17 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: 10),
 
           // Large Price
-          Text(
-            amount,
-            style: GoogleFonts.inter(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: amountColor ?? AppColors.ink,
-              letterSpacing: -0.5,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              amount,
+              style: GoogleFonts.inter(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: amountColor ?? AppColors.ink,
+                letterSpacing: -0.5,
+              ),
             ),
           ),
 
@@ -235,4 +234,3 @@ class _MetricCard extends StatelessWidget {
     );
   }
 }
-

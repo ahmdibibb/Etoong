@@ -1,0 +1,7 @@
+{
+  "name": "etoong-flutter-checks",
+  "private": true,
+  "scripts": {
+    "test": "bash tool/verify.sh"
+  }
+}

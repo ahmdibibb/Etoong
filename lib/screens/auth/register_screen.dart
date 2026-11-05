@@ -54,9 +54,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     final authNotifier = ref.read(authNotifierProvider.notifier);
     final errorMessage = await authNotifier.signUp(
-      _emailController.text.trim(),
-      _passwordController.text,
-      _nameController.text.trim(),
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+      fullName: _nameController.text.trim(),
     );
 
     if (errorMessage == null && mounted) {

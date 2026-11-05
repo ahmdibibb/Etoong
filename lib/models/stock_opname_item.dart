@@ -1,5 +1,10 @@
 import 'product.dart';
 
+/// Satu baris hitungan dalam sesi stok opname.
+///
+/// `expectedAtCount` adalah saldo sistem PADA SAAT item dihitung (dikunci
+/// server). Posting memakai delta `physicalCount - expectedAtCount`, sehingga
+/// penjualan yang terjadi setelah hitung tidak terhapus (perbaikan bug B09).
 class StockOpnameItem {
   final String id;
   final String sessionId;
@@ -7,13 +12,22 @@ class StockOpnameItem {
   final String productName;
   final int systemStock;
   final int? physicalCount;
-  final int? discrepancy; // Generated column
+  final int? discrepancy;
   final String? notes;
   final DateTime? countedAt;
   final String? countedBy;
   final DateTime createdAt;
 
-  // Optional: relasi ke product jika di-join
+  final int? expectedAtCount;
+  final int? expectedSequence;
+  final int? variance;
+  final String? varianceReason;
+  final int countVersion;
+  final int? firstPhysicalCount;
+  final int? recountPhysicalCount;
+  final int? varianceValue;
+
+  /// Relasi produk bila di-join (harga untuk nilai selisih).
   final Product? product;
 
   const StockOpnameItem({
@@ -28,106 +42,84 @@ class StockOpnameItem {
     this.countedAt,
     this.countedBy,
     required this.createdAt,
+    this.expectedAtCount,
+    this.expectedSequence,
+    this.variance,
+    this.varianceReason,
+    this.countVersion = 0,
+    this.firstPhysicalCount,
+    this.recountPhysicalCount,
+    this.varianceValue,
     this.product,
   });
 
   factory StockOpnameItem.fromJson(Map<String, dynamic> json) {
+    int? toInt(dynamic value) => value == null ? null : (value as num).toInt();
+
     return StockOpnameItem(
       id: json['id'] as String,
       sessionId: json['session_id'] as String,
       productId: json['product_id'] as String,
       productName: json['product_name'] as String,
       systemStock: (json['system_stock'] as num).toInt(),
-      physicalCount: json['physical_count'] != null
-          ? (json['physical_count'] as num).toInt()
-          : null,
-      discrepancy: json['discrepancy'] != null
-          ? (json['discrepancy'] as num).toInt()
-          : null,
+      physicalCount: toInt(json['physical_count']),
+      discrepancy: toInt(json['discrepancy']),
       notes: json['notes'] as String?,
       countedAt: json['counted_at'] != null
-          ? DateTime.parse(json['counted_at'] as String)
+          ? DateTime.tryParse(json['counted_at'] as String)
           : null,
       countedBy: json['counted_by'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      product: json['product'] != null
-          ? Product.fromJson(json['product'] as Map<String, dynamic>)
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
+      expectedAtCount: toInt(json['expected_at_count']),
+      expectedSequence: toInt(json['expected_sequence']),
+      variance: toInt(json['variance']),
+      varianceReason: json['variance_reason'] as String?,
+      countVersion: (json['count_version'] as num?)?.toInt() ?? 0,
+      firstPhysicalCount: toInt(json['first_physical_count']),
+      recountPhysicalCount: toInt(json['recount_physical_count']),
+      varianceValue: toInt(json['variance_value']),
+      product: json['products'] != null
+          ? Product.fromJson(json['products'] as Map<String, dynamic>)
           : null,
     );
   }
 
-  Map<String, dynamic> toUpdateJson() => {
-    'physical_count': physicalCount,
-    'notes': notes,
-    'counted_at': countedAt?.toIso8601String(),
-    'counted_by': countedBy,
-  };
+  /// Stok pembanding: saldo saat hitung bila ada, jika tidak snapshot awal.
+  int get expected => expectedAtCount ?? systemStock;
 
-  StockOpnameItem copyWith({
-    String? id,
-    String? sessionId,
-    String? productId,
-    String? productName,
-    int? systemStock,
-    int? physicalCount,
-    int? discrepancy,
-    String? notes,
-    DateTime? countedAt,
-    String? countedBy,
-    DateTime? createdAt,
-    Product? product,
-  }) {
-    return StockOpnameItem(
-      id: id ?? this.id,
-      sessionId: sessionId ?? this.sessionId,
-      productId: productId ?? this.productId,
-      productName: productName ?? this.productName,
-      systemStock: systemStock ?? this.systemStock,
-      physicalCount: physicalCount ?? this.physicalCount,
-      discrepancy: discrepancy ?? this.discrepancy,
-      notes: notes ?? this.notes,
-      countedAt: countedAt ?? this.countedAt,
-      countedBy: countedBy ?? this.countedBy,
-      createdAt: createdAt ?? this.createdAt,
-      product: product ?? this.product,
-    );
-  }
-
-  /// Status hitungan
   bool get isCounted => physicalCount != null;
 
-  /// Ada selisih atau tidak
-  bool get hasDiscrepancy {
-    if (discrepancy == null) return false;
-    return discrepancy != 0;
-  }
+  /// Selisih yang akan diposting (physical - expected).
+  int get signedVariance =>
+      variance ?? (isCounted ? physicalCount! - expected : 0);
 
-  /// Tipe selisih
+  bool get hasDiscrepancy => isCounted && signedVariance != 0;
+
   String get discrepancyType {
-    if (discrepancy == null || discrepancy == 0) return 'normal';
-    if (discrepancy! > 0) return 'surplus'; // Kelebihan
-    return 'deficit'; // Kekurangan
+    if (!isCounted) return 'uncounted';
+    if (signedVariance == 0) return 'normal';
+    return signedVariance > 0 ? 'surplus' : 'deficit';
   }
 
-  /// Warna badge selisih
   String get discrepancyColor {
     switch (discrepancyType) {
       case 'normal':
-        return '#27AE60'; // Hijau
+        return '#27AE60';
       case 'surplus':
-        return '#F39C12'; // Kuning/Orange
+        return '#F39C12';
       case 'deficit':
-        return '#E74C3C'; // Merah
+        return '#E74C3C';
       default:
-        return '#95A5A6'; // Abu-abu
+        return '#95A5A6';
     }
   }
 
-  /// Label selisih
   String get discrepancyLabel {
-    if (discrepancy == null) return '-';
-    if (discrepancy == 0) return 'Sesuai';
-    if (discrepancy! > 0) return '+$discrepancy';
-    return '$discrepancy';
+    if (!isCounted) return '-';
+    if (signedVariance == 0) return 'Sesuai';
+    if (signedVariance > 0) return '+$signedVariance';
+    return '$signedVariance';
   }
 }

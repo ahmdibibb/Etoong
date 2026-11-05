@@ -1,0 +1,210 @@
+// Membangun ulang supabase/complete_fresh_setup.sql dari rantai migrasi resmi
+// (Phase 1 + Phase 2 + Phase 3), lalu MEMBUKTIKAN hasilnya berjalan di database kosong
+// dan memuat semua tabel/RPC yang dipakai aplikasi Flutter (lib/).
+import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+const root = new URL('../', import.meta.url);
+const migDir = new URL('migrations/', root);
+
+// Urutan terverifikasi. Beberapa file punya prasyarat tabel, jadi urutan
+// README lama (add_tax sebelum kalkulasi) TIDAK bisa dipakai di DB kosong.
+const BASE = [
+  'schema.sql',
+  'migrations/create_kalkulasi_tables.sql',
+  'migrations/add_tax_store_expense_guards.sql',
+  'migrations/add_transfer_payment_method.sql',
+  'migrations/fix_missing_subtotal_tax_columns.sql',
+  'migrations/phase3_discount_tax_exempt_void.sql',
+  'migrations/fix_security_audit_final.sql',
+  'migrations/harden_pricing_tax_void.sql',
+  'migrations/harden_create_transaction_rpc.sql',
+  'migrations/create_attendance_tables.sql',
+  'migrations/secure_employee_pin.sql',
+  'migrations/lock_expense_categories.sql',
+  'migrations/prepare_stock_opname.sql',
+  'migrations/fix_rpc_overload_and_stock_pricing.sql',
+  'migrations/create_stock_opname_tables.sql',
+  'migrations/20261102_phase1_business_onboarding.sql',
+  'migrations/20261102_phase1_require_legacy_business_profile.sql',
+];
+
+const phase2 = (await readdir(migDir))
+  .filter((f) => f.startsWith('20261103_phase2_') && f.endsWith('.sql'))
+  .sort()
+  .map((f) => `migrations/${f}`);
+
+const phase3 = (await readdir(migDir))
+  .filter((f) => /^\d{8}_phase3_.*\.sql$/.test(f))
+  .sort()
+  .map((f) => `migrations/${f}`);
+
+const ORDER = [...BASE, ...phase2, ...phase3];
+
+// Perbaikan non-destruktif: pernyataan ini ambigu bila ada dua overload.
+const REPAIRS = [
+  {
+    file: 'migrations/fix_security_audit_final.sql',
+    from: 'COMMENT ON FUNCTION public.create_transaction_with_items IS',
+    to: 'COMMENT ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) IS',
+  },
+];
+
+let snapshot = `-- ============================================================
+-- ETOONG / KOPRAS — FRESH INSTALL SNAPSHOT (Phase 1 + Phase 2 + Phase 3)
+-- Dihasilkan & diverifikasi oleh supabase/tests/build_fresh_setup.mjs
+-- Sumber kebenaran: supabase/migrations/ (urutan di bawah).
+-- Jalankan SEKALI pada project Supabase baru di SQL Editor.
+-- ============================================================
+--
+-- Urutan file sumber:
+${ORDER.map((f, i) => `-- ${String(i + 1).padStart(2, '0')}. ${f}`).join('\n')}
+--
+-- ============================================================
+
+`;
+
+for (const rel of ORDER) {
+  let sql = await readFile(new URL(rel, root), 'utf8');
+  for (const r of REPAIRS) {
+    if (r.file === rel) sql = sql.split(r.from).join(r.to);
+  }
+  snapshot += `\n-- ================= ${rel} =================\n\n${sql}\n`;
+}
+
+await writeFile(new URL('complete_fresh_setup.sql', root), snapshot, 'utf8');
+console.log(`Snapshot ditulis: supabase/complete_fresh_setup.sql (${ORDER.length} file sumber).`);
+
+// ── Verifikasi 1: jalankan dari database kosong ──
+const db = new PGlite();
+await db.exec(`
+  CREATE SCHEMA IF NOT EXISTS auth;
+  CREATE SCHEMA IF NOT EXISTS extensions;
+  DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+  END $$;
+  CREATE TABLE IF NOT EXISTS auth.users (
+    id UUID PRIMARY KEY, email TEXT, email_confirmed_at TIMESTAMPTZ,
+    raw_user_meta_data JSONB DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT NOW());
+  CREATE OR REPLACE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE
+    AS 'SELECT NULLIF(current_setting(''request.jwt.claim.sub'', true), '''')::UUID';
+  CREATE OR REPLACE FUNCTION extensions.crypt(text, text) RETURNS text LANGUAGE sql AS 'SELECT $1';
+  CREATE OR REPLACE FUNCTION extensions.gen_salt(text) RETURNS text LANGUAGE sql AS 'SELECT ''shim''';
+`);
+
+// PGlite tidak membundel pgcrypto (Supabase menyediakannya di schema extensions).
+const runnable = snapshot
+  .split('CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;')
+  .join('-- pgcrypto: disediakan Supabase (shim dipakai saat verifikasi)');
+
+try {
+  await db.exec(runnable);
+  console.log('OK   snapshot berjalan pada database kosong');
+} catch (error) {
+  console.log('FAIL snapshot:', error.message);
+  process.exit(1);
+}
+
+// ── Verifikasi 2: objek yang diharapkan ada ──
+const expectTables = [
+  'profiles','products','transactions','transaction_items','stores',
+  'expense_categories','daily_expenses','employees','attendance_records',
+  'stock_opname_sessions','stock_opname_items','store_members',
+  'store_role_permissions','store_activity_log','stock_movements',
+  'suppliers','purchase_invoices','purchase_invoice_items',
+  'goods_receipts','goods_receipt_items','cash_shifts','cash_shift_movements',
+  'rpc_idempotency','legacy_account_repair_issues','saved_orders',
+];
+const expectFns = [
+  'create_transaction_with_items','void_transaction','get_daily_summaries',
+  'current_store_id','current_store_role','handle_new_user','verify_employee_pin',
+  'create_employee','employee_clock_in','employee_clock_out',
+  'start_stock_opname_session','create_stock_opname_session','finalize_stock_opname',
+  'record_opname_count','submit_opname_for_approval','approve_opname','reject_opname',
+  'request_opname_recount','post_stock_opname','cancel_stock_opname_session',
+  'apply_stock_movement','record_product_opening_stock','set_product_opening_stock',
+  'save_purchase_invoice','cancel_purchase_invoice','post_goods_receipt',
+  'reverse_goods_receipt','upsert_supplier','open_cash_shift','close_cash_shift',
+  'record_cash_movement','get_active_cash_shift','get_cash_shift_summary',
+  'upsert_store_member','deactivate_store_member','has_store_permission',
+  'require_store_permission','complete_business_onboarding','get_business_onboarding',
+  'save_business_profile','save_business_type','save_held_order',
+  'delete_held_order','convert_held_order_to_sale',
+];
+
+const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);
+const fns = (await db.query(`SELECT DISTINCT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'`)).rows.map((r) => r.proname);
+
+const missingT = expectTables.filter((t) => !tables.includes(t));
+const missingF = expectFns.filter((f) => !fns.includes(f));
+console.log(`Tabel publik: ${tables.length} | Fungsi publik: ${fns.length}`);
+if (missingT.length) console.log(`TABEL HILANG: ${missingT.join(', ')}`);
+if (missingF.length) console.log(`FUNGSI HILANG: ${missingF.join(', ')}`);
+
+// ── Verifikasi 3: semua tabel & RPC yang dipanggil aplikasi Flutter ──
+async function walk(dir) {
+  const out = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
+    if (entry.isDirectory()) out.push(...(await walk(full)));
+    else if (entry.name.endsWith('.dart')) out.push(full);
+  }
+  return out;
+}
+
+let dartFiles = [];
+try {
+  dartFiles = await walk(new URL('../../lib/', import.meta.url));
+} catch {
+  console.log('(folder lib/ tidak ditemukan; lewati cek aplikasi)');
+}
+
+const rpcUsed = new Set();
+const tableConsts = new Set();
+for (const file of dartFiles) {
+  const src = await readFile(file, 'utf8');
+  for (const m of src.matchAll(/rpc\(\s*'([a-z0-9_]+)'/g)) rpcUsed.add(m[1]);
+  const block = src.match(/class SupaTables[\s\S]*?\n}/);
+  if (block) {
+    for (const m of block[0].matchAll(/static const String \w+ = '([a-z0-9_]+)';/g)) tableConsts.add(m[1]);
+  }
+}
+
+const missingRpc = [...rpcUsed].filter((r) => !fns.includes(r));
+const missingTable = [...tableConsts].filter((t) => !tables.includes(t));
+console.log(`RPC dipakai lib/: ${rpcUsed.size} | konstanta tabel SupaTables: ${tableConsts.size}`);
+if (missingRpc.length) console.log(`RPC DIPAKAI TAPI TIDAK ADA: ${missingRpc.join(', ')}`);
+if (missingTable.length) console.log(`TABEL DIPAKAI TAPI TIDAK ADA: ${missingTable.join(', ')}`);
+
+const savedOrdersSecurity = (
+  await db.query(`
+    SELECT c.relrowsecurity, c.relforcerowsecurity,
+           EXISTS (
+             SELECT 1 FROM pg_policies p
+             WHERE p.schemaname = 'public'
+               AND p.tablename = 'saved_orders'
+               AND p.cmd = 'SELECT'
+           ) AS has_select_policy
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = 'saved_orders';
+  `)
+).rows[0];
+const savedOrdersRlsOk = Boolean(
+  savedOrdersSecurity?.relrowsecurity &&
+    savedOrdersSecurity?.relforcerowsecurity &&
+    savedOrdersSecurity?.has_select_policy,
+);
+if (!savedOrdersRlsOk) {
+  console.log('RLS SAVED ORDERS HILANG: ENABLE + FORCE + SELECT policy wajib ada');
+}
+
+if (
+  missingT.length || missingF.length || missingRpc.length ||
+  missingTable.length || !savedOrdersRlsOk
+) {
+  process.exit(1);
+}
+console.log('PASS semua tabel & fungsi (skema + pemakaian aplikasi) tersedia.');

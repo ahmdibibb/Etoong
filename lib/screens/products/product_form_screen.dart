@@ -6,6 +6,9 @@ import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../providers/rbac_provider.dart';
+import '../../config/permissions.dart';
 import '../../models/product.dart';
 import '../../config/app_constants.dart';
 
@@ -24,9 +27,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _priceController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _stockController = TextEditingController();
+  final _skuController = TextEditingController();
+  final _barcodeController = TextEditingController();
+  final _unitController = TextEditingController(text: 'pcs');
+  final _purchasePriceController = TextEditingController();
+  final _minStockController = TextEditingController(text: '0');
   String _selectedCategory = AppCategories.makanan;
   bool _isLoading = false;
   bool _trackStock = false;
+  bool _isService = false;
+  bool _isActive = true;
   Product? _existingProduct;
 
   final _categories = AppCategories.all;
@@ -37,6 +47,15 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   /// diaktifkan, kasir harus bisa mengisi stok awal (bukan read-only).
   bool get _isUntrackedLegacy =>
       isEditing && !(_existingProduct?.trackStock ?? false);
+
+  void _leaveForm() {
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/products');
+    }
+  }
 
   @override
   void initState() {
@@ -55,6 +74,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _descriptionController.text = _existingProduct!.description ?? '';
       _selectedCategory = _existingProduct!.category;
       _trackStock = _existingProduct!.trackStock;
+      _skuController.text = _existingProduct!.sku ?? '';
+      _barcodeController.text = _existingProduct!.barcode ?? '';
+      _unitController.text = _existingProduct!.unit;
+      _purchasePriceController.text =
+          _existingProduct!.purchasePrice?.toString() ?? '';
+      _minStockController.text = _existingProduct!.minStock.toString();
+      _isService = _existingProduct!.isService;
+      _isActive = _existingProduct!.isActive;
       // Produk lama yang belum melacak stok: biarkan kosong agar kasir
       // mengisi stok awal secara sadar (bukan mewarisi 0 diam-diam).
       _stockController.text = _existingProduct!.trackStock
@@ -64,8 +91,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       // Produk tidak ditemukan di cache lokal, kembali ke halaman sebelumnya
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          context.pop();
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          _leaveForm();
+          messenger.showSnackBar(
             const SnackBar(
               content: Text('Produk tidak ditemukan'),
               backgroundColor: Colors.red,
@@ -82,6 +110,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _priceController.dispose();
     _descriptionController.dispose();
     _stockController.dispose();
+    _skuController.dispose();
+    _barcodeController.dispose();
+    _unitController.dispose();
+    _purchasePriceController.dispose();
+    _minStockController.dispose();
     super.dispose();
   }
 
@@ -100,13 +133,27 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           : _descriptionController.text.trim(),
       'created_by': userId,
       'track_stock': _trackStock,
+      'sku': _skuController.text.trim().isEmpty
+          ? null
+          : _skuController.text.trim(),
+      'barcode': _barcodeController.text.trim().isEmpty
+          ? null
+          : _barcodeController.text.trim(),
+      'unit': _unitController.text.trim().isEmpty
+          ? 'pcs'
+          : _unitController.text.trim(),
+      'purchase_price': int.tryParse(_purchasePriceController.text.trim()),
+      'min_stock': int.tryParse(_minStockController.text.trim()) ?? 0,
+      'is_service': _isService,
+      'is_active': _isActive,
     };
 
-    // Stok awal diisi saat produk baru ATAU saat produk lama yang sebelumnya
-    // tidak dilacak baru diaktifkan stoknya. Saat edit produk yang sudah
-    // melacak stok, stok hanya berubah lewat transaksi/void di server.
-    if ((!isEditing || _isUntrackedLegacy) && _trackStock) {
-      data['current_stock'] = int.tryParse(_stockController.text.trim()) ?? 0;
+    // Stok awal saat MEMBUAT produk ikut pada insert (server mencatatnya
+    // sebagai mutasi `opening_balance`). Saat EDIT, `current_stock` tidak
+    // boleh ditulis langsung — perubahan stok lewat RPC ledger.
+    final openingStock = int.tryParse(_stockController.text.trim());
+    if (!isEditing && _trackStock && !_isService) {
+      data['current_stock'] = openingStock ?? 0;
     }
 
     String? errorMessage;
@@ -120,11 +167,29 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           .createProduct(data);
     }
 
+    // Edit: koreksi stok awal dilakukan lewat ledger agar terekam & berizin.
+    if (errorMessage == null &&
+        isEditing &&
+        _trackStock &&
+        !_isService &&
+        openingStock != null &&
+        openingStock != (_existingProduct?.currentStock ?? 0)) {
+      final adjustError = await ref
+          .read(stockAdjustmentProvider.notifier)
+          .setOpeningStock(
+            productId: widget.productId!,
+            quantity: openingStock,
+            reason: 'Penyesuaian stok dari form produk',
+          );
+      if (adjustError != null) errorMessage = adjustError;
+    }
+
     setState(() => _isLoading = false);
 
     if (errorMessage == null && mounted) {
-      context.pop();
-      ScaffoldMessenger.of(context).showSnackBar(
+      final messenger = ScaffoldMessenger.of(context);
+      _leaveForm();
+      messenger.showSnackBar(
         SnackBar(
           content: Text(
             isEditing
@@ -176,8 +241,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   .read(productsProvider.notifier)
                   .deleteProduct(widget.productId!);
               if (mounted) {
-                context.pop();
-                ScaffoldMessenger.of(context).showSnackBar(
+                final messenger = ScaffoldMessenger.of(context);
+                _leaveForm();
+                messenger.showSnackBar(
                   const SnackBar(
                     content: Text('Produk berhasil dihapus'),
                     backgroundColor: AppColors.success,
@@ -225,7 +291,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             color: AppColors.textPrimary,
             size: 24,
           ),
-          onPressed: () => context.pop(),
+          onPressed: _leaveForm,
         ),
         title: Text(
           isEditing ? 'Edit Produk' : 'Tambah Produk',
@@ -358,6 +424,198 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   ),
                   const SizedBox(height: 32),
 
+                  // IDENTITAS PRODUK (Phase 2)
+                  _buildLabel('SKU / KODE'),
+                  const SizedBox(height: 4),
+                  TextFormField(
+                    controller: _skuController,
+                    textCapitalization: TextCapitalization.characters,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Opsional, unik per toko',
+                      hintStyle: TextStyle(color: AppColors.textMuted),
+                      border: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.goldBase),
+                      ),
+                      contentPadding: EdgeInsets.symmetric(vertical: 8),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  _buildLabel('BARCODE'),
+                  const SizedBox(height: 4),
+                  TextFormField(
+                    controller: _barcodeController,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Opsional, untuk pemindaian di kasir',
+                      hintStyle: TextStyle(color: AppColors.textMuted),
+                      border: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.goldBase),
+                      ),
+                      contentPadding: EdgeInsets.symmetric(vertical: 8),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildLabel('SATUAN'),
+                            const SizedBox(height: 4),
+                            TextFormField(
+                              controller: _unitController,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 16,
+                                color: AppColors.textPrimary,
+                              ),
+                              decoration: const InputDecoration(
+                                hintText: 'pcs',
+                                hintStyle: TextStyle(
+                                  color: AppColors.textMuted,
+                                ),
+                                border: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                enabledBorder: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                focusedBorder: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.goldBase,
+                                  ),
+                                ),
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                isDense: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildLabel('HARGA BELI (RP)'),
+                            const SizedBox(height: 4),
+                            TextFormField(
+                              controller: _purchasePriceController,
+                              keyboardType: TextInputType.number,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 16,
+                                color: AppColors.textPrimary,
+                              ),
+                              decoration: const InputDecoration(
+                                hintText: 'Opsional',
+                                hintStyle: TextStyle(
+                                  color: AppColors.textMuted,
+                                ),
+                                border: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                enabledBorder: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                focusedBorder: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.goldBase,
+                                  ),
+                                ),
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                isDense: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Produk jasa (tanpa stok)',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: _isService,
+                        activeThumbColor: AppColors.goldBase,
+                        onChanged: (value) => setState(() {
+                          _isService = value;
+                          if (value) _trackStock = false;
+                        }),
+                      ),
+                    ],
+                  ),
+                  if (isEditing)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Produk aktif (tampil di kasir)',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 15,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Switch(
+                          value: _isActive,
+                          activeThumbColor: AppColors.goldBase,
+                          onChanged: (value) =>
+                              setState(() => _isActive = value),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 32),
+
                   // HARGA
                   _buildLabel('HARGA (RP)'),
                   const SizedBox(height: 4),
@@ -439,6 +697,33 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     ),
                   if (storeInventoryEnabled && _trackStock) ...[
                     const SizedBox(height: 20),
+                    _buildLabel('STOK MINIMUM (PERINGATAN)'),
+                    const SizedBox(height: 4),
+                    TextFormField(
+                      controller: _minStockController,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16,
+                        color: AppColors.textPrimary,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: '0',
+                        hintStyle: TextStyle(color: AppColors.textMuted),
+                        border: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppColors.border),
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: AppColors.goldBase),
+                        ),
+                        contentPadding: EdgeInsets.symmetric(vertical: 8),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     if (isEditing && !_isUntrackedLegacy) ...[
                       Text(
                         'Sisa stok saat ini: ${_existingProduct?.currentStock ?? 0}',
@@ -450,13 +735,51 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Stok berubah otomatis dari transaksi dan pembatalan.',
+                        'Stok berubah otomatis dari transaksi, pembelian, dan opname.',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
                           color: AppColors.textMuted,
                         ),
                       ),
+                      if (canWidget(ref, Perm.inventoryAdjust)) ...[
+                        const SizedBox(height: 16),
+                        _buildLabel('KOREKSI STOK (OPSIONAL)'),
+                        const SizedBox(height: 4),
+                        TextFormField(
+                          controller: _stockController,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 18,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Isi hanya bila ingin mengoreksi',
+                            hintStyle: TextStyle(color: AppColors.textMuted),
+                            border: UnderlineInputBorder(
+                              borderSide: BorderSide(color: AppColors.border),
+                            ),
+                            enabledBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: AppColors.border),
+                            ),
+                            focusedBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: AppColors.goldBase),
+                            ),
+                            contentPadding: EdgeInsets.symmetric(vertical: 8),
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Koreksi dicatat sebagai mutasi stok beserta alasannya.',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ] else ...[
                       _buildLabel('STOK AWAL'),
                       const SizedBox(height: 4),

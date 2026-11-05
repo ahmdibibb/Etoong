@@ -14,19 +14,15 @@ class StatsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final todayStatsAsync = ref.watch(todayStatsProvider);
     final productCountAsync = ref.watch(productCountProvider);
-    final todayTotal = ref.watch(todayTotalSalesProvider);
-
-    final txCount = todayStatsAsync.when(
-      data: (stats) => stats['count'] as int? ?? 0,
-      loading: () => 0,
-      error: (_, _) => 0,
-    );
-
-    final productCount = productCountAsync.when(
-      data: (count) => count,
-      loading: () => 0,
-      error: (_, _) => 0,
-    );
+    final stats = todayStatsAsync.asData?.value;
+    final todayTotal = (stats?['total'] as num?)?.toInt();
+    final txCount = (stats?['count'] as num?)?.toInt();
+    final productCount = productCountAsync.asData?.value;
+    final statusLabel = todayStatsAsync.isLoading
+        ? 'Memuat'
+        : todayStatsAsync.hasError
+        ? 'Tidak tersedia'
+        : 'Hari ini';
 
     return Container(
       width: double.infinity,
@@ -50,37 +46,48 @@ class StatsSection extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.account_balance_wallet_rounded,
+                        size: 16,
+                        color: Color(0xFF1E293B),
+                      ),
                     ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      size: 16,
-                      color: Color(0xFF1E293B),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Penjualan Hari Ini',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Penjualan Hari Ini',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3.5,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: todayStatsAsync.hasError
+                      ? const Color(0xFFF1F5F9)
+                      : const Color(0xFFDCFCE7),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
@@ -89,18 +96,22 @@ class StatsSection extends ConsumerWidget {
                     Container(
                       width: 6,
                       height: 6,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Color(0xFF16A34A),
+                        color: todayStatsAsync.hasError
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF16A34A),
                       ),
                     ),
                     const SizedBox(width: 5),
-                    const Text(
-                      'Live',
+                    Text(
+                      statusLabel,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF15803D),
+                        color: todayStatsAsync.hasError
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF15803D),
                       ),
                     ),
                   ],
@@ -111,13 +122,17 @@ class StatsSection extends ConsumerWidget {
           const SizedBox(height: 12),
 
           // Hero Revenue Figure
-          Text(
-            formatCurrency(todayTotal),
-            style: GoogleFonts.inter(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF0F172A),
-              letterSpacing: -0.6,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              todayTotal == null ? '—' : formatCurrency(todayTotal),
+              style: GoogleFonts.inter(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF0F172A),
+                letterSpacing: -0.6,
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -126,82 +141,94 @@ class StatsSection extends ConsumerWidget {
           const SizedBox(height: 12),
 
           // Secondary Supporting Stats & Direct POS Action
-          Row(
-            children: [
-              // Transaksi counter
-              Expanded(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.receipt_long_rounded,
-                      size: 16,
-                      color: Color(0xFF64748B),
-                    ),
-                    const SizedBox(width: 6),
-                    Column(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final txWidget = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.receipt_long_rounded,
+                    size: 16,
+                    color: Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '$txCount Pesanan',
+                          txCount == null ? '—' : '$txCount Pesanan',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF0F172A),
                           ),
                         ),
                         const Text(
                           'Selesai Hari Ini',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 10,
                             color: Color(0xFF94A3B8),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                ],
+              );
 
-              // Katalog counter
-              Expanded(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.inventory_2_rounded,
-                      size: 16,
-                      color: Color(0xFF64748B),
-                    ),
-                    const SizedBox(width: 6),
-                    Column(
+              final catWidget = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.inventory_2_rounded,
+                    size: 16,
+                    color: Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '$productCount Produk',
+                          productCount == null ? '—' : '$productCount Produk',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF0F172A),
                           ),
                         ),
                         const Text(
                           'Katalog Aktif',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 10,
                             color: Color(0xFF94A3B8),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                ],
+              );
 
-              // Direct shortcut button to POS
-              InkWell(
+              final posButton = InkWell(
                 onTap: () => context.push('/pos'),
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0F172A),
                     borderRadius: BorderRadius.circular(8),
@@ -209,12 +236,16 @@ class StatsSection extends ConsumerWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.point_of_sale_rounded, color: Colors.white, size: 15),
-                      SizedBox(width: 6),
+                      Icon(
+                        Icons.point_of_sale_rounded,
+                        color: Colors.white,
+                        size: 14,
+                      ),
+                      SizedBox(width: 5),
                       Text(
                         'Kasir',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
@@ -222,12 +253,32 @@ class StatsSection extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ),
-            ],
+              );
+
+              if (constraints.maxWidth < 400) {
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [txWidget, catWidget, posButton],
+                );
+              }
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: txWidget),
+                  const SizedBox(width: 8),
+                  Expanded(child: catWidget),
+                  const SizedBox(width: 8),
+                  posButton,
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 }
-

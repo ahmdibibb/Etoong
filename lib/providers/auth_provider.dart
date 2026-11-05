@@ -69,7 +69,11 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
     }
   }
 
-  Future<String?> signUp(String email, String password, String fullName) async {
+  Future<String?> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+  }) async {
     state = const AsyncValue.loading();
     try {
       final authService = ref.read(authServiceProvider);

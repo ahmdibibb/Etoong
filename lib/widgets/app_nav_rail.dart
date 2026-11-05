@@ -8,6 +8,8 @@ import '../config/feature_flags.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/rbac_provider.dart';
+import '../config/permissions.dart';
 
 /// Satu destinasi pada rail navigasi tablet.
 class NavRailDestination {
@@ -18,6 +20,7 @@ class NavRailDestination {
     required this.route,
     this.matchPrefix,
     this.isLocked = false,
+    this.permission,
   });
 
   final IconData icon;
@@ -30,6 +33,9 @@ class NavRailDestination {
 
   /// Destinasi yang fiturnya sedang dikunci tetap tampil, tapi ditandai gembok.
   final bool isLocked;
+
+  /// Izin server yang diperlukan agar destinasi tampil (null = semua peran).
+  final String? permission;
 
   bool matches(String location) =>
       location.startsWith(matchPrefix ?? route) ||
@@ -63,6 +69,34 @@ class AppNavRail extends ConsumerWidget {
       activeIcon: Icons.inventory_2_rounded,
       label: 'Produk',
       route: '/products',
+    ),
+    const NavRailDestination(
+      icon: Icons.local_shipping_outlined,
+      activeIcon: Icons.local_shipping_rounded,
+      label: 'Pembelian',
+      route: '/purchasing',
+      permission: Perm.purchasingManage,
+    ),
+    const NavRailDestination(
+      icon: Icons.fact_check_outlined,
+      activeIcon: Icons.fact_check_rounded,
+      label: 'Opname',
+      route: '/stock-opname',
+      permission: Perm.opnameCount,
+    ),
+    const NavRailDestination(
+      icon: Icons.swap_vert_circle_outlined,
+      activeIcon: Icons.swap_vert_circle_rounded,
+      label: 'Mutasi',
+      route: '/inventory',
+      permission: Perm.inventoryView,
+    ),
+    const NavRailDestination(
+      icon: Icons.lock_clock_outlined,
+      activeIcon: Icons.lock_clock_rounded,
+      label: 'Shift',
+      route: '/cash-shift',
+      permission: Perm.shiftOpen,
     ),
     const NavRailDestination(
       icon: Icons.account_balance_wallet_outlined,
@@ -111,7 +145,10 @@ class AppNavRail extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
-                  for (final d in _destinations)
+                  for (final d in _destinations.where(
+                    (d) =>
+                        d.permission == null || canWidget(ref, d.permission!),
+                  ))
                     _RailItem(
                       destination: d,
                       isActive: d.matches(currentRoute),
@@ -248,7 +285,10 @@ class _RailItem extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: AppColors.error,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.white, width: 1.5),
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.5,
+                              ),
                             ),
                             alignment: Alignment.center,
                             child: Text(
@@ -284,7 +324,9 @@ class _RailItem extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                         fontSize: 10.5,
-                        fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isActive
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: labelColor,
                         height: 1.1,
                       ),
@@ -309,9 +351,7 @@ class _RailProfile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(profileProvider);
-    final storeName = ref.watch(
-      settingsProvider.select((s) => s.storeName),
-    );
+    final storeName = ref.watch(settingsProvider.select((s) => s.storeName));
     final name = profileAsync.maybeWhen(
       data: (profile) => profile?.fullName.trim() ?? '',
       orElse: () => '',

@@ -16,6 +16,22 @@ class SupaTables {
   static const String attendanceRecords = 'attendance_records';
   static const String stockOpnameSessions = 'stock_opname_sessions';
   static const String stockOpnameItems = 'stock_opname_items';
+
+  // ── Phase 2 ──
+  static const String storeMembers = 'store_members';
+  static const String storeRolePermissions = 'store_role_permissions';
+  static const String storeActivityLog = 'store_activity_log';
+  static const String stockMovements = 'stock_movements';
+  static const String suppliers = 'suppliers';
+  static const String purchaseInvoices = 'purchase_invoices';
+  static const String purchaseInvoiceItems = 'purchase_invoice_items';
+  static const String goodsReceipts = 'goods_receipts';
+  static const String goodsReceiptItems = 'goods_receipt_items';
+  static const String cashShifts = 'cash_shifts';
+  static const String cashShiftMovements = 'cash_shift_movements';
+
+  // ── Phase 3 ──
+  static const String savedOrders = 'saved_orders';
 }
 
 class SupaCols {

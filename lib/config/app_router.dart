@@ -6,6 +6,13 @@ import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/attendance/screens/manage_employees_screen.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
+import '../features/cash_shift/screens/cash_shift_screen.dart';
+import '../features/inventory/screens/stock_movement_screen.dart';
+import '../features/purchasing/screens/purchase_detail_screen.dart';
+import '../features/purchasing/screens/purchase_form_screen.dart';
+import '../features/purchasing/screens/purchase_list_screen.dart';
+import '../features/rbac/screens/manage_access_screen.dart';
+import '../providers/rbac_provider.dart';
 import '../features/business_onboarding/screens/business_profile_screen.dart';
 import '../features/business_onboarding/screens/business_type_screen.dart';
 import '../features/business_onboarding/screens/initial_setup_screen.dart';
@@ -36,6 +43,7 @@ import '../screens/settings/settings_screen.dart';
 import '../screens/settings/tax_settings_screen.dart';
 import 'app_access.dart';
 import 'feature_flags.dart';
+import 'permissions.dart';
 
 class RouterRefreshNotifier extends ChangeNotifier {
   void refresh() => notifyListeners();
@@ -73,13 +81,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!FeatureFlags.isAbsensiEnabled && location.startsWith('/absensi')) {
         return '/dashboard';
       }
+
+      // Gerbang izin Phase 2: halaman operasi hanya untuk peran berizin.
+      // Server tetap penentu akhir; ini mencegah layar kosong karena RLS.
+      final accessValue = ref.read(storeAccessProvider).value;
+      if (accessValue != null) {
+        final routePermission = _permissionForLocation(location);
+        if (routePermission != null && !routePermission.any(accessValue.can)) {
+          return '/dashboard';
+        }
+      }
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/auth-loading',
-        builder: (_, _) => const _LoadingScreen(),
-      ),
+      GoRoute(path: '/auth-loading', builder: (_, _) => const _LoadingScreen()),
       GoRoute(
         path: '/access-error',
         builder: (_, _) => _AccessErrorScreen(
@@ -89,10 +104,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           },
         ),
       ),
-      GoRoute(
-        path: '/onboarding',
-        builder: (_, _) => const OnboardingScreen(),
-      ),
+      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(
@@ -153,6 +165,26 @@ final routerProvider = Provider<GoRouter>((ref) {
                 const NoTransitionPage(child: StockOpnameListScreen()),
           ),
           GoRoute(
+            path: '/purchasing',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: PurchaseListScreen()),
+          ),
+          GoRoute(
+            path: '/inventory',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: StockMovementScreen()),
+          ),
+          GoRoute(
+            path: '/cash-shift',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: CashShiftScreen()),
+          ),
+          GoRoute(
+            path: '/access',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: ManageAccessScreen()),
+          ),
+          GoRoute(
             path: '/reports',
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: ReportScreen()),
@@ -209,6 +241,20 @@ final routerProvider = Provider<GoRouter>((ref) {
             StockOpnameReviewScreen(sessionId: state.pathParameters['id']!),
       ),
       GoRoute(
+        path: '/purchasing/create',
+        builder: (_, _) => const PurchaseFormScreen(),
+      ),
+      GoRoute(
+        path: '/purchasing/:id/edit',
+        builder: (_, state) =>
+            PurchaseFormScreen(invoiceId: state.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '/purchasing/:id',
+        builder: (_, state) =>
+            PurchaseDetailScreen(invoiceId: state.pathParameters['id']!),
+      ),
+      GoRoute(
         path: '/settings/tax',
         builder: (_, _) => const TaxSettingsScreen(),
       ),
@@ -259,4 +305,15 @@ class _AccessErrorScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Izin yang boleh membuka sebuah lokasi (cukup salah satu).
+List<String>? _permissionForLocation(String location) {
+  if (location.startsWith('/purchasing')) {
+    return [Perm.purchasingManage, Perm.purchasingReceive];
+  }
+  if (location.startsWith('/inventory')) return [Perm.inventoryView];
+  if (location.startsWith('/cash-shift')) return [Perm.shiftOpen];
+  if (location.startsWith('/access')) return [Perm.staffManage];
+  return null;
 }

@@ -8,7 +8,8 @@ class ProductService {
 
   static const String _selectColumns =
       'id, store_id, name, category, price, description, current_stock, '
-      'track_stock, created_by, created_at, updated_at';
+      'track_stock, created_by, created_at, updated_at, sku, barcode, unit, '
+      'purchase_price, is_service, min_stock, image_url, is_active';
 
   /// Fetch all products of the current store.
   ///

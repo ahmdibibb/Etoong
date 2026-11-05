@@ -8,20 +8,25 @@ import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
 
 /// Low Stock Alert Card (Tablet Dashboard Style)
-/// Menampilkan daftar produk dengan stok di bawah batas minimum (<= 10 unit),
+/// Menampilkan produk aktif dengan stok pada/di bawah `min_stock`,
 /// tingkat urgensi restock, dan tombol cepat ke halaman inventori/produk.
 class TabletLowStockCard extends ConsumerWidget {
   const TabletLowStockCard({super.key});
 
   IconData _getProductIcon(Product product) {
     final cat = product.category.toLowerCase();
-    if (cat.contains('kopi') || cat.contains('minum') || cat.contains('drink') || cat.contains('coffee')) {
+    if (cat.contains('kopi') ||
+        cat.contains('minum') ||
+        cat.contains('drink') ||
+        cat.contains('coffee')) {
       return Icons.local_cafe_rounded;
     }
     if (cat.contains('makan') || cat.contains('food') || cat.contains('dish')) {
       return Icons.restaurant_rounded;
     }
-    if (cat.contains('snack') || cat.contains('camilan') || cat.contains('roti')) {
+    if (cat.contains('snack') ||
+        cat.contains('camilan') ||
+        cat.contains('roti')) {
       return Icons.cookie_rounded;
     }
     return Icons.inventory_2_outlined;
@@ -69,11 +74,9 @@ class TabletLowStockCard extends ConsumerWidget {
           ),
         ),
         data: (products) {
-          // Filter produk yang aktif track_stock dan stoknya <= 10
-          final lowStockProducts = products
-              .where((p) => p.trackStock && p.currentStock <= 10)
-              .toList()
-            ..sort((a, b) => a.currentStock.compareTo(b.currentStock));
+          final lowStockProducts =
+              products.where((product) => product.isLowStock).toList()
+                ..sort((a, b) => a.currentStock.compareTo(b.currentStock));
 
           final count = lowStockProducts.length;
 
@@ -83,38 +86,57 @@ class TabletLowStockCard extends ConsumerWidget {
               // ─── Header: Icon + Title + Status Badge ───
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        size: 22,
-                        color: AppColors.unpaid,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Peringatan Stok Rendah',
-                        style: GoogleFonts.inter(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                          letterSpacing: -0.2,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          size: 22,
+                          color: AppColors.unpaid,
                         ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: count > 0 ? AppColors.unpaidSurface : const Color(0xFFE8F5E9),
-                      borderRadius: BorderRadius.circular(999),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Peringatan Stok Rendah',
+                            style: GoogleFonts.inter(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                              letterSpacing: -0.2,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      count > 0 ? '$count Item Menipis' : 'Semua Stok Aman',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: count > 0 ? AppColors.unpaid : const Color(0xFF2E7D32),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: count > 0
+                            ? AppColors.unpaidSurface
+                            : const Color(0xFFE8F5E9),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          count > 0 ? '$count Item Menipis' : 'Semua Stok Aman',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: count > 0
+                                ? AppColors.unpaid
+                                : const Color(0xFF2E7D32),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -126,7 +148,10 @@ class TabletLowStockCard extends ConsumerWidget {
               if (lowStockProducts.isEmpty) ...[
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 24,
+                    horizontal: 16,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(12),
@@ -164,13 +189,18 @@ class TabletLowStockCard extends ConsumerWidget {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: lowStockProducts.take(3).length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final item = lowStockProducts[index];
-                    final isCritical = item.currentStock <= 3;
+                    final criticalThreshold = (item.minStock / 2).floor();
+                    final isCritical = item.currentStock <= criticalThreshold;
 
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.unpaidSurface.withValues(alpha: 0.45),
                         borderRadius: BorderRadius.circular(12),
@@ -220,7 +250,7 @@ class TabletLowStockCard extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Batas Minimum: 10 Unit',
+                                  'Batas Minimum: ${item.minStock} ${item.unit}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11.5,
                                     color: AppColors.inkMuted,
@@ -230,32 +260,42 @@ class TabletLowStockCard extends ConsumerWidget {
                             ),
                           ),
 
+                          const SizedBox(width: 8),
+
                           // Sisa & Urgency Tag
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                'Sisa ${item.currentStock} Unit',
-                                style: GoogleFonts.inter(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.unpaid,
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'Sisa ${item.currentStock} ${item.unit}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.unpaid,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                item.currentStock == 0
-                                    ? 'Stok Habis'
-                                    : (isCritical ? 'Perlu Restock Segera' : 'Mendekati Batas'),
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: isCritical
-                                      ? AppColors.unpaid
-                                      : AppColors.inkMuted,
+                                const SizedBox(height: 2),
+                                Text(
+                                  item.currentStock == 0
+                                      ? 'Stok Habis'
+                                      : (isCritical
+                                            ? 'Perlu Restock Segera'
+                                            : 'Mendekati Batas'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: isCritical
+                                        ? AppColors.unpaid
+                                        : AppColors.inkMuted,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -277,27 +317,38 @@ class TabletLowStockCard extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+                      border: Border.all(
+                        color: AppColors.border.withValues(alpha: 0.5),
+                      ),
                     ),
                     child: Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.inventory_rounded,
-                            size: 17,
-                            color: AppColors.accent,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Perbarui Stok & PO Bahan',
-                            style: GoogleFonts.inter(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.inventory_rounded,
+                              size: 17,
                               color: AppColors.accent,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Perbarui Stok & PO Bahan',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -310,4 +361,3 @@ class TabletLowStockCard extends ConsumerWidget {
     );
   }
 }
-

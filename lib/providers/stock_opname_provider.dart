@@ -4,6 +4,7 @@ import '../models/stock_opname_item.dart';
 import '../services/stock_opname_service.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
+import 'product_provider.dart';
 
 // ══════════════════════════════════════════
 // SERVICE PROVIDER
@@ -34,15 +35,23 @@ class StockOpnameSessionsNotifier
     });
   }
 
-  Future<String?> createSession({String? notes}) async {
+  Future<String?> createSession({
+    String? notes,
+    String? referenceNumber,
+    String? scopeCategory,
+  }) async {
     try {
       final service = ref.read(stockOpnameServiceProvider);
-      await service.createSession(notes: notes);
+      await service.createSession(
+        notes: notes,
+        referenceNumber: referenceNumber,
+        scopeCategory: scopeCategory,
+      );
       ref.invalidateSelf();
       return null;
     } catch (e) {
       AppLogger.error('Error creating session: $e', tag: 'StockOpnameProvider');
-      return e.toString();
+      return StockOpnameService.errorText(e);
     }
   }
 
@@ -50,45 +59,124 @@ class StockOpnameSessionsNotifier
     try {
       final service = ref.read(stockOpnameServiceProvider);
       await service.startSession(sessionId);
-      ref.invalidateSelf();
-      ref.invalidate(stockOpnameSessionDetailProvider(sessionId));
+      _invalidateSession(sessionId);
       return null;
     } catch (e) {
       AppLogger.error('Error starting session: $e', tag: 'StockOpnameProvider');
-      return e.toString();
+      return StockOpnameService.errorText(e);
     }
   }
 
-  Future<String?> finalizeSession(String sessionId) async {
+  Future<String?> submitForApproval(
+    String sessionId, {
+    bool allowUncounted = false,
+    String? reason,
+  }) async {
     try {
       final service = ref.read(stockOpnameServiceProvider);
-      await service.finalizeSession(sessionId);
-      ref.invalidateSelf();
-      ref.invalidate(stockOpnameSessionDetailProvider(sessionId));
+      await service.submitForApproval(
+        sessionId: sessionId,
+        allowUncounted: allowUncounted,
+        reason: reason,
+      );
+      _invalidateSession(sessionId);
       return null;
     } catch (e) {
       AppLogger.error(
-        'Error finalizing session: $e',
+        'Error submitting session: $e',
         tag: 'StockOpnameProvider',
       );
-      return e.toString();
+      return StockOpnameService.errorText(e);
     }
   }
 
-  Future<String?> cancelSession(String sessionId, {String? reason}) async {
+  Future<String?> requestRecount(String sessionId, String reason) async {
     try {
       final service = ref.read(stockOpnameServiceProvider);
-      await service.cancelSession(sessionId, reason: reason);
-      ref.invalidateSelf();
-      ref.invalidate(stockOpnameSessionDetailProvider(sessionId));
+      await service.requestRecount(sessionId: sessionId, reason: reason);
+      _invalidateSession(sessionId);
+      return null;
+    } catch (e) {
+      AppLogger.error(
+        'Error requesting recount: $e',
+        tag: 'StockOpnameProvider',
+      );
+      return StockOpnameService.errorText(e);
+    }
+  }
+
+  Future<String?> approve(String sessionId) async {
+    try {
+      final service = ref.read(stockOpnameServiceProvider);
+      await service.approve(sessionId);
+      _invalidateSession(sessionId);
+      return null;
+    } catch (e) {
+      AppLogger.error(
+        'Error approving session: $e',
+        tag: 'StockOpnameProvider',
+      );
+      return StockOpnameService.errorText(e);
+    }
+  }
+
+  Future<String?> reject(String sessionId, String reason) async {
+    try {
+      final service = ref.read(stockOpnameServiceProvider);
+      await service.reject(sessionId: sessionId, reason: reason);
+      _invalidateSession(sessionId);
+      return null;
+    } catch (e) {
+      AppLogger.error(
+        'Error rejecting session: $e',
+        tag: 'StockOpnameProvider',
+      );
+      return StockOpnameService.errorText(e);
+    }
+  }
+
+  /// Posting penyesuaian stok. Kunci idempotensi dibentuk pemanggil agar
+  /// retry tidak menggandakan mutasi.
+  Future<String?> post(
+    String sessionId, {
+    required String idempotencyKey,
+  }) async {
+    try {
+      final service = ref.read(stockOpnameServiceProvider);
+      await service.post(sessionId: sessionId, idempotencyKey: idempotencyKey);
+      _invalidateSession(sessionId);
+      // Stok berubah → katalog/POS harus ikut segar.
+      ref.invalidate(productsProvider);
+      return null;
+    } catch (e) {
+      AppLogger.error('Error posting session: $e', tag: 'StockOpnameProvider');
+      return StockOpnameService.errorText(e);
+    }
+  }
+
+  Future<String?> cancelSession(
+    String sessionId, {
+    required String reason,
+  }) async {
+    try {
+      final service = ref.read(stockOpnameServiceProvider);
+      await service.cancel(sessionId: sessionId, reason: reason);
+      _invalidateSession(sessionId);
       return null;
     } catch (e) {
       AppLogger.error(
         'Error canceling session: $e',
         tag: 'StockOpnameProvider',
       );
-      return e.toString();
+      return StockOpnameService.errorText(e);
     }
+  }
+
+  void _invalidateSession(String sessionId) {
+    ref.invalidateSelf();
+    ref.invalidate(stockOpnameSessionDetailProvider(sessionId));
+    ref.invalidate(stockOpnameItemsProvider(sessionId));
+    ref.invalidate(stockOpnameSessionSummaryProvider(sessionId));
   }
 }
 
@@ -113,10 +201,10 @@ final stockOpnameSessionDetailProvider = FutureProvider.autoDispose
 // SESSION ITEMS PROVIDER
 // ══════════════════════════════════════════
 
-class StockOpnameItemsNotifier
-    extends AsyncNotifier<List<StockOpnameItem>> {
+class StockOpnameItemsNotifier extends AsyncNotifier<List<StockOpnameItem>> {
   StockOpnameItemsNotifier(this.sessionId);
   final String sessionId;
+
   @override
   Future<List<StockOpnameItem>> build() async {
     ref.watch(authEpochProvider);
@@ -124,23 +212,30 @@ class StockOpnameItemsNotifier
     return service.getSessionItems(sessionId);
   }
 
-  Future<String?> updatePhysicalCount(
-    String itemId,
-    int physicalCount, {
+  /// Simpan hitungan fisik satu item lewat RPC (versi + alasan selisih).
+  Future<String?> recordCount({
+    required String itemId,
+    required int physicalCount,
+    int? expectedVersion,
     String? notes,
+    String? varianceReason,
   }) async {
     try {
       final service = ref.read(stockOpnameServiceProvider);
-      await service.updatePhysicalCount(itemId, physicalCount, notes: notes);
+      await service.recordCount(
+        sessionId: sessionId,
+        itemId: itemId,
+        physicalCount: physicalCount,
+        expectedVersion: expectedVersion,
+        notes: notes,
+        varianceReason: varianceReason,
+      );
       ref.invalidateSelf();
       ref.invalidate(stockOpnameSessionSummaryProvider(sessionId));
       return null;
     } catch (e) {
-      AppLogger.error(
-        'Error updating physical count: $e',
-        tag: 'StockOpnameProvider',
-      );
-      return e.toString();
+      AppLogger.error('Error recording count: $e', tag: 'StockOpnameProvider');
+      return StockOpnameService.errorText(e);
     }
   }
 }
@@ -210,7 +305,6 @@ final filteredStockOpnameItemsProvider = Provider.autoDispose
       return itemsAsync.whenData((items) {
         var filtered = items;
 
-        // Filter berdasarkan status
         switch (filter) {
           case 'uncounted':
             filtered = filtered.where((i) => !i.isCounted).toList();
@@ -223,11 +317,9 @@ final filteredStockOpnameItemsProvider = Provider.autoDispose
             break;
           case 'all':
           default:
-            // Tidak ada filter
             break;
         }
 
-        // Filter berdasarkan search query
         if (searchQuery.isNotEmpty) {
           filtered = filtered
               .where((i) => i.productName.toLowerCase().contains(searchQuery))

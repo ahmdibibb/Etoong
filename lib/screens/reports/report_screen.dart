@@ -201,54 +201,52 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     // Tinggi baris atas mengikuti isi kolom kanan, bukan angka tetap: chart,
     // metode pembayaran, dan produk terlaris berpindah baris di bawah satu
     // sama lain tanpa batas tinggi yang bisa memicu overflow.
-    return IntrinsicHeight(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 5,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ReportSummaryCards(report: report),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 5,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ReportSummaryCards(report: report),
+              ),
+            ),
+            Expanded(
+              flex: 6,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 20, bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ReportRevenueChart(
+                      report: report,
+                      period: filter.period,
+                      chartHeight: chartHeight,
+                    ),
+                    const SizedBox(height: 16),
+                    ReportPaymentMethods(report: report),
+                    const SizedBox(height: 16),
+                    ReportTopProducts(report: report),
+                  ],
                 ),
               ),
-              Expanded(
-                flex: 6,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 20, bottom: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ReportRevenueChart(
-                        report: report,
-                        period: filter.period,
-                        chartHeight: chartHeight,
-                      ),
-                      const SizedBox(height: 16),
-                      ReportPaymentMethods(report: report),
-                      const SizedBox(height: 16),
-                      ReportTopProducts(report: report),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: ReportExpensesSection(report: report)),
-              Expanded(child: _buildTransactionHistory(report)),
-            ],
-          ),
-          _buildExportFooter(),
-          const SizedBox(height: 24),
-        ],
-      ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: ReportExpensesSection(report: report)),
+            Expanded(child: _buildTransactionHistory(report)),
+          ],
+        ),
+        _buildExportFooter(),
+        const SizedBox(height: 24),
+      ],
     );
   }
 
@@ -261,15 +259,20 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Riwayat Transaksi',
-                style: GoogleFonts.inter(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  'Riwayat Transaksi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                  ),
                 ),
               ),
-              if (report.transactions.length > 5)
+              if (report.transactions.length > 5) ...[
+                const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () => context.push('/all-transactions'),
                   child: Text(
@@ -281,6 +284,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ),

@@ -90,29 +90,32 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Tren Penjualan Mingguan',
-                  style: GoogleFonts.inter(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                    letterSpacing: -0.2,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tren Penjualan Mingguan',
+                    style: GoogleFonts.inter(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                      letterSpacing: -0.2,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Penerimaan 7 hari terakhir',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.inkMuted,
+                  const SizedBox(height: 2),
+                  Text(
+                    'Penerimaan 7 hari terakhir',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.inkMuted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -144,17 +147,22 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildFooterMetric(
-              label: 'Rata-rata / hari',
-              value: formatCurrency(average),
+            Expanded(
+              child: _buildFooterMetric(
+                label: 'Rata-rata / hari',
+                value: formatCurrency(average),
+              ),
             ),
-            _buildFooterMetric(
-              label: 'Hari terbaik',
-              value: weekTotal == 0
-                  ? '-'
-                  : '${_labelFor(dailySales[bestIndex])} · '
-                        '${formatCurrency(totals[bestIndex])}',
-              alignEnd: true,
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildFooterMetric(
+                label: 'Hari terbaik',
+                value: weekTotal == 0
+                    ? '-'
+                    : '${_labelFor(dailySales[bestIndex])} · '
+                          '${formatCurrency(totals[bestIndex])}',
+                alignEnd: true,
+              ),
             ),
           ],
         ),
@@ -174,6 +182,8 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
       children: [
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
             fontSize: 11.5,
             fontWeight: FontWeight.w400,
@@ -183,6 +193,8 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
         const SizedBox(height: 2),
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w700,

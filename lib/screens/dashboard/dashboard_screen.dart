@@ -103,7 +103,7 @@ class DashboardScreen extends ConsumerWidget {
                         width: double.infinity,
                         height: 50,
                         child: ElevatedButton.icon(
-                          onPressed: () => context.go('/products/create'),
+                          onPressed: () => context.push('/products/create'),
                           icon: const Icon(Icons.add),
                           label: const Text('Tambah produk'),
                         ),
@@ -138,49 +138,69 @@ class DashboardScreen extends ConsumerWidget {
                 color: AppColors.accent,
                 backgroundColor: Colors.white,
                 onRefresh: () async => _refresh(ref),
-                child: const SingleChildScrollView(
-                  physics: AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // A. Welcome Greeting & Action CTAs
-                      TabletWelcomeBanner(),
-                      SizedBox(height: 20),
+                      const TabletWelcomeBanner(),
+                      const SizedBox(height: 20),
 
-                      // B. 4 Key Stat Metric Cards Row
-                      TabletMetricsRow(),
-                      SizedBox(height: 24),
+                      // B. 4 Key Stat Metric Cards Row (Responsive Grid)
+                      const TabletMetricsRow(),
+                      const SizedBox(height: 24),
 
-                      // C. Two-Column Split Layout
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Left Column (flex 7): Weekly Sales Chart & Payment Methods
-                          Expanded(
-                            flex: 7,
-                            child: Column(
+                      // C. Adaptive Two-Column (Landscape >= 820) or Stacked Column (< 820)
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth < 820) {
+                            return const Column(
                               children: [
                                 TabletWeeklySalesChartCard(),
                                 SizedBox(height: 20),
                                 TabletPaymentMethodsCard(),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: 20),
-
-                          // Right Column (flex 5): Recent Transactions & Low Stock Alerts
-                          Expanded(
-                            flex: 5,
-                            child: Column(
-                              children: [
+                                SizedBox(height: 20),
                                 TabletRecentTransactionsCard(),
                                 SizedBox(height: 20),
                                 TabletLowStockCard(),
                               ],
-                            ),
-                          ),
-                        ],
+                            );
+                          }
+                          return const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Left Column (flex 7): Weekly Sales Chart & Payment Methods
+                              Expanded(
+                                flex: 7,
+                                child: Column(
+                                  children: [
+                                    TabletWeeklySalesChartCard(),
+                                    SizedBox(height: 20),
+                                    TabletPaymentMethodsCard(),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(width: 20),
+
+                              // Right Column (flex 5): Recent Transactions & Low Stock Alerts
+                              Expanded(
+                                flex: 5,
+                                child: Column(
+                                  children: [
+                                    TabletRecentTransactionsCard(),
+                                    SizedBox(height: 20),
+                                    TabletLowStockCard(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -240,40 +260,50 @@ class DashboardScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              const AppHamburgerButton(
-                                size: 38,
-                                backgroundColor: Color(0x1FFFFFFF),
-                                iconColor: Colors.white,
-                              ),
-                              const SizedBox(width: 12),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'ETOONG',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      letterSpacing: 0.8,
-                                    ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                const AppHamburgerButton(
+                                  size: 38,
+                                  backgroundColor: Color(0x1FFFFFFF),
+                                  iconColor: Colors.white,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'ETOONG',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                          letterSpacing: 0.8,
+                                        ),
+                                      ),
+                                      Text(
+                                        storeName.isNotEmpty
+                                            ? storeName
+                                            : 'Toko Utama',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          color: const Color(0xFF94A3B8),
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    storeName.isNotEmpty
-                                        ? storeName
-                                        : 'Toko Utama',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      color: const Color(0xFF94A3B8),
-                                      fontWeight: FontWeight.w400,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
 
                           // Avatar profil: jalan pintas ke drawer di ponsel.
                           InkWell(
@@ -398,29 +428,37 @@ class DashboardScreen extends ConsumerWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _quickActionItem(
-          context: context,
-          icon: Icons.point_of_sale_rounded,
-          label: 'Kasir POS',
-          onTap: () => context.push('/pos'),
+        Expanded(
+          child: _quickActionItem(
+            context: context,
+            icon: Icons.point_of_sale_rounded,
+            label: 'Kasir POS',
+            onTap: () => context.push('/pos'),
+          ),
         ),
-        _quickActionItem(
-          context: context,
-          icon: Icons.inventory_2_rounded,
-          label: 'Katalog',
-          onTap: () => context.push('/products'),
+        Expanded(
+          child: _quickActionItem(
+            context: context,
+            icon: Icons.inventory_2_rounded,
+            label: 'Katalog',
+            onTap: () => context.push('/products'),
+          ),
         ),
-        _quickActionItem(
-          context: context,
-          icon: Icons.account_balance_wallet_rounded,
-          label: 'Rekap Kas',
-          onTap: () => context.push('/rekap-kas'),
+        Expanded(
+          child: _quickActionItem(
+            context: context,
+            icon: Icons.lock_clock_rounded,
+            label: 'Shift Kasir',
+            onTap: () => context.push('/cash-shift'),
+          ),
         ),
-        _quickActionItem(
-          context: context,
-          icon: Icons.receipt_long_rounded,
-          label: 'Riwayat',
-          onTap: () => context.push('/all-transactions'),
+        Expanded(
+          child: _quickActionItem(
+            context: context,
+            icon: Icons.receipt_long_rounded,
+            label: 'Riwayat',
+            onTap: () => context.push('/all-transactions'),
+          ),
         ),
       ],
     );
@@ -436,13 +474,13 @@ class DashboardScreen extends ConsumerWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
@@ -459,12 +497,16 @@ class DashboardScreen extends ConsumerWidget {
               child: Icon(icon, size: 22, color: const Color(0xFF0F172A)),
             ),
             const SizedBox(height: 8),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF334155),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF334155),
+                ),
               ),
             ),
           ],

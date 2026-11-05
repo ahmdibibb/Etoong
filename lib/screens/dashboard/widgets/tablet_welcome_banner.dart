@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/date_range.dart';
@@ -11,7 +12,7 @@ import '../../../utils/date_format.dart';
 
 /// Top Welcome & Action Banner (Tablet Dashboard Style)
 /// Menampilkan sapaan kasir, toko, status shift, tanggal/waktu aktif,
-/// dan aksi cepat "Catat Kas Keluar" serta "Buka Kasir POS".
+/// dan aksi cepat "Shift Kasir" serta "Buka Kasir POS".
 class TabletWelcomeBanner extends ConsumerWidget {
   const TabletWelcomeBanner({super.key});
 
@@ -31,6 +32,18 @@ class TabletWelcomeBanner extends ConsumerWidget {
         (s) => s.storeName.isEmpty ? 'Toko Utama' : s.storeName,
       ),
     );
+    final activeShiftAsync = ref.watch(activeShiftProvider);
+    final activeShift = activeShiftAsync.value;
+    final isShiftOpen = activeShift?.isOpen ?? false;
+    final isShiftUnavailable =
+        activeShiftAsync.isLoading || activeShiftAsync.hasError;
+    final shiftLabel = activeShiftAsync.isLoading
+        ? 'Memuat Shift'
+        : activeShiftAsync.hasError
+        ? 'Status Tidak Tersedia'
+        : isShiftOpen
+        ? '${activeShift!.shiftNumber} Aktif'
+        : 'Shift Ditutup';
 
     final now = DateRange.nowJakarta();
     final formattedDate = AppDateFormat.dayDateLongNId.format(now);
@@ -57,56 +70,71 @@ class TabletWelcomeBanner extends ConsumerWidget {
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // ─── Left Details ───
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Greeting and Badges
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        '${_getGreeting()}, $fullName',
-                        style: GoogleFonts.inter(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                          letterSpacing: -0.3,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 640;
+
+          final details = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Greeting and Badges
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    '${_getGreeting()}, $fullName',
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  // Store badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentSurface,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      storeName,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.accent,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    // Store badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentSurface,
-                        borderRadius: BorderRadius.circular(20),
+                  ),
+                  // Shift badge
+                  InkWell(
+                    onTap: () => context.push('/cash-shift'),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                      child: Text(
-                        storeName,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.accent,
+                      decoration: BoxDecoration(
+                        color: isShiftUnavailable
+                            ? AppColors.surfaceMuted
+                            : isShiftOpen
+                            ? const Color(0xFFE0F2FE)
+                            : AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isShiftUnavailable
+                              ? AppColors.border
+                              : isShiftOpen
+                              ? const Color(0xFFBAE6FD)
+                              : AppColors.border,
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Shift badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.border),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -114,89 +142,96 @@ class TabletWelcomeBanner extends ConsumerWidget {
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accentLight,
+                            decoration: BoxDecoration(
+                              color: isShiftUnavailable
+                                  ? AppColors.inkMuted
+                                  : isShiftOpen
+                                  ? AppColors.accentLight
+                                  : AppColors.inkMuted,
                               shape: BoxShape.circle,
                             ),
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            'Shift Pagi - Kasir Aktif',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF006877),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                shiftLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isShiftUnavailable
+                                      ? AppColors.inkMuted
+                                      : isShiftOpen
+                                      ? const Color(0xFF006877)
+                                      : AppColors.inkMuted,
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
 
-                const SizedBox(height: 6),
+              const SizedBox(height: 6),
 
-                // Date & Time
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 14,
+              // Date & Time
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: AppColors.inkMuted,
+                  ),
+                  Text(
+                    formattedDate,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w400,
                       color: AppColors.inkMuted,
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      formattedDate,
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.inkMuted,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '•',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: AppColors.inkMuted,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.timer_outlined,
-                      size: 14,
+                  ),
+                  Text(
+                    '•',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
                       color: AppColors.inkMuted,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Tercatat $timeStr WIB',
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.inkMuted,
-                      ),
+                  ),
+                  const Icon(
+                    Icons.timer_outlined,
+                    size: 14,
+                    color: AppColors.inkMuted,
+                  ),
+                  Text(
+                    'Tercatat $timeStr WIB',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.inkMuted,
                     ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+                  ),
+                ],
+              ),
+            ],
+          );
 
-          const SizedBox(width: 16),
-
-          // ─── Right Action Buttons ───
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          final actions = Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
-              // Button 1: Catat Kas Keluar
+              // Button 1: Shift Kasir
               ElevatedButton.icon(
-                onPressed: () => context.push('/rekap-kas/tambah'),
-                icon: const Icon(
-                  Icons.account_balance_wallet_outlined,
-                  size: 18,
-                ),
+                onPressed: () => context.push('/cash-shift'),
+                icon: const Icon(Icons.lock_clock_outlined, size: 18),
                 label: Text(
-                  'Catat Kas Keluar',
+                  'Shift Kasir',
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -206,7 +241,10 @@ class TabletWelcomeBanner extends ConsumerWidget {
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.ink,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                     side: const BorderSide(color: AppColors.border),
@@ -237,17 +275,35 @@ class TabletWelcomeBanner extends ConsumerWidget {
                   foregroundColor: Colors.white,
                   elevation: 1,
                   shadowColor: const Color(0x301A7A8A),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),
             ],
-          ),
-        ],
+          );
+
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [details, const SizedBox(height: 16), actions],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: details),
+              const SizedBox(width: 16),
+              actions,
+            ],
+          );
+        },
       ),
     );
   }
 }
-

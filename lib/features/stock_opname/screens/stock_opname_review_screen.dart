@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_item.dart';
+import '../../../models/stock_opname_session.dart';
+import '../../../services/stock_opname_service.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
+import '../../../utils/responsive.dart';
 
+/// Review & persetujuan stok opname.
+///
+/// Tombol yang tampil mengikuti izin: review (minta hitung ulang / batalkan),
+/// approve (setujui / tolak), post (posting penyesuaian stok).
 class StockOpnameReviewScreen extends ConsumerStatefulWidget {
   final String sessionId;
 
@@ -18,11 +28,18 @@ class StockOpnameReviewScreen extends ConsumerStatefulWidget {
 
 class _StockOpnameReviewScreenState
     extends ConsumerState<StockOpnameReviewScreen> {
+  /// Kunci posting dibentuk sekali per layar agar retry tidak menggandakan
+  /// mutasi stok.
+  final String _postIdempotencyKey = StockOpnameService.newPostKey();
+
   bool _showOnlyDiscrepancy = true;
-  bool _isProcessing = false;
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
+    final sessionAsync = ref.watch(
+      stockOpnameSessionDetailProvider(widget.sessionId),
+    );
     final summaryAsync = ref.watch(
       stockOpnameSessionSummaryProvider(widget.sessionId),
     );
@@ -30,371 +47,478 @@ class _StockOpnameReviewScreenState
 
     return Scaffold(
       appBar: AppBar(title: const Text('Review Stok Opname')),
-      body: Column(
-        children: [
-          summaryAsync.when(
-            data: (summary) => _buildSummaryCard(summary),
-            loading: () => const SizedBox.shrink(),
-            error: (e, s) => const SizedBox.shrink(),
+      body: SafeArea(
+        child: sessionAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Text('Gagal memuat sesi: $error'),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                const Text('Tampilkan:'),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: true,
-                        label: Text('Hanya Selisih'),
-                        icon: Icon(Icons.warning_amber, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: false,
-                        label: Text('Semua'),
-                        icon: Icon(Icons.list, size: 16),
-                      ),
-                    ],
-                    selected: {_showOnlyDiscrepancy},
-                    onSelectionChanged: (Set<bool> newSelection) {
-                      setState(() {
-                        _showOnlyDiscrepancy = newSelection.first;
-                      });
-                    },
+          data: (session) => Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: context.isTablet ? 900 : double.infinity,
+              ),
+              child: Column(
+                children: [
+                  summaryAsync.when(
+                    data: (summary) => _buildSummaryCard(session, summary),
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('Tampilkan:'),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(
+                                value: true,
+                                label: Text('Selisih'),
+                                icon: Icon(Icons.warning_amber, size: 16),
+                              ),
+                              ButtonSegment(
+                                value: false,
+                                label: Text('Semua'),
+                                icon: Icon(Icons.list, size: 16),
+                              ),
+                            ],
+                            selected: {_showOnlyDiscrepancy},
+                            onSelectionChanged: (selection) => setState(
+                              () => _showOnlyDiscrepancy = selection.first,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: itemsAsync.when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, _) =>
+                          Center(child: Text('Gagal memuat item: $error')),
+                      data: (items) {
+                        var filtered = items.where((i) => i.isCounted).toList();
+                        if (_showOnlyDiscrepancy) {
+                          filtered = filtered
+                              .where((i) => i.hasDiscrepancy)
+                              .toList();
+                        }
+                        if (filtered.isEmpty) {
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _showOnlyDiscrepancy
+                                    ? 'Tidak ada selisih pada sesi ini'
+                                    : 'Belum ada item dihitung',
+                                style: const TextStyle(
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        return ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) =>
+                              _buildItemCard(filtered[index]),
+                        );
+                      },
+                    ),
+                  ),
+                  _buildActions(session),
+                ],
+              ),
             ),
           ),
-          Expanded(
-            child: itemsAsync.when(
-              data: (items) {
-                var filtered = items.where((i) => i.isCounted).toList();
-                if (_showOnlyDiscrepancy) {
-                  filtered = filtered.where((i) => i.hasDiscrepancy).toList();
-                }
-
-                if (filtered.isEmpty) {
-                  return _buildEmptyState();
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    return _buildItemCard(filtered[index]);
-                  },
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Center(child: Text('Error: $error')),
-            ),
-          ),
-          _buildBottomActions(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryCard(Map<String, dynamic> summary) {
-    final hasDiscrepancy = summary['items_with_discrepancy'] > 0;
-
-    return Card(
-      margin: const EdgeInsets.all(16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ringkasan Stok Opname',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const Divider(height: 24),
-            _buildSummaryRow(
-              'Total Produk Dihitung',
-              '${summary['counted_items']} produk',
-            ),
-            const SizedBox(height: 8),
-            _buildSummaryRow(
-              'Produk dengan Selisih',
-              '${summary['items_with_discrepancy']} produk',
-              color: hasDiscrepancy ? Colors.orange[700] : Colors.green[700],
-            ),
-            if (hasDiscrepancy) ...[
-              const Divider(height: 24),
-              _buildSummaryRow(
-                'Total Kelebihan Stok',
-                '+${CurrencyFormatter.formatNumber(summary['total_surplus'])}',
-                color: Colors.orange[700],
-              ),
-              const SizedBox(height: 8),
-              _buildSummaryRow(
-                'Total Kekurangan Stok',
-                '-${CurrencyFormatter.formatNumber(summary['total_deficit'])}',
-                color: Colors.red[700],
-              ),
-            ],
-          ],
         ),
       ),
     );
   }
 
-  Widget _buildSummaryRow(String label, String value, {Color? color}) {
+  Widget _buildSummaryCard(
+    StockOpnameSession session,
+    Map<String, dynamic> summary,
+  ) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  session.referenceNumber?.isNotEmpty == true
+                      ? session.referenceNumber!
+                      : AppDateFormat.dateLongId.format(session.sessionDate),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                session.statusLabel,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          _summaryRow(
+            'Produk dihitung',
+            '${summary['counted_items']} / ${summary['total_items']}',
+          ),
+          const SizedBox(height: 6),
+          _summaryRow(
+            'Item berselisih',
+            '${summary['items_with_discrepancy']}',
+          ),
+          const SizedBox(height: 6),
+          _summaryRow('Total surplus', '+${summary['total_surplus']} unit'),
+          const SizedBox(height: 6),
+          _summaryRow('Total defisit', '-${summary['total_deficit']} unit'),
+          const SizedBox(height: 6),
+          _summaryRow(
+            'Nilai selisih',
+            CurrencyFormatter.format((summary['variance_value'] as int?) ?? 0),
+          ),
+          if (session.recountReason != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Diminta hitung ulang: ${session.recountReason}',
+              style: const TextStyle(fontSize: 12, color: AppColors.warning),
+            ),
+          ],
+          if (session.rejectionReason != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Ditolak: ${session.rejectionReason}',
+              style: const TextStyle(fontSize: 12, color: AppColors.error),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
         Text(
           value,
-          style: TextStyle(fontWeight: FontWeight.bold, color: color),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ],
     );
   }
 
   Widget _buildItemCard(StockOpnameItem item) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    final color = item.signedVariance == 0
+        ? AppColors.success
+        : (item.signedVariance > 0 ? AppColors.warning : AppColors.error);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    item.productName,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
+                Text(
+                  item.productName,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Sistem ${item.expected} → fisik ${item.physicalCount}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
                   ),
                 ),
-                _buildDiscrepancyBadge(item),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildStockInfo(
-                    'Stok Sistem',
-                    item.systemStock,
-                    Colors.grey[700]!,
-                  ),
-                ),
-                const Icon(Icons.arrow_forward, size: 20),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildStockInfo(
-                    'Hitungan Fisik',
-                    item.physicalCount ?? 0,
-                    item.discrepancyType == 'surplus'
-                        ? Colors.orange[700]!
-                        : item.discrepancyType == 'deficit'
-                        ? Colors.red[700]!
-                        : Colors.green[700]!,
-                  ),
-                ),
-              ],
-            ),
-            if (item.notes != null && item.notes!.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.note, size: 16, color: Colors.grey[600]),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        item.notes!,
-                        style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                if (item.varianceReason != null &&
+                    item.varianceReason!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      item.varianceReason!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
                       ),
                     ),
-                  ],
+                  ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                item.discrepancyLabel,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: color,
                 ),
               ),
+              if (item.varianceValue != null && item.varianceValue != 0)
+                Text(
+                  CurrencyFormatter.format(item.varianceValue!),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                  ),
+                ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStockInfo(String label, int value, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-        const SizedBox(height: 4),
-        Text(
-          CurrencyFormatter.formatNumber(value),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDiscrepancyBadge(StockOpnameItem item) {
-    final color = _parseColor(item.discrepancyColor);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        item.discrepancyLabel,
-        style: TextStyle(
-          color: color,
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  Color _parseColor(String hexColor) {
-    final hex = hexColor.replaceAll('#', '');
-    return Color(int.parse('FF$hex', radix: 16));
-  }
-
-  Widget _buildBottomActions() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: ElevatedButton(
-        onPressed: _isProcessing ? null : _confirmFinalize,
-        style: ElevatedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          minimumSize: const Size.fromHeight(48),
-        ),
-        child: _isProcessing
-            ? const SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Text('Finalisasi Stok Opname'),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.check_circle_outline, size: 64, color: Colors.green[400]),
-          const SizedBox(height: 16),
-          Text(
-            _showOnlyDiscrepancy
-                ? 'Tidak ada selisih stok'
-                : 'Semua produk sesuai',
-            style: TextStyle(fontSize: 16, color: Colors.grey[700]),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Stok fisik sesuai dengan sistem',
-            style: TextStyle(fontSize: 14, color: Colors.grey[500]),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _confirmFinalize() async {
+  Widget _buildActions(StockOpnameSession session) {
+    final canReview = canWidget(ref, Perm.opnameReview);
+    final canApprove = canWidget(ref, Perm.opnameApprove);
+    final canPost = canWidget(ref, Perm.opnamePost);
+
+    final buttons = <Widget>[];
+
+    if (session.canCancel && canReview) {
+      buttons.add(
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _cancel(session),
+          icon: const Icon(Icons.close, size: 16),
+          label: const Text('Batalkan'),
+        ),
+      );
+    }
+
+    if (session.canSubmit && canReview) {
+      buttons.add(
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _requestRecount(session),
+          icon: const Icon(Icons.restart_alt, size: 16),
+          label: const Text('Hitung ulang'),
+        ),
+      );
+    }
+
+    if (session.canApprove && canApprove) {
+      buttons.add(
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _reject(session),
+          icon: const Icon(Icons.thumb_down_outlined, size: 16),
+          label: const Text('Tolak'),
+        ),
+      );
+      buttons.add(
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _approve(session),
+          icon: const Icon(Icons.verified_outlined, size: 16),
+          label: const Text('Setujui'),
+        ),
+      );
+    }
+
+    if (session.status == 'awaiting_approval' &&
+        session.approvedAt != null &&
+        canPost) {
+      buttons.add(
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _post(session),
+          icon: const Icon(Icons.publish_outlined, size: 16),
+          label: const Text('Posting Stok'),
+        ),
+      );
+    }
+
+    if (buttons.isEmpty) {
+      return const SizedBox(height: 8);
+    }
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 8,
+          children: buttons,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _run(
+    Future<String?> Function() action,
+    String successText,
+  ) async {
+    setState(() => _busy = true);
+    final error = await action();
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (error == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(successText)));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _requestRecount(StockOpnameSession session) async {
+    final reason = await _askReason(
+      title: 'Minta Hitung Ulang',
+      hint: 'Alasan hitung ulang',
+    );
+    if (reason == null) return;
+    await _run(
+      () => ref
+          .read(stockOpnameSessionsProvider.notifier)
+          .requestRecount(session.id, reason),
+      'Sesi dikembalikan untuk hitung ulang',
+    );
+  }
+
+  Future<void> _approve(StockOpnameSession session) async {
+    await _run(
+      () => ref.read(stockOpnameSessionsProvider.notifier).approve(session.id),
+      'Sesi disetujui, siap diposting',
+    );
+  }
+
+  Future<void> _reject(StockOpnameSession session) async {
+    final reason = await _askReason(
+      title: 'Tolak Sesi',
+      hint: 'Alasan penolakan',
+    );
+    if (reason == null) return;
+    await _run(
+      () => ref
+          .read(stockOpnameSessionsProvider.notifier)
+          .reject(session.id, reason),
+      'Sesi ditolak dan dikembalikan untuk hitung ulang',
+    );
+  }
+
+  Future<void> _post(StockOpnameSession session) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Finalisasi Stok Opname'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Setelah difinalisasi, stok sistem akan diperbarui mengikuti hitungan fisik.',
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Proses ini tidak bisa dibatalkan.',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red),
-            ),
-            SizedBox(height: 12),
-            Text('Lanjutkan?'),
-          ],
+        title: const Text('Posting Penyesuaian Stok'),
+        content: const Text(
+          'Stok produk akan disesuaikan sebesar selisih hitungan dan '
+          'tercatat di ledger. Transaksi setelah hitung tidak terpengaruh.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Batal'),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-            ),
-            child: const Text('Ya, Finalisasi'),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Posting'),
           ),
         ],
       ),
     );
+    if (confirmed != true) return;
 
-    if (confirmed == true && mounted) {
-      setState(() {
-        _isProcessing = true;
-      });
-
-      final error = await ref
+    await _run(
+      () => ref
           .read(stockOpnameSessionsProvider.notifier)
-          .finalizeSession(widget.sessionId);
+          .post(session.id, idempotencyKey: _postIdempotencyKey),
+      'Stok berhasil disesuaikan',
+    );
+  }
 
-      if (mounted) {
-        setState(() {
-          _isProcessing = false;
-        });
+  Future<void> _cancel(StockOpnameSession session) async {
+    final reason = await _askReason(
+      title: 'Batalkan Sesi',
+      hint: 'Alasan pembatalan sesi',
+    );
+    if (reason == null) return;
+    await _run(
+      () => ref
+          .read(stockOpnameSessionsProvider.notifier)
+          .cancelSession(session.id, reason: reason),
+      'Sesi dibatalkan',
+    );
+  }
 
-        if (error != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Gagal finalisasi: $error')));
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Stok opname berhasil difinalisasi'),
-              backgroundColor: Colors.green,
-            ),
-          );
-          // Kembali ke list
-          context.go('/stock-opname');
-        }
-      }
-    }
+  Future<String?> _askReason({
+    required String title,
+    required String hint,
+  }) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: hint,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final text = controller.text.trim();
+              Navigator.of(context).pop(text.length < 3 ? null : text);
+            },
+            child: const Text('Lanjutkan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
   }
 }

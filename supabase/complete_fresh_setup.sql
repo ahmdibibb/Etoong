@@ -1,60 +1,388 @@
--- ============================================================================
--- ETOONG POS — COMPLETE MASTER SCHEMA FOR FRESH DATABASE SETUP
--- ============================================================================
--- File: supabase/complete_fresh_setup.sql
+-- ============================================================
+-- ETOONG / KOPRAS — FRESH INSTALL SNAPSHOT (Phase 1 + Phase 2 + Phase 3)
+-- Dihasilkan & diverifikasi oleh supabase/tests/build_fresh_setup.mjs
+-- Sumber kebenaran: supabase/migrations/ (urutan di bawah).
+-- Jalankan SEKALI pada project Supabase baru di SQL Editor.
+-- ============================================================
 --
--- Jalankan file ini SEKALI di SQL Editor pada project Supabase baru yang masih KOSONG.
--- File ini sudah mencakup 100% dari:
--- 1. Tabel Master: profiles, stores, products, transactions, transaction_items
--- 2. Modul Rekap Kas: expense_categories, daily_expenses
--- 3. Modul Absensi: employees (PIN hashed), attendance_records
--- 4. Semua Trigger Otomatis: Auto-signup store, timestamps, store_id auto-assign
--- 5. Semua Fungsi RPC: create_transaction_with_items, void_transaction,
---    get_daily_summaries, verify_employee_pin, create_employee, clock_in, clock_out
--- 6. Strict Tenant Isolation RLS: Data toko A tidak bisa dibaca toko B
--- ============================================================================
+-- Urutan file sumber:
+-- 01. schema.sql
+-- 02. migrations/create_kalkulasi_tables.sql
+-- 03. migrations/add_tax_store_expense_guards.sql
+-- 04. migrations/add_transfer_payment_method.sql
+-- 05. migrations/fix_missing_subtotal_tax_columns.sql
+-- 06. migrations/phase3_discount_tax_exempt_void.sql
+-- 07. migrations/fix_security_audit_final.sql
+-- 08. migrations/harden_pricing_tax_void.sql
+-- 09. migrations/harden_create_transaction_rpc.sql
+-- 10. migrations/create_attendance_tables.sql
+-- 11. migrations/secure_employee_pin.sql
+-- 12. migrations/lock_expense_categories.sql
+-- 13. migrations/prepare_stock_opname.sql
+-- 14. migrations/fix_rpc_overload_and_stock_pricing.sql
+-- 15. migrations/create_stock_opname_tables.sql
+-- 16. migrations/20261102_phase1_business_onboarding.sql
+-- 17. migrations/20261102_phase1_require_legacy_business_profile.sql
+-- 18. migrations/20261103_phase2_01_rbac.sql
+-- 19. migrations/20261103_phase2_01b_member_backfill.sql
+-- 20. migrations/20261103_phase2_02_product_metadata.sql
+-- 21. migrations/20261103_phase2_03_stock_ledger.sql
+-- 22. migrations/20261103_phase2_04_purchasing.sql
+-- 23. migrations/20261103_phase2_05_stock_opname.sql
+-- 24. migrations/20261103_phase2_06_cash_shift.sql
+-- 25. migrations/20261104_phase3_01_saved_orders.sql
+-- 26. migrations/20261105_phase3_02_saved_order_checkout_hardening.sql
+--
+-- ============================================================
 
--- ── 0. EKSTENSI CRYPTO ──
-CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
--- ── 1. PROFILES & STORES ──
+-- ================= schema.sql =================
+
+-- ============================================
+-- ETOONG POS - Supabase Database Schema
+-- ============================================
+
+-- 1. Profiles table (auto-created on user signup)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  full_name TEXT NOT NULL DEFAULT '',
-  email TEXT NOT NULL DEFAULT '',
-  store_id UUID,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS public.stores (
+-- 2. Products table
+CREATE TABLE IF NOT EXISTS public.products (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name TEXT NOT NULL DEFAULT 'Toko',
-  owner_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
-  address TEXT,
-  phone TEXT,
-  tax_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-  tax_rate NUMERIC(5, 2) NOT NULL DEFAULT 0,
-  inventory_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('Makanan', 'Minuman', 'Snack')),
+  price INTEGER NOT NULL CHECK (price >= 0),
+  description TEXT,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-ALTER TABLE public.profiles
-  DROP CONSTRAINT IF EXISTS fk_profiles_store,
-  ADD CONSTRAINT fk_profiles_store FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE SET NULL;
+-- 3. Transactions table
+CREATE TABLE IF NOT EXISTS public.transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  invoice_number TEXT NOT NULL UNIQUE,
+  total_amount INTEGER NOT NULL CHECK (total_amount >= 0),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('Cash', 'EDC', 'Transfer')),
+  cashier_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
 
--- Helper: current_store_id()
+-- 4. Transaction Items table
+CREATE TABLE IF NOT EXISTS public.transaction_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  transaction_id UUID NOT NULL REFERENCES public.transactions(id) ON DELETE CASCADE,
+  product_id UUID REFERENCES public.products(id) ON DELETE SET NULL,
+  product_name TEXT NOT NULL,
+  product_price INTEGER NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  subtotal INTEGER NOT NULL CHECK (subtotal >= 0)
+);
+
+-- ============================================
+-- INDEXES
+-- ============================================
+CREATE INDEX IF NOT EXISTS idx_products_category ON public.products(category);
+CREATE INDEX IF NOT EXISTS idx_products_created_by ON public.products(created_by);
+CREATE INDEX IF NOT EXISTS idx_transactions_cashier ON public.transactions(cashier_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_created_at ON public.transactions(created_at);
+CREATE INDEX IF NOT EXISTS idx_transactions_payment_method ON public.transactions(payment_method);
+CREATE INDEX IF NOT EXISTS idx_transaction_items_transaction ON public.transaction_items(transaction_id);
+
+-- ============================================
+-- TRIGGER: Auto-update updated_at on products
+-- ============================================
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER set_products_updated_at
+  BEFORE UPDATE ON public.products
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at_column();
+
+-- ============================================
+-- TRIGGER: Auto-create profile on signup
+-- ============================================
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, email)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'full_name', ''),
+    NEW.email
+  );
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_new_user();
+
+-- ============================================
+-- ROW LEVEL SECURITY (RLS)
+-- ============================================
+
+-- Enable RLS
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transaction_items ENABLE ROW LEVEL SECURITY;
+
+-- Profiles: users can read/update their own profile
+CREATE POLICY "Users can view own profile" ON public.profiles
+  FOR SELECT USING (auth.uid() = id);
+
+CREATE POLICY "Users can update own profile" ON public.profiles
+  FOR UPDATE USING (auth.uid() = id);
+
+-- Products: users can only CRUD their own products
+CREATE POLICY "Users can view own products" ON public.products
+  FOR SELECT TO authenticated USING (auth.uid() = created_by);
+
+CREATE POLICY "Users can create own products" ON public.products
+  FOR INSERT TO authenticated WITH CHECK (auth.uid() = created_by);
+
+CREATE POLICY "Users can update own products" ON public.products
+  FOR UPDATE TO authenticated USING (auth.uid() = created_by);
+
+CREATE POLICY "Users can delete own products" ON public.products
+  FOR DELETE TO authenticated USING (auth.uid() = created_by);
+
+-- Transactions: users can only see/create their own transactions
+CREATE POLICY "Users can view own transactions" ON public.transactions
+  FOR SELECT TO authenticated USING (auth.uid() = cashier_id);
+
+CREATE POLICY "Users can create own transactions" ON public.transactions
+  FOR INSERT TO authenticated WITH CHECK (auth.uid() = cashier_id);
+
+-- Transaction Items: users can only see items from their own transactions
+CREATE POLICY "Users can view own transaction items" ON public.transaction_items
+  FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.transactions t
+      WHERE t.id = transaction_id AND t.cashier_id = auth.uid()
+    )
+  );
+
+CREATE POLICY "Users can create transaction items" ON public.transaction_items
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.transactions t
+      WHERE t.id = transaction_id AND t.cashier_id = auth.uid()
+    )
+  );
+
+
+
+
+-- ================= migrations/create_kalkulasi_tables.sql =================
+
+-- ============================================
+-- KALKULASI HARIAN - Database Schema
+-- ============================================
+
+-- 1. Expense Categories table
+CREATE TABLE IF NOT EXISTS public.expense_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  icon TEXT,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2. Daily Expenses table
+CREATE TABLE IF NOT EXISTS public.daily_expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  expense_date DATE NOT NULL,
+  category_id UUID NOT NULL REFERENCES public.expense_categories(id) ON DELETE RESTRICT,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  description TEXT,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================
+-- INDEXES
+-- ============================================
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_date ON public.daily_expenses(expense_date);
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_category ON public.daily_expenses(category_id);
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_created_by ON public.daily_expenses(created_by);
+
+-- ============================================
+-- ROW LEVEL SECURITY (RLS)
+-- ============================================
+ALTER TABLE public.expense_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.daily_expenses ENABLE ROW LEVEL SECURITY;
+
+-- Expense Categories: all authenticated users can read
+CREATE POLICY "Authenticated users can view categories" ON public.expense_categories
+  FOR SELECT TO authenticated USING (true);
+
+-- Only admins can modify categories (untuk sementara semua user bisa, nanti bisa disesuaikan)
+CREATE POLICY "Authenticated users can insert categories" ON public.expense_categories
+  FOR INSERT TO authenticated WITH CHECK (true);
+
+CREATE POLICY "Authenticated users can update categories" ON public.expense_categories
+  FOR UPDATE TO authenticated USING (true);
+
+CREATE POLICY "Authenticated users can delete categories" ON public.expense_categories
+  FOR DELETE TO authenticated USING (true);
+
+-- Daily Expenses: users can only CRUD their own expenses
+CREATE POLICY "Users can view own expenses" ON public.daily_expenses
+  FOR SELECT TO authenticated USING (auth.uid() = created_by);
+
+CREATE POLICY "Users can create own expenses" ON public.daily_expenses
+  FOR INSERT TO authenticated WITH CHECK (auth.uid() = created_by);
+
+CREATE POLICY "Users can update own expenses" ON public.daily_expenses
+  FOR UPDATE TO authenticated USING (auth.uid() = created_by);
+
+CREATE POLICY "Users can delete own expenses" ON public.daily_expenses
+  FOR DELETE TO authenticated USING (auth.uid() = created_by);
+
+-- ============================================
+-- DEFAULT DATA - Insert 2 default categories
+-- ============================================
+INSERT INTO public.expense_categories (name, icon, is_default)
+VALUES 
+  ('Belanja', '🛒', true),
+  ('Lain-lain', '📦', true)
+ON CONFLICT DO NOTHING;
+
+
+-- ================= migrations/add_tax_store_expense_guards.sql =================
+
+-- ============================================
+-- Phase 2: tax snapshot, store isolation, expense date lock,
+--          and aggregated daily summaries.
+-- Run AFTER harden_create_transaction_rpc.sql
+-- Timezone for "today": Asia/Jakarta
+-- ============================================
+
+-- ── 1. Persist subtotal + tax on transactions ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS subtotal INTEGER,
+  ADD COLUMN IF NOT EXISTS tax_amount INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS store_id UUID;
+
+UPDATE public.transactions
+SET subtotal = COALESCE(subtotal, total_amount),
+    tax_amount = COALESCE(tax_amount, 0)
+WHERE subtotal IS NULL;
+
+ALTER TABLE public.transactions
+  ALTER COLUMN subtotal SET DEFAULT 0;
+
+-- ── 2. Stores + profile.store_id ──
+CREATE TABLE IF NOT EXISTS public.stores (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL DEFAULT 'Toko',
+  owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id);
+
+-- One store per existing profile (store id = profile id) so current
+-- single-user data stays owned by the same person.
+INSERT INTO public.stores (id, name, owner_id)
+SELECT p.id,
+       COALESCE(NULLIF(btrim(p.full_name), ''), 'Toko'),
+       p.id
+FROM public.profiles p
+WHERE NOT EXISTS (SELECT 1 FROM public.stores s WHERE s.id = p.id);
+
+UPDATE public.profiles
+SET store_id = id
+WHERE store_id IS NULL;
+
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id);
+
+ALTER TABLE public.daily_expenses
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id);
+
+UPDATE public.products
+SET store_id = created_by
+WHERE store_id IS NULL AND created_by IS NOT NULL;
+
+UPDATE public.transactions
+SET store_id = cashier_id
+WHERE store_id IS NULL AND cashier_id IS NOT NULL;
+
+UPDATE public.daily_expenses
+SET store_id = created_by
+WHERE store_id IS NULL AND created_by IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_products_store ON public.products(store_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_store ON public.transactions(store_id);
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_store ON public.daily_expenses(store_id);
+CREATE INDEX IF NOT EXISTS idx_profiles_store ON public.profiles(store_id);
+
+ALTER TABLE public.stores ENABLE ROW LEVEL SECURITY;
+
+-- ── 3. current_store_id() ──
 CREATE OR REPLACE FUNCTION public.current_store_id()
 RETURNS UUID
 LANGUAGE sql
 STABLE
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
   SELECT store_id FROM public.profiles WHERE id = auth.uid();
 $$;
 
--- Trigger: auto link profile & store on signup
+-- ── 4. Auto-fill store_id on insert ──
+CREATE OR REPLACE FUNCTION public.set_store_id_from_profile()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.store_id IS NULL THEN
+      NEW.store_id := public.current_store_id();
+    END IF;
+  ELSIF TG_OP = 'UPDATE' THEN
+    NEW.store_id := OLD.store_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS set_products_store_id ON public.products;
+CREATE TRIGGER set_products_store_id
+  BEFORE INSERT OR UPDATE ON public.products
+  FOR EACH ROW EXECUTE FUNCTION public.set_store_id_from_profile();
+
+DROP TRIGGER IF EXISTS set_transactions_store_id ON public.transactions;
+CREATE TRIGGER set_transactions_store_id
+  BEFORE INSERT OR UPDATE ON public.transactions
+  FOR EACH ROW EXECUTE FUNCTION public.set_store_id_from_profile();
+
+DROP TRIGGER IF EXISTS set_expenses_store_id ON public.daily_expenses;
+CREATE TRIGGER set_expenses_store_id
+  BEFORE INSERT OR UPDATE ON public.daily_expenses
+  FOR EACH ROW EXECUTE FUNCTION public.set_store_id_from_profile();
+
+-- ── 5. Signup: create store for new users ──
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -66,312 +394,596 @@ BEGIN
   VALUES (
     NEW.id,
     COALESCE(NEW.raw_user_meta_data->>'full_name', ''),
-    COALESCE(NEW.email, '')
-  )
-  ON CONFLICT (id) DO UPDATE
-    SET full_name = COALESCE(EXCLUDED.full_name, profiles.full_name),
-        email = COALESCE(EXCLUDED.email, profiles.email);
+    NEW.email
+  );
 
-  INSERT INTO public.stores (id, name, owner_id, inventory_enabled)
+  INSERT INTO public.stores (id, name, owner_id)
   VALUES (
     NEW.id,
     COALESCE(NULLIF(btrim(NEW.raw_user_meta_data->>'full_name'), ''), 'Toko'),
-    NEW.id,
-    FALSE
-  )
-  ON CONFLICT (id) DO NOTHING;
+    NEW.id
+  );
 
   UPDATE public.profiles
   SET store_id = NEW.id
-  WHERE id = NEW.id
-    AND store_id IS NULL;
+  WHERE id = NEW.id;
 
   RETURN NEW;
 END;
 $$;
 
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
-
--- ── 2. PRODUCTS ──
-CREATE TABLE IF NOT EXISTS public.products (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  category TEXT NOT NULL DEFAULT 'Makanan',
-  price INTEGER NOT NULL CHECK (price >= 0),
-  description TEXT,
-  current_stock INTEGER NOT NULL DEFAULT 0,
-  track_stock BOOLEAN NOT NULL DEFAULT FALSE,
-  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_products_store ON public.products(store_id);
-CREATE INDEX IF NOT EXISTS idx_products_store_stock ON public.products(store_id, current_stock);
-
-CREATE OR REPLACE FUNCTION public.set_products_store_id()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF NEW.store_id IS NULL THEN
-    NEW.store_id := public.current_store_id();
-  END IF;
-  NEW.updated_at := NOW();
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS set_products_store_id ON public.products;
-CREATE TRIGGER set_products_store_id
-  BEFORE INSERT OR UPDATE ON public.products
-  FOR EACH ROW EXECUTE FUNCTION public.set_products_store_id();
-
--- ── 3. TRANSACTIONS & ITEMS ──
-CREATE TABLE IF NOT EXISTS public.transactions (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE,
-  invoice_number TEXT NOT NULL UNIQUE,
-  total_amount INTEGER NOT NULL CHECK (total_amount >= 0),
-  subtotal INTEGER NOT NULL DEFAULT 0,
-  discount_amount INTEGER NOT NULL DEFAULT 0,
-  tax_amount INTEGER NOT NULL DEFAULT 0,
-  payment_method TEXT NOT NULL,
-  cashier_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-  status TEXT NOT NULL DEFAULT 'completed',
-  is_tax_exempt BOOLEAN DEFAULT FALSE,
-  tax_exempt_reason TEXT,
-  voided_at TIMESTAMPTZ,
-  voided_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-  void_reason TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_transactions_store ON public.transactions(store_id);
-CREATE INDEX IF NOT EXISTS idx_transactions_status ON public.transactions(store_id, status);
-
-CREATE TABLE IF NOT EXISTS public.transaction_items (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  transaction_id UUID NOT NULL REFERENCES public.transactions(id) ON DELETE CASCADE,
-  product_id UUID REFERENCES public.products(id) ON DELETE SET NULL,
-  product_name TEXT NOT NULL,
-  product_price INTEGER NOT NULL CHECK (product_price >= 0),
-  quantity INTEGER NOT NULL CHECK (quantity > 0),
-  discount_amount INTEGER NOT NULL DEFAULT 0,
-  subtotal INTEGER NOT NULL CHECK (subtotal >= 0)
-);
-
-CREATE INDEX IF NOT EXISTS idx_transaction_items_tx ON public.transaction_items(transaction_id);
-
--- ── 4. EXPENSE CATEGORIES & DAILY EXPENSES ──
-CREATE TABLE IF NOT EXISTS public.expense_categories (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  icon TEXT,
-  is_default BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_expense_categories_name_per_store
-  ON public.expense_categories (store_id, name);
-CREATE INDEX IF NOT EXISTS idx_expense_categories_store
-  ON public.expense_categories (store_id);
-
-CREATE OR REPLACE FUNCTION public.set_expense_category_store_id()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF NEW.store_id IS NULL THEN
-    NEW.store_id := public.current_store_id();
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_set_expense_category_store_id ON public.expense_categories;
-CREATE TRIGGER trg_set_expense_category_store_id
-  BEFORE INSERT ON public.expense_categories
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_expense_category_store_id();
-
-CREATE TABLE IF NOT EXISTS public.daily_expenses (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE,
-  expense_date DATE NOT NULL,
-  category_id UUID REFERENCES public.expense_categories(id) ON DELETE RESTRICT,
-  amount INTEGER NOT NULL CHECK (amount > 0),
-  description TEXT,
-  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_daily_expenses_store
-  ON public.daily_expenses (store_id, expense_date);
-
-CREATE OR REPLACE FUNCTION public.set_daily_expense_store_id()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF NEW.store_id IS NULL THEN
-    NEW.store_id := public.current_store_id();
-  END IF;
-  IF NEW.created_by IS NULL THEN
-    NEW.created_by := auth.uid();
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_set_daily_expense_store_id ON public.daily_expenses;
-CREATE TRIGGER trg_set_daily_expense_store_id
-  BEFORE INSERT ON public.daily_expenses
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_daily_expense_store_id();
-
--- Guard: hanya pengeluaran hari ini (WIB) yang boleh diubah/dihapus
+-- ── 6. Expense: force today (Jakarta) on insert; block delete of older days ──
 CREATE OR REPLACE FUNCTION public.guard_expense_today()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
 AS $$
 DECLARE
   v_today DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date;
 BEGIN
-  IF TG_OP = 'UPDATE' OR TG_OP = 'DELETE' THEN
-    IF OLD.expense_date < v_today THEN
-      RAISE EXCEPTION 'Pengeluaran masa lalu tidak dapat diubah atau dihapus';
+  IF TG_OP = 'INSERT' THEN
+    NEW.expense_date := v_today;
+    IF NEW.created_by IS NULL THEN
+      NEW.created_by := auth.uid();
     END IF;
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    IF OLD.expense_date <> v_today THEN
+      RAISE EXCEPTION 'Hanya pengeluaran hari ini yang bisa dihapus';
+    END IF;
+    RETURN OLD;
+  ELSIF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION 'Pengeluaran tidak bisa diubah';
   END IF;
-  RETURN COALESCE(NEW, OLD);
+  RETURN NULL;
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_guard_expense_today ON public.daily_expenses;
-CREATE TRIGGER trg_guard_expense_today
-  BEFORE UPDATE OR DELETE ON public.daily_expenses
+DROP TRIGGER IF EXISTS guard_expense_today ON public.daily_expenses;
+CREATE TRIGGER guard_expense_today
+  BEFORE INSERT OR UPDATE OR DELETE ON public.daily_expenses
   FOR EACH ROW EXECUTE FUNCTION public.guard_expense_today();
 
--- ── 5. EMPLOYEES & ATTENDANCE ──
-CREATE TABLE IF NOT EXISTS public.employees (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  pin_hash TEXT NOT NULL DEFAULT '',
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- ── 7. RLS: isolate by store, not by individual cashier ──
+DROP POLICY IF EXISTS "Users can view own store" ON public.stores;
+DROP POLICY IF EXISTS "Users can update own store" ON public.stores;
+CREATE POLICY "Users can view own store" ON public.stores
+  FOR SELECT TO authenticated
+  USING (id = public.current_store_id());
+CREATE POLICY "Users can update own store" ON public.stores
+  FOR UPDATE TO authenticated
+  USING (owner_id = auth.uid())
+  WITH CHECK (owner_id = auth.uid());
 
-CREATE INDEX IF NOT EXISTS idx_employees_store ON public.employees(store_id);
+DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
+CREATE POLICY "Users can view own profile" ON public.profiles
+  FOR SELECT TO authenticated USING (auth.uid() = id);
 
-CREATE TABLE IF NOT EXISTS public.attendance_records (
+DROP POLICY IF EXISTS "Users can view own products" ON public.products;
+DROP POLICY IF EXISTS "Users can create own products" ON public.products;
+DROP POLICY IF EXISTS "Users can update own products" ON public.products;
+DROP POLICY IF EXISTS "Users can delete own products" ON public.products;
+
+CREATE POLICY "Users can view store products" ON public.products
+  FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+CREATE POLICY "Users can create store products" ON public.products
+  FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id() AND created_by = auth.uid());
+CREATE POLICY "Users can update store products" ON public.products
+  FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id());
+CREATE POLICY "Users can delete store products" ON public.products
+  FOR DELETE TO authenticated
+  USING (store_id = public.current_store_id());
+
+DROP POLICY IF EXISTS "Users can view own transactions" ON public.transactions;
+DROP POLICY IF EXISTS "Users can create own transactions" ON public.transactions;
+
+CREATE POLICY "Users can view store transactions" ON public.transactions
+  FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+CREATE POLICY "Users can create store transactions" ON public.transactions
+  FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id() AND cashier_id = auth.uid());
+
+DROP POLICY IF EXISTS "Users can view own transaction items" ON public.transaction_items;
+DROP POLICY IF EXISTS "Users can create transaction items" ON public.transaction_items;
+
+CREATE POLICY "Users can view store transaction items" ON public.transaction_items
+  FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.transactions t
+      WHERE t.id = transaction_id AND t.store_id = public.current_store_id()
+    )
+  );
+CREATE POLICY "Users can create store transaction items" ON public.transaction_items
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.transactions t
+      WHERE t.id = transaction_id AND t.store_id = public.current_store_id()
+    )
+  );
+
+DROP POLICY IF EXISTS "Users can view own expenses" ON public.daily_expenses;
+DROP POLICY IF EXISTS "Users can create own expenses" ON public.daily_expenses;
+DROP POLICY IF EXISTS "Users can update own expenses" ON public.daily_expenses;
+DROP POLICY IF EXISTS "Users can delete own expenses" ON public.daily_expenses;
+
+CREATE POLICY "Users can view store expenses" ON public.daily_expenses
+  FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+CREATE POLICY "Users can create store expenses" ON public.daily_expenses
+  FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id() AND created_by = auth.uid());
+CREATE POLICY "Users can delete store expenses" ON public.daily_expenses
+  FOR DELETE TO authenticated
+  USING (store_id = public.current_store_id());
+
+-- ── 8. RPC: create transaction (tax snapshot + store_id) ──
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_transaction_id UUID;
+  v_result JSONB;
+  v_item JSONB;
+  v_qty INTEGER;
+  v_price INTEGER;
+  v_sub INTEGER;
+  v_items_sum INTEGER := 0;
+  v_tax INTEGER;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  SELECT store_id INTO v_store FROM public.profiles WHERE id = v_uid;
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Store not found for user';
+  END IF;
+
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id does not match the authenticated user';
+  END IF;
+
+  IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Invalid payment method: %. Must be Cash, EDC, or Transfer.', p_payment_method;
+  END IF;
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Items must be a JSON array';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Transaction must have at least one item.';
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    v_qty := (v_item->>'quantity')::INTEGER;
+    v_price := (v_item->>'product_price')::INTEGER;
+    v_sub := (v_item->>'subtotal')::INTEGER;
+
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Invalid item quantity';
+    END IF;
+    IF v_price IS NULL OR v_price < 0 THEN
+      RAISE EXCEPTION 'Invalid item price';
+    END IF;
+    IF COALESCE(btrim(v_item->>'product_name'), '') = '' THEN
+      RAISE EXCEPTION 'Item product_name is required';
+    END IF;
+    IF v_sub IS NULL OR v_sub <> (v_qty * v_price) THEN
+      RAISE EXCEPTION 'Item subtotal mismatch';
+    END IF;
+
+    v_items_sum := v_items_sum + v_sub;
+  END LOOP;
+
+  IF p_total_amount IS NULL OR p_total_amount < v_items_sum THEN
+    RAISE EXCEPTION 'Total amount cannot be less than items subtotal';
+  END IF;
+  IF p_total_amount > v_items_sum * 2 THEN
+    RAISE EXCEPTION 'Total amount exceeds allowed tax bound';
+  END IF;
+
+  v_tax := p_total_amount - v_items_sum;
+
+  INSERT INTO public.transactions (
+    invoice_number,
+    subtotal,
+    tax_amount,
+    total_amount,
+    payment_method,
+    cashier_id,
+    store_id
+  )
+  VALUES (
+    p_invoice_number,
+    v_items_sum,
+    v_tax,
+    p_total_amount,
+    p_payment_method,
+    v_uid,
+    v_store
+  )
+  RETURNING id INTO v_transaction_id;
+
+  INSERT INTO public.transaction_items (
+    transaction_id,
+    product_id,
+    product_name,
+    product_price,
+    quantity,
+    subtotal
+  )
+  SELECT
+    v_transaction_id,
+    NULLIF(item->>'product_id', '')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    (item->>'quantity')::INTEGER,
+    (item->>'subtotal')::INTEGER
+  FROM jsonb_array_elements(p_items) AS item;
+
+  SELECT jsonb_build_object(
+    'id', t.id,
+    'invoice_number', t.invoice_number,
+    'subtotal', t.subtotal,
+    'tax_amount', t.tax_amount,
+    'total_amount', t.total_amount,
+    'payment_method', t.payment_method,
+    'cashier_id', t.cashier_id,
+    'store_id', t.store_id,
+    'created_at', t.created_at,
+    'transaction_items', (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ti.id,
+        'transaction_id', ti.transaction_id,
+        'product_id', ti.product_id,
+        'product_name', ti.product_name,
+        'product_price', ti.product_price,
+        'quantity', ti.quantity,
+        'subtotal', ti.subtotal
+      ))
+      FROM public.transaction_items ti
+      WHERE ti.transaction_id = t.id
+    )
+  ) INTO v_result
+  FROM public.transactions t
+  WHERE t.id = v_transaction_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) TO authenticated;
+
+-- ── 9. Aggregated daily summaries (1 round-trip) ──
+CREATE OR REPLACE FUNCTION public.get_daily_summaries(p_days INTEGER DEFAULT 7)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID;
+  v_today DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date;
+  v_days INTEGER;
+BEGIN
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  v_days := GREATEST(1, LEAST(COALESCE(p_days, 7), 90));
+
+  RETURN (
+    SELECT COALESCE(jsonb_agg(row_data ORDER BY day DESC), '[]'::jsonb)
+    FROM (
+      SELECT
+        d.day::date AS day,
+        jsonb_build_object(
+          'date', d.day::date,
+          'total_income', COALESCE(t.income, 0),
+          'total_expenses', COALESCE(e.expense, 0),
+          'net_profit', COALESCE(t.income, 0) - COALESCE(e.expense, 0),
+          'transaction_count', COALESCE(t.cnt, 0)
+        ) AS row_data
+      FROM generate_series(
+             v_today - (v_days - 1),
+             v_today,
+             INTERVAL '1 day'
+           ) AS d(day)
+      LEFT JOIN (
+        SELECT
+          (timezone('Asia/Jakarta', created_at))::date AS day,
+          SUM(total_amount)::int AS income,
+          COUNT(*)::int AS cnt
+        FROM public.transactions
+        WHERE store_id = v_store
+          AND (timezone('Asia/Jakarta', created_at))::date >= v_today - (v_days - 1)
+        GROUP BY 1
+      ) t ON t.day = d.day::date
+      LEFT JOIN (
+        SELECT expense_date AS day, SUM(amount)::int AS expense
+        FROM public.daily_expenses
+        WHERE store_id = v_store
+          AND expense_date >= v_today - (v_days - 1)
+        GROUP BY 1
+      ) e ON e.day = d.day::date
+    ) s
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM anon;
+GRANT EXECUTE ON FUNCTION public.get_daily_summaries(INTEGER) TO authenticated;
+
+
+-- ================= migrations/add_transfer_payment_method.sql =================
+
+-- Migration: Add 'Transfer' to payment_method constraint
+-- Date: 2026-04-28
+
+-- Drop the old constraint
+ALTER TABLE public.transactions 
+DROP CONSTRAINT IF EXISTS transactions_payment_method_check;
+
+-- Add new constraint with Transfer included
+ALTER TABLE public.transactions 
+ADD CONSTRAINT transactions_payment_method_check 
+CHECK (payment_method IN ('Cash', 'EDC', 'Transfer'));
+
+
+-- ================= migrations/fix_missing_subtotal_tax_columns.sql =================
+
+-- =======================================================
+-- FIX: Tambahkan kolom subtotal dan tax_amount yang hilang
+-- pada tabel transactions
+-- =======================================================
+
+-- 1. Tambah kolom subtotal dan tax_amount ke tabel transactions
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS subtotal INTEGER DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS tax_amount INTEGER NOT NULL DEFAULT 0;
+
+-- 2. Backfill nilai subtotal & tax_amount untuk transaksi lama (jika ada)
+UPDATE public.transactions
+SET subtotal = COALESCE(subtotal, total_amount),
+    tax_amount = COALESCE(tax_amount, 0)
+WHERE subtotal IS NULL OR subtotal = 0;
+
+-- 3. Beri komentar dokumentasi kolom
+COMMENT ON COLUMN public.transactions.subtotal IS 'Subtotal sebelum diskon transaksi dan pajak';
+COMMENT ON COLUMN public.transactions.tax_amount IS 'Nominal pajak transaksi';
+
+
+-- ================= migrations/phase3_discount_tax_exempt_void.sql =================
+
+-- ============================================
+-- Phase 3: Discount structure, server-side tax calculation,
+--          tax exemption, and void mechanism
+-- Run AFTER add_tax_store_expense_guards.sql
+-- Timezone for "today": Asia/Jakarta
+-- ============================================
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 1: STRUKTUR DISKON
+-- ═══════════════════════════════════════════
+
+-- ── 1.1 Diskon per item di transaction_items ──
+ALTER TABLE public.transaction_items
+  ADD COLUMN IF NOT EXISTS discount_amount INTEGER NOT NULL DEFAULT 0;
+
+-- Constraint: diskon tidak boleh negatif
+DO $$
+BEGIN
+  ALTER TABLE public.transaction_items
+    ADD CONSTRAINT transaction_items_discount_non_negative
+    CHECK (discount_amount >= 0);
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+COMMENT ON COLUMN public.transaction_items.discount_amount IS 
+'Diskon per item dalam rupiah. Subtotal setelah diskon = (product_price - discount_amount) × quantity';
+
+-- ── 1.2 Diskon per transaksi di transactions ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS discount_amount INTEGER NOT NULL DEFAULT 0;
+
+-- Constraint: diskon tidak boleh negatif
+DO $$
+BEGIN
+  ALTER TABLE public.transactions
+    ADD CONSTRAINT transactions_discount_non_negative
+    CHECK (discount_amount >= 0);
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+COMMENT ON COLUMN public.transactions.discount_amount IS 
+'Diskon per transaksi dalam rupiah. Total = (subtotal - discount_amount) + tax_amount';
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 2: PENGATURAN PAJAK & TAX EXEMPTION
+-- ═══════════════════════════════════════════
+
+-- ── 2.1 Tabel stores (jika belum ada) ──
+CREATE TABLE IF NOT EXISTS public.stores (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE,
-  employee_id UUID NOT NULL REFERENCES public.employees(id) ON DELETE CASCADE,
-  clock_in TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  clock_out TIMESTAMPTZ,
-  date DATE NOT NULL DEFAULT CURRENT_DATE,
-  status TEXT NOT NULL DEFAULT 'Hadir',
-  notes TEXT,
+  name TEXT NOT NULL DEFAULT 'Toko',
+  owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_attendance_records_store_emp
-  ON public.attendance_records(store_id, employee_id, clock_in);
+-- ── 2.2 Tambah store_id ke profiles (jika belum ada) ──
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id);
 
--- ── 6. ROW LEVEL SECURITY (RLS) — STRICT TENANT ISOLATION ──
+-- ── 2.3 Tambah store_id ke transactions (jika belum ada) ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS store_id UUID;
+
+-- ── 2.4 Buat store untuk user yang belum punya ──
+-- Hanya buat store jika profile belum punya store_id
+DO $$
+DECLARE
+  v_profile RECORD;
+BEGIN
+  FOR v_profile IN 
+    SELECT id, full_name 
+    FROM public.profiles 
+    WHERE store_id IS NULL
+  LOOP
+    -- Insert store dengan id = profile id
+    INSERT INTO public.stores (id, name, owner_id)
+    VALUES (
+      v_profile.id,
+      COALESCE(NULLIF(btrim(v_profile.full_name), ''), 'Toko'),
+      v_profile.id
+    )
+    ON CONFLICT (id) DO NOTHING;
+    
+    -- Update profile.store_id
+    UPDATE public.profiles
+    SET store_id = v_profile.id
+    WHERE id = v_profile.id;
+    
+    -- Update transactions.store_id untuk transaksi lama
+    UPDATE public.transactions
+    SET store_id = v_profile.id
+    WHERE cashier_id = v_profile.id
+      AND store_id IS NULL;
+  END LOOP;
+END
+$$;
+
+-- ── 2.5 Enable RLS untuk stores ──
 ALTER TABLE public.stores ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.transaction_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.expense_categories ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.daily_expenses ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
 
--- Stores
-CREATE POLICY "Store can view own store" ON public.stores FOR SELECT TO authenticated
-  USING (owner_id = auth.uid() OR id = public.current_store_id());
-CREATE POLICY "Store can update own store" ON public.stores FOR UPDATE TO authenticated
-  USING (owner_id = auth.uid()) WITH CHECK (owner_id = auth.uid());
-CREATE POLICY "Store can create own store" ON public.stores FOR INSERT TO authenticated
+-- ── 2.6 Buat fungsi current_store_id() jika belum ada ──
+CREATE OR REPLACE FUNCTION public.current_store_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT store_id FROM public.profiles WHERE id = auth.uid();
+$$;
+
+-- ── 2.7 RLS policies untuk stores ──
+DROP POLICY IF EXISTS "Users can view own store" ON public.stores;
+CREATE POLICY "Users can view own store" ON public.stores
+  FOR SELECT TO authenticated
+  USING (id = public.current_store_id());
+
+DROP POLICY IF EXISTS "Users can update own store" ON public.stores;
+CREATE POLICY "Users can update own store" ON public.stores
+  FOR UPDATE TO authenticated
+  USING (owner_id = auth.uid())
   WITH CHECK (owner_id = auth.uid());
 
--- Profiles
-CREATE POLICY "Users can view own profile" ON public.profiles FOR SELECT TO authenticated
-  USING (auth.uid() = id);
-CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE TO authenticated
-  USING (auth.uid() = id);
+-- ── 2.8 Tarif pajak per toko ──
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS tax_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS tax_rate NUMERIC(5, 2) NOT NULL DEFAULT 0;
 
--- Products
-CREATE POLICY "Store can view products" ON public.products FOR SELECT TO authenticated
-  USING (store_id = public.current_store_id());
-CREATE POLICY "Store can create products" ON public.products FOR INSERT TO authenticated
-  WITH CHECK (store_id = public.current_store_id() OR (store_id IS NULL AND public.current_store_id() IS NOT NULL));
-CREATE POLICY "Store can update products" ON public.products FOR UPDATE TO authenticated
-  USING (store_id = public.current_store_id()) WITH CHECK (store_id = public.current_store_id());
-CREATE POLICY "Store can delete products" ON public.products FOR DELETE TO authenticated
-  USING (store_id = public.current_store_id());
+DO $$
+BEGIN
+  ALTER TABLE public.stores
+    ADD CONSTRAINT stores_tax_rate_range
+    CHECK (tax_rate >= 0 AND tax_rate <= 100);
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
 
--- Transactions & Items
-CREATE POLICY "Store can view transactions" ON public.transactions FOR SELECT TO authenticated
-  USING (store_id = public.current_store_id());
-CREATE POLICY "Store can create transactions" ON public.transactions FOR INSERT TO authenticated
-  WITH CHECK (store_id = public.current_store_id() OR (store_id IS NULL AND public.current_store_id() IS NOT NULL));
-CREATE POLICY "Store can update transactions" ON public.transactions FOR UPDATE TO authenticated
-  USING (store_id = public.current_store_id()) WITH CHECK (store_id = public.current_store_id());
+COMMENT ON COLUMN public.stores.tax_enabled IS 'Apakah toko ini mengenakan pajak otomatis';
+COMMENT ON COLUMN public.stores.tax_rate IS 'Tarif pajak dalam persen (0-100)';
 
-CREATE POLICY "Store can view transaction items" ON public.transaction_items FOR SELECT TO authenticated
-  USING (EXISTS (
-    SELECT 1 FROM public.transactions t
-    WHERE t.id = transaction_id AND t.store_id = public.current_store_id()
-  ));
-CREATE POLICY "Store can insert transaction items" ON public.transaction_items FOR INSERT TO authenticated
-  WITH CHECK (EXISTS (
-    SELECT 1 FROM public.transactions t
-    WHERE t.id = transaction_id AND t.store_id = public.current_store_id()
-  ));
+-- ── 2.9 Tax exemption (bebas pajak) di transactions ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS is_tax_exempt BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS tax_exempt_reason TEXT;
 
--- Expense Categories & Daily Expenses
-CREATE POLICY "Store can view categories" ON public.expense_categories FOR SELECT TO authenticated
-  USING (store_id = public.current_store_id());
-CREATE POLICY "Store can create categories" ON public.expense_categories FOR INSERT TO authenticated
-  WITH CHECK (store_id = public.current_store_id() OR (store_id IS NULL AND public.current_store_id() IS NOT NULL));
-CREATE POLICY "Store can update categories" ON public.expense_categories FOR UPDATE TO authenticated
-  USING (store_id = public.current_store_id()) WITH CHECK (store_id = public.current_store_id());
-CREATE POLICY "Store can delete categories" ON public.expense_categories FOR DELETE TO authenticated
-  USING (store_id = public.current_store_id());
+COMMENT ON COLUMN public.transactions.is_tax_exempt IS 
+'TRUE jika transaksi ini bebas pajak (tax override oleh kasir)';
+COMMENT ON COLUMN public.transactions.tax_exempt_reason IS 
+'Alasan mengapa transaksi ini bebas pajak (wajib diisi jika is_tax_exempt = TRUE)';
 
-CREATE POLICY "Store can view expenses" ON public.daily_expenses FOR SELECT TO authenticated
-  USING (store_id = public.current_store_id());
-CREATE POLICY "Store can create expenses" ON public.daily_expenses FOR INSERT TO authenticated
-  WITH CHECK (store_id = public.current_store_id() OR (store_id IS NULL AND public.current_store_id() IS NOT NULL));
-CREATE POLICY "Store can update expenses" ON public.daily_expenses FOR UPDATE TO authenticated
-  USING (store_id = public.current_store_id()) WITH CHECK (store_id = public.current_store_id());
-CREATE POLICY "Store can delete expenses" ON public.daily_expenses FOR DELETE TO authenticated
-  USING (store_id = public.current_store_id());
+-- ═══════════════════════════════════════════
+-- BAGIAN 3: STATUS VOID
+-- ═══════════════════════════════════════════
 
--- Employees & Attendance
-CREATE POLICY "Store can view employees" ON public.employees FOR SELECT TO authenticated
-  USING (store_id = public.current_store_id());
-CREATE POLICY "Store can update employees" ON public.employees FOR UPDATE TO authenticated
-  USING (store_id = public.current_store_id());
-CREATE POLICY "Store can view attendance" ON public.attendance_records FOR SELECT TO authenticated
-  USING (store_id = public.current_store_id());
+-- ── 3.1 Status void (jika belum ada dari migrasi sebelumnya) ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS status TEXT,
+  ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS voided_by UUID REFERENCES public.profiles(id),
+  ADD COLUMN IF NOT EXISTS void_reason TEXT;
 
--- ── 7. RPC: create_transaction_with_items (V3 AKTIF) ──
+-- Set status default untuk transaksi lama
+UPDATE public.transactions
+SET status = 'completed'
+WHERE status IS NULL;
+
+ALTER TABLE public.transactions
+  ALTER COLUMN status SET DEFAULT 'completed',
+  ALTER COLUMN status SET NOT NULL;
+
+-- Constraint status
+DO $$
+BEGIN
+  ALTER TABLE public.transactions
+    ADD CONSTRAINT transactions_status_check
+    CHECK (status IN ('completed', 'voided'));
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_status
+  ON public.transactions (store_id, status, created_at);
+
+COMMENT ON COLUMN public.transactions.status IS 'Status transaksi: completed atau voided';
+COMMENT ON COLUMN public.transactions.voided_at IS 'Waktu pembatalan transaksi';
+COMMENT ON COLUMN public.transactions.voided_by IS 'User yang membatalkan transaksi';
+COMMENT ON COLUMN public.transactions.void_reason IS 'Alasan pembatalan transaksi';
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 4: RPC CREATE TRANSACTION (DENGAN DISKON & TAX EXEMPT)
+-- ═══════════════════════════════════════════
+
+-- Drop fungsi lama jika ada (semua versi)
+DROP FUNCTION IF EXISTS public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB);
+DROP FUNCTION IF EXISTS public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT);
+
+-- Buat fungsi baru dengan signature lengkap
 CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
   p_invoice_number TEXT,
   p_total_amount INTEGER,
@@ -392,42 +1004,40 @@ DECLARE
   v_store UUID;
   v_tax_enabled BOOLEAN;
   v_tax_rate NUMERIC(5, 2);
-  v_inventory_enabled BOOLEAN;
   v_transaction_id UUID;
   v_result JSONB;
   v_item JSONB;
-  v_product_id UUID;
   v_qty INTEGER;
+  v_price INTEGER;
   v_item_discount INTEGER;
-  v_db_name TEXT;
-  v_db_price INTEGER;
-  v_track_stock BOOLEAN;
-  v_current_stock INTEGER;
   v_line_sub INTEGER;
   v_items_sum INTEGER := 0;
-  v_taxable_base INTEGER;
   v_tax INTEGER := 0;
   v_total INTEGER;
   v_final_tax_exempt BOOLEAN := FALSE;
   v_final_tax_exempt_reason TEXT;
-  v_built_items JSONB := '[]'::jsonb;
 BEGIN
+  -- ══════════════════════════════════════════
+  -- VALIDASI DASAR
+  -- ══════════════════════════════════════════
   v_uid := auth.uid();
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Tidak terautentikasi';
   END IF;
 
-  SELECT p.store_id,
-         COALESCE(s.tax_enabled, FALSE),
-         COALESCE(s.tax_rate, 0),
-         COALESCE(s.inventory_enabled, FALSE)
-  INTO v_store, v_tax_enabled, v_tax_rate, v_inventory_enabled
+  -- Ambil data toko dan pengaturan pajak
+  SELECT p.store_id, COALESCE(s.tax_enabled, FALSE), COALESCE(s.tax_rate, 0)
+  INTO v_store, v_tax_enabled, v_tax_rate
   FROM public.profiles p
   LEFT JOIN public.stores s ON s.id = p.store_id
   WHERE p.id = v_uid;
 
   IF v_store IS NULL THEN
     RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id tidak sesuai dengan pengguna yang login';
   END IF;
 
   IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
@@ -439,150 +1049,152 @@ BEGIN
   END IF;
 
   IF jsonb_array_length(p_items) = 0 THEN
-    RAISE EXCEPTION 'Transaksi harus memiliki minimal 1 item';
+    RAISE EXCEPTION 'Transaksi wajib memiliki minimal satu item';
   END IF;
 
-  IF COALESCE(p_discount_amount, 0) < 0 THEN
-    RAISE EXCEPTION 'Nominal diskon tidak boleh negatif';
+  IF p_discount_amount IS NULL OR p_discount_amount < 0 THEN
+    RAISE EXCEPTION 'Diskon transaksi tidak valid';
   END IF;
 
-  -- Iterasi & verifikasi item langsung ke database (Anti Price Tampering & Stok)
-  FOR v_item IN SELECT * FROM jsonb_array_elements(p_items)
+  -- ══════════════════════════════════════════
+  -- HITUNG SUBTOTAL DARI ITEMS (HARGA DARI CLIENT)
+  -- ══════════════════════════════════════════
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
   LOOP
-    v_product_id := (v_item->>'product_id')::UUID;
     v_qty := (v_item->>'quantity')::INTEGER;
+    v_price := (v_item->>'product_price')::INTEGER;
     v_item_discount := COALESCE((v_item->>'discount_amount')::INTEGER, 0);
 
-    IF v_product_id IS NULL THEN
-      RAISE EXCEPTION 'Item transaksi wajib menyertakan product_id yang valid';
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas item tidak valid';
+    END IF;
+    
+    IF v_price IS NULL OR v_price < 0 THEN
+      RAISE EXCEPTION 'Harga item tidak valid';
     END IF;
 
-    IF v_qty IS NULL OR v_qty <= 0 THEN
-      RAISE EXCEPTION 'Kuantitas produk harus lebih besar dari 0';
+    IF COALESCE(btrim(v_item->>'product_name'), '') = '' THEN
+      RAISE EXCEPTION 'Nama produk wajib diisi';
     END IF;
 
     IF v_item_discount < 0 THEN
-      RAISE EXCEPTION 'Diskon per item tidak boleh negatif';
+      RAISE EXCEPTION 'Diskon item tidak boleh negatif';
     END IF;
 
-    SELECT name, price, COALESCE(track_stock, FALSE), COALESCE(current_stock, 0)
-    INTO v_db_name, v_db_price, v_track_stock, v_current_stock
-    FROM public.products
-    WHERE id = v_product_id
-      AND store_id = v_store
-    FOR UPDATE;
-
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'Produk tidak ditemukan atau bukan milik toko ini (ID: %)', v_product_id;
+    IF v_item_discount > v_price THEN
+      RAISE EXCEPTION 'Diskon item tidak boleh melebihi harga item';
     END IF;
 
-    -- Validasi stok hanya jika fitur inventaris toko ON & produk ditandai track_stock = TRUE
-    IF v_inventory_enabled AND v_track_stock THEN
-      IF v_current_stock < v_qty THEN
-        RAISE EXCEPTION 'Stok tidak mencukupi untuk % (sisa %, diminta %)',
-          v_db_name, v_current_stock, v_qty;
-      END IF;
-
-      UPDATE public.products
-      SET current_stock = current_stock - v_qty
-      WHERE id = v_product_id;
-    END IF;
-
-    v_line_sub := (v_db_price * v_qty) - v_item_discount;
-    IF v_line_sub < 0 THEN
-      v_line_sub := 0;
-    END IF;
-
+    -- Subtotal item = (harga - diskon item) × quantity
+    v_line_sub := (v_price - v_item_discount) * v_qty;
     v_items_sum := v_items_sum + v_line_sub;
-
-    v_built_items := v_built_items || jsonb_build_object(
-      'product_id', v_product_id,
-      'product_name', v_db_name,
-      'product_price', v_db_price,
-      'quantity', v_qty,
-      'discount_amount', v_item_discount,
-      'subtotal', v_line_sub
-    );
   END LOOP;
 
-  IF p_discount_amount > v_items_sum THEN
-    RAISE EXCEPTION 'Diskon transaksi (%) melebihi subtotal item (%)', p_discount_amount, v_items_sum;
+  IF v_items_sum < 0 THEN
+    RAISE EXCEPTION 'Total subtotal item tidak boleh negatif';
   END IF;
 
-  v_taxable_base := v_items_sum;
-
-  IF v_tax_enabled THEN
-    IF p_is_tax_exempt THEN
-      v_final_tax_exempt := TRUE;
-      v_final_tax_exempt_reason := NULLIF(btrim(COALESCE(p_tax_exempt_reason, '')), '');
-      IF v_final_tax_exempt_reason IS NULL THEN
-        RAISE EXCEPTION 'Alasan bebas pajak wajib diisi jika transaksi bebas pajak';
-      END IF;
-      v_tax := 0;
-    ELSE
-      v_tax := ROUND(v_taxable_base * (v_tax_rate / 100.0));
-    END IF;
-  ELSE
+  -- ══════════════════════════════════════════
+  -- VALIDASI TAX EXEMPTION
+  -- ══════════════════════════════════════════
+  IF NOT v_tax_enabled THEN
+    -- Jika pajak dinonaktifkan di toko: otomatis tax exempt
+    v_final_tax_exempt := TRUE;
+    v_final_tax_exempt_reason := 'Pajak dinonaktifkan di pengaturan toko';
     v_tax := 0;
+  ELSIF p_is_tax_exempt THEN
+    -- Jika kasir minta tax exempt: validasi alasan wajib diisi
+    IF COALESCE(btrim(p_tax_exempt_reason), '') = '' THEN
+      RAISE EXCEPTION 'Alasan bebas pajak wajib diisi';
+    END IF;
+    v_final_tax_exempt := TRUE;
+    v_final_tax_exempt_reason := btrim(p_tax_exempt_reason);
+    v_tax := 0;
+  ELSE
+    -- Pajak normal: hitung dari server
+    -- Tax base = subtotal produk (tanpa dipotong diskon)
+    v_tax := ROUND((v_items_sum * v_tax_rate / 100.0)::numeric, 0)::integer;
+    IF v_tax < 0 THEN
+      v_tax := 0;
+    END IF;
     v_final_tax_exempt := FALSE;
     v_final_tax_exempt_reason := NULL;
   END IF;
 
-  v_total := (v_items_sum - p_discount_amount) + v_tax;
+  -- ══════════════════════════════════════════
+  -- HITUNG TOTAL AKHIR
+  -- ══════════════════════════════════════════
+  -- Total = subtotal - diskon transaksi + pajak
+  v_total := v_items_sum - p_discount_amount + v_tax;
+
   IF v_total < 0 THEN
-    v_total := 0;
+    RAISE EXCEPTION 'Total transaksi tidak boleh negatif';
   END IF;
 
+  -- Validasi total dari client (toleransi ±1 rupiah karena pembulatan)
+  IF p_total_amount IS NOT NULL AND ABS(p_total_amount - v_total) > 1 THEN
+    RAISE EXCEPTION 'Total tidak sesuai dengan perhitungan server. Diharapkan: %, diterima: %', 
+                    v_total, p_total_amount;
+  END IF;
+
+  -- ══════════════════════════════════════════
+  -- SIMPAN TRANSAKSI
+  -- ══════════════════════════════════════════
   INSERT INTO public.transactions (
-    store_id,
     invoice_number,
-    total_amount,
     subtotal,
     discount_amount,
     tax_amount,
+    total_amount,
     payment_method,
     cashier_id,
+    store_id,
     status,
     is_tax_exempt,
     tax_exempt_reason
   )
   VALUES (
-    v_store,
     p_invoice_number,
-    v_total,
     v_items_sum,
     p_discount_amount,
     v_tax,
+    v_total,
     p_payment_method,
     v_uid,
+    v_store,
     'completed',
     v_final_tax_exempt,
     v_final_tax_exempt_reason
   )
   RETURNING id INTO v_transaction_id;
 
-  FOR v_item IN SELECT * FROM jsonb_array_elements(v_built_items)
-  LOOP
-    INSERT INTO public.transaction_items (
-      transaction_id,
-      product_id,
-      product_name,
-      product_price,
-      quantity,
-      discount_amount,
-      subtotal
-    )
-    VALUES (
-      v_transaction_id,
-      (v_item->>'product_id')::UUID,
-      v_item->>'product_name',
-      (v_item->>'product_price')::INTEGER,
-      (v_item->>'quantity')::INTEGER,
-      (v_item->>'discount_amount')::INTEGER,
-      (v_item->>'subtotal')::INTEGER
-    );
-  END LOOP;
+  -- ══════════════════════════════════════════
+  -- SIMPAN ITEM TRANSAKSI
+  -- ══════════════════════════════════════════
+  INSERT INTO public.transaction_items (
+    transaction_id,
+    product_id,
+    product_name,
+    product_price,
+    discount_amount,
+    quantity,
+    subtotal
+  )
+  SELECT
+    v_transaction_id,
+    NULLIF(item->>'product_id', '')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    COALESCE((item->>'discount_amount')::INTEGER, 0),
+    (item->>'quantity')::INTEGER,
+    -- Subtotal = (price - discount_amount) × quantity
+    ((item->>'product_price')::INTEGER - COALESCE((item->>'discount_amount')::INTEGER, 0)) 
+      * (item->>'quantity')::INTEGER
+  FROM jsonb_array_elements(p_items) AS item;
 
+  -- ══════════════════════════════════════════
+  -- RETURN HASIL TRANSAKSI
+  -- ══════════════════════════════════════════
   SELECT jsonb_build_object(
     'id', t.id,
     'invoice_number', t.invoice_number,
@@ -604,8 +1216,8 @@ BEGIN
         'product_id', ti.product_id,
         'product_name', ti.product_name,
         'product_price', ti.product_price,
-        'quantity', ti.quantity,
         'discount_amount', ti.discount_amount,
+        'quantity', ti.quantity,
         'subtotal', ti.subtotal
       ))
       FROM public.transaction_items ti
@@ -619,11 +1231,18 @@ BEGIN
 END;
 $$;
 
+-- Grant permission
 REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT) TO authenticated;
 
--- ── 8. RPC: void_transaction ──
+COMMENT ON FUNCTION public.create_transaction_with_items IS 
+'Membuat transaksi baru dengan support diskon dan tax exemption. Harga dari client, pajak dihitung server.';
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 5: RPC VOID TRANSACTION
+-- ═══════════════════════════════════════════
+
 CREATE OR REPLACE FUNCTION public.void_transaction(
   p_transaction_id UUID,
   p_reason TEXT
@@ -636,9 +1255,879 @@ AS $$
 DECLARE
   v_uid UUID;
   v_store UUID;
-  v_inventory_enabled BOOLEAN;
   v_row public.transactions%ROWTYPE;
-  v_item RECORD;
+BEGIN
+  -- ══════════════════════════════════════════
+  -- VALIDASI DASAR
+  -- ══════════════════════════════════════════
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  IF p_transaction_id IS NULL THEN
+    RAISE EXCEPTION 'ID transaksi wajib diisi';
+  END IF;
+
+  IF COALESCE(btrim(p_reason), '') = '' THEN
+    RAISE EXCEPTION 'Alasan pembatalan wajib diisi';
+  END IF;
+
+  -- ══════════════════════════════════════════
+  -- CEK TRANSAKSI
+  -- ══════════════════════════════════════════
+  SELECT * INTO v_row
+  FROM public.transactions
+  WHERE id = p_transaction_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Transaksi tidak ditemukan';
+  END IF;
+
+  IF v_row.store_id <> v_store THEN
+    RAISE EXCEPTION 'Transaksi bukan milik toko ini';
+  END IF;
+
+  IF v_row.status = 'voided' THEN
+    RAISE EXCEPTION 'Transaksi sudah dibatalkan sebelumnya';
+  END IF;
+
+  -- ══════════════════════════════════════════
+  -- UPDATE STATUS KE VOIDED
+  -- ══════════════════════════════════════════
+  UPDATE public.transactions
+  SET
+    status = 'voided',
+    voided_at = NOW(),
+    voided_by = v_uid,
+    void_reason = btrim(p_reason)
+  WHERE id = p_transaction_id;
+
+  -- ══════════════════════════════════════════
+  -- RETURN HASIL
+  -- ══════════════════════════════════════════
+  RETURN jsonb_build_object(
+    'id', p_transaction_id,
+    'status', 'voided',
+    'voided_at', NOW(),
+    'voided_by', v_uid,
+    'void_reason', btrim(p_reason)
+  );
+END;
+$$;
+
+-- Grant permission
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
+
+COMMENT ON FUNCTION public.void_transaction IS 
+'Membatalkan transaksi (void) tanpa mengubah data keuangan asli. Hanya bisa dilakukan sekali per transaksi.';
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 6: RINGKASAN HARIAN (DENGAN DISKON)
+-- ═══════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.get_daily_summaries(p_days INTEGER DEFAULT 7)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID;
+  v_today DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date;
+  v_days INTEGER;
+BEGIN
+  -- ══════════════════════════════════════════
+  -- VALIDASI
+  -- ══════════════════════════════════════════
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_days := GREATEST(1, LEAST(COALESCE(p_days, 7), 90));
+
+  -- ══════════════════════════════════════════
+  -- RINGKASAN HARIAN
+  -- ══════════════════════════════════════════
+  RETURN (
+    SELECT COALESCE(jsonb_agg(row_data ORDER BY day DESC), '[]'::jsonb)
+    FROM (
+      SELECT
+        d.day::date AS day,
+        jsonb_build_object(
+          'date', d.day::date,
+          'total_income', COALESCE(t.income, 0),           -- Subtotal (sebelum diskon transaksi)
+          'total_discount', COALESCE(t.discount, 0),       -- Diskon transaksi
+          'total_tax', COALESCE(t.tax, 0),                 -- Pajak
+          'gross_income', COALESCE(t.gross, 0),            -- Yang masuk ke kas (total_amount)
+          'total_expenses', COALESCE(e.expense, 0),        -- Pengeluaran
+          'net_profit', COALESCE(t.gross, 0) - COALESCE(e.expense, 0), -- Laba bersih
+          'transaction_count', COALESCE(t.cnt, 0)          -- Jumlah transaksi
+        ) AS row_data
+      FROM generate_series(
+             v_today - (v_days - 1),
+             v_today,
+             INTERVAL '1 day'
+           ) AS d(day)
+      LEFT JOIN (
+        SELECT
+          (timezone('Asia/Jakarta', created_at))::date AS day,
+          SUM(COALESCE(subtotal, 0))::int AS income,
+          SUM(COALESCE(discount_amount, 0))::int AS discount,
+          SUM(COALESCE(tax_amount, 0))::int AS tax,
+          SUM(COALESCE(total_amount, 0))::int AS gross,
+          COUNT(*)::int AS cnt
+        FROM public.transactions
+        WHERE store_id = v_store
+          AND status = 'completed'  -- Hanya transaksi completed
+          AND (timezone('Asia/Jakarta', created_at))::date >= v_today - (v_days - 1)
+        GROUP BY 1
+      ) t ON t.day = d.day::date
+      LEFT JOIN (
+        SELECT expense_date AS day, SUM(amount)::int AS expense
+        FROM public.daily_expenses
+        WHERE store_id = v_store
+          AND expense_date >= v_today - (v_days - 1)
+        GROUP BY 1
+      ) e ON e.day = d.day::date
+    ) s
+  );
+END;
+$$;
+
+-- Grant permission
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM anon;
+GRANT EXECUTE ON FUNCTION public.get_daily_summaries(INTEGER) TO authenticated;
+
+COMMENT ON FUNCTION public.get_daily_summaries IS 
+'Mengambil ringkasan harian dengan breakdown diskon dan pajak. Hanya menghitung transaksi completed.';
+
+-- ═══════════════════════════════════════════
+-- SELESAI
+-- ═══════════════════════════════════════════
+
+
+-- ================= migrations/fix_security_audit_final.sql =================
+
+-- ============================================
+-- ETOONG POS - Security Audit Fix (Final)
+-- Memperbaiki 4 masalah keamanan:
+-- 1. Harga produk diambil dari server (bukan dari client)
+-- 2. Pajak dihitung di server dengan tarif tetap per toko
+-- 3. Pemasukan dihitung dari subtotal (tanpa pajak)
+-- 4. Void mechanism untuk pembatalan transaksi
+--
+-- Idempotent & aman dijalankan ulang
+-- Zona waktu: Asia/Jakarta
+-- ============================================
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 1: SKEMA TABEL
+-- ═══════════════════════════════════════════
+
+-- ── 1.1 Tarif pajak per toko ──
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS tax_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS tax_rate NUMERIC(5, 2) NOT NULL DEFAULT 11.00;
+
+DO $$
+BEGIN
+  ALTER TABLE public.stores
+    ADD CONSTRAINT stores_tax_rate_range
+    CHECK (tax_rate >= 0 AND tax_rate <= 100);
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+COMMENT ON COLUMN public.stores.tax_enabled IS 'Apakah toko ini mengenakan pajak';
+COMMENT ON COLUMN public.stores.tax_rate IS 'Tarif pajak dalam persen (0-100), default 11%';
+
+-- ── 1.2 Status void pada transaksi ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS status TEXT,
+  ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS voided_by UUID REFERENCES public.profiles(id),
+  ADD COLUMN IF NOT EXISTS void_reason TEXT;
+
+-- Set status default untuk transaksi lama
+UPDATE public.transactions
+SET status = 'completed'
+WHERE status IS NULL;
+
+ALTER TABLE public.transactions
+  ALTER COLUMN status SET DEFAULT 'completed',
+  ALTER COLUMN status SET NOT NULL;
+
+-- Constraint status
+DO $$
+BEGIN
+  ALTER TABLE public.transactions
+    ADD CONSTRAINT transactions_status_check
+    CHECK (status IN ('completed', 'voided'));
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_status
+  ON public.transactions (store_id, status, created_at);
+
+COMMENT ON COLUMN public.transactions.status IS 'Status transaksi: completed atau voided';
+COMMENT ON COLUMN public.transactions.voided_at IS 'Waktu pembatalan transaksi';
+COMMENT ON COLUMN public.transactions.voided_by IS 'User yang membatalkan transaksi';
+COMMENT ON COLUMN public.transactions.void_reason IS 'Alasan pembatalan transaksi';
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 2: FUNGSI CHECKOUT (HARGA & PAJAK DI SERVER)
+-- ═══════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_tax_enabled BOOLEAN;
+  v_tax_rate NUMERIC(5, 2);
+  v_transaction_id UUID;
+  v_result JSONB;
+  v_item JSONB;
+  v_product_id UUID;
+  v_qty INTEGER;
+  v_db_name TEXT;
+  v_db_price INTEGER;
+  v_line_sub INTEGER;
+  v_items_sum INTEGER := 0;
+  v_tax INTEGER := 0;
+  v_total INTEGER;
+  v_built_items JSONB := '[]'::jsonb;
+BEGIN
+  -- ── Validasi autentikasi ──
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  -- ── Ambil data toko dan tarif pajak ──
+  SELECT p.store_id, COALESCE(s.tax_enabled, FALSE), COALESCE(s.tax_rate, 0)
+  INTO v_store, v_tax_enabled, v_tax_rate
+  FROM public.profiles p
+  LEFT JOIN public.stores s ON s.id = p.store_id
+  WHERE p.id = v_uid;
+
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  -- ── Validasi cashier_id ──
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id tidak sesuai dengan pengguna yang login';
+  END IF;
+
+  -- ── Validasi metode pembayaran ──
+  IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Metode pembayaran tidak valid: %. Harus Cash, EDC, atau Transfer.', p_payment_method;
+  END IF;
+
+  -- ── Validasi items ──
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Daftar item harus berupa array JSON';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Transaksi wajib memiliki minimal satu item';
+  END IF;
+
+  -- ══════════════════════════════════════════
+  -- TUGAS 1: AMBIL HARGA DARI TABEL PRODUCTS
+  -- ══════════════════════════════════════════
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    -- Parse product_id
+    BEGIN
+      v_product_id := NULLIF(btrim(v_item->>'product_id'), '')::UUID;
+    EXCEPTION
+      WHEN invalid_text_representation THEN
+        RAISE EXCEPTION 'product_id tidak valid: %', v_item->>'product_id';
+    END;
+
+    IF v_product_id IS NULL THEN
+      RAISE EXCEPTION 'Setiap item wajib memiliki product_id';
+    END IF;
+
+    -- Parse quantity
+    v_qty := (v_item->>'quantity')::INTEGER;
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas item tidak valid untuk produk %', v_product_id;
+    END IF;
+
+    -- Ambil harga dari database (BUKAN dari client!)
+    SELECT pr.name, pr.price
+    INTO v_db_name, v_db_price
+    FROM public.products pr
+    WHERE pr.id = v_product_id
+      AND pr.store_id = v_store;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Produk % tidak ditemukan atau bukan milik toko ini', v_product_id;
+    END IF;
+
+    -- Hitung subtotal dengan harga dari database
+    v_line_sub := v_qty * v_db_price;
+    v_items_sum := v_items_sum + v_line_sub;
+
+    -- Simpan item dengan harga yang benar (snapshot dari database)
+    v_built_items := v_built_items || jsonb_build_array(jsonb_build_object(
+      'product_id', v_product_id,
+      'product_name', v_db_name,
+      'product_price', v_db_price,
+      'quantity', v_qty,
+      'subtotal', v_line_sub
+    ));
+  END LOOP;
+
+  -- ══════════════════════════════════════════
+  -- TUGAS 2: HITUNG PAJAK DI SERVER
+  -- ══════════════════════════════════════════
+  IF v_tax_enabled AND v_tax_rate > 0 THEN
+    v_tax := ROUND((v_items_sum * v_tax_rate / 100.0)::numeric, 0)::integer;
+  ELSE
+    v_tax := 0;
+  END IF;
+
+  v_total := v_items_sum + v_tax;
+
+  -- p_total_amount dari client hanya untuk validasi, bukan sumber kebenaran
+  IF p_total_amount IS NOT NULL AND p_total_amount <> v_total THEN
+    RAISE EXCEPTION 'Total tidak sesuai perhitungan server. Diharapkan: %, diterima: %', v_total, p_total_amount;
+  END IF;
+
+  -- ── Simpan transaksi dengan status completed ──
+  INSERT INTO public.transactions (
+    invoice_number,
+    subtotal,
+    tax_amount,
+    total_amount,
+    payment_method,
+    cashier_id,
+    store_id,
+    status
+  )
+  VALUES (
+    p_invoice_number,
+    v_items_sum,
+    v_tax,
+    v_total,
+    p_payment_method,
+    v_uid,
+    v_store,
+    'completed'
+  )
+  RETURNING id INTO v_transaction_id;
+
+  -- ── Simpan item transaksi (snapshot harga dari database) ──
+  INSERT INTO public.transaction_items (
+    transaction_id,
+    product_id,
+    product_name,
+    product_price,
+    quantity,
+    subtotal
+  )
+  SELECT
+    v_transaction_id,
+    (item->>'product_id')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    (item->>'quantity')::INTEGER,
+    (item->>'subtotal')::INTEGER
+  FROM jsonb_array_elements(v_built_items) AS item;
+
+  -- ── Return hasil transaksi ──
+  SELECT jsonb_build_object(
+    'id', t.id,
+    'invoice_number', t.invoice_number,
+    'subtotal', t.subtotal,
+    'tax_amount', t.tax_amount,
+    'total_amount', t.total_amount,
+    'payment_method', t.payment_method,
+    'cashier_id', t.cashier_id,
+    'store_id', t.store_id,
+    'status', t.status,
+    'created_at', t.created_at,
+    'transaction_items', (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ti.id,
+        'transaction_id', ti.transaction_id,
+        'product_id', ti.product_id,
+        'product_name', ti.product_name,
+        'product_price', ti.product_price,
+        'quantity', ti.quantity,
+        'subtotal', ti.subtotal
+      ))
+      FROM public.transaction_items ti
+      WHERE ti.transaction_id = t.id
+    )
+  ) INTO v_result
+  FROM public.transactions t
+  WHERE t.id = v_transaction_id;
+
+  RETURN v_result;
+END;
+$$;
+
+-- Grant permission
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) TO authenticated;
+
+COMMENT ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) IS 
+'Membuat transaksi baru dengan validasi harga dari database dan perhitungan pajak di server';
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 3: FUNGSI VOID TRANSAKSI
+-- ═══════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.void_transaction(
+  p_transaction_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_row public.transactions%ROWTYPE;
+BEGIN
+  -- ── Validasi autentikasi ──
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  -- ── Validasi parameter ──
+  IF p_transaction_id IS NULL THEN
+    RAISE EXCEPTION 'ID transaksi wajib diisi';
+  END IF;
+
+  -- ── Lock row untuk update ──
+  SELECT * INTO v_row
+  FROM public.transactions
+  WHERE id = p_transaction_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Transaksi tidak ditemukan';
+  END IF;
+
+  -- ── Cek kepemilikan toko ──
+  IF v_row.store_id <> v_store THEN
+    RAISE EXCEPTION 'Transaksi bukan milik toko ini';
+  END IF;
+
+  -- ── Cek status transaksi ──
+  IF v_row.status = 'voided' THEN
+    RAISE EXCEPTION 'Transaksi sudah dibatalkan sebelumnya';
+  END IF;
+
+  -- ── Update status ke voided (bypass RLS dengan SECURITY DEFINER) ──
+  UPDATE public.transactions
+  SET
+    status = 'voided',
+    voided_at = NOW(),
+    voided_by = v_uid,
+    void_reason = NULLIF(btrim(COALESCE(p_reason, '')), '')
+  WHERE id = p_transaction_id;
+
+  -- ── Return hasil ──
+  RETURN jsonb_build_object(
+    'id', p_transaction_id,
+    'status', 'voided',
+    'voided_at', NOW(),
+    'voided_by', v_uid,
+    'void_reason', NULLIF(btrim(COALESCE(p_reason, '')), '')
+  );
+END;
+$$;
+
+-- Grant permission
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
+
+COMMENT ON FUNCTION public.void_transaction IS 
+'Membatalkan transaksi (void) tanpa mengubah data keuangan asli. Hanya bisa dilakukan sekali per transaksi.';
+
+-- ═══════════════════════════════════════════
+-- BAGIAN 4: RINGKASAN HARIAN (PEMASUKAN TANPA PAJAK)
+-- ═══════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.get_daily_summaries(p_days INTEGER DEFAULT 7)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID;
+  v_today DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date;
+  v_days INTEGER;
+BEGIN
+  -- ── Validasi autentikasi ──
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  -- ── Batasi rentang hari (1-90) ──
+  v_days := GREATEST(1, LEAST(COALESCE(p_days, 7), 90));
+
+  -- ══════════════════════════════════════════
+  -- TUGAS 3: PEMASUKAN = SUM(SUBTOTAL)
+  -- ══════════════════════════════════════════
+  RETURN (
+    SELECT COALESCE(jsonb_agg(row_data ORDER BY day DESC), '[]'::jsonb)
+    FROM (
+      SELECT
+        d.day::date AS day,
+        jsonb_build_object(
+          'date', d.day::date,
+          'total_income', COALESCE(t.income, 0),          -- Pemasukan TANPA pajak (subtotal)
+          'total_tax', COALESCE(t.tax, 0),                -- Total pajak (field baru)
+          'gross_total', COALESCE(t.gross, 0),            -- Total kotor termasuk pajak (field baru)
+          'total_expenses', COALESCE(e.expense, 0),       -- Total pengeluaran
+          'net_profit', COALESCE(t.income, 0) - COALESCE(e.expense, 0), -- Laba bersih tanpa pajak
+          'transaction_count', COALESCE(t.cnt, 0)         -- Jumlah transaksi
+        ) AS row_data
+      FROM generate_series(
+             v_today - (v_days - 1),
+             v_today,
+             INTERVAL '1 day'
+           ) AS d(day)
+      LEFT JOIN (
+        SELECT
+          (timezone('Asia/Jakarta', created_at))::date AS day,
+          -- Pemasukan = SUM(subtotal), BUKAN total_amount
+          SUM(COALESCE(subtotal, total_amount))::int AS income,
+          SUM(COALESCE(tax_amount, 0))::int AS tax,
+          SUM(total_amount)::int AS gross,
+          COUNT(*)::int AS cnt
+        FROM public.transactions
+        WHERE store_id = v_store
+          AND status = 'completed'  -- TUGAS 4: Hanya hitung transaksi completed
+          AND (timezone('Asia/Jakarta', created_at))::date >= v_today - (v_days - 1)
+        GROUP BY 1
+      ) t ON t.day = d.day::date
+      LEFT JOIN (
+        SELECT expense_date AS day, SUM(amount)::int AS expense
+        FROM public.daily_expenses
+        WHERE store_id = v_store
+          AND expense_date >= v_today - (v_days - 1)
+        GROUP BY 1
+      ) e ON e.day = d.day::date
+    ) s
+  );
+END;
+$$;
+
+-- Grant permission
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM anon;
+GRANT EXECUTE ON FUNCTION public.get_daily_summaries(INTEGER) TO authenticated;
+
+COMMENT ON FUNCTION public.get_daily_summaries IS 
+'Mengambil ringkasan harian (pemasukan tanpa pajak, pengeluaran, laba bersih) dengan filter transaksi completed';
+
+-- ═══════════════════════════════════════════
+-- SELESAI
+-- ═══════════════════════════════════════════
+
+
+-- ================= migrations/harden_pricing_tax_void.sql =================
+
+-- ============================================
+-- Harga & pajak dihitung di server, pemasukan tanpa pajak,
+-- pembatalan transaksi via void (bukan UPDATE RLS).
+-- Idempotent. Zona waktu: Asia/Jakarta.
+-- ============================================
+
+-- ── 1. Tarif pajak per toko ──
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS tax_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS tax_rate NUMERIC(5, 2) NOT NULL DEFAULT 0;
+
+DO $$
+BEGIN
+  ALTER TABLE public.stores
+    ADD CONSTRAINT stores_tax_rate_range
+    CHECK (tax_rate >= 0 AND tax_rate <= 100);
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+-- ── 2. Status void (tanpa policy UPDATE) ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS status TEXT,
+  ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS voided_by UUID REFERENCES public.profiles(id),
+  ADD COLUMN IF NOT EXISTS void_reason TEXT;
+
+UPDATE public.transactions
+SET status = 'completed'
+WHERE status IS NULL;
+
+ALTER TABLE public.transactions
+  ALTER COLUMN status SET DEFAULT 'completed',
+  ALTER COLUMN status SET NOT NULL;
+
+DO $$
+BEGIN
+  ALTER TABLE public.transactions
+    ADD CONSTRAINT transactions_status_check
+    CHECK (status IN ('completed', 'voided'));
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_status
+  ON public.transactions (store_id, status);
+
+-- ── 3. RPC checkout: harga dari products, pajak dari stores ──
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_tax_enabled BOOLEAN;
+  v_tax_rate NUMERIC(5, 2);
+  v_transaction_id UUID;
+  v_result JSONB;
+  v_item JSONB;
+  v_product_id UUID;
+  v_qty INTEGER;
+  v_db_name TEXT;
+  v_db_price INTEGER;
+  v_line_sub INTEGER;
+  v_items_sum INTEGER := 0;
+  v_tax INTEGER := 0;
+  v_total INTEGER;
+  v_built_items JSONB := '[]'::jsonb;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  SELECT p.store_id, COALESCE(s.tax_enabled, FALSE), COALESCE(s.tax_rate, 0)
+  INTO v_store, v_tax_enabled, v_tax_rate
+  FROM public.profiles p
+  LEFT JOIN public.stores s ON s.id = p.store_id
+  WHERE p.id = v_uid;
+
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id tidak sesuai dengan pengguna yang login';
+  END IF;
+
+  IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Metode pembayaran tidak valid: %. Harus Cash, EDC, atau Transfer.', p_payment_method;
+  END IF;
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Daftar item harus berupa array JSON';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Transaksi wajib memiliki minimal satu item';
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    BEGIN
+      v_product_id := NULLIF(btrim(v_item->>'product_id'), '')::UUID;
+    EXCEPTION
+      WHEN invalid_text_representation THEN
+        RAISE EXCEPTION 'product_id tidak valid';
+    END;
+
+    IF v_product_id IS NULL THEN
+      RAISE EXCEPTION 'Setiap item wajib memiliki product_id';
+    END IF;
+
+    v_qty := (v_item->>'quantity')::INTEGER;
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas item tidak valid';
+    END IF;
+
+    SELECT pr.name, pr.price
+    INTO v_db_name, v_db_price
+    FROM public.products pr
+    WHERE pr.id = v_product_id
+      AND pr.store_id = v_store;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Produk tidak ditemukan atau bukan milik toko ini';
+    END IF;
+
+    v_line_sub := v_qty * v_db_price;
+    v_items_sum := v_items_sum + v_line_sub;
+
+    v_built_items := v_built_items || jsonb_build_array(jsonb_build_object(
+      'product_id', v_product_id,
+      'product_name', v_db_name,
+      'product_price', v_db_price,
+      'quantity', v_qty,
+      'subtotal', v_line_sub
+    ));
+  END LOOP;
+
+  IF v_tax_enabled AND v_tax_rate > 0 THEN
+    v_tax := ROUND((v_items_sum * v_tax_rate / 100.0)::numeric, 0)::integer;
+  ELSE
+    v_tax := 0;
+  END IF;
+
+  v_total := v_items_sum + v_tax;
+
+  -- Client total hanya dicek, bukan sumber kebenaran.
+  IF p_total_amount IS NOT NULL AND p_total_amount <> v_total THEN
+    RAISE EXCEPTION 'Total tidak sesuai perhitungan server (diharapkan %)', v_total;
+  END IF;
+
+  INSERT INTO public.transactions (
+    invoice_number,
+    subtotal,
+    tax_amount,
+    total_amount,
+    payment_method,
+    cashier_id,
+    store_id,
+    status
+  )
+  VALUES (
+    p_invoice_number,
+    v_items_sum,
+    v_tax,
+    v_total,
+    p_payment_method,
+    v_uid,
+    v_store,
+    'completed'
+  )
+  RETURNING id INTO v_transaction_id;
+
+  INSERT INTO public.transaction_items (
+    transaction_id,
+    product_id,
+    product_name,
+    product_price,
+    quantity,
+    subtotal
+  )
+  SELECT
+    v_transaction_id,
+    (item->>'product_id')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    (item->>'quantity')::INTEGER,
+    (item->>'subtotal')::INTEGER
+  FROM jsonb_array_elements(v_built_items) AS item;
+
+  SELECT jsonb_build_object(
+    'id', t.id,
+    'invoice_number', t.invoice_number,
+    'subtotal', t.subtotal,
+    'tax_amount', t.tax_amount,
+    'total_amount', t.total_amount,
+    'payment_method', t.payment_method,
+    'cashier_id', t.cashier_id,
+    'store_id', t.store_id,
+    'status', t.status,
+    'created_at', t.created_at,
+    'transaction_items', (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ti.id,
+        'transaction_id', ti.transaction_id,
+        'product_id', ti.product_id,
+        'product_name', ti.product_name,
+        'product_price', ti.product_price,
+        'quantity', ti.quantity,
+        'subtotal', ti.subtotal
+      ))
+      FROM public.transaction_items ti
+      WHERE ti.transaction_id = t.id
+    )
+  ) INTO v_result
+  FROM public.transactions t
+  WHERE t.id = v_transaction_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) TO authenticated;
+
+-- ── 4. Void transaksi (DEFINER, tanpa policy UPDATE) ──
+CREATE OR REPLACE FUNCTION public.void_transaction(
+  p_transaction_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_row public.transactions%ROWTYPE;
 BEGIN
   v_uid := auth.uid();
   IF v_uid IS NULL THEN
@@ -650,6 +2139,10 @@ BEGIN
     RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
   END IF;
 
+  IF p_transaction_id IS NULL THEN
+    RAISE EXCEPTION 'ID transaksi wajib diisi';
+  END IF;
+
   SELECT * INTO v_row
   FROM public.transactions
   WHERE id = p_transaction_id
@@ -659,18 +2152,13 @@ BEGIN
     RAISE EXCEPTION 'Transaksi tidak ditemukan';
   END IF;
 
-  IF v_row.store_id IS DISTINCT FROM v_store THEN
+  IF v_row.store_id <> v_store THEN
     RAISE EXCEPTION 'Transaksi bukan milik toko ini';
   END IF;
 
   IF v_row.status = 'voided' THEN
     RAISE EXCEPTION 'Transaksi sudah dibatalkan';
   END IF;
-
-  SELECT COALESCE(inventory_enabled, FALSE)
-  INTO v_inventory_enabled
-  FROM public.stores
-  WHERE id = v_store;
 
   UPDATE public.transactions
   SET
@@ -679,21 +2167,6 @@ BEGIN
     voided_by = v_uid,
     void_reason = NULLIF(btrim(COALESCE(p_reason, '')), '')
   WHERE id = p_transaction_id;
-
-  -- Restore stok jika inventaris toko aktif
-  IF COALESCE(v_inventory_enabled, FALSE) THEN
-    FOR v_item IN
-      SELECT product_id, quantity
-      FROM public.transaction_items
-      WHERE transaction_id = p_transaction_id
-    LOOP
-      UPDATE public.products
-      SET current_stock = current_stock + v_item.quantity
-      WHERE id = v_item.product_id
-        AND store_id = v_store
-        AND track_stock = TRUE;
-    END LOOP;
-  END IF;
 
   RETURN jsonb_build_object(
     'id', p_transaction_id,
@@ -708,7 +2181,7 @@ REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
 
--- ── 9. RPC: get_daily_summaries ──
+-- ── 5. Ringkasan harian: pemasukan = SUM(subtotal), tanpa void ──
 CREATE OR REPLACE FUNCTION public.get_daily_summaries(p_days INTEGER DEFAULT 7)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -776,7 +2249,389 @@ REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_daily_summaries(INTEGER) TO authenticated;
 
--- ── 10. RPC: EMPLOYEES & PIN ATTENDANCE ──
+
+-- ================= migrations/harden_create_transaction_rpc.sql =================
+
+-- ============================================
+-- Harden create_transaction_with_items
+-- SUPERSEDED for tax/store columns by:
+--   supabase/migrations/add_tax_store_expense_guards.sql
+-- Run that file AFTER this one (or only the later file if this
+-- function already exists).
+-- ============================================
+
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_transaction_id UUID;
+  v_result JSONB;
+  v_item JSONB;
+  v_qty INTEGER;
+  v_price INTEGER;
+  v_sub INTEGER;
+  v_items_sum INTEGER := 0;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  -- Keep the parameter for API compatibility, but never trust it.
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id does not match the authenticated user';
+  END IF;
+
+  IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Invalid payment method: %. Must be Cash, EDC, or Transfer.', p_payment_method;
+  END IF;
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Items must be a JSON array';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Transaction must have at least one item.';
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    v_qty := (v_item->>'quantity')::INTEGER;
+    v_price := (v_item->>'product_price')::INTEGER;
+    v_sub := (v_item->>'subtotal')::INTEGER;
+
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Invalid item quantity';
+    END IF;
+    IF v_price IS NULL OR v_price < 0 THEN
+      RAISE EXCEPTION 'Invalid item price';
+    END IF;
+    IF COALESCE(btrim(v_item->>'product_name'), '') = '' THEN
+      RAISE EXCEPTION 'Item product_name is required';
+    END IF;
+    IF v_sub IS NULL OR v_sub <> (v_qty * v_price) THEN
+      RAISE EXCEPTION 'Item subtotal mismatch';
+    END IF;
+
+    v_items_sum := v_items_sum + v_sub;
+  END LOOP;
+
+  -- Total may include tax, but cannot be below items or more than 2x (abuse bound).
+  IF p_total_amount IS NULL OR p_total_amount < v_items_sum THEN
+    RAISE EXCEPTION 'Total amount cannot be less than items subtotal';
+  END IF;
+  IF p_total_amount > v_items_sum * 2 THEN
+    RAISE EXCEPTION 'Total amount exceeds allowed tax bound';
+  END IF;
+
+  INSERT INTO public.transactions (
+    invoice_number,
+    total_amount,
+    payment_method,
+    cashier_id
+  )
+  VALUES (
+    p_invoice_number,
+    p_total_amount,
+    p_payment_method,
+    v_uid
+  )
+  RETURNING id INTO v_transaction_id;
+
+  INSERT INTO public.transaction_items (
+    transaction_id,
+    product_id,
+    product_name,
+    product_price,
+    quantity,
+    subtotal
+  )
+  SELECT
+    v_transaction_id,
+    NULLIF(item->>'product_id', '')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    (item->>'quantity')::INTEGER,
+    (item->>'subtotal')::INTEGER
+  FROM jsonb_array_elements(p_items) AS item;
+
+  SELECT jsonb_build_object(
+    'id', t.id,
+    'invoice_number', t.invoice_number,
+    'total_amount', t.total_amount,
+    'payment_method', t.payment_method,
+    'cashier_id', t.cashier_id,
+    'created_at', t.created_at,
+    'transaction_items', (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ti.id,
+        'transaction_id', ti.transaction_id,
+        'product_id', ti.product_id,
+        'product_name', ti.product_name,
+        'product_price', ti.product_price,
+        'quantity', ti.quantity,
+        'subtotal', ti.subtotal
+      ))
+      FROM public.transaction_items ti
+      WHERE ti.transaction_id = t.id
+    )
+  ) INTO v_result
+  FROM public.transactions t
+  WHERE t.id = v_transaction_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) TO authenticated;
+
+
+-- ================= migrations/create_attendance_tables.sql =================
+
+-- ============================================
+-- Migration: Create Attendance Tables
+-- (employees + attendance_records)
+-- Idempotent — safe to re-run.
+-- Requires: stores table + profiles.store_id
+--           from add_tax_store_expense_guards.sql
+-- ============================================
+
+-- ── 0. Ensure helper functions exist ──
+-- CREATE OR REPLACE = idempotent; no harm if already present.
+
+CREATE OR REPLACE FUNCTION public.current_store_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT store_id FROM public.profiles WHERE id = auth.uid();
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_store_id_from_profile()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.store_id IS NULL THEN
+      NEW.store_id := public.current_store_id();
+    END IF;
+  ELSIF TG_OP = 'UPDATE' THEN
+    NEW.store_id := OLD.store_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- ── 1. Create employees table ──
+CREATE TABLE IF NOT EXISTS public.employees (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name       TEXT NOT NULL,
+  pin_hash   TEXT NOT NULL DEFAULT '',
+  is_active  BOOLEAN NOT NULL DEFAULT true,
+  store_id   UUID REFERENCES public.stores(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- If employees already exists but is missing columns:
+ALTER TABLE public.employees
+  ADD COLUMN IF NOT EXISTS store_id   UUID REFERENCES public.stores(id);
+ALTER TABLE public.employees
+  ADD COLUMN IF NOT EXISTS pin_hash   TEXT NOT NULL DEFAULT '';
+
+-- ── 2. Create attendance_records table ──
+CREATE TABLE IF NOT EXISTS public.attendance_records (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  employee_id UUID NOT NULL REFERENCES public.employees(id) ON DELETE CASCADE,
+  store_id    UUID REFERENCES public.stores(id),
+  clock_in    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  clock_out   TIMESTAMPTZ,
+  notes       TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- If attendance_records already exists but is missing store_id:
+ALTER TABLE public.attendance_records
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id);
+
+-- ── 3. Backfill store_id — MANUAL ──
+-- Multi-store setup: backfill TIDAK dilakukan otomatis.
+-- Jalankan query diagnostik ini dulu untuk melihat karyawan tanpa toko:
+--
+--   SELECT e.id, e.name, e.store_id
+--   FROM public.employees e
+--   WHERE e.store_id IS NULL;
+--
+-- Lalu lihat daftar toko yang tersedia:
+--
+--   SELECT s.id, s.name, s.owner_id, p.full_name
+--   FROM public.stores s
+--   JOIN public.profiles p ON p.id = s.owner_id;
+--
+-- Assign karyawan ke toko yang benar satu per satu:
+--
+--   UPDATE public.employees
+--   SET store_id = '<store-uuid-here>'
+--   WHERE id = '<employee-uuid-here>';
+--
+-- Atau assign semua sekaligus ke satu toko (jika memang milik toko yang sama):
+--
+--   UPDATE public.employees
+--   SET store_id = '<store-uuid-here>'
+--   WHERE store_id IS NULL;
+--
+-- Setelah employees di-assign, backfill attendance_records dari employee:
+--
+--   UPDATE public.attendance_records ar
+--   SET store_id = e.store_id
+--   FROM public.employees e
+--   WHERE ar.employee_id = e.id
+--     AND ar.store_id IS NULL;
+--
+-- ⚠️  PENTING: Karyawan dengan store_id NULL TIDAK akan terlihat di
+--    aplikasi karena RLS policy memfilter berdasarkan store_id.
+--    Pastikan semua karyawan sudah di-assign sebelum menggunakan fitur absensi.
+
+-- ── 4. Enable RLS ──
+ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
+
+-- ── 5. Triggers: auto-fill store_id using existing function ──
+DROP TRIGGER IF EXISTS set_employees_store_id ON public.employees;
+CREATE TRIGGER set_employees_store_id
+  BEFORE INSERT OR UPDATE ON public.employees
+  FOR EACH ROW EXECUTE FUNCTION public.set_store_id_from_profile();
+
+DROP TRIGGER IF EXISTS set_attendance_records_store_id ON public.attendance_records;
+CREATE TRIGGER set_attendance_records_store_id
+  BEFORE INSERT OR UPDATE ON public.attendance_records
+  FOR EACH ROW EXECUTE FUNCTION public.set_store_id_from_profile();
+
+-- ── 6. RLS Policies: employees ──
+-- SELECT
+DROP POLICY IF EXISTS "Store can view employees" ON public.employees;
+CREATE POLICY "Store can view employees" ON public.employees
+  FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+
+-- INSERT
+DROP POLICY IF EXISTS "Store can create employees" ON public.employees;
+CREATE POLICY "Store can create employees" ON public.employees
+  FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id());
+
+-- UPDATE
+DROP POLICY IF EXISTS "Store can update employees" ON public.employees;
+CREATE POLICY "Store can update employees" ON public.employees
+  FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id())
+  WITH CHECK (store_id = public.current_store_id());
+
+-- ── 7. RLS Policies: attendance_records ──
+-- SELECT
+DROP POLICY IF EXISTS "Store can view attendance" ON public.attendance_records;
+CREATE POLICY "Store can view attendance" ON public.attendance_records
+  FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+
+-- INSERT
+DROP POLICY IF EXISTS "Store can create attendance" ON public.attendance_records;
+CREATE POLICY "Store can create attendance" ON public.attendance_records
+  FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id());
+
+-- UPDATE (for clock_out)
+DROP POLICY IF EXISTS "Store can update attendance" ON public.attendance_records;
+CREATE POLICY "Store can update attendance" ON public.attendance_records
+  FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id())
+  WITH CHECK (store_id = public.current_store_id());
+
+-- No DELETE policy for attendance_records (by design).
+
+-- ── 8. Unique partial index: one clock-in per employee per Jakarta day ──
+-- Drop first to make idempotent.
+DROP INDEX IF EXISTS public.idx_attendance_one_per_day;
+CREATE UNIQUE INDEX idx_attendance_one_per_day
+  ON public.attendance_records (
+    employee_id,
+    ((clock_in AT TIME ZONE 'Asia/Jakarta')::date)
+  );
+
+-- ── 9. Performance indexes ──
+CREATE INDEX IF NOT EXISTS idx_attendance_store_clockin
+  ON public.attendance_records (store_id, clock_in);
+
+CREATE INDEX IF NOT EXISTS idx_employees_store
+  ON public.employees (store_id);
+
+
+-- ================= migrations/secure_employee_pin.sql =================
+
+-- ============================================
+-- Migration: Secure Employee PIN
+-- Hash plaintext PIN with pgcrypto bcrypt,
+-- create server-side RPCs for all PIN and
+-- clock-in/out operations.
+-- Idempotent — safe to re-run.
+-- ============================================
+
+-- ── 1. Enable pgcrypto ──
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+-- ── 2. Migrate pin → pin_hash ──
+-- If the old `pin` column exists, hash its values into `pin_hash`,
+-- then drop the plaintext column.
+
+DO $$
+BEGIN
+  -- Only migrate if `pin` column exists
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'employees'
+      AND column_name = 'pin'
+  ) THEN
+    -- Ensure pin_hash column exists
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'employees'
+        AND column_name = 'pin_hash'
+    ) THEN
+      ALTER TABLE public.employees ADD COLUMN pin_hash TEXT NOT NULL DEFAULT '';
+    END IF;
+
+    -- Hash existing plaintext PINs into pin_hash
+    UPDATE public.employees
+    SET pin_hash = extensions.crypt(pin, extensions.gen_salt('bf'))
+    WHERE pin IS NOT NULL
+      AND pin <> ''
+      AND (pin_hash IS NULL OR pin_hash = '');
+
+    -- Drop the plaintext column
+    ALTER TABLE public.employees DROP COLUMN pin;
+  END IF;
+END;
+$$;
+
+-- ── 3. RPC: verify_employee_pin ──
 CREATE OR REPLACE FUNCTION public.verify_employee_pin(
   p_employee_id UUID,
   p_pin TEXT
@@ -813,6 +2668,7 @@ REVOKE ALL ON FUNCTION public.verify_employee_pin(UUID, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.verify_employee_pin(UUID, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.verify_employee_pin(UUID, TEXT) TO authenticated;
 
+-- ── 4. RPC: set_employee_pin ──
 CREATE OR REPLACE FUNCTION public.set_employee_pin(
   p_employee_id UUID,
   p_pin TEXT
@@ -845,6 +2701,7 @@ REVOKE ALL ON FUNCTION public.set_employee_pin(UUID, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.set_employee_pin(UUID, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.set_employee_pin(UUID, TEXT) TO authenticated;
 
+-- ── 5. RPC: create_employee ──
 CREATE OR REPLACE FUNCTION public.create_employee(
   p_name TEXT,
   p_pin TEXT
@@ -893,6 +2750,8 @@ REVOKE ALL ON FUNCTION public.create_employee(TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.create_employee(TEXT, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.create_employee(TEXT, TEXT) TO authenticated;
 
+-- ── 6. RPC: employee_clock_in ──
+-- Idempotent: if already clocked in today (Jakarta), return existing record.
 CREATE OR REPLACE FUNCTION public.employee_clock_in(
   p_employee_id UUID
 )
@@ -913,6 +2772,7 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated';
   END IF;
 
+  -- Verify employee belongs to this store and is active
   IF NOT EXISTS (
     SELECT 1 FROM public.employees
     WHERE id = p_employee_id AND store_id = v_store AND is_active = true
@@ -922,6 +2782,7 @@ BEGIN
 
   v_today := (now() AT TIME ZONE 'Asia/Jakarta')::date;
 
+  -- Check if already clocked in today
   SELECT jsonb_build_object(
     'id', ar.id,
     'employee_id', ar.employee_id,
@@ -938,9 +2799,11 @@ BEGIN
     AND (ar.clock_in AT TIME ZONE 'Asia/Jakarta')::date = v_today;
 
   IF v_existing IS NOT NULL THEN
+    -- Already clocked in today — return existing record
     RETURN v_existing;
   END IF;
 
+  -- Create new clock-in record using server time
   INSERT INTO public.attendance_records (employee_id, store_id, clock_in)
   VALUES (p_employee_id, v_store, now())
   RETURNING id INTO v_new_id;
@@ -966,6 +2829,7 @@ REVOKE ALL ON FUNCTION public.employee_clock_in(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.employee_clock_in(UUID) FROM anon;
 GRANT EXECUTE ON FUNCTION public.employee_clock_in(UUID) TO authenticated;
 
+-- ── 7. RPC: employee_clock_out ──
 CREATE OR REPLACE FUNCTION public.employee_clock_out(
   p_record_id UUID
 )
@@ -983,6 +2847,7 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated';
   END IF;
 
+  -- Update clock_out using server time
   UPDATE public.attendance_records
   SET clock_out = now()
   WHERE id = p_record_id
@@ -1014,6 +2879,6305 @@ REVOKE ALL ON FUNCTION public.employee_clock_out(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.employee_clock_out(UUID) FROM anon;
 GRANT EXECUTE ON FUNCTION public.employee_clock_out(UUID) TO authenticated;
 
+
+-- ================= migrations/lock_expense_categories.sql =================
+
+-- ============================================
+-- Migration: Lock Down Expense Categories
+-- DROP INSERT/UPDATE/DELETE policies,
+-- keep only SELECT for authenticated.
+-- Add UNIQUE(name) after deduplication.
+-- Idempotent — safe to re-run.
+-- ============================================
+
+-- ── 1. Deduplicate category names ──
+-- Keep the oldest row per name; reassign daily_expenses references first.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT name, (min(id::text))::uuid AS keep_id
+    FROM public.expense_categories
+    GROUP BY name
+    HAVING count(*) > 1
+  LOOP
+    -- Point daily_expenses to the surviving category
+    UPDATE public.daily_expenses
+    SET category_id = r.keep_id
+    WHERE category_id IN (
+      SELECT id FROM public.expense_categories
+      WHERE name = r.name AND id <> r.keep_id
+    );
+
+    -- Delete the duplicates
+    DELETE FROM public.expense_categories
+    WHERE name = r.name AND id <> r.keep_id;
+  END LOOP;
+END;
+$$;
+
+-- ── 2. Add UNIQUE constraint on name ──
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.expense_categories'::regclass
+      AND contype = 'u'
+      AND conname = 'expense_categories_name_key'
+  ) THEN
+    ALTER TABLE public.expense_categories
+      ADD CONSTRAINT expense_categories_name_key UNIQUE (name);
+  END IF;
+END;
+$$;
+
+-- ── 3. Drop mutation policies (keep SELECT only) ──
+DROP POLICY IF EXISTS "Authenticated users can insert categories" ON public.expense_categories;
+DROP POLICY IF EXISTS "Authenticated users can update categories" ON public.expense_categories;
+DROP POLICY IF EXISTS "Authenticated users can delete categories" ON public.expense_categories;
+
+
+-- ================= migrations/prepare_stock_opname.sql =================
+
+-- ══════════════════════════════════════════════════════════════
+-- Migration: Persiapan Stok Opname
+-- Idempotent — aman dijalankan ulang
+-- ══════════════════════════════════════════════════════════════
+
+-- ── 1. Tambah kolom current_stock pada products ──
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS current_stock INTEGER NOT NULL DEFAULT 0;
+
+-- ── 2. RPC create_transaction_with_items v5 ──
+-- Perubahan dari v4: setelah insert transaction_items, kurangi current_stock.
+-- Guard: jika stok hasil < 0, raise exception.
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_tax_enabled BOOLEAN;
+  v_tax_rate NUMERIC(5, 2);
+  v_transaction_id UUID;
+  v_result JSONB;
+  v_item JSONB;
+  v_product_id UUID;
+  v_qty INTEGER;
+  v_db_name TEXT;
+  v_db_price INTEGER;
+  v_line_sub INTEGER;
+  v_items_sum INTEGER := 0;
+  v_tax INTEGER := 0;
+  v_total INTEGER;
+  v_built_items JSONB := '[]'::jsonb;
+  v_new_stock INTEGER;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  SELECT p.store_id, COALESCE(s.tax_enabled, FALSE), COALESCE(s.tax_rate, 0)
+  INTO v_store, v_tax_enabled, v_tax_rate
+  FROM public.profiles p
+  LEFT JOIN public.stores s ON s.id = p.store_id
+  WHERE p.id = v_uid;
+
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id tidak sesuai dengan pengguna yang login';
+  END IF;
+
+  IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Metode pembayaran tidak valid: %. Harus Cash, EDC, atau Transfer.', p_payment_method;
+  END IF;
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Daftar item harus berupa array JSON';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Transaksi wajib memiliki minimal satu item';
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    BEGIN
+      v_product_id := NULLIF(btrim(v_item->>'product_id'), '')::UUID;
+    EXCEPTION
+      WHEN invalid_text_representation THEN
+        RAISE EXCEPTION 'product_id tidak valid';
+    END;
+
+    IF v_product_id IS NULL THEN
+      RAISE EXCEPTION 'Setiap item wajib memiliki product_id';
+    END IF;
+
+    v_qty := (v_item->>'quantity')::INTEGER;
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas item tidak valid';
+    END IF;
+
+    SELECT pr.name, pr.price
+    INTO v_db_name, v_db_price
+    FROM public.products pr
+    WHERE pr.id = v_product_id
+      AND pr.store_id = v_store;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Produk tidak ditemukan atau bukan milik toko ini';
+    END IF;
+
+    v_line_sub := v_qty * v_db_price;
+    v_items_sum := v_items_sum + v_line_sub;
+
+    v_built_items := v_built_items || jsonb_build_array(jsonb_build_object(
+      'product_id', v_product_id,
+      'product_name', v_db_name,
+      'product_price', v_db_price,
+      'quantity', v_qty,
+      'subtotal', v_line_sub
+    ));
+  END LOOP;
+
+  IF v_tax_enabled AND v_tax_rate > 0 THEN
+    v_tax := ROUND((v_items_sum * v_tax_rate / 100.0)::numeric, 0)::integer;
+  ELSE
+    v_tax := 0;
+  END IF;
+
+  v_total := v_items_sum + v_tax;
+
+  IF p_total_amount IS NOT NULL AND p_total_amount <> v_total THEN
+    RAISE EXCEPTION 'Total tidak sesuai perhitungan server (diharapkan %)', v_total;
+  END IF;
+
+  INSERT INTO public.transactions (
+    invoice_number,
+    subtotal,
+    tax_amount,
+    total_amount,
+    payment_method,
+    cashier_id,
+    store_id,
+    status
+  )
+  VALUES (
+    p_invoice_number,
+    v_items_sum,
+    v_tax,
+    v_total,
+    p_payment_method,
+    v_uid,
+    v_store,
+    'completed'
+  )
+  RETURNING id INTO v_transaction_id;
+
+  INSERT INTO public.transaction_items (
+    transaction_id,
+    product_id,
+    product_name,
+    product_price,
+    quantity,
+    subtotal
+  )
+  SELECT
+    v_transaction_id,
+    (item->>'product_id')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    (item->>'quantity')::INTEGER,
+    (item->>'subtotal')::INTEGER
+  FROM jsonb_array_elements(v_built_items) AS item;
+
+  -- ── Kurangi stok setiap produk yang dijual ──
+  FOR v_item IN SELECT value FROM jsonb_array_elements(v_built_items) AS t(value)
+  LOOP
+    v_product_id := (v_item->>'product_id')::UUID;
+    v_qty := (v_item->>'quantity')::INTEGER;
+    v_db_name := v_item->>'product_name';
+
+    UPDATE public.products
+    SET current_stock = current_stock - v_qty
+    WHERE id = v_product_id
+      AND store_id = v_store
+    RETURNING current_stock INTO v_new_stock;
+
+    IF v_new_stock < 0 THEN
+      RAISE EXCEPTION 'Stok tidak cukup untuk produk %', v_db_name;
+    END IF;
+  END LOOP;
+
+  SELECT jsonb_build_object(
+    'id', t.id,
+    'invoice_number', t.invoice_number,
+    'subtotal', t.subtotal,
+    'tax_amount', t.tax_amount,
+    'total_amount', t.total_amount,
+    'payment_method', t.payment_method,
+    'cashier_id', t.cashier_id,
+    'store_id', t.store_id,
+    'status', t.status,
+    'created_at', t.created_at,
+    'transaction_items', (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ti.id,
+        'transaction_id', ti.transaction_id,
+        'product_id', ti.product_id,
+        'product_name', ti.product_name,
+        'product_price', ti.product_price,
+        'quantity', ti.quantity,
+        'subtotal', ti.subtotal
+      ))
+      FROM public.transaction_items ti
+      WHERE ti.transaction_id = t.id
+    )
+  ) INTO v_result
+  FROM public.transactions t
+  WHERE t.id = v_transaction_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) TO authenticated;
+
+-- ── 3. RPC void_transaction v4 ──
+-- Perubahan dari v3: kembalikan stok (tambah kembali setiap item)
+CREATE OR REPLACE FUNCTION public.void_transaction(
+  p_transaction_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_row public.transactions%ROWTYPE;
+  v_item RECORD;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  IF p_transaction_id IS NULL THEN
+    RAISE EXCEPTION 'ID transaksi wajib diisi';
+  END IF;
+
+  SELECT * INTO v_row
+  FROM public.transactions
+  WHERE id = p_transaction_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Transaksi tidak ditemukan';
+  END IF;
+
+  IF v_row.store_id <> v_store THEN
+    RAISE EXCEPTION 'Transaksi bukan milik toko ini';
+  END IF;
+
+  IF v_row.status = 'voided' THEN
+    RAISE EXCEPTION 'Transaksi sudah dibatalkan';
+  END IF;
+
+  UPDATE public.transactions
+  SET
+    status = 'voided',
+    voided_at = NOW(),
+    voided_by = v_uid,
+    void_reason = NULLIF(btrim(COALESCE(p_reason, '')), '')
+  WHERE id = p_transaction_id;
+
+  -- ── Kembalikan stok setiap item ──
+  FOR v_item IN
+    SELECT product_id, quantity
+    FROM public.transaction_items
+    WHERE transaction_id = p_transaction_id
+  LOOP
+    UPDATE public.products
+    SET current_stock = current_stock + v_item.quantity
+    WHERE id = v_item.product_id
+      AND store_id = v_store;
+  END LOOP;
+
+  RETURN jsonb_build_object(
+    'id', p_transaction_id,
+    'status', 'voided',
+    'voided_at', NOW(),
+    'voided_by', v_uid
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
+
+
+-- ================= migrations/fix_rpc_overload_and_stock_pricing.sql =================
+
 -- ============================================================================
--- SELESAI — Database siap digunakan 100% untuk Etoong POS
+-- MIGRATION: fix_rpc_overload_and_stock_pricing.sql (SELF-CONTAINED & IDEMPOTENT)
+--
+-- Strict tenant isolation + stock opt-in + isolasi kategori pengeluaran.
+--
+-- 1. Fondasi skema: profiles.store_id, stores, products, transactions,
+--    transaction_items, expense_categories, daily_expenses.
+-- 2. RLS STRICT: semua data operasional hanya dapat diakses lewat
+--    store_id = public.current_store_id(). Tidak ada lagi klausa
+--    "OR created_by = auth.uid()" maupun "OR store_id IS NULL".
+-- 3. stocks: inventory_enabled (toko) + track_stock/current_stock (produk).
+--    Default OFF agar F&B/jasa tidak terblokir.
+-- 4. RPC create_transaction_with_items: otoritas harga server, lookup produk
+--    STRICT per toko, pemotongan stok bersyarat.
+-- 5. RPC void_transaction: restore stok bersyarat.
+-- 6. expense_categories: store_id per toko + unique (store_id, name).
 -- ============================================================================
+
+-- ── 1. PONDASI TABEL STORES & STORE_ID PADA PROFILES ──
+CREATE TABLE IF NOT EXISTS public.stores (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL DEFAULT 'Toko',
+  owner_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  address TEXT,
+  phone TEXT,
+  tax_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  tax_rate NUMERIC(5, 2) NOT NULL DEFAULT 0,
+  inventory_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'Toko',
+  ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS address TEXT,
+  ADD COLUMN IF NOT EXISTS phone TEXT,
+  ADD COLUMN IF NOT EXISTS tax_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS tax_rate NUMERIC(5, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS inventory_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id);
+
+-- Buat store default untuk profil yang belum memiliki store_id
+INSERT INTO public.stores (id, name, owner_id)
+SELECT p.id,
+       COALESCE(NULLIF(btrim(p.full_name), ''), 'Toko'),
+       p.id
+FROM public.profiles p
+WHERE NOT EXISTS (SELECT 1 FROM public.stores s WHERE s.id = p.id)
+  AND (p.store_id IS NULL);
+
+UPDATE public.profiles
+SET store_id = id
+WHERE store_id IS NULL;
+
+-- Fungsi pembantu: current_store_id()
+-- SECURITY DEFINER agar RLS pada profiles tidak menyebabkan rekursi.
+CREATE OR REPLACE FUNCTION public.current_store_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT store_id FROM public.profiles WHERE id = auth.uid();
+$$;
+
+-- ── 1b. OTOMATISASI SIGNUP USER BARU ──
+-- Self-contained: pendaftaran baru selalu mendapat profil + toko default
+-- (inventory_enabled = FALSE) dan profiles.store_id ter-link ke toko itu.
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles AS p (id, full_name, email)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'full_name', ''),
+    NEW.email
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET full_name = COALESCE(EXCLUDED.full_name, p.full_name),
+        email = COALESCE(EXCLUDED.email, p.email);
+
+  INSERT INTO public.stores (id, name, owner_id, inventory_enabled)
+  VALUES (
+    NEW.id,
+    COALESCE(NULLIF(btrim(NEW.raw_user_meta_data->>'full_name'), ''), 'Toko'),
+    NEW.id,
+    FALSE
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  UPDATE public.profiles
+  SET store_id = NEW.id
+  WHERE id = NEW.id
+    AND store_id IS NULL;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ── 2. KOLOM PRODUCTS & BACKFILL ──
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id),
+  ADD COLUMN IF NOT EXISTS current_stock INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS track_stock BOOLEAN NOT NULL DEFAULT FALSE;
+
+UPDATE public.products pr
+SET store_id = COALESCE(p.store_id, pr.created_by)
+FROM public.profiles p
+WHERE pr.created_by = p.id
+  AND pr.store_id IS NULL;
+
+UPDATE public.products
+SET store_id = (SELECT id FROM public.stores ORDER BY created_at LIMIT 1)
+WHERE store_id IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_products_store ON public.products(store_id);
+CREATE INDEX IF NOT EXISTS idx_products_store_stock ON public.products(store_id, current_stock);
+
+-- ── 3. KOLOM TRANSAKSI & TRANSACTION ITEMS ──
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id),
+  ADD COLUMN IF NOT EXISTS subtotal INTEGER DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS discount_amount INTEGER DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS tax_amount INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'completed',
+  ADD COLUMN IF NOT EXISTS is_tax_exempt BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS tax_exempt_reason TEXT,
+  ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS voided_by UUID REFERENCES public.profiles(id),
+  ADD COLUMN IF NOT EXISTS void_reason TEXT;
+
+UPDATE public.transactions t
+SET store_id = COALESCE(p.store_id, t.cashier_id)
+FROM public.profiles p
+WHERE t.cashier_id = p.id
+  AND t.store_id IS NULL;
+
+UPDATE public.transactions
+SET store_id = (SELECT id FROM public.stores ORDER BY created_at LIMIT 1)
+WHERE store_id IS NULL;
+
+UPDATE public.transactions
+SET subtotal = COALESCE(subtotal, total_amount),
+    status = COALESCE(status, 'completed'),
+    discount_amount = COALESCE(discount_amount, 0),
+    tax_amount = COALESCE(tax_amount, 0)
+WHERE subtotal IS NULL OR status IS NULL OR discount_amount IS NULL OR tax_amount IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_store ON public.transactions(store_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_status ON public.transactions(store_id, status);
+
+ALTER TABLE public.transaction_items
+  ADD COLUMN IF NOT EXISTS discount_amount INTEGER NOT NULL DEFAULT 0;
+
+-- ── 4. KATEGORI PENGELUARAN: ISOLASI TOTAL PER TOKO ──
+CREATE TABLE IF NOT EXISTS public.expense_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  icon TEXT,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.expense_categories
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS is_default BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+
+-- Hapus UNIQUE(name) global lama (jika ada)
+ALTER TABLE public.expense_categories
+  DROP CONSTRAINT IF EXISTS expense_categories_name_key;
+
+-- Ganti dengan unique per toko: nama boleh sama di toko berbeda
+CREATE UNIQUE INDEX IF NOT EXISTS idx_expense_categories_name_per_store
+  ON public.expense_categories (store_id, name);
+
+CREATE INDEX IF NOT EXISTS idx_expense_categories_store
+  ON public.expense_categories (store_id);
+
+-- ── 4a. PONDASI DAILY EXPENSES (harus ada sebelum backfill kategori) ──
+CREATE TABLE IF NOT EXISTS public.daily_expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  expense_date DATE NOT NULL,
+  category_id UUID REFERENCES public.expense_categories(id) ON DELETE RESTRICT,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  description TEXT,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.daily_expenses
+  ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES public.stores(id) ON DELETE CASCADE;
+
+UPDATE public.daily_expenses de
+SET store_id = COALESCE(p.store_id, de.created_by)
+FROM public.profiles p
+WHERE de.created_by = p.id
+  AND de.store_id IS NULL;
+
+UPDATE public.daily_expenses
+SET store_id = (SELECT id FROM public.stores ORDER BY created_at LIMIT 1)
+WHERE store_id IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_store
+  ON public.daily_expenses (store_id, expense_date);
+
+-- Backfill: duplikasi kategori global lama ke SETIAP toko
+INSERT INTO public.expense_categories (name, icon, is_default, store_id)
+SELECT c.name, c.icon, COALESCE(c.is_default, FALSE), s.id
+FROM public.expense_categories c
+CROSS JOIN public.stores s
+WHERE c.store_id IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM public.expense_categories e
+    WHERE e.store_id = s.id AND e.name = c.name
+  );
+
+-- Re-point pengeluaran lama ke kategori milik toko masing-masing
+UPDATE public.daily_expenses de
+SET category_id = owned.id
+FROM public.expense_categories legacy, public.expense_categories owned
+WHERE de.category_id = legacy.id
+  AND legacy.store_id IS NULL
+  AND owned.store_id = de.store_id
+  AND owned.name = legacy.name;
+
+-- Hapus kategori global yang sudah tidak dipakai
+DELETE FROM public.expense_categories c
+WHERE c.store_id IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM public.daily_expenses de WHERE de.category_id = c.id
+  );
+
+-- Trigger auto-inject store_id saat INSERT kategori
+CREATE OR REPLACE FUNCTION public.set_expense_category_store_id()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.store_id IS NULL THEN
+    NEW.store_id := public.current_store_id();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_expense_category_store_id ON public.expense_categories;
+CREATE TRIGGER trg_expense_category_store_id
+  BEFORE INSERT ON public.expense_categories
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_expense_category_store_id();
+
+-- ── 6. TRIGGER OTOMATIS store_id (produk & transaksi) ──
+CREATE OR REPLACE FUNCTION public.set_store_id_from_profile()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.store_id IS NULL THEN
+      NEW.store_id := public.current_store_id();
+    END IF;
+  ELSIF TG_OP = 'UPDATE' THEN
+    NEW.store_id := COALESCE(NEW.store_id, OLD.store_id);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS set_products_store_id ON public.products;
+CREATE TRIGGER set_products_store_id
+  BEFORE INSERT OR UPDATE ON public.products
+  FOR EACH ROW EXECUTE FUNCTION public.set_store_id_from_profile();
+
+DROP TRIGGER IF EXISTS set_transactions_store_id ON public.transactions;
+CREATE TRIGGER set_transactions_store_id
+  BEFORE INSERT OR UPDATE ON public.transactions
+  FOR EACH ROW EXECUTE FUNCTION public.set_store_id_from_profile();
+
+CREATE OR REPLACE FUNCTION public.set_daily_expense_store_id()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.store_id IS NULL THEN
+    NEW.store_id := public.current_store_id();
+  END IF;
+  IF NEW.created_by IS NULL THEN
+    NEW.created_by := auth.uid();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_set_daily_expense_store_id ON public.daily_expenses;
+CREATE TRIGGER trg_set_daily_expense_store_id
+  BEFORE INSERT ON public.daily_expenses
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_daily_expense_store_id();
+
+-- ============================================================================
+-- 7. RLS STRICT — DATA TOKO A TIDAK BISA DIBACA TOKO B
+-- ============================================================================
+
+-- PURGE SEMUA POLICY lama pada tabel operasional. Policy bersifat OR, jadi
+-- satu policy permisif yang tertinggal cukup untuk membocorkan data toko lain.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT tablename, policyname
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename IN (
+        'stores', 'products', 'transactions', 'transaction_items',
+        'expense_categories', 'daily_expenses'
+      )
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', r.policyname, r.tablename);
+  END LOOP;
+END;
+$$;
+
+-- ── 7.1 stores ──
+ALTER TABLE public.stores ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Owner can view own store"      ON public.stores;
+DROP POLICY IF EXISTS "Owner can update own store"    ON public.stores;
+DROP POLICY IF EXISTS "Store can view own store"      ON public.stores;
+DROP POLICY IF EXISTS "Store can update own store"    ON public.stores;
+DROP POLICY IF EXISTS "Store can own store"           ON public.stores;
+DROP POLICY IF EXISTS "Public can view stores"        ON public.stores;
+DROP POLICY IF EXISTS "Enable read access for all"    ON public.stores;
+
+CREATE POLICY "Store can view own store"
+  ON public.stores FOR SELECT TO authenticated
+  USING (owner_id = auth.uid() OR id = public.current_store_id());
+
+CREATE POLICY "Store can own store"
+  ON public.stores FOR UPDATE TO authenticated
+  USING (owner_id = auth.uid())
+  WITH CHECK (owner_id = auth.uid());
+
+CREATE POLICY "Store can create own store"
+  ON public.stores FOR INSERT TO authenticated
+  WITH CHECK (owner_id = auth.uid());
+
+-- ── 7.2 products (STRICT, tanpa OR) ──
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own products"      ON public.products;
+DROP POLICY IF EXISTS "Users can view store products"    ON public.products;
+DROP POLICY IF EXISTS "Users can create store products"  ON public.products;
+DROP POLICY IF EXISTS "Users can update store products"  ON public.products;
+DROP POLICY IF EXISTS "Users can delete store products"  ON public.products;
+DROP POLICY IF EXISTS "Store can view products"          ON public.products;
+DROP POLICY IF EXISTS "Store can create products"        ON public.products;
+DROP POLICY IF EXISTS "Store can update products"        ON public.products;
+DROP POLICY IF EXISTS "Store can delete products"        ON public.products;
+
+CREATE POLICY "Store can view products"
+  ON public.products FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+
+CREATE POLICY "Store can create products"
+  ON public.products FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can update products"
+  ON public.products FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id())
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can delete products"
+  ON public.products FOR DELETE TO authenticated
+  USING (store_id = public.current_store_id());
+
+-- ── 7.3 transactions (STRICT) — INSERT hanya via RPC SECURITY DEFINER ──
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own transactions"      ON public.transactions;
+DROP POLICY IF EXISTS "Users can view store transactions"    ON public.transactions;
+DROP POLICY IF EXISTS "Users can create transactions"        ON public.transactions;
+DROP POLICY IF EXISTS "Users can create own transactions"    ON public.transactions;
+DROP POLICY IF EXISTS "Users can update store transactions"  ON public.transactions;
+DROP POLICY IF EXISTS "Users can update own transactions"    ON public.transactions;
+DROP POLICY IF EXISTS "Store can view transactions"          ON public.transactions;
+DROP POLICY IF EXISTS "Store can update transactions"        ON public.transactions;
+
+CREATE POLICY "Store can view transactions"
+  ON public.transactions FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+
+CREATE POLICY "Store can update transactions"
+  ON public.transactions FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id())
+  WITH CHECK (store_id = public.current_store_id());
+
+-- ── 7.4 transaction_items (STRICT, via parent) ──
+ALTER TABLE public.transaction_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own transaction items"     ON public.transaction_items;
+DROP POLICY IF EXISTS "Users can view store transaction items"   ON public.transaction_items;
+DROP POLICY IF EXISTS "Users can create transaction items"       ON public.transaction_items;
+DROP POLICY IF EXISTS "Store can view transaction items"         ON public.transaction_items;
+
+CREATE POLICY "Store can view transaction items"
+  ON public.transaction_items FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.transactions t
+      WHERE t.id = transaction_items.transaction_id
+        AND t.store_id = public.current_store_id()
+    )
+  );
+
+-- ── 7.5 expense_categories (STRICT) ──
+ALTER TABLE public.expense_categories ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can view categories" ON public.expense_categories;
+DROP POLICY IF EXISTS "Authenticated users can insert categories" ON public.expense_categories;
+DROP POLICY IF EXISTS "Allow read access for all users"         ON public.expense_categories;
+DROP POLICY IF EXISTS "Store can view categories"               ON public.expense_categories;
+DROP POLICY IF EXISTS "Store can create categories"             ON public.expense_categories;
+DROP POLICY IF EXISTS "Store can update categories"             ON public.expense_categories;
+DROP POLICY IF EXISTS "Store can delete categories"             ON public.expense_categories;
+
+CREATE POLICY "Store can view categories"
+  ON public.expense_categories FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+
+CREATE POLICY "Store can create categories"
+  ON public.expense_categories FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can update categories"
+  ON public.expense_categories FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id())
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can delete categories"
+  ON public.expense_categories FOR DELETE TO authenticated
+  USING (store_id = public.current_store_id());
+
+-- ── 7.6 daily_expenses (STRICT, tanpa celah created_by) ──
+ALTER TABLE public.daily_expenses ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view store expenses"      ON public.daily_expenses;
+DROP POLICY IF EXISTS "Users can create store expenses"    ON public.daily_expenses;
+DROP POLICY IF EXISTS "Users can update store expenses"    ON public.daily_expenses;
+DROP POLICY IF EXISTS "Users can delete store expenses"    ON public.daily_expenses;
+DROP POLICY IF EXISTS "Users can view own expenses"        ON public.daily_expenses;
+DROP POLICY IF EXISTS "Store can view expenses"            ON public.daily_expenses;
+DROP POLICY IF EXISTS "Store can create expenses"          ON public.daily_expenses;
+DROP POLICY IF EXISTS "Store can update expenses"          ON public.daily_expenses;
+DROP POLICY IF EXISTS "Store can delete expenses"          ON public.daily_expenses;
+
+CREATE POLICY "Store can view expenses"
+  ON public.daily_expenses FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+
+CREATE POLICY "Store can create expenses"
+  ON public.daily_expenses FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can update expenses"
+  ON public.daily_expenses FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id())
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can delete expenses"
+  ON public.daily_expenses FOR DELETE TO authenticated
+  USING (store_id = public.current_store_id());
+
+-- ── 7.7 employees & attendance_records: buang policy lama berbasis created_by ──
+DROP POLICY IF EXISTS "Users can view own employees"  ON public.employees;
+DROP POLICY IF EXISTS "Users can view own attendance" ON public.attendance_records;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'employees' AND column_name = 'store_id') THEN
+    EXECUTE 'ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS "Store can view employees" ON public.employees';
+    EXECUTE 'CREATE POLICY "Store can view employees" ON public.employees FOR SELECT TO authenticated USING (store_id = public.current_store_id())';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'attendance_records' AND column_name = 'store_id') THEN
+    EXECUTE 'ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS "Store can view attendance" ON public.attendance_records';
+    EXECUTE 'CREATE POLICY "Store can view attendance" ON public.attendance_records FOR SELECT TO authenticated USING (store_id = public.current_store_id())';
+  END IF;
+END;
+$$;
+
+-- ============================================================================
+-- 8. RPC create_transaction_with_items — OTORITAS SERVER + STOK BERSYARAT
+-- ============================================================================
+
+-- Hapus semua versi overload lama
+DROP FUNCTION IF EXISTS public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB);
+DROP FUNCTION IF EXISTS public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT);
+DROP FUNCTION IF EXISTS public.create_transaction_with_items(TEXT, BIGINT, TEXT, UUID, JSONB);
+DROP FUNCTION IF EXISTS public.create_transaction_with_items(TEXT, BIGINT, TEXT, UUID, JSONB, BIGINT, BOOLEAN, TEXT);
+
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB,
+  p_discount_amount INTEGER DEFAULT 0,
+  p_is_tax_exempt BOOLEAN DEFAULT FALSE,
+  p_tax_exempt_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_tax_enabled BOOLEAN;
+  v_tax_rate NUMERIC(5, 2);
+  v_inventory_enabled BOOLEAN;
+  v_transaction_id UUID;
+  v_result JSONB;
+  v_item JSONB;
+  v_product_id UUID;
+  v_qty INTEGER;
+  v_item_discount INTEGER;
+  v_db_name TEXT;
+  v_db_price INTEGER;
+  v_track_stock BOOLEAN;
+  v_current_stock INTEGER;
+  v_line_sub INTEGER;
+  v_items_sum INTEGER := 0;
+  v_taxable_base INTEGER;
+  v_tax INTEGER := 0;
+  v_total INTEGER;
+  v_final_tax_exempt BOOLEAN := FALSE;
+  v_final_tax_exempt_reason TEXT;
+  v_built_items JSONB := '[]'::jsonb;
+BEGIN
+  -- ── Otentikasi ──
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  -- ── Data toko, pajak, dan status inventaris (STRICT dari profil) ──
+  SELECT p.store_id,
+         COALESCE(s.tax_enabled, FALSE),
+         COALESCE(s.tax_rate, 0),
+         COALESCE(s.inventory_enabled, FALSE)
+  INTO v_store, v_tax_enabled, v_tax_rate, v_inventory_enabled
+  FROM public.profiles p
+  LEFT JOIN public.stores s ON s.id = p.store_id
+  WHERE p.id = v_uid;
+
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id tidak sesuai dengan pengguna yang login';
+  END IF;
+
+  IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Metode pembayaran tidak valid: %. Harus Cash, EDC, atau Transfer.', p_payment_method;
+  END IF;
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Daftar item harus berupa array JSON';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Transaksi wajib memiliki minimal satu item';
+  END IF;
+
+  IF p_discount_amount IS NULL OR p_discount_amount < 0 THEN
+    RAISE EXCEPTION 'Diskon transaksi tidak boleh bernilai negatif';
+  END IF;
+
+  -- ── Iterasi item: harga dari database, lookup produk STRICT per toko ──
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    BEGIN
+      v_product_id := NULLIF(btrim(v_item->>'product_id'), '')::UUID;
+    EXCEPTION
+      WHEN invalid_text_representation THEN
+        RAISE EXCEPTION 'product_id tidak valid';
+    END;
+
+    IF v_product_id IS NULL THEN
+      RAISE EXCEPTION 'Setiap item wajib memiliki product_id yang valid';
+    END IF;
+
+    v_qty := (v_item->>'quantity')::INTEGER;
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas item tidak valid (harus > 0)';
+    END IF;
+
+    v_item_discount := COALESCE((v_item->>'discount_amount')::INTEGER, 0);
+    IF v_item_discount < 0 THEN
+      RAISE EXCEPTION 'Diskon item tidak boleh negatif';
+    END IF;
+
+    -- Lookup produk milik toko ini. TIDAK ADA fallback: bukan produk toko
+    -- sendiri berarti tidak ditemukan.
+    SELECT pr.name, pr.price, pr.track_stock
+    INTO v_db_name, v_db_price, v_track_stock
+    FROM public.products pr
+    WHERE pr.id = v_product_id
+      AND pr.store_id = v_store;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Produk % tidak ditemukan atau bukan milik toko ini', v_product_id;
+    END IF;
+
+    IF v_item_discount > (v_qty * v_db_price) THEN
+      RAISE EXCEPTION 'Diskon item (%) melebihi subtotal produk (%) untuk %',
+                      v_item_discount, (v_qty * v_db_price), v_db_name;
+    END IF;
+
+    -- ── Pemotongan stok BERSYARAT ──
+    -- Hanya jika toko mengaktifkan inventaris DAN produk melacak stok.
+    IF v_inventory_enabled AND COALESCE(v_track_stock, FALSE) THEN
+      SELECT pr.current_stock INTO v_current_stock
+      FROM public.products pr
+      WHERE pr.id = v_product_id AND pr.store_id = v_store
+      FOR UPDATE;
+
+      IF v_current_stock IS NULL OR v_current_stock < v_qty THEN
+        RAISE EXCEPTION 'Stok tidak cukup untuk produk % (sisa: %)',
+                        v_db_name, COALESCE(v_current_stock, 0);
+      END IF;
+
+      UPDATE public.products
+      SET current_stock = current_stock - v_qty
+      WHERE id = v_product_id AND store_id = v_store;
+    END IF;
+
+    v_line_sub := (v_qty * v_db_price) - v_item_discount;
+    v_items_sum := v_items_sum + v_line_sub;
+
+    v_built_items := v_built_items || jsonb_build_array(jsonb_build_object(
+      'product_id', v_product_id,
+      'product_name', v_db_name,
+      'product_price', v_db_price,
+      'quantity', v_qty,
+      'discount_amount', v_item_discount,
+      'subtotal', v_line_sub
+    ));
+  END LOOP;
+
+  -- ── Validasi diskon transaksi & basis kena pajak ──
+  IF p_discount_amount > v_items_sum THEN
+    RAISE EXCEPTION 'Diskon transaksi (%) melebihi total subtotal item (%)', p_discount_amount, v_items_sum;
+  END IF;
+
+  v_taxable_base := GREATEST(0, v_items_sum - p_discount_amount);
+
+  -- ── Perhitungan pajak ──
+  IF p_is_tax_exempt THEN
+    v_final_tax_exempt := TRUE;
+    v_final_tax_exempt_reason := NULLIF(btrim(p_tax_exempt_reason), '');
+    IF v_final_tax_exempt_reason IS NULL THEN
+      RAISE EXCEPTION 'Alasan bebas pajak wajib diisi jika transaksi bebas pajak diaktifkan';
+    END IF;
+    v_tax := 0;
+  ELSIF v_tax_enabled AND v_tax_rate > 0 THEN
+    v_final_tax_exempt := FALSE;
+    v_final_tax_exempt_reason := NULL;
+    v_tax := ROUND((v_taxable_base * v_tax_rate / 100.0)::numeric, 0)::integer;
+    IF v_tax < 0 THEN
+      v_tax := 0;
+    END IF;
+  ELSE
+    v_final_tax_exempt := FALSE;
+    v_final_tax_exempt_reason := NULL;
+    v_tax := 0;
+  END IF;
+
+  v_total := v_taxable_base + v_tax;
+
+  IF v_total < 0 THEN
+    RAISE EXCEPTION 'Total transaksi tidak boleh bernilai negatif';
+  END IF;
+
+  IF p_total_amount IS NOT NULL
+     AND ABS(p_total_amount - v_total) > 1
+     AND ABS(p_total_amount - v_taxable_base) > 1 THEN
+    RAISE EXCEPTION 'Total tidak sesuai perhitungan server (diharapkan: %, diterima: %)',
+                    v_total, p_total_amount;
+  END IF;
+
+  -- ── Simpan transaksi ──
+  INSERT INTO public.transactions (
+    invoice_number, subtotal, discount_amount, tax_amount, total_amount,
+    payment_method, cashier_id, store_id, status,
+    is_tax_exempt, tax_exempt_reason
+  )
+  VALUES (
+    p_invoice_number, v_items_sum, p_discount_amount, v_tax, v_total,
+    p_payment_method, v_uid, v_store, 'completed',
+    v_final_tax_exempt, v_final_tax_exempt_reason
+  )
+  RETURNING id INTO v_transaction_id;
+
+  -- ── Simpan item transaksi ──
+  INSERT INTO public.transaction_items (
+    transaction_id, product_id, product_name, product_price,
+    quantity, discount_amount, subtotal
+  )
+  SELECT
+    v_transaction_id,
+    (item->>'product_id')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    (item->>'quantity')::INTEGER,
+    COALESCE((item->>'discount_amount')::INTEGER, 0),
+    (item->>'subtotal')::INTEGER
+  FROM jsonb_array_elements(v_built_items) AS item;
+
+  -- ── Return hasil transaksi lengkap ──
+  SELECT jsonb_build_object(
+    'id', t.id,
+    'invoice_number', t.invoice_number,
+    'subtotal', t.subtotal,
+    'discount_amount', t.discount_amount,
+    'tax_amount', t.tax_amount,
+    'total_amount', t.total_amount,
+    'payment_method', t.payment_method,
+    'cashier_id', t.cashier_id,
+    'store_id', t.store_id,
+    'status', t.status,
+    'is_tax_exempt', t.is_tax_exempt,
+    'tax_exempt_reason', t.tax_exempt_reason,
+    'created_at', t.created_at,
+    'transaction_items', (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ti.id,
+        'transaction_id', ti.transaction_id,
+        'product_id', ti.product_id,
+        'product_name', ti.product_name,
+        'product_price', ti.product_price,
+        'quantity', ti.quantity,
+        'discount_amount', ti.discount_amount,
+        'subtotal', ti.subtotal
+      ))
+      FROM public.transaction_items ti
+      WHERE ti.transaction_id = t.id
+    )
+  ) INTO v_result
+  FROM public.transactions t
+  WHERE t.id = v_transaction_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT) TO authenticated;
+
+-- ============================================================================
+-- 9. RPC void_transaction — RESTORE STOK BERSYARAT
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.void_transaction(
+  p_transaction_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_inventory_enabled BOOLEAN;
+  v_row public.transactions%ROWTYPE;
+  v_item RECORD;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  IF p_transaction_id IS NULL THEN
+    RAISE EXCEPTION 'ID transaksi wajib diisi';
+  END IF;
+
+  SELECT * INTO v_row
+  FROM public.transactions
+  WHERE id = p_transaction_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Transaksi tidak ditemukan';
+  END IF;
+
+  IF v_row.store_id IS DISTINCT FROM v_store THEN
+    RAISE EXCEPTION 'Transaksi bukan milik toko ini';
+  END IF;
+
+  IF v_row.status = 'voided' THEN
+    RAISE EXCEPTION 'Transaksi sudah dibatalkan';
+  END IF;
+
+  SELECT COALESCE(inventory_enabled, FALSE)
+  INTO v_inventory_enabled
+  FROM public.stores
+  WHERE id = v_store;
+
+  UPDATE public.transactions
+  SET
+    status = 'voided',
+    voided_at = NOW(),
+    voided_by = v_uid,
+    void_reason = NULLIF(btrim(COALESCE(p_reason, '')), '')
+  WHERE id = p_transaction_id;
+
+  -- Restore stok hanya jika toko & produk mengaktifkan pelacakan stok
+  IF COALESCE(v_inventory_enabled, FALSE) THEN
+    FOR v_item IN
+      SELECT product_id, quantity
+      FROM public.transaction_items
+      WHERE transaction_id = p_transaction_id
+    LOOP
+      UPDATE public.products
+      SET current_stock = current_stock + v_item.quantity
+      WHERE id = v_item.product_id
+        AND store_id = v_store
+        AND track_stock = TRUE;
+    END LOOP;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', p_transaction_id,
+    'status', 'voided',
+    'voided_at', NOW(),
+    'voided_by', v_uid
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
+
+-- ── SELESAI ──
+
+
+-- ================= migrations/create_stock_opname_tables.sql =================
+
+-- ============================================
+-- STOCK OPNAME TABLES & RPC
+-- Fitur rekonsiliasi stok berkala
+-- ============================================
+
+-- ═══════════════════════════════════════════
+-- 1. TABEL stock_opname_sessions
+-- ═══════════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS public.stock_opname_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  session_date DATE NOT NULL DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'in_progress', 'completed', 'cancelled')),
+  notes TEXT,
+  created_by UUID NOT NULL REFERENCES public.profiles(id) ON DELETE SET NULL,
+  started_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  cancelled_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_opname_sessions_store
+  ON public.stock_opname_sessions (store_id, status, session_date DESC);
+
+COMMENT ON TABLE public.stock_opname_sessions IS 
+'Sesi stok opname untuk rekonsiliasi stok fisik vs sistem';
+
+COMMENT ON COLUMN public.stock_opname_sessions.status IS 
+'draft = baru dibuat; in_progress = sedang menghitung; completed = selesai & stok diupdate; cancelled = dibatalkan';
+
+-- ═══════════════════════════════════════════
+-- 2. TABEL stock_opname_items
+-- ═══════════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS public.stock_opname_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID NOT NULL REFERENCES public.stock_opname_sessions(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES public.products(id) ON DELETE RESTRICT,
+  product_name TEXT NOT NULL,
+  system_stock INTEGER NOT NULL,
+  physical_count INTEGER,
+  notes TEXT,
+  counted_at TIMESTAMPTZ,
+  counted_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Generated column untuk selisih
+ALTER TABLE public.stock_opname_items
+  ADD COLUMN IF NOT EXISTS discrepancy INTEGER GENERATED ALWAYS AS (
+    CASE 
+      WHEN physical_count IS NULL THEN NULL 
+      ELSE physical_count - system_stock 
+    END
+  ) STORED;
+
+CREATE INDEX IF NOT EXISTS idx_stock_opname_items_session
+  ON public.stock_opname_items (session_id);
+
+CREATE INDEX IF NOT EXISTS idx_stock_opname_items_product
+  ON public.stock_opname_items (product_id);
+
+COMMENT ON TABLE public.stock_opname_items IS 
+'Item produk dalam sesi stok opname dengan snapshot stok sistem dan hitungan fisik';
+
+COMMENT ON COLUMN public.stock_opname_items.system_stock IS 
+'Snapshot stok dari products.current_stock saat sesi dimulai';
+
+COMMENT ON COLUMN public.stock_opname_items.physical_count IS 
+'Hasil hitungan fisik stok (NULL = belum dihitung)';
+
+COMMENT ON COLUMN public.stock_opname_items.discrepancy IS 
+'Selisih = physical_count - system_stock (generated column)';
+
+-- ═══════════════════════════════════════════
+-- 3. TRIGGER AUTO-INJECT store_id & updated_at
+-- ═══════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.set_stock_opname_session_store_id()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.store_id IS NULL THEN
+    NEW.store_id := public.current_store_id();
+  END IF;
+  IF NEW.created_by IS NULL THEN
+    NEW.created_by := auth.uid();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_stock_opname_session_store_id ON public.stock_opname_sessions;
+CREATE TRIGGER trg_stock_opname_session_store_id
+  BEFORE INSERT ON public.stock_opname_sessions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_stock_opname_session_store_id();
+
+-- Auto-update updated_at
+CREATE OR REPLACE FUNCTION public.update_stock_opname_session_timestamp()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at := NOW();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_update_stock_opname_session_timestamp ON public.stock_opname_sessions;
+CREATE TRIGGER trg_update_stock_opname_session_timestamp
+  BEFORE UPDATE ON public.stock_opname_sessions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_stock_opname_session_timestamp();
+
+-- ═══════════════════════════════════════════
+-- 4. RLS POLICIES
+-- ═══════════════════════════════════════════
+
+ALTER TABLE public.stock_opname_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stock_opname_items ENABLE ROW LEVEL SECURITY;
+
+-- Sessions: hanya toko sendiri
+CREATE POLICY "Store can view own stock opname sessions"
+  ON public.stock_opname_sessions FOR SELECT TO authenticated
+  USING (store_id = public.current_store_id());
+
+CREATE POLICY "Store can create own stock opname sessions"
+  ON public.stock_opname_sessions FOR INSERT TO authenticated
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can update own stock opname sessions"
+  ON public.stock_opname_sessions FOR UPDATE TO authenticated
+  USING (store_id = public.current_store_id())
+  WITH CHECK (store_id = public.current_store_id());
+
+CREATE POLICY "Store can delete own stock opname sessions"
+  ON public.stock_opname_sessions FOR DELETE TO authenticated
+  USING (store_id = public.current_store_id());
+
+-- Items: via parent session
+CREATE POLICY "Store can view own stock opname items"
+  ON public.stock_opname_items FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.stock_opname_sessions s
+      WHERE s.id = stock_opname_items.session_id
+        AND s.store_id = public.current_store_id()
+    )
+  );
+
+CREATE POLICY "Store can insert own stock opname items"
+  ON public.stock_opname_items FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.stock_opname_sessions s
+      WHERE s.id = stock_opname_items.session_id
+        AND s.store_id = public.current_store_id()
+    )
+  );
+
+CREATE POLICY "Store can update own stock opname items"
+  ON public.stock_opname_items FOR UPDATE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.stock_opname_sessions s
+      WHERE s.id = stock_opname_items.session_id
+        AND s.store_id = public.current_store_id()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.stock_opname_sessions s
+      WHERE s.id = stock_opname_items.session_id
+        AND s.store_id = public.current_store_id()
+    )
+  );
+
+-- ═══════════════════════════════════════════
+-- 5. RPC start_stock_opname_session
+-- Snapshot semua produk aktif ke session items
+-- ═══════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.start_stock_opname_session(p_session_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_item_count INTEGER;
+BEGIN
+  -- ══════════════════════════════════════════
+  -- VALIDASI
+  -- ══════════════════════════════════════════
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan';
+  END IF;
+
+  -- Cek sesi
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions
+  WHERE id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+
+  IF v_session.status <> 'draft' THEN
+    RAISE EXCEPTION 'Sesi sudah dimulai atau selesai (status: %)', v_session.status;
+  END IF;
+
+  -- ══════════════════════════════════════════
+  -- SNAPSHOT PRODUK
+  -- ══════════════════════════════════════════
+  INSERT INTO public.stock_opname_items (
+    session_id,
+    product_id,
+    product_name,
+    system_stock
+  )
+  SELECT
+    p_session_id,
+    p.id,
+    p.name,
+    p.current_stock
+  FROM public.products p
+  WHERE p.store_id = v_store
+  ORDER BY p.name;
+
+  GET DIAGNOSTICS v_item_count = ROW_COUNT;
+
+  -- ══════════════════════════════════════════
+  -- UPDATE STATUS SESI
+  -- ══════════════════════════════════════════
+  UPDATE public.stock_opname_sessions
+  SET
+    status = 'in_progress',
+    started_at = NOW()
+  WHERE id = p_session_id;
+
+  RETURN jsonb_build_object(
+    'session_id', p_session_id,
+    'status', 'in_progress',
+    'item_count', v_item_count,
+    'started_at', NOW()
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.start_stock_opname_session(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.start_stock_opname_session(UUID) FROM anon;
+GRANT EXECUTE ON FUNCTION public.start_stock_opname_session(UUID) TO authenticated;
+
+COMMENT ON FUNCTION public.start_stock_opname_session IS 
+'Mulai sesi stok opname: snapshot semua produk aktif ke stock_opname_items';
+
+-- ═══════════════════════════════════════════
+-- 6. RPC finalize_stock_opname
+-- Override stok produk ke physical_count
+-- ═══════════════════════════════════════════
+
+CREATE OR REPLACE FUNCTION public.finalize_stock_opname(p_session_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_updated_count INTEGER;
+BEGIN
+  -- ══════════════════════════════════════════
+  -- VALIDASI
+  -- ══════════════════════════════════════════
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan';
+  END IF;
+
+  -- Cek sesi
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions
+  WHERE id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+
+  IF v_session.status <> 'in_progress' THEN
+    RAISE EXCEPTION 'Sesi belum dimulai atau sudah selesai (status: %)', v_session.status;
+  END IF;
+
+  -- ══════════════════════════════════════════
+  -- OVERRIDE STOK PRODUK
+  -- ══════════════════════════════════════════
+  -- Hanya update produk yang sudah dihitung (physical_count NOT NULL)
+  UPDATE public.products p
+  SET
+    current_stock = i.physical_count,
+    updated_at = NOW()
+  FROM public.stock_opname_items i
+  WHERE i.session_id = p_session_id
+    AND i.product_id = p.id
+    AND i.physical_count IS NOT NULL;
+
+  GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+
+  -- ══════════════════════════════════════════
+  -- UPDATE STATUS SESI
+  -- ══════════════════════════════════════════
+  UPDATE public.stock_opname_sessions
+  SET
+    status = 'completed',
+    completed_at = NOW()
+  WHERE id = p_session_id;
+
+  RETURN jsonb_build_object(
+    'session_id', p_session_id,
+    'status', 'completed',
+    'products_updated', v_updated_count,
+    'completed_at', NOW()
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.finalize_stock_opname(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.finalize_stock_opname(UUID) FROM anon;
+GRANT EXECUTE ON FUNCTION public.finalize_stock_opname(UUID) TO authenticated;
+
+COMMENT ON FUNCTION public.finalize_stock_opname IS 
+'Finalisasi stok opname: override current_stock produk ke physical_count (absolute, bukan delta)';
+
+-- ═══════════════════════════════════════════
+-- SELESAI
+-- ═══════════════════════════════════════════
+
+
+-- ================= migrations/20261102_phase1_business_onboarding.sql =================
+
+-- Phase 1: business onboarding state machine and safe legacy backfill.
+-- Additive migration. Test on staging before applying to production.
+
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS business_type TEXT,
+  ADD COLUMN IF NOT EXISTS years_in_business TEXT,
+  ADD COLUMN IF NOT EXISTS onboarding_state TEXT NOT NULL DEFAULT 'needs_business_type',
+  ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'stores_business_type_check'
+      AND conrelid = 'public.stores'::regclass
+  ) THEN
+    ALTER TABLE public.stores ADD CONSTRAINT stores_business_type_check
+      CHECK (business_type IS NULL OR business_type IN (
+        'culinary_cafe', 'retail_store', 'minimarket', 'services', 'other'
+      ));
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'stores_onboarding_state_check'
+      AND conrelid = 'public.stores'::regclass
+  ) THEN
+    ALTER TABLE public.stores ADD CONSTRAINT stores_onboarding_state_check
+      CHECK (onboarding_state IN (
+        'needs_business_type',
+        'needs_business_profile',
+        'needs_initial_sync',
+        'ready'
+      ));
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_stores_onboarding_state
+  ON public.stores(onboarding_state);
+
+-- Keep unresolved legacy accounts visible to administrators without exposing
+-- repair metadata through the public API.
+CREATE TABLE IF NOT EXISTS public.legacy_account_repair_issues (
+  auth_user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  profile_store_id UUID,
+  candidate_store_ids UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
+  operational_store_ids UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
+  operational_row_count BIGINT NOT NULL DEFAULT 0,
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.legacy_account_repair_issues ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.legacy_account_repair_issues FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.legacy_account_repair_issues TO service_role;
+
+-- Repair legacy account ownership before deciding whether the onboarding
+-- wizard is complete. Existing operational rows are never moved here.
+DO $$
+DECLARE
+  v_user RECORD;
+  v_profile_store UUID;
+  v_linked_owner UUID;
+  v_owned_store_ids UUID[];
+  v_operational_store_ids UUID[];
+  v_operational_row_count BIGINT;
+  v_target_store UUID;
+BEGIN
+  FOR v_user IN
+    SELECT id, email, raw_user_meta_data
+    FROM auth.users
+    ORDER BY id
+  LOOP
+    INSERT INTO public.profiles (id, full_name, email)
+    VALUES (
+      v_user.id,
+      COALESCE(v_user.raw_user_meta_data->>'full_name', ''),
+      COALESCE(v_user.email, '')
+    )
+    ON CONFLICT (id) DO UPDATE
+    SET full_name = CASE
+          WHEN NULLIF(btrim(public.profiles.full_name), '') IS NULL
+            THEN EXCLUDED.full_name
+          ELSE public.profiles.full_name
+        END,
+        email = CASE
+          WHEN NULLIF(btrim(public.profiles.email), '') IS NULL
+            THEN EXCLUDED.email
+          ELSE public.profiles.email
+        END;
+
+    v_target_store := NULL;
+    v_linked_owner := NULL;
+    v_owned_store_ids := ARRAY[]::UUID[];
+    v_operational_store_ids := ARRAY[]::UUID[];
+    v_operational_row_count := 0;
+
+    SELECT p.store_id
+    INTO v_profile_store
+    FROM public.profiles p
+    WHERE p.id = v_user.id;
+
+    IF v_profile_store IS NOT NULL THEN
+      SELECT s.owner_id
+      INTO v_linked_owner
+      FROM public.stores s
+      WHERE s.id = v_profile_store;
+
+      IF NOT FOUND THEN
+        INSERT INTO public.legacy_account_repair_issues (
+          auth_user_id, reason, profile_store_id, candidate_store_ids,
+          operational_store_ids, operational_row_count, last_seen_at
+        )
+        VALUES (
+          v_user.id, 'profile_store_missing', v_profile_store,
+          ARRAY[]::UUID[], ARRAY[]::UUID[], 0, NOW()
+        )
+        ON CONFLICT (auth_user_id) DO UPDATE
+        SET reason = EXCLUDED.reason,
+            profile_store_id = EXCLUDED.profile_store_id,
+            candidate_store_ids = EXCLUDED.candidate_store_ids,
+            operational_store_ids = EXCLUDED.operational_store_ids,
+            operational_row_count = EXCLUDED.operational_row_count,
+            last_seen_at = NOW();
+        CONTINUE;
+      ELSIF v_linked_owner IS NULL OR v_linked_owner = v_user.id THEN
+        UPDATE public.stores
+        SET owner_id = v_user.id
+        WHERE id = v_profile_store AND owner_id IS NULL;
+        v_target_store := v_profile_store;
+      ELSE
+        INSERT INTO public.legacy_account_repair_issues (
+          auth_user_id, reason, profile_store_id, candidate_store_ids,
+          operational_store_ids, operational_row_count, last_seen_at
+        )
+        VALUES (
+          v_user.id, 'profile_store_owned_by_another', v_profile_store,
+          ARRAY[v_profile_store], ARRAY[]::UUID[], 0, NOW()
+        )
+        ON CONFLICT (auth_user_id) DO UPDATE
+        SET reason = EXCLUDED.reason,
+            profile_store_id = EXCLUDED.profile_store_id,
+            candidate_store_ids = EXCLUDED.candidate_store_ids,
+            operational_store_ids = EXCLUDED.operational_store_ids,
+            operational_row_count = EXCLUDED.operational_row_count,
+            last_seen_at = NOW();
+        CONTINUE;
+      END IF;
+    END IF;
+
+    IF v_target_store IS NULL THEN
+      SELECT COALESCE(array_agg(s.id ORDER BY s.id), ARRAY[]::UUID[])
+      INTO v_owned_store_ids
+      FROM public.stores s
+      WHERE s.owner_id = v_user.id;
+
+      IF cardinality(v_owned_store_ids) = 1 THEN
+        v_target_store := v_owned_store_ids[1];
+      ELSIF cardinality(v_owned_store_ids) > 1 THEN
+        INSERT INTO public.legacy_account_repair_issues (
+          auth_user_id, reason, profile_store_id, candidate_store_ids,
+          operational_store_ids, operational_row_count, last_seen_at
+        )
+        VALUES (
+          v_user.id, 'multiple_owned_stores', v_profile_store,
+          v_owned_store_ids, ARRAY[]::UUID[], 0, NOW()
+        )
+        ON CONFLICT (auth_user_id) DO UPDATE
+        SET reason = EXCLUDED.reason,
+            profile_store_id = EXCLUDED.profile_store_id,
+            candidate_store_ids = EXCLUDED.candidate_store_ids,
+            operational_store_ids = EXCLUDED.operational_store_ids,
+            operational_row_count = EXCLUDED.operational_row_count,
+            last_seen_at = NOW();
+        CONTINUE;
+      ELSE
+        SELECT s.owner_id
+        INTO v_linked_owner
+        FROM public.stores s
+        WHERE s.id = v_user.id;
+
+        IF FOUND THEN
+          IF v_linked_owner IS NULL THEN
+            UPDATE public.stores
+            SET owner_id = v_user.id
+            WHERE id = v_user.id AND owner_id IS NULL;
+            v_target_store := v_user.id;
+          ELSE
+            INSERT INTO public.legacy_account_repair_issues (
+              auth_user_id, reason, profile_store_id, candidate_store_ids,
+              operational_store_ids, operational_row_count, last_seen_at
+            )
+            VALUES (
+              v_user.id, 'legacy_store_owned_by_another', v_profile_store,
+              ARRAY[v_user.id], ARRAY[]::UUID[], 0, NOW()
+            )
+            ON CONFLICT (auth_user_id) DO UPDATE
+            SET reason = EXCLUDED.reason,
+                profile_store_id = EXCLUDED.profile_store_id,
+                candidate_store_ids = EXCLUDED.candidate_store_ids,
+                operational_store_ids = EXCLUDED.operational_store_ids,
+                operational_row_count = EXCLUDED.operational_row_count,
+                last_seen_at = NOW();
+            CONTINUE;
+          END IF;
+        END IF;
+      END IF;
+    END IF;
+
+    IF v_target_store IS NULL THEN
+      SELECT
+        COALESCE(
+          array_agg(DISTINCT rows.store_id ORDER BY rows.store_id)
+            FILTER (WHERE rows.store_id IS NOT NULL),
+          ARRAY[]::UUID[]
+        ),
+        count(*)
+      INTO v_operational_store_ids, v_operational_row_count
+      FROM (
+        SELECT p.store_id
+        FROM public.products p
+        WHERE p.created_by = v_user.id
+        UNION ALL
+        SELECT t.store_id
+        FROM public.transactions t
+        WHERE t.cashier_id = v_user.id
+      ) AS rows;
+
+      IF v_operational_row_count > 0 THEN
+        INSERT INTO public.legacy_account_repair_issues (
+          auth_user_id, reason, profile_store_id, candidate_store_ids,
+          operational_store_ids, operational_row_count, last_seen_at
+        )
+        VALUES (
+          v_user.id, 'operational_data_without_owned_store', v_profile_store,
+          ARRAY[]::UUID[], v_operational_store_ids,
+          v_operational_row_count, NOW()
+        )
+        ON CONFLICT (auth_user_id) DO UPDATE
+        SET reason = EXCLUDED.reason,
+            profile_store_id = EXCLUDED.profile_store_id,
+            candidate_store_ids = EXCLUDED.candidate_store_ids,
+            operational_store_ids = EXCLUDED.operational_store_ids,
+            operational_row_count = EXCLUDED.operational_row_count,
+            last_seen_at = NOW();
+        CONTINUE;
+      END IF;
+
+      INSERT INTO public.stores (
+        id, name, owner_id, inventory_enabled, onboarding_state
+      )
+      VALUES (
+        v_user.id, 'Toko baru', v_user.id, FALSE, 'needs_business_type'
+      );
+      v_target_store := v_user.id;
+    END IF;
+
+    UPDATE public.profiles
+    SET store_id = v_target_store
+    WHERE id = v_user.id
+      AND store_id IS DISTINCT FROM v_target_store;
+
+    DELETE FROM public.legacy_account_repair_issues
+    WHERE auth_user_id = v_user.id;
+  END LOOP;
+END
+$$;
+
+-- Preserve active legacy stores. A store is considered established only when
+-- it has operational data or business contact details. Empty accounts resume
+-- the new wizard instead of being marked ready from the old owner-name value.
+UPDATE public.stores s
+SET business_type = COALESCE(s.business_type, 'other'),
+    onboarding_state = 'ready',
+    onboarding_completed_at = COALESCE(s.onboarding_completed_at, NOW())
+WHERE s.onboarding_state <> 'ready'
+  AND (
+    NULLIF(btrim(COALESCE(s.address, '')), '') IS NOT NULL
+    OR NULLIF(btrim(COALESCE(s.phone, '')), '') IS NOT NULL
+    OR EXISTS (SELECT 1 FROM public.products p WHERE p.store_id = s.id)
+    OR EXISTS (SELECT 1 FROM public.transactions t WHERE t.store_id = s.id)
+  );
+
+-- New accounts keep personal and business identity separate.
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, email)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'full_name', ''),
+    COALESCE(NEW.email, '')
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET full_name = COALESCE(EXCLUDED.full_name, profiles.full_name),
+        email = COALESCE(EXCLUDED.email, profiles.email);
+
+  INSERT INTO public.stores (
+    id, name, owner_id, inventory_enabled, onboarding_state
+  )
+  VALUES (NEW.id, 'Toko baru', NEW.id, FALSE, 'needs_business_type')
+  ON CONFLICT (id) DO NOTHING;
+
+  UPDATE public.profiles
+  SET store_id = NEW.id
+  WHERE id = NEW.id AND store_id IS NULL;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+CREATE OR REPLACE FUNCTION public.assert_verified_owner()
+RETURNS UUID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_store UUID;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.users u
+    WHERE u.id = v_uid AND u.email_confirmed_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Email belum diverifikasi';
+  END IF;
+  SELECT p.store_id INTO v_store
+  FROM public.profiles p
+  WHERE p.id = v_uid;
+  IF v_store IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.stores s
+    WHERE s.id = v_store AND s.owner_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan';
+  END IF;
+  RETURN v_store;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_business_onboarding()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_result JSONB;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Tidak terautentikasi'; END IF;
+  PERFORM public.assert_verified_owner();
+  SELECT jsonb_build_object(
+    'profile_id', p.id,
+    'full_name', p.full_name,
+    'email', p.email,
+    'store_id', s.id,
+    'store_name', s.name,
+    'business_type', s.business_type,
+    'address', s.address,
+    'phone', s.phone,
+    'years_in_business', s.years_in_business,
+    'onboarding_state', s.onboarding_state,
+    'onboarding_completed_at', s.onboarding_completed_at
+  ) INTO v_result
+  FROM public.profiles p
+  JOIN public.stores s ON s.id = p.store_id
+  WHERE p.id = v_uid AND s.owner_id = v_uid;
+  IF v_result IS NULL THEN RAISE EXCEPTION 'Profil usaha tidak ditemukan'; END IF;
+  RETURN v_result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.save_business_type(p_business_type TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.assert_verified_owner();
+BEGIN
+  IF p_business_type NOT IN (
+    'culinary_cafe', 'retail_store', 'minimarket', 'services', 'other'
+  ) THEN RAISE EXCEPTION 'Jenis usaha tidak valid'; END IF;
+  IF (SELECT onboarding_state FROM public.stores WHERE id = v_store) = 'ready' THEN
+    RAISE EXCEPTION 'Onboarding sudah selesai';
+  END IF;
+  UPDATE public.stores
+  SET business_type = p_business_type,
+      onboarding_state = 'needs_business_profile',
+      updated_at = NOW()
+  WHERE id = v_store;
+  RETURN public.get_business_onboarding();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.save_business_profile(
+  p_name TEXT,
+  p_address TEXT DEFAULT NULL,
+  p_phone TEXT DEFAULT NULL,
+  p_years_in_business TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.assert_verified_owner();
+BEGIN
+  IF NULLIF(btrim(COALESCE(p_name, '')), '') IS NULL THEN
+    RAISE EXCEPTION 'Nama usaha wajib diisi';
+  END IF;
+  IF (SELECT business_type FROM public.stores WHERE id = v_store) IS NULL THEN
+    RAISE EXCEPTION 'Pilih jenis usaha terlebih dahulu';
+  END IF;
+  IF (SELECT onboarding_state FROM public.stores WHERE id = v_store) = 'ready' THEN
+    RAISE EXCEPTION 'Onboarding sudah selesai';
+  END IF;
+  UPDATE public.stores
+  SET name = btrim(p_name),
+      address = NULLIF(btrim(COALESCE(p_address, '')), ''),
+      phone = NULLIF(btrim(COALESCE(p_phone, '')), ''),
+      years_in_business = NULLIF(btrim(COALESCE(p_years_in_business, '')), ''),
+      onboarding_state = 'needs_initial_sync',
+      updated_at = NOW()
+  WHERE id = v_store;
+  RETURN public.get_business_onboarding();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.complete_business_onboarding()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.assert_verified_owner();
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.stores
+    WHERE id = v_store
+      AND business_type IS NOT NULL
+      AND NULLIF(btrim(name), '') IS NOT NULL
+      AND onboarding_state IN ('needs_initial_sync', 'ready')
+  ) THEN RAISE EXCEPTION 'Profil usaha belum lengkap'; END IF;
+  UPDATE public.stores
+  SET onboarding_state = 'ready',
+      onboarding_completed_at = COALESCE(onboarding_completed_at, NOW()),
+      updated_at = NOW()
+  WHERE id = v_store;
+  RETURN public.get_business_onboarding();
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.assert_verified_owner() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_business_onboarding() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.save_business_type(TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.save_business_profile(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.complete_business_onboarding() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_business_onboarding() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.save_business_type(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.save_business_profile(TEXT, TEXT, TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.complete_business_onboarding() TO authenticated;
+
+-- Onboarding fields can only change through the validated RPC functions.
+REVOKE UPDATE ON public.stores FROM authenticated;
+GRANT UPDATE (
+  name, address, phone, tax_enabled, tax_rate, inventory_enabled, updated_at
+) ON public.stores TO authenticated;
+
+
+
+-- ================= migrations/20261102_phase1_require_legacy_business_profile.sql =================
+
+-- Correct legacy stores that were marked ready from operational data alone.
+-- Products and transactions keep their existing store_id values.
+
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS business_profile_confirmed_at TIMESTAMPTZ;
+
+COMMENT ON COLUMN public.stores.business_profile_confirmed_at IS
+  'Set only after the owner explicitly completes business onboarding';
+
+-- Existing stores with actual business details do not need to repeat the
+-- wizard. A non-default type also proves an explicit selection was made.
+UPDATE public.stores
+SET business_profile_confirmed_at = COALESCE(
+      business_profile_confirmed_at,
+      onboarding_completed_at,
+      NOW()
+    )
+WHERE onboarding_state = 'ready'
+  AND business_profile_confirmed_at IS NULL
+  AND (
+    business_type IS DISTINCT FROM 'other'
+    OR NULLIF(btrim(COALESCE(address, '')), '') IS NOT NULL
+    OR NULLIF(btrim(COALESCE(phone, '')), '') IS NOT NULL
+    OR NULLIF(btrim(COALESCE(years_in_business, '')), '') IS NOT NULL
+  );
+
+-- The previous backfill used products or transactions as proof that business
+-- onboarding was complete. Those rows prove the store is active, but do not
+-- prove that the owner supplied the new business profile.
+UPDATE public.stores s
+SET business_type = NULL,
+    onboarding_state = 'needs_business_type',
+    onboarding_completed_at = NULL,
+    updated_at = NOW()
+WHERE s.onboarding_state = 'ready'
+  AND s.business_profile_confirmed_at IS NULL
+  AND s.business_type = 'other'
+  AND NULLIF(btrim(COALESCE(s.address, '')), '') IS NULL
+  AND NULLIF(btrim(COALESCE(s.phone, '')), '') IS NULL
+  AND NULLIF(btrim(COALESCE(s.years_in_business, '')), '') IS NULL
+  AND (
+    EXISTS (SELECT 1 FROM public.products p WHERE p.store_id = s.id)
+    OR EXISTS (SELECT 1 FROM public.transactions t WHERE t.store_id = s.id)
+  );
+
+CREATE OR REPLACE FUNCTION public.complete_business_onboarding()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.assert_verified_owner();
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.stores
+    WHERE id = v_store
+      AND business_type IS NOT NULL
+      AND NULLIF(btrim(name), '') IS NOT NULL
+      AND onboarding_state IN ('needs_initial_sync', 'ready')
+  ) THEN RAISE EXCEPTION 'Profil usaha belum lengkap'; END IF;
+  UPDATE public.stores
+  SET onboarding_state = 'ready',
+      onboarding_completed_at = COALESCE(onboarding_completed_at, NOW()),
+      business_profile_confirmed_at = COALESCE(
+        business_profile_confirmed_at,
+        NOW()
+      ),
+      updated_at = NOW()
+  WHERE id = v_store;
+  RETURN public.get_business_onboarding();
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.complete_business_onboarding() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.complete_business_onboarding() TO authenticated;
+
+
+-- ================= migrations/20261103_phase2_01_rbac.sql =================
+
+-- ============================================================================
+-- PHASE 2 / SPRINT 4 — P2-01: RBAC SERVER (peran, izin, keanggotaan toko)
+--
+-- Additive & idempotent. Tidak mengubah tabel/kolom Phase 1.
+-- Default deny: izin hanya diberikan lewat matriks store_role_permissions.
+-- Menu di Flutter hanya UX; otorisasi sebenarnya ada di sini (RLS + RPC).
+-- ============================================================================
+
+-- ── 1. Keanggotaan toko ─────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.store_members (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'staff',
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  invited_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'store_members_role_check'
+      AND conrelid = 'public.store_members'::regclass
+  ) THEN
+    ALTER TABLE public.store_members ADD CONSTRAINT store_members_role_check
+      CHECK (role IN ('owner', 'manager', 'cashier', 'warehouse', 'staff'));
+  END IF;
+END
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_store_members_store_user
+  ON public.store_members (store_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_store_members_user
+  ON public.store_members (user_id) WHERE is_active;
+
+-- ── 2. Matriks izin per peran (sumber kebenaran) ────────────────────────────
+CREATE TABLE IF NOT EXISTS public.store_role_permissions (
+  role TEXT NOT NULL,
+  permission TEXT NOT NULL,
+  PRIMARY KEY (role, permission)
+);
+
+INSERT INTO public.store_role_permissions (role, permission) VALUES
+  -- Owner: seluruh izin
+  ('owner', 'store.settings'), ('owner', 'store.tax'),
+  ('owner', 'staff.manage'),
+  ('owner', 'pos.sell'), ('owner', 'pos.void'), ('owner', 'pos.discount'),
+  ('owner', 'reports.view'),
+  ('owner', 'products.manage'), ('owner', 'products.price.edit'),
+  ('owner', 'purchasing.manage'), ('owner', 'purchasing.receive'),
+  ('owner', 'inventory.view'), ('owner', 'inventory.adjust'),
+  ('owner', 'opname.count'), ('owner', 'opname.review'),
+  ('owner', 'opname.approve'), ('owner', 'opname.post'),
+  ('owner', 'opname.exception'),
+  ('owner', 'shift.open'), ('owner', 'shift.close'),
+  ('owner', 'shift.manage'), ('owner', 'shift.cash_movement'),
+  -- Manager: operasi harian, tanpa pengaturan toko/pajak/kelola staf
+  ('manager', 'pos.sell'), ('manager', 'pos.void'), ('manager', 'pos.discount'),
+  ('manager', 'reports.view'),
+  ('manager', 'products.manage'), ('manager', 'products.price.edit'),
+  ('manager', 'purchasing.manage'), ('manager', 'purchasing.receive'),
+  ('manager', 'inventory.view'), ('manager', 'inventory.adjust'),
+  ('manager', 'opname.count'), ('manager', 'opname.review'),
+  ('manager', 'opname.approve'), ('manager', 'opname.post'),
+  ('manager', 'opname.exception'),
+  ('manager', 'shift.open'), ('manager', 'shift.close'),
+  ('manager', 'shift.manage'), ('manager', 'shift.cash_movement'),
+  -- Kasir: POS + shift miliknya sendiri
+  ('cashier', 'pos.sell'), ('cashier', 'pos.discount'),
+  ('cashier', 'inventory.view'),
+  ('cashier', 'shift.open'), ('cashier', 'shift.close'),
+  ('cashier', 'shift.cash_movement'),
+  -- Gudang: produk, stok, penerimaan, hitung opname
+  ('warehouse', 'products.manage'),
+  ('warehouse', 'purchasing.manage'), ('warehouse', 'purchasing.receive'),
+  ('warehouse', 'inventory.view'), ('warehouse', 'inventory.adjust'),
+  ('warehouse', 'opname.count'), ('warehouse', 'opname.review'),
+  -- Staf: baca stok + bantu hitung
+  ('staff', 'inventory.view'), ('staff', 'opname.count')
+ON CONFLICT (role, permission) DO NOTHING;
+
+-- ── 3. Helper otorisasi ─────────────────────────────────────────────────────
+
+-- Peran efektif user pada sebuah toko (owner menang atas membership).
+CREATE OR REPLACE FUNCTION public.store_role_of(
+  p_store_id UUID,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH actor AS (SELECT COALESCE(p_user_id, auth.uid()) AS uid)
+  SELECT CASE
+    WHEN a.uid IS NULL OR p_store_id IS NULL THEN NULL
+    WHEN EXISTS (
+      SELECT 1 FROM public.stores s
+      WHERE s.id = p_store_id AND s.owner_id = a.uid
+    ) THEN 'owner'
+    ELSE (
+      SELECT m.role
+      FROM public.store_members m
+      WHERE m.store_id = p_store_id
+        AND m.user_id = a.uid
+        AND m.is_active
+      LIMIT 1
+    )
+  END
+  FROM actor a;
+$$;
+
+CREATE OR REPLACE FUNCTION public.has_store_permission(
+  p_store_id UUID,
+  p_permission TEXT,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH actor AS (SELECT COALESCE(p_user_id, auth.uid()) AS uid),
+       r AS (
+         SELECT public.store_role_of(p_store_id, (SELECT uid FROM actor)) AS role
+       )
+  SELECT COALESCE(
+    (SELECT role FROM r) = 'owner'
+    OR EXISTS (
+      SELECT 1
+      FROM r
+      JOIN public.store_role_permissions rp ON rp.role = r.role
+      WHERE rp.permission = p_permission
+    ),
+    FALSE
+  );
+$$;
+
+-- Dipakai di dalam SECURITY DEFINER RPC: menolak dengan pesan yang tidak
+-- membocorkan detail internal.
+CREATE OR REPLACE FUNCTION public.require_store_permission(
+  p_store_id UUID,
+  p_permission TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+  IF p_store_id IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+  IF NOT public.has_store_permission(p_store_id, p_permission) THEN
+    RAISE EXCEPTION 'Akses ditolak: izin % diperlukan', p_permission
+      USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+
+-- Kompatibilitas: `current_store_id()` tetap dari migration Phase 1.
+CREATE OR REPLACE FUNCTION public.current_store_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.store_role_of(public.current_store_id(), auth.uid());
+$$;
+
+REVOKE ALL ON FUNCTION public.store_role_of(UUID, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.has_store_permission(UUID, TEXT, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.require_store_permission(UUID, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.current_store_role() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.store_role_of(UUID, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.has_store_permission(UUID, TEXT, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.require_store_permission(UUID, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.current_store_role() TO authenticated;
+
+-- ── 4. Trigger: pemilik toko selalu menjadi anggota ber-peran owner ─────────
+CREATE OR REPLACE FUNCTION public.ensure_store_owner_membership()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.owner_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO public.store_members (store_id, user_id, role, is_active)
+  VALUES (NEW.id, NEW.owner_id, 'owner', TRUE)
+  ON CONFLICT (store_id, user_id) DO UPDATE
+    SET role = 'owner', is_active = TRUE, updated_at = NOW();
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_ensure_store_owner_membership ON public.stores;
+CREATE TRIGGER trg_ensure_store_owner_membership
+  AFTER INSERT OR UPDATE OF owner_id ON public.stores
+  FOR EACH ROW EXECUTE FUNCTION public.ensure_store_owner_membership();
+
+-- Backfill: pemilik toko existing menjadi anggota owner (tanpa menyentuh data lain).
+INSERT INTO public.store_members (store_id, user_id, role, is_active)
+SELECT s.id, s.owner_id, 'owner', TRUE
+FROM public.stores s
+WHERE s.owner_id IS NOT NULL
+ON CONFLICT (store_id, user_id) DO UPDATE
+  SET role = 'owner', is_active = TRUE, updated_at = NOW();
+
+-- ── 5. RLS ─────────────────────────────────────────────────────────────────
+ALTER TABLE public.store_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.store_role_permissions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Members can view own membership" ON public.store_members;
+CREATE POLICY "Members can view own membership"
+  ON public.store_members FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND (
+      user_id = auth.uid()
+      OR public.has_store_permission(store_id, 'staff.manage')
+      OR public.has_store_permission(store_id, 'reports.view')
+    )
+  );
+
+-- Tidak ada policy INSERT/UPDATE/DELETE: perubahan peran hanya lewat RPC
+-- SECURITY DEFINER di bawah, sehingga user tidak bisa menaikkan perannya
+-- sendiri (privilege escalation).
+DROP POLICY IF EXISTS "Authenticated can read role permissions" ON public.store_role_permissions;
+CREATE POLICY "Authenticated can read role permissions"
+  ON public.store_role_permissions FOR SELECT TO authenticated
+  USING (TRUE);
+
+REVOKE INSERT, UPDATE, DELETE ON public.store_members FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.store_role_permissions FROM authenticated, anon;
+GRANT SELECT ON public.store_members TO authenticated;
+GRANT SELECT ON public.store_role_permissions TO authenticated;
+
+-- ── 6. RPC pengelolaan anggota ─────────────────────────────────────────────
+
+-- Tambahkan anggota berdasarkan email (dipakai hanya untuk pencarian saat
+-- undangan; setelah tersimpan, relasi selalu memakai user id yang stabil).
+CREATE OR REPLACE FUNCTION public.upsert_store_member(
+  p_email TEXT,
+  p_role TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_email TEXT := NULLIF(btrim(lower(COALESCE(p_email, ''))), '');
+  v_role TEXT := NULLIF(btrim(lower(COALESCE(p_role, ''))), '');
+  v_user UUID;
+  v_existing TEXT;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'staff.manage');
+
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Email anggota wajib diisi';
+  END IF;
+  IF v_role IS NULL OR v_role NOT IN ('manager', 'cashier', 'warehouse', 'staff') THEN
+    RAISE EXCEPTION 'Peran tidak valid: %', COALESCE(v_role, '(kosong)');
+  END IF;
+
+  SELECT p.id INTO v_user
+  FROM public.profiles p
+  WHERE lower(btrim(p.email)) = v_email
+  LIMIT 1;
+
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'Pengguna dengan email tersebut belum terdaftar';
+  END IF;
+
+  IF v_user = auth.uid() THEN
+    RAISE EXCEPTION 'Tidak dapat mengubah peran akun sendiri';
+  END IF;
+
+  SELECT m.role INTO v_existing
+  FROM public.store_members m
+  WHERE m.store_id = v_store AND m.user_id = v_user
+  FOR UPDATE;
+
+  IF v_existing = 'owner' THEN
+    RAISE EXCEPTION 'Peran pemilik toko tidak dapat diubah';
+  END IF;
+
+  INSERT INTO public.store_members (store_id, user_id, role, is_active, invited_by)
+  VALUES (v_store, v_user, v_role, TRUE, auth.uid())
+  ON CONFLICT (store_id, user_id) DO UPDATE
+    SET role = EXCLUDED.role,
+        is_active = TRUE,
+        invited_by = auth.uid(),
+        updated_at = NOW();
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_id, detail)
+  VALUES (v_store, auth.uid(), 'member.role_set', v_user, jsonb_build_object('role', v_role));
+
+  RETURN jsonb_build_object('user_id', v_user, 'role', v_role, 'store_id', v_store);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.deactivate_store_member(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_role TEXT;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'staff.manage');
+
+  IF p_user_id = auth.uid() THEN
+    RAISE EXCEPTION 'Tidak dapat menonaktifkan akun sendiri';
+  END IF;
+
+  SELECT m.role INTO v_role
+  FROM public.store_members m
+  WHERE m.store_id = v_store AND m.user_id = p_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Anggota tidak ditemukan';
+  END IF;
+  IF v_role = 'owner' THEN
+    RAISE EXCEPTION 'Peran pemilik toko tidak dapat dinonaktifkan';
+  END IF;
+
+  UPDATE public.store_members
+  SET is_active = FALSE, updated_at = NOW()
+  WHERE store_id = v_store AND user_id = p_user_id;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_id)
+  VALUES (v_store, auth.uid(), 'member.deactivated', p_user_id);
+
+  RETURN jsonb_build_object('user_id', p_user_id, 'is_active', FALSE);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.upsert_store_member(TEXT, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.deactivate_store_member(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.upsert_store_member(TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.deactivate_store_member(UUID) TO authenticated;
+
+-- ── 7. Audit aktivitas toko (dipakai RBAC, pembelian, opname, shift) ───────
+CREATE TABLE IF NOT EXISTS public.store_activity_log (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  actor_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  target_type TEXT,
+  target_id UUID,
+  detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_store_activity_log_store
+  ON public.store_activity_log (store_id, created_at DESC);
+
+ALTER TABLE public.store_activity_log ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Managers can view store activity" ON public.store_activity_log;
+CREATE POLICY "Managers can view store activity"
+  ON public.store_activity_log FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND public.has_store_permission(store_id, 'reports.view')
+  );
+
+REVOKE INSERT, UPDATE, DELETE ON public.store_activity_log FROM authenticated, anon;
+GRANT SELECT ON public.store_activity_log TO authenticated;
+
+-- ── 8. Izin minimum untuk membaca daftar anggota pada layar tim ────────────
+-- `staff.manage` (owner) dan `reports.view` (manager) sudah dicakup pada
+-- policy di atas; kasir hanya melihat barisnya sendiri.
+
+COMMENT ON TABLE public.store_members IS
+  'Keanggotaan user pada toko beserta peran operasional (owner/manager/cashier/warehouse/staff).';
+COMMENT ON TABLE public.store_role_permissions IS
+  'Matriks izin server-side, default deny. Menambah izin = migration baru.';
+COMMENT ON FUNCTION public.has_store_permission(UUID, TEXT, UUID) IS
+  'Cek izin efektif user pada toko. Flutter hanya menyalin hasil ini untuk UX.';
+
+
+-- ================= migrations/20261103_phase2_01b_member_backfill.sql =================
+
+-- ============================================================================
+-- PHASE 2 — backfill keanggotaan minimal untuk akun operasional lama.
+--
+-- Prinsip: default deny. User yang profilnya menunjuk toko milik orang lain
+-- (skenario tim lama) diberi peran minimum `staff` agar tidak kehilangan
+-- akses baca sama sekali. Promosi peran dilakukan pemilik lewat RPC
+-- `upsert_store_member`, bukan otomatis di migrasi ini.
+-- Idempoten: hanya menambah baris yang belum ada.
+-- ============================================================================
+
+INSERT INTO public.store_members (store_id, user_id, role, is_active)
+SELECT p.store_id, p.id, 'staff', TRUE
+FROM public.profiles p
+JOIN public.stores s ON s.id = p.store_id
+WHERE p.store_id IS NOT NULL
+  AND s.owner_id IS DISTINCT FROM p.id
+ON CONFLICT (store_id, user_id) DO NOTHING;
+
+COMMENT ON TABLE public.store_members IS
+  'Keanggotaan user pada toko. Pemilik toko otomatis berperan owner; akun lama tanpa peran eksplisit dicatat sebagai staff oleh migration Phase 2.';
+
+
+-- ================= migrations/20261103_phase2_02_product_metadata.sql =================
+
+-- ============================================================================
+-- PHASE 2 / SPRINT 4 — P2-02: METADATA PRODUK
+--
+-- Additive & idempotent. Menambah SKU/barcode (unik per toko bila diisi),
+-- satuan, harga beli, klasifikasi jasa, batas stok minimum, foto.
+-- Tidak menyentuh produk existing selain backfill kolom baru secara aman.
+-- ============================================================================
+
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS sku TEXT,
+  ADD COLUMN IF NOT EXISTS barcode TEXT,
+  ADD COLUMN IF NOT EXISTS unit TEXT,
+  ADD COLUMN IF NOT EXISTS purchase_price INTEGER,
+  ADD COLUMN IF NOT EXISTS is_service BOOLEAN,
+  ADD COLUMN IF NOT EXISTS min_stock INTEGER,
+  ADD COLUMN IF NOT EXISTS image_url TEXT,
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN;
+
+-- Backfill sekali saja (kolom dibiarkan nullable sampai nilai aman terisi).
+UPDATE public.products SET unit = 'pcs' WHERE unit IS NULL;
+UPDATE public.products SET min_stock = 0 WHERE min_stock IS NULL;
+UPDATE public.products SET is_active = TRUE WHERE is_active IS NULL;
+
+-- Produk lama yang tidak melacak stok berperilaku seperti jasa/non-stok.
+-- Harga beli TIDAK dikarang: tetap NULL sampai pemilik mengisi.
+UPDATE public.products
+SET is_service = NOT COALESCE(track_stock, FALSE)
+WHERE is_service IS NULL;
+
+ALTER TABLE public.products
+  ALTER COLUMN unit SET DEFAULT 'pcs',
+  ALTER COLUMN min_stock SET DEFAULT 0,
+  ALTER COLUMN is_active SET DEFAULT TRUE,
+  ALTER COLUMN is_service SET DEFAULT FALSE;
+
+ALTER TABLE public.products
+  ALTER COLUMN unit SET NOT NULL,
+  ALTER COLUMN min_stock SET NOT NULL,
+  ALTER COLUMN is_active SET NOT NULL,
+  ALTER COLUMN is_service SET NOT NULL;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'products_purchase_price_non_negative'
+      AND conrelid = 'public.products'::regclass
+  ) THEN
+    ALTER TABLE public.products ADD CONSTRAINT products_purchase_price_non_negative
+      CHECK (purchase_price IS NULL OR purchase_price >= 0);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'products_min_stock_non_negative'
+      AND conrelid = 'public.products'::regclass
+  ) THEN
+    ALTER TABLE public.products ADD CONSTRAINT products_min_stock_non_negative
+      CHECK (min_stock >= 0);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'products_unit_not_blank'
+      AND conrelid = 'public.products'::regclass
+  ) THEN
+    ALTER TABLE public.products ADD CONSTRAINT products_unit_not_blank
+      CHECK (btrim(unit) <> '');
+  END IF;
+END
+$$;
+
+-- SKU/barcode unik per toko HANYA bila diisi (string kosong = tidak diisi).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_products_store_sku_unique
+  ON public.products (store_id, upper(btrim(sku)))
+  WHERE sku IS NOT NULL AND btrim(sku) <> '';
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_products_store_barcode_unique
+  ON public.products (store_id, btrim(barcode))
+  WHERE barcode IS NOT NULL AND btrim(barcode) <> '';
+
+CREATE INDEX IF NOT EXISTS idx_products_store_active
+  ON public.products (store_id, is_active);
+
+-- Sanitasi nilai kosong menjadi NULL supaya constraint unik tidak bertenista.
+UPDATE public.products SET sku = NULL WHERE sku IS NOT NULL AND btrim(sku) = '';
+UPDATE public.products SET barcode = NULL WHERE barcode IS NOT NULL AND btrim(barcode) = '';
+
+COMMENT ON COLUMN public.products.sku IS 'Kode internal produk, unik per toko bila diisi.';
+COMMENT ON COLUMN public.products.barcode IS 'Barcode produk, unik per toko bila diisi.';
+COMMENT ON COLUMN public.products.purchase_price IS 'Harga beli terakhir/manual; NULL bila belum diketahui (jangan dikarang).';
+COMMENT ON COLUMN public.products.is_service IS 'TRUE = jasa/non-stok; tidak pernah menghasilkan mutasi stok.';
+COMMENT ON COLUMN public.products.min_stock IS 'Ambang peringatan stok rendah (bukan pembatas transaksi).';
+
+
+-- ================= migrations/20261103_phase2_03_stock_ledger.sql =================
+
+-- ============================================================================
+-- PHASE 2 / SPRINT 4 — P2-03: STOCK LEDGER SEBAGAI SATU-SATUNYA JEJAK MUTASI
+--
+-- Additive & idempotent terhadap skema Phase 1.
+--
+-- Kontrak:
+--  * Setiap perubahan `products.current_stock` wajib menghasilkan TEPAT satu
+--    baris `stock_movements`, di transaksi DB yang sama (commit/rollback bersama).
+--  * `apply_stock_movement()` adalah satu-satunya penulis stok. Fungsi ini
+--    tidak dapat dipanggil `authenticated`; hanya RPC resmi (SECURITY DEFINER).
+--  * Trigger `guard_stock_write` menolak UPDATE `products.current_stock` di luar
+--    jalur ledger, termasuk UPDATE langsung lewat PostgREST.
+--  * Idempotency: `(store_id, idempotency_key)` unik → retry jaringan/klik ganda
+--    tidak menggandakan mutasi.
+-- ============================================================================
+
+-- ── 1. Tabel ledger ────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.stock_movements (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sequence BIGINT GENERATED ALWAYS AS IDENTITY,
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES public.products(id) ON DELETE RESTRICT,
+  movement_type TEXT NOT NULL,
+  quantity_delta INTEGER NOT NULL,
+  balance_after INTEGER NOT NULL,
+  source_type TEXT,
+  source_id UUID,
+  source_item_id UUID,
+  actor_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  idempotency_key TEXT,
+  notes TEXT,
+  occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'stock_movements_type_check'
+      AND conrelid = 'public.stock_movements'::regclass
+  ) THEN
+    ALTER TABLE public.stock_movements ADD CONSTRAINT stock_movements_type_check
+      CHECK (movement_type IN (
+        'opening_balance', 'sale', 'void', 'purchase_receipt', 'receipt_reversal',
+        'opname_adjustment', 'adjustment', 'transfer_in', 'transfer_out', 'refund'
+      ));
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'stock_movements_nonzero_delta'
+      AND conrelid = 'public.stock_movements'::regclass
+  ) THEN
+    ALTER TABLE public.stock_movements ADD CONSTRAINT stock_movements_nonzero_delta
+      CHECK (quantity_delta <> 0);
+  END IF;
+END
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_movements_idempotency
+  ON public.stock_movements (store_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_stock_movements_store_seq
+  ON public.stock_movements (store_id, sequence DESC);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_product_seq
+  ON public.stock_movements (product_id, sequence DESC);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_source
+  ON public.stock_movements (source_type, source_id);
+
+COMMENT ON TABLE public.stock_movements IS
+  'Ledger mutasi stok append-only. Saldo products.current_stock wajib sama dengan saldo movement terakhir.';
+COMMENT ON COLUMN public.stock_movements.sequence IS
+  'Urutan global (identity) untuk membandingkan cutoff hitung opname dengan penjualan.';
+COMMENT ON COLUMN public.stock_movements.balance_after IS
+  'Saldo produk setelah mutasi ini terjadi (audit trail).';
+
+-- ── 2. Idempotency RPC (hasil response disimpan) ──────────────────────────
+CREATE TABLE IF NOT EXISTS public.rpc_idempotency (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  scope TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  response JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (store_id, scope, idempotency_key)
+);
+
+ALTER TABLE public.rpc_idempotency ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.rpc_idempotency FROM PUBLIC, anon, authenticated;
+
+-- ── 3. Placeholder resolusi shift (diisi ulang oleh migration Sprint 7) ────
+-- Dipakai create_transaction_with_items agar urutan migration tetap aman.
+CREATE OR REPLACE FUNCTION public.resolve_active_shift(p_store_id UUID)
+RETURNS UUID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.resolve_active_shift(UUID) FROM PUBLIC, anon;
+
+-- Kolom shift pada transaksi (FK ditambahkan oleh migration Sprint 7).
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS shift_id UUID;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_shift
+  ON public.transactions (shift_id);
+
+-- ── 4. Penjaga kolom stok ─────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.guard_stock_column_write()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.current_stock IS DISTINCT FROM OLD.current_stock
+     AND COALESCE(current_setting('app.stock_write', TRUE), '') <> 'on' THEN
+    RAISE EXCEPTION
+      'Stok hanya dapat diubah melalui ledger stok (RPC resmi). Gunakan penerimaan barang, transaksi, atau stok opname.'
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_stock_column_write ON public.products;
+CREATE TRIGGER trg_guard_stock_column_write
+  BEFORE UPDATE ON public.products
+  FOR EACH ROW EXECUTE FUNCTION public.guard_stock_column_write();
+
+-- Klien tidak boleh mengirim `current_stock` pada UPDATE produk. Insert produk
+-- baru tetap diizinkan (stok awal dicatat oleh trigger saldo awal di bawah).
+REVOKE UPDATE (current_stock) ON public.products FROM authenticated, anon;
+
+-- ── 5. Fungsi inti ledger ─────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.apply_stock_movement(
+  p_store_id UUID,
+  p_product_id UUID,
+  p_movement_type TEXT,
+  p_delta INTEGER,
+  p_source_type TEXT DEFAULT NULL,
+  p_source_id UUID DEFAULT NULL,
+  p_source_item_id UUID DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL,
+  p_notes TEXT DEFAULT NULL,
+  p_actor_id UUID DEFAULT NULL,
+  p_allow_negative BOOLEAN DEFAULT FALSE
+)
+RETURNS public.stock_movements
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_existing public.stock_movements%ROWTYPE;
+  v_product public.products%ROWTYPE;
+  v_balance INTEGER;
+  v_actor UUID := COALESCE(p_actor_id, auth.uid());
+  v_movement public.stock_movements%ROWTYPE;
+BEGIN
+  IF p_store_id IS NULL OR p_product_id IS NULL THEN
+    RAISE EXCEPTION 'Toko dan produk wajib diisi';
+  END IF;
+  IF p_delta IS NULL OR p_delta = 0 THEN
+    RAISE EXCEPTION 'Perubahan stok tidak boleh nol';
+  END IF;
+
+  IF p_idempotency_key IS NOT NULL THEN
+    SELECT * INTO v_existing
+    FROM public.stock_movements
+    WHERE store_id = p_store_id AND idempotency_key = p_idempotency_key;
+
+    IF FOUND THEN
+      RETURN v_existing;
+    END IF;
+  END IF;
+
+  SELECT * INTO v_product
+  FROM public.products
+  WHERE id = p_product_id AND store_id = p_store_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Produk tidak ditemukan pada toko ini';
+  END IF;
+
+  IF v_product.is_service OR NOT v_product.track_stock THEN
+    RAISE EXCEPTION 'Produk % tidak melacak stok (jasa/non-stok)', v_product.name;
+  END IF;
+
+  v_balance := v_product.current_stock + p_delta;
+
+  IF v_balance < 0 AND NOT COALESCE(p_allow_negative, FALSE) THEN
+    RAISE EXCEPTION 'Stok tidak cukup untuk produk % (saldo: %, diminta: %)',
+      v_product.name, v_product.current_stock, p_delta
+      USING ERRCODE = '23514';
+  END IF;
+
+  PERFORM set_config('app.stock_write', 'on', TRUE);
+
+  UPDATE public.products
+  SET current_stock = v_balance,
+      updated_at = NOW()
+  WHERE id = v_product.id;
+
+  PERFORM set_config('app.stock_write', 'off', TRUE);
+
+  BEGIN
+    INSERT INTO public.stock_movements (
+      store_id, product_id, movement_type, quantity_delta, balance_after,
+      source_type, source_id, source_item_id, actor_id, idempotency_key, notes
+    )
+    VALUES (
+      p_store_id, p_product_id, p_movement_type, p_delta, v_balance,
+      p_source_type, p_source_id, p_source_item_id, v_actor,
+      p_idempotency_key, NULLIF(btrim(COALESCE(p_notes, '')), '')
+    )
+    RETURNING * INTO v_movement;
+  EXCEPTION
+    WHEN unique_violation THEN
+      -- Retry bersamaan dengan idempotency key yang sama: pakai baris pemenang.
+      SELECT * INTO v_movement
+      FROM public.stock_movements
+      WHERE store_id = p_store_id AND idempotency_key = p_idempotency_key;
+      RETURN v_movement;
+  END;
+
+  RETURN v_movement;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.apply_stock_movement(
+  UUID, UUID, TEXT, INTEGER, TEXT, UUID, UUID, TEXT, TEXT, UUID, BOOLEAN
+) FROM PUBLIC, anon, authenticated;
+
+-- ── 6. Saldo awal untuk data yang sudah ada (bukan riwayat palsu) ─────────
+INSERT INTO public.stock_movements (
+  store_id, product_id, movement_type, quantity_delta, balance_after,
+  source_type, actor_id, idempotency_key, notes, occurred_at
+)
+SELECT p.store_id,
+       p.id,
+       'opening_balance',
+       p.current_stock,
+       p.current_stock,
+       'migration',
+       p.created_by,
+       'opening:' || p.id::text,
+       'Saldo awal saat ledger stok Phase 2 diaktifkan',
+       NOW()
+FROM public.products p
+WHERE p.store_id IS NOT NULL
+  AND p.track_stock
+  AND NOT p.is_service
+  AND p.current_stock <> 0
+  AND NOT EXISTS (
+    SELECT 1 FROM public.stock_movements m
+    WHERE m.product_id = p.id AND m.store_id = p.store_id
+  )
+ON CONFLICT (store_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING;
+
+-- Stok awal produk baru (INSERT) dicatat otomatis sebagai opening_balance.
+CREATE OR REPLACE FUNCTION public.record_product_opening_stock()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.current_stock IS NOT NULL
+     AND NEW.current_stock <> 0
+     AND NEW.store_id IS NOT NULL
+     AND NEW.track_stock
+     AND NOT COALESCE(NEW.is_service, FALSE) THEN
+    INSERT INTO public.stock_movements (
+      store_id, product_id, movement_type, quantity_delta, balance_after,
+      source_type, actor_id, idempotency_key, notes
+    )
+    VALUES (
+      NEW.store_id, NEW.id, 'opening_balance', NEW.current_stock, NEW.current_stock,
+      'product', COALESCE(NEW.created_by, auth.uid()),
+      'opening:' || NEW.id::text, 'Stok awal produk baru'
+    )
+    ON CONFLICT (store_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_record_product_opening_stock ON public.products;
+CREATE TRIGGER trg_record_product_opening_stock
+  AFTER INSERT ON public.products
+  FOR EACH ROW EXECUTE FUNCTION public.record_product_opening_stock();
+
+-- ── 7. RPC stok awal produk (pengganti edit current_stock dari klien) ────
+CREATE OR REPLACE FUNCTION public.set_product_opening_stock(
+  p_product_id UUID,
+  p_quantity INTEGER,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_product public.products%ROWTYPE;
+  v_delta INTEGER;
+  v_movement public.stock_movements%ROWTYPE;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'inventory.adjust');
+
+  IF p_quantity IS NULL OR p_quantity < 0 THEN
+    RAISE EXCEPTION 'Jumlah stok tidak valid';
+  END IF;
+
+  SELECT * INTO v_product
+  FROM public.products
+  WHERE id = p_product_id AND store_id = v_store
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Produk tidak ditemukan pada toko ini';
+  END IF;
+  IF v_product.is_service OR NOT v_product.track_stock THEN
+    RAISE EXCEPTION 'Produk jasa/non-stok tidak memiliki saldo stok';
+  END IF;
+
+  v_delta := p_quantity - v_product.current_stock;
+  IF v_delta = 0 THEN
+    RETURN jsonb_build_object('product_id', p_product_id, 'balance', p_quantity, 'changed', FALSE);
+  END IF;
+
+  v_movement := public.apply_stock_movement(
+    v_store, p_product_id, 'adjustment', v_delta,
+    'manual_adjustment', NULL, NULL,
+    'adjust:' || p_product_id::text || ':' || extract(epoch FROM clock_timestamp())::text,
+    COALESCE(NULLIF(btrim(COALESCE(p_reason, '')), ''), 'Penyesuaian stok manual oleh pengguna berizin')
+  );
+
+  RETURN jsonb_build_object(
+    'product_id', p_product_id,
+    'balance', v_movement.balance_after,
+    'delta', v_movement.quantity_delta,
+    'movement_id', v_movement.id,
+    'changed', TRUE
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_product_opening_stock(UUID, INTEGER, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_product_opening_stock(UUID, INTEGER, TEXT) TO authenticated;
+
+-- ── 8. RLS ledger & riwayat ───────────────────────────────────────────────
+ALTER TABLE public.stock_movements ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Store can view stock movements" ON public.stock_movements;
+CREATE POLICY "Store can view stock movements"
+  ON public.stock_movements FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND public.has_store_permission(store_id, 'inventory.view')
+  );
+
+REVOKE INSERT, UPDATE, DELETE ON public.stock_movements FROM authenticated, anon;
+GRANT SELECT ON public.stock_movements TO authenticated;
+
+-- ── 9. create_transaction_with_items v7 ───────────────────────────────────
+-- Signature lama (8 argumen) dipertahankan namanya; parameter idempotency
+-- ditambahkan dengan DEFAULT sehingga pemanggil lama tetap kompatibel.
+DROP FUNCTION IF EXISTS public.create_transaction_with_items(
+  TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT
+);
+
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB,
+  p_discount_amount INTEGER DEFAULT 0,
+  p_is_tax_exempt BOOLEAN DEFAULT FALSE,
+  p_tax_exempt_reason TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID;
+  v_store UUID;
+  v_tax_enabled BOOLEAN;
+  v_tax_rate NUMERIC(5, 2);
+  v_inventory_enabled BOOLEAN;
+  v_shift UUID;
+  v_transaction_id UUID;
+  v_cached JSONB;
+  v_result JSONB;
+  v_item JSONB;
+  v_line RECORD;
+  v_product_id UUID;
+  v_qty INTEGER;
+  v_line_no INTEGER := 0;
+  v_item_discount INTEGER;
+  v_db_name TEXT;
+  v_db_price INTEGER;
+  v_track_stock BOOLEAN;
+  v_is_service BOOLEAN;
+  v_current_stock INTEGER;
+  v_line_sub INTEGER;
+  v_items_sum INTEGER := 0;
+  v_taxable_base INTEGER;
+  v_tax INTEGER := 0;
+  v_total INTEGER;
+  v_final_tax_exempt BOOLEAN := FALSE;
+  v_final_tax_exempt_reason TEXT;
+  v_built_items JSONB := '[]'::jsonb;
+  v_key TEXT;
+BEGIN
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  SELECT p.store_id,
+         COALESCE(s.tax_enabled, FALSE),
+         COALESCE(s.tax_rate, 0),
+         COALESCE(s.inventory_enabled, FALSE)
+  INTO v_store, v_tax_enabled, v_tax_rate, v_inventory_enabled
+  FROM public.profiles p
+  LEFT JOIN public.stores s ON s.id = p.store_id
+  WHERE p.id = v_uid;
+
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  PERFORM public.require_store_permission(v_store, 'pos.sell');
+
+  IF p_cashier_id IS NOT NULL AND p_cashier_id <> v_uid THEN
+    RAISE EXCEPTION 'cashier_id tidak sesuai dengan pengguna yang login';
+  END IF;
+
+  IF p_payment_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Metode pembayaran tidak valid: %. Harus Cash, EDC, atau Transfer.', p_payment_method;
+  END IF;
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+    RAISE EXCEPTION 'Daftar item harus berupa array JSON';
+  END IF;
+
+  IF jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Transaksi wajib memiliki minimal satu item';
+  END IF;
+
+  IF p_discount_amount IS NULL OR p_discount_amount < 0 THEN
+    RAISE EXCEPTION 'Diskon transaksi tidak boleh bernilai negatif';
+  END IF;
+
+  IF p_idempotency_key IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext('txn:' || v_store::text || ':' || p_idempotency_key));
+
+    SELECT response INTO v_cached
+    FROM public.rpc_idempotency
+    WHERE store_id = v_store
+      AND scope = 'create_transaction'
+      AND idempotency_key = p_idempotency_key;
+
+    IF FOUND THEN
+      RETURN v_cached;
+    END IF;
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    BEGIN
+      v_product_id := NULLIF(btrim(v_item->>'product_id'), '')::UUID;
+    EXCEPTION
+      WHEN invalid_text_representation THEN
+        RAISE EXCEPTION 'product_id tidak valid';
+    END;
+
+    IF v_product_id IS NULL THEN
+      RAISE EXCEPTION 'Setiap item wajib memiliki product_id yang valid';
+    END IF;
+
+    v_qty := (v_item->>'quantity')::INTEGER;
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas item tidak valid (harus > 0)';
+    END IF;
+
+    v_item_discount := COALESCE((v_item->>'discount_amount')::INTEGER, 0);
+    IF v_item_discount < 0 THEN
+      RAISE EXCEPTION 'Diskon item tidak boleh negatif';
+    END IF;
+
+    SELECT pr.name, pr.price, pr.track_stock,
+           COALESCE(pr.is_service, FALSE)
+    INTO v_db_name, v_db_price, v_track_stock, v_is_service
+    FROM public.products pr
+    WHERE pr.id = v_product_id
+      AND pr.store_id = v_store;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Produk % tidak ditemukan atau bukan milik toko ini', v_product_id;
+    END IF;
+
+    IF v_is_service AND v_track_stock THEN
+      RAISE EXCEPTION 'Produk % dikonfigurasi sebagai jasa tetapi melacak stok', v_db_name;
+    END IF;
+
+    IF v_item_discount > (v_qty * v_db_price) THEN
+      RAISE EXCEPTION 'Diskon item (%) melebihi subtotal produk (%) untuk %',
+                      v_item_discount, (v_qty * v_db_price), v_db_name;
+    END IF;
+
+    v_line_sub := (v_qty * v_db_price) - v_item_discount;
+    v_items_sum := v_items_sum + v_line_sub;
+
+    v_built_items := v_built_items || jsonb_build_array(jsonb_build_object(
+      'product_id', v_product_id,
+      'product_name', v_db_name,
+      'product_price', v_db_price,
+      'quantity', v_qty,
+      'discount_amount', v_item_discount,
+      'subtotal', v_line_sub
+    ));
+  END LOOP;
+
+  IF p_discount_amount > v_items_sum THEN
+    RAISE EXCEPTION 'Diskon transaksi (%) melebihi total subtotal item (%)', p_discount_amount, v_items_sum;
+  END IF;
+
+  v_taxable_base := GREATEST(0, v_items_sum - p_discount_amount);
+
+  IF p_is_tax_exempt THEN
+    v_final_tax_exempt := TRUE;
+    v_final_tax_exempt_reason := NULLIF(btrim(p_tax_exempt_reason), '');
+    IF v_final_tax_exempt_reason IS NULL THEN
+      RAISE EXCEPTION 'Alasan bebas pajak wajib diisi jika transaksi bebas pajak diaktifkan';
+    END IF;
+    v_tax := 0;
+  ELSIF v_tax_enabled AND v_tax_rate > 0 THEN
+    v_final_tax_exempt := FALSE;
+    v_final_tax_exempt_reason := NULL;
+    v_tax := ROUND((v_taxable_base * v_tax_rate / 100.0)::numeric, 0)::integer;
+    IF v_tax < 0 THEN
+      v_tax := 0;
+    END IF;
+  ELSE
+    v_final_tax_exempt := FALSE;
+    v_final_tax_exempt_reason := NULL;
+    v_tax := 0;
+  END IF;
+
+  v_total := v_taxable_base + v_tax;
+
+  IF v_total < 0 THEN
+    RAISE EXCEPTION 'Total transaksi tidak boleh bernilai negatif';
+  END IF;
+
+  IF p_total_amount IS NOT NULL
+     AND ABS(p_total_amount - v_total) > 1
+     AND ABS(p_total_amount - v_taxable_base) > 1 THEN
+    RAISE EXCEPTION 'Total tidak sesuai perhitungan server (diharapkan: %, diterima: %)',
+                    v_total, p_total_amount;
+  END IF;
+
+  v_shift := public.resolve_active_shift(v_store);
+
+  INSERT INTO public.transactions (
+    invoice_number, subtotal, discount_amount, tax_amount, total_amount,
+    payment_method, cashier_id, store_id, status,
+    is_tax_exempt, tax_exempt_reason, shift_id
+  )
+  VALUES (
+    p_invoice_number, v_items_sum, p_discount_amount, v_tax, v_total,
+    p_payment_method, v_uid, v_store, 'completed',
+    v_final_tax_exempt, v_final_tax_exempt_reason, v_shift
+  )
+  RETURNING id INTO v_transaction_id;
+
+  INSERT INTO public.transaction_items (
+    transaction_id, product_id, product_name, product_price,
+    quantity, discount_amount, subtotal
+  )
+  SELECT
+    v_transaction_id,
+    (item->>'product_id')::UUID,
+    item->>'product_name',
+    (item->>'product_price')::INTEGER,
+    (item->>'quantity')::INTEGER,
+    COALESCE((item->>'discount_amount')::INTEGER, 0),
+    (item->>'subtotal')::INTEGER
+  FROM jsonb_array_elements(v_built_items) AS item;
+
+  -- Ledger: tepat satu event `sale` per baris transaksi yang melacak stok.
+  IF COALESCE(v_inventory_enabled, FALSE) THEN
+    FOR v_line IN
+      SELECT id, product_id, quantity
+      FROM public.transaction_items
+      WHERE transaction_id = v_transaction_id
+      ORDER BY id
+    LOOP
+      v_line_no := v_line_no + 1;
+
+      SELECT pr.track_stock, COALESCE(pr.is_service, FALSE)
+      INTO v_track_stock, v_is_service
+      FROM public.products pr
+      WHERE pr.id = v_line.product_id
+        AND pr.store_id = v_store;
+
+      IF FOUND AND v_track_stock AND NOT v_is_service THEN
+        v_key := 'sale:' || v_transaction_id::text || ':' || v_line.id::text;
+        PERFORM public.apply_stock_movement(
+          v_store,
+          v_line.product_id,
+          'sale',
+          -v_line.quantity,
+          'transaction',
+          v_transaction_id,
+          v_line.id,
+          v_key,
+          NULL,
+          v_uid
+        );
+      END IF;
+    END LOOP;
+  END IF;
+
+  SELECT jsonb_build_object(
+    'id', t.id,
+    'invoice_number', t.invoice_number,
+    'subtotal', t.subtotal,
+    'discount_amount', t.discount_amount,
+    'tax_amount', t.tax_amount,
+    'total_amount', t.total_amount,
+    'payment_method', t.payment_method,
+    'cashier_id', t.cashier_id,
+    'store_id', t.store_id,
+    'status', t.status,
+    'shift_id', t.shift_id,
+    'is_tax_exempt', t.is_tax_exempt,
+    'tax_exempt_reason', t.tax_exempt_reason,
+    'created_at', t.created_at,
+    'transaction_items', (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ti.id,
+        'transaction_id', ti.transaction_id,
+        'product_id', ti.product_id,
+        'product_name', ti.product_name,
+        'product_price', ti.product_price,
+        'quantity', ti.quantity,
+        'discount_amount', ti.discount_amount,
+        'subtotal', ti.subtotal
+      ))
+      FROM public.transaction_items ti
+      WHERE ti.transaction_id = t.id
+    )
+  ) INTO v_result
+  FROM public.transactions t
+  WHERE t.id = v_transaction_id;
+
+  IF p_idempotency_key IS NOT NULL THEN
+    INSERT INTO public.rpc_idempotency (store_id, scope, idempotency_key, response)
+    VALUES (v_store, 'create_transaction', p_idempotency_key, v_result)
+    ON CONFLICT (store_id, scope, idempotency_key) DO NOTHING;
+  END IF;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(
+  TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(
+  TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) TO authenticated;
+
+-- ── 10. void_transaction v6 (izin + ledger) ───────────────────────────────
+CREATE OR REPLACE FUNCTION public.void_transaction(
+  p_transaction_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_store UUID := public.current_store_id();
+  v_row public.transactions%ROWTYPE;
+  v_item RECORD;
+  v_product RECORD;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+  IF p_transaction_id IS NULL THEN
+    RAISE EXCEPTION 'ID transaksi wajib diisi';
+  END IF;
+
+  PERFORM public.require_store_permission(v_store, 'pos.void');
+
+  IF v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan pembatalan wajib diisi';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('void:' || p_transaction_id::text));
+
+  SELECT * INTO v_row
+  FROM public.transactions
+  WHERE id = p_transaction_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Transaksi tidak ditemukan';
+  END IF;
+  IF v_row.store_id IS DISTINCT FROM v_store THEN
+    RAISE EXCEPTION 'Transaksi bukan milik toko ini';
+  END IF;
+  IF v_row.status = 'voided' THEN
+    RAISE EXCEPTION 'Transaksi sudah dibatalkan';
+  END IF;
+
+  UPDATE public.transactions
+  SET status = 'voided',
+      voided_at = NOW(),
+      voided_by = v_uid,
+      void_reason = v_reason
+  WHERE id = p_transaction_id;
+
+  FOR v_item IN
+    SELECT id, product_id, quantity
+    FROM public.transaction_items
+    WHERE transaction_id = p_transaction_id
+  LOOP
+    IF v_item.product_id IS NULL THEN
+      CONTINUE;
+    END IF;
+
+    SELECT pr.track_stock, COALESCE(pr.is_service, FALSE) AS is_service
+    INTO v_product
+    FROM public.products pr
+    WHERE pr.id = v_item.product_id AND pr.store_id = v_store;
+
+    IF FOUND AND v_product.track_stock AND NOT v_product.is_service THEN
+      PERFORM public.apply_stock_movement(
+        v_store,
+        v_item.product_id,
+        'void',
+        v_item.quantity,
+        'transaction',
+        p_transaction_id,
+        v_item.id,
+        'void:' || p_transaction_id::text || ':' || v_item.id::text,
+        'Pembatalan transaksi',
+        v_uid
+      );
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_type, target_id, detail)
+  VALUES (v_store, v_uid, 'transaction.void', 'transaction', p_transaction_id,
+          jsonb_build_object('reason', v_reason));
+
+  RETURN jsonb_build_object(
+    'id', p_transaction_id,
+    'status', 'voided',
+    'voided_at', NOW(),
+    'voided_by', v_uid
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
+
+COMMENT ON FUNCTION public.create_transaction_with_items IS
+  'Checkout atomik: validasi izin pos.sell, harga server, stok+ledger dalam satu transaksi, idempotent via p_idempotency_key.';
+COMMENT ON FUNCTION public.void_transaction IS
+  'Void atomik: izin pos.void, alasan wajib, pengembalian stok dicatat sebagai event ledger `void`.';
+
+
+-- ================= migrations/20261103_phase2_04_purchasing.sql =================
+
+-- ============================================================================
+-- PHASE 2 / SPRINT 5 — P2-04 & P2-05: SUPPLIER, FAKTUR PEMBELIAN,
+-- PENERIMAAN BARANG (PARSIAL), DAN RIWAYAT MUTASI.
+--
+-- Additive & idempotent. Faktur `draft` TIDAK mengubah stok. Stok hanya
+-- bertambah saat penerimaan diposting, atomik bersama ledger.
+-- ============================================================================
+
+-- ── 1. Supplier ───────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.suppliers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  phone TEXT,
+  email TEXT,
+  address TEXT,
+  notes TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_suppliers_store_name
+  ON public.suppliers (store_id, lower(btrim(name)));
+
+-- ── 2. Faktur pembelian ───────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.purchase_invoices (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  invoice_number TEXT NOT NULL,
+  supplier_id UUID NOT NULL REFERENCES public.suppliers(id) ON DELETE RESTRICT,
+  invoice_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  due_date DATE,
+  status TEXT NOT NULL DEFAULT 'draft',
+  subtotal INTEGER NOT NULL DEFAULT 0,
+  tax_amount INTEGER NOT NULL DEFAULT 0,
+  total_amount INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  cancelled_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  cancelled_at TIMESTAMPTZ,
+  cancel_reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'purchase_invoices_status_check'
+      AND conrelid = 'public.purchase_invoices'::regclass
+  ) THEN
+    ALTER TABLE public.purchase_invoices ADD CONSTRAINT purchase_invoices_status_check
+      CHECK (status IN ('draft', 'partial', 'received', 'cancelled'));
+  END IF;
+END
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_purchase_invoices_store_number
+  ON public.purchase_invoices (store_id, btrim(invoice_number));
+CREATE INDEX IF NOT EXISTS idx_purchase_invoices_store_status
+  ON public.purchase_invoices (store_id, status, invoice_date DESC);
+
+CREATE TABLE IF NOT EXISTS public.purchase_invoice_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  invoice_id UUID NOT NULL REFERENCES public.purchase_invoices(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES public.products(id) ON DELETE RESTRICT,
+  description TEXT,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  unit_cost INTEGER NOT NULL CHECK (unit_cost >= 0),
+  received_quantity INTEGER NOT NULL DEFAULT 0,
+  subtotal INTEGER NOT NULL,
+  line_no INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'purchase_invoice_items_received_check'
+      AND conrelid = 'public.purchase_invoice_items'::regclass
+  ) THEN
+    ALTER TABLE public.purchase_invoice_items ADD CONSTRAINT purchase_invoice_items_received_check
+      CHECK (received_quantity >= 0 AND received_quantity <= quantity);
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_purchase_invoice_items_invoice
+  ON public.purchase_invoice_items (invoice_id);
+CREATE INDEX IF NOT EXISTS idx_purchase_invoice_items_product
+  ON public.purchase_invoice_items (product_id);
+
+-- ── 3. Penerimaan barang ──────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.goods_receipts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  receipt_number TEXT NOT NULL,
+  invoice_id UUID NOT NULL REFERENCES public.purchase_invoices(id) ON DELETE RESTRICT,
+  status TEXT NOT NULL DEFAULT 'posted',
+  received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  received_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  notes TEXT,
+  idempotency_key TEXT,
+  reversed_at TIMESTAMPTZ,
+  reversed_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  reversal_reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'goods_receipts_status_check'
+      AND conrelid = 'public.goods_receipts'::regclass
+  ) THEN
+    ALTER TABLE public.goods_receipts ADD CONSTRAINT goods_receipts_status_check
+      CHECK (status IN ('posted', 'reversed'));
+  END IF;
+END
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_goods_receipts_store_number
+  ON public.goods_receipts (store_id, btrim(receipt_number));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_goods_receipts_idempotency
+  ON public.goods_receipts (store_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_goods_receipts_invoice
+  ON public.goods_receipts (invoice_id, received_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.goods_receipt_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  receipt_id UUID NOT NULL REFERENCES public.goods_receipts(id) ON DELETE CASCADE,
+  invoice_item_id UUID NOT NULL REFERENCES public.purchase_invoice_items(id) ON DELETE RESTRICT,
+  product_id UUID NOT NULL REFERENCES public.products(id) ON DELETE RESTRICT,
+  quantity_received INTEGER NOT NULL CHECK (quantity_received > 0),
+  unit_cost INTEGER NOT NULL CHECK (unit_cost >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_goods_receipt_items_receipt
+  ON public.goods_receipt_items (receipt_id);
+CREATE INDEX IF NOT EXISTS idx_goods_receipt_items_invoice_item
+  ON public.goods_receipt_items (invoice_item_id);
+
+-- ── 4. RLS: baca sesuai izin, tulis hanya lewat RPC ───────────────────────
+ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.purchase_invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.purchase_invoice_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.goods_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.goods_receipt_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Store can view suppliers" ON public.suppliers;
+CREATE POLICY "Store can view suppliers"
+  ON public.suppliers FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND (
+      public.has_store_permission(store_id, 'purchasing.manage')
+      OR public.has_store_permission(store_id, 'purchasing.receive')
+    )
+  );
+
+DROP POLICY IF EXISTS "Store can view purchase invoices" ON public.purchase_invoices;
+CREATE POLICY "Store can view purchase invoices"
+  ON public.purchase_invoices FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND (
+      public.has_store_permission(store_id, 'purchasing.manage')
+      OR public.has_store_permission(store_id, 'purchasing.receive')
+      OR public.has_store_permission(store_id, 'reports.view')
+    )
+  );
+
+DROP POLICY IF EXISTS "Store can view purchase invoice items" ON public.purchase_invoice_items;
+CREATE POLICY "Store can view purchase invoice items"
+  ON public.purchase_invoice_items FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.purchase_invoices i
+      WHERE i.id = purchase_invoice_items.invoice_id
+        AND i.store_id = public.current_store_id()
+        AND (
+          public.has_store_permission(i.store_id, 'purchasing.manage')
+          OR public.has_store_permission(i.store_id, 'purchasing.receive')
+          OR public.has_store_permission(i.store_id, 'reports.view')
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS "Store can view goods receipts" ON public.goods_receipts;
+CREATE POLICY "Store can view goods receipts"
+  ON public.goods_receipts FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND (
+      public.has_store_permission(store_id, 'purchasing.receive')
+      OR public.has_store_permission(store_id, 'purchasing.manage')
+      OR public.has_store_permission(store_id, 'inventory.view')
+    )
+  );
+
+DROP POLICY IF EXISTS "Store can view goods receipt items" ON public.goods_receipt_items;
+CREATE POLICY "Store can view goods receipt items"
+  ON public.goods_receipt_items FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.goods_receipts r
+      WHERE r.id = goods_receipt_items.receipt_id
+        AND r.store_id = public.current_store_id()
+        AND (
+          public.has_store_permission(r.store_id, 'purchasing.receive')
+          OR public.has_store_permission(r.store_id, 'purchasing.manage')
+          OR public.has_store_permission(r.store_id, 'inventory.view')
+        )
+    )
+  );
+
+REVOKE INSERT, UPDATE, DELETE ON public.suppliers FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.purchase_invoices FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.purchase_invoice_items FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.goods_receipts FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.goods_receipt_items FROM authenticated, anon;
+
+GRANT SELECT ON public.suppliers TO authenticated;
+GRANT SELECT ON public.purchase_invoices TO authenticated;
+GRANT SELECT ON public.purchase_invoice_items TO authenticated;
+GRANT SELECT ON public.goods_receipts TO authenticated;
+GRANT SELECT ON public.goods_receipt_items TO authenticated;
+
+-- ── 5. RPC supplier ───────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.upsert_supplier(
+  p_supplier_id UUID DEFAULT NULL,
+  p_name TEXT DEFAULT NULL,
+  p_phone TEXT DEFAULT NULL,
+  p_email TEXT DEFAULT NULL,
+  p_address TEXT DEFAULT NULL,
+  p_notes TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_name TEXT := NULLIF(btrim(COALESCE(p_name, '')), '');
+  v_id UUID;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'purchasing.manage');
+
+  IF v_name IS NULL THEN
+    RAISE EXCEPTION 'Nama supplier wajib diisi';
+  END IF;
+
+  IF p_supplier_id IS NULL THEN
+    INSERT INTO public.suppliers (store_id, name, phone, email, address, notes, created_by)
+    VALUES (v_store, v_name, NULLIF(btrim(COALESCE(p_phone, '')), ''),
+            NULLIF(btrim(COALESCE(p_email, '')), ''),
+            NULLIF(btrim(COALESCE(p_address, '')), ''),
+            NULLIF(btrim(COALESCE(p_notes, '')), ''), auth.uid())
+    RETURNING id INTO v_id;
+  ELSE
+    UPDATE public.suppliers
+    SET name = v_name,
+        phone = NULLIF(btrim(COALESCE(p_phone, '')), ''),
+        email = NULLIF(btrim(COALESCE(p_email, '')), ''),
+        address = NULLIF(btrim(COALESCE(p_address, '')), ''),
+        notes = NULLIF(btrim(COALESCE(p_notes, '')), ''),
+        updated_at = NOW()
+    WHERE id = p_supplier_id AND store_id = v_store
+    RETURNING id INTO v_id;
+
+    IF v_id IS NULL THEN
+      RAISE EXCEPTION 'Supplier tidak ditemukan pada toko ini';
+    END IF;
+  END IF;
+
+  RETURN jsonb_build_object('id', v_id, 'name', v_name);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.upsert_supplier(UUID, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.upsert_supplier(UUID, TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
+-- ── 6. RPC faktur pembelian (draft, tanpa efek stok) ──────────────────────
+CREATE OR REPLACE FUNCTION public.save_purchase_invoice(
+  p_invoice_id UUID DEFAULT NULL,
+  p_supplier_id UUID DEFAULT NULL,
+  p_invoice_number TEXT DEFAULT NULL,
+  p_invoice_date DATE DEFAULT NULL,
+  p_due_date DATE DEFAULT NULL,
+  p_notes TEXT DEFAULT NULL,
+  p_items JSONB DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_status TEXT;
+  v_number TEXT := NULLIF(btrim(COALESCE(p_invoice_number, '')), '');
+  v_id UUID;
+  v_item JSONB;
+  v_product UUID;
+  v_qty INTEGER;
+  v_cost INTEGER;
+  v_line INTEGER := 0;
+  v_item_count INTEGER := 0;
+  v_subtotal INTEGER := 0;
+  v_description TEXT;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'purchasing.manage');
+
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Faktur pembelian wajib memiliki minimal satu item';
+  END IF;
+
+  IF p_supplier_id IS NULL THEN
+    RAISE EXCEPTION 'Supplier wajib dipilih';
+  END IF;
+
+  PERFORM 1 FROM public.suppliers
+    WHERE id = p_supplier_id AND store_id = v_store AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Supplier tidak ditemukan atau tidak aktif pada toko ini';
+  END IF;
+
+  IF v_number IS NULL THEN
+    v_number := 'PB-' || to_char(COALESCE(p_invoice_date, CURRENT_DATE), 'YYYYMMDD') || '-' ||
+                upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
+  END IF;
+
+  IF p_invoice_id IS NULL THEN
+    INSERT INTO public.purchase_invoices (
+      store_id, invoice_number, supplier_id, invoice_date, due_date, notes, created_by
+    )
+    VALUES (
+      v_store, v_number, p_supplier_id, COALESCE(p_invoice_date, CURRENT_DATE),
+      p_due_date, NULLIF(btrim(COALESCE(p_notes, '')), ''), auth.uid()
+    )
+    RETURNING id INTO v_id;
+  ELSE
+    SELECT status INTO v_status
+    FROM public.purchase_invoices
+    WHERE id = p_invoice_id AND store_id = v_store
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Faktur pembelian tidak ditemukan pada toko ini';
+    END IF;
+    IF v_status <> 'draft' THEN
+      RAISE EXCEPTION 'Faktur dengan status % tidak dapat diubah', v_status;
+    END IF;
+
+    UPDATE public.purchase_invoices
+    SET invoice_number = v_number,
+        supplier_id = p_supplier_id,
+        invoice_date = COALESCE(p_invoice_date, invoice_date),
+        due_date = p_due_date,
+        notes = NULLIF(btrim(COALESCE(p_notes, '')), ''),
+        updated_by = auth.uid(),
+        updated_at = NOW()
+    WHERE id = p_invoice_id;
+
+    DELETE FROM public.purchase_invoice_items WHERE invoice_id = p_invoice_id;
+    v_id := p_invoice_id;
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    v_line := v_line + 1;
+    BEGIN
+      v_product := NULLIF(btrim(v_item->>'product_id'), '')::UUID;
+    EXCEPTION
+      WHEN invalid_text_representation THEN
+        RAISE EXCEPTION 'product_id tidak valid pada baris %', v_line;
+    END;
+
+    v_qty := (v_item->>'quantity')::INTEGER;
+    v_cost := COALESCE((v_item->>'unit_cost')::INTEGER, 0);
+    v_description := NULLIF(btrim(COALESCE(v_item->>'description', '')), '');
+
+    IF v_product IS NULL THEN
+      RAISE EXCEPTION 'Setiap baris wajib memiliki product_id yang valid';
+    END IF;
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas pesan harus lebih dari 0';
+    END IF;
+    IF v_cost < 0 THEN
+      RAISE EXCEPTION 'Harga beli tidak boleh negatif';
+    END IF;
+
+    PERFORM 1 FROM public.products
+      WHERE id = v_product AND store_id = v_store;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Produk % bukan milik toko ini', v_product;
+    END IF;
+
+    INSERT INTO public.purchase_invoice_items (
+      invoice_id, product_id, description, quantity, unit_cost, subtotal, line_no
+    )
+    VALUES (v_id, v_product, v_description, v_qty, v_cost, v_qty * v_cost, v_line);
+
+    v_item_count := v_item_count + 1;
+    v_subtotal := v_subtotal + (v_qty * v_cost);
+  END LOOP;
+
+  UPDATE public.purchase_invoices
+  SET subtotal = v_subtotal,
+      total_amount = v_subtotal + COALESCE(tax_amount, 0),
+      updated_at = NOW()
+  WHERE id = v_id;
+
+  RETURN jsonb_build_object(
+    'id', v_id,
+    'invoice_number', v_number,
+    'status', 'draft',
+    'item_count', v_item_count,
+    'subtotal', v_subtotal,
+    'stock_changed', FALSE
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.save_purchase_invoice(UUID, UUID, TEXT, DATE, DATE, TEXT, JSONB) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.save_purchase_invoice(UUID, UUID, TEXT, DATE, DATE, TEXT, JSONB) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.cancel_purchase_invoice(
+  p_invoice_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_row public.purchase_invoices%ROWTYPE;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+  v_received INTEGER;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'purchasing.manage');
+
+  IF v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan pembatalan faktur wajib diisi';
+  END IF;
+
+  SELECT * INTO v_row
+  FROM public.purchase_invoices
+  WHERE id = p_invoice_id AND store_id = v_store
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Faktur pembelian tidak ditemukan pada toko ini';
+  END IF;
+  IF v_row.status = 'cancelled' THEN
+    RAISE EXCEPTION 'Faktur sudah dibatalkan';
+  END IF;
+  IF v_row.status = 'received' THEN
+    RAISE EXCEPTION 'Faktur yang sudah diterima penuh tidak dapat dibatalkan; gunakan dokumen pembalik penerimaan';
+  END IF;
+
+  SELECT COALESCE(SUM(received_quantity), 0)::INTEGER INTO v_received
+  FROM public.purchase_invoice_items WHERE invoice_id = p_invoice_id;
+
+  IF v_received > 0 THEN
+    RAISE EXCEPTION 'Faktur sudah memiliki penerimaan barang; gunakan pembalik penerimaan, bukan pembatalan';
+  END IF;
+
+  UPDATE public.purchase_invoices
+  SET status = 'cancelled',
+      cancelled_at = NOW(),
+      cancelled_by = auth.uid(),
+      cancel_reason = v_reason,
+      updated_at = NOW()
+  WHERE id = p_invoice_id;
+
+  RETURN jsonb_build_object('id', p_invoice_id, 'status', 'cancelled');
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.cancel_purchase_invoice(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cancel_purchase_invoice(UUID, TEXT) TO authenticated;
+
+-- ── 7. RPC penerimaan barang (idempotent, atomik dengan ledger) ──────────
+CREATE OR REPLACE FUNCTION public.post_goods_receipt(
+  p_invoice_id UUID,
+  p_items JSONB,
+  p_idempotency_key TEXT DEFAULT NULL,
+  p_notes TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_invoice public.purchase_invoices%ROWTYPE;
+  v_receipt_id UUID;
+  v_receipt_number TEXT;
+  v_cached JSONB;
+  v_item JSONB;
+  v_item_id UUID;
+  v_qty INTEGER;
+  v_line public.purchase_invoice_items%ROWTYPE;
+  v_outstanding INTEGER;
+  v_remaining INTEGER;
+  v_total_outstanding INTEGER;
+  v_received_now INTEGER := 0;
+  v_keys UUID[] := ARRAY[]::UUID[];
+  v_result JSONB;
+  v_status TEXT;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'purchasing.receive');
+
+  IF p_invoice_id IS NULL THEN
+    RAISE EXCEPTION 'Faktur pembelian wajib dipilih';
+  END IF;
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Penerimaan wajib memiliki minimal satu baris';
+  END IF;
+
+  IF p_idempotency_key IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext('receipt:' || v_store::text || ':' || p_idempotency_key));
+
+    SELECT response INTO v_cached
+    FROM public.rpc_idempotency
+    WHERE store_id = v_store AND scope = 'post_goods_receipt'
+      AND idempotency_key = p_idempotency_key;
+    IF FOUND THEN
+      RETURN v_cached;
+    END IF;
+  END IF;
+
+  SELECT * INTO v_invoice
+  FROM public.purchase_invoices
+  WHERE id = p_invoice_id AND store_id = v_store
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Faktur pembelian tidak ditemukan pada toko ini';
+  END IF;
+  IF v_invoice.status IN ('cancelled', 'received') THEN
+    RAISE EXCEPTION 'Faktur berstatus % tidak dapat menerima barang', v_invoice.status;
+  END IF;
+
+  v_receipt_number := 'TRM-' || to_char(NOW(), 'YYYYMMDD') || '-' ||
+                      upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
+
+  INSERT INTO public.goods_receipts (
+    store_id, receipt_number, invoice_id, status, received_by, notes, idempotency_key
+  )
+  VALUES (
+    v_store, v_receipt_number, p_invoice_id, 'posted', auth.uid(),
+    NULLIF(btrim(COALESCE(p_notes, '')), ''), p_idempotency_key
+  )
+  RETURNING id INTO v_receipt_id;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS t(value)
+  LOOP
+    BEGIN
+      v_item_id := NULLIF(btrim(v_item->>'invoice_item_id'), '')::UUID;
+    EXCEPTION
+      WHEN invalid_text_representation THEN
+        RAISE EXCEPTION 'invoice_item_id tidak valid';
+    END;
+
+    v_qty := (v_item->>'quantity_received')::INTEGER;
+
+    IF v_item_id IS NULL THEN
+      RAISE EXCEPTION 'Setiap baris penerimaan wajib memiliki invoice_item_id';
+    END IF;
+    IF v_qty IS NULL OR v_qty <= 0 THEN
+      RAISE EXCEPTION 'Kuantitas diterima harus lebih dari 0';
+    END IF;
+    IF v_item_id = ANY (v_keys) THEN
+      RAISE EXCEPTION 'Baris faktur yang sama tidak boleh dikirim dua kali dalam satu penerimaan';
+    END IF;
+    v_keys := v_keys || v_item_id;
+
+    SELECT * INTO v_line
+    FROM public.purchase_invoice_items
+    WHERE id = v_item_id AND invoice_id = p_invoice_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Baris faktur % tidak ditemukan pada faktur ini', v_item_id;
+    END IF;
+
+    v_outstanding := v_line.quantity - v_line.received_quantity;
+    IF v_qty > v_outstanding THEN
+      RAISE EXCEPTION 'Kuantitas diterima (%) melebihi sisa pesanan (%) untuk produk %',
+        v_qty, v_outstanding, v_line.product_id;
+    END IF;
+
+    INSERT INTO public.goods_receipt_items (
+      receipt_id, invoice_item_id, product_id, quantity_received, unit_cost
+    )
+    VALUES (v_receipt_id, v_item_id, v_line.product_id, v_qty, v_line.unit_cost);
+
+    UPDATE public.purchase_invoice_items
+    SET received_quantity = received_quantity + v_qty
+    WHERE id = v_item_id;
+
+    -- Stok hanya bertambah untuk qty yang benar-benar diterima.
+    PERFORM public.apply_stock_movement(
+      v_store,
+      v_line.product_id,
+      'purchase_receipt',
+      v_qty,
+      'goods_receipt',
+      v_receipt_id,
+      v_item_id,
+      'receipt:' || v_receipt_id::text || ':' || v_item_id::text,
+      'Penerimaan barang ' || v_receipt_number,
+      auth.uid()
+    );
+
+    -- Harga beli terakhir disimpan untuk nilai variance stok opname.
+    UPDATE public.products
+    SET purchase_price = v_line.unit_cost,
+        updated_at = NOW()
+    WHERE id = v_line.product_id AND store_id = v_store;
+
+    v_received_now := v_received_now + v_qty;
+  END LOOP;
+
+  SELECT COALESCE(SUM(quantity - received_quantity), 0)::INTEGER INTO v_total_outstanding
+  FROM public.purchase_invoice_items WHERE invoice_id = p_invoice_id;
+
+  v_status := CASE WHEN v_total_outstanding = 0 THEN 'received' ELSE 'partial' END;
+
+  UPDATE public.purchase_invoices
+  SET status = v_status, updated_by = auth.uid(), updated_at = NOW()
+  WHERE id = p_invoice_id;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_type, target_id, detail)
+  VALUES (v_store, auth.uid(), 'goods_receipt.posted', 'goods_receipt', v_receipt_id,
+          jsonb_build_object('invoice_id', p_invoice_id, 'received', v_received_now, 'status', v_status));
+
+  v_result := jsonb_build_object(
+    'receipt_id', v_receipt_id,
+    'receipt_number', v_receipt_number,
+    'invoice_id', p_invoice_id,
+    'invoice_status', v_status,
+    'received_quantity', v_received_now,
+    'remaining_quantity', v_total_outstanding
+  );
+
+  IF p_idempotency_key IS NOT NULL THEN
+    INSERT INTO public.rpc_idempotency (store_id, scope, idempotency_key, response)
+    VALUES (v_store, 'post_goods_receipt', p_idempotency_key, v_result)
+    ON CONFLICT (store_id, scope, idempotency_key) DO NOTHING;
+  END IF;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.post_goods_receipt(UUID, JSONB, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.post_goods_receipt(UUID, JSONB, TEXT, TEXT) TO authenticated;
+
+-- ── 8. Pembalik penerimaan (koreksi terotorisasi, ledger tidak dihapus) ──
+CREATE OR REPLACE FUNCTION public.reverse_goods_receipt(
+  p_receipt_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_receipt public.goods_receipts%ROWTYPE;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+  v_item RECORD;
+  v_remaining INTEGER;
+  v_status TEXT;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'purchasing.manage');
+
+  IF v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan pembalik penerimaan wajib diisi';
+  END IF;
+
+  SELECT * INTO v_receipt
+  FROM public.goods_receipts
+  WHERE id = p_receipt_id AND store_id = v_store
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Penerimaan tidak ditemukan pada toko ini';
+  END IF;
+  IF v_receipt.status = 'reversed' THEN
+    RAISE EXCEPTION 'Penerimaan sudah dibalik';
+  END IF;
+
+  FOR v_item IN
+    SELECT id, product_id, invoice_item_id, quantity_received
+    FROM public.goods_receipt_items
+    WHERE receipt_id = p_receipt_id
+  LOOP
+    PERFORM public.apply_stock_movement(
+      v_store, v_item.product_id, 'receipt_reversal', -v_item.quantity_received,
+      'goods_receipt', p_receipt_id, v_item.id,
+      'receipt_reversal:' || v_item.id::text,
+      'Pembalik penerimaan: ' || v_reason, auth.uid()
+    );
+
+    UPDATE public.purchase_invoice_items
+    SET received_quantity = GREATEST(0, received_quantity - v_item.quantity_received)
+    WHERE id = v_item.invoice_item_id;
+  END LOOP;
+
+  UPDATE public.goods_receipts
+  SET status = 'reversed', reversed_at = NOW(), reversed_by = auth.uid(),
+      reversal_reason = v_reason
+  WHERE id = p_receipt_id;
+
+  SELECT COALESCE(SUM(quantity - received_quantity), 0)::INTEGER INTO v_remaining
+  FROM public.purchase_invoice_items WHERE invoice_id = v_receipt.invoice_id;
+
+  v_status := CASE
+    WHEN EXISTS (
+      SELECT 1 FROM public.purchase_invoice_items
+      WHERE invoice_id = v_receipt.invoice_id AND received_quantity > 0
+    ) THEN 'partial'
+    ELSE 'draft'
+  END;
+
+  UPDATE public.purchase_invoices
+  SET status = v_status, updated_at = NOW()
+  WHERE id = v_receipt.invoice_id;
+
+  RETURN jsonb_build_object('receipt_id', p_receipt_id, 'status', 'reversed', 'invoice_status', v_status);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.reverse_goods_receipt(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reverse_goods_receipt(UUID, TEXT) TO authenticated;
+
+COMMENT ON FUNCTION public.post_goods_receipt IS
+  'Penerimaan barang atomik & idempotent: validasi sisa qty, row lock faktur/baris/produk, update received_quantity + current_stock + stock_movements dalam satu transaksi.';
+
+
+-- ================= migrations/20261103_phase2_05_stock_opname.sql =================
+
+-- ============================================================================
+-- PHASE 2 / SPRINT 6 — P2-06/07/08: STOK OPNAME PROFESIONAL
+--
+-- Evolusi (bukan penulisan ulang) modul stock_opname existing:
+--   draft -> counting -> review -> (recount) -> awaiting_approval -> posted
+--                                               -> cancelled
+--
+-- INTI PERBAIKAN (bug B09): posting TIDAK lagi menimpa
+-- `current_stock = physical_count`. Posting menambahkan DELTA variance:
+--   variance = physical_count - expected_at_count
+--   stok akhir = stok terkini + variance
+-- sehingga penjualan yang terjadi setelah hitung tidak hilang.
+-- ============================================================================
+
+-- ── 1. Evolusi status & kolom sesi ────────────────────────────────────────
+ALTER TABLE public.stock_opname_sessions
+  DROP CONSTRAINT IF EXISTS stock_opname_sessions_status_check;
+
+ALTER TABLE public.stock_opname_sessions
+  ADD CONSTRAINT stock_opname_sessions_status_check
+  CHECK (status IN (
+    'draft', 'counting', 'in_progress', 'review', 'recount',
+    'awaiting_approval', 'posted', 'completed', 'cancelled'
+  ));
+
+ALTER TABLE public.stock_opname_sessions
+  ADD COLUMN IF NOT EXISTS reference_number TEXT,
+  ADD COLUMN IF NOT EXISTS scope_category TEXT,
+  ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS rejection_reason TEXT,
+  ADD COLUMN IF NOT EXISTS posted_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS posted_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS cancel_reason TEXT,
+  ADD COLUMN IF NOT EXISTS requires_recount BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS recount_reason TEXT,
+  ADD COLUMN IF NOT EXISTS recount_requested_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS variance_surplus INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS variance_deficit INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS variance_value INTEGER NOT NULL DEFAULT 0;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_opname_sessions_store_reference
+  ON public.stock_opname_sessions (store_id, btrim(reference_number))
+  WHERE reference_number IS NOT NULL AND btrim(reference_number) <> '';
+
+-- ── 2. Evolusi kolom item ────────────────────────────────────────────────
+ALTER TABLE public.stock_opname_items
+  ADD COLUMN IF NOT EXISTS expected_at_count INTEGER,
+  ADD COLUMN IF NOT EXISTS expected_sequence BIGINT,
+  ADD COLUMN IF NOT EXISTS variance INTEGER,
+  ADD COLUMN IF NOT EXISTS variance_reason TEXT,
+  ADD COLUMN IF NOT EXISTS count_version INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS first_physical_count INTEGER,
+  ADD COLUMN IF NOT EXISTS recount_physical_count INTEGER,
+  ADD COLUMN IF NOT EXISTS variance_value INTEGER;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_opname_items_session_product
+  ON public.stock_opname_items (session_id, product_id);
+
+CREATE INDEX IF NOT EXISTS idx_stock_opname_items_uncounted
+  ON public.stock_opname_items (session_id)
+  WHERE physical_count IS NULL;
+
+-- ── 3. RPC: buat sesi (draft, tanpa efek stok) ───────────────────────────
+CREATE OR REPLACE FUNCTION public.create_stock_opname_session(
+  p_notes TEXT DEFAULT NULL,
+  p_reference_number TEXT DEFAULT NULL,
+  p_scope_category TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_reference TEXT := NULLIF(btrim(COALESCE(p_reference_number, '')), '');
+  v_scope TEXT := NULLIF(btrim(COALESCE(p_scope_category, '')), '');
+  v_id UUID;
+  v_overlap UUID;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.count');
+
+  IF v_reference IS NULL THEN
+    v_reference := 'SO-' || to_char(NOW(), 'YYYYMMDD') || '-' ||
+                   upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 5));
+  END IF;
+
+  -- Satu sesi aktif per scope; overlap tanpa kebijakan eksplisit ditolak.
+  SELECT s.id INTO v_overlap
+  FROM public.stock_opname_sessions s
+  WHERE s.store_id = v_store
+    AND s.status IN ('draft', 'counting', 'in_progress', 'review', 'recount', 'awaiting_approval')
+    AND COALESCE(s.scope_category, '') = COALESCE(v_scope, '')
+    AND s.session_date = CURRENT_DATE
+  LIMIT 1;
+
+  IF v_overlap IS NOT NULL THEN
+    RAISE EXCEPTION 'Sudah ada sesi stok opname aktif untuk scope ini (%). Selesaikan atau batalkan sesi tersebut lebih dulu.',
+      v_overlap;
+  END IF;
+
+  INSERT INTO public.stock_opname_sessions (
+    store_id, notes, reference_number, scope_category, status, created_by
+  )
+  VALUES (v_store, NULLIF(btrim(COALESCE(p_notes, '')), ''), v_reference, v_scope, 'draft', auth.uid())
+  RETURNING id INTO v_id;
+
+  RETURN jsonb_build_object(
+    'id', v_id,
+    'reference_number', v_reference,
+    'status', 'draft',
+    'scope_category', v_scope
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_stock_opname_session(TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_stock_opname_session(TEXT, TEXT, TEXT) TO authenticated;
+
+-- ── 4. RPC: mulai menghitung (snapshot + expected saat snapshot) ────────
+CREATE OR REPLACE FUNCTION public.start_stock_opname_session(p_session_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_seq BIGINT;
+  v_items INTEGER;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.count');
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions
+  WHERE id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status NOT IN ('draft') THEN
+    RAISE EXCEPTION 'Sesi sudah dimulai (status: %)', v_session.status;
+  END IF;
+
+  SELECT COALESCE(MAX(sequence), 0) INTO v_seq
+  FROM public.stock_movements WHERE store_id = v_store;
+
+  INSERT INTO public.stock_opname_items (
+    session_id, product_id, product_name, system_stock, expected_at_count, expected_sequence
+  )
+  SELECT
+    p_session_id, p.id, p.name, p.current_stock, p.current_stock, v_seq
+  FROM public.products p
+  WHERE p.store_id = v_store
+    AND p.track_stock
+    AND NOT COALESCE(p.is_service, FALSE)
+    AND COALESCE(p.is_active, TRUE)
+    AND (
+      v_session.scope_category IS NULL
+      OR lower(btrim(p.category)) = lower(btrim(v_session.scope_category))
+    )
+  ORDER BY p.name
+  ON CONFLICT (session_id, product_id) DO NOTHING;
+
+  GET DIAGNOSTICS v_items = ROW_COUNT;
+
+  UPDATE public.stock_opname_sessions
+  SET status = 'counting',
+      started_at = COALESCE(started_at, NOW())
+  WHERE id = p_session_id;
+
+  RETURN jsonb_build_object(
+    'session_id', p_session_id,
+    'status', 'counting',
+    'item_count', v_items,
+    'cutoff_sequence', v_seq
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.start_stock_opname_session(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.start_stock_opname_session(UUID) TO authenticated;
+
+-- ── 5. RPC: catat hitungan dengan optimistic concurrency ────────────────
+CREATE OR REPLACE FUNCTION public.record_opname_count(
+  p_session_id UUID,
+  p_item_id UUID,
+  p_physical_count INTEGER,
+  p_expected_version INTEGER DEFAULT NULL,
+  p_notes TEXT DEFAULT NULL,
+  p_variance_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_item public.stock_opname_items%ROWTYPE;
+  v_product public.products%ROWTYPE;
+  v_seq BIGINT;
+  v_expected INTEGER;
+  v_variance INTEGER;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_variance_reason, '')), '');
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.count');
+
+  IF p_physical_count IS NULL OR p_physical_count < 0 THEN
+    RAISE EXCEPTION 'Jumlah fisik harus 0 atau lebih (null berarti belum dihitung)';
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions
+  WHERE id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status NOT IN ('counting', 'in_progress', 'recount') THEN
+    RAISE EXCEPTION 'Sesi berstatus % tidak menerima hitungan', v_session.status;
+  END IF;
+
+  SELECT * INTO v_item
+  FROM public.stock_opname_items
+  WHERE id = p_item_id AND session_id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Item opname tidak ditemukan pada sesi ini';
+  END IF;
+
+  IF p_expected_version IS NOT NULL AND p_expected_version <> v_item.count_version THEN
+    RAISE EXCEPTION
+      'Data item sudah berubah (versi % -> %). Muat ulang sebelum menyimpan.',
+      p_expected_version, v_item.count_version
+      USING ERRCODE = '40001';
+  END IF;
+
+  SELECT * INTO v_product
+  FROM public.products
+  WHERE id = v_item.product_id AND store_id = v_store
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Produk sudah tidak tersedia pada toko ini';
+  END IF;
+
+  SELECT COALESCE(MAX(sequence), 0) INTO v_seq
+  FROM public.stock_movements WHERE store_id = v_store;
+
+  v_expected := v_product.current_stock;
+  v_variance := p_physical_count - v_expected;
+
+  IF v_variance <> 0 AND v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan selisih wajib diisi bila hitungan fisik berbeda dari sistem (selisih %)',
+      v_variance;
+  END IF;
+
+  UPDATE public.stock_opname_items
+  SET physical_count = p_physical_count,
+      expected_at_count = v_expected,
+      expected_sequence = v_seq,
+      variance = v_variance,
+      variance_value = v_variance * COALESCE(v_product.purchase_price, v_product.price, 0),
+      variance_reason = COALESCE(v_reason, variance_reason),
+      notes = COALESCE(NULLIF(btrim(COALESCE(p_notes, '')), ''), notes),
+      first_physical_count = COALESCE(first_physical_count, p_physical_count),
+      recount_physical_count = CASE
+        WHEN v_session.status = 'recount' THEN p_physical_count
+        ELSE recount_physical_count
+      END,
+      counted_at = NOW(),
+      counted_by = auth.uid(),
+      count_version = count_version + 1
+  WHERE id = p_item_id
+  RETURNING * INTO v_item;
+
+  RETURN jsonb_build_object(
+    'item_id', v_item.id,
+    'physical_count', v_item.physical_count,
+    'expected_at_count', v_item.expected_at_count,
+    'variance', v_item.variance,
+    'variance_value', v_item.variance_value,
+    'count_version', v_item.count_version,
+    'counted_at', v_item.counted_at
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_opname_count(UUID, UUID, INTEGER, INTEGER, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_opname_count(UUID, UUID, INTEGER, INTEGER, TEXT, TEXT) TO authenticated;
+
+-- ── 6. RPC: ajukan approval ─────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.submit_opname_for_approval(
+  p_session_id UUID,
+  p_allow_uncounted BOOLEAN DEFAULT FALSE,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_uncounted INTEGER;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.review');
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions
+  WHERE id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status NOT IN ('counting', 'in_progress', 'recount') THEN
+    RAISE EXCEPTION 'Sesi berstatus % tidak dapat diajukan', v_session.status;
+  END IF;
+
+  SELECT count(*)::INTEGER INTO v_uncounted
+  FROM public.stock_opname_items
+  WHERE session_id = p_session_id AND physical_count IS NULL;
+
+  IF v_uncounted > 0 THEN
+    IF NOT COALESCE(p_allow_uncounted, FALSE) THEN
+      RAISE EXCEPTION 'Masih ada % item belum dihitung. Hitung semua item sebelum mengajukan.',
+        v_uncounted;
+    END IF;
+
+    PERFORM public.require_store_permission(v_store, 'opname.exception');
+
+    IF v_reason IS NULL THEN
+      RAISE EXCEPTION 'Alasan pengecualian item belum dihitung wajib diisi';
+    END IF;
+  END IF;
+
+  UPDATE public.stock_opname_sessions
+  SET status = 'awaiting_approval',
+      rejection_reason = NULL,
+      notes = CASE
+        WHEN v_uncounted > 0 THEN concat_ws(' | ', notes, 'Pengecualian: ' || v_reason)
+        ELSE notes
+      END
+  WHERE id = p_session_id;
+
+  RETURN jsonb_build_object(
+    'session_id', p_session_id,
+    'status', 'awaiting_approval',
+    'uncounted_items', v_uncounted
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.submit_opname_for_approval(UUID, BOOLEAN, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.submit_opname_for_approval(UUID, BOOLEAN, TEXT) TO authenticated;
+
+-- ── 7. RPC: recount, approve, reject, cancel ────────────────────────────
+CREATE OR REPLACE FUNCTION public.request_opname_recount(
+  p_session_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.review');
+
+  IF v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan hitung ulang wajib diisi';
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions WHERE id = p_session_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status NOT IN ('counting', 'in_progress', 'review', 'awaiting_approval') THEN
+    RAISE EXCEPTION 'Sesi berstatus % tidak dapat meminta hitung ulang', v_session.status;
+  END IF;
+
+  UPDATE public.stock_opname_sessions
+  SET status = 'recount',
+      requires_recount = TRUE,
+      recount_reason = v_reason,
+      recount_requested_at = NOW()
+  WHERE id = p_session_id;
+
+  RETURN jsonb_build_object('session_id', p_session_id, 'status', 'recount');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.approve_opname(p_session_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.approve');
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions WHERE id = p_session_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status <> 'awaiting_approval' THEN
+    RAISE EXCEPTION 'Sesi berstatus % tidak menunggu persetujuan', v_session.status;
+  END IF;
+
+  UPDATE public.stock_opname_sessions
+  SET approved_by = auth.uid(), approved_at = NOW(), rejection_reason = NULL
+  WHERE id = p_session_id;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_type, target_id)
+  VALUES (v_store, auth.uid(), 'opname.approved', 'stock_opname_session', p_session_id);
+
+  RETURN jsonb_build_object('session_id', p_session_id, 'approved_at', NOW());
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.reject_opname(
+  p_session_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.approve');
+
+  IF v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan penolakan wajib diisi';
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions WHERE id = p_session_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status <> 'awaiting_approval' THEN
+    RAISE EXCEPTION 'Sesi berstatus % tidak menunggu persetujuan', v_session.status;
+  END IF;
+
+  UPDATE public.stock_opname_sessions
+  SET status = 'recount', rejection_reason = v_reason, requires_recount = TRUE,
+      recount_reason = v_reason, recount_requested_at = NOW()
+  WHERE id = p_session_id;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_type, target_id, detail)
+  VALUES (v_store, auth.uid(), 'opname.rejected', 'stock_opname_session', p_session_id,
+          jsonb_build_object('reason', v_reason));
+
+  RETURN jsonb_build_object('session_id', p_session_id, 'status', 'recount');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.cancel_stock_opname_session(
+  p_session_id UUID,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.review');
+
+  IF v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan pembatalan sesi wajib diisi';
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions WHERE id = p_session_id FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status IN ('posted', 'completed') THEN
+    RAISE EXCEPTION 'Sesi yang sudah diposting tidak dapat dibatalkan; buat koreksi baru';
+  END IF;
+  IF v_session.status = 'cancelled' THEN
+    RAISE EXCEPTION 'Sesi sudah dibatalkan';
+  END IF;
+
+  UPDATE public.stock_opname_sessions
+  SET status = 'cancelled', cancelled_at = NOW(), cancel_reason = v_reason
+  WHERE id = p_session_id;
+
+  RETURN jsonb_build_object('session_id', p_session_id, 'status', 'cancelled');
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.request_opname_recount(UUID, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.approve_opname(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.reject_opname(UUID, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.cancel_stock_opname_session(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.request_opname_recount(UUID, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.approve_opname(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.reject_opname(UUID, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.cancel_stock_opname_session(UUID, TEXT) TO authenticated;
+
+-- ── 8. RPC: posting delta (inti perbaikan B09) ──────────────────────────
+CREATE OR REPLACE FUNCTION public.post_stock_opname(
+  p_session_id UUID,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_cached JSONB;
+  v_item RECORD;
+  v_surplus INTEGER := 0;
+  v_deficit INTEGER := 0;
+  v_value INTEGER := 0;
+  v_adjusted INTEGER := 0;
+  v_result JSONB;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.post');
+
+  IF p_idempotency_key IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext('opname-post:' || v_store::text || ':' || p_idempotency_key));
+
+    SELECT response INTO v_cached
+    FROM public.rpc_idempotency
+    WHERE store_id = v_store AND scope = 'post_stock_opname'
+      AND idempotency_key = p_idempotency_key;
+    IF FOUND THEN
+      RETURN v_cached;
+    END IF;
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions
+  WHERE id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status IN ('posted', 'completed') THEN
+    RAISE EXCEPTION 'Sesi sudah diposting';
+  END IF;
+  IF v_session.status = 'cancelled' THEN
+    RAISE EXCEPTION 'Sesi dibatalkan dan tidak dapat diposting';
+  END IF;
+
+  -- Sesi boleh langsung diposting bila operator punya izin approve
+  -- (owner toko tunggal); selain itu wajib melewati approval.
+  IF v_session.status <> 'awaiting_approval' THEN
+    PERFORM public.require_store_permission(v_store, 'opname.approve');
+
+    UPDATE public.stock_opname_sessions
+    SET approved_by = COALESCE(approved_by, auth.uid()),
+        approved_at = COALESCE(approved_at, NOW())
+    WHERE id = p_session_id;
+  ELSIF v_session.approved_at IS NULL THEN
+    RAISE EXCEPTION 'Sesi belum disetujui approver';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.stock_opname_items
+    WHERE session_id = p_session_id AND physical_count IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Masih ada item belum dihitung pada sesi ini; posting diblokir';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('opname:' || p_session_id::text));
+
+  FOR v_item IN
+    SELECT id, product_id, physical_count, expected_at_count, count_version
+    FROM public.stock_opname_items
+    WHERE session_id = p_session_id
+      AND physical_count IS NOT NULL
+    ORDER BY id
+  LOOP
+    DECLARE
+      v_product public.products%ROWTYPE;
+      v_expected INTEGER;
+      v_delta INTEGER;
+      v_seq BIGINT;
+    BEGIN
+      SELECT * INTO v_product
+      FROM public.products
+      WHERE id = v_item.product_id AND store_id = v_store
+      FOR UPDATE;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Produk % sudah tidak tersedia; batalkan item sebelum posting', v_item.product_id;
+      END IF;
+
+      -- Expected diambil dari ledger saat hitung; bila belum ada (sesi lama),
+      -- pakai saldo terkini sehingga delta = 0 untuk item legacy tanpa hitung ulang.
+      v_expected := COALESCE(v_item.expected_at_count, v_product.current_stock);
+      v_delta := v_item.physical_count - v_expected;
+
+      SELECT COALESCE(MAX(sequence), 0) INTO v_seq
+      FROM public.stock_movements WHERE store_id = v_store;
+
+      UPDATE public.stock_opname_items
+      SET expected_at_count = v_expected,
+          expected_sequence = COALESCE(expected_sequence, v_seq),
+          variance = v_delta,
+          variance_value = v_delta * COALESCE(v_product.purchase_price, v_product.price, 0)
+      WHERE id = v_item.id;
+
+      IF v_delta <> 0 THEN
+        PERFORM public.apply_stock_movement(
+          v_store,
+          v_item.product_id,
+          'opname_adjustment',
+          v_delta,
+          'stock_opname',
+          p_session_id,
+          v_item.id,
+          'opname:' || v_item.id::text,
+          'Penyesuaian stok opname (variance ' || v_delta || ')',
+          auth.uid()
+        );
+        v_adjusted := v_adjusted + 1;
+      END IF;
+
+      IF v_delta > 0 THEN
+        v_surplus := v_surplus + v_delta;
+      ELSE
+        v_deficit := v_deficit + abs(v_delta);
+      END IF;
+
+      v_value := v_value + (v_delta * COALESCE(v_product.purchase_price, v_product.price, 0));
+    END;
+  END LOOP;
+
+  UPDATE public.stock_opname_sessions
+  SET status = 'posted',
+      completed_at = COALESCE(completed_at, NOW()),
+      posted_at = NOW(),
+      posted_by = auth.uid(),
+      variance_surplus = v_surplus,
+      variance_deficit = v_deficit,
+      variance_value = v_value
+  WHERE id = p_session_id;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_type, target_id, detail)
+  VALUES (v_store, auth.uid(), 'opname.posted', 'stock_opname_session', p_session_id,
+          jsonb_build_object('surplus', v_surplus, 'deficit', v_deficit, 'adjusted', v_adjusted));
+
+  v_result := jsonb_build_object(
+    'session_id', p_session_id,
+    'status', 'posted',
+    'adjusted_items', v_adjusted,
+    'variance_surplus', v_surplus,
+    'variance_deficit', v_deficit,
+    'variance_value', v_value
+  );
+
+  IF p_idempotency_key IS NOT NULL THEN
+    INSERT INTO public.rpc_idempotency (store_id, scope, idempotency_key, response)
+    VALUES (v_store, 'post_stock_opname', p_idempotency_key, v_result)
+    ON CONFLICT (store_id, scope, idempotency_key) DO NOTHING;
+  END IF;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.post_stock_opname(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.post_stock_opname(UUID, TEXT) TO authenticated;
+
+-- ── 9. Compatibility layer: finalize_stock_opname (klien Phase 1) ────────
+-- Klien lama menulis `physical_count` langsung tanpa `expected_at_count`.
+-- Perilaku yang aman: sesuaikan saldo ke hitungan fisik PADA SAAT POSTING
+-- (delta terhadap saldo terkini), bukan menimpa absolut dengan angka lama.
+-- Penjualan yang terjadi sebelum posting tetap tercermin di saldo terkini,
+-- dan setiap penyesuaian tetap tercatat di ledger.
+CREATE OR REPLACE FUNCTION public.finalize_stock_opname(p_session_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_session public.stock_opname_sessions%ROWTYPE;
+  v_item RECORD;
+  v_product public.products%ROWTYPE;
+  v_delta INTEGER;
+  v_adjusted INTEGER := 0;
+  v_surplus INTEGER := 0;
+  v_deficit INTEGER := 0;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'opname.post');
+
+  SELECT * INTO v_session
+  FROM public.stock_opname_sessions
+  WHERE id = p_session_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi stok opname tidak ditemukan';
+  END IF;
+  IF v_session.store_id <> v_store THEN
+    RAISE EXCEPTION 'Sesi bukan milik toko ini';
+  END IF;
+  IF v_session.status IN ('posted', 'completed') THEN
+    RAISE EXCEPTION 'Sesi sudah diposting';
+  END IF;
+  IF v_session.status = 'cancelled' THEN
+    RAISE EXCEPTION 'Sesi dibatalkan dan tidak dapat diposting';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('opname:' || p_session_id::text));
+
+  FOR v_item IN
+    SELECT id, product_id, physical_count
+    FROM public.stock_opname_items
+    WHERE session_id = p_session_id AND physical_count IS NOT NULL
+    ORDER BY id
+  LOOP
+    SELECT * INTO v_product
+    FROM public.products
+    WHERE id = v_item.product_id AND store_id = v_store
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      CONTINUE;
+    END IF;
+
+    v_delta := v_item.physical_count - v_product.current_stock;
+
+    UPDATE public.stock_opname_items
+    SET expected_at_count = v_product.current_stock,
+        variance = v_delta,
+        variance_value = v_delta * COALESCE(v_product.purchase_price, v_product.price, 0)
+    WHERE id = v_item.id;
+
+    IF v_delta <> 0 THEN
+      PERFORM public.apply_stock_movement(
+        v_store, v_item.product_id, 'opname_adjustment', v_delta,
+        'stock_opname', p_session_id, v_item.id,
+        'opname:' || v_item.id::text,
+        'Penyesuaian stok opname (kompatibilitas klien lama)', auth.uid()
+      );
+      v_adjusted := v_adjusted + 1;
+    END IF;
+
+    IF v_delta > 0 THEN
+      v_surplus := v_surplus + v_delta;
+    ELSE
+      v_deficit := v_deficit + abs(v_delta);
+    END IF;
+  END LOOP;
+
+  UPDATE public.stock_opname_sessions
+  SET status = 'posted',
+      completed_at = COALESCE(completed_at, NOW()),
+      posted_at = NOW(),
+      posted_by = auth.uid(),
+      variance_surplus = v_surplus,
+      variance_deficit = v_deficit
+  WHERE id = p_session_id;
+
+  RETURN jsonb_build_object(
+    'session_id', p_session_id,
+    'status', 'posted',
+    'products_updated', v_adjusted,
+    'variance_surplus', v_surplus,
+    'variance_deficit', v_deficit,
+    'completed_at', NOW()
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.finalize_stock_opname(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.finalize_stock_opname(UUID) TO authenticated;
+
+COMMENT ON FUNCTION public.post_stock_opname IS
+  'Posting opname: variance = physical_count - expected_at_count, lalu saldo += variance (bukan set absolut). Idempotent per item lewat stock_movements.idempotency_key.';
+COMMENT ON FUNCTION public.finalize_stock_opname IS
+  'Compatibility layer Phase 1: meneruskan ke post_stock_opname (delta, bukan absolute overwrite).';
+
+
+-- ================= migrations/20261103_phase2_06_cash_shift.sql =================
+
+-- ============================================================================
+-- PHASE 2 / SPRINT 7 — P2-09 & P2-10: SESI SHIFT KASIR, REKONSILIASI,
+-- HUBUNGAN TRANSAKSI–SHIFT, DAN PENJAGAAN VOID SETELAH TUTUP.
+--
+-- Additive & idempotent. Satu shift aktif per toko (constraint di DB).
+-- Kas fisik hanya menghitung pembayaran tunai; EDC/Transfer dipisah.
+-- ============================================================================
+
+-- ── 1. Kebijakan shift per toko ───────────────────────────────────────────
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS require_open_shift BOOLEAN NOT NULL DEFAULT FALSE;
+
+COMMENT ON COLUMN public.stores.require_open_shift IS
+  'Bila TRUE, transaksi POS ditolak sampai shift kasir dibuka. Default FALSE agar perilaku Phase 1 tidak berubah otomatis.';
+
+-- ── 2. Tabel shift ────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.cash_shifts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  shift_number TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  opening_cash INTEGER NOT NULL DEFAULT 0 CHECK (opening_cash >= 0),
+  expected_cash INTEGER,
+  closing_cash INTEGER,
+  cash_difference INTEGER,
+  cash_sales INTEGER NOT NULL DEFAULT 0,
+  non_cash_sales INTEGER NOT NULL DEFAULT 0,
+  voided_cash_total INTEGER NOT NULL DEFAULT 0,
+  cash_in_total INTEGER NOT NULL DEFAULT 0,
+  cash_out_total INTEGER NOT NULL DEFAULT 0,
+  transaction_count INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  closing_notes TEXT,
+  difference_reason TEXT,
+  opened_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  closed_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  closed_at TIMESTAMPTZ,
+  open_idempotency_key TEXT,
+  close_idempotency_key TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'cash_shifts_status_check'
+      AND conrelid = 'public.cash_shifts'::regclass
+  ) THEN
+    ALTER TABLE public.cash_shifts ADD CONSTRAINT cash_shifts_status_check
+      CHECK (status IN ('open', 'closed'));
+  END IF;
+END
+$$;
+
+-- Kunci tunggal: satu shift aktif per toko (tolak pembukaan ganda konkuren).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_shifts_one_open_per_store
+  ON public.cash_shifts (store_id) WHERE status = 'open';
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_shifts_open_idempotency
+  ON public.cash_shifts (store_id, open_idempotency_key)
+  WHERE open_idempotency_key IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_cash_shifts_store_opened
+  ON public.cash_shifts (store_id, opened_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.cash_shift_movements (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  shift_id UUID NOT NULL REFERENCES public.cash_shifts(id) ON DELETE CASCADE,
+  movement_type TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  reason TEXT NOT NULL,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'cash_shift_movements_type_check'
+      AND conrelid = 'public.cash_shift_movements'::regclass
+  ) THEN
+    ALTER TABLE public.cash_shift_movements ADD CONSTRAINT cash_shift_movements_type_check
+      CHECK (movement_type IN ('cash_in', 'cash_out'));
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_cash_shift_movements_shift
+  ON public.cash_shift_movements (shift_id, created_at);
+
+-- ── 3. Hubungkan transaksi ke shift ───────────────────────────────────────
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'transactions_shift_id_fkey'
+      AND conrelid = 'public.transactions'::regclass
+  ) THEN
+    ALTER TABLE public.transactions ADD CONSTRAINT transactions_shift_id_fkey
+      FOREIGN KEY (shift_id) REFERENCES public.cash_shifts(id) ON DELETE SET NULL;
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_store_shift
+  ON public.transactions (store_id, shift_id);
+
+-- ── 4. resolve_active_shift: implementasi nyata (menggantikan stub) ───────
+CREATE OR REPLACE FUNCTION public.resolve_active_shift(p_store_id UUID)
+RETURNS UUID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_shift UUID;
+  v_required BOOLEAN := FALSE;
+BEGIN
+  IF p_store_id IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT COALESCE(require_open_shift, FALSE) INTO v_required
+  FROM public.stores WHERE id = p_store_id;
+
+  SELECT id INTO v_shift
+  FROM public.cash_shifts
+  WHERE store_id = p_store_id AND status = 'open'
+  LIMIT 1;
+
+  IF v_shift IS NULL AND COALESCE(v_required, FALSE) THEN
+    RAISE EXCEPTION 'Shift kasir belum dibuka. Buka shift terlebih dahulu sebelum bertransaksi.';
+  END IF;
+
+  RETURN v_shift;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.resolve_active_shift(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_active_shift(UUID) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_active_cash_shift()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_row public.cash_shifts%ROWTYPE;
+BEGIN
+  IF v_store IS NULL OR auth.uid() IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT * INTO v_row
+  FROM public.cash_shifts
+  WHERE store_id = v_store AND status = 'open'
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', v_row.id,
+    'shift_number', v_row.shift_number,
+    'opened_at', v_row.opened_at,
+    'opening_cash', v_row.opening_cash,
+    'opened_by', v_row.opened_by,
+    'status', v_row.status
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_active_cash_shift() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_active_cash_shift() TO authenticated;
+
+-- ── 5. RPC buka shift ─────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.open_cash_shift(
+  p_opening_cash INTEGER DEFAULT 0,
+  p_notes TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_existing UUID;
+  v_id UUID;
+  v_number TEXT;
+  v_cached JSONB;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'shift.open');
+
+  IF p_opening_cash IS NULL OR p_opening_cash < 0 THEN
+    RAISE EXCEPTION 'Kas awal tidak boleh negatif';
+  END IF;
+
+  IF p_idempotency_key IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext('shift-open:' || v_store::text || ':' || p_idempotency_key));
+
+    SELECT response INTO v_cached
+    FROM public.rpc_idempotency
+    WHERE store_id = v_store AND scope = 'open_cash_shift'
+      AND idempotency_key = p_idempotency_key;
+    IF FOUND THEN
+      RETURN v_cached;
+    END IF;
+  END IF;
+
+  -- Lock seluruh shift toko: mencegah dua perangkat membuka bersamaan.
+  PERFORM pg_advisory_xact_lock(hashtext('shift-store:' || v_store::text));
+
+  SELECT id INTO v_existing
+  FROM public.cash_shifts
+  WHERE store_id = v_store AND status = 'open'
+  LIMIT 1;
+
+  IF v_existing IS NOT NULL THEN
+    RAISE EXCEPTION 'Sudah ada shift aktif (%). Tutup shift tersebut sebelum membuka shift baru.',
+      v_existing;
+  END IF;
+
+  v_number := 'SH-' || to_char(NOW(), 'YYYYMMDD') || '-' ||
+              upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 5));
+
+  INSERT INTO public.cash_shifts (
+    store_id, shift_number, status, opening_cash, notes, opened_by, open_idempotency_key
+  )
+  VALUES (
+    v_store, v_number, 'open', p_opening_cash,
+    NULLIF(btrim(COALESCE(p_notes, '')), ''), auth.uid(), p_idempotency_key
+  )
+  RETURNING id INTO v_id;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_type, target_id, detail)
+  VALUES (v_store, auth.uid(), 'shift.opened', 'cash_shift', v_id,
+          jsonb_build_object('opening_cash', p_opening_cash));
+
+  v_cached := jsonb_build_object(
+    'id', v_id,
+    'shift_number', v_number,
+    'status', 'open',
+    'opening_cash', p_opening_cash,
+    'opened_at', NOW()
+  );
+
+  IF p_idempotency_key IS NOT NULL THEN
+    INSERT INTO public.rpc_idempotency (store_id, scope, idempotency_key, response)
+    VALUES (v_store, 'open_cash_shift', p_idempotency_key, v_cached)
+    ON CONFLICT (store_id, scope, idempotency_key) DO NOTHING;
+  END IF;
+
+  RETURN v_cached;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.open_cash_shift(INTEGER, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.open_cash_shift(INTEGER, TEXT, TEXT) TO authenticated;
+
+-- ── 6. RPC kas masuk/keluar ───────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.record_cash_movement(
+  p_shift_id UUID,
+  p_type TEXT,
+  p_amount INTEGER,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_shift public.cash_shifts%ROWTYPE;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_reason, '')), '');
+  v_id UUID;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'shift.cash_movement');
+
+  IF p_type NOT IN ('cash_in', 'cash_out') THEN
+    RAISE EXCEPTION 'Jenis kas tidak valid: %', COALESCE(p_type, '(kosong)');
+  END IF;
+  IF p_amount IS NULL OR p_amount <= 0 THEN
+    RAISE EXCEPTION 'Nominal kas harus lebih dari 0';
+  END IF;
+  IF v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan kas masuk/keluar wajib diisi';
+  END IF;
+
+  SELECT * INTO v_shift
+  FROM public.cash_shifts
+  WHERE id = p_shift_id AND store_id = v_store
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Shift tidak ditemukan pada toko ini';
+  END IF;
+  IF v_shift.status <> 'open' THEN
+    RAISE EXCEPTION 'Shift sudah ditutup';
+  END IF;
+  IF v_shift.opened_by <> auth.uid()
+     AND NOT public.has_store_permission(v_store, 'shift.manage') THEN
+    RAISE EXCEPTION 'Akses ditolak: hanya pemilik shift atau manajer yang dapat mencatat kas shift ini'
+      USING ERRCODE = '42501';
+  END IF;
+
+  INSERT INTO public.cash_shift_movements (
+    store_id, shift_id, movement_type, amount, reason, created_by
+  )
+  VALUES (v_store, p_shift_id, p_type, p_amount, v_reason, auth.uid())
+  RETURNING id INTO v_id;
+
+  RETURN jsonb_build_object('id', v_id, 'type', p_type, 'amount', p_amount);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_cash_movement(UUID, TEXT, INTEGER, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_cash_movement(UUID, TEXT, INTEGER, TEXT) TO authenticated;
+
+-- ── 7. Ringkasan shift (dipakai UI sebelum/sesudah tutup) ─────────────────
+CREATE OR REPLACE FUNCTION public.get_cash_shift_summary(p_shift_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_shift public.cash_shifts%ROWTYPE;
+  v_cash INTEGER := 0;
+  v_non_cash INTEGER := 0;
+  v_voided INTEGER := 0;
+  v_cash_in INTEGER := 0;
+  v_cash_out INTEGER := 0;
+  v_count INTEGER := 0;
+  v_expected INTEGER;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  SELECT * INTO v_shift
+  FROM public.cash_shifts
+  WHERE id = p_shift_id AND store_id = v_store;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Shift tidak ditemukan pada toko ini';
+  END IF;
+
+  -- Kasir boleh melihat ringkasan shift miliknya sendiri (dibutuhkan untuk
+  -- menutup shift); laporan seluruh shift butuh reports.view.
+  IF v_shift.opened_by IS DISTINCT FROM auth.uid()
+     AND NOT public.has_store_permission(v_store, 'reports.view')
+     AND NOT public.has_store_permission(v_store, 'shift.manage') THEN
+    RAISE EXCEPTION 'Akses ditolak: izin reports.view diperlukan'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT
+    COALESCE(SUM(CASE WHEN payment_method = 'Cash' THEN total_amount END), 0),
+    COALESCE(SUM(CASE WHEN payment_method <> 'Cash' THEN total_amount END), 0),
+    COUNT(*)
+  INTO v_cash, v_non_cash, v_count
+  FROM public.transactions
+  WHERE shift_id = p_shift_id AND status = 'completed';
+
+  SELECT COALESCE(SUM(total_amount), 0) INTO v_voided
+  FROM public.transactions
+  WHERE shift_id = p_shift_id AND status = 'voided' AND payment_method = 'Cash';
+
+  SELECT
+    COALESCE(SUM(CASE WHEN movement_type = 'cash_in' THEN amount END), 0),
+    COALESCE(SUM(CASE WHEN movement_type = 'cash_out' THEN amount END), 0)
+  INTO v_cash_in, v_cash_out
+  FROM public.cash_shift_movements
+  WHERE shift_id = p_shift_id;
+
+  v_expected := v_shift.opening_cash + v_cash + v_cash_in - v_cash_out;
+
+  RETURN jsonb_build_object(
+    'id', v_shift.id,
+    'shift_number', v_shift.shift_number,
+    'status', v_shift.status,
+    'opened_at', v_shift.opened_at,
+    'closed_at', v_shift.closed_at,
+    'opening_cash', v_shift.opening_cash,
+    'cash_sales', v_cash,
+    'non_cash_sales', v_non_cash,
+    'voided_cash_total', v_voided,
+    'cash_in_total', v_cash_in,
+    'cash_out_total', v_cash_out,
+    'transaction_count', v_count,
+    'expected_cash', v_expected,
+    'closing_cash', v_shift.closing_cash,
+    'cash_difference', v_shift.cash_difference
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_cash_shift_summary(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_cash_shift_summary(UUID) TO authenticated;
+
+-- ── 8. RPC tutup shift (atomik, idempotent) ───────────────────────────────
+CREATE OR REPLACE FUNCTION public.close_cash_shift(
+  p_shift_id UUID,
+  p_closing_cash INTEGER,
+  p_difference_reason TEXT DEFAULT NULL,
+  p_closing_notes TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_shift public.cash_shifts%ROWTYPE;
+  v_cash INTEGER := 0;
+  v_non_cash INTEGER := 0;
+  v_voided INTEGER := 0;
+  v_cash_in INTEGER := 0;
+  v_cash_out INTEGER := 0;
+  v_count INTEGER := 0;
+  v_expected INTEGER;
+  v_difference INTEGER;
+  v_reason TEXT := NULLIF(btrim(COALESCE(p_difference_reason, '')), '');
+  v_cached JSONB;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'shift.close');
+
+  IF p_closing_cash IS NULL OR p_closing_cash < 0 THEN
+    RAISE EXCEPTION 'Kas fisik tidak boleh negatif';
+  END IF;
+
+  IF p_idempotency_key IS NOT NULL THEN
+    SELECT response INTO v_cached
+    FROM public.rpc_idempotency
+    WHERE store_id = v_store AND scope = 'close_cash_shift'
+      AND idempotency_key = p_idempotency_key;
+    IF FOUND THEN
+      RETURN v_cached;
+    END IF;
+  END IF;
+
+  SELECT * INTO v_shift
+  FROM public.cash_shifts
+  WHERE id = p_shift_id AND store_id = v_store
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Shift tidak ditemukan pada toko ini';
+  END IF;
+
+  IF v_shift.status = 'closed' THEN
+    IF p_idempotency_key IS NOT NULL
+       AND v_shift.close_idempotency_key = p_idempotency_key THEN
+      RETURN jsonb_build_object(
+        'id', v_shift.id,
+        'status', 'closed',
+        'expected_cash', v_shift.expected_cash,
+        'closing_cash', v_shift.closing_cash,
+        'cash_difference', v_shift.cash_difference,
+        'closed_at', v_shift.closed_at
+      );
+    END IF;
+    RAISE EXCEPTION 'Shift sudah ditutup pada %', v_shift.closed_at;
+  END IF;
+
+  IF v_shift.opened_by <> auth.uid()
+     AND NOT public.has_store_permission(v_store, 'shift.manage') THEN
+    RAISE EXCEPTION 'Akses ditolak: hanya pemilik shift atau manajer yang dapat menutup shift ini'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT
+    COALESCE(SUM(CASE WHEN payment_method = 'Cash' THEN total_amount END), 0),
+    COALESCE(SUM(CASE WHEN payment_method <> 'Cash' THEN total_amount END), 0),
+    COUNT(*)
+  INTO v_cash, v_non_cash, v_count
+  FROM public.transactions
+  WHERE shift_id = p_shift_id AND status = 'completed';
+
+  SELECT COALESCE(SUM(total_amount), 0) INTO v_voided
+  FROM public.transactions
+  WHERE shift_id = p_shift_id AND status = 'voided' AND payment_method = 'Cash';
+
+  SELECT
+    COALESCE(SUM(CASE WHEN movement_type = 'cash_in' THEN amount END), 0),
+    COALESCE(SUM(CASE WHEN movement_type = 'cash_out' THEN amount END), 0)
+  INTO v_cash_in, v_cash_out
+  FROM public.cash_shift_movements
+  WHERE shift_id = p_shift_id;
+
+  -- Kas fisik = kas awal + penjualan tunai + kas masuk - kas keluar.
+  -- EDC/Transfer TIDAK pernah dihitung sebagai uang fisik.
+  v_expected := v_shift.opening_cash + v_cash + v_cash_in - v_cash_out;
+  v_difference := p_closing_cash - v_expected;
+
+  IF v_difference <> 0 AND v_reason IS NULL THEN
+    RAISE EXCEPTION 'Alasan selisih kas wajib diisi (selisih %)', v_difference;
+  END IF;
+
+  UPDATE public.cash_shifts
+  SET status = 'closed',
+      closed_by = auth.uid(),
+      closed_at = NOW(),
+      cash_sales = v_cash,
+      non_cash_sales = v_non_cash,
+      voided_cash_total = v_voided,
+      cash_in_total = v_cash_in,
+      cash_out_total = v_cash_out,
+      transaction_count = v_count,
+      expected_cash = v_expected,
+      closing_cash = p_closing_cash,
+      cash_difference = v_difference,
+      difference_reason = v_reason,
+      closing_notes = NULLIF(btrim(COALESCE(p_closing_notes, '')), ''),
+      close_idempotency_key = p_idempotency_key
+  WHERE id = p_shift_id;
+
+  INSERT INTO public.store_activity_log (store_id, actor_id, action, target_type, target_id, detail)
+  VALUES (v_store, auth.uid(), 'shift.closed', 'cash_shift', p_shift_id,
+          jsonb_build_object(
+            'expected_cash', v_expected,
+            'closing_cash', p_closing_cash,
+            'difference', v_difference
+          ));
+
+  v_cached := jsonb_build_object(
+    'id', p_shift_id,
+    'status', 'closed',
+    'opening_cash', v_shift.opening_cash,
+    'cash_sales', v_cash,
+    'non_cash_sales', v_non_cash,
+    'voided_cash_total', v_voided,
+    'cash_in_total', v_cash_in,
+    'cash_out_total', v_cash_out,
+    'transaction_count', v_count,
+    'expected_cash', v_expected,
+    'closing_cash', p_closing_cash,
+    'cash_difference', v_difference,
+    'closed_at', NOW()
+  );
+
+  IF p_idempotency_key IS NOT NULL THEN
+    INSERT INTO public.rpc_idempotency (store_id, scope, idempotency_key, response)
+    VALUES (v_store, 'close_cash_shift', p_idempotency_key, v_cached)
+    ON CONFLICT (store_id, scope, idempotency_key) DO NOTHING;
+  END IF;
+
+  RETURN v_cached;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.close_cash_shift(UUID, INTEGER, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.close_cash_shift(UUID, INTEGER, TEXT, TEXT, TEXT) TO authenticated;
+
+-- ── 9. Void setelah shift ditutup: hanya shift.manage ────────────────────
+CREATE OR REPLACE FUNCTION public.guard_void_after_shift_close()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_shift_status TEXT;
+BEGIN
+  IF NEW.status = 'voided' AND COALESCE(OLD.status, '') <> 'voided' THEN
+    IF NEW.shift_id IS NOT NULL THEN
+      SELECT status INTO v_shift_status
+      FROM public.cash_shifts WHERE id = NEW.shift_id;
+
+      IF v_shift_status = 'closed'
+         AND NOT public.has_store_permission(NEW.store_id, 'shift.manage') THEN
+        RAISE EXCEPTION
+          'Transaksi milik shift yang sudah ditutup. Void hanya dapat dilakukan manajer/pemilik.'
+          USING ERRCODE = '42501';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_void_after_shift_close ON public.transactions;
+CREATE TRIGGER trg_guard_void_after_shift_close
+  BEFORE UPDATE ON public.transactions
+  FOR EACH ROW EXECUTE FUNCTION public.guard_void_after_shift_close();
+
+-- ── 10. RLS ───────────────────────────────────────────────────────────────
+ALTER TABLE public.cash_shifts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cash_shift_movements ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Store can view cash shifts" ON public.cash_shifts;
+CREATE POLICY "Store can view cash shifts"
+  ON public.cash_shifts FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND (
+      public.has_store_permission(store_id, 'shift.open')
+      OR public.has_store_permission(store_id, 'reports.view')
+      OR opened_by = auth.uid()
+    )
+  );
+
+DROP POLICY IF EXISTS "Store can view cash shift movements" ON public.cash_shift_movements;
+CREATE POLICY "Store can view cash shift movements"
+  ON public.cash_shift_movements FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND (
+      public.has_store_permission(store_id, 'shift.open')
+      OR public.has_store_permission(store_id, 'reports.view')
+    )
+  );
+
+REVOKE INSERT, UPDATE, DELETE ON public.cash_shifts FROM authenticated, anon;
+REVOKE INSERT, UPDATE, DELETE ON public.cash_shift_movements FROM authenticated, anon;
+GRANT SELECT ON public.cash_shifts TO authenticated;
+GRANT SELECT ON public.cash_shift_movements TO authenticated;
+
+COMMENT ON FUNCTION public.open_cash_shift IS
+  'Buka shift: izin shift.open, satu shift aktif per toko (unique index), idempotent per kunci.';
+COMMENT ON FUNCTION public.close_cash_shift IS
+  'Tutup shift: expected = kas awal + tunai + kas masuk - kas keluar; EDC/transfer dipisah; idempotent per kunci.';
+
+
+-- ================= migrations/20261104_phase3_01_saved_orders.sql =================
+
+-- ============================================================================
+-- PHASE 3 — P3-02: SAVED / HELD ORDERS (Cross-device, multi-terminal, atomic)
+--
+-- Additive & idempotent. Does not modify or drop existing tables.
+-- Shared per-outlet: HP and Tablet on same store see the same held orders.
+-- Optimistic locking, version check, idempotent convert-to-sale.
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.saved_orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  created_by UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  table_name TEXT NOT NULL,
+  items JSONB NOT NULL DEFAULT '[]'::jsonb,
+  total_amount BIGINT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'held'
+    CHECK (status IN ('draft', 'held', 'resumed', 'converted', 'cancelled')),
+  version INT NOT NULL DEFAULT 1,
+  device_id TEXT,
+  completed_transaction_id UUID REFERENCES public.transactions(id) ON DELETE SET NULL,
+  checkout_idempotency_key TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+ALTER TABLE public.saved_orders
+  ADD COLUMN IF NOT EXISTS checkout_idempotency_key TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_saved_orders_store_status
+  ON public.saved_orders (store_id, status)
+  WHERE status IN ('held', 'resumed');
+
+CREATE INDEX IF NOT EXISTS idx_saved_orders_created_at
+  ON public.saved_orders (store_id, created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_saved_orders_checkout_idempotency
+  ON public.saved_orders (store_id, checkout_idempotency_key)
+  WHERE checkout_idempotency_key IS NOT NULL;
+
+-- RLS
+ALTER TABLE public.saved_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saved_orders FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "saved_orders_select_store_members" ON public.saved_orders;
+CREATE POLICY "saved_orders_select_store_members"
+  ON public.saved_orders
+  FOR SELECT
+  TO authenticated
+  USING (
+    public.has_store_permission(store_id, 'pos.sell')
+    OR public.has_store_permission(store_id, 'inventory.view')
+  );
+
+-- RPC: Upsert / Save Held Order
+CREATE OR REPLACE FUNCTION public.save_held_order(
+  p_table_name TEXT,
+  p_items JSONB,
+  p_total_amount BIGINT,
+  p_order_id UUID DEFAULT NULL,
+  p_expected_version INT DEFAULT NULL,
+  p_device_id TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store_id UUID;
+  v_user_id UUID;
+  v_existing RECORD;
+  v_res JSONB;
+BEGIN
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_store_id := public.current_store_id();
+  IF v_store_id IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+
+  PERFORM public.require_store_permission(v_store_id, 'pos.sell');
+
+  IF p_order_id IS NOT NULL THEN
+    -- Prevent accessing other store's orders
+    IF EXISTS (SELECT 1 FROM public.saved_orders WHERE id = p_order_id AND store_id != v_store_id) THEN
+      RAISE EXCEPTION 'Akses ditolak: pesanan bukan milik toko Anda' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT * INTO v_existing
+    FROM public.saved_orders
+    WHERE id = p_order_id AND store_id = v_store_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Pesanan tidak ditemukan' USING ERRCODE = 'P0002';
+    END IF;
+
+    -- Concurrency check: Cannot modify if already converted or cancelled
+    IF v_existing.status = 'converted' THEN
+      RAISE EXCEPTION 'CONFLICT: Pesanan sudah dibayar di kasir lain.' USING ERRCODE = '23505';
+    END IF;
+    IF v_existing.status = 'cancelled' THEN
+      RAISE EXCEPTION 'Pesanan sudah dibatalkan.' USING ERRCODE = '22000';
+    END IF;
+
+    -- Optimistic locking check
+    IF p_expected_version IS NOT NULL AND v_existing.version != p_expected_version THEN
+      RAISE EXCEPTION 'CONFLICT: Pesanan telah diperbarui oleh perangkat lain (versi lokal %, versi server %).'
+        , p_expected_version, v_existing.version USING ERRCODE = '40001';
+    END IF;
+
+    UPDATE public.saved_orders
+    SET table_name = p_table_name,
+        items = p_items,
+        total_amount = p_total_amount,
+        status = 'held',
+        version = v_existing.version + 1,
+        device_id = p_device_id,
+        updated_at = timezone('utc'::text, now())
+    WHERE id = p_order_id
+    RETURNING to_jsonb(saved_orders.*) INTO v_res;
+
+    RETURN v_res;
+  ELSE
+    INSERT INTO public.saved_orders (
+      store_id, created_by, table_name, items, total_amount, status, version, device_id, updated_at
+    ) VALUES (
+      v_store_id, v_user_id, p_table_name, p_items, p_total_amount, 'held', 1, p_device_id, timezone('utc'::text, now())
+    ) RETURNING to_jsonb(saved_orders.*) INTO v_res;
+
+    RETURN v_res;
+  END IF;
+END;
+$$;
+
+-- RPC: Delete / Cancel Held Order
+CREATE OR REPLACE FUNCTION public.delete_held_order(
+  p_order_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store_id UUID;
+  v_existing RECORD;
+BEGIN
+  v_store_id := public.current_store_id();
+  PERFORM public.require_store_permission(v_store_id, 'pos.sell');
+
+  SELECT * INTO v_existing
+  FROM public.saved_orders
+  WHERE id = p_order_id AND store_id = v_store_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  IF v_existing.status = 'converted' THEN
+    RAISE EXCEPTION 'Pesanan yang sudah dibayar tidak dapat dihapus.';
+  END IF;
+
+  DELETE FROM public.saved_orders WHERE id = p_order_id;
+END;
+$$;
+
+-- RPC: Convert Held Order to Sale
+-- Signature lama hanya untuk kompatibilitas internal. Aplikasi memakai overload
+-- atomik di bawah agar pembuatan transaksi dan perubahan status tidak terpisah.
+CREATE OR REPLACE FUNCTION public.convert_held_order_to_sale(
+  p_order_id UUID,
+  p_transaction_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store_id UUID;
+  v_existing RECORD;
+BEGIN
+  v_store_id := public.current_store_id();
+  PERFORM public.require_store_permission(v_store_id, 'pos.sell');
+
+  SELECT * INTO v_existing
+  FROM public.saved_orders
+  WHERE id = p_order_id AND store_id = v_store_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pesanan tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_existing.status = 'converted' THEN
+    IF v_existing.completed_transaction_id = p_transaction_id THEN
+      RETURN;
+    END IF;
+    RAISE EXCEPTION 'CONFLICT: Pesanan sudah dibayar oleh transaksi %',
+      v_existing.completed_transaction_id USING ERRCODE = '23505';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.transactions
+    WHERE id = p_transaction_id AND store_id = v_store_id
+  ) THEN
+    RAISE EXCEPTION 'Transaksi tidak ditemukan pada toko ini' USING ERRCODE = 'P0002';
+  END IF;
+
+  UPDATE public.saved_orders
+  SET status = 'converted',
+      completed_transaction_id = p_transaction_id,
+      version = v_existing.version + 1,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_order_id;
+END;
+$$;
+
+-- Checkout saved order atomik. Row lock diambil SEBELUM transaksi dibuat,
+-- sehingga dua kasir tidak dapat membuat dua sale dari order yang sama.
+CREATE OR REPLACE FUNCTION public.convert_held_order_to_sale(
+  p_order_id UUID,
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB,
+  p_discount_amount INTEGER DEFAULT 0,
+  p_is_tax_exempt BOOLEAN DEFAULT FALSE,
+  p_tax_exempt_reason TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store_id UUID := public.current_store_id();
+  v_existing public.saved_orders%ROWTYPE;
+  v_result JSONB;
+  v_scoped_key TEXT;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+  IF v_store_id IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+  IF p_idempotency_key IS NULL OR btrim(p_idempotency_key) = '' THEN
+    RAISE EXCEPTION 'Idempotency key checkout wajib diisi';
+  END IF;
+
+  PERFORM public.require_store_permission(v_store_id, 'pos.sell');
+
+  SELECT * INTO v_existing
+  FROM public.saved_orders
+  WHERE id = p_order_id AND store_id = v_store_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pesanan tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+
+  v_scoped_key := 'held:' || p_order_id::text || ':' || btrim(p_idempotency_key);
+
+  IF v_existing.status = 'converted' THEN
+    IF v_existing.checkout_idempotency_key IS DISTINCT FROM btrim(p_idempotency_key) THEN
+      RAISE EXCEPTION 'CONFLICT: Pesanan sudah dibayar oleh transaksi %',
+        v_existing.completed_transaction_id USING ERRCODE = '23505';
+    END IF;
+
+    SELECT response INTO v_result
+    FROM public.rpc_idempotency
+    WHERE store_id = v_store_id
+      AND scope = 'create_transaction'
+      AND idempotency_key = v_scoped_key;
+
+    IF v_result IS NULL THEN
+      SELECT to_jsonb(t) || jsonb_build_object(
+        'transaction_items', COALESCE((
+          SELECT jsonb_agg(to_jsonb(ti))
+          FROM public.transaction_items ti
+          WHERE ti.transaction_id = t.id
+        ), '[]'::jsonb)
+      ) INTO v_result
+      FROM public.transactions t
+      WHERE t.id = v_existing.completed_transaction_id
+        AND t.store_id = v_store_id;
+    END IF;
+
+    IF v_result IS NULL THEN
+      RAISE EXCEPTION 'Transaksi hasil checkout tidak ditemukan';
+    END IF;
+    RETURN v_result;
+  END IF;
+
+  IF v_existing.status NOT IN ('held', 'resumed') THEN
+    RAISE EXCEPTION 'Pesanan tidak dapat dibayar dari status %', v_existing.status;
+  END IF;
+
+  v_result := public.create_transaction_with_items(
+    p_invoice_number,
+    p_total_amount,
+    p_payment_method,
+    p_cashier_id,
+    p_items,
+    p_discount_amount,
+    p_is_tax_exempt,
+    p_tax_exempt_reason,
+    v_scoped_key
+  );
+
+  UPDATE public.saved_orders
+  SET status = 'converted',
+      completed_transaction_id = (v_result->>'id')::UUID,
+      checkout_idempotency_key = btrim(p_idempotency_key),
+      version = v_existing.version + 1,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_order_id AND store_id = v_store_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.save_held_order(TEXT, JSONB, BIGINT, UUID, INT, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.delete_held_order(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.convert_held_order_to_sale(UUID, UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.convert_held_order_to_sale(
+  UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.save_held_order(TEXT, JSONB, BIGINT, UUID, INT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_held_order(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.convert_held_order_to_sale(
+  UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) TO authenticated;
+
+
+-- ================= migrations/20261105_phase3_02_saved_order_checkout_hardening.sql =================
+
+-- ============================================================================
+-- PHASE 3 FOLLOW-UP: atomic and idempotent saved-order checkout
+--
+-- Additive/idempotent. Apply this migration to databases that already ran
+-- 20261104_phase3_01_saved_orders.sql. Do not run the fresh snapshot on them.
+-- ============================================================================
+
+ALTER TABLE public.saved_orders
+  ADD COLUMN IF NOT EXISTS checkout_idempotency_key TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_saved_orders_checkout_idempotency
+  ON public.saved_orders (store_id, checkout_idempotency_key)
+  WHERE checkout_idempotency_key IS NOT NULL;
+
+-- Harden the legacy two-argument function for internal/backward-compatible
+-- callers. Authenticated clients are revoked below because this function
+-- cannot make transaction creation and order conversion atomic.
+CREATE OR REPLACE FUNCTION public.convert_held_order_to_sale(
+  p_order_id UUID,
+  p_transaction_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store_id UUID;
+  v_existing RECORD;
+BEGIN
+  v_store_id := public.current_store_id();
+  PERFORM public.require_store_permission(v_store_id, 'pos.sell');
+
+  SELECT * INTO v_existing
+  FROM public.saved_orders
+  WHERE id = p_order_id AND store_id = v_store_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pesanan tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_existing.status = 'converted' THEN
+    IF v_existing.completed_transaction_id = p_transaction_id THEN
+      RETURN;
+    END IF;
+    RAISE EXCEPTION 'CONFLICT: Pesanan sudah dibayar oleh transaksi %',
+      v_existing.completed_transaction_id USING ERRCODE = '23505';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.transactions
+    WHERE id = p_transaction_id AND store_id = v_store_id
+  ) THEN
+    RAISE EXCEPTION 'Transaksi tidak ditemukan pada toko ini' USING ERRCODE = 'P0002';
+  END IF;
+
+  UPDATE public.saved_orders
+  SET status = 'converted',
+      completed_transaction_id = p_transaction_id,
+      version = v_existing.version + 1,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_order_id;
+END;
+$$;
+
+-- Atomic application RPC. It locks the held order before creating the sale.
+CREATE OR REPLACE FUNCTION public.convert_held_order_to_sale(
+  p_order_id UUID,
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB,
+  p_discount_amount INTEGER DEFAULT 0,
+  p_is_tax_exempt BOOLEAN DEFAULT FALSE,
+  p_tax_exempt_reason TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_store_id UUID := public.current_store_id();
+  v_existing public.saved_orders%ROWTYPE;
+  v_result JSONB;
+  v_scoped_key TEXT;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+  IF v_store_id IS NULL THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan untuk pengguna ini';
+  END IF;
+  IF p_idempotency_key IS NULL OR btrim(p_idempotency_key) = '' THEN
+    RAISE EXCEPTION 'Idempotency key checkout wajib diisi';
+  END IF;
+
+  PERFORM public.require_store_permission(v_store_id, 'pos.sell');
+
+  SELECT * INTO v_existing
+  FROM public.saved_orders
+  WHERE id = p_order_id AND store_id = v_store_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pesanan tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+
+  v_scoped_key := 'held:' || p_order_id::text || ':' || btrim(p_idempotency_key);
+
+  IF v_existing.status = 'converted' THEN
+    IF v_existing.checkout_idempotency_key IS DISTINCT FROM btrim(p_idempotency_key) THEN
+      RAISE EXCEPTION 'CONFLICT: Pesanan sudah dibayar oleh transaksi %',
+        v_existing.completed_transaction_id USING ERRCODE = '23505';
+    END IF;
+
+    SELECT response INTO v_result
+    FROM public.rpc_idempotency
+    WHERE store_id = v_store_id
+      AND scope = 'create_transaction'
+      AND idempotency_key = v_scoped_key;
+
+    IF v_result IS NULL THEN
+      SELECT to_jsonb(t) || jsonb_build_object(
+        'transaction_items', COALESCE((
+          SELECT jsonb_agg(to_jsonb(ti))
+          FROM public.transaction_items ti
+          WHERE ti.transaction_id = t.id
+        ), '[]'::jsonb)
+      ) INTO v_result
+      FROM public.transactions t
+      WHERE t.id = v_existing.completed_transaction_id
+        AND t.store_id = v_store_id;
+    END IF;
+
+    IF v_result IS NULL THEN
+      RAISE EXCEPTION 'Transaksi hasil checkout tidak ditemukan';
+    END IF;
+    RETURN v_result;
+  END IF;
+
+  IF v_existing.status NOT IN ('held', 'resumed') THEN
+    RAISE EXCEPTION 'Pesanan tidak dapat dibayar dari status %', v_existing.status;
+  END IF;
+
+  v_result := public.create_transaction_with_items(
+    p_invoice_number,
+    p_total_amount,
+    p_payment_method,
+    p_cashier_id,
+    p_items,
+    p_discount_amount,
+    p_is_tax_exempt,
+    p_tax_exempt_reason,
+    v_scoped_key
+  );
+
+  UPDATE public.saved_orders
+  SET status = 'converted',
+      completed_transaction_id = (v_result->>'id')::UUID,
+      checkout_idempotency_key = btrim(p_idempotency_key),
+      version = v_existing.version + 1,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_order_id AND store_id = v_store_id;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.convert_held_order_to_sale(UUID, UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.convert_held_order_to_sale(
+  UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.convert_held_order_to_sale(
+  UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) TO authenticated;
+
+COMMENT ON FUNCTION public.convert_held_order_to_sale(
+  UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) IS 'Checkout saved order atomik: row lock sebelum sale, retry aman via idempotency key.';
+

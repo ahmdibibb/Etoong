@@ -1,0 +1,133 @@
+// Helper integration test Phase 2: baseline schema + migration aditif.
+// PGlite = PostgreSQL asli (WASM) yang berjalan lokal; tidak menyentuh
+// project Supabase staging/produksi.
+import { readFile, readdir } from 'node:fs/promises';
+
+import { PGlite } from '@electric-sql/pglite';
+
+const migrationsUrl = new URL('../migrations/', import.meta.url);
+const baselineUrl = new URL('./fixtures/phase2_baseline.sql', import.meta.url);
+
+/** Jalankan seluruh migration Phase 2 berurutan di atas baseline. */
+export async function createPhase2Database() {
+  const db = new PGlite();
+  await db.exec(await readFile(baselineUrl, 'utf8'));
+
+  const files = (await readdir(migrationsUrl))
+    .filter(
+      (f) =>
+        (f.startsWith('20261103_phase2_') ||
+          /^\d{8}_phase3_/.test(f)) &&
+        f.endsWith('.sql'),
+    )
+    .sort();
+
+  for (const file of files) {
+    const sql = await readFile(new URL(file, migrationsUrl), 'utf8');
+    try {
+      await db.exec(sql);
+    } catch (error) {
+      throw new Error(`Migration ${file} gagal: ${error.message}`);
+    }
+  }
+
+  return { db, files };
+}
+
+/** Bertindak sebagai user tertentu (auth.uid()). */
+export async function actAs(db, userId) {
+  await db.exec(
+    `SELECT set_config('request.jwt.claim.sub', '${userId ?? ''}', false);`,
+  );
+}
+
+export async function expectError(fn, matcher) {
+  try {
+    await fn();
+  } catch (error) {
+    if (matcher && !matcher.test(error.message)) {
+      throw new Error(
+        `Error tidak sesuai harapan. Diharapkan ${matcher}, diterima: ${error.message}`,
+      );
+    }
+    return error;
+  }
+  throw new Error('Operasi seharusnya ditolak, tetapi berhasil.');
+}
+
+/** Seed satu toko dengan pemilik + produk, mengembalikan id-id penting. */
+export async function seedStore(db, options = {}) {
+  const suffix = options.suffix ?? '01';
+  const ids = {
+    owner: `00000000-0000-0000-0000-0000000000${suffix}`,
+    manager: `00000000-0000-0000-0000-0000000001${suffix}`,
+    cashier: `00000000-0000-0000-0000-0000000002${suffix}`,
+    warehouse: `00000000-0000-0000-0000-0000000003${suffix}`,
+    staff: `00000000-0000-0000-0000-0000000004${suffix}`,
+    store: `10000000-0000-0000-0000-0000000000${suffix}`,
+    productTracked: `20000000-0000-0000-0000-0000000000${suffix}`,
+    productService: `20000000-0000-0000-0000-0000000001${suffix}`,
+    productUntracked: `20000000-0000-0000-0000-0000000002${suffix}`,
+    productTracked2: `20000000-0000-0000-0000-0000000003${suffix}`,
+  };
+
+  const users = [
+    [ids.owner, 'owner'],
+    [ids.manager, 'manager'],
+    [ids.cashier, 'cashier'],
+    [ids.warehouse, 'warehouse'],
+    [ids.staff, 'staff'],
+  ];
+
+  for (const [id, label] of users) {
+    await db.query(
+      `INSERT INTO auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+       VALUES ($1, $2, NOW(), $3) ON CONFLICT (id) DO NOTHING;`,
+      [id, `${label}-${suffix}@example.com`, JSON.stringify({ full_name: label })],
+    );
+    await db.query(
+      `INSERT INTO public.profiles (id, full_name, email)
+       VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING;`,
+      [id, `${label} ${suffix}`, `${label}-${suffix}@example.com`],
+    );
+  }
+
+  await db.query(
+    `INSERT INTO public.stores (id, name, owner_id, inventory_enabled, onboarding_state)
+     VALUES ($1, $2, $3, TRUE, 'ready') ON CONFLICT (id) DO NOTHING;`,
+    [ids.store, `Toko ${suffix}`, ids.owner],
+  );
+
+  for (const [id, label] of users) {
+    await db.query(
+      `UPDATE public.profiles SET store_id = $1 WHERE id = $2;`,
+      [ids.store, id],
+    );
+    if (label !== 'owner') {
+      await db.query(
+        `INSERT INTO public.store_members (store_id, user_id, role, is_active)
+         VALUES ($1, $2, $3, TRUE)
+         ON CONFLICT (store_id, user_id) DO UPDATE SET role = EXCLUDED.role, is_active = TRUE;`,
+        [ids.store, id, label],
+      );
+    }
+  }
+
+  const products = [
+    [ids.productTracked, 'Kopi Susu', 18000, 10, true, false],
+    [ids.productService, 'Jasa Servis', 50000, 0, false, true],
+    [ids.productUntracked, 'Es Teh', 5000, 0, false, false],
+    [ids.productTracked2, 'Gula Aren', 7000, 4, true, false],
+  ];
+  for (const [id, name, price, stock, track, isService] of products) {
+    await db.query(
+      `INSERT INTO public.products
+         (id, name, category, price, store_id, current_stock, track_stock, is_service)
+       VALUES ($1, $2, 'Umum', $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO NOTHING;`,
+      [id, name, price, ids.store, stock, track, isService],
+    );
+  }
+
+  return ids;
+}

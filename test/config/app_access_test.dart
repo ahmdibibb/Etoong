@@ -63,5 +63,22 @@ void main() {
         );
       }
     });
+
+    test('ready account leaves transient auth loading route', () {
+      expect(
+        redirectForAccess(
+          access: AppAccessState.ready,
+          location: '/auth-loading',
+        ),
+        '/dashboard',
+      );
+      expect(
+        redirectForAccess(
+          access: AppAccessState.ready,
+          location: '/access-error',
+        ),
+        '/dashboard',
+      );
+    });
   });
 }

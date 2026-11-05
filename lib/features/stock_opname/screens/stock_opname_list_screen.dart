@@ -169,6 +169,14 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
                   _buildStatusBadge(session),
                 ],
               ),
+              if (session.referenceNumber?.isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    dateFormat.format(session.sessionDate),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               if (session.notes != null && session.notes!.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(

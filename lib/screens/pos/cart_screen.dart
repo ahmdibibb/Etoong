@@ -17,6 +17,7 @@ import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
 import '../../features/rekap_kas/providers/rekap_kas_providers.dart';
 import '../../utils/date_range.dart';
+import '../../utils/idempotency.dart';
 import '../../services/receipt_service.dart';
 import '../../models/transaction.dart';
 import '../../models/transaction_item.dart';
@@ -33,6 +34,10 @@ class CartScreen extends ConsumerStatefulWidget {
 
 class _CartScreenState extends ConsumerState<CartScreen> {
   bool _isProcessing = false;
+
+  /// Kunci idempotensi checkout: dibentuk sekali per percobaan pembayaran dan
+  /// dipakai ulang saat retry agar transaksi/stok tidak terduplikasi.
+  String? _checkoutIdempotencyKey;
   String _selectedPaymentMethod = PaymentMethods.tunaiLabel;
   int _receivedAmount = 0;
   final _amountController = TextEditingController();
@@ -267,7 +272,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _textPrimary),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
+            color: _textPrimary,
+          ),
           onPressed: () => Navigator.pop(context),
           tooltip: 'Kembali',
         ),
@@ -305,7 +314,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               padding: const EdgeInsets.only(right: 12),
               child: TextButton.icon(
                 onPressed: _confirmClearCart,
-                icon: const Icon(Icons.delete_outline_rounded, size: 16, color: _redDanger),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 16,
+                  color: _redDanger,
+                ),
                 label: const Text(
                   'Hapus',
                   style: TextStyle(
@@ -316,7 +329,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   ),
                 ),
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   backgroundColor: const Color(0xFFFEF2F2),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -342,7 +358,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             decoration: BoxDecoration(
                               color: const Color(0xFFF1F5F9),
                               shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
                             ),
                             child: const Icon(
                               Icons.remove_shopping_cart_outlined,
@@ -377,7 +395,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           const SizedBox(height: 20),
                           ElevatedButton.icon(
                             onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 18,
+                            ),
                             label: const Text(
                               'Kembali ke Kasir',
                               style: TextStyle(
@@ -405,7 +426,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
                       itemCount: cart.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 10),
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final item = cart[index];
                         return CartItemTile(
@@ -477,7 +499,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       const SizedBox(height: 12),
 
                       // 2. CASH INPUT & QUICK CHIPS (Only if Tunai)
-                      if (_selectedPaymentMethod == PaymentMethods.tunaiLabel) ...[
+                      if (_selectedPaymentMethod ==
+                          PaymentMethods.tunaiLabel) ...[
                         Row(
                           children: [
                             Expanded(
@@ -501,7 +524,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                       color: _textSecondary,
                                     ),
                                     prefixIcon: const Padding(
-                                      padding: EdgeInsets.only(left: 12, right: 8),
+                                      padding: EdgeInsets.only(
+                                        left: 12,
+                                        right: 8,
+                                      ),
                                       child: Text(
                                         'Rp',
                                         style: TextStyle(
@@ -512,31 +538,51 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                         ),
                                       ),
                                     ),
-                                    prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                                    prefixIconConstraints: const BoxConstraints(
+                                      minWidth: 0,
+                                      minHeight: 0,
+                                    ),
                                     filled: true,
                                     fillColor: const Color(0xFFF8FAFC),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10),
-                                      borderSide: const BorderSide(color: _border),
+                                      borderSide: const BorderSide(
+                                        color: _border,
+                                      ),
                                     ),
                                     enabledBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10),
-                                      borderSide: const BorderSide(color: _border),
+                                      borderSide: const BorderSide(
+                                        color: _border,
+                                      ),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10),
-                                      borderSide: const BorderSide(color: _navyPrimary, width: 1.5),
+                                      borderSide: const BorderSide(
+                                        color: _navyPrimary,
+                                        width: 1.5,
+                                      ),
                                     ),
                                   ),
                                   onChanged: (val) {
-                                    final rawString = val.replaceAll(RegExp(r'[^0-9]'), '');
+                                    final rawString = val.replaceAll(
+                                      RegExp(r'[^0-9]'),
+                                      '',
+                                    );
                                     final rawInt = int.tryParse(rawString) ?? 0;
                                     setState(() => _receivedAmount = rawInt);
-                                    final formatted = _currencyFormatter.format(rawInt);
+                                    final formatted = _currencyFormatter.format(
+                                      rawInt,
+                                    );
                                     _amountController.value = TextEditingValue(
                                       text: formatted,
-                                      selection: TextSelection.collapsed(offset: formatted.length),
+                                      selection: TextSelection.collapsed(
+                                        offset: formatted.length,
+                                      ),
                                     );
                                   },
                                 ),
@@ -551,7 +597,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                   backgroundColor: const Color(0xFFF8FAFC),
                                   foregroundColor: _navyPrimary,
                                   side: const BorderSide(color: _border),
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),
                                   ),
@@ -574,7 +622,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
-                          children: _getQuickCashSuggestions(grandTotal).map((amount) {
+                          children: _getQuickCashSuggestions(grandTotal).map((
+                            amount,
+                          ) {
                             final isPas = amount == grandTotal;
                             final isSelected = _receivedAmount == amount;
                             final label = isPas
@@ -585,9 +635,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                               onTap: () => _updateAmount(amount),
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: isSelected ? _navyPrimary : const Color(0xFFF1F5F9),
+                                  color: isSelected
+                                      ? _navyPrimary
+                                      : const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
                                     color: isSelected ? _navyPrimary : _border,
@@ -599,7 +654,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                     fontFamily: 'Inter',
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: isSelected ? Colors.white : _navyPrimary,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : _navyPrimary,
                                   ),
                                 ),
                               ),
@@ -630,21 +687,37 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             ),
                             prefixIcon: const Padding(
                               padding: EdgeInsets.symmetric(horizontal: 10),
-                              child: Icon(Icons.discount_outlined, size: 18, color: _textSecondary),
+                              child: Icon(
+                                Icons.discount_outlined,
+                                size: 18,
+                                color: _textSecondary,
+                              ),
                             ),
-                            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 0,
+                              minHeight: 0,
+                            ),
                             suffixIcon: _discountAmount > 0
                                 ? IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 16, color: _textSecondary),
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: _textSecondary,
+                                    ),
                                     onPressed: () {
-                                      ref.read(ticketDiscountProvider.notifier).setAmount(0);
+                                      ref
+                                          .read(ticketDiscountProvider.notifier)
+                                          .setAmount(0);
                                       _discountController.clear();
                                     },
                                   )
                                 : null,
                             filled: true,
                             fillColor: const Color(0xFFF8FAFC),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                               borderSide: const BorderSide(color: _border),
@@ -655,17 +728,27 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: _navyPrimary, width: 1.5),
+                              borderSide: const BorderSide(
+                                color: _navyPrimary,
+                                width: 1.5,
+                              ),
                             ),
                           ),
                           onChanged: (val) {
-                            final rawString = val.replaceAll(RegExp(r'[^0-9]'), '');
+                            final rawString = val.replaceAll(
+                              RegExp(r'[^0-9]'),
+                              '',
+                            );
                             final rawInt = int.tryParse(rawString) ?? 0;
-                            ref.read(ticketDiscountProvider.notifier).setAmount(rawInt);
+                            ref
+                                .read(ticketDiscountProvider.notifier)
+                                .setAmount(rawInt);
                             final formatted = _currencyFormatter.format(rawInt);
                             _discountController.value = TextEditingValue(
                               text: formatted,
-                              selection: TextSelection.collapsed(offset: formatted.length),
+                              selection: TextSelection.collapsed(
+                                offset: formatted.length,
+                              ),
                             );
                           },
                         ),
@@ -676,10 +759,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       if (settings.taxEnabled) ...[
                         Container(
                           decoration: BoxDecoration(
-                            color: _isTaxExempt ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                            color: _isTaxExempt
+                                ? const Color(0xFFF0FDF4)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: _isTaxExempt ? const Color(0xFF86EFAC) : _border,
+                              color: _isTaxExempt
+                                  ? const Color(0xFF86EFAC)
+                                  : _border,
                             ),
                           ),
                           child: Column(
@@ -696,14 +783,19 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                   }
                                 },
                                 dense: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 0,
+                                ),
                                 title: Text(
                                   'Bebas Pajak (Tax Exempt)',
                                   style: TextStyle(
                                     fontFamily: 'Inter',
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: _isTaxExempt ? const Color(0xFF15803D) : _textPrimary,
+                                    color: _isTaxExempt
+                                        ? const Color(0xFF15803D)
+                                        : _textPrimary,
                                   ),
                                 ),
                                 subtitle: Text(
@@ -713,14 +805,21 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                   style: TextStyle(
                                     fontFamily: 'Inter',
                                     fontSize: 11,
-                                    color: _isTaxExempt ? const Color(0xFF16A34A) : _textSecondary,
+                                    color: _isTaxExempt
+                                        ? const Color(0xFF16A34A)
+                                        : _textSecondary,
                                   ),
                                 ),
                                 activeThumbColor: _greenSuccess,
                               ),
                               if (_isTaxExempt)
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    10,
+                                  ),
                                   child: SizedBox(
                                     height: 38,
                                     child: TextField(
@@ -732,7 +831,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                         color: _textPrimary,
                                       ),
                                       decoration: InputDecoration(
-                                        hintText: 'Alasan bebas pajak (wajib diisi)...',
+                                        hintText:
+                                            'Alasan bebas pajak (wajib diisi)...',
                                         hintStyle: const TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 12,
@@ -740,23 +840,38 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                         ),
                                         filled: true,
                                         fillColor: Colors.white,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
                                         border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(8),
-                                          borderSide: const BorderSide(color: Color(0xFF86EFAC)),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: Color(0xFF86EFAC),
+                                          ),
                                         ),
                                         focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(8),
-                                          borderSide: const BorderSide(color: _greenSuccess, width: 1.5),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: _greenSuccess,
+                                            width: 1.5,
+                                          ),
                                         ),
                                       ),
                                       onChanged: (val) {
                                         ref
-                                          .read(ticketDiscountProvider.notifier)
-                                          .setTaxExempt(
-                                            isExempt: _isTaxExempt,
-                                            reason: val.trim(),
-                                          );
+                                            .read(
+                                              ticketDiscountProvider.notifier,
+                                            )
+                                            .setTaxExempt(
+                                              isExempt: _isTaxExempt,
+                                              reason: val.trim(),
+                                            );
                                       },
                                     ),
                                   ),
@@ -806,7 +921,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             if (_discountAmount > 0) ...[
                               const SizedBox(height: 5),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   const Text(
                                     'Diskon',
@@ -834,7 +950,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             if (settings.taxEnabled) ...[
                               const SizedBox(height: 5),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     _isTaxExempt
@@ -844,16 +961,22 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                       fontFamily: 'Inter',
                                       fontSize: 13,
                                       fontWeight: FontWeight.w500,
-                                      color: _isTaxExempt ? _greenSuccess : _skyTax,
+                                      color: _isTaxExempt
+                                          ? _greenSuccess
+                                          : _skyTax,
                                     ),
                                   ),
                                   Text(
-                                    _isTaxExempt ? 'Rp 0' : '+ ${formatCurrency(taxAmount)}',
+                                    _isTaxExempt
+                                        ? 'Rp 0'
+                                        : '+ ${formatCurrency(taxAmount)}',
                                     style: TextStyle(
                                       fontFamily: 'Inter',
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
-                                      color: _isTaxExempt ? _greenSuccess : _skyTax,
+                                      color: _isTaxExempt
+                                          ? _greenSuccess
+                                          : _skyTax,
                                     ),
                                   ),
                                 ],
@@ -893,10 +1016,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             ),
 
                             // Kembalian (if cash and received amount entered)
-                            if (_selectedPaymentMethod == PaymentMethods.tunaiLabel && _receivedAmount > 0) ...[
+                            if (_selectedPaymentMethod ==
+                                    PaymentMethods.tunaiLabel &&
+                                _receivedAmount > 0) ...[
                               const SizedBox(height: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
                                   color: _receivedAmount >= grandTotal
                                       ? const Color(0xFFF0FDF4)
@@ -909,26 +1037,37 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                   ),
                                 ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      _receivedAmount >= grandTotal ? 'Kembalian' : 'Uang Kurang',
+                                      _receivedAmount >= grandTotal
+                                          ? 'Kembalian'
+                                          : 'Uang Kurang',
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
-                                        color: _receivedAmount >= grandTotal ? _greenSuccess : _redDanger,
+                                        color: _receivedAmount >= grandTotal
+                                            ? _greenSuccess
+                                            : _redDanger,
                                       ),
                                     ),
                                     Text(
                                       _receivedAmount >= grandTotal
-                                          ? formatCurrency(_receivedAmount - grandTotal)
-                                          : formatCurrency(grandTotal - _receivedAmount),
+                                          ? formatCurrency(
+                                              _receivedAmount - grandTotal,
+                                            )
+                                          : formatCurrency(
+                                              grandTotal - _receivedAmount,
+                                            ),
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w700,
-                                        color: _receivedAmount >= grandTotal ? _greenSuccess : _redDanger,
+                                        color: _receivedAmount >= grandTotal
+                                            ? _greenSuccess
+                                            : _redDanger,
                                       ),
                                     ),
                                   ],
@@ -957,12 +1096,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: ElevatedButton(
-                              onPressed: _isProcessing ? null : () => _handlePaymentSubmit(settings),
+                              onPressed: _isProcessing
+                                  ? null
+                                  : () => _handlePaymentSubmit(settings),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _navyPrimary,
                                 foregroundColor: Colors.white,
-                                disabledBackgroundColor: const Color(0xFF94A3B8),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                disabledBackgroundColor: const Color(
+                                  0xFF94A3B8,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
@@ -978,7 +1123,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                       ),
                                     )
                                   : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         const Icon(
                                           Icons.check_circle_outline_rounded,
@@ -1235,9 +1381,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           onTap: () {
                             setModalState(() {
                               tableController.text = preset;
-                              tableController.selection = TextSelection.fromPosition(
-                                TextPosition(offset: preset.length),
-                              );
+                              tableController.selection =
+                                  TextSelection.fromPosition(
+                                    TextPosition(offset: preset.length),
+                                  );
                             });
                           },
                           borderRadius: BorderRadius.circular(8),
@@ -1325,11 +1472,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFCBD5E1),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFCBD5E1),
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -1607,12 +1758,16 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final totalAmount = subtotal - _discountAmount + taxAmount;
     final activeOrderName = ref.read(activeSavedOrderNameProvider);
     final profile = ref.read(profileProvider).asData?.value;
-    final cashierName = profile?.fullName.isNotEmpty == true ? profile!.fullName : 'Kasir';
+    final cashierName = profile?.fullName.isNotEmpty == true
+        ? profile!.fullName
+        : 'Kasir';
 
     final dummyTransaction = Transaction(
       id: receiptType == 'Dapur' ? 'kitchen_order' : 'bill',
       invoiceNumber: receiptType == 'Dapur'
-          ? (activeOrderName != null ? 'DAPUR: $activeOrderName' : 'PESANAN DAPUR')
+          ? (activeOrderName != null
+                ? 'DAPUR: $activeOrderName'
+                : 'PESANAN DAPUR')
           : (activeOrderName != null ? 'TAGIHAN: $activeOrderName' : '-'),
       totalAmount: totalAmount,
       paymentMethod: receiptType == 'Dapur' ? 'Pesanan Dapur' : 'Belum Lunas',
@@ -1703,29 +1858,59 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final totalForServer = subtotal - _discountAmount + clientTaxAmount;
 
       final transactionService = ref.read(transactionServiceProvider);
-      final transaction = await transactionService.createTransaction(
-        invoiceNumber: invoiceNumber,
-        totalAmount: totalForServer,
-        paymentMethod: backendMethod,
-        cashierId: userId,
-        items: items,
-        discountAmount: _discountAmount,
-        isTaxExempt: _isTaxExempt,
-        taxExemptReason: _isTaxExempt ? _taxExemptReason : null,
+      final checkoutKey = _checkoutIdempotencyKey ??= Idempotency.newKey(
+        'sale',
       );
-
-      ref.read(cartProvider.notifier).clear();
+      final activeId = ref.read(activeSavedOrderIdProvider);
+      final isServerSavedOrder =
+          activeId != null && RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(activeId);
+      final transaction = isServerSavedOrder
+          ? await transactionService.checkoutSavedOrder(
+              orderId: activeId,
+              invoiceNumber: invoiceNumber,
+              totalAmount: totalForServer,
+              paymentMethod: backendMethod,
+              cashierId: userId,
+              items: items,
+              discountAmount: _discountAmount,
+              isTaxExempt: _isTaxExempt,
+              taxExemptReason: _isTaxExempt ? _taxExemptReason : null,
+              idempotencyKey: checkoutKey,
+            )
+          : await transactionService.createTransaction(
+              invoiceNumber: invoiceNumber,
+              totalAmount: totalForServer,
+              paymentMethod: backendMethod,
+              cashierId: userId,
+              items: items,
+              discountAmount: _discountAmount,
+              isTaxExempt: _isTaxExempt,
+              taxExemptReason: _isTaxExempt ? _taxExemptReason : null,
+              idempotencyKey: checkoutKey,
+            );
 
       final activeOrderName = ref.read(activeSavedOrderNameProvider);
       final profile = ref.read(profileProvider).asData?.value;
-      final cashierDisplayName = profile?.fullName.isNotEmpty == true ? profile!.fullName : 'Kasir';
+      final cashierDisplayName = profile?.fullName.isNotEmpty == true
+          ? profile!.fullName
+          : 'Kasir';
 
-      final activeId = ref.read(activeSavedOrderIdProvider);
       if (activeId != null) {
-        ref.read(savedOrdersProvider.notifier).deleteOrder(activeId);
+        await ref
+            .read(savedOrdersProvider.notifier)
+            .convertToSale(
+              activeId,
+              transaction.id,
+              serverAlreadyConverted: isServerSavedOrder,
+            );
         ref.read(activeSavedOrderIdProvider.notifier).set(null);
         ref.read(activeSavedOrderNameProvider.notifier).set(null);
       }
+
+      // Hapus key dan keranjang hanya setelah cleanup saved order selesai.
+      // Jika cleanup lokal gagal, retry tetap memakai key sale yang sama.
+      _checkoutIdempotencyKey = null;
+      ref.read(cartProvider.notifier).clear();
 
       ref.invalidate(recentTransactionsProvider);
       ref.invalidate(dailySalesProvider);
@@ -1887,9 +2072,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              style: TextButton.styleFrom(
-                foregroundColor: _textSecondary,
-              ),
+              style: TextButton.styleFrom(foregroundColor: _textSecondary),
               child: const Text('Batal'),
             ),
             ElevatedButton(

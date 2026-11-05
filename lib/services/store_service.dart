@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 import '../utils/app_logger.dart';
@@ -9,7 +11,7 @@ import '../utils/app_logger.dart';
 /// SharedPreferences. Dengan begitu setting mengikuti toko (bukan perangkat)
 /// dan konsisten di semua perangkat.
 class StoreService {
-  final _client = SupabaseConfig.client;
+  SupabaseClient get _client => SupabaseConfig.client;
 
   static const String _columns =
       'id, name, address, phone, tax_enabled, tax_rate, '

@@ -9,9 +9,9 @@ import '../../config/app_constants.dart';
 import '../../utils/date_format.dart';
 
 class ReceiptPdfPrinter {
-  /// Generates and sends PDF receipt to system print spooler for
+  /// Builds a PDF document representation of the receipt for
   /// Pembayaran, Tagihan, or Dapur.
-  static Future<void> printPdf(
+  static pw.Document buildReceiptDocument(
     Transaction transaction,
     SettingsState settings,
     String method,
@@ -23,7 +23,7 @@ class ReceiptPdfPrinter {
     String receiptType = 'Pembayaran',
     String? cashierName,
     String? orderName,
-  }) async {
+  }) {
     final pdf = pw.Document();
 
     final effectiveType = receiptType == 'Dapur'
@@ -402,9 +402,79 @@ class ReceiptPdfPrinter {
       ),
     );
 
+    return pdf;
+  }
+
+  /// Sends receipt PDF to system print spooler.
+  static Future<void> printPdf(
+    Transaction transaction,
+    SettingsState settings,
+    String method,
+    int subtotal,
+    int taxAmount, {
+    int? receivedAmount,
+    int? changeAmount,
+    bool isBill = false,
+    String receiptType = 'Pembayaran',
+    String? cashierName,
+    String? orderName,
+  }) async {
+    final pdf = buildReceiptDocument(
+      transaction,
+      settings,
+      method,
+      subtotal,
+      taxAmount,
+      receivedAmount: receivedAmount,
+      changeAmount: changeAmount,
+      isBill: isBill,
+      receiptType: receiptType,
+      cashierName: cashierName,
+      orderName: orderName,
+    );
+
+    final effectiveType = receiptType == 'Dapur'
+        ? 'Dapur'
+        : (isBill || receiptType == 'Tagihan' ? 'Tagihan' : 'Pembayaran');
+
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
       name: '${effectiveType}_${transaction.invoiceNumber}',
+    );
+  }
+
+  /// Shares receipt PDF via native share sheet.
+  static Future<void> shareReceiptPdf(
+    Transaction transaction,
+    SettingsState settings,
+    String method,
+    int subtotal,
+    int taxAmount, {
+    int? receivedAmount,
+    int? changeAmount,
+    bool isBill = false,
+    String receiptType = 'Pembayaran',
+    String? cashierName,
+    String? orderName,
+  }) async {
+    final pdf = buildReceiptDocument(
+      transaction,
+      settings,
+      method,
+      subtotal,
+      taxAmount,
+      receivedAmount: receivedAmount,
+      changeAmount: changeAmount,
+      isBill: isBill,
+      receiptType: receiptType,
+      cashierName: cashierName,
+      orderName: orderName,
+    );
+
+    final bytes = await pdf.save();
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: 'struk_${transaction.invoiceNumber}.pdf',
     );
   }
 

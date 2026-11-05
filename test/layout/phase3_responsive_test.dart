@@ -1,0 +1,412 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
+
+import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/cash_shift/models/cash_shift.dart';
+import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
+import 'package:etoong/features/rekap_kas/models/daily_summary.dart';
+import 'package:etoong/features/rekap_kas/providers/rekap_kas_providers.dart';
+import 'package:etoong/models/cart_item.dart';
+import 'package:etoong/models/product.dart';
+import 'package:etoong/models/profile.dart';
+import 'package:etoong/models/store_member.dart';
+import 'package:etoong/models/transaction.dart';
+import 'package:etoong/models/transaction_item.dart';
+import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/product_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/providers/report_provider.dart';
+import 'package:etoong/providers/saved_order_provider.dart';
+import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/providers/transaction_provider.dart';
+import 'package:etoong/screens/dashboard/dashboard_screen.dart';
+import 'package:etoong/screens/pos/pos_screen.dart';
+import 'package:etoong/screens/pos/widgets/cart_panel.dart';
+import 'package:etoong/screens/reports/report_screen.dart';
+import 'package:etoong/screens/settings/settings_screen.dart';
+import 'package:etoong/utils/date_range.dart';
+
+/// 6 Target Viewports (Mobile & Tablet):
+/// 1. 360 x 800 (HP Compact)
+/// 2. 390 x 844 (HP Standard)
+/// 3. 430 x 932 (HP Large)
+/// 4. 600 x 960 (Tablet 7" portrait / mini-tablet)
+/// 5. 800 x 1280 (Tablet 10" portrait)
+/// 6. 1280 x 800 (Tablet 10" landscape)
+const List<Size> _viewports = [
+  Size(360, 800),
+  Size(390, 844),
+  Size(430, 932),
+  Size(600, 960),
+  Size(800, 1280),
+  Size(1280, 800),
+];
+
+const List<double> _fontScales = [1.0, 1.3, 1.6];
+
+final List<Product> _fakeProducts = [
+  Product(
+    id: 'p1',
+    name: 'Kopi Susu Gula Aren',
+    category: 'Kopi & Minuman',
+    price: 18000,
+    purchasePrice: 9000,
+    currentStock: 15,
+    trackStock: true,
+    minStock: 10,
+    createdAt: DateTime(2026, 1, 1),
+    updatedAt: DateTime(2026, 1, 1),
+  ),
+  Product(
+    id: 'p2',
+    name: 'Croissant Cokelat',
+    category: 'Snack & Roti',
+    price: 25000,
+    purchasePrice: 12000,
+    currentStock: 4,
+    trackStock: true,
+    minStock: 5,
+    createdAt: DateTime(2026, 1, 1),
+    updatedAt: DateTime(2026, 1, 1),
+  ),
+  Product(
+    id: 'p3',
+    name: 'Nasi Goreng Spesial',
+    category: 'Makanan',
+    price: 32000,
+    purchasePrice: 16000,
+    currentStock: 0,
+    trackStock: true,
+    minStock: 3,
+    createdAt: DateTime(2026, 1, 1),
+    updatedAt: DateTime(2026, 1, 1),
+  ),
+];
+
+final List<Transaction> _fakeTransactions = [
+  Transaction(
+    id: 'tx1',
+    invoiceNumber: 'INV-20261104-001',
+    totalAmount: 43000,
+    paymentMethod: 'Tunai',
+    createdAt: DateTime(2026, 11, 4, 9, 30),
+    items: [
+      TransactionItem(
+        id: 'ti1',
+        transactionId: 'tx1',
+        productId: 'p1',
+        productName: 'Kopi Susu Gula Aren',
+        productPrice: 18000,
+        quantity: 1,
+        subtotal: 18000,
+      ),
+      TransactionItem(
+        id: 'ti2',
+        transactionId: 'tx1',
+        productId: 'p2',
+        productName: 'Croissant Cokelat',
+        productPrice: 25000,
+        quantity: 1,
+        subtotal: 25000,
+      ),
+    ],
+  ),
+  Transaction(
+    id: 'tx2',
+    invoiceNumber: 'INV-20261104-002',
+    totalAmount: 36000,
+    paymentMethod: 'QRIS',
+    createdAt: DateTime(2026, 11, 4, 10, 15),
+    items: [
+      TransactionItem(
+        id: 'ti3',
+        transactionId: 'tx2',
+        productId: 'p1',
+        productName: 'Kopi Susu Gula Aren',
+        productPrice: 18000,
+        quantity: 2,
+        subtotal: 36000,
+      ),
+    ],
+  ),
+];
+
+class _FakeActiveShiftNotifier extends ActiveShiftNotifier {
+  @override
+  Future<CashShift?> build() async => CashShift(
+    id: 'sh1',
+    storeId: 'st1',
+    shiftNumber: 'Shift 1',
+    status: 'open',
+    openingCash: 100000,
+    cashSales: 43000,
+    nonCashSales: 36000,
+    cashInTotal: 0,
+    cashOutTotal: 0,
+    transactionCount: 2,
+    openedAt: DateTime(2026, 11, 4, 8, 0),
+  );
+}
+
+class _FakeAccessNotifier extends StoreAccessNotifier {
+  @override
+  Future<StoreAccess> build() async => const StoreAccess(
+    role: StoreRole.owner,
+    permissions: {
+      Perm.posSell,
+      Perm.inventoryView,
+      Perm.staffManage,
+      Perm.shiftOpen,
+      Perm.shiftClose,
+      Perm.shiftCashMovement,
+      Perm.reportsView,
+    },
+  );
+}
+
+class _FakeProductsNotifier extends ProductsNotifier {
+  @override
+  Future<List<Product>> build() async => _fakeProducts;
+}
+
+class _FakeSavedOrdersNotifier extends SavedOrderNotifier {
+  @override
+  List<SavedOrder> build() => [
+    SavedOrder(
+      id: 'so-1',
+      tableName: 'Meja 05',
+      items: [CartItem(product: _fakeProducts[0], quantity: 2)],
+      totalAmount: 36000,
+      createdAt: DateTime(2026, 11, 4, 10, 0),
+      version: 1,
+    ),
+  ];
+}
+
+class _FakeSettingsNotifier extends SettingsNotifier {
+  @override
+  SettingsState build() => SettingsState.initial().copyWith(
+    printerName: 'Printer Kasir',
+    printerMacAddress: '00:11:22:33:44:55',
+    isLoaded: true,
+  );
+}
+
+Future<void> _pumpWidgetWithViewport({
+  required WidgetTester tester,
+  required Widget widget,
+  required Size size,
+  required double fontScale,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  final reportData = ReportData.fromTransactions(
+    _fakeTransactions,
+    ReportPeriod.daily,
+    DateRange.startOfDay(DateTime(2026, 11, 4)),
+    DateRange.startOfDay(DateTime(2026, 11, 4)),
+  );
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        currentUserProvider.overrideWithValue(null),
+        currentUserIdProvider.overrideWithValue(null),
+        authStateProvider.overrideWith(
+          (ref) => const Stream<AuthState>.empty(),
+        ),
+        productsProvider.overrideWith(_FakeProductsNotifier.new),
+        settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+        savedOrdersProvider.overrideWith(_FakeSavedOrdersNotifier.new),
+        activeShiftProvider.overrideWith(_FakeActiveShiftNotifier.new),
+        storeAccessProvider.overrideWith(_FakeAccessNotifier.new),
+        profileProvider.overrideWith(
+          (ref) async => Profile(
+            id: 'u1',
+            fullName: 'Ahmad Kasir',
+            email: 'ahmad@etoong.com',
+            createdAt: DateTime(2026, 1, 1),
+          ),
+        ),
+        dailySalesProvider.overrideWith(
+          (ref) async => [
+            {'date': '2026-10-29', 'total': 250000},
+            {'date': '2026-10-30', 'total': 310000},
+            {'date': '2026-10-31', 'total': 180000},
+            {'date': '2026-11-01', 'total': 420000},
+            {'date': '2026-11-02', 'total': 390000},
+            {'date': '2026-11-03', 'total': 480000},
+            {'date': '2026-11-04', 'total': 79000},
+          ],
+        ),
+        recentTransactionsProvider.overrideWith(
+          (ref) async => _fakeTransactions,
+        ),
+        todayTotalSalesProvider.overrideWith((ref) => 79000),
+        todayStatsProvider.overrideWith(
+          (ref) async => {'count': 2, 'total': 79000},
+        ),
+        todaySummaryProvider.overrideWithValue(
+          AsyncValue.data(
+            DailySummary(
+              date: DateTime(2026, 11, 4),
+              totalIncome: 79000,
+              totalDiscount: 0,
+              totalTax: 0,
+              grossIncome: 79000,
+              totalExpenses: 20000,
+              netProfit: 59000,
+              transactionCount: 2,
+              expenses: [],
+            ),
+          ),
+        ),
+        reportDataProvider.overrideWith((ref) async => reportData),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(
+          fontFamily: 'Inter',
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F172A)),
+        ),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(fontScale),
+          ),
+          child: widget,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await initializeDateFormatting('id_ID', null);
+  });
+
+  group('P3-07 Viewport & Responsive QA: DashboardScreen', () {
+    for (final size in _viewports) {
+      for (final fontScale in _fontScales) {
+        testWidgets(
+          'DashboardScreen ${size.width.toInt()}x${size.height.toInt()} at scale $fontScale fits without overflow',
+          (tester) async {
+            await _pumpWidgetWithViewport(
+              tester: tester,
+              widget: const DashboardScreen(),
+              size: size,
+              fontScale: fontScale,
+            );
+
+            expect(tester.takeException(), isNull);
+
+            // Verifies specific adaptive layout requirements
+            if (size.width >= 600) {
+              // Tablet Header rendered
+              expect(find.textContaining('Shift 1'), findsWidgets);
+              expect(find.textContaining('Ahmad Kasir'), findsOneWidget);
+              expect(find.textContaining('143.000'), findsOneWidget);
+              expect(find.text('Batas Minimum: 5 pcs'), findsOneWidget);
+              if (size.width >= 800) {
+                expect(find.text('Printer Kasir Siap'), findsNothing);
+                if (fontScale == 1.0) {
+                  expect(find.text('Printer Kasir Tersimpan'), findsOneWidget);
+                }
+              }
+            } else {
+              // Mobile Header rendered
+              expect(find.text('ETOONG'), findsOneWidget);
+            }
+          },
+        );
+      }
+    }
+  });
+
+  group('P3-07 Viewport & Responsive QA: PosScreen (Adaptive Layout)', () {
+    for (final size in _viewports) {
+      testWidgets(
+        'PosScreen ${size.width.toInt()}x${size.height.toInt()} adapts cart layout cleanly',
+        (tester) async {
+          await _pumpWidgetWithViewport(
+            tester: tester,
+            widget: const PosScreen(),
+            size: size,
+            fontScale: 1.0,
+          );
+
+          expect(tester.takeException(), isNull);
+
+          if (size.width >= 720) {
+            // Tablet landscape/wide portrait: side-by-side CartPanel
+            expect(find.byType(CartPanel), findsOneWidget);
+          } else {
+            // Mobile (360-430) and 600 mini-tablet: single column catalog with floating cart fallback
+            expect(find.byType(CartPanel), findsNothing);
+          }
+        },
+      );
+    }
+  });
+
+  group(
+    'P3-07 Viewport & Responsive QA: SettingsScreen (RBAC & Feature Flags)',
+    () {
+      for (final size in _viewports) {
+        testWidgets(
+          'SettingsScreen ${size.width.toInt()}x${size.height.toInt()} shows honest locks and RBAC team access',
+          (tester) async {
+            await _pumpWidgetWithViewport(
+              tester: tester,
+              widget: const SettingsScreen(),
+              size: size,
+              fontScale: 1.0,
+            );
+
+            expect(tester.takeException(), isNull);
+
+            // P3-06: Hak Akses & Anggota Tim wired to RBAC
+            expect(find.text('Hak Akses & Anggota Tim'), findsOneWidget);
+            expect(find.text('RBAC'), findsOneWidget);
+
+            // P3-06: Presensi Karyawan locked honestly
+            expect(find.text('Presensi Karyawan'), findsOneWidget);
+            expect(find.text('Terkunci'), findsOneWidget);
+
+            // Konfigurasi tersimpan bukan bukti koneksi Bluetooth aktif.
+            expect(find.text('Tersimpan'), findsOneWidget);
+            expect(find.text('Tersimpan (Siap)'), findsNothing);
+          },
+        );
+      }
+    },
+  );
+
+  group('P3-07 Viewport & Responsive QA: ReportScreen', () {
+    for (final size in _viewports) {
+      testWidgets(
+        'ReportScreen ${size.width.toInt()}x${size.height.toInt()} renders without overflow',
+        (tester) async {
+          await _pumpWidgetWithViewport(
+            tester: tester,
+            widget: const ReportScreen(),
+            size: size,
+            fontScale: 1.0,
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Laporan'), findsOneWidget);
+          expect(find.text('Unduh PDF'), findsOneWidget);
+        },
+      );
+    }
+  });
+}
