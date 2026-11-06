@@ -1,172 +1,324 @@
-# Hybrid Offline Phase 0 dan Phase 1A Implementation Plan
+# Etoong Hybrid Offline-First Implementation Plan v2
 
-> **Untuk agent implementasi:** gunakan TDD untuk setiap perubahan perilaku. Test harus terlihat RED karena perilaku yang hilang, lalu GREEN setelah perubahan minimum. Jangan commit atau push dalam sesi ini.
+**Versi:** 2.0
+**Tanggal:** 6 November 2026
+**Status:** Phase 1B implemented dan terverifikasi lokal; hosted/device gates belum lulus
+**Scope eksekusi aktif:** Phase 1B saja
+**Owner keputusan produk:** Product Owner Etoong
 
-**Tujuan:** Menutup blocker keamanan Phase 0 lalu membangun local durable foundation untuk saved order, tanpa mengaktifkan offline checkout atau mengklaim full sync.
+## Changelog
 
-**Arsitektur:** Security hardening dilakukan dengan migration Supabase forward-only dan diuji sebagai role `authenticated` pada PGlite. Phase 1A memakai Drift/SQLite dengan tabel scoped user dan store, repository lokal transaksional, remote data source terpisah, serta provider yang melakukan local-first save dan merge server tanpa menghapus operasi pending.
+### v2.0, 6 November 2026
 
-**Tech stack:** Flutter 3.41.8, Dart 3.11.5, Riverpod 3, Drift 2.x, SQLite 3, Supabase Flutter, Node test runner, dan PGlite.
+- Mempertahankan bukti dan kontrak Phase 0 serta Phase 1A dari plan v1.
+- Mengaktifkan urutan roadmap v1.2: Phase 1B, Phase 2 organization/branch, Phase 3 register/shift, Phase 4 offline cash POS, Phase 5 extended offline, Phase 6 freeze/UAT/audit.
+- Memverifikasi path, class, table, RPC, dan test terhadap repository aktual.
+- Menetapkan kontrak Phase 1B untuk operation envelope, server receipt, retry, conflict, lifecycle trigger, status UI, compatibility, dan recovery.
+- Membatasi implementasi saat ini pada `saved_order.upsert` dan `saved_order.delete`.
 
-**Spec:** `docs/Etoong_Requirement_Hybrid_Offline_First_v1.1_2026-11-06.md`
+### v1.0, 6 November 2026
 
-## Global constraints
+- Phase 0 security hardening dan Phase 1A durable local saved order foundation.
+- Dokumen historis tersedia melalui Git history dan `docs/PHASE1A_IMPLEMENTATION_REPORT.md`.
 
-- Ikuti urutan Inspect, Verify, Plan, Implement Limited Scope, Test, Report.
-- Jangan akses atau mengubah production/hosted database.
-- Jangan menjalankan `complete_fresh_setup.sql` pada database existing.
-- Jangan mengubah migration historis. Tambah migration baru yang additive/idempotent.
-- Jangan commit atau push.
-- Jangan implementasikan offline cash sale, worker sync penuh, multi-register, multi-branch, QRIS gateway, atau Phase 1B+.
-- Jangan menyatakan manual UAT PASS tanpa bukti manual.
-- `Synced` hanya boleh diberikan setelah server acknowledgement.
+## 1. Tujuan dan batas scope
 
-## Review focus
+Phase 1B membangun Reliable Saved Order Sync Engine di atas Drift Phase 1A. Engine memproses outbox durable dengan identitas operasi stabil, server idempotency, acknowledgment tervalidasi, optimistic version conflict, retry terukur, dan isolasi user/store.
 
-1. Perubahan `profiles.store_id` oleh role `authenticated` harus ditolak tanpa merusak pembacaan profil.
-2. Kasir harus tetap dapat membaca katalog toko, tetapi INSERT/UPDATE/DELETE produk langsung harus ditolak.
-3. Refresh server kosong tidak boleh menghapus saved order lokal berstatus pending.
-4. Pergantian akun atau toko tidak boleh menampilkan row dari scope sebelumnya, termasuk sesaat selama provider melakukan init async.
-5. Kegagalan local commit tidak boleh mengosongkan cart atau menampilkan pesan berhasil.
+Termasuk:
 
-## File structure
+- `saved_order.upsert` dan `saved_order.delete`.
+- Local outbox schema v2 dan migration data-preserving.
+- Server operation receipt/inbox dan RPC sinkronisasi baru.
+- Worker foreground yang dipicu startup, resume, koneksi kembali, dan retry manual.
+- Status queued, syncing, synced, retry, conflict, dan blocked.
+- Saved Orders UI status pada smartphone dan tablet.
 
-### Phase 0
+Tidak termasuk:
 
-- `supabase/migrations/20261106_phase0_security_readiness.sql`: hardening profile tenant binding dan product write RBAC.
-- `supabase/tests/phase0_security.test.mjs`: reproduksi akses sebagai role `authenticated`.
-- `supabase/tests/fresh_setup_helpers.mjs`: database fresh PGlite dengan grant Supabase API yang disimulasikan.
-- `supabase/tests/build_fresh_setup.mjs`: memasukkan migration Phase 0 baru ke snapshot fresh setup.
+- Offline cash sales, perubahan checkout atomicity, stock mutation, revenue posting.
+- Organization/multi-branch schema, register, mandatory shift, offline purchasing/opname.
+- Hosted migration deployment tanpa target staging, backup, dan approval.
+- Klaim background execution ketika OS menangguhkan aplikasi.
+- Enkripsi database lokal dan redesign POS.
 
-### Phase 1A
+## 2. Hierarki keputusan
 
-- `lib/local/app_database.dart`: schema Drift, version, migration, dan constructor produksi/testing.
-- `lib/local/app_database.g.dart`: hasil code generation Drift.
-- `lib/models/saved_order.dart`: model saved order dengan stable local ID, optional server ID, version, dan sync status.
-- `lib/repositories/saved_order_repository.dart`: transaksi lokal, scope query, merge server, tombstone, dan outbox minimum.
-- `lib/services/saved_order_remote_data_source.dart`: operasi Supabase existing yang dapat diganti fake pada test.
-- `lib/providers/saved_order_provider.dart`: orchestration local-first dan state hanya untuk scope aktif.
-- `lib/screens/pos/cart_screen.dart`: menunggu local commit sebelum clear cart atau pesan sukses.
-- `test/local/app_database_test.dart`: create, reopen, migration, atomisitas, dan scope.
-- `test/repositories/saved_order_repository_test.dart`: pending merge, acknowledgement, tombstone, dan outbox.
-- `test/providers/saved_order_provider_test.dart`: recreation, relogin, remote failure, dan stale async scope.
+1. `docs/Etoong_Requirement_Hybrid_Offline_First_v1.2_2026-11-06.md` menentukan target bisnis HYB-01 sampai HYB-20.
+2. Repository aktual menentukan kontrak as-is.
+3. Plan ini menentukan pendekatan teknis bertahap.
+4. Automated tests membuktikan hanya cakupan yang dijalankan.
+5. Hosted staging, device smoke, deep manual UAT, dan release gate dilaporkan terpisah.
 
-## Local data contract Phase 1A
+Requirement bisnis tidak berubah: universal POS, owner multi-cabang, kasir terikat cabang, shift per register, open shift wajib sebelum sale, Hybrid Offline-First, No Stock No Sale, tanpa negative stock otomatis, QRIS melalui kanal merchant eksternal, conflict reconciliation, audit keuangan/stok, dan pending data tidak hilang.
 
-### `local_saved_orders`
+## 3. Baseline repository terverifikasi
 
-- `local_id`: stable ID, primary key.
-- `server_id`: nullable UUID dari server, unique bila ada.
-- `user_id`, `store_id`: scope wajib dan selalu masuk setiap query.
-- `table_name`, `items_json`, `total_amount`, `status`.
-- `server_version`: versi terakhir yang acknowledged.
-- `sync_status`: `pending`, `acknowledged`, atau `failed`; tidak pernah `acknowledged` tanpa response server.
-- `created_at`, `updated_at`.
+### Git dan toolchain
 
-### `sync_outbox`
+- Repository root: `D:\Etoong`, bukan worktree.
+- Branch: `master`, HEAD `13cc0a04232fa7ee3ccf826fe9d47cb1a9fa0592`.
+- Working tree memiliki perubahan dokumentasi milik pengguna sebelum Phase 1B; perubahan tersebut dipertahankan.
+- Flutter 3.41.8, Dart 3.11.5, Node 24.15.0, npm 11.12.1.
+- Baseline aktual: `flutter analyze` PASS, `flutter test` 233 PASS, PGlite 80 PASS.
+- Full Flutter output masih memperlihatkan overflow legacy Rekap Kas dan Attendance yang ditelan test historis.
 
-- `operation_id`: stable ID, primary key.
-- `user_id`, `store_id`, `aggregate_type`, `aggregate_id`.
-- `operation_type`: hanya `saved_order.upsert` dan `saved_order.delete` pada Phase 1A.
-- `payload_json`, `payload_hash`, `sync_status`, `retry_count`, `last_error`, `local_created_at`, `server_ack_at`, `server_reference_id`.
+### Phase 0 dan 1A yang tersedia
 
-Penulisan saved order dan outbox dilakukan dalam satu transaksi Drift. Delete offline memakai tombstone sampai server acknowledgement agar refresh tidak menghidupkan kembali order. Phase 1A belum memiliki background retry worker; pending operation tetap durable untuk Phase 1B.
+- `supabase/migrations/20261106_phase0_security_readiness.sql` melindungi `profiles.store_id` dan product writes pada local PGlite; hosted status belum terverifikasi.
+- `lib/local/app_database.dart` berisi Drift schema v1: `local_saved_orders` dan `sync_outbox`.
+- `lib/repositories/saved_order_repository.dart` menyediakan local atomic save/outbox, merge, tombstone, dan user/store scope.
+- `lib/services/saved_order_remote_data_source.dart` memanggil `save_held_order` dan `delete_held_order` secara langsung.
+- `lib/providers/saved_order_provider.dart` melakukan local-first save lalu best-effort remote call, tetapi belum memiliki outbox worker.
+- `lib/screens/pos/widgets/saved_orders_sheet.dart` menampilkan saved order tanpa status sync lengkap.
+- Server `public.saved_orders`, `save_held_order`, `delete_held_order`, dan optimistic `version` tersedia dari migration historis.
 
-## Task 1: Phase 0 security gate
+### Gap Phase 1B yang dibuktikan source
 
-**Interfaces**
+- `save_held_order` belum menerima `operation_id` atau `payload_hash`, sehingga create yang commit lalu timeout dapat terduplikasi.
+- Provider mencoba remote langsung dan tidak menguras outbox setelah restart/reconnect.
+- Outbox belum memiliki lease, next attempt, failure class, dependencies, schema version, atau durable terminal state.
+- Delete server memakai hard delete; timeout delete tidak mempunyai receipt yang dapat di-lookup.
+- Operasi gagal hanya dipertahankan sebagai pending tanpa klasifikasi dan status UI.
 
-- Produces: profile tenant binding yang immutable dari client dan product write policy berbasis `products.manage`.
-- Consumes: `current_store_id()`, `has_store_permission(UUID, TEXT, UUID)`, serta matriks RBAC existing.
+## 4. Arsitektur Phase 1B
 
-- [ ] Jalankan `node --test phase0_security.test.mjs` dan verifikasi RED karena operasi yang seharusnya ditolak masih berhasil.
-- [ ] Tambah migration `20261106_phase0_security_readiness.sql`.
-- [ ] Drop dan buat ulang policy update profil dengan explicit `WITH CHECK`, lalu batasi column privilege agar `store_id` tidak dapat ditulis role `authenticated`.
-- [ ] Buat ulang policy INSERT/UPDATE/DELETE produk dengan syarat store scope dan `has_store_permission(store_id, 'products.manage')`.
-- [ ] Pastikan policy SELECT produk tetap memungkinkan katalog dibaca role operasional yang sudah sah.
-- [ ] Masukkan migration baru ke loader test dan fresh setup generator.
-- [ ] Regenerasi snapshot hanya pada PGlite kosong, lalu jalankan targeted test dan seluruh npm suite.
+```text
+Saved Orders UI
+  -> SavedOrderNotifier: local command dan state list
+  -> SavedOrderSyncEngine: single drain, classify, backoff
+  -> SavedOrderSyncLifecycleObserver: resume dan connectivity trigger
+  -> SavedOrderRepository: Drift transaction, claim lease, ack/conflict/retry
+  -> SavedOrderRemoteDataSource: sync_saved_order_operation RPC
+  -> PostgreSQL: saved_order_sync_operations + saved_orders
+```
 
-## Task 2: Perbaiki baseline test stale
+Pemisahan tanggung jawab:
 
-- [ ] Ubah assertion `Nomor WhatsApp` menjadi field registrasi yang diwajibkan requirement aktual.
-- [ ] Jalankan targeted `flutter test test/layout/auth_forms_test.dart`.
-- [ ] Jalankan full `flutter test` dan catat seluruh known limitation yang masih muncul.
+- Widget hanya menampilkan state dan memicu retry.
+- Provider mengikat lifecycle/scope Riverpod, bukan menyimpan algoritma retry.
+- Engine tidak bergantung widget dan diuji dengan fake remote/clock/random.
+- Repository menjadi satu-satunya penulis state Drift.
+- Server menjadi boundary otorisasi, idempotency, dan optimistic concurrency.
 
-## Task 3: Drift foundation dan schema version 1
+## 5. Identity envelope dan compatibility
 
-**Interfaces**
+Envelope v1:
 
-- Produces: `AppDatabase`, `LocalSavedOrder`, `SyncOutboxEntry`, dan constructor in-memory/file untuk test.
-- Consumes: directory aplikasi dari `path_provider` dan SQLite native runtime.
+| Field | Phase 1B | Strategi masa depan |
+|---|---|---|
+| `operation_id` | wajib, TEXT stabil | reusable semua operation type |
+| `operation_type` | `saved_order.upsert/delete` | enum diperluas via migration |
+| `payload_hash` | wajib dan immutable setelah attempt | selalu diverifikasi dengan payload server |
+| `user_id` | wajib lokal, server memakai `auth.uid()` | tidak dipercaya dari client |
+| `store_id` | wajib lokal, server memakai `current_store_id()` | mapping branch diputuskan Phase 2 |
+| `device_id` | nullable | registrasi device belum dipalsukan |
+| `occurred_at` | wajib UTC client | bukan satu-satunya sumber ordering |
+| `client_schema_version` | wajib, mulai `1` | reject eksplisit bila incompatible |
+| `dependency_ids` | JSON array lokal | ordering causal lintas tipe berikutnya |
+| `organization_id` | tidak dibuat | ditambah saat schema Phase 2 tersedia |
+| `branch_id` | tidak dibuat | existing `store_id` tidak diam-diam diubah arti |
+| `register_id`, `shift_id` | tidak dibuat | nullable extension Phase 3/4 |
 
-- [ ] Tambah dependency Drift/SQLite yang kompatibel dan codegen dev dependency.
-- [ ] Tulis test create, close, reopen, dan baca kembali row.
-- [ ] Tulis test bahwa scope A tidak dapat dibaca melalui query scope B.
-- [ ] Tulis test transaksi rollback tidak meninggalkan saved order tanpa outbox.
-- [ ] Implement schema version 1, index scope, unique server ID, constraint status, serta migration strategy eksplisit.
-- [ ] Generate file Drift dan jalankan test local database.
+Compatibility rules:
 
-## Task 4: Saved order repository dan merge
+- RPC historis tetap tersedia untuk app lama selama rollout.
+- App Phase 1B memakai RPC baru `sync_saved_order_operation`.
+- Migration server hanya additive dan tidak mengubah checkout RPC.
+- Drift v1 dimigrasikan ke v2 tanpa menghapus saved order atau pending outbox.
+- Legacy outbox mendapat default envelope dan tetap eligible untuk sync.
 
-**Interfaces**
+## 6. Server idempotency dan conflict protocol
 
-- Produces: repository methods `loadVisible`, `savePending`, `acknowledgeSave`, `markDeletePending`, `acknowledgeDelete`, `mergeServerSnapshot`, dan `completeLocally`.
-- Consumes: `AppDatabase`, stable operation ID, JSON model cart, dan scope user/store.
+Table baru `public.saved_order_sync_operations` menyimpan operation receipt per authorized store dan user. RPC baru:
 
-- [ ] Tulis test bahwa save menghasilkan saved order dan satu outbox dalam transaksi yang sama.
-- [ ] Tulis test server snapshot kosong mempertahankan pending local.
-- [ ] Tulis test server row acknowledged diperbarui berdasarkan server ID/version tanpa menggandakan local row.
-- [ ] Tulis test synced row yang hilang dari snapshot dihapus, tetapi tombstone/pending tidak dihidupkan kembali.
-- [ ] Tulis test max 30 tidak pernah membuang pending operation.
-- [ ] Implement merge transaksional minimum sampai seluruh test hijau.
+```text
+sync_saved_order_operation(
+  p_operation_id TEXT,
+  p_operation_type TEXT,
+  p_payload JSONB,
+  p_payload_hash TEXT,
+  p_occurred_at TIMESTAMPTZ,
+  p_client_schema_version INT,
+  p_device_id TEXT,
+  p_dependency_ids TEXT[]
+) RETURNS JSONB
+```
 
-## Task 5: Provider local-first dan remote acknowledgement
+Server invariants:
 
-**Interfaces**
+1. Derive `user_id` dan `store_id` dari authenticated context.
+2. Require `pos.sell` untuk setiap write.
+3. Operation ID yang sama dengan payload/hash yang sama mengembalikan receipt lama.
+4. Operation ID yang sama dengan payload atau hash berbeda ditolak sebagai `payload_mismatch`.
+5. Upsert pertama membuat saved order satu kali; replay tidak membuat row kedua.
+6. Upsert existing memakai optimistic version atau acknowledged dependency version.
+7. Stale version menghasilkan durable conflict receipt, bukan overwrite.
+8. Delete menghasilkan tombstone server (`status='cancelled'`) dan receipt; replay aman.
+9. Cross-store atau cross-user operation tidak dapat digunakan untuk membaca/mengubah receipt tenant lain.
+10. Acknowledgment memuat `operation_id`, `payload_hash`, outcome, server aggregate ID/version, dan server time.
 
-- Produces: state provider yang selalu berasal dari local repository scope aktif dan remote data source yang injectable.
-- Consumes: repository Task 4, `currentUserIdProvider`, `profileProvider`, dan RPC saved order existing.
+RLS diaktifkan dan dipaksa pada operation table. Direct table privileges untuk authenticated tidak diberikan; akses aplikasi melalui SECURITY DEFINER RPC yang memvalidasi scope.
 
-- [ ] Tulis fake remote dan test save tetap pending saat remote gagal.
-- [ ] Tulis test server response mengubah row menjadi acknowledged dan menyimpan `server_id`.
-- [ ] Tulis test provider recreation/relaunch memulihkan pending order.
-- [ ] Tulis test perpindahan user/store langsung menghasilkan state kosong dan hasil init scope lama diabaikan.
-- [ ] Migrasikan cache SharedPreferences scoped secara idempoten; hapus hanya key yang sudah berhasil di-import.
-- [ ] Implement provider tanpa swallowed local persistence error. Remote error boleh menghasilkan pending, bukan success sync palsu.
+## 7. Local outbox state machine
 
-## Task 6: Cart success semantics dan checkout compatibility
+```text
+queued -> syncing -> acknowledged
+   |         |
+   |         +-> queued (transient + next_attempt_at)
+   |         +-> conflict (business/version/payload)
+   |         +-> blocked (authorization/schema/invalid ack)
+   +-> cancelled only when proven never attempted and superseded locally
+```
 
-- [ ] Tulis widget/unit test bahwa cart tidak dibersihkan bila local save gagal.
-- [ ] Await `saveOrder()` dan `updateOrder()` sebelum clear cart, pop, atau snackbar.
-- [ ] Gunakan copy `Pesanan tersimpan di perangkat` setelah local commit. Jangan mengklaim server sync.
-- [ ] Saat checkout online terhadap order acknowledged, gunakan `server_id`; order local pending tetap memakai checkout online biasa dan dibersihkan lokal hanya sesudah transaksi server berhasil.
-- [ ] Jalankan regression test saved-order checkout, POS/cart, stock ledger, auth, dan onboarding.
+Rules:
 
-## Task 7: Verification dan report
+- Claim memakai transaction dan durable lease agar dua trigger tidak mengirim row yang sama bersamaan.
+- Lease expired dipulihkan pada drain berikutnya.
+- Dependency harus acknowledged sebelum child dapat diklaim.
+- Dependency conflict/blocked membuat child blocked dan tetap tersimpan.
+- Retry exponential backoff dengan jitter dibatasi; metadata dipersist.
+- Network, timeout, dan transient server error retry otomatis.
+- Authorization, schema incompatibility, invalid acknowledgment, dan payload mismatch tidak infinite retry.
+- Scope diperiksa sebelum claim, sebelum remote call, dan sebelum apply response.
+- Ack hanya diterapkan bila operation ID dan payload hash cocok.
 
-- [ ] Jalankan format dan code generation consistency check.
-- [ ] Jalankan targeted Drift/repository/provider/widget tests.
-- [ ] Jalankan `flutter analyze`.
-- [ ] Jalankan full `flutter test`.
-- [ ] Jalankan `npm.cmd test`, `npm.cmd run build:fresh`, dan `npm.cmd run smoke:fresh` pada PGlite kosong.
-- [ ] Jalankan `bash tool/check_no_redaction.sh`.
-- [ ] Tulis `docs/PHASE1A_IMPLEMENTATION_REPORT.md` dengan hasil aktual, file berubah, RED to GREEN evidence, batasan, UAT PENDING, dan pekerjaan Phase 1B+ yang ditunda.
+## 8. Saved order merge dan reconciliation
 
-## Keputusan keamanan lokal
+- Pending/local newer content tidak ditimpa snapshot server.
+- Tombstone lokal dan server mencegah deleted order muncul kembali.
+- Ack operasi lama boleh mengisi korelasi `server_id`, tetapi tidak mengganti payload local yang mempunyai operasi lebih baru.
+- Optimistic version conflict memberi status `needs review` dan pesan yang dapat ditindaklanjuti.
+- Repair path Phase 1B adalah retry aman untuk transient failure dan status explicit untuk conflict/blocked; resolusi bisnis otomatis tidak dibuat.
+- Logout/store switch mengosongkan state aktif tetapi tidak menghapus pending row scope lama.
+- Saved order tetap bukan sale, tidak masuk revenue, dan tidak mengubah stock ledger.
 
-Phase 1A memakai logical isolation melalui kolom `user_id` dan `store_id` pada setiap row dan setiap query. Logout tidak menghapus data pending agar relogin akun yang sama dapat memulihkannya; provider wajib mengosongkan state segera dan akun lain tidak dapat query scope lama.
+## 9. Lifecycle dan connectivity
 
-Database belum diklaim terenkripsi pada Phase 1A. SQLCipher, key lifecycle, remote wipe, dan retention membutuhkan threat model serta keputusan produk yang belum tersedia. Risiko data-at-rest ini harus dicatat dan tidak boleh disamarkan sebagai selesai.
+- Startup/provider initialization memicu drain setelah scope auth/store tersedia.
+- App resume memicu drain.
+- Connectivity available hanya menjadi trigger. Keberhasilan ditentukan RPC, bukan status jaringan.
+- Manual retry tersedia pada Saved Orders UI.
+- Tidak ada janji background execution saat app suspended/terminated.
+- Concurrent triggers digabung oleh in-memory guard dan durable database lease.
 
-## Exit gate
+## 10. UI dan responsive direction
 
-Phase 1A selesai hanya bila:
+Reading this as: layar kerja POS untuk kasir smartphone/tablet, mengikuti design system Etoong yang ada, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
 
-- security regression Phase 0 hijau;
-- database dapat dibuka ulang dan pending order pulih;
-- saved order plus outbox terbukti atomik;
-- refresh server tidak menghapus pending local;
-- akun/toko lain tidak melihat data scope lama;
-- UI baru menampilkan sukses setelah local commit;
-- seluruh hasil test aktual dan keterbatasan perangkat nyata dilaporkan.
+Alasan keputusan visual:
+
+- Warna, type, radius, dan sheet mengikuti `AppTheme` agar status sync tidak menjadi redesign terpisah.
+- Status memakai label dan icon, bukan warna saja, agar dapat dibaca dan diakses.
+- Header status menjawab pertanyaan utama: apakah draft aman tersimpan dan apakah server sudah mengakui.
+- Pada phone, row action dapat wrap/stack tanpa horizontal overflow; pada tablet sheet tetap dibatasi `AppTheme.kMaxModalWidth`.
+- Empty state, enam status sync, retry manual, dan long-name reflow diuji. Provider Saved Orders saat ini mengembalikan list sinkron, bukan `AsyncValue`, sehingga loading/error fetch state tidak dipalsukan di widget ini.
+
+Viewport logical minimum:
+
+- Smartphone: 320x640, 360x800, 393x852, 412x915.
+- Tablet: 600x960, 800x1280, 1024x1366, 1280x800.
+- Text scale 1.0 dan 1.5, portrait/landscape sesuai ukuran.
+- Keyboard/insets tidak relevan pada sheet ini karena Phase 1B tidak menambah input form; statusnya dicatat N/A, bukan PASS device.
+
+## 11. File impact terencana
+
+### Flutter/Drift
+
+- Modify `lib/local/app_database.dart` dan generated `app_database.g.dart`.
+- Modify `lib/models/saved_order.dart`.
+- Add typed sync operation, result, failure, dan telemetry models di `lib/models/`.
+- Modify `lib/repositories/saved_order_repository.dart`.
+- Modify `lib/services/saved_order_remote_data_source.dart`.
+- Add `lib/services/saved_order_sync_engine.dart`.
+- Add lifecycle/connectivity trigger terpisah di `lib/services/` atau `lib/widgets/` mengikuti dependency final.
+- Modify `lib/providers/saved_order_provider.dart`.
+- Modify `lib/screens/pos/widgets/saved_orders_sheet.dart`.
+- Modify `lib/app.dart` untuk lifecycle wrapper bila diperlukan.
+
+### PostgreSQL/PGlite
+
+- Add `supabase/migrations/20261106_phase1b_saved_order_sync.sql`.
+- Add `supabase/tests/phase1b_saved_order_sync.test.mjs`.
+- Modify migration loaders dan fresh setup validation.
+- Regenerate `supabase/complete_fresh_setup.sql` hanya melalui script pada PGlite kosong.
+
+### Tests/docs
+
+- Extend Drift, repository, provider, dan remote tests.
+- Add sync engine tests dan Saved Orders responsive widget tests.
+- Update traceability, quality gates, ADR, dan Phase 1B report.
+
+## 12. TDD task sequence
+
+1. **Contract and SQL RED:** replay, payload mismatch, timeout lookup, stale version, tenant/permission, delete tombstone.
+2. **Drift migration RED:** v1 reopen to v2, metadata persistence, invalid transitions, lease recovery, scope isolation.
+3. **Repository RED:** claim ordering, concurrent claims, ack validation, transient retry, terminal conflict, attempted delete preservation.
+4. **Engine RED:** success, offline, timeout after commit, duplicate triggers, restart, user/store switch, invalid ack.
+5. **Provider/lifecycle RED:** startup, resume, reconnect trigger, scope guard, manual retry.
+6. **UI RED:** status visibility and eight viewport matrix with 1.0/1.5 text scaling.
+7. **Regression:** analyze, full Flutter, PGlite, fresh build/smoke, diff/secret checks.
+
+Production code tidak ditulis sebelum test terkait terlihat gagal karena behavior belum tersedia.
+
+## 13. Acceptance criteria Phase 1B
+
+1. Operation identity stabil dan payload immutable setelah first attempt.
+2. Pending operations bertahan setelah database/provider reopen.
+3. Worker memproses queue pada trigger yang didukung.
+4. Retry tidak membuat duplicate saved order.
+5. Timeout setelah server commit pulih melalui identical replay/receipt.
+6. Ack invalid tidak mengubah state menjadi synced.
+7. Tombstone lokal/server mencegah resurrection.
+8. Stale update menjadi explicit conflict.
+9. Authorization/schema failure terminal, tidak infinite retry.
+10. User/store switch tidak membaca, mengirim, atau menerapkan ack scope lain.
+11. Existing checkout contract tidak berubah.
+12. Automated tests relevan PASS dan Flutter analyze bersih.
+13. Migration additive, Drift migration mempertahankan data.
+14. Saved Orders tidak overflow pada matrix smartphone/tablet.
+15. Matrix dan report diperbarui dengan gate terpisah.
+
+## 14. Migration, rollback-forward, dan recovery
+
+### PostgreSQL
+
+- Migration forward-only, additive, dan idempotent.
+- RPC lama tidak dihapus.
+- Hosted apply dilarang dalam sesi ini.
+- Sebelum staging apply: verifikasi project ref, backup, migration history, akun dua tenant, dan approval.
+- Recovery menggunakan compensating migration/forward fix. Jangan drop operation receipts yang sudah dipakai.
+
+### Drift
+
+- Schema v1 ke v2 menambah metadata atau rebuild table secara transactional bila constraint berubah.
+- Test membuka file v1 dengan pending rows lalu memverifikasi seluruh row v2.
+- Bila migration gagal, database open gagal eksplisit; aplikasi tidak mengklaim synced dan file tidak dihapus otomatis.
+
+### Operational recovery
+
+- Crash saat syncing dipulihkan lewat lease expiry.
+- Timeout menggunakan operation replay yang identik.
+- Conflict/blocked tetap tersimpan untuk review dan retry hanya bila aman.
+- Pending data tidak dihapus saat logout atau store switch.
+
+## 15. Quality gates dan status evidence
+
+| Gate | Syarat Phase 1B | Status setelah implementasi lokal |
+|---|---|---|
+| Local automated | Analyze, full Flutter, PGlite, migration, responsive | PASS: analyze bersih, Flutter 273/273, PGlite 89/89, targeted 57/57 |
+| Hosted integration | Migration + authenticated 2-tenant sync smoke | BLOCKED, target/credential/approval tidak tersedia |
+| Device responsive smoke | Android phone/tablet targeted smoke | NOT RUN; debug APK build PASS, interactive device smoke belum dilakukan |
+| iOS/iPad | Actual device/simulator | NOT TESTED pada Windows |
+| Deep manual UAT | Seluruh FTR pada Phase 6 | PENDING |
+| Production release | Separate PO sign-off | NOT EVALUATED |
+
+## 16. Roadmap setelah Phase 1B
+
+- Phase 2: organization dan multi-branch foundation.
+- Phase 3: multi-register dan mandatory shift.
+- Phase 4: offline cash POS dan inventory conflict reconciliation.
+- Phase 5: extended offline operations dan cross-module closure.
+- Phase 6: feature freeze, deep manual UAT, performance, dan independent audit.
+
+Eksekusi ini berhenti setelah Phase 1B dan tidak mengimplementasikan Phase 2.

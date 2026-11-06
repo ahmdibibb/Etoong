@@ -118,7 +118,7 @@ class $LocalSavedOrdersTable extends LocalSavedOrders
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints:
-        'NOT NULL CHECK (sync_status IN (\'pending\', \'acknowledged\', \'failed\'))',
+        'NOT NULL CHECK (sync_status IN (\'queued\', \'syncing\', \'acknowledged\', \'retry\', \'conflict\', \'blocked\'))',
   );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
@@ -839,7 +839,7 @@ class $SyncOutboxTable extends SyncOutbox
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints:
-        'NOT NULL CHECK (sync_status IN (\'pending\', \'acknowledged\', \'failed\'))',
+        'NOT NULL CHECK (sync_status IN (\'queued\', \'syncing\', \'acknowledged\', \'conflict\', \'blocked\', \'cancelled\'))',
   );
   static const VerificationMeta _retryCountMeta = const VerificationMeta(
     'retryCount',
@@ -875,6 +875,122 @@ class $SyncOutboxTable extends SyncOutbox
         false,
         type: DriftSqlType.dateTime,
         requiredDuringInsert: true,
+      );
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+    'occurred_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _clientSchemaVersionMeta =
+      const VerificationMeta('clientSchemaVersion');
+  @override
+  late final GeneratedColumn<int> clientSchemaVersion = GeneratedColumn<int>(
+    'client_schema_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dependencyIdsJsonMeta = const VerificationMeta(
+    'dependencyIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> dependencyIdsJson =
+      GeneratedColumn<String>(
+        'dependency_ids_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
+  static const VerificationMeta _leaseOwnerMeta = const VerificationMeta(
+    'leaseOwner',
+  );
+  @override
+  late final GeneratedColumn<String> leaseOwner = GeneratedColumn<String>(
+    'lease_owner',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _leaseExpiresAtMeta = const VerificationMeta(
+    'leaseExpiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> leaseExpiresAt =
+      GeneratedColumn<DateTime>(
+        'lease_expires_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _nextAttemptAtMeta = const VerificationMeta(
+    'nextAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextAttemptAt =
+      GeneratedColumn<DateTime>(
+        'next_attempt_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _failureClassMeta = const VerificationMeta(
+    'failureClass',
+  );
+  @override
+  late final GeneratedColumn<String> failureClass = GeneratedColumn<String>(
+    'failure_class',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _firstAttemptAtMeta = const VerificationMeta(
+    'firstAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstAttemptAt =
+      GeneratedColumn<DateTime>(
+        'first_attempt_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastAttemptAtMeta = const VerificationMeta(
+    'lastAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastAttemptAt =
+      GeneratedColumn<DateTime>(
+        'last_attempt_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
       );
   static const VerificationMeta _serverAckAtMeta = const VerificationMeta(
     'serverAckAt',
@@ -913,6 +1029,16 @@ class $SyncOutboxTable extends SyncOutbox
     retryCount,
     lastError,
     localCreatedAt,
+    occurredAt,
+    clientSchemaVersion,
+    deviceId,
+    dependencyIdsJson,
+    leaseOwner,
+    leaseExpiresAt,
+    nextAttemptAt,
+    failureClass,
+    firstAttemptAt,
+    lastAttemptAt,
     serverAckAt,
     serverReferenceId,
   ];
@@ -1041,6 +1167,89 @@ class $SyncOutboxTable extends SyncOutbox
     } else if (isInserting) {
       context.missing(_localCreatedAtMeta);
     }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('client_schema_version')) {
+      context.handle(
+        _clientSchemaVersionMeta,
+        clientSchemaVersion.isAcceptableOrUnknown(
+          data['client_schema_version']!,
+          _clientSchemaVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    }
+    if (data.containsKey('dependency_ids_json')) {
+      context.handle(
+        _dependencyIdsJsonMeta,
+        dependencyIdsJson.isAcceptableOrUnknown(
+          data['dependency_ids_json']!,
+          _dependencyIdsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lease_owner')) {
+      context.handle(
+        _leaseOwnerMeta,
+        leaseOwner.isAcceptableOrUnknown(data['lease_owner']!, _leaseOwnerMeta),
+      );
+    }
+    if (data.containsKey('lease_expires_at')) {
+      context.handle(
+        _leaseExpiresAtMeta,
+        leaseExpiresAt.isAcceptableOrUnknown(
+          data['lease_expires_at']!,
+          _leaseExpiresAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_attempt_at')) {
+      context.handle(
+        _nextAttemptAtMeta,
+        nextAttemptAt.isAcceptableOrUnknown(
+          data['next_attempt_at']!,
+          _nextAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('failure_class')) {
+      context.handle(
+        _failureClassMeta,
+        failureClass.isAcceptableOrUnknown(
+          data['failure_class']!,
+          _failureClassMeta,
+        ),
+      );
+    }
+    if (data.containsKey('first_attempt_at')) {
+      context.handle(
+        _firstAttemptAtMeta,
+        firstAttemptAt.isAcceptableOrUnknown(
+          data['first_attempt_at']!,
+          _firstAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_attempt_at')) {
+      context.handle(
+        _lastAttemptAtMeta,
+        lastAttemptAt.isAcceptableOrUnknown(
+          data['last_attempt_at']!,
+          _lastAttemptAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('server_ack_at')) {
       context.handle(
         _serverAckAtMeta,
@@ -1116,6 +1325,46 @@ class $SyncOutboxTable extends SyncOutbox
         DriftSqlType.dateTime,
         data['${effectivePrefix}local_created_at'],
       )!,
+      occurredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}occurred_at'],
+      )!,
+      clientSchemaVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}client_schema_version'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      ),
+      dependencyIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dependency_ids_json'],
+      )!,
+      leaseOwner: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lease_owner'],
+      ),
+      leaseExpiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}lease_expires_at'],
+      ),
+      nextAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_attempt_at'],
+      ),
+      failureClass: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}failure_class'],
+      ),
+      firstAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_attempt_at'],
+      ),
+      lastAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_attempt_at'],
+      ),
       serverAckAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}server_ack_at'],
@@ -1146,6 +1395,16 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
   final int retryCount;
   final String? lastError;
   final DateTime localCreatedAt;
+  final DateTime occurredAt;
+  final int clientSchemaVersion;
+  final String? deviceId;
+  final String dependencyIdsJson;
+  final String? leaseOwner;
+  final DateTime? leaseExpiresAt;
+  final DateTime? nextAttemptAt;
+  final String? failureClass;
+  final DateTime? firstAttemptAt;
+  final DateTime? lastAttemptAt;
   final DateTime? serverAckAt;
   final String? serverReferenceId;
   const SyncOutboxData({
@@ -1161,6 +1420,16 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     required this.retryCount,
     this.lastError,
     required this.localCreatedAt,
+    required this.occurredAt,
+    required this.clientSchemaVersion,
+    this.deviceId,
+    required this.dependencyIdsJson,
+    this.leaseOwner,
+    this.leaseExpiresAt,
+    this.nextAttemptAt,
+    this.failureClass,
+    this.firstAttemptAt,
+    this.lastAttemptAt,
     this.serverAckAt,
     this.serverReferenceId,
   });
@@ -1181,6 +1450,30 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
       map['last_error'] = Variable<String>(lastError);
     }
     map['local_created_at'] = Variable<DateTime>(localCreatedAt);
+    map['occurred_at'] = Variable<DateTime>(occurredAt);
+    map['client_schema_version'] = Variable<int>(clientSchemaVersion);
+    if (!nullToAbsent || deviceId != null) {
+      map['device_id'] = Variable<String>(deviceId);
+    }
+    map['dependency_ids_json'] = Variable<String>(dependencyIdsJson);
+    if (!nullToAbsent || leaseOwner != null) {
+      map['lease_owner'] = Variable<String>(leaseOwner);
+    }
+    if (!nullToAbsent || leaseExpiresAt != null) {
+      map['lease_expires_at'] = Variable<DateTime>(leaseExpiresAt);
+    }
+    if (!nullToAbsent || nextAttemptAt != null) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt);
+    }
+    if (!nullToAbsent || failureClass != null) {
+      map['failure_class'] = Variable<String>(failureClass);
+    }
+    if (!nullToAbsent || firstAttemptAt != null) {
+      map['first_attempt_at'] = Variable<DateTime>(firstAttemptAt);
+    }
+    if (!nullToAbsent || lastAttemptAt != null) {
+      map['last_attempt_at'] = Variable<DateTime>(lastAttemptAt);
+    }
     if (!nullToAbsent || serverAckAt != null) {
       map['server_ack_at'] = Variable<DateTime>(serverAckAt);
     }
@@ -1206,6 +1499,30 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
           ? const Value.absent()
           : Value(lastError),
       localCreatedAt: Value(localCreatedAt),
+      occurredAt: Value(occurredAt),
+      clientSchemaVersion: Value(clientSchemaVersion),
+      deviceId: deviceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deviceId),
+      dependencyIdsJson: Value(dependencyIdsJson),
+      leaseOwner: leaseOwner == null && nullToAbsent
+          ? const Value.absent()
+          : Value(leaseOwner),
+      leaseExpiresAt: leaseExpiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(leaseExpiresAt),
+      nextAttemptAt: nextAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextAttemptAt),
+      failureClass: failureClass == null && nullToAbsent
+          ? const Value.absent()
+          : Value(failureClass),
+      firstAttemptAt: firstAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstAttemptAt),
+      lastAttemptAt: lastAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAttemptAt),
       serverAckAt: serverAckAt == null && nullToAbsent
           ? const Value.absent()
           : Value(serverAckAt),
@@ -1233,6 +1550,18 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
       retryCount: serializer.fromJson<int>(json['retryCount']),
       lastError: serializer.fromJson<String?>(json['lastError']),
       localCreatedAt: serializer.fromJson<DateTime>(json['localCreatedAt']),
+      occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+      clientSchemaVersion: serializer.fromJson<int>(
+        json['clientSchemaVersion'],
+      ),
+      deviceId: serializer.fromJson<String?>(json['deviceId']),
+      dependencyIdsJson: serializer.fromJson<String>(json['dependencyIdsJson']),
+      leaseOwner: serializer.fromJson<String?>(json['leaseOwner']),
+      leaseExpiresAt: serializer.fromJson<DateTime?>(json['leaseExpiresAt']),
+      nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
+      failureClass: serializer.fromJson<String?>(json['failureClass']),
+      firstAttemptAt: serializer.fromJson<DateTime?>(json['firstAttemptAt']),
+      lastAttemptAt: serializer.fromJson<DateTime?>(json['lastAttemptAt']),
       serverAckAt: serializer.fromJson<DateTime?>(json['serverAckAt']),
       serverReferenceId: serializer.fromJson<String?>(
         json['serverReferenceId'],
@@ -1255,6 +1584,16 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
       'retryCount': serializer.toJson<int>(retryCount),
       'lastError': serializer.toJson<String?>(lastError),
       'localCreatedAt': serializer.toJson<DateTime>(localCreatedAt),
+      'occurredAt': serializer.toJson<DateTime>(occurredAt),
+      'clientSchemaVersion': serializer.toJson<int>(clientSchemaVersion),
+      'deviceId': serializer.toJson<String?>(deviceId),
+      'dependencyIdsJson': serializer.toJson<String>(dependencyIdsJson),
+      'leaseOwner': serializer.toJson<String?>(leaseOwner),
+      'leaseExpiresAt': serializer.toJson<DateTime?>(leaseExpiresAt),
+      'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
+      'failureClass': serializer.toJson<String?>(failureClass),
+      'firstAttemptAt': serializer.toJson<DateTime?>(firstAttemptAt),
+      'lastAttemptAt': serializer.toJson<DateTime?>(lastAttemptAt),
       'serverAckAt': serializer.toJson<DateTime?>(serverAckAt),
       'serverReferenceId': serializer.toJson<String?>(serverReferenceId),
     };
@@ -1273,6 +1612,16 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     int? retryCount,
     Value<String?> lastError = const Value.absent(),
     DateTime? localCreatedAt,
+    DateTime? occurredAt,
+    int? clientSchemaVersion,
+    Value<String?> deviceId = const Value.absent(),
+    String? dependencyIdsJson,
+    Value<String?> leaseOwner = const Value.absent(),
+    Value<DateTime?> leaseExpiresAt = const Value.absent(),
+    Value<DateTime?> nextAttemptAt = const Value.absent(),
+    Value<String?> failureClass = const Value.absent(),
+    Value<DateTime?> firstAttemptAt = const Value.absent(),
+    Value<DateTime?> lastAttemptAt = const Value.absent(),
     Value<DateTime?> serverAckAt = const Value.absent(),
     Value<String?> serverReferenceId = const Value.absent(),
   }) => SyncOutboxData(
@@ -1288,6 +1637,24 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     retryCount: retryCount ?? this.retryCount,
     lastError: lastError.present ? lastError.value : this.lastError,
     localCreatedAt: localCreatedAt ?? this.localCreatedAt,
+    occurredAt: occurredAt ?? this.occurredAt,
+    clientSchemaVersion: clientSchemaVersion ?? this.clientSchemaVersion,
+    deviceId: deviceId.present ? deviceId.value : this.deviceId,
+    dependencyIdsJson: dependencyIdsJson ?? this.dependencyIdsJson,
+    leaseOwner: leaseOwner.present ? leaseOwner.value : this.leaseOwner,
+    leaseExpiresAt: leaseExpiresAt.present
+        ? leaseExpiresAt.value
+        : this.leaseExpiresAt,
+    nextAttemptAt: nextAttemptAt.present
+        ? nextAttemptAt.value
+        : this.nextAttemptAt,
+    failureClass: failureClass.present ? failureClass.value : this.failureClass,
+    firstAttemptAt: firstAttemptAt.present
+        ? firstAttemptAt.value
+        : this.firstAttemptAt,
+    lastAttemptAt: lastAttemptAt.present
+        ? lastAttemptAt.value
+        : this.lastAttemptAt,
     serverAckAt: serverAckAt.present ? serverAckAt.value : this.serverAckAt,
     serverReferenceId: serverReferenceId.present
         ? serverReferenceId.value
@@ -1325,6 +1692,34 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
       localCreatedAt: data.localCreatedAt.present
           ? data.localCreatedAt.value
           : this.localCreatedAt,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+      clientSchemaVersion: data.clientSchemaVersion.present
+          ? data.clientSchemaVersion.value
+          : this.clientSchemaVersion,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      dependencyIdsJson: data.dependencyIdsJson.present
+          ? data.dependencyIdsJson.value
+          : this.dependencyIdsJson,
+      leaseOwner: data.leaseOwner.present
+          ? data.leaseOwner.value
+          : this.leaseOwner,
+      leaseExpiresAt: data.leaseExpiresAt.present
+          ? data.leaseExpiresAt.value
+          : this.leaseExpiresAt,
+      nextAttemptAt: data.nextAttemptAt.present
+          ? data.nextAttemptAt.value
+          : this.nextAttemptAt,
+      failureClass: data.failureClass.present
+          ? data.failureClass.value
+          : this.failureClass,
+      firstAttemptAt: data.firstAttemptAt.present
+          ? data.firstAttemptAt.value
+          : this.firstAttemptAt,
+      lastAttemptAt: data.lastAttemptAt.present
+          ? data.lastAttemptAt.value
+          : this.lastAttemptAt,
       serverAckAt: data.serverAckAt.present
           ? data.serverAckAt.value
           : this.serverAckAt,
@@ -1349,6 +1744,16 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
           ..write('retryCount: $retryCount, ')
           ..write('lastError: $lastError, ')
           ..write('localCreatedAt: $localCreatedAt, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('clientSchemaVersion: $clientSchemaVersion, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('dependencyIdsJson: $dependencyIdsJson, ')
+          ..write('leaseOwner: $leaseOwner, ')
+          ..write('leaseExpiresAt: $leaseExpiresAt, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('failureClass: $failureClass, ')
+          ..write('firstAttemptAt: $firstAttemptAt, ')
+          ..write('lastAttemptAt: $lastAttemptAt, ')
           ..write('serverAckAt: $serverAckAt, ')
           ..write('serverReferenceId: $serverReferenceId')
           ..write(')'))
@@ -1356,7 +1761,7 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     operationId,
     userId,
     storeId,
@@ -1369,9 +1774,19 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
     retryCount,
     lastError,
     localCreatedAt,
+    occurredAt,
+    clientSchemaVersion,
+    deviceId,
+    dependencyIdsJson,
+    leaseOwner,
+    leaseExpiresAt,
+    nextAttemptAt,
+    failureClass,
+    firstAttemptAt,
+    lastAttemptAt,
     serverAckAt,
     serverReferenceId,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1388,6 +1803,16 @@ class SyncOutboxData extends DataClass implements Insertable<SyncOutboxData> {
           other.retryCount == this.retryCount &&
           other.lastError == this.lastError &&
           other.localCreatedAt == this.localCreatedAt &&
+          other.occurredAt == this.occurredAt &&
+          other.clientSchemaVersion == this.clientSchemaVersion &&
+          other.deviceId == this.deviceId &&
+          other.dependencyIdsJson == this.dependencyIdsJson &&
+          other.leaseOwner == this.leaseOwner &&
+          other.leaseExpiresAt == this.leaseExpiresAt &&
+          other.nextAttemptAt == this.nextAttemptAt &&
+          other.failureClass == this.failureClass &&
+          other.firstAttemptAt == this.firstAttemptAt &&
+          other.lastAttemptAt == this.lastAttemptAt &&
           other.serverAckAt == this.serverAckAt &&
           other.serverReferenceId == this.serverReferenceId);
 }
@@ -1405,6 +1830,16 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
   final Value<int> retryCount;
   final Value<String?> lastError;
   final Value<DateTime> localCreatedAt;
+  final Value<DateTime> occurredAt;
+  final Value<int> clientSchemaVersion;
+  final Value<String?> deviceId;
+  final Value<String> dependencyIdsJson;
+  final Value<String?> leaseOwner;
+  final Value<DateTime?> leaseExpiresAt;
+  final Value<DateTime?> nextAttemptAt;
+  final Value<String?> failureClass;
+  final Value<DateTime?> firstAttemptAt;
+  final Value<DateTime?> lastAttemptAt;
   final Value<DateTime?> serverAckAt;
   final Value<String?> serverReferenceId;
   final Value<int> rowid;
@@ -1421,6 +1856,16 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     this.retryCount = const Value.absent(),
     this.lastError = const Value.absent(),
     this.localCreatedAt = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.clientSchemaVersion = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.dependencyIdsJson = const Value.absent(),
+    this.leaseOwner = const Value.absent(),
+    this.leaseExpiresAt = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.failureClass = const Value.absent(),
+    this.firstAttemptAt = const Value.absent(),
+    this.lastAttemptAt = const Value.absent(),
     this.serverAckAt = const Value.absent(),
     this.serverReferenceId = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1438,6 +1883,16 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     this.retryCount = const Value.absent(),
     this.lastError = const Value.absent(),
     required DateTime localCreatedAt,
+    required DateTime occurredAt,
+    this.clientSchemaVersion = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.dependencyIdsJson = const Value.absent(),
+    this.leaseOwner = const Value.absent(),
+    this.leaseExpiresAt = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.failureClass = const Value.absent(),
+    this.firstAttemptAt = const Value.absent(),
+    this.lastAttemptAt = const Value.absent(),
     this.serverAckAt = const Value.absent(),
     this.serverReferenceId = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1450,7 +1905,8 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
        payloadJson = Value(payloadJson),
        payloadHash = Value(payloadHash),
        syncStatus = Value(syncStatus),
-       localCreatedAt = Value(localCreatedAt);
+       localCreatedAt = Value(localCreatedAt),
+       occurredAt = Value(occurredAt);
   static Insertable<SyncOutboxData> custom({
     Expression<String>? operationId,
     Expression<String>? userId,
@@ -1464,6 +1920,16 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     Expression<int>? retryCount,
     Expression<String>? lastError,
     Expression<DateTime>? localCreatedAt,
+    Expression<DateTime>? occurredAt,
+    Expression<int>? clientSchemaVersion,
+    Expression<String>? deviceId,
+    Expression<String>? dependencyIdsJson,
+    Expression<String>? leaseOwner,
+    Expression<DateTime>? leaseExpiresAt,
+    Expression<DateTime>? nextAttemptAt,
+    Expression<String>? failureClass,
+    Expression<DateTime>? firstAttemptAt,
+    Expression<DateTime>? lastAttemptAt,
     Expression<DateTime>? serverAckAt,
     Expression<String>? serverReferenceId,
     Expression<int>? rowid,
@@ -1481,6 +1947,17 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
       if (retryCount != null) 'retry_count': retryCount,
       if (lastError != null) 'last_error': lastError,
       if (localCreatedAt != null) 'local_created_at': localCreatedAt,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (clientSchemaVersion != null)
+        'client_schema_version': clientSchemaVersion,
+      if (deviceId != null) 'device_id': deviceId,
+      if (dependencyIdsJson != null) 'dependency_ids_json': dependencyIdsJson,
+      if (leaseOwner != null) 'lease_owner': leaseOwner,
+      if (leaseExpiresAt != null) 'lease_expires_at': leaseExpiresAt,
+      if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
+      if (failureClass != null) 'failure_class': failureClass,
+      if (firstAttemptAt != null) 'first_attempt_at': firstAttemptAt,
+      if (lastAttemptAt != null) 'last_attempt_at': lastAttemptAt,
       if (serverAckAt != null) 'server_ack_at': serverAckAt,
       if (serverReferenceId != null) 'server_reference_id': serverReferenceId,
       if (rowid != null) 'rowid': rowid,
@@ -1500,6 +1977,16 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     Value<int>? retryCount,
     Value<String?>? lastError,
     Value<DateTime>? localCreatedAt,
+    Value<DateTime>? occurredAt,
+    Value<int>? clientSchemaVersion,
+    Value<String?>? deviceId,
+    Value<String>? dependencyIdsJson,
+    Value<String?>? leaseOwner,
+    Value<DateTime?>? leaseExpiresAt,
+    Value<DateTime?>? nextAttemptAt,
+    Value<String?>? failureClass,
+    Value<DateTime?>? firstAttemptAt,
+    Value<DateTime?>? lastAttemptAt,
     Value<DateTime?>? serverAckAt,
     Value<String?>? serverReferenceId,
     Value<int>? rowid,
@@ -1517,6 +2004,16 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
       retryCount: retryCount ?? this.retryCount,
       lastError: lastError ?? this.lastError,
       localCreatedAt: localCreatedAt ?? this.localCreatedAt,
+      occurredAt: occurredAt ?? this.occurredAt,
+      clientSchemaVersion: clientSchemaVersion ?? this.clientSchemaVersion,
+      deviceId: deviceId ?? this.deviceId,
+      dependencyIdsJson: dependencyIdsJson ?? this.dependencyIdsJson,
+      leaseOwner: leaseOwner ?? this.leaseOwner,
+      leaseExpiresAt: leaseExpiresAt ?? this.leaseExpiresAt,
+      nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
+      failureClass: failureClass ?? this.failureClass,
+      firstAttemptAt: firstAttemptAt ?? this.firstAttemptAt,
+      lastAttemptAt: lastAttemptAt ?? this.lastAttemptAt,
       serverAckAt: serverAckAt ?? this.serverAckAt,
       serverReferenceId: serverReferenceId ?? this.serverReferenceId,
       rowid: rowid ?? this.rowid,
@@ -1562,6 +2059,36 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
     if (localCreatedAt.present) {
       map['local_created_at'] = Variable<DateTime>(localCreatedAt.value);
     }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    if (clientSchemaVersion.present) {
+      map['client_schema_version'] = Variable<int>(clientSchemaVersion.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (dependencyIdsJson.present) {
+      map['dependency_ids_json'] = Variable<String>(dependencyIdsJson.value);
+    }
+    if (leaseOwner.present) {
+      map['lease_owner'] = Variable<String>(leaseOwner.value);
+    }
+    if (leaseExpiresAt.present) {
+      map['lease_expires_at'] = Variable<DateTime>(leaseExpiresAt.value);
+    }
+    if (nextAttemptAt.present) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt.value);
+    }
+    if (failureClass.present) {
+      map['failure_class'] = Variable<String>(failureClass.value);
+    }
+    if (firstAttemptAt.present) {
+      map['first_attempt_at'] = Variable<DateTime>(firstAttemptAt.value);
+    }
+    if (lastAttemptAt.present) {
+      map['last_attempt_at'] = Variable<DateTime>(lastAttemptAt.value);
+    }
     if (serverAckAt.present) {
       map['server_ack_at'] = Variable<DateTime>(serverAckAt.value);
     }
@@ -1589,6 +2116,16 @@ class SyncOutboxCompanion extends UpdateCompanion<SyncOutboxData> {
           ..write('retryCount: $retryCount, ')
           ..write('lastError: $lastError, ')
           ..write('localCreatedAt: $localCreatedAt, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('clientSchemaVersion: $clientSchemaVersion, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('dependencyIdsJson: $dependencyIdsJson, ')
+          ..write('leaseOwner: $leaseOwner, ')
+          ..write('leaseExpiresAt: $leaseExpiresAt, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('failureClass: $failureClass, ')
+          ..write('firstAttemptAt: $firstAttemptAt, ')
+          ..write('lastAttemptAt: $lastAttemptAt, ')
           ..write('serverAckAt: $serverAckAt, ')
           ..write('serverReferenceId: $serverReferenceId, ')
           ..write('rowid: $rowid')
@@ -1610,7 +2147,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final Index idxSyncOutboxScopeStatus = Index(
     'idx_sync_outbox_scope_status',
-    'CREATE INDEX idx_sync_outbox_scope_status ON sync_outbox (user_id, store_id, sync_status, local_created_at)',
+    'CREATE INDEX idx_sync_outbox_scope_status ON sync_outbox (user_id, store_id, sync_status, next_attempt_at, local_created_at)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -1985,6 +2522,16 @@ typedef $$SyncOutboxTableCreateCompanionBuilder =
       Value<int> retryCount,
       Value<String?> lastError,
       required DateTime localCreatedAt,
+      required DateTime occurredAt,
+      Value<int> clientSchemaVersion,
+      Value<String?> deviceId,
+      Value<String> dependencyIdsJson,
+      Value<String?> leaseOwner,
+      Value<DateTime?> leaseExpiresAt,
+      Value<DateTime?> nextAttemptAt,
+      Value<String?> failureClass,
+      Value<DateTime?> firstAttemptAt,
+      Value<DateTime?> lastAttemptAt,
       Value<DateTime?> serverAckAt,
       Value<String?> serverReferenceId,
       Value<int> rowid,
@@ -2003,6 +2550,16 @@ typedef $$SyncOutboxTableUpdateCompanionBuilder =
       Value<int> retryCount,
       Value<String?> lastError,
       Value<DateTime> localCreatedAt,
+      Value<DateTime> occurredAt,
+      Value<int> clientSchemaVersion,
+      Value<String?> deviceId,
+      Value<String> dependencyIdsJson,
+      Value<String?> leaseOwner,
+      Value<DateTime?> leaseExpiresAt,
+      Value<DateTime?> nextAttemptAt,
+      Value<String?> failureClass,
+      Value<DateTime?> firstAttemptAt,
+      Value<DateTime?> lastAttemptAt,
       Value<DateTime?> serverAckAt,
       Value<String?> serverReferenceId,
       Value<int> rowid,
@@ -2074,6 +2631,56 @@ class $$SyncOutboxTableFilterComposer
 
   ColumnFilters<DateTime> get localCreatedAt => $composableBuilder(
     column: $table.localCreatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get clientSchemaVersion => $composableBuilder(
+    column: $table.clientSchemaVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dependencyIdsJson => $composableBuilder(
+    column: $table.dependencyIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get leaseOwner => $composableBuilder(
+    column: $table.leaseOwner,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get leaseExpiresAt => $composableBuilder(
+    column: $table.leaseExpiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get failureClass => $composableBuilder(
+    column: $table.failureClass,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstAttemptAt => $composableBuilder(
+    column: $table.firstAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastAttemptAt => $composableBuilder(
+    column: $table.lastAttemptAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2157,6 +2764,56 @@ class $$SyncOutboxTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get clientSchemaVersion => $composableBuilder(
+    column: $table.clientSchemaVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dependencyIdsJson => $composableBuilder(
+    column: $table.dependencyIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get leaseOwner => $composableBuilder(
+    column: $table.leaseOwner,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get leaseExpiresAt => $composableBuilder(
+    column: $table.leaseExpiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get failureClass => $composableBuilder(
+    column: $table.failureClass,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstAttemptAt => $composableBuilder(
+    column: $table.firstAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastAttemptAt => $composableBuilder(
+    column: $table.lastAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get serverAckAt => $composableBuilder(
     column: $table.serverAckAt,
     builder: (column) => ColumnOrderings(column),
@@ -2231,6 +2888,54 @@ class $$SyncOutboxTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get clientSchemaVersion => $composableBuilder(
+    column: $table.clientSchemaVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get dependencyIdsJson => $composableBuilder(
+    column: $table.dependencyIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get leaseOwner => $composableBuilder(
+    column: $table.leaseOwner,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get leaseExpiresAt => $composableBuilder(
+    column: $table.leaseExpiresAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get failureClass => $composableBuilder(
+    column: $table.failureClass,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get firstAttemptAt => $composableBuilder(
+    column: $table.firstAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastAttemptAt => $composableBuilder(
+    column: $table.lastAttemptAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get serverAckAt => $composableBuilder(
     column: $table.serverAckAt,
     builder: (column) => column,
@@ -2285,6 +2990,16 @@ class $$SyncOutboxTableTableManager
                 Value<int> retryCount = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 Value<DateTime> localCreatedAt = const Value.absent(),
+                Value<DateTime> occurredAt = const Value.absent(),
+                Value<int> clientSchemaVersion = const Value.absent(),
+                Value<String?> deviceId = const Value.absent(),
+                Value<String> dependencyIdsJson = const Value.absent(),
+                Value<String?> leaseOwner = const Value.absent(),
+                Value<DateTime?> leaseExpiresAt = const Value.absent(),
+                Value<DateTime?> nextAttemptAt = const Value.absent(),
+                Value<String?> failureClass = const Value.absent(),
+                Value<DateTime?> firstAttemptAt = const Value.absent(),
+                Value<DateTime?> lastAttemptAt = const Value.absent(),
                 Value<DateTime?> serverAckAt = const Value.absent(),
                 Value<String?> serverReferenceId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -2301,6 +3016,16 @@ class $$SyncOutboxTableTableManager
                 retryCount: retryCount,
                 lastError: lastError,
                 localCreatedAt: localCreatedAt,
+                occurredAt: occurredAt,
+                clientSchemaVersion: clientSchemaVersion,
+                deviceId: deviceId,
+                dependencyIdsJson: dependencyIdsJson,
+                leaseOwner: leaseOwner,
+                leaseExpiresAt: leaseExpiresAt,
+                nextAttemptAt: nextAttemptAt,
+                failureClass: failureClass,
+                firstAttemptAt: firstAttemptAt,
+                lastAttemptAt: lastAttemptAt,
                 serverAckAt: serverAckAt,
                 serverReferenceId: serverReferenceId,
                 rowid: rowid,
@@ -2319,6 +3044,16 @@ class $$SyncOutboxTableTableManager
                 Value<int> retryCount = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 required DateTime localCreatedAt,
+                required DateTime occurredAt,
+                Value<int> clientSchemaVersion = const Value.absent(),
+                Value<String?> deviceId = const Value.absent(),
+                Value<String> dependencyIdsJson = const Value.absent(),
+                Value<String?> leaseOwner = const Value.absent(),
+                Value<DateTime?> leaseExpiresAt = const Value.absent(),
+                Value<DateTime?> nextAttemptAt = const Value.absent(),
+                Value<String?> failureClass = const Value.absent(),
+                Value<DateTime?> firstAttemptAt = const Value.absent(),
+                Value<DateTime?> lastAttemptAt = const Value.absent(),
                 Value<DateTime?> serverAckAt = const Value.absent(),
                 Value<String?> serverReferenceId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -2335,6 +3070,16 @@ class $$SyncOutboxTableTableManager
                 retryCount: retryCount,
                 lastError: lastError,
                 localCreatedAt: localCreatedAt,
+                occurredAt: occurredAt,
+                clientSchemaVersion: clientSchemaVersion,
+                deviceId: deviceId,
+                dependencyIdsJson: dependencyIdsJson,
+                leaseOwner: leaseOwner,
+                leaseExpiresAt: leaseExpiresAt,
+                nextAttemptAt: nextAttemptAt,
+                failureClass: failureClass,
+                firstAttemptAt: firstAttemptAt,
+                lastAttemptAt: lastAttemptAt,
                 serverAckAt: serverAckAt,
                 serverReferenceId: serverReferenceId,
                 rowid: rowid,

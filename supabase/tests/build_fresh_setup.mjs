@@ -44,7 +44,12 @@ const phase0Hardening = (await readdir(migDir))
   .sort()
   .map((f) => `migrations/${f}`);
 
-const ORDER = [...BASE, ...phase2, ...phase3, ...phase0Hardening];
+const phase1b = (await readdir(migDir))
+  .filter((f) => /^\d{8}_phase1b_.*\.sql$/.test(f))
+  .sort()
+  .map((f) => `migrations/${f}`);
+
+const ORDER = [...BASE, ...phase2, ...phase3, ...phase0Hardening, ...phase1b];
 
 // Perbaikan non-destruktif: pernyataan ini ambigu bila ada dua overload.
 const REPAIRS = [
@@ -121,6 +126,7 @@ const expectTables = [
   'suppliers','purchase_invoices','purchase_invoice_items',
   'goods_receipts','goods_receipt_items','cash_shifts','cash_shift_movements',
   'rpc_idempotency','legacy_account_repair_issues','saved_orders',
+  'saved_order_sync_operations',
 ];
 const expectFns = [
   'create_transaction_with_items','void_transaction','get_daily_summaries',
@@ -136,7 +142,7 @@ const expectFns = [
   'upsert_store_member','deactivate_store_member','has_store_permission',
   'require_store_permission','complete_business_onboarding','get_business_onboarding',
   'save_business_profile','save_business_type','save_held_order',
-  'delete_held_order','convert_held_order_to_sale',
+  'delete_held_order','convert_held_order_to_sale','sync_saved_order_operation',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);

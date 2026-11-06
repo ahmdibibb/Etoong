@@ -59,12 +59,14 @@ class SavedOrdersSheet extends ConsumerWidget {
               children: [
                 Icon(Icons.bookmark, color: AppColors.goldBase, size: 22),
                 SizedBox(width: 8),
-                Text(
-                  'Pesanan Tersimpan',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Pesanan Tersimpan',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
               ],
@@ -73,15 +75,55 @@ class SavedOrdersSheet extends ConsumerWidget {
           const Divider(height: 1, color: AppColors.border),
           Expanded(
             child: orders.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Tidak ada pesanan tersimpan',
-                      style: TextStyle(color: AppColors.textSecondary),
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 48,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.bookmark_border,
+                              color: AppColors.goldBase,
+                              size: 32,
+                            ),
+                            SizedBox(height: 16),
+                            Text(
+                              'Belum ada pesanan tersimpan',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'Simpan keranjang dari kasir agar pesanan muncul di sini.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 14,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   )
                 : ListView.separated(
                     controller: scrollController,
-                    padding: const EdgeInsets.all(20),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: MediaQuery.sizeOf(context).width < 400
+                          ? 12
+                          : 20,
+                      vertical: 20,
+                    ),
                     itemCount: orders.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 16),
                     itemBuilder: (context, index) {
@@ -100,63 +142,96 @@ class SavedOrdersSheet extends ConsumerWidget {
 
                       return Container(
                         padding: const EdgeInsets.all(16),
-                        decoration: AppColors.cardDecoration(),
+                        decoration: AppColors.cardDecoration(withShadow: false),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.goldBase.withValues(
-                                      alpha: 0.15,
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final stackAmount =
+                                    constraints.maxWidth < 360 ||
+                                    MediaQuery.textScalerOf(context).scale(1) >
+                                        1.2;
+                                final identity = Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.goldBase.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Icon(
+                                        Icons.table_restaurant,
+                                        color: AppColors.goldBase,
+                                        size: 20,
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: const Icon(
-                                    Icons.table_restaurant,
-                                    color: AppColors.goldBase,
-                                    size: 20,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        order.tableName,
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textPrimary,
-                                        ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            order.tableName,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${order.itemCount} item • $timeLabel',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${order.itemCount} item • $timeLabel',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
+                                    ),
+                                  ],
+                                );
+                                final amount = Text(
                                   formatCurrency(order.total),
+                                  textAlign: TextAlign.end,
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.goldBase,
                                   ),
-                                ),
-                              ],
+                                );
+
+                                if (stackAmount) {
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      identity,
+                                      const SizedBox(height: 8),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: amount,
+                                      ),
+                                    ],
+                                  );
+                                }
+
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: identity),
+                                    const SizedBox(width: 16),
+                                    amount,
+                                  ],
+                                );
+                              },
                             ),
                             const SizedBox(height: 12),
-                            // Item summary (up to 3 items)
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
@@ -229,145 +304,186 @@ class SavedOrdersSheet extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 16),
-                            Row(
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () async {
-                                      if (order.isConverted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Pesanan ini sudah dibayar di kasir lain.',
-                                            ),
-                                            backgroundColor: AppColors.error,
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      try {
-                                        await ref
-                                            .read(savedOrdersProvider.notifier)
-                                            .deleteOrder(order.id);
-                                      } on SavedOrderPersistenceException catch (
-                                        error
-                                      ) {
-                                        if (!context.mounted) return;
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(error.toString()),
-                                            backgroundColor: AppColors.error,
-                                          ),
-                                        );
-                                      }
-                                    },
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      size: 16,
-                                    ),
-                                    label: const Text('Hapus'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppColors.error,
-                                      side: const BorderSide(
-                                        color: AppColors.error,
-                                      ),
+                                _SyncStatus(status: order.syncStatus),
+                                if (order.syncStatus ==
+                                    SavedOrderSyncStatus.retry)
+                                  TextButton(
+                                    onPressed: () => ref
+                                        .read(savedOrdersProvider.notifier)
+                                        .retrySync(force: true),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AppColors.goldBase,
+                                      minimumSize: const Size(44, 44),
                                       padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
+                                        horizontal: 12,
                                       ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Coba sinkronkan',
+                                      textAlign: TextAlign.center,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  flex: 2,
-                                  child: ElevatedButton.icon(
-                                    onPressed: () {
-                                      if (order.isConverted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Pesanan ini sudah dibayar di kasir lain.',
-                                            ),
-                                            backgroundColor: AppColors.error,
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final stackActions =
+                                    constraints.maxWidth < 420 ||
+                                    MediaQuery.textScalerOf(context).scale(1) >
+                                        1.2;
+                                final deleteButton = OutlinedButton.icon(
+                                  onPressed: () async {
+                                    if (order.isConverted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Pesanan ini sudah dibayar di kasir lain.',
                                           ),
-                                        );
-                                        return;
-                                      }
-                                      final items = ref
+                                          backgroundColor: AppColors.error,
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    try {
+                                      await ref
                                           .read(savedOrdersProvider.notifier)
-                                          .loadOrder(order.id);
-                                      // Clear current cart and load saved items
-                                      ref.read(cartProvider.notifier).clear();
-                                      for (final item in items) {
-                                        for (
-                                          int i = 0;
-                                          i < item.quantity;
-                                          i++
-                                        ) {
-                                          ref
-                                              .read(cartProvider.notifier)
-                                              .addItem(item.product);
-                                        }
-                                      }
-                                      ref
-                                          .read(
-                                            activeSavedOrderIdProvider.notifier,
-                                          )
-                                          .set(order.id);
-                                      ref
-                                          .read(
-                                            activeSavedOrderNameProvider
-                                                .notifier,
-                                          )
-                                          .set(order.tableName);
-                                      Navigator.pop(context);
+                                          .deleteOrder(order.id);
+                                    } on SavedOrderPersistenceException catch (
+                                      error
+                                    ) {
+                                      if (!context.mounted) return;
                                       ScaffoldMessenger.of(
                                         context,
                                       ).showSnackBar(
                                         SnackBar(
-                                          content: Text(
-                                            'Pesanan "${order.tableName}" dimuat ke kasir',
-                                            style: const TextStyle(
-                                              color: AppColors.bgDark,
-                                            ),
-                                          ),
-                                          backgroundColor: AppColors.goldBase,
+                                          content: Text(error.toString()),
+                                          backgroundColor: AppColors.error,
                                         ),
                                       );
-                                    },
-                                    icon: const Icon(
-                                      Icons.shopping_cart_checkout,
-                                      size: 16,
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Hapus'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.error,
+                                    side: const BorderSide(
+                                      color: AppColors.error,
                                     ),
-                                    label: const Text(
-                                      'Muat Transaksi',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 12,
                                     ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.goldBase,
-                                      foregroundColor: AppColors.bgDark,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
+                                    minimumSize: const Size(44, 48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                   ),
-                                ),
-                              ],
+                                );
+                                final loadButton = ElevatedButton.icon(
+                                  onPressed: () {
+                                    if (order.isConverted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Pesanan ini sudah dibayar di kasir lain.',
+                                          ),
+                                          backgroundColor: AppColors.error,
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    final items = ref
+                                        .read(savedOrdersProvider.notifier)
+                                        .loadOrder(order.id);
+                                    ref.read(cartProvider.notifier).clear();
+                                    for (final item in items) {
+                                      for (int i = 0; i < item.quantity; i++) {
+                                        ref
+                                            .read(cartProvider.notifier)
+                                            .addItem(item.product);
+                                      }
+                                    }
+                                    ref
+                                        .read(
+                                          activeSavedOrderIdProvider.notifier,
+                                        )
+                                        .set(order.id);
+                                    ref
+                                        .read(
+                                          activeSavedOrderNameProvider.notifier,
+                                        )
+                                        .set(order.tableName);
+                                    Navigator.pop(context);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Pesanan "${order.tableName}" dimuat ke kasir',
+                                          style: const TextStyle(
+                                            color: AppColors.bgDark,
+                                          ),
+                                        ),
+                                        backgroundColor: AppColors.goldBase,
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.shopping_cart_checkout,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Muat Transaksi',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.goldBase,
+                                    foregroundColor: AppColors.bgDark,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 12,
+                                    ),
+                                    minimumSize: const Size(44, 48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                );
+
+                                if (stackActions) {
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      loadButton,
+                                      const SizedBox(height: 8),
+                                      deleteButton,
+                                    ],
+                                  );
+                                }
+
+                                return Row(
+                                  children: [
+                                    Expanded(child: deleteButton),
+                                    const SizedBox(width: 12),
+                                    Expanded(flex: 2, child: loadButton),
+                                  ],
+                                );
+                              },
                             ),
                           ],
                         ),
@@ -378,5 +494,97 @@ class SavedOrdersSheet extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+class _SyncStatus extends StatelessWidget {
+  const _SyncStatus({required this.status});
+
+  final SavedOrderSyncStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final presentation = _SyncPresentation.from(status);
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: presentation.background,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(presentation.icon, size: 16, color: presentation.foreground),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              presentation.label,
+              style: TextStyle(
+                color: presentation.foreground,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncPresentation {
+  const _SyncPresentation({
+    required this.label,
+    required this.icon,
+    required this.foreground,
+    required this.background,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color foreground;
+  final Color background;
+
+  factory _SyncPresentation.from(SavedOrderSyncStatus status) {
+    return switch (status) {
+      SavedOrderSyncStatus.queued => const _SyncPresentation(
+        label: 'Menunggu sinkronisasi',
+        icon: Icons.schedule_outlined,
+        foreground: Color(0xFF9A3412),
+        background: Color(0xFFFFF7ED),
+      ),
+      SavedOrderSyncStatus.syncing => const _SyncPresentation(
+        label: 'Sedang menyinkronkan',
+        icon: Icons.sync,
+        foreground: Color(0xFF1E40AF),
+        background: Color(0xFFDBEAFE),
+      ),
+      SavedOrderSyncStatus.acknowledged => const _SyncPresentation(
+        label: 'Tersinkron',
+        icon: Icons.check_circle_outline,
+        foreground: Color(0xFF166534),
+        background: Color(0xFFDCFCE7),
+      ),
+      SavedOrderSyncStatus.retry => const _SyncPresentation(
+        label: 'Akan dicoba lagi',
+        icon: Icons.refresh,
+        foreground: Color(0xFF92400E),
+        background: Color(0xFFFEF3C7),
+      ),
+      SavedOrderSyncStatus.conflict => const _SyncPresentation(
+        label: 'Perlu ditinjau',
+        icon: Icons.report_problem_outlined,
+        foreground: Color(0xFF991B1B),
+        background: Color(0xFFFEE2E2),
+      ),
+      SavedOrderSyncStatus.blocked => const _SyncPresentation(
+        label: 'Sinkronisasi terhenti',
+        icon: Icons.block_outlined,
+        foreground: Color(0xFF374151),
+        background: Color(0xFFE5E7EB),
+      ),
+    };
   }
 }

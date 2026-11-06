@@ -5,7 +5,7 @@
   "scripts": {
     "test:phase1-legacy": "node --test phase1_legacy_account_repair.test.mjs",
     "test:phase2": "node --test phase2_rbac.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs",
-    "test": "node --test phase0_security.test.mjs phase1_legacy_account_repair.test.mjs phase2_rbac.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase3_saved_orders.test.mjs",
+    "test": "node --test phase0_security.test.mjs phase1_legacy_account_repair.test.mjs phase1b_saved_order_sync.test.mjs phase2_rbac.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase3_saved_orders.test.mjs",
     "build:fresh": "node build_fresh_setup.mjs",
     "smoke:fresh": "node smoke_fresh_setup.mjs"
   },

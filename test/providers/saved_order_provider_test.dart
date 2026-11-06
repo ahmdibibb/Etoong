@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:etoong/local/app_database.dart';
 import 'package:etoong/models/profile.dart';
+import 'package:etoong/models/saved_order_sync.dart';
 import 'package:etoong/providers/auth_epoch_provider.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/saved_order_provider.dart';
@@ -23,13 +24,16 @@ Map<String, dynamic> orderJson(String id) => {
   'updatedAt': '2026-11-04T08:00:00.000Z',
 };
 
-class FakeSavedOrderRemote implements SavedOrderRemoteDataSource {
+class FakeSavedOrderRemote
+    implements SavedOrderRemoteDataSource, SavedOrderSyncRemoteDataSource {
   List<SavedOrder> snapshot = [];
   bool failFetch = false;
   bool failSave = false;
   bool failDelete = false;
   Completer<List<SavedOrder>>? fetchCompleter;
   final fetchesByStore = <String, Future<List<SavedOrder>>>{};
+  int legacySaveCalls = 0;
+  int syncCalls = 0;
 
   @override
   Future<List<SavedOrder>> fetchHeldOrders(String storeId) async {
@@ -44,12 +48,56 @@ class FakeSavedOrderRemote implements SavedOrderRemoteDataSource {
     SavedOrder order, {
     int? expectedVersion,
   }) async {
-    if (failSave) throw Exception('offline');
-    return order.copyWith(
-      id: '11111111-1111-1111-1111-111111111111',
-      serverId: '11111111-1111-1111-1111-111111111111',
-      version: expectedVersion == null ? 1 : expectedVersion + 1,
-      syncStatus: SavedOrderSyncStatus.acknowledged,
+    legacySaveCalls++;
+    throw StateError('Provider Phase 1B tidak boleh memakai RPC historis');
+  }
+
+  @override
+  Future<SavedOrderSyncReceipt> syncOperation(
+    SavedOrderSyncRequest request,
+  ) async {
+    syncCalls++;
+    if (request.operationType == 'saved_order.delete' && failDelete) {
+      throw const SavedOrderSyncRemoteException(
+        SavedOrderSyncFailureKind.network,
+        'offline',
+      );
+    }
+    if (failSave) {
+      throw const SavedOrderSyncRemoteException(
+        SavedOrderSyncFailureKind.network,
+        'offline',
+      );
+    }
+    final expectedVersion = request.payload['expected_version'] as int?;
+    final aggregateId =
+        request.payload['server_id'] as String? ??
+        '11111111-1111-1111-1111-111111111111';
+    final aggregateVersion = expectedVersion == null ? 1 : expectedVersion + 1;
+    if (request.operationType == 'saved_order.delete') {
+      snapshot = [];
+    } else {
+      snapshot = [
+        SavedOrder(
+          id: aggregateId,
+          serverId: aggregateId,
+          tableName: request.payload['table_name'] as String,
+          items: const [],
+          totalAmount: request.payload['total_amount'] as int,
+          version: aggregateVersion,
+          syncStatus: SavedOrderSyncStatus.acknowledged,
+          createdAt: DateTime.utc(2026, 11, 6, 9),
+          updatedAt: DateTime.utc(2026, 11, 6, 9),
+        ),
+      ];
+    }
+    return SavedOrderSyncReceipt(
+      operationId: request.operationId,
+      payloadHash: request.payloadHash,
+      outcome: SavedOrderSyncOutcome.acknowledged,
+      aggregateId: aggregateId,
+      aggregateVersion: aggregateVersion,
+      serverTime: DateTime.utc(2026, 11, 6, 9),
     );
   }
 
@@ -79,6 +127,7 @@ ProviderContainer createContainer({
       ),
       appDatabaseProvider.overrideWithValue(database),
       savedOrderRemoteDataSourceProvider.overrideWithValue(remote),
+      savedOrderSyncRemoteDataSourceProvider.overrideWithValue(remote),
     ],
   );
 }
@@ -148,7 +197,7 @@ void main() {
       expect(container.read(savedOrdersProvider), hasLength(1));
       expect(
         container.read(savedOrdersProvider).single.syncStatus,
-        SavedOrderSyncStatus.pending,
+        SavedOrderSyncStatus.retry,
       );
       container.dispose();
       await database.close();
@@ -171,12 +220,10 @@ void main() {
     },
   );
 
-  test('ack server disimpan dan outbox dibersihkan', () async {
+  test('local command dikirim engine dan receipt dipertahankan', () async {
     final database = AppDatabase.forTesting();
-    final container = createContainer(
-      database: database,
-      remote: FakeSavedOrderRemote(),
-    );
+    final remote = FakeSavedOrderRemote();
+    final container = createContainer(database: database, remote: remote);
     addTearDown(container.dispose);
     addTearDown(database.close);
     await initialize(container);
@@ -189,7 +236,35 @@ void main() {
     final saved = container.read(savedOrdersProvider).single;
     expect(saved.syncStatus, SavedOrderSyncStatus.acknowledged);
     expect(saved.serverId, '11111111-1111-1111-1111-111111111111');
-    expect(await database.select(database.syncOutbox).get(), isEmpty);
+    final receipt = await database.select(database.syncOutbox).getSingle();
+    expect(receipt.syncStatus, 'acknowledged');
+    expect(remote.syncCalls, 1);
+    expect(remote.legacySaveCalls, 0);
+  });
+
+  test('manual retry menguras operation transient yang sudah due', () async {
+    final database = AppDatabase.forTesting();
+    final remote = FakeSavedOrderRemote()..failSave = true;
+    final container = createContainer(database: database, remote: remote);
+    addTearDown(container.dispose);
+    addTearDown(database.close);
+    await initialize(container);
+
+    await container
+        .read(savedOrdersProvider.notifier)
+        .saveOrder('Meja Retry', const []);
+    var operation = await database.select(database.syncOutbox).getSingle();
+    expect(operation.syncStatus, 'queued');
+
+    remote.failSave = false;
+    await container.read(savedOrdersProvider.notifier).retrySync(force: true);
+
+    operation = await database.select(database.syncOutbox).getSingle();
+    expect(operation.syncStatus, 'acknowledged');
+    expect(
+      container.read(savedOrdersProvider).single.syncStatus,
+      SavedOrderSyncStatus.acknowledged,
+    );
   });
 
   test(
@@ -285,6 +360,7 @@ void main() {
         ),
         appDatabaseProvider.overrideWithValue(database),
         savedOrderRemoteDataSourceProvider.overrideWithValue(remote),
+        savedOrderSyncRemoteDataSourceProvider.overrideWithValue(remote),
       ],
     );
     addTearDown(container.dispose);

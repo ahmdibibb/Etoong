@@ -1,14 +1,19 @@
 import '../models/cart_item.dart';
 
 enum SavedOrderSyncStatus {
-  pending,
+  queued,
+  syncing,
   acknowledged,
-  failed;
+  retry,
+  conflict,
+  blocked;
 
   static SavedOrderSyncStatus parse(String value) {
+    if (value == 'pending') return SavedOrderSyncStatus.queued;
+    if (value == 'failed') return SavedOrderSyncStatus.retry;
     return SavedOrderSyncStatus.values.firstWhere(
       (status) => status.name == value,
-      orElse: () => SavedOrderSyncStatus.pending,
+      orElse: () => SavedOrderSyncStatus.queued,
     );
   }
 }
@@ -35,7 +40,7 @@ class SavedOrder {
     int? totalAmount,
     this.status = 'held',
     this.version = 1,
-    this.syncStatus = SavedOrderSyncStatus.pending,
+    this.syncStatus = SavedOrderSyncStatus.queued,
     this.deviceId,
     this.completedTransactionId,
     required this.createdAt,
@@ -115,7 +120,7 @@ class SavedOrder {
       syncStatus: SavedOrderSyncStatus.parse(
         json['syncStatus'] as String? ??
             json['sync_status'] as String? ??
-            'pending',
+            'queued',
       ),
       deviceId: json['deviceId'] as String? ?? json['device_id'] as String?,
       completedTransactionId:

@@ -1,6 +1,12 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 import '../models/saved_order.dart';
+import '../models/saved_order_sync.dart';
 
 abstract class SavedOrderRemoteDataSource {
   Future<List<SavedOrder>> fetchHeldOrders(String storeId);
@@ -10,7 +16,12 @@ abstract class SavedOrderRemoteDataSource {
   Future<void> deleteHeldOrder(String serverId);
 }
 
-class SupabaseSavedOrderRemoteDataSource implements SavedOrderRemoteDataSource {
+abstract class SavedOrderSyncRemoteDataSource {
+  Future<SavedOrderSyncReceipt> syncOperation(SavedOrderSyncRequest request);
+}
+
+class SupabaseSavedOrderRemoteDataSource
+    implements SavedOrderRemoteDataSource, SavedOrderSyncRemoteDataSource {
   @override
   Future<List<SavedOrder>> fetchHeldOrders(String storeId) async {
     final response = await SupabaseConfig.client
@@ -49,5 +60,55 @@ class SupabaseSavedOrderRemoteDataSource implements SavedOrderRemoteDataSource {
       'delete_held_order',
       params: {'p_order_id': serverId},
     );
+  }
+
+  @override
+  Future<SavedOrderSyncReceipt> syncOperation(
+    SavedOrderSyncRequest request,
+  ) async {
+    try {
+      final response = await SupabaseConfig.client.rpc(
+        'sync_saved_order_operation',
+        params: {
+          'p_operation_id': request.operationId,
+          'p_operation_type': request.operationType,
+          'p_payload': request.payload,
+          'p_payload_hash': request.payloadHash,
+          'p_occurred_at': request.occurredAt.toUtc().toIso8601String(),
+          'p_client_schema_version': request.clientSchemaVersion,
+          'p_device_id': request.deviceId,
+          'p_dependency_ids': request.dependencyIds,
+        },
+      );
+      return SavedOrderSyncReceipt.fromJson(response as Map<String, dynamic>);
+    } on TimeoutException catch (error) {
+      throw SavedOrderSyncRemoteException(
+        SavedOrderSyncFailureKind.timeout,
+        error.toString(),
+      );
+    } on SocketException catch (error) {
+      throw SavedOrderSyncRemoteException(
+        SavedOrderSyncFailureKind.network,
+        error.toString(),
+      );
+    } on PostgrestException catch (error) {
+      final message = error.message.toLowerCase();
+      final kind = switch (error.code) {
+        '42501' => SavedOrderSyncFailureKind.authorization,
+        '22023' when message.contains('client_schema_incompatible') =>
+          SavedOrderSyncFailureKind.schema,
+        '22000' when message.contains('payload_mismatch') =>
+          SavedOrderSyncFailureKind.payloadMismatch,
+        String code when code.startsWith('08') =>
+          SavedOrderSyncFailureKind.transientServer,
+        _ => SavedOrderSyncFailureKind.unknown,
+      };
+      throw SavedOrderSyncRemoteException(kind, error.message);
+    } on FormatException catch (error) {
+      throw SavedOrderSyncRemoteException(
+        SavedOrderSyncFailureKind.invalidResponse,
+        error.message,
+      );
+    }
   }
 }

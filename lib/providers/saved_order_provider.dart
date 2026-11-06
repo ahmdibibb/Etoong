@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,7 @@ import '../models/cart_item.dart';
 import '../models/saved_order.dart';
 import '../repositories/saved_order_repository.dart';
 import '../services/saved_order_remote_data_source.dart';
+import '../services/saved_order_sync_engine.dart';
 import '../utils/app_logger.dart';
 import '../utils/idempotency.dart';
 import 'auth_epoch_provider.dart';
@@ -36,6 +38,36 @@ final savedOrderRepositoryProvider = Provider<SavedOrderRepository>((ref) {
 final savedOrderRemoteDataSourceProvider = Provider<SavedOrderRemoteDataSource>(
   (ref) => SupabaseSavedOrderRemoteDataSource(),
 );
+
+final savedOrderSyncRemoteDataSourceProvider =
+    Provider<SavedOrderSyncRemoteDataSource>((ref) {
+      final remote = ref.watch(savedOrderRemoteDataSourceProvider);
+      return switch (remote) {
+        SavedOrderSyncRemoteDataSource syncRemote => syncRemote,
+        _ => throw StateError(
+          'Saved order remote belum mendukung sync operation',
+        ),
+      };
+    });
+
+SavedOrderScope? _readSavedOrderScope(Ref ref) {
+  final userId = ref.read(currentUserIdProvider);
+  final storeId = ref.read(profileProvider).asData?.value?.storeId;
+  if (userId == null || storeId == null || storeId.isEmpty) return null;
+  return SavedOrderScope(userId: userId, storeId: storeId);
+}
+
+final savedOrderSyncEngineProvider = Provider<SavedOrderSyncEngine>((ref) {
+  final random = Random();
+  return SavedOrderSyncEngine(
+    repository: ref.watch(savedOrderRepositoryProvider),
+    remote: ref.watch(savedOrderSyncRemoteDataSourceProvider),
+    clock: () => DateTime.now().toUtc(),
+    jitter: (_) => Duration(milliseconds: random.nextInt(1000)),
+    workerId: Idempotency.newKey('saved-order-sync-worker'),
+    activeScope: () => _readSavedOrderScope(ref),
+  );
+});
 
 class SavedOrderPersistenceException implements Exception {
   final Object cause;
@@ -74,10 +106,7 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
   }
 
   SavedOrderScope? _readScope() {
-    final userId = ref.read(currentUserIdProvider);
-    final storeId = ref.read(profileProvider).asData?.value?.storeId;
-    if (userId == null || storeId == null || storeId.isEmpty) return null;
-    return SavedOrderScope(userId: userId, storeId: storeId);
+    return _readSavedOrderScope(ref);
   }
 
   bool _isCurrentScope(SavedOrderScope scope) {
@@ -113,6 +142,8 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
 
     await _reload(activeScope);
     try {
+      await ref.read(savedOrderSyncEngineProvider).drain(activeScope);
+      await _reload(activeScope);
       final serverOrders = await ref
           .read(savedOrderRemoteDataSourceProvider)
           .fetchHeldOrders(activeScope.storeId);
@@ -128,6 +159,15 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
         stackTrace: stackTrace,
       );
     }
+  }
+
+  Future<void> retrySync({bool force = false}) async {
+    final scope = _readScope();
+    if (scope == null) return;
+    if (force) {
+      await ref.read(savedOrderRepositoryProvider).makeQueuedDue(scope);
+    }
+    await syncWithServer(scope: scope);
   }
 
   Future<void> _migrateLegacyIfNeeded(SavedOrderScope scope) async {
@@ -183,8 +223,8 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
       tableName: tableName,
       items: List<CartItem>.from(items),
       status: 'held',
-      version: previousServerVersion == null ? 1 : previousServerVersion + 1,
-      syncStatus: SavedOrderSyncStatus.pending,
+      version: previousServerVersion ?? 1,
+      syncStatus: SavedOrderSyncStatus.queued,
       deviceId: existing?.deviceId,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -200,28 +240,19 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
     }
 
     try {
-      final serverOrder = await ref
-          .read(savedOrderRemoteDataSourceProvider)
-          .saveHeldOrder(localOrder, expectedVersion: previousServerVersion);
-      await ref
-          .read(savedOrderRepositoryProvider)
-          .acknowledgeSave(
-            scope,
-            localId: localId,
-            operationId: operationId,
-            serverOrder: serverOrder,
-          );
+      await ref.read(savedOrderSyncEngineProvider).drain(scope);
       await _reload(scope);
       final acknowledged = await ref
           .read(savedOrderRepositoryProvider)
           .findVisible(scope, localId);
       return SavedOrderSaveResult(
         order: acknowledged ?? localOrder,
-        serverAcknowledged: true,
+        serverAcknowledged:
+            acknowledged?.syncStatus == SavedOrderSyncStatus.acknowledged,
       );
     } catch (error, stackTrace) {
       AppLogger.error(
-        'Server save_held_order failed; operation remains pending: $error',
+        'Saved order sync failed; durable operation remains queued: $error',
         tag: 'SavedOrderProvider',
         error: error,
         stackTrace: stackTrace,
@@ -260,17 +291,11 @@ class SavedOrderNotifier extends Notifier<List<SavedOrder>> {
       throw SavedOrderPersistenceException(error);
     }
 
-    if (existing.serverId == null) return;
     try {
-      await ref
-          .read(savedOrderRemoteDataSourceProvider)
-          .deleteHeldOrder(existing.serverId!);
-      await ref
-          .read(savedOrderRepositoryProvider)
-          .acknowledgeDelete(scope, localId: orderId, operationId: operationId);
+      await ref.read(savedOrderSyncEngineProvider).drain(scope);
     } catch (error, stackTrace) {
       AppLogger.warning(
-        'Server delete_held_order failed; tombstone remains pending: $error',
+        'Saved order delete sync failed; tombstone remains queued: $error',
         tag: 'SavedOrderProvider',
       );
       AppLogger.error(
