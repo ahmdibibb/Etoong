@@ -25,6 +25,14 @@ import '../../models/product.dart';
 import '../../utils/date_format.dart';
 import 'package:intl/intl.dart';
 
+Future<void> persistSavedOrderBeforeClearingCart({
+  required Future<void> Function() persist,
+  required void Function() clearCart,
+}) async {
+  await persist();
+  clearCart();
+}
+
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
@@ -1247,17 +1255,34 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
     final activeId = ref.read(activeSavedOrderIdProvider);
     if (activeId != null) {
-      ref.read(savedOrdersProvider.notifier).updateOrder(activeId, cart);
-      ref.read(cartProvider.notifier).clear();
-      ref.read(activeSavedOrderIdProvider.notifier).set(null);
-      ref.read(activeSavedOrderNameProvider.notifier).set(null);
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pesanan berhasil diperbarui'),
-          backgroundColor: AppTheme.success,
-        ),
-      );
+      try {
+        await persistSavedOrderBeforeClearingCart(
+          persist: () async {
+            await ref
+                .read(savedOrdersProvider.notifier)
+                .updateOrder(activeId, cart);
+          },
+          clearCart: () => ref.read(cartProvider.notifier).clear(),
+        );
+        if (!mounted) return;
+        ref.read(activeSavedOrderIdProvider.notifier).set(null);
+        ref.read(activeSavedOrderNameProvider.notifier).set(null);
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pesanan diperbarui di perangkat'),
+            backgroundColor: AppTheme.success,
+          ),
+        );
+      } on SavedOrderPersistenceException catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            backgroundColor: AppTheme.error,
+          ),
+        );
+      }
       return;
     }
 
@@ -1580,15 +1605,32 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     tableController.dispose();
 
     if (tableName != null && mounted) {
-      ref.read(savedOrdersProvider.notifier).saveOrder(tableName, cart);
-      ref.read(cartProvider.notifier).clear();
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Pesanan "$tableName" berhasil disimpan'),
-          backgroundColor: AppTheme.success,
-        ),
-      );
+      try {
+        await persistSavedOrderBeforeClearingCart(
+          persist: () async {
+            await ref
+                .read(savedOrdersProvider.notifier)
+                .saveOrder(tableName, cart);
+          },
+          clearCart: () => ref.read(cartProvider.notifier).clear(),
+        );
+        if (!mounted) return;
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Pesanan "$tableName" tersimpan di perangkat'),
+            backgroundColor: AppTheme.success,
+          ),
+        );
+      } on SavedOrderPersistenceException catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            backgroundColor: AppTheme.error,
+          ),
+        );
+      }
     }
   }
 
@@ -1862,11 +1904,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         'sale',
       );
       final activeId = ref.read(activeSavedOrderIdProvider);
-      final isServerSavedOrder =
-          activeId != null && RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(activeId);
+      final activeServerId = activeId == null
+          ? null
+          : ref.read(savedOrdersProvider.notifier).serverIdFor(activeId);
+      final isServerSavedOrder = activeServerId != null;
       final transaction = isServerSavedOrder
           ? await transactionService.checkoutSavedOrder(
-              orderId: activeId,
+              orderId: activeServerId,
               invoiceNumber: invoiceNumber,
               totalAmount: totalForServer,
               paymentMethod: backendMethod,

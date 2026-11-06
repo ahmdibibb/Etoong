@@ -39,7 +39,12 @@ const phase3 = (await readdir(migDir))
   .sort()
   .map((f) => `migrations/${f}`);
 
-const ORDER = [...BASE, ...phase2, ...phase3];
+const phase0Hardening = (await readdir(migDir))
+  .filter((f) => /^\d{8}_phase0_.*\.sql$/.test(f))
+  .sort()
+  .map((f) => `migrations/${f}`);
+
+const ORDER = [...BASE, ...phase2, ...phase3, ...phase0Hardening];
 
 // Perbaikan non-destruktif: pernyataan ini ambigu bila ada dua overload.
 const REPAIRS = [

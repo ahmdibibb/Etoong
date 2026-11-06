@@ -1,14 +1,19 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:etoong/local/app_database.dart';
 import 'package:etoong/models/profile.dart';
+import 'package:etoong/providers/auth_epoch_provider.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/saved_order_provider.dart';
+import 'package:etoong/services/saved_order_remote_data_source.dart';
 
-Map<String, dynamic> _orderJson(String id) => {
+Map<String, dynamic> orderJson(String id) => {
   'id': id,
   'tableName': id,
   'items': <Map<String, dynamic>>[],
@@ -18,48 +23,297 @@ Map<String, dynamic> _orderJson(String id) => {
   'updatedAt': '2026-11-04T08:00:00.000Z',
 };
 
+class FakeSavedOrderRemote implements SavedOrderRemoteDataSource {
+  List<SavedOrder> snapshot = [];
+  bool failFetch = false;
+  bool failSave = false;
+  bool failDelete = false;
+  Completer<List<SavedOrder>>? fetchCompleter;
+  final fetchesByStore = <String, Future<List<SavedOrder>>>{};
+
+  @override
+  Future<List<SavedOrder>> fetchHeldOrders(String storeId) async {
+    if (fetchesByStore[storeId] case final fetch?) return fetch;
+    if (fetchCompleter != null) return fetchCompleter!.future;
+    if (failFetch) throw Exception('offline');
+    return snapshot;
+  }
+
+  @override
+  Future<SavedOrder> saveHeldOrder(
+    SavedOrder order, {
+    int? expectedVersion,
+  }) async {
+    if (failSave) throw Exception('offline');
+    return order.copyWith(
+      id: '11111111-1111-1111-1111-111111111111',
+      serverId: '11111111-1111-1111-1111-111111111111',
+      version: expectedVersion == null ? 1 : expectedVersion + 1,
+      syncStatus: SavedOrderSyncStatus.acknowledged,
+    );
+  }
+
+  @override
+  Future<void> deleteHeldOrder(String serverId) async {
+    if (failDelete) throw Exception('offline');
+  }
+}
+
+ProviderContainer createContainer({
+  required AppDatabase database,
+  required FakeSavedOrderRemote remote,
+  String userId = 'user-a',
+  String storeId = 'store-a',
+}) {
+  return ProviderContainer(
+    overrides: [
+      currentUserIdProvider.overrideWithValue(userId),
+      profileProvider.overrideWith(
+        (ref) async => Profile(
+          id: userId,
+          fullName: 'Kasir',
+          email: '$userId@example.com',
+          storeId: storeId,
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      ),
+      appDatabaseProvider.overrideWithValue(database),
+      savedOrderRemoteDataSourceProvider.overrideWithValue(remote),
+    ],
+  );
+}
+
+Future<void> initialize(ProviderContainer container) async {
+  await container.read(profileProvider.future);
+  container.read(savedOrdersProvider);
+  await Future<void>.delayed(const Duration(milliseconds: 80));
+}
+
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   test(
-    'cache saved order hanya dibaca dari scope akun dan toko aktif',
+    'cache lama scoped diimport satu kali dan scope lain tidak dibaca',
     () async {
       SharedPreferences.setMockInitialValues({
-        'saved_orders': jsonEncode([_orderJson('legacy-global')]),
-        'u_user-a_saved_orders': jsonEncode([_orderJson('legacy-user')]),
+        'saved_orders': jsonEncode([orderJson('legacy-global')]),
+        'u_user-a_saved_orders': jsonEncode([orderJson('legacy-user')]),
         'u_user-a_s_store-a_saved_orders': jsonEncode([
-          _orderJson('store-a-order'),
+          orderJson('store-a-order'),
         ]),
         'u_user-a_s_store-b_saved_orders': jsonEncode([
-          _orderJson('store-b-order'),
+          orderJson('store-b-order'),
         ]),
       });
-
-      final container = ProviderContainer(
-        overrides: [
-          currentUserIdProvider.overrideWithValue('user-a'),
-          profileProvider.overrideWith(
-            (ref) async => Profile(
-              id: 'user-a',
-              fullName: 'Kasir A',
-              email: 'a@example.com',
-              storeId: 'store-a',
-              createdAt: DateTime(2026, 1, 1),
-            ),
-          ),
-        ],
-      );
+      final database = AppDatabase.forTesting();
+      final remote = FakeSavedOrderRemote()..failFetch = true;
+      final container = createContainer(database: database, remote: remote);
       addTearDown(container.dispose);
+      addTearDown(database.close);
 
-      await container.read(profileProvider.future);
-      container.read(savedOrdersProvider);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await initialize(container);
 
-      final orders = container.read(savedOrdersProvider);
-      expect(orders.map((order) => order.id), ['store-a-order']);
-
+      expect(container.read(savedOrdersProvider).map((order) => order.id), [
+        'store-a-order',
+      ]);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey('saved_orders'), isFalse);
       expect(prefs.containsKey('u_user-a_saved_orders'), isFalse);
+      expect(prefs.containsKey('u_user-a_s_store-a_saved_orders'), isFalse);
       expect(prefs.containsKey('u_user-a_s_store-b_saved_orders'), isTrue);
     },
   );
+
+  test(
+    'pending lokal pulih setelah provider dibuat ulang dan refresh kosong',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'etoong-provider-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File(
+        '${directory.path}${Platform.pathSeparator}etoong.sqlite',
+      );
+      var database = AppDatabase.forFile(file);
+      final offlineRemote = FakeSavedOrderRemote()..failSave = true;
+      var container = createContainer(
+        database: database,
+        remote: offlineRemote,
+      );
+      await initialize(container);
+
+      await container
+          .read(savedOrdersProvider.notifier)
+          .saveOrder('Meja Offline', const []);
+      expect(container.read(savedOrdersProvider), hasLength(1));
+      expect(
+        container.read(savedOrdersProvider).single.syncStatus,
+        SavedOrderSyncStatus.pending,
+      );
+      container.dispose();
+      await database.close();
+
+      database = AppDatabase.forFile(file);
+      container = createContainer(
+        database: database,
+        remote: FakeSavedOrderRemote(),
+      );
+      addTearDown(container.dispose);
+      addTearDown(database.close);
+      await initialize(container);
+
+      expect(container.read(savedOrdersProvider), hasLength(1));
+      expect(
+        container.read(savedOrdersProvider).single.tableName,
+        'Meja Offline',
+      );
+      expect(await database.select(database.syncOutbox).get(), hasLength(1));
+    },
+  );
+
+  test('ack server disimpan dan outbox dibersihkan', () async {
+    final database = AppDatabase.forTesting();
+    final container = createContainer(
+      database: database,
+      remote: FakeSavedOrderRemote(),
+    );
+    addTearDown(container.dispose);
+    addTearDown(database.close);
+    await initialize(container);
+
+    final result = await container
+        .read(savedOrdersProvider.notifier)
+        .saveOrder('Meja Online', const []);
+
+    expect(result.serverAcknowledged, isTrue);
+    final saved = container.read(savedOrdersProvider).single;
+    expect(saved.syncStatus, SavedOrderSyncStatus.acknowledged);
+    expect(saved.serverId, '11111111-1111-1111-1111-111111111111');
+    expect(await database.select(database.syncOutbox).get(), isEmpty);
+  });
+
+  test(
+    'kegagalan local commit diteruskan dan state tidak menyatakan sukses',
+    () async {
+      final database = AppDatabase.forTesting();
+      await database.customStatement('''
+      CREATE TRIGGER reject_provider_outbox
+      BEFORE INSERT ON sync_outbox
+      BEGIN
+        SELECT RAISE(ABORT, 'disk full simulation');
+      END;
+    ''');
+      final container = createContainer(
+        database: database,
+        remote: FakeSavedOrderRemote(),
+      );
+      addTearDown(container.dispose);
+      addTearDown(database.close);
+      await initialize(container);
+
+      await expectLater(
+        container
+            .read(savedOrdersProvider.notifier)
+            .saveOrder('Meja Gagal', const []),
+        throwsA(isA<SavedOrderPersistenceException>()),
+      );
+      expect(container.read(savedOrdersProvider), isEmpty);
+    },
+  );
+
+  test('update order stale gagal agar cart tidak dianggap tersimpan', () async {
+    final database = AppDatabase.forTesting();
+    final container = createContainer(
+      database: database,
+      remote: FakeSavedOrderRemote(),
+    );
+    addTearDown(container.dispose);
+    addTearDown(database.close);
+    await initialize(container);
+
+    await expectLater(
+      container
+          .read(savedOrdersProvider.notifier)
+          .updateOrder('order-tidak-ada', const []),
+      throwsA(isA<SavedOrderPersistenceException>()),
+    );
+    expect(await database.select(database.localSavedOrders).get(), isEmpty);
+  });
+
+  test('scope akun lain tidak melihat pending milik akun sebelumnya', () async {
+    final database = AppDatabase.forTesting();
+    final offlineRemote = FakeSavedOrderRemote()..failSave = true;
+    var container = createContainer(database: database, remote: offlineRemote);
+    await initialize(container);
+    await container
+        .read(savedOrdersProvider.notifier)
+        .saveOrder('Rahasia A', const []);
+    container.dispose();
+
+    container = createContainer(
+      database: database,
+      remote: FakeSavedOrderRemote(),
+      userId: 'user-b',
+      storeId: 'store-b',
+    );
+    addTearDown(container.dispose);
+    addTearDown(database.close);
+    await initialize(container);
+
+    expect(container.read(savedOrdersProvider), isEmpty);
+  });
+
+  test('hasil fetch scope lama tidak masuk ke state scope baru', () async {
+    var userId = 'user-a';
+    var storeId = 'store-a';
+    final oldFetch = Completer<List<SavedOrder>>();
+    final remote = FakeSavedOrderRemote()
+      ..fetchesByStore['store-a'] = oldFetch.future
+      ..fetchesByStore['store-b'] = Future.value(const []);
+    final database = AppDatabase.forTesting();
+    final container = ProviderContainer(
+      overrides: [
+        currentUserIdProvider.overrideWith((ref) => userId),
+        profileProvider.overrideWith(
+          (ref) async => Profile(
+            id: userId,
+            fullName: 'Kasir',
+            email: '$userId@example.com',
+            storeId: storeId,
+            createdAt: DateTime(2026, 1, 1),
+          ),
+        ),
+        appDatabaseProvider.overrideWithValue(database),
+        savedOrderRemoteDataSourceProvider.overrideWithValue(remote),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(database.close);
+
+    await initialize(container);
+    userId = 'user-b';
+    storeId = 'store-b';
+    container.invalidate(currentUserIdProvider);
+    container.invalidate(profileProvider);
+    container.read(authEpochProvider.notifier).bump();
+    expect(container.read(savedOrdersProvider), isEmpty);
+    await container.read(profileProvider.future);
+    container.read(savedOrdersProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    oldFetch.complete([
+      SavedOrder(
+        id: 'server-a',
+        serverId: 'server-a',
+        tableName: 'Rahasia A',
+        items: const [],
+        status: 'held',
+        syncStatus: SavedOrderSyncStatus.acknowledged,
+        createdAt: DateTime.utc(2026, 11, 6),
+      ),
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(container.read(savedOrdersProvider), isEmpty);
+  });
 }
