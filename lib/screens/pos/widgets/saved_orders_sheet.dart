@@ -93,7 +93,9 @@ class SavedOrdersSheet extends ConsumerWidget {
                       if (timeAgo.inMinutes < 60) {
                         timeLabel = '${timeAgo.inMinutes} menit lalu';
                       } else {
-                        timeLabel = AppDateFormat.timeHm.format(order.createdAt);
+                        timeLabel = AppDateFormat.timeHm.format(
+                          order.createdAt,
+                        );
                       }
 
                       return Container(
@@ -232,19 +234,37 @@ class SavedOrdersSheet extends ConsumerWidget {
                               children: [
                                 Expanded(
                                   child: OutlinedButton.icon(
-                                    onPressed: () {
+                                    onPressed: () async {
                                       if (order.isConverted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
-                                            content: Text('Pesanan ini sudah dibayar di kasir lain.'),
+                                            content: Text(
+                                              'Pesanan ini sudah dibayar di kasir lain.',
+                                            ),
                                             backgroundColor: AppColors.error,
                                           ),
                                         );
                                         return;
                                       }
-                                      ref
-                                          .read(savedOrdersProvider.notifier)
-                                          .deleteOrder(order.id);
+                                      try {
+                                        await ref
+                                            .read(savedOrdersProvider.notifier)
+                                            .deleteOrder(order.id);
+                                      } on SavedOrderPersistenceException catch (
+                                        error
+                                      ) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(error.toString()),
+                                            backgroundColor: AppColors.error,
+                                          ),
+                                        );
+                                      }
                                     },
                                     icon: const Icon(
                                       Icons.delete_outline,
@@ -271,9 +291,13 @@ class SavedOrdersSheet extends ConsumerWidget {
                                   child: ElevatedButton.icon(
                                     onPressed: () {
                                       if (order.isConverted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
-                                            content: Text('Pesanan ini sudah dibayar di kasir lain.'),
+                                            content: Text(
+                                              'Pesanan ini sudah dibayar di kasir lain.',
+                                            ),
                                             backgroundColor: AppColors.error,
                                           ),
                                         );

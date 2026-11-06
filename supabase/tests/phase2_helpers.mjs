@@ -17,7 +17,8 @@ export async function createPhase2Database() {
     .filter(
       (f) =>
         (f.startsWith('20261103_phase2_') ||
-          /^\d{8}_phase3_/.test(f)) &&
+          /^\d{8}_phase3_/.test(f) ||
+          /^\d{8}_phase0_/.test(f)) &&
         f.endsWith('.sql'),
     )
     .sort();

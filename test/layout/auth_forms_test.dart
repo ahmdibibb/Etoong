@@ -70,8 +70,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Daftar Akun'), findsOneWidget);
+      expect(find.text('Nama Lengkap'), findsOneWidget);
       expect(find.text('Email'), findsOneWidget);
-      expect(find.text('Nomor WhatsApp'), findsOneWidget);
+      expect(find.text('Kata Sandi'), findsOneWidget);
+      expect(find.text('Konfirmasi Kata Sandi'), findsOneWidget);
       expect(find.text('Daftar'), findsOneWidget);
     });
 
