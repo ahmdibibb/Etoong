@@ -58,6 +58,8 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261106000100_phase1b_saved_order_sync.sql',
     '20261106000200_phase2_organization_multibranch.sql',
     '20261108000000_phase2_07_security_forward_fix.sql',
+    '20261109000000_phase3_register_foundation.sql',
+    '20261109000100_phase3_register_rpc.sql',
   ];
   assert.deepEqual(files, expected);
 

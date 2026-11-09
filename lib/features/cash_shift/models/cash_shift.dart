@@ -6,6 +6,7 @@
 class CashShift {
   final String id;
   final String storeId;
+  final String? registerId;
   final String shiftNumber;
   final String status;
   final int openingCash;
@@ -30,6 +31,7 @@ class CashShift {
   const CashShift({
     required this.id,
     required this.storeId,
+    this.registerId,
     required this.shiftNumber,
     required this.status,
     required this.openingCash,
@@ -58,6 +60,7 @@ class CashShift {
     return CashShift(
       id: json['id'] as String,
       storeId: json['store_id'] as String,
+      registerId: json['register_id'] as String?,
       shiftNumber: json['shift_number'] as String,
       status: json['status'] as String,
       openingCash: (json['opening_cash'] as num?)?.toInt() ?? 0,
@@ -105,7 +108,7 @@ class CashShift {
 
   String get statusLabel => isOpen ? 'Berlangsung' : 'Ditutup';
 
-  /// Ringkasan JSON dari RPC `get_cash_shift_summary`.
+  /// Ringkasan JSON dari RPC `get_cash_shift_summary_v2`.
   static CashShift fromSummary(Map<String, dynamic> json) =>
       CashShift.fromJson(json);
 }

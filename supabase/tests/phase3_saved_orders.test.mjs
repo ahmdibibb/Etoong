@@ -6,6 +6,7 @@ import {
   seedStore,
   actAs,
   expectError,
+  openDefaultRegisterShift,
 } from './phase2_helpers.mjs';
 
 test('P3-02 saved orders: multi-device, version concurrency, and convert-to-sale', async (t) => {
@@ -171,6 +172,7 @@ test('P3-02 checkout saved order atomik dan idempoten', async () => {
   const { db } = await createPhase2Database();
   const store = await seedStore(db, { suffix: '13' });
   await actAs(db, store.cashier);
+  await openDefaultRegisterShift(db, store, { key: 'held-open-13' });
 
   const items = JSON.stringify([
     {
@@ -190,10 +192,10 @@ test('P3-02 checkout saved order atomik dan idempoten', async () => {
 
   const checkout = (key, invoice) =>
     db.query(
-      `SELECT public.convert_held_order_to_sale(
-         $1, $2, $3, 'Cash', $4, $5::jsonb, 0, FALSE, NULL, $6
+      `SELECT public.convert_held_order_to_sale_v2(
+         $1, $2, $3, $4, 'Cash', $5, $6::jsonb, 0, FALSE, NULL, $7
        ) AS val;`,
-      [held.id, invoice, 36000, store.cashier, items, key],
+      [store.store, held.id, invoice, 36000, store.cashier, items, key],
     );
 
   const first = (await checkout('held-sale-retry-13', 'INV-HELD-13-A')).rows[0].val;

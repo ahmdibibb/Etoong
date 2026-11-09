@@ -3,24 +3,21 @@ import test from 'node:test';
 
 import {
   actAs,
+  checkoutV2,
+  closeShiftV2,
   createPhase2Database,
   expectError,
+  openDefaultRegisterShift,
+  recordCashMovementV2,
   seedStore,
 } from './phase2_helpers.mjs';
 
 async function sell(db, ids, { qty = 1, method = 'Cash', key = null } = {}) {
-  return db.query(
-    `SELECT public.create_transaction_with_items(
-       $1, NULL, $2, $3, $4::jsonb, 0, FALSE, NULL, $5
-     ) AS payload;`,
-    [
-      `INV-${Math.random().toString(36).slice(2, 8)}`,
-      method,
-      ids.cashier,
-      JSON.stringify([{ product_id: ids.productTracked, quantity: qty }]),
-      key,
-    ],
-  );
+  return checkoutV2(db, ids, {
+    method,
+    key: key ?? `shift-sale-${crypto.randomUUID()}`,
+    items: [{ product_id: ids.productTracked, quantity: qty }],
+  });
 }
 
 test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
@@ -28,9 +25,11 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   const ids = await seedStore(db, { suffix: '61' });
   await actAs(db, ids.cashier);
 
-  const shift = await db.query(
-    `SELECT public.open_cash_shift(200000, 'Shift pagi', 'open-1') AS payload;`,
-  );
+  const shift = await openDefaultRegisterShift(db, ids, {
+    openingCash: 200000,
+    notes: 'Shift pagi',
+    key: 'open-1',
+  });
 
   await t.test('kasir boleh membuka shift miliknya', () => {
     assert.equal(shift.rows[0].payload.status, 'open');
@@ -38,16 +37,23 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   });
 
   await t.test('retry buka shift dengan key sama mengembalikan shift yang sama', async () => {
-    const again = await db.query(
-      `SELECT public.open_cash_shift(200000, 'Shift pagi', 'open-1') AS payload;`,
-    );
+    const again = await openDefaultRegisterShift(db, ids, {
+      openingCash: 200000,
+      notes: 'Shift pagi',
+      key: 'open-1',
+    });
     assert.equal(again.rows[0].payload.id, shift.rows[0].payload.id);
   });
 
   await t.test('shift aktif kedua ditolak', async () => {
     await expectError(
-      () => db.query(`SELECT public.open_cash_shift(1000, 'Kedua', NULL);`),
-      /Sudah ada shift aktif/,
+      () =>
+        openDefaultRegisterShift(db, ids, {
+          openingCash: 1000,
+          notes: 'Kedua',
+          key: 'open-2',
+        }),
+      /shift aktif/i,
     );
   });
 
@@ -62,13 +68,21 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   });
 
   await t.test('kas keluar sah mengurangi kas fisik yang diharapkan', async () => {
-    await db.query(
-      `SELECT public.record_cash_movement($1, 'cash_out', 15000, 'Beli galon');`,
-      [shiftId],
+    await recordCashMovementV2(
+      db,
+      shiftId,
+      'cash_out',
+      15000,
+      'Beli galon',
+      'cash-out-1',
     );
-    await db.query(
-      `SELECT public.record_cash_movement($1, 'cash_in', 5000, 'Kembalian modal');`,
-      [shiftId],
+    await recordCashMovementV2(
+      db,
+      shiftId,
+      'cash_in',
+      5000,
+      'Kembalian modal',
+      'cash-in-1',
     );
   });
 
@@ -86,7 +100,7 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
 
   await t.test('ringkasan shift memisahkan tunai dan non-tunai', async () => {
     const summary = await db.query(
-      `SELECT public.get_cash_shift_summary($1) AS payload;`,
+      `SELECT public.get_cash_shift_summary_v2($1) AS payload;`,
       [shiftId],
     );
     const s = summary.rows[0].payload;
@@ -101,10 +115,12 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   });
 
   await t.test('tutup shift menghitung selisih terhadap kas fisik', async () => {
-    const closed = await db.query(
-      `SELECT public.close_cash_shift($1, 225000, 'Kurang 1000', 'Serah terima', 'close-1') AS payload;`,
-      [shiftId],
-    );
+    const closed = await closeShiftV2(db, shiftId, {
+      closingCash: 225000,
+      differenceReason: 'Kurang 1000',
+      closingNotes: 'Serah terima',
+      key: 'close-1',
+    });
     const c = closed.rows[0].payload;
     assert.equal(c.status, 'closed');
     assert.equal(c.expected_cash, 226000);
@@ -120,18 +136,21 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   });
 
   await t.test('retry tutup dengan key sama idempotent, key lain ditolak (T15)', async () => {
-    const retry = await db.query(
-      `SELECT public.close_cash_shift($1, 225000, 'Kurang 1000', 'Serah terima', 'close-1') AS payload;`,
-      [shiftId],
-    );
+    const retry = await closeShiftV2(db, shiftId, {
+      closingCash: 225000,
+      differenceReason: 'Kurang 1000',
+      closingNotes: 'Serah terima',
+      key: 'close-1',
+    });
     assert.equal(retry.rows[0].payload.cash_difference, -1000);
 
     await expectError(
       () =>
-        db.query(
-          `SELECT public.close_cash_shift($1, 220000, 'X', NULL, 'close-2');`,
-          [shiftId],
-        ),
+        closeShiftV2(db, shiftId, {
+          closingCash: 220000,
+          differenceReason: 'X',
+          key: 'close-2',
+        }),
       /Sudah ditutup|Shift sudah ditutup/,
     );
   });
@@ -158,16 +177,18 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
   await t.test('staf tanpa izin shift ditolak membuka shift', async () => {
     await actAs(db, ids.staff);
     await expectError(
-      () => db.query(`SELECT public.open_cash_shift(0, NULL, NULL);`),
+      () => openDefaultRegisterShift(db, ids, { key: 'staff-open-62' }),
       /Akses ditolak/,
     );
   });
 
   await t.test('kasir tidak dapat menutup shift kasir lain tanpa shift.manage', async () => {
     await actAs(db, ids.cashier);
-    const shift = await db.query(
-      `SELECT public.open_cash_shift(50000, 'Kasir A', NULL) AS payload;`,
-    );
+    const shift = await openDefaultRegisterShift(db, ids, {
+      openingCash: 50000,
+      notes: 'Kasir A',
+      key: 'cashier-open-62',
+    });
 
     // Simulasikan shift milik user lain (kasir kedua tidak ada di seed);
     // gunakan shift.manage absence: manager punya shift.manage, jadi uji
@@ -175,10 +196,10 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
     await actAs(db, ids.staff);
     await expectError(
       () =>
-        db.query(
-          `SELECT public.close_cash_shift($1, 50000, NULL, NULL, NULL);`,
-          [shift.rows[0].payload.id],
-        ),
+        closeShiftV2(db, shift.rows[0].payload.id, {
+          closingCash: 50000,
+          key: 'staff-close-62',
+        }),
       /Akses ditolak/,
     );
   });
@@ -189,10 +210,12 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
       `SELECT id FROM public.cash_shifts WHERE store_id = $1 AND status = 'open';`,
       [ids.store],
     );
-    const closed = await db.query(
-      `SELECT public.close_cash_shift($1, 50000, NULL, 'Tutup oleh manager', NULL) AS payload;`,
-      [shiftRow.rows[0].id],
-    );
+    const closed = await closeShiftV2(db, shiftRow.rows[0].id, {
+      closingCash: 50000,
+      closingNotes: 'Tutup oleh manager',
+      key: 'manager-close-62',
+      managerOverrideReason: 'Serah terima manager',
+    });
     assert.equal(closed.rows[0].payload.status, 'closed');
     assert.equal(closed.rows[0].payload.cash_difference, 0);
   });
@@ -205,15 +228,19 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
     await actAs(db, ids.owner);
     await expectError(
       () =>
-        db.query(
-          `SELECT public.record_cash_movement($1, 'cash_in', 1000, 'Telat');`,
-          [shiftRow.rows[0].id],
+        recordCashMovementV2(
+          db,
+          shiftRow.rows[0].id,
+          'cash_in',
+          1000,
+          'Telat',
+          'late-62',
         ),
       /Shift sudah ditutup/,
     );
   });
 
-  await t.test('require_open_shift menolak transaksi tanpa shift', async () => {
+  await t.test('checkout tetap menolak transaksi tanpa shift meski flag legacy false', async () => {
     await db.query(`UPDATE public.stores SET require_open_shift = TRUE WHERE id = $1;`, [
       ids.store,
     ]);
@@ -226,7 +253,27 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
     await db.query(`UPDATE public.stores SET require_open_shift = FALSE WHERE id = $1;`, [
       ids.store,
     ]);
-    const ok = await sell(db, ids, { qty: 1 });
-    assert.equal(ok.rows[0].payload.shift_id, null);
+    await expectError(
+      () => sell(db, ids, { qty: 1 }),
+      /Shift kasir belum dibuka/i,
+    );
+  });
+
+  await t.test('RPC checkout legacy fail-closed dengan pesan upgrade', async () => {
+    await actAs(db, ids.cashier);
+    await expectError(
+      () =>
+        db.query(
+          `SELECT public.create_transaction_with_items(
+             'INV-LEGACY-62', NULL, 'Cash', $1, $2::jsonb,
+             0, FALSE, NULL, 'legacy-62'
+           );`,
+          [
+            ids.cashier,
+            JSON.stringify([{ product_id: ids.productTracked, quantity: 1 }]),
+          ],
+        ),
+      /Upgrade aplikasi.*register/i,
+    );
   });
 });

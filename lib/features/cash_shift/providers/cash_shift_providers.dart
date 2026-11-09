@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/product_provider.dart';
+import '../../../providers/register_provider.dart';
 import '../../../utils/app_logger.dart';
 import '../models/cash_shift.dart';
 import '../repositories/cash_shift_repository.dart';
@@ -15,13 +16,18 @@ class ActiveShiftNotifier extends AsyncNotifier<CashShift?> {
   @override
   Future<CashShift?> build() async {
     ref.watch(authEpochProvider);
-    return ref.watch(cashShiftRepositoryProvider).fetchActiveShift();
+    final register = await ref.watch(selectedRegisterProvider.future);
+    if (register == null) return null;
+    return ref.watch(cashShiftRepositoryProvider).fetchActiveShift(register.id);
   }
 
   Future<void> refresh() async {
     state = const AsyncValue.loading();
+    final register = ref.read(selectedRegisterProvider).asData?.value;
     state = await AsyncValue.guard(
-      () => ref.read(cashShiftRepositoryProvider).fetchActiveShift(),
+      () => register == null
+          ? Future<CashShift?>.value()
+          : ref.read(cashShiftRepositoryProvider).fetchActiveShift(register.id),
     );
   }
 }
@@ -33,7 +39,7 @@ final activeShiftProvider =
 
 /// Apakah transaksi kasir boleh dilanjutkan (toko mewajibkan shift terbuka).
 /// Aturannya sendiri tetap ditegakkan di server (`resolve_active_shift`).
-final shiftRequiredProvider = Provider<bool>((ref) => false);
+final shiftRequiredProvider = Provider<bool>((ref) => true);
 
 class ShiftHistoryNotifier extends AsyncNotifier<List<CashShift>> {
   @override
@@ -67,9 +73,12 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     required String idempotencyKey,
   }) async {
     try {
+      final register = ref.read(selectedRegisterProvider).asData?.value;
+      if (register == null) return 'Pilih register sebelum membuka shift.';
       await ref
           .read(cashShiftRepositoryProvider)
           .openShift(
+            registerId: register.id,
             openingCash: openingCash,
             notes: notes,
             idempotencyKey: idempotencyKey,
@@ -87,6 +96,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     required String type,
     required int amount,
     required String reason,
+    required String idempotencyKey,
   }) async {
     try {
       await ref
@@ -96,6 +106,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
             type: type,
             amount: amount,
             reason: reason,
+            idempotencyKey: idempotencyKey,
           );
       _invalidateAll();
       return null;
@@ -114,6 +125,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     String? differenceReason,
     String? closingNotes,
     required String idempotencyKey,
+    String? managerOverrideReason,
   }) async {
     try {
       await ref
@@ -124,6 +136,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
             differenceReason: differenceReason,
             closingNotes: closingNotes,
             idempotencyKey: idempotencyKey,
+            managerOverrideReason: managerOverrideReason,
           );
       _invalidateAll();
       return null;
@@ -138,6 +151,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     ref.invalidate(activeShiftProvider);
     ref.invalidate(shiftHistoryProvider);
     ref.invalidate(productsProvider);
+    ref.invalidate(authorizedRegistersProvider);
   }
 
   String _friendly(Object error) {

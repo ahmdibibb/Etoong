@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 import '../models/transaction.dart';
@@ -5,7 +7,11 @@ import '../utils/app_logger.dart';
 import '../utils/date_range.dart';
 
 class TransactionService {
-  final _client = SupabaseConfig.client;
+  TransactionService({SupabaseClient? client}) : _providedClient = client;
+
+  final SupabaseClient? _providedClient;
+
+  SupabaseClient get _client => _providedClient ?? SupabaseConfig.client;
 
   /// Ukuran satu halaman query daftar transaksi.
   static const int _pageSize = 500;
@@ -20,7 +26,7 @@ class TransactionService {
   /// Create a transaction with its items atomically via Supabase RPC.
   ///
   /// PENTING: seluruh angka uang dihitung ulang di server
-  /// (`create_transaction_with_items`), bukan dipercaya dari client:
+  /// (`create_transaction_with_items_v2`), bukan dipercaya dari client:
   /// - `product_name` dan `product_price` diambil dari tabel `products`
   ///   (nilai yang dikirim client diabaikan → harga tidak bisa diakali)
   /// - Diskon bisa per item DAN per transaksi
@@ -39,6 +45,7 @@ class TransactionService {
   /// cashier_id is enforced as auth.uid() on the database; the client value
   /// is sent only for compatibility and must match the session user.
   Future<Transaction> createTransaction({
+    required String registerId,
     required String invoiceNumber,
     required int totalAmount,
     required String paymentMethod,
@@ -50,8 +57,9 @@ class TransactionService {
     String? idempotencyKey,
   }) async {
     final result = await _client.rpc(
-      'create_transaction_with_items',
+      'create_transaction_with_items_v2',
       params: {
+        'p_register_id': registerId,
         'p_invoice_number': invoiceNumber,
         'p_total_amount': totalAmount,
         'p_payment_method': paymentMethod,
@@ -72,6 +80,7 @@ class TransactionService {
   /// Row saved order dikunci server sebelum sale dibuat. Dengan demikian dua
   /// perangkat tidak dapat mengonversi order yang sama menjadi dua transaksi.
   Future<Transaction> checkoutSavedOrder({
+    required String registerId,
     required String orderId,
     required String invoiceNumber,
     required int totalAmount,
@@ -84,8 +93,9 @@ class TransactionService {
     String? taxExemptReason,
   }) async {
     final result = await _client.rpc(
-      'convert_held_order_to_sale',
+      'convert_held_order_to_sale_v2',
       params: {
+        'p_register_id': registerId,
         'p_order_id': orderId,
         'p_invoice_number': invoiceNumber,
         'p_total_amount': totalAmount,

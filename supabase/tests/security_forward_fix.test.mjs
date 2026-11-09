@@ -119,15 +119,18 @@ test('security forward-fix: direct transaction writes ditutup, RPC sale tetap at
 
   try {
     const shift = await db.query(
-      `SELECT public.open_cash_shift(100000, 'Security test', 'security-shift-91') AS payload;`,
+      `SELECT public.open_cash_shift_v2(
+         $1, 100000, 'Security test', 'security-shift-91'
+       ) AS payload;`,
+      [ids.store],
     );
     const items = JSON.stringify([
       { product_id: ids.productTracked, quantity: 1, discount_amount: 0 },
     ]);
-    const params = [ids.cashier, items];
+    const params = [ids.store, ids.cashier, items];
     const saleSql = `
-      SELECT public.create_transaction_with_items(
-        'INV-SEC-91', NULL, 'Cash', $1, $2::jsonb,
+      SELECT public.create_transaction_with_items_v2(
+        $1, 'INV-SEC-91', NULL, 'Cash', $2, $3::jsonb,
         0, FALSE, NULL, 'security-sale-91'
       ) AS payload;
     `;

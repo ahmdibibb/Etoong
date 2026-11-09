@@ -3,24 +3,19 @@ import test from 'node:test';
 
 import {
   actAs,
+  checkoutV2,
   createPhase2Database,
   expectError,
+  openDefaultRegisterShift,
   seedStore,
 } from './phase2_helpers.mjs';
 
 async function sell(db, ids, qty, { method = 'Cash', key = null } = {}) {
-  return db.query(
-    `SELECT public.create_transaction_with_items(
-       $1, NULL, $2, $3, $4::jsonb, 0, FALSE, NULL, $5
-     ) AS payload;`,
-    [
-      `INV-${Math.random().toString(36).slice(2, 8)}`,
-      method,
-      ids.cashier,
-      JSON.stringify([{ product_id: ids.productTracked, quantity: qty }]),
-      key,
-    ],
-  );
+  return checkoutV2(db, ids, {
+    method,
+    key: key ?? `opname-sale-${crypto.randomUUID()}`,
+    items: [{ product_id: ids.productTracked, quantity: qty }],
+  });
 }
 
 async function balance(db, productId) {
@@ -50,6 +45,8 @@ async function startSession(db, ids) {
 test('P2-07/T08: penjualan setelah hitung tidak dihapus oleh posting (delta)', async (t) => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '51' });
+  await actAs(db, ids.cashier);
+  await openDefaultRegisterShift(db, ids, { key: 'opname-open-51' });
 
   await t.test('contoh 1: stok 10, jual 2 sebelum hitung, fisik 8, jual 1, posting -> 7', async () => {
     await actAs(db, ids.cashier);
@@ -247,6 +244,8 @@ test('P2-07 kompatibilitas: finalize_stock_opname klien lama tidak menghapus pen
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '54' });
 
+  await actAs(db, ids.cashier);
+  await openDefaultRegisterShift(db, ids, { key: 'opname-open-54' });
   await actAs(db, ids.warehouse);
   const { sessionId } = await startSession(db, ids);
 

@@ -162,8 +162,6 @@ class _FakeInvoices extends PurchaseInvoicesNotifier {
   ];
 }
 
-
-
 Future<void> _pumpAt(WidgetTester tester, Size size, Widget screen) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -172,14 +170,14 @@ Future<void> _pumpAt(WidgetTester tester, Size size, Widget screen) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-  storeAccessProvider.overrideWith(_FakeAccess.new),
-  activeShiftProvider.overrideWith(_FakeActiveShift.new),
-  shiftHistoryProvider.overrideWith(_FakeShiftHistory.new),
-  storeMembersProvider.overrideWith(_FakeMembers.new),
-  productsProvider.overrideWith(_FakeProducts.new),
-  stockMovementsProvider.overrideWith((ref) async => _fakeMovements),
-  purchaseInvoicesProvider.overrideWith(_FakeInvoices.new),
-],
+        storeAccessProvider.overrideWith(_FakeAccess.new),
+        activeShiftProvider.overrideWith(_FakeActiveShift.new),
+        shiftHistoryProvider.overrideWith(_FakeShiftHistory.new),
+        storeMembersProvider.overrideWith(_FakeMembers.new),
+        productsProvider.overrideWith(_FakeProducts.new),
+        stockMovementsProvider.overrideWith((ref) async => _fakeMovements),
+        purchaseInvoicesProvider.overrideWith(_FakeInvoices.new),
+      ],
       child: MaterialApp(home: screen),
     ),
   );
