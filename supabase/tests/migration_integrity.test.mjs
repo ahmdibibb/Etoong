@@ -1,0 +1,133 @@
+// Integritas migration untuk Supabase CLI dan fresh snapshot.
+// Gagal bila ada versi duplikat, nama tidak valid, atau urutan dependency rusak.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFile, readdir } from 'node:fs/promises';
+
+const root = new URL('../', import.meta.url);
+const migrationsUrl = new URL('migrations/', root);
+const legacyUrl = new URL('archive/legacy_sql/', root);
+
+const VALID_NAME = /^\d{14}_[a-z0-9_]+\.sql$/;
+
+async function migrationFiles() {
+  return (await readdir(migrationsUrl))
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+}
+
+test('setiap migration memakai versi 14 digit dan nama valid', async () => {
+  const files = await migrationFiles();
+  const invalid = files.filter((f) => !VALID_NAME.test(f));
+  assert.deepEqual(invalid, [], `Nama migration tidak valid: ${invalid.join(', ')}`);
+});
+
+test('versi migration unik (tidak ada collision untuk Supabase CLI)', async () => {
+  const files = await migrationFiles();
+  const versions = files.map((f) => f.slice(0, 14));
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const v of versions) {
+    if (seen.has(v)) duplicates.add(v);
+    seen.add(v);
+  }
+  assert.deepEqual([...duplicates], [], `Versi duplikat: ${[...duplicates].join(', ')}`);
+});
+
+test('legacy SQL tidak lagi berada di folder migrations', async () => {
+  const files = await migrationFiles();
+  const invalid = files.filter((f) => !VALID_NAME.test(f));
+  assert.equal(invalid.length, 0, `File legacy terdeteksi: ${invalid.join(', ')}`);
+});
+
+test('urutan migration sesuai dependency yang terverifikasi', async () => {
+  const files = await migrationFiles();
+  const expected = [
+    '20261102000000_phase1_business_onboarding.sql',
+    '20261102000100_phase1_require_legacy_business_profile.sql',
+    '20261103000000_phase2_01_rbac.sql',
+    '20261103000100_phase2_01b_member_backfill.sql',
+    '20261103000200_phase2_02_product_metadata.sql',
+    '20261103000300_phase2_03_stock_ledger.sql',
+    '20261103000400_phase2_04_purchasing.sql',
+    '20261103000500_phase2_05_stock_opname.sql',
+    '20261103000600_phase2_06_cash_shift.sql',
+    '20261104000000_phase3_01_saved_orders.sql',
+    '20261105000000_phase3_02_saved_order_checkout_hardening.sql',
+    '20261106000000_phase0_security_readiness.sql',
+    '20261106000100_phase1b_saved_order_sync.sql',
+    '20261106000200_phase2_organization_multibranch.sql',
+    '20261108000000_phase2_07_security_forward_fix.sql',
+  ];
+  assert.deepEqual(files, expected);
+
+  const index = (name) => files.indexOf(name);
+  const assertAfter = (later, earlier) => {
+    assert.ok(
+      index(later) > index(earlier),
+      `${later} harus berjalan setelah ${earlier}`,
+    );
+  };
+
+  assertAfter(
+    '20261105000000_phase3_02_saved_order_checkout_hardening.sql',
+    '20261104000000_phase3_01_saved_orders.sql',
+  );
+  assertAfter(
+    '20261106000100_phase1b_saved_order_sync.sql',
+    '20261104000000_phase3_01_saved_orders.sql',
+  );
+  assertAfter(
+    '20261103000400_phase2_04_purchasing.sql',
+    '20261103000300_phase2_03_stock_ledger.sql',
+  );
+  assertAfter(
+    '20261106000200_phase2_organization_multibranch.sql',
+    '20261103000000_phase2_01_rbac.sql',
+  );
+  assertAfter(
+    '20261108000000_phase2_07_security_forward_fix.sql',
+    '20261106000200_phase2_organization_multibranch.sql',
+  );
+  assertAfter(
+    '20261102000100_phase1_require_legacy_business_profile.sql',
+    '20261102000000_phase1_business_onboarding.sql',
+  );
+});
+
+test('setiap migration tidak kosong dan tidak memakai placeholder', async () => {
+  for (const file of await migrationFiles()) {
+    const sql = await readFile(new URL(file, migrationsUrl), 'utf8');
+    assert.ok(sql.trim().length > 0, `${file} kosong`);
+    assert.ok(!/TODO_MIGRATION|__PLACEHOLDER__/.test(sql), `${file} masih placeholder`);
+  }
+});
+
+test('legacy SQL terarsip lengkap dan bukan migration', async () => {
+  const legacy = (await readdir(legacyUrl)).filter((f) => f.endsWith('.sql')).sort();
+  assert.equal(legacy.length, 14, `Jumlah legacy SQL: ${legacy.length}`);
+  const forbidden = legacy.filter((f) => VALID_NAME.test(f));
+  assert.deepEqual(forbidden, [], `Legacy berformat migration: ${forbidden.join(', ')}`);
+});
+
+test('build fresh mereferensikan seluruh migration dan legacy yang ada', async () => {
+  const generator = await readFile(new URL('tests/build_fresh_setup.mjs', root), 'utf8');
+  for (const file of await migrationFiles()) {
+    const explicit = generator.includes(`migrations/${file}`);
+    const discovered =
+      generator.includes('readdir(migDir)') &&
+      (/^\d{14}_phase2_\d/.test(file) ||
+        /^\d{14}_phase3_/.test(file) ||
+        /^\d{14}_phase0_/.test(file) ||
+        /^\d{14}_phase1b_/.test(file) ||
+        /^\d{14}_phase2_organization_/.test(file));
+    assert.ok(explicit || discovered, `Generator tidak memuat migration ${file}`);
+  }
+  const legacy = (await readdir(legacyUrl)).filter((f) => f.endsWith('.sql'));
+  for (const file of legacy) {
+    assert.ok(
+      generator.includes(file) && generator.includes('archive/legacy_sql/'),
+      `Generator tidak memuat legacy ${file}`,
+    );
+  }
+});

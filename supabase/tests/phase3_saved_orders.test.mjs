@@ -127,7 +127,7 @@ test('P3-02 saved orders: multi-device, version concurrency, and convert-to-sale
     const realTxId = '30000000-0000-0000-0000-000000000001';
     await db.query(
       `INSERT INTO public.transactions (id, store_id, cashier_id, invoice_number, total_amount, payment_method)
-       VALUES ($1, $2, $3, 'INV-TEST-001', 36000, 'cash')
+       VALUES ($1, $2, $3, 'INV-TEST-001', 36000, 'Cash')
        ON CONFLICT (id) DO NOTHING;`,
       [realTxId, a.store, a.cashier],
     );

@@ -9,17 +9,21 @@ const migrationsUrl = new URL('../migrations/', import.meta.url);
 const baselineUrl = new URL('./fixtures/phase2_baseline.sql', import.meta.url);
 
 /** Jalankan seluruh migration Phase 2 berurutan di atas baseline. */
-export async function createPhase2Database() {
+export async function createPhase2Database(options = {}) {
   const db = new PGlite();
   await db.exec(await readFile(baselineUrl, 'utf8'));
+
+  if (options.beforeMigrations) {
+    await options.beforeMigrations(db);
+  }
 
   const files = (await readdir(migrationsUrl))
     .filter(
       (f) =>
-        (f.startsWith('20261103_phase2_') ||
-          /^\d{8}_phase3_/.test(f) ||
-          /^\d{8}_phase0_/.test(f) ||
-          /^\d{8}_phase1b_/.test(f)) &&
+        (/^\d{14}_phase2_/.test(f) ||
+          /^\d{14}_phase3_/.test(f) ||
+          /^\d{14}_phase0_/.test(f) ||
+          /^\d{14}_phase1b_/.test(f)) &&
         f.endsWith('.sql'),
     )
     .sort();

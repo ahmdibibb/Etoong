@@ -13,11 +13,12 @@ test('P2-01 RBAC: matriks izin ditegakkan server', async (t) => {
   const a = await seedStore(db, { suffix: '11' });
 
   await t.test('pemilik mendapat izin owner eksplisit', async () => {
+    await actAs(db, a.owner);
     const rows = await db.query(
-      `SELECT public.store_role_of($1, $2) AS role,
-              public.has_store_permission($1, 'staff.manage', $2) AS manage,
-              public.has_store_permission($1, 'pos.void', $2) AS void`,
-      [a.store, a.owner],
+      `SELECT public.store_role_of($1) AS role,
+              public.has_store_permission($1, 'staff.manage') AS manage,
+              public.has_store_permission($1, 'pos.void') AS void`,
+      [a.store],
     );
     assert.equal(rows.rows[0].role, 'owner');
     assert.equal(rows.rows[0].manage, true);
@@ -25,12 +26,13 @@ test('P2-01 RBAC: matriks izin ditegakkan server', async (t) => {
   });
 
   await t.test('kasir ditolak untuk void, approve opname, dan kelola staf', async () => {
+    await actAs(db, a.cashier);
     const rows = await db.query(
-      `SELECT public.has_store_permission($1, 'pos.sell', $2) AS sell,
-              public.has_store_permission($1, 'pos.void', $2) AS void,
-              public.has_store_permission($1, 'opname.approve', $2) AS approve,
-              public.has_store_permission($1, 'staff.manage', $2) AS staff`,
-      [a.store, a.cashier],
+      `SELECT public.has_store_permission($1, 'pos.sell') AS sell,
+              public.has_store_permission($1, 'pos.void') AS void,
+              public.has_store_permission($1, 'opname.approve') AS approve,
+              public.has_store_permission($1, 'staff.manage') AS staff`,
+      [a.store],
     );
     assert.equal(rows.rows[0].sell, true);
     assert.equal(rows.rows[0].void, false);
@@ -39,12 +41,13 @@ test('P2-01 RBAC: matriks izin ditegakkan server', async (t) => {
   });
 
   await t.test('manager boleh operasi, tetapi tidak boleh ubah pajak/staf', async () => {
+    await actAs(db, a.manager);
     const rows = await db.query(
-      `SELECT public.has_store_permission($1, 'purchasing.receive', $2) AS receive,
-              public.has_store_permission($1, 'opname.post', $2) AS post,
-              public.has_store_permission($1, 'store.tax', $2) AS tax,
-              public.has_store_permission($1, 'staff.manage', $2) AS staff`,
-      [a.store, a.manager],
+      `SELECT public.has_store_permission($1, 'purchasing.receive') AS receive,
+              public.has_store_permission($1, 'opname.post') AS post,
+              public.has_store_permission($1, 'store.tax') AS tax,
+              public.has_store_permission($1, 'staff.manage') AS staff`,
+      [a.store],
     );
     assert.equal(rows.rows[0].receive, true);
     assert.equal(rows.rows[0].post, true);
@@ -53,11 +56,12 @@ test('P2-01 RBAC: matriks izin ditegakkan server', async (t) => {
   });
 
   await t.test('gudang boleh terima barang, tidak boleh jual/void', async () => {
+    await actAs(db, a.warehouse);
     const rows = await db.query(
-      `SELECT public.has_store_permission($1, 'purchasing.receive', $2) AS receive,
-              public.has_store_permission($1, 'pos.sell', $2) AS sell,
-              public.has_store_permission($1, 'pos.void', $2) AS void`,
-      [a.store, a.warehouse],
+      `SELECT public.has_store_permission($1, 'purchasing.receive') AS receive,
+              public.has_store_permission($1, 'pos.sell') AS sell,
+              public.has_store_permission($1, 'pos.void') AS void`,
+      [a.store],
     );
     assert.equal(rows.rows[0].receive, true);
     assert.equal(rows.rows[0].sell, false);
@@ -103,9 +107,10 @@ test('P2-01 RBAC: matriks izin ditegakkan server', async (t) => {
   await t.test('anggota nonaktif kehilangan seluruh izin', async () => {
     await actAs(db, a.owner);
     await db.query(`SELECT public.deactivate_store_member($1);`, [a.warehouse]);
+    await actAs(db, a.warehouse);
     const rows = await db.query(
-      `SELECT public.has_store_permission($1, 'purchasing.receive', $2) AS receive;`,
-      [a.store, a.warehouse],
+      `SELECT public.has_store_permission($1, 'purchasing.receive') AS receive;`,
+      [a.store],
     );
     assert.equal(rows.rows[0].receive, false);
   });
@@ -116,15 +121,21 @@ test('P2-01 RBAC: isolasi lintas toko', async () => {
   const a = await seedStore(db, { suffix: '21' });
   const b = await seedStore(db, { suffix: '22' });
 
-  const rows = await db.query(
-    `SELECT public.has_store_permission($2, 'pos.sell', $1) AS cross_store,
-            public.has_store_permission($3, 'pos.sell', $2) AS other_owner_in_a,
-            public.has_store_permission($3, 'pos.sell', $4) AS own_store;`,
-    [a.owner, b.store, a.store, a.owner],
+  await actAs(db, a.owner);
+  const ownerA = await db.query(
+    `SELECT public.has_store_permission($1, 'pos.sell') AS cross_store,
+            public.has_store_permission($2, 'pos.sell') AS own_store;`,
+    [b.store, a.store],
   );
-  assert.equal(rows.rows[0].cross_store, false);
-  assert.equal(rows.rows[0].other_owner_in_a, false);
-  assert.equal(rows.rows[0].own_store, true);
+  assert.equal(ownerA.rows[0].cross_store, false);
+  assert.equal(ownerA.rows[0].own_store, true);
+
+  await actAs(db, b.owner);
+  const ownerB = await db.query(
+    `SELECT public.has_store_permission($1, 'pos.sell') AS other_owner_in_a;`,
+    [a.store],
+  );
+  assert.equal(ownerB.rows[0].other_owner_in_a, false);
 
   // Pemilik toko B hanya bisa menambah anggota ke toko B; keanggotaan
   // tersebut tidak memberi izin apa pun di toko A.
@@ -132,7 +143,6 @@ test('P2-01 RBAC: isolasi lintas toko', async () => {
     b.store,
     b.owner,
   ]);
-  await actAs(db, b.owner);
   await db.query(
     `SELECT public.upsert_store_member('staff-21@example.com', 'manager');`,
   );
@@ -145,10 +155,11 @@ test('P2-01 RBAC: isolasi lintas toko', async () => {
   assert.equal(membership.rows.length, 1);
   assert.equal(membership.rows[0].role, 'manager');
 
+  await actAs(db, a.staff);
   const denied = await db.query(
-    `SELECT public.has_store_permission($1, 'staff.manage', $2) AS in_store_a,
-            public.has_store_permission($1, 'opname.approve', $2) AS approve_a;`,
-    [a.store, a.staff],
+    `SELECT public.has_store_permission($1, 'staff.manage') AS in_store_a,
+            public.has_store_permission($1, 'opname.approve') AS approve_a;`,
+    [a.store],
   );
   assert.equal(denied.rows[0].in_store_a, false);
   assert.equal(denied.rows[0].approve_a, false);
