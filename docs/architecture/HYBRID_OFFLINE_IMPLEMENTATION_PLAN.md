@@ -2,8 +2,8 @@
 
 **Versi:** 2.0
 **Tanggal:** 6 November 2026
-**Status:** Phase 1B implemented dan terverifikasi lokal; hosted/device gates belum lulus
-**Scope eksekusi aktif:** Phase 1B saja
+**Status:** Phase 1B + Phase 2 organization/multi-branch implemented dan terverifikasi lokal; hosted/device gates belum lulus
+**Scope eksekusi aktif:** Phase 1B dan Phase 2 (local); Phase 3+ belum dimulai
 **Owner keputusan produk:** Product Owner Etoong
 
 ## Changelog
@@ -19,7 +19,7 @@
 ### v1.0, 6 November 2026
 
 - Phase 0 security hardening dan Phase 1A durable local saved order foundation.
-- Dokumen historis tersedia melalui Git history dan `docs/PHASE1A_IMPLEMENTATION_REPORT.md`.
+- Dokumen historis tersedia melalui Git history dan `../phases/phase-1a/PHASE1A_IMPLEMENTATION_REPORT.md`.
 
 ## 1. Tujuan dan batas scope
 
@@ -44,7 +44,7 @@ Tidak termasuk:
 
 ## 2. Hierarki keputusan
 
-1. `docs/Etoong_Requirement_Hybrid_Offline_First_v1.2_2026-11-06.md` menentukan target bisnis HYB-01 sampai HYB-20.
+1. `../requirements/Etoong_Requirement_Hybrid_Offline_First_v1.2_2026-11-06.md` menentukan target bisnis HYB-01 sampai HYB-20.
 2. Repository aktual menentukan kontrak as-is.
 3. Plan ini menentukan pendekatan teknis bertahap.
 4. Automated tests membuktikan hanya cakupan yang dijalankan.
@@ -322,3 +322,19 @@ Production code tidak ditulis sebelum test terkait terlihat gagal karena behavio
 - Phase 6: feature freeze, deep manual UAT, performance, dan independent audit.
 
 Eksekusi ini berhenti setelah Phase 1B dan tidak mengimplementasikan Phase 2.
+
+## 17. Status Phase 2 (Organization & Multi-Branch Foundation)
+
+Phase 2 diimplementasikan lokal pada branch `feat/phase2-multibranch` sesuai Option A (`stores` tetap branch fisik). Detail kontrak di `PHASE2_ARCHITECTURE_DESIGN.md`, keputusan di ADR-008, dan bukti di `../phases/phase-2/PHASE2_IMPLEMENTATION_REPORT.md`.
+
+| Gate | Syarat Phase 2 | Status setelah implementasi lokal |
+|---|---|---|
+| Local automated | Analyze, full Flutter, migrasi, responsive matrix | PASS: analyze bersih, Flutter 310/310, branch provider 9/9, branch UI/nav 27/27 |
+| PGlite SQL | Backfill deterministik, scope hardening, management/switch RPC, RLS/grants | PASS: Phase 2 targeted 11/11, full PGlite 100/100 |
+| Fresh schema/smoke | Snapshot memuat migrasi Phase 2 lintas tanggal | PASS: 29 sumber, 29 tabel publik, 70 fungsi |
+| Hosted staging | Migrasi + RLS + two-connection switch smoke | BLOCKED: target/backup/credential/approval tidak tersedia |
+| Device responsive smoke | Android phone/tablet klik-through | NOT RUN: build APK debug PASS, smoke interaktif belum dilakukan |
+| iOS/iPad | Actual device/simulator | NOT TESTED pada Windows |
+| Deep manual UAT | Seluruh FTR pada Phase 6 | PENDING |
+
+Phase 2 menghentikan implementasi pada foundation: organization-wide reporting, stock transfer, register, mandatory shift, dan offline cash sale tetap deferred.
