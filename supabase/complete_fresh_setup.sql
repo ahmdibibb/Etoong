@@ -1,39 +1,41 @@
 -- ============================================================
 -- ETOONG / KOPRAS — FRESH INSTALL SNAPSHOT (Phase 1 + Phase 2 + Phase 3)
 -- Dihasilkan & diverifikasi oleh supabase/tests/build_fresh_setup.mjs
--- Sumber kebenaran: supabase/migrations/ (urutan di bawah).
+-- Sumber kebenaran: supabase/migrations/ + supabase/archive/legacy_sql/ (urutan di bawah).
 -- Jalankan SEKALI pada project Supabase baru di SQL Editor.
 -- ============================================================
 --
 -- Urutan file sumber:
 -- 01. schema.sql
--- 02. migrations/create_kalkulasi_tables.sql
--- 03. migrations/add_tax_store_expense_guards.sql
--- 04. migrations/add_transfer_payment_method.sql
--- 05. migrations/fix_missing_subtotal_tax_columns.sql
--- 06. migrations/phase3_discount_tax_exempt_void.sql
--- 07. migrations/fix_security_audit_final.sql
--- 08. migrations/harden_pricing_tax_void.sql
--- 09. migrations/harden_create_transaction_rpc.sql
--- 10. migrations/create_attendance_tables.sql
--- 11. migrations/secure_employee_pin.sql
--- 12. migrations/lock_expense_categories.sql
--- 13. migrations/prepare_stock_opname.sql
--- 14. migrations/fix_rpc_overload_and_stock_pricing.sql
--- 15. migrations/create_stock_opname_tables.sql
--- 16. migrations/20261102_phase1_business_onboarding.sql
--- 17. migrations/20261102_phase1_require_legacy_business_profile.sql
--- 18. migrations/20261103_phase2_01_rbac.sql
--- 19. migrations/20261103_phase2_01b_member_backfill.sql
--- 20. migrations/20261103_phase2_02_product_metadata.sql
--- 21. migrations/20261103_phase2_03_stock_ledger.sql
--- 22. migrations/20261103_phase2_04_purchasing.sql
--- 23. migrations/20261103_phase2_05_stock_opname.sql
--- 24. migrations/20261103_phase2_06_cash_shift.sql
--- 25. migrations/20261104_phase3_01_saved_orders.sql
--- 26. migrations/20261105_phase3_02_saved_order_checkout_hardening.sql
--- 27. migrations/20261106_phase0_security_readiness.sql
--- 28. migrations/20261106_phase1b_saved_order_sync.sql
+-- 02. archive/legacy_sql/create_kalkulasi_tables.sql
+-- 03. archive/legacy_sql/add_tax_store_expense_guards.sql
+-- 04. archive/legacy_sql/add_transfer_payment_method.sql
+-- 05. archive/legacy_sql/fix_missing_subtotal_tax_columns.sql
+-- 06. archive/legacy_sql/phase3_discount_tax_exempt_void.sql
+-- 07. archive/legacy_sql/fix_security_audit_final.sql
+-- 08. archive/legacy_sql/harden_pricing_tax_void.sql
+-- 09. archive/legacy_sql/harden_create_transaction_rpc.sql
+-- 10. archive/legacy_sql/create_attendance_tables.sql
+-- 11. archive/legacy_sql/secure_employee_pin.sql
+-- 12. archive/legacy_sql/lock_expense_categories.sql
+-- 13. archive/legacy_sql/prepare_stock_opname.sql
+-- 14. archive/legacy_sql/fix_rpc_overload_and_stock_pricing.sql
+-- 15. archive/legacy_sql/create_stock_opname_tables.sql
+-- 16. migrations/20261102000000_phase1_business_onboarding.sql
+-- 17. migrations/20261102000100_phase1_require_legacy_business_profile.sql
+-- 18. migrations/20261103000000_phase2_01_rbac.sql
+-- 19. migrations/20261103000100_phase2_01b_member_backfill.sql
+-- 20. migrations/20261103000200_phase2_02_product_metadata.sql
+-- 21. migrations/20261103000300_phase2_03_stock_ledger.sql
+-- 22. migrations/20261103000400_phase2_04_purchasing.sql
+-- 23. migrations/20261103000500_phase2_05_stock_opname.sql
+-- 24. migrations/20261103000600_phase2_06_cash_shift.sql
+-- 25. migrations/20261104000000_phase3_01_saved_orders.sql
+-- 26. migrations/20261105000000_phase3_02_saved_order_checkout_hardening.sql
+-- 27. migrations/20261106000000_phase0_security_readiness.sql
+-- 28. migrations/20261106000100_phase1b_saved_order_sync.sql
+-- 29. migrations/20261106000200_phase2_organization_multibranch.sql
+-- 30. migrations/20261108000000_phase2_07_security_forward_fix.sql
 --
 -- ============================================================
 
@@ -188,10 +190,7 @@ CREATE POLICY "Users can create transaction items" ON public.transaction_items
     )
   );
 
-
-
-
--- ================= migrations/create_kalkulasi_tables.sql =================
+-- ================= archive/legacy_sql/create_kalkulasi_tables.sql =================
 
 -- ============================================
 -- KALKULASI HARIAN - Database Schema
@@ -266,8 +265,7 @@ VALUES
   ('Lain-lain', '📦', true)
 ON CONFLICT DO NOTHING;
 
-
--- ================= migrations/add_tax_store_expense_guards.sql =================
+-- ================= archive/legacy_sql/add_tax_store_expense_guards.sql =================
 
 -- ============================================
 -- Phase 2: tax snapshot, store isolation, expense date lock,
@@ -742,8 +740,7 @@ REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_daily_summaries(INTEGER) TO authenticated;
 
-
--- ================= migrations/add_transfer_payment_method.sql =================
+-- ================= archive/legacy_sql/add_transfer_payment_method.sql =================
 
 -- Migration: Add 'Transfer' to payment_method constraint
 -- Date: 2026-04-28
@@ -757,8 +754,7 @@ ALTER TABLE public.transactions
 ADD CONSTRAINT transactions_payment_method_check 
 CHECK (payment_method IN ('Cash', 'EDC', 'Transfer'));
 
-
--- ================= migrations/fix_missing_subtotal_tax_columns.sql =================
+-- ================= archive/legacy_sql/fix_missing_subtotal_tax_columns.sql =================
 
 -- =======================================================
 -- FIX: Tambahkan kolom subtotal dan tax_amount yang hilang
@@ -780,8 +776,7 @@ WHERE subtotal IS NULL OR subtotal = 0;
 COMMENT ON COLUMN public.transactions.subtotal IS 'Subtotal sebelum diskon transaksi dan pajak';
 COMMENT ON COLUMN public.transactions.tax_amount IS 'Nominal pajak transaksi';
 
-
--- ================= migrations/phase3_discount_tax_exempt_void.sql =================
+-- ================= archive/legacy_sql/phase3_discount_tax_exempt_void.sql =================
 
 -- ============================================
 -- Phase 3: Discount structure, server-side tax calculation,
@@ -1419,8 +1414,7 @@ COMMENT ON FUNCTION public.get_daily_summaries IS
 -- SELESAI
 -- ═══════════════════════════════════════════
 
-
--- ================= migrations/fix_security_audit_final.sql =================
+-- ================= archive/legacy_sql/fix_security_audit_final.sql =================
 
 -- ============================================
 -- ETOONG POS - Security Audit Fix (Final)
@@ -1874,8 +1868,7 @@ COMMENT ON FUNCTION public.get_daily_summaries IS
 -- SELESAI
 -- ═══════════════════════════════════════════
 
-
--- ================= migrations/harden_pricing_tax_void.sql =================
+-- ================= archive/legacy_sql/harden_pricing_tax_void.sql =================
 
 -- ============================================
 -- Harga & pajak dihitung di server, pemasukan tanpa pajak,
@@ -2251,8 +2244,7 @@ REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_daily_summaries(INTEGER) TO authenticated;
 
-
--- ================= migrations/harden_create_transaction_rpc.sql =================
+-- ================= archive/legacy_sql/harden_create_transaction_rpc.sql =================
 
 -- ============================================
 -- Harden create_transaction_with_items
@@ -2399,8 +2391,7 @@ REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT,
 REVOKE ALL ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) FROM anon;
 GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) TO authenticated;
 
-
--- ================= migrations/create_attendance_tables.sql =================
+-- ================= archive/legacy_sql/create_attendance_tables.sql =================
 
 -- ============================================
 -- Migration: Create Attendance Tables
@@ -2583,8 +2574,7 @@ CREATE INDEX IF NOT EXISTS idx_attendance_store_clockin
 CREATE INDEX IF NOT EXISTS idx_employees_store
   ON public.employees (store_id);
 
-
--- ================= migrations/secure_employee_pin.sql =================
+-- ================= archive/legacy_sql/secure_employee_pin.sql =================
 
 -- ============================================
 -- Migration: Secure Employee PIN
@@ -2881,8 +2871,7 @@ REVOKE ALL ON FUNCTION public.employee_clock_out(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.employee_clock_out(UUID) FROM anon;
 GRANT EXECUTE ON FUNCTION public.employee_clock_out(UUID) TO authenticated;
 
-
--- ================= migrations/lock_expense_categories.sql =================
+-- ================= archive/legacy_sql/lock_expense_categories.sql =================
 
 -- ============================================
 -- Migration: Lock Down Expense Categories
@@ -2939,8 +2928,7 @@ DROP POLICY IF EXISTS "Authenticated users can insert categories" ON public.expe
 DROP POLICY IF EXISTS "Authenticated users can update categories" ON public.expense_categories;
 DROP POLICY IF EXISTS "Authenticated users can delete categories" ON public.expense_categories;
 
-
--- ================= migrations/prepare_stock_opname.sql =================
+-- ================= archive/legacy_sql/prepare_stock_opname.sql =================
 
 -- ══════════════════════════════════════════════════════════════
 -- Migration: Persiapan Stok Opname
@@ -3242,8 +3230,7 @@ REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.void_transaction(UUID, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
 
-
--- ================= migrations/fix_rpc_overload_and_stock_pricing.sql =================
+-- ================= archive/legacy_sql/fix_rpc_overload_and_stock_pricing.sql =================
 
 -- ============================================================================
 -- MIGRATION: fix_rpc_overload_and_stock_pricing.sql (SELF-CONTAINED & IDEMPOTENT)
@@ -4128,8 +4115,7 @@ GRANT EXECUTE ON FUNCTION public.void_transaction(UUID, TEXT) TO authenticated;
 
 -- ── SELESAI ──
 
-
--- ================= migrations/create_stock_opname_tables.sql =================
+-- ================= archive/legacy_sql/create_stock_opname_tables.sql =================
 
 -- ============================================
 -- STOCK OPNAME TABLES & RPC
@@ -4499,8 +4485,7 @@ COMMENT ON FUNCTION public.finalize_stock_opname IS
 -- SELESAI
 -- ═══════════════════════════════════════════
 
-
--- ================= migrations/20261102_phase1_business_onboarding.sql =================
+-- ================= migrations/20261102000000_phase1_business_onboarding.sql =================
 
 -- Phase 1: business onboarding state machine and safe legacy backfill.
 -- Additive migration. Test on staging before applying to production.
@@ -4991,9 +4976,7 @@ GRANT UPDATE (
   name, address, phone, tax_enabled, tax_rate, inventory_enabled, updated_at
 ) ON public.stores TO authenticated;
 
-
-
--- ================= migrations/20261102_phase1_require_legacy_business_profile.sql =================
+-- ================= migrations/20261102000100_phase1_require_legacy_business_profile.sql =================
 
 -- Correct legacy stores that were marked ready from operational data alone.
 -- Products and transactions keep their existing store_id values.
@@ -5072,8 +5055,7 @@ $$;
 REVOKE ALL ON FUNCTION public.complete_business_onboarding() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.complete_business_onboarding() TO authenticated;
 
-
--- ================= migrations/20261103_phase2_01_rbac.sql =================
+-- ================= migrations/20261103000000_phase2_01_rbac.sql =================
 
 -- ============================================================================
 -- PHASE 2 / SPRINT 4 — P2-01: RBAC SERVER (peran, izin, keanggotaan toko)
@@ -5476,8 +5458,7 @@ COMMENT ON TABLE public.store_role_permissions IS
 COMMENT ON FUNCTION public.has_store_permission(UUID, TEXT, UUID) IS
   'Cek izin efektif user pada toko. Flutter hanya menyalin hasil ini untuk UX.';
 
-
--- ================= migrations/20261103_phase2_01b_member_backfill.sql =================
+-- ================= migrations/20261103000100_phase2_01b_member_backfill.sql =================
 
 -- ============================================================================
 -- PHASE 2 — backfill keanggotaan minimal untuk akun operasional lama.
@@ -5500,8 +5481,7 @@ ON CONFLICT (store_id, user_id) DO NOTHING;
 COMMENT ON TABLE public.store_members IS
   'Keanggotaan user pada toko. Pemilik toko otomatis berperan owner; akun lama tanpa peran eksplisit dicatat sebagai staff oleh migration Phase 2.';
 
-
--- ================= migrations/20261103_phase2_02_product_metadata.sql =================
+-- ================= migrations/20261103000200_phase2_02_product_metadata.sql =================
 
 -- ============================================================================
 -- PHASE 2 / SPRINT 4 — P2-02: METADATA PRODUK
@@ -5597,8 +5577,7 @@ COMMENT ON COLUMN public.products.purchase_price IS 'Harga beli terakhir/manual;
 COMMENT ON COLUMN public.products.is_service IS 'TRUE = jasa/non-stok; tidak pernah menghasilkan mutasi stok.';
 COMMENT ON COLUMN public.products.min_stock IS 'Ambang peringatan stok rendah (bukan pembatas transaksi).';
 
-
--- ================= migrations/20261103_phase2_03_stock_ledger.sql =================
+-- ================= migrations/20261103000300_phase2_03_stock_ledger.sql =================
 
 -- ============================================================================
 -- PHASE 2 / SPRINT 4 — P2-03: STOCK LEDGER SEBAGAI SATU-SATUNYA JEJAK MUTASI
@@ -6400,8 +6379,7 @@ COMMENT ON FUNCTION public.create_transaction_with_items IS
 COMMENT ON FUNCTION public.void_transaction IS
   'Void atomik: izin pos.void, alasan wajib, pengembalian stok dicatat sebagai event ledger `void`.';
 
-
--- ================= migrations/20261103_phase2_04_purchasing.sql =================
+-- ================= migrations/20261103000400_phase2_04_purchasing.sql =================
 
 -- ============================================================================
 -- PHASE 2 / SPRINT 5 — P2-04 & P2-05: SUPPLIER, FAKTUR PEMBELIAN,
@@ -7159,8 +7137,7 @@ GRANT EXECUTE ON FUNCTION public.reverse_goods_receipt(UUID, TEXT) TO authentica
 COMMENT ON FUNCTION public.post_goods_receipt IS
   'Penerimaan barang atomik & idempotent: validasi sisa qty, row lock faktur/baris/produk, update received_quantity + current_stock + stock_movements dalam satu transaksi.';
 
-
--- ================= migrations/20261103_phase2_05_stock_opname.sql =================
+-- ================= migrations/20261103000500_phase2_05_stock_opname.sql =================
 
 -- ============================================================================
 -- PHASE 2 / SPRINT 6 — P2-06/07/08: STOK OPNAME PROFESIONAL
@@ -8003,8 +7980,7 @@ COMMENT ON FUNCTION public.post_stock_opname IS
 COMMENT ON FUNCTION public.finalize_stock_opname IS
   'Compatibility layer Phase 1: meneruskan ke post_stock_opname (delta, bukan absolute overwrite).';
 
-
--- ================= migrations/20261103_phase2_06_cash_shift.sql =================
+-- ================= migrations/20261103000600_phase2_06_cash_shift.sql =================
 
 -- ============================================================================
 -- PHASE 2 / SPRINT 7 — P2-09 & P2-10: SESI SHIFT KASIR, REKONSILIASI,
@@ -8648,8 +8624,7 @@ COMMENT ON FUNCTION public.open_cash_shift IS
 COMMENT ON FUNCTION public.close_cash_shift IS
   'Tutup shift: expected = kas awal + tunai + kas masuk - kas keluar; EDC/transfer dipisah; idempotent per kunci.';
 
-
--- ================= migrations/20261104_phase3_01_saved_orders.sql =================
+-- ================= migrations/20261104000000_phase3_01_saved_orders.sql =================
 
 -- ============================================================================
 -- PHASE 3 — P3-02: SAVED / HELD ORDERS (Cross-device, multi-terminal, atomic)
@@ -8994,8 +8969,7 @@ GRANT EXECUTE ON FUNCTION public.convert_held_order_to_sale(
   UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
 ) TO authenticated;
 
-
--- ================= migrations/20261105_phase3_02_saved_order_checkout_hardening.sql =================
+-- ================= migrations/20261105000000_phase3_02_saved_order_checkout_hardening.sql =================
 
 -- ============================================================================
 -- PHASE 3 FOLLOW-UP: atomic and idempotent saved-order checkout
@@ -9183,8 +9157,7 @@ COMMENT ON FUNCTION public.convert_held_order_to_sale(
   UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
 ) IS 'Checkout saved order atomik: row lock sebelum sale, retry aman via idempotency key.';
 
-
--- ================= migrations/20261106_phase0_security_readiness.sql =================
+-- ================= migrations/20261106000000_phase0_security_readiness.sql =================
 
 -- ============================================================================
 -- PHASE 0: SECURITY READINESS
@@ -9260,8 +9233,7 @@ COMMENT ON POLICY "Store can update products" ON public.products IS
 COMMENT ON POLICY "Store can delete products" ON public.products IS
   'Delete produk memerlukan scope toko aktif dan izin products.manage.';
 
-
--- ================= migrations/20261106_phase1b_saved_order_sync.sql =================
+-- ================= migrations/20261106000100_phase1b_saved_order_sync.sql =================
 
 -- Reliable saved-order operation receipts for foreground offline sync.
 -- Additive: historical saved-order RPCs remain available during rollout.
@@ -9541,3 +9513,1424 @@ GRANT EXECUTE ON FUNCTION public.sync_saved_order_operation(
   TEXT, TEXT, JSONB, TEXT, TIMESTAMPTZ, INT, TEXT, TEXT[]
 ) TO authenticated;
 
+-- ================= migrations/20261106000200_phase2_organization_multibranch.sql =================
+
+-- Phase 2: organization layer above existing stores (stores remain branches).
+-- Additive and forward-only. No operational store_id is rewritten.
+
+CREATE TABLE IF NOT EXISTS public.organizations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT organizations_name_not_blank CHECK (btrim(name) <> '')
+);
+
+CREATE TABLE IF NOT EXISTS public.organization_members (
+  organization_id UUID NOT NULL
+    REFERENCES public.organizations(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  PRIMARY KEY (organization_id, user_id),
+  CONSTRAINT organization_members_role_check
+    CHECK (role IN ('owner', 'admin', 'member'))
+);
+
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS organization_id UUID
+    REFERENCES public.organizations(id) ON DELETE RESTRICT,
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE TABLE IF NOT EXISTS public.organization_backfill_issues (
+  store_id UUID PRIMARY KEY REFERENCES public.stores(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_stores_organization_active
+  ON public.stores (organization_id, is_active, name);
+CREATE INDEX IF NOT EXISTS idx_organization_members_user_active
+  ON public.organization_members (user_id, organization_id)
+  WHERE is_active;
+
+-- Deterministic legacy mapping: one default organization per store owner.
+-- The earliest branch supplies the initial organization display name.
+INSERT INTO public.organizations (id, name, created_by)
+SELECT DISTINCT ON (s.owner_id)
+  s.owner_id,
+  COALESCE(NULLIF(btrim(s.name), ''), 'Organisasi'),
+  s.owner_id
+FROM public.stores s
+JOIN public.profiles p ON p.id = s.owner_id
+WHERE s.owner_id IS NOT NULL
+ORDER BY s.owner_id, s.created_at, s.id
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE public.stores s
+SET organization_id = s.owner_id
+WHERE s.organization_id IS NULL
+  AND s.owner_id IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM public.organizations o WHERE o.id = s.owner_id
+  );
+
+INSERT INTO public.organization_members (
+  organization_id,
+  user_id,
+  role,
+  is_active
+)
+SELECT DISTINCT s.organization_id, s.owner_id, 'owner', TRUE
+FROM public.stores s
+WHERE s.organization_id IS NOT NULL
+  AND s.owner_id IS NOT NULL
+ON CONFLICT (organization_id, user_id) DO UPDATE
+SET role = 'owner',
+    is_active = TRUE,
+    updated_at = timezone('utc'::text, now());
+
+INSERT INTO public.organization_backfill_issues (store_id, reason)
+SELECT s.id, 'missing_owner'
+FROM public.stores s
+WHERE s.owner_id IS NULL
+  AND s.organization_id IS NULL
+ON CONFLICT (store_id) DO UPDATE
+SET reason = EXCLUDED.reason,
+    last_seen_at = timezone('utc'::text, now());
+
+-- Organization and branch authorization helpers. Client identifiers are
+-- lookup inputs only; authenticated membership remains the proof of access.
+CREATE OR REPLACE FUNCTION public.organization_role_of(
+  p_organization_id UUID,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT om.role
+  FROM public.organization_members om
+  WHERE om.organization_id = p_organization_id
+    AND om.user_id = COALESCE(p_user_id, auth.uid())
+    AND om.is_active
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_access_store(
+  p_store_id UUID,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  WITH actor AS (SELECT COALESCE(p_user_id, auth.uid()) AS uid)
+  SELECT COALESCE(EXISTS (
+    SELECT 1
+    FROM public.stores s
+    CROSS JOIN actor a
+    WHERE s.id = p_store_id
+      AND s.is_active
+      AND a.uid IS NOT NULL
+      AND (
+        s.owner_id = a.uid
+        OR EXISTS (
+          SELECT 1
+          FROM public.organization_members om
+          WHERE om.organization_id = s.organization_id
+            AND om.user_id = a.uid
+            AND om.is_active
+            AND om.role IN ('owner', 'admin')
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM public.store_members sm
+          WHERE sm.store_id = s.id
+            AND sm.user_id = a.uid
+            AND sm.is_active
+        )
+      )
+  ), FALSE);
+$$;
+
+-- Every existing store-scoped policy now rejects stale, revoked, or inactive
+-- profile pointers without requiring a rewrite of every operational table.
+CREATE OR REPLACE FUNCTION public.current_store_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT p.store_id
+  FROM public.profiles p
+  WHERE p.id = auth.uid()
+    AND public.can_access_store(p.store_id, p.id);
+$$;
+
+CREATE OR REPLACE FUNCTION public.store_role_of(
+  p_store_id UUID,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  WITH actor AS (SELECT COALESCE(p_user_id, auth.uid()) AS uid)
+  SELECT CASE
+    WHEN a.uid IS NULL OR NOT s.is_active THEN NULL
+    WHEN s.owner_id = a.uid THEN 'owner'
+    WHEN EXISTS (
+      SELECT 1 FROM public.organization_members om
+      WHERE om.organization_id = s.organization_id
+        AND om.user_id = a.uid
+        AND om.is_active
+        AND om.role IN ('owner', 'admin')
+    ) THEN 'owner'
+    ELSE (
+      SELECT sm.role
+      FROM public.store_members sm
+      WHERE sm.store_id = s.id
+        AND sm.user_id = a.uid
+        AND sm.is_active
+      LIMIT 1
+    )
+  END
+  FROM public.stores s
+  CROSS JOIN actor a
+  WHERE s.id = p_store_id;
+$$;
+
+CREATE OR REPLACE FUNCTION public.has_store_permission(
+  p_store_id UUID,
+  p_permission TEXT,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  WITH effective_role AS (
+    SELECT public.store_role_of(p_store_id, COALESCE(p_user_id, auth.uid())) AS role
+  )
+  SELECT COALESCE(
+    (SELECT role FROM effective_role) = 'owner'
+    OR EXISTS (
+      SELECT 1
+      FROM effective_role er
+      JOIN public.store_role_permissions rp ON rp.role = er.role
+      WHERE rp.permission = p_permission
+    ),
+    FALSE
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.ensure_store_organization()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF NEW.organization_id IS NULL AND NEW.owner_id IS NOT NULL THEN
+    INSERT INTO public.organizations (id, name, created_by)
+    VALUES (
+      NEW.owner_id,
+      COALESCE(NULLIF(btrim(NEW.name), ''), 'Organisasi'),
+      NEW.owner_id
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    INSERT INTO public.organization_members (
+      organization_id, user_id, role, is_active
+    )
+    VALUES (NEW.owner_id, NEW.owner_id, 'owner', TRUE)
+    ON CONFLICT (organization_id, user_id) DO UPDATE
+    SET role = 'owner',
+        is_active = TRUE,
+        updated_at = timezone('utc'::text, now());
+
+    NEW.organization_id := NEW.owner_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_ensure_store_organization ON public.stores;
+CREATE TRIGGER trg_ensure_store_organization
+  BEFORE INSERT OR UPDATE OF owner_id, organization_id ON public.stores
+  FOR EACH ROW EXECUTE FUNCTION public.ensure_store_organization();
+
+CREATE OR REPLACE FUNCTION public.list_authorized_branches()
+RETURNS TABLE (
+  id UUID,
+  organization_id UUID,
+  organization_name TEXT,
+  name TEXT,
+  address TEXT,
+  phone TEXT,
+  business_type TEXT,
+  inventory_enabled BOOLEAN,
+  is_active BOOLEAN,
+  role TEXT,
+  is_current BOOLEAN,
+  can_manage BOOLEAN
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT
+    s.id,
+    s.organization_id,
+    o.name,
+    s.name,
+    s.address,
+    s.phone,
+    s.business_type,
+    s.inventory_enabled,
+    s.is_active,
+    public.store_role_of(s.id, auth.uid()),
+    s.id = public.current_store_id(),
+    public.organization_role_of(s.organization_id, auth.uid()) IN ('owner', 'admin')
+  FROM public.stores s
+  LEFT JOIN public.organizations o ON o.id = s.organization_id
+  WHERE auth.uid() IS NOT NULL
+    AND public.can_access_store(s.id, auth.uid())
+  ORDER BY (s.id = public.current_store_id()) DESC, s.name, s.id;
+$$;
+
+CREATE OR REPLACE FUNCTION public.create_branch(
+  p_name TEXT,
+  p_address TEXT DEFAULT NULL,
+  p_phone TEXT DEFAULT NULL,
+  p_business_type TEXT DEFAULT 'other',
+  p_inventory_enabled BOOLEAN DEFAULT FALSE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_current UUID := public.current_store_id();
+  v_organization UUID;
+  v_owner UUID;
+  v_branch public.stores%ROWTYPE;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  IF NULLIF(btrim(COALESCE(p_name, '')), '') IS NULL THEN
+    RAISE EXCEPTION 'Nama branch wajib diisi' USING ERRCODE = '22023';
+  END IF;
+  IF p_business_type NOT IN (
+    'culinary_cafe', 'retail_store', 'minimarket', 'services', 'other'
+  ) THEN
+    RAISE EXCEPTION 'Jenis usaha tidak valid' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT s.organization_id INTO v_organization
+  FROM public.stores s
+  WHERE s.id = v_current;
+
+  IF v_organization IS NULL
+     OR COALESCE(public.organization_role_of(v_organization, v_actor), '')
+        NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Akses organisasi ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT om.user_id INTO v_owner
+  FROM public.organization_members om
+  WHERE om.organization_id = v_organization
+    AND om.role = 'owner'
+    AND om.is_active
+  ORDER BY om.created_at, om.user_id
+  LIMIT 1;
+
+  IF v_owner IS NULL THEN
+    RAISE EXCEPTION 'Owner organisasi tidak ditemukan' USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO public.stores (
+    name, owner_id, organization_id, address, phone, business_type,
+    inventory_enabled, onboarding_state, onboarding_completed_at, is_active
+  )
+  VALUES (
+    btrim(p_name), v_owner, v_organization,
+    NULLIF(btrim(COALESCE(p_address, '')), ''),
+    NULLIF(btrim(COALESCE(p_phone, '')), ''),
+    p_business_type, COALESCE(p_inventory_enabled, FALSE),
+    'ready', timezone('utc'::text, now()), TRUE
+  )
+  RETURNING * INTO v_branch;
+
+  INSERT INTO public.store_activity_log (
+    store_id, actor_id, action, target_type, target_id, detail
+  ) VALUES (
+    v_branch.id, v_actor, 'branch.created', 'store', v_branch.id,
+    jsonb_build_object('organization_id', v_organization)
+  );
+
+  RETURN jsonb_build_object(
+    'id', v_branch.id,
+    'organization_id', v_branch.organization_id,
+    'name', v_branch.name,
+    'is_active', v_branch.is_active
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.switch_active_branch(p_store_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_branch public.stores%ROWTYPE;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  IF p_store_id IS NULL OR NOT public.can_access_store(p_store_id, v_actor) THEN
+    RAISE EXCEPTION 'Akses branch ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_branch
+  FROM public.stores s
+  WHERE s.id = p_store_id AND s.is_active
+  FOR SHARE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Branch tidak aktif atau tidak ditemukan' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.profiles
+  SET store_id = v_branch.id
+  WHERE id = v_actor;
+
+  INSERT INTO public.store_activity_log (
+    store_id, actor_id, action, target_type, target_id
+  ) VALUES (
+    v_branch.id, v_actor, 'branch.switched', 'store', v_branch.id
+  );
+
+  RETURN jsonb_build_object(
+    'id', v_branch.id,
+    'organization_id', v_branch.organization_id,
+    'name', v_branch.name,
+    'is_active', v_branch.is_active
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.update_organization_profile(
+  p_organization_id UUID,
+  p_name TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_name TEXT := NULLIF(btrim(COALESCE(p_name, '')), '');
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  IF COALESCE(public.organization_role_of(p_organization_id, v_actor), '')
+     NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Akses organisasi ditolak' USING ERRCODE = '42501';
+  END IF;
+  IF v_name IS NULL THEN
+    RAISE EXCEPTION 'Nama organisasi wajib diisi' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.organizations
+  SET name = v_name,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_organization_id;
+
+  RETURN jsonb_build_object('id', p_organization_id, 'name', v_name);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.update_branch_profile(
+  p_store_id UUID,
+  p_name TEXT,
+  p_address TEXT DEFAULT NULL,
+  p_phone TEXT DEFAULT NULL,
+  p_business_type TEXT DEFAULT 'other',
+  p_inventory_enabled BOOLEAN DEFAULT FALSE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_organization UUID;
+  v_branch public.stores%ROWTYPE;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.organization_id INTO v_organization
+  FROM public.stores s
+  WHERE s.id = p_store_id;
+
+  IF v_organization IS NULL
+     OR COALESCE(public.organization_role_of(v_organization, v_actor), '')
+        NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Akses organisasi ditolak' USING ERRCODE = '42501';
+  END IF;
+  IF NULLIF(btrim(COALESCE(p_name, '')), '') IS NULL THEN
+    RAISE EXCEPTION 'Nama branch wajib diisi' USING ERRCODE = '22023';
+  END IF;
+  IF p_business_type NOT IN (
+    'culinary_cafe', 'retail_store', 'minimarket', 'services', 'other'
+  ) THEN
+    RAISE EXCEPTION 'Jenis usaha tidak valid' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.stores
+  SET name = btrim(p_name),
+      address = NULLIF(btrim(COALESCE(p_address, '')), ''),
+      phone = NULLIF(btrim(COALESCE(p_phone, '')), ''),
+      business_type = p_business_type,
+      inventory_enabled = COALESCE(p_inventory_enabled, FALSE),
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_store_id
+  RETURNING * INTO v_branch;
+
+  RETURN jsonb_build_object(
+    'id', v_branch.id,
+    'organization_id', v_branch.organization_id,
+    'name', v_branch.name,
+    'address', v_branch.address,
+    'phone', v_branch.phone,
+    'business_type', v_branch.business_type,
+    'inventory_enabled', v_branch.inventory_enabled,
+    'is_active', v_branch.is_active
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_branch_active(
+  p_store_id UUID,
+  p_is_active BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_organization UUID;
+  v_name TEXT;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT s.organization_id, s.name INTO v_organization, v_name
+  FROM public.stores s
+  WHERE s.id = p_store_id
+  FOR UPDATE;
+
+  IF v_organization IS NULL
+     OR COALESCE(public.organization_role_of(v_organization, v_actor), '')
+        NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Akses organisasi ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT COALESCE(p_is_active, FALSE) THEN
+    IF p_store_id = public.current_store_id() THEN
+      RAISE EXCEPTION 'Branch aktif saat ini tidak dapat dinonaktifkan'
+        USING ERRCODE = '23514';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.stores s
+      WHERE s.organization_id = v_organization
+        AND s.id <> p_store_id
+        AND s.is_active
+    ) THEN
+      RAISE EXCEPTION 'Organisasi harus memiliki minimal satu branch aktif'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  UPDATE public.stores
+  SET is_active = COALESCE(p_is_active, FALSE),
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_store_id;
+
+  IF NOT COALESCE(p_is_active, FALSE) THEN
+    UPDATE public.profiles p
+    SET store_id = (
+      SELECT s.id
+      FROM public.stores s
+      WHERE s.organization_id = v_organization
+        AND s.is_active
+        AND public.can_access_store(s.id, p.id)
+      ORDER BY s.created_at, s.id
+      LIMIT 1
+    )
+    WHERE p.store_id = p_store_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', p_store_id,
+    'name', v_name,
+    'is_active', COALESCE(p_is_active, FALSE)
+  );
+END;
+$$;
+
+-- Existing registered-account staff workflow, hardened for branch policy.
+CREATE OR REPLACE FUNCTION public.upsert_store_member(
+  p_email TEXT,
+  p_role TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_email TEXT := NULLIF(btrim(lower(COALESCE(p_email, ''))), '');
+  v_role TEXT := NULLIF(btrim(lower(COALESCE(p_role, ''))), '');
+  v_user UUID;
+  v_existing TEXT;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'staff.manage');
+
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Email anggota wajib diisi' USING ERRCODE = '22023';
+  END IF;
+  IF v_role IS NULL OR v_role NOT IN (
+    'manager', 'cashier', 'warehouse', 'staff'
+  ) THEN
+    RAISE EXCEPTION 'Peran tidak valid: %', COALESCE(v_role, '(kosong)')
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT p.id INTO v_user
+  FROM public.profiles p
+  WHERE lower(btrim(p.email)) = v_email
+  LIMIT 1;
+
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'Pengguna dengan email tersebut belum terdaftar'
+      USING ERRCODE = 'P0002';
+  END IF;
+  IF v_user = auth.uid() THEN
+    RAISE EXCEPTION 'Tidak dapat mengubah peran akun sendiri'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT sm.role INTO v_existing
+  FROM public.store_members sm
+  WHERE sm.store_id = v_store AND sm.user_id = v_user
+  FOR UPDATE;
+
+  IF v_existing = 'owner' THEN
+    RAISE EXCEPTION 'Peran pemilik branch tidak dapat diubah'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF v_role = 'cashier' AND EXISTS (
+    SELECT 1
+    FROM public.store_members sm
+    WHERE sm.user_id = v_user
+      AND sm.store_id <> v_store
+      AND sm.role = 'cashier'
+      AND sm.is_active
+  ) THEN
+    RAISE EXCEPTION 'Kasir hanya boleh memiliki satu branch aktif'
+      USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO public.store_members (
+    store_id, user_id, role, is_active, invited_by
+  )
+  VALUES (v_store, v_user, v_role, TRUE, auth.uid())
+  ON CONFLICT (store_id, user_id) DO UPDATE
+  SET role = EXCLUDED.role,
+      is_active = TRUE,
+        invited_by = auth.uid(),
+        updated_at = timezone('utc'::text, now());
+
+  -- Registered staff accounts historically own an empty onboarding placeholder.
+  -- Move only a null/unready pointer; never replace an established active business.
+  UPDATE public.profiles p
+  SET store_id = v_store
+  WHERE p.id = v_user
+    AND (
+      p.store_id IS NULL
+      OR EXISTS (
+        SELECT 1
+        FROM public.stores current_branch
+        WHERE current_branch.id = p.store_id
+          AND current_branch.onboarding_state <> 'ready'
+      )
+    );
+
+  INSERT INTO public.store_activity_log (
+    store_id, actor_id, action, target_id, detail
+  )
+  VALUES (
+    v_store, auth.uid(), 'member.role_set', v_user,
+    jsonb_build_object('role', v_role)
+  );
+
+  RETURN jsonb_build_object(
+    'user_id', v_user,
+    'role', v_role,
+    'store_id', v_store
+  );
+END;
+$$;
+
+-- App bootstrap must work for an authorized staff member on a ready branch;
+-- mutation RPCs for onboarding remain owner-only.
+CREATE OR REPLACE FUNCTION public.get_business_onboarding()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_store UUID := public.current_store_id();
+  v_result JSONB;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.users u
+    WHERE u.id = v_actor AND u.email_confirmed_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Email belum diverifikasi' USING ERRCODE = '42501';
+  END IF;
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Branch aktif tidak tersedia' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'profile_id', p.id,
+    'full_name', p.full_name,
+    'email', p.email,
+    'store_id', s.id,
+    'store_name', s.name,
+    'organization_id', s.organization_id,
+    'business_type', s.business_type,
+    'address', s.address,
+    'phone', s.phone,
+    'years_in_business', s.years_in_business,
+    'onboarding_state', s.onboarding_state,
+    'onboarding_completed_at', s.onboarding_completed_at
+  ) INTO v_result
+  FROM public.profiles p
+  JOIN public.stores s ON s.id = v_store
+  WHERE p.id = v_actor;
+
+  IF v_result IS NULL THEN
+    RAISE EXCEPTION 'Profil branch tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+  RETURN v_result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.upsert_organization_member(
+  p_organization_id UUID,
+  p_email TEXT,
+  p_role TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_user UUID;
+  v_email TEXT := NULLIF(btrim(lower(COALESCE(p_email, ''))), '');
+  v_role TEXT := NULLIF(btrim(lower(COALESCE(p_role, ''))), '');
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  IF public.organization_role_of(p_organization_id, v_actor) IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'Hanya owner organisasi yang dapat mengelola anggota organisasi'
+      USING ERRCODE = '42501';
+  END IF;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Email anggota wajib diisi' USING ERRCODE = '22023';
+  END IF;
+  IF v_role IS NULL OR v_role NOT IN ('admin', 'member') THEN
+    RAISE EXCEPTION 'Peran organisasi tidak valid' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT p.id INTO v_user
+  FROM public.profiles p
+  WHERE lower(btrim(p.email)) = v_email
+  LIMIT 1;
+
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'Pengguna dengan email tersebut belum terdaftar'
+      USING ERRCODE = 'P0002';
+  END IF;
+  IF v_user = v_actor THEN
+    RAISE EXCEPTION 'Tidak dapat mengubah peran organisasi akun sendiri'
+      USING ERRCODE = '42501';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.organization_members om
+    WHERE om.organization_id = p_organization_id
+      AND om.user_id = v_user
+      AND om.role = 'owner'
+  ) THEN
+    RAISE EXCEPTION 'Peran owner organisasi tidak dapat diubah'
+      USING ERRCODE = '42501';
+  END IF;
+
+  INSERT INTO public.organization_members (
+    organization_id, user_id, role, is_active
+  )
+  VALUES (p_organization_id, v_user, v_role, TRUE)
+  ON CONFLICT (organization_id, user_id) DO UPDATE
+  SET role = EXCLUDED.role,
+      is_active = TRUE,
+      updated_at = timezone('utc'::text, now());
+
+  RETURN jsonb_build_object(
+    'organization_id', p_organization_id,
+    'user_id', v_user,
+    'role', v_role,
+    'is_active', TRUE
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.deactivate_organization_member(
+  p_organization_id UUID,
+  p_user_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_role TEXT;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  IF public.organization_role_of(p_organization_id, v_actor) IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'Hanya owner organisasi yang dapat mengelola anggota organisasi'
+      USING ERRCODE = '42501';
+  END IF;
+  IF p_user_id = v_actor THEN
+    RAISE EXCEPTION 'Tidak dapat menonaktifkan akun sendiri'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT om.role INTO v_role
+  FROM public.organization_members om
+  WHERE om.organization_id = p_organization_id
+    AND om.user_id = p_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Anggota organisasi tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_role = 'owner' THEN
+    RAISE EXCEPTION 'Owner organisasi tidak dapat dinonaktifkan'
+      USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.organization_members
+  SET is_active = FALSE,
+      updated_at = timezone('utc'::text, now())
+  WHERE organization_id = p_organization_id
+    AND user_id = p_user_id;
+
+  RETURN jsonb_build_object(
+    'organization_id', p_organization_id,
+    'user_id', p_user_id,
+    'is_active', FALSE
+  );
+END;
+$$;
+
+ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_backfill_issues ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Members can view organizations" ON public.organizations;
+CREATE POLICY "Members can view organizations"
+  ON public.organizations FOR SELECT TO authenticated
+  USING (
+    public.organization_role_of(id, auth.uid()) IS NOT NULL
+  );
+
+DROP POLICY IF EXISTS "Members can view own organization membership"
+  ON public.organization_members;
+CREATE POLICY "Members can view own organization membership"
+  ON public.organization_members FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Authorized users can view stores" ON public.stores;
+DROP POLICY IF EXISTS "Store can view own store" ON public.stores;
+CREATE POLICY "Authorized users can view stores"
+  ON public.stores FOR SELECT TO authenticated
+  USING (public.can_access_store(id, auth.uid()));
+
+DROP POLICY IF EXISTS "Authorized owners can update stores" ON public.stores;
+DROP POLICY IF EXISTS "Store can own store" ON public.stores;
+CREATE POLICY "Authorized owners can update stores"
+  ON public.stores FOR UPDATE TO authenticated
+  USING (public.has_store_permission(id, 'store.settings'))
+  WITH CHECK (public.has_store_permission(id, 'store.settings'));
+
+REVOKE ALL ON TABLE public.organizations FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.organization_members FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.organization_backfill_issues FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.organizations TO authenticated;
+GRANT SELECT ON public.organization_members TO authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.stores FROM authenticated, anon;
+GRANT UPDATE (name, address, phone, tax_enabled, tax_rate, inventory_enabled, updated_at)
+  ON public.stores TO authenticated;
+
+REVOKE ALL ON FUNCTION public.organization_role_of(UUID, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.can_access_store(UUID, UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.list_authorized_branches() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.create_branch(TEXT, TEXT, TEXT, TEXT, BOOLEAN)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.switch_active_branch(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.organization_role_of(UUID, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_access_store(UUID, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.list_authorized_branches() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_branch(TEXT, TEXT, TEXT, TEXT, BOOLEAN)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.switch_active_branch(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_organization_profile(UUID, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_branch_profile(UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_branch_active(UUID, BOOLEAN) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_business_onboarding() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_organization_member(UUID, TEXT, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.deactivate_organization_member(UUID, UUID)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_organization_profile(UUID, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_branch_profile(
+  UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN
+) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_branch_active(UUID, BOOLEAN)
+  TO authenticated;
+
+-- ================= migrations/20261108000000_phase2_07_security_forward_fix.sql =================
+
+-- Forward-only security fix. Business rows and historical transactions are not rewritten.
+-- Transaction writes are RPC-only for API roles.
+
+DROP POLICY IF EXISTS "Store can create transactions" ON public.transactions;
+DROP POLICY IF EXISTS "Store can update transactions" ON public.transactions;
+DROP POLICY IF EXISTS "Store can insert transaction items" ON public.transaction_items;
+
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN
+  ON TABLE public.transactions, public.transaction_items
+  FROM PUBLIC, anon, authenticated;
+REVOKE SELECT
+  ON TABLE public.transactions, public.transaction_items
+  FROM PUBLIC, anon;
+GRANT SELECT
+  ON TABLE public.transactions, public.transaction_items
+  TO authenticated;
+
+-- Organization writes are RPC-only. Read access remains policy-scoped.
+
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN
+  ON TABLE public.organizations, public.organization_members
+  FROM PUBLIC, anon, authenticated;
+REVOKE SELECT
+  ON TABLE public.organizations, public.organization_members
+  FROM PUBLIC, anon;
+GRANT SELECT
+  ON TABLE public.organizations, public.organization_members
+  TO authenticated;
+
+REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN
+  ON TABLE public.organization_backfill_issues
+  FROM PUBLIC, anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.update_organization_profile(UUID, TEXT)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.update_branch_profile(
+  UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN
+) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_branch_active(UUID, BOOLEAN)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.upsert_organization_member(UUID, TEXT, TEXT)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.deactivate_organization_member(UUID, UUID)
+  FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.update_organization_profile(UUID, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_branch_profile(
+  UUID, TEXT, TEXT, TEXT, TEXT, BOOLEAN
+) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_branch_active(UUID, BOOLEAN)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_organization_member(UUID, TEXT, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.deactivate_organization_member(UUID, UUID)
+  TO authenticated;
+
+-- Remove permissive store policies superseded by RPCs and RBAC.
+
+DROP POLICY IF EXISTS "Store can create own store" ON public.stores;
+DROP POLICY IF EXISTS "Store can update own store" ON public.stores;
+
+-- Existing helper signatures remain, but callers may only inspect auth.uid().
+-- Private helpers support the one trusted branch-fallback lookup.
+
+CREATE OR REPLACE FUNCTION public.private_organization_role_of(
+  p_organization_id UUID,
+  p_user_id UUID
+)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT om.role
+  FROM public.organization_members om
+  WHERE om.organization_id = p_organization_id
+    AND om.user_id = p_user_id
+    AND om.is_active
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.private_can_access_store(
+  p_store_id UUID,
+  p_user_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT COALESCE(EXISTS (
+    SELECT 1
+    FROM public.stores s
+    WHERE s.id = p_store_id
+      AND s.is_active
+      AND p_user_id IS NOT NULL
+      AND (
+        s.owner_id = p_user_id
+        OR EXISTS (
+          SELECT 1
+          FROM public.organization_members om
+          WHERE om.organization_id = s.organization_id
+            AND om.user_id = p_user_id
+            AND om.is_active
+            AND om.role IN ('owner', 'admin')
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM public.store_members sm
+          WHERE sm.store_id = s.id
+            AND sm.user_id = p_user_id
+            AND sm.is_active
+        )
+      )
+  ), FALSE);
+$$;
+
+CREATE OR REPLACE FUNCTION public.private_store_role_of(
+  p_store_id UUID,
+  p_user_id UUID
+)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT CASE
+    WHEN p_user_id IS NULL OR NOT s.is_active THEN NULL
+    WHEN s.owner_id = p_user_id THEN 'owner'
+    WHEN EXISTS (
+      SELECT 1
+      FROM public.organization_members om
+      WHERE om.organization_id = s.organization_id
+        AND om.user_id = p_user_id
+        AND om.is_active
+        AND om.role IN ('owner', 'admin')
+    ) THEN 'owner'
+    ELSE (
+      SELECT sm.role
+      FROM public.store_members sm
+      WHERE sm.store_id = s.id
+        AND sm.user_id = p_user_id
+        AND sm.is_active
+      LIMIT 1
+    )
+  END
+  FROM public.stores s
+  WHERE s.id = p_store_id;
+$$;
+
+CREATE OR REPLACE FUNCTION public.private_has_store_permission(
+  p_store_id UUID,
+  p_permission TEXT,
+  p_user_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  WITH effective_role AS (
+    SELECT public.private_store_role_of(p_store_id, p_user_id) AS role
+  )
+  SELECT COALESCE(
+    (SELECT role FROM effective_role) = 'owner'
+    OR EXISTS (
+      SELECT 1
+      FROM effective_role er
+      JOIN public.store_role_permissions rp ON rp.role = er.role
+      WHERE rp.permission = p_permission
+    ),
+    FALSE
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.private_organization_role_of(UUID, UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.private_can_access_store(UUID, UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.private_store_role_of(UUID, UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.private_has_store_permission(UUID, TEXT, UUID)
+  FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.organization_role_of(
+  p_organization_id UUID,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT CASE
+    WHEN auth.uid() IS NULL THEN NULL
+    WHEN p_user_id IS NOT NULL AND p_user_id IS DISTINCT FROM auth.uid() THEN NULL
+    ELSE public.private_organization_role_of(p_organization_id, auth.uid())
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_access_store(
+  p_store_id UUID,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT CASE
+    WHEN auth.uid() IS NULL THEN FALSE
+    WHEN p_user_id IS NOT NULL AND p_user_id IS DISTINCT FROM auth.uid() THEN FALSE
+    ELSE public.private_can_access_store(p_store_id, auth.uid())
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.store_role_of(
+  p_store_id UUID,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT CASE
+    WHEN auth.uid() IS NULL THEN NULL
+    WHEN p_user_id IS NOT NULL AND p_user_id IS DISTINCT FROM auth.uid() THEN NULL
+    ELSE public.private_store_role_of(p_store_id, auth.uid())
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.has_store_permission(
+  p_store_id UUID,
+  p_permission TEXT,
+  p_user_id UUID DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT CASE
+    WHEN auth.uid() IS NULL THEN FALSE
+    WHEN p_user_id IS NOT NULL AND p_user_id IS DISTINCT FROM auth.uid() THEN FALSE
+    ELSE public.private_has_store_permission(
+      p_store_id,
+      p_permission,
+      auth.uid()
+    )
+  END;
+$$;
+
+REVOKE ALL ON FUNCTION public.organization_role_of(UUID, UUID)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.can_access_store(UUID, UUID)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.store_role_of(UUID, UUID)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.has_store_permission(UUID, TEXT, UUID)
+  FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.organization_role_of(UUID, UUID)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_access_store(UUID, UUID)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.store_role_of(UUID, UUID)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.has_store_permission(UUID, TEXT, UUID)
+  TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.set_branch_active(
+  p_store_id UUID,
+  p_is_active BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_organization UUID;
+  v_name TEXT;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT s.organization_id, s.name INTO v_organization, v_name
+  FROM public.stores s
+  WHERE s.id = p_store_id
+  FOR UPDATE;
+
+  IF v_organization IS NULL
+     OR COALESCE(public.organization_role_of(v_organization, v_actor), '')
+        NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Akses organisasi ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT COALESCE(p_is_active, FALSE) THEN
+    IF p_store_id = public.current_store_id() THEN
+      RAISE EXCEPTION 'Branch aktif saat ini tidak dapat dinonaktifkan'
+        USING ERRCODE = '23514';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.stores s
+      WHERE s.organization_id = v_organization
+        AND s.id <> p_store_id
+        AND s.is_active
+    ) THEN
+      RAISE EXCEPTION 'Organisasi harus memiliki minimal satu branch aktif'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  UPDATE public.stores
+  SET is_active = COALESCE(p_is_active, FALSE),
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_store_id;
+
+  IF NOT COALESCE(p_is_active, FALSE) THEN
+    UPDATE public.profiles p
+    SET store_id = (
+      SELECT s.id
+      FROM public.stores s
+      WHERE s.organization_id = v_organization
+        AND s.is_active
+        AND public.private_can_access_store(s.id, p.id)
+      ORDER BY s.created_at, s.id
+      LIMIT 1
+    )
+    WHERE p.store_id = p_store_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', p_store_id,
+    'name', v_name,
+    'is_active', COALESCE(p_is_active, FALSE)
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_branch_active(UUID, BOOLEAN)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_branch_active(UUID, BOOLEAN)
+  TO authenticated;
+
+-- Hosted prechecks found no violations. NOT VALID avoids a scan during ADD.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.stores'::regclass
+      AND conname = 'stores_tax_rate_range'
+  ) THEN
+    ALTER TABLE public.stores
+      ADD CONSTRAINT stores_tax_rate_range
+      CHECK (tax_rate >= 0 AND tax_rate <= 100) NOT VALID;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.transactions'::regclass
+      AND conname = 'transactions_discount_non_negative'
+  ) THEN
+    ALTER TABLE public.transactions
+      ADD CONSTRAINT transactions_discount_non_negative
+      CHECK (discount_amount >= 0) NOT VALID;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.transactions'::regclass
+      AND conname = 'transactions_payment_method_check'
+  ) THEN
+    ALTER TABLE public.transactions
+      ADD CONSTRAINT transactions_payment_method_check
+      CHECK (payment_method IN ('Cash', 'EDC', 'Transfer')) NOT VALID;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.transactions'::regclass
+      AND conname = 'transactions_status_check'
+  ) THEN
+    ALTER TABLE public.transactions
+      ADD CONSTRAINT transactions_status_check
+      CHECK (status IN ('completed', 'voided')) NOT VALID;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.transaction_items'::regclass
+      AND conname = 'transaction_items_discount_non_negative'
+  ) THEN
+    ALTER TABLE public.transaction_items
+      ADD CONSTRAINT transaction_items_discount_non_negative
+      CHECK (discount_amount >= 0) NOT VALID;
+  END IF;
+END
+$$;
+
+ALTER TABLE public.stores
+  VALIDATE CONSTRAINT stores_tax_rate_range;
+ALTER TABLE public.transactions
+  VALIDATE CONSTRAINT transactions_discount_non_negative;
+ALTER TABLE public.transactions
+  VALIDATE CONSTRAINT transactions_payment_method_check;
+ALTER TABLE public.transactions
+  VALIDATE CONSTRAINT transactions_status_check;
+ALTER TABLE public.transaction_items
+  VALIDATE CONSTRAINT transaction_items_discount_non_negative;
+
+-- employee_clock_in() relies on one row per employee per Jakarta day.
+-- The second index supports store-scoped date-range reads.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_one_per_day
+  ON public.attendance_records (
+    employee_id,
+    ((clock_in AT TIME ZONE 'Asia/Jakarta')::DATE)
+  );
+
+CREATE INDEX IF NOT EXISTS idx_attendance_store_clockin
+  ON public.attendance_records (store_id, clock_in);
+
+-- ---------------------------------------------------------------------------
+-- 6. Restore missing daily expense integrity trigger.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.guard_expense_today()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_today DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.expense_date := v_today;
+    IF NEW.created_by IS NULL THEN
+      NEW.created_by := auth.uid();
+    END IF;
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    IF OLD.expense_date <> v_today THEN
+      RAISE EXCEPTION 'Hanya pengeluaran hari ini yang bisa dihapus';
+    END IF;
+    RETURN OLD;
+  ELSIF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION 'Pengeluaran tidak bisa diubah';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.guard_expense_today() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.guard_expense_today() TO authenticated;
+
+DROP TRIGGER IF EXISTS guard_expense_today ON public.daily_expenses;
+CREATE TRIGGER guard_expense_today
+  BEFORE INSERT OR UPDATE OR DELETE ON public.daily_expenses
+  FOR EACH ROW EXECUTE FUNCTION public.guard_expense_today();
