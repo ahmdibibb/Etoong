@@ -32,6 +32,8 @@ class FakeSavedOrderRemote
   bool failDelete = false;
   Completer<List<SavedOrder>>? fetchCompleter;
   final fetchesByStore = <String, Future<List<SavedOrder>>>{};
+  Completer<SavedOrderSyncRequest>? syncStarted;
+  Completer<void>? syncGate;
   int legacySaveCalls = 0;
   int syncCalls = 0;
 
@@ -57,6 +59,9 @@ class FakeSavedOrderRemote
     SavedOrderSyncRequest request,
   ) async {
     syncCalls++;
+    final started = syncStarted;
+    if (started != null && !started.isCompleted) started.complete(request);
+    if (syncGate case final gate?) await gate.future;
     if (request.operationType == 'saved_order.delete' && failDelete) {
       throw const SavedOrderSyncRemoteException(
         SavedOrderSyncFailureKind.network,
@@ -392,4 +397,59 @@ void main() {
 
     expect(container.read(savedOrdersProvider), isEmpty);
   });
+
+  test(
+    'switch branch saat save in-flight mempertahankan outbox A tanpa mencemari B',
+    () async {
+      var storeId = 'store-a';
+      final remote = FakeSavedOrderRemote()
+        ..syncStarted = Completer<SavedOrderSyncRequest>()
+        ..syncGate = Completer<void>()
+        ..fetchesByStore['store-b'] = Future.value(const []);
+      final database = AppDatabase.forTesting();
+      final container = ProviderContainer(
+        overrides: [
+          currentUserIdProvider.overrideWithValue('user-a'),
+          profileProvider.overrideWith(
+            (ref) async => Profile(
+              id: 'user-a',
+              fullName: 'Kasir',
+              email: 'user-a@example.com',
+              storeId: storeId,
+              createdAt: DateTime(2026, 1, 1),
+            ),
+          ),
+          appDatabaseProvider.overrideWithValue(database),
+          savedOrderRemoteDataSourceProvider.overrideWithValue(remote),
+          savedOrderSyncRemoteDataSourceProvider.overrideWithValue(remote),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(database.close);
+      await initialize(container);
+
+      final pendingSave = container
+          .read(savedOrdersProvider.notifier)
+          .saveOrder('Pesanan Branch A', const []);
+      final request = await remote.syncStarted!.future;
+      final beforeSwitch = await database.select(database.syncOutbox).getSingle();
+      expect(beforeSwitch.storeId, 'store-a');
+      expect(beforeSwitch.operationId, request.operationId);
+
+      storeId = 'store-b';
+      container.invalidate(profileProvider);
+      await container.read(profileProvider.future);
+      container.read(authEpochProvider.notifier).bump();
+      expect(container.read(savedOrdersProvider), isEmpty);
+
+      remote.syncGate!.complete();
+      final result = await pendingSave;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(result.serverAcknowledged, isFalse);
+      expect(container.read(savedOrdersProvider), isEmpty);
+      final outbox = await database.select(database.syncOutbox).getSingle();
+      expect(outbox.storeId, 'store-a');
+    },
+  );
 }

@@ -6,6 +6,7 @@ import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/attendance/screens/manage_employees_screen.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
+import '../features/branches/screens/branch_management_screen.dart';
 import '../features/cash_shift/screens/cash_shift_screen.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
 import '../features/purchasing/screens/purchase_detail_screen.dart';
@@ -183,6 +184,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/access',
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: ManageAccessScreen()),
+          ),
+          GoRoute(
+            path: '/branches',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: BranchManagementScreen()),
           ),
           GoRoute(
             path: '/reports',
