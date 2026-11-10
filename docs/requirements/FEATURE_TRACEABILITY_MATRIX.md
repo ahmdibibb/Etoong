@@ -1,7 +1,7 @@
 # Etoong — Feature Traceability & Cross-Module Impact Matrix
 
-**Versi:** 1.2 | **Tanggal:** 6 November 2026 | **Status:** Phase 1B implemented dan terverifikasi lokal; hosted/device/UAT belum lulus  
-**Berdasarkan:** Requirements v1.2, laporan Phase 0–1A, baseline aktual, dan source repository. Path Phase 1B di bawah telah divalidasi; fitur fase berikutnya tetap konseptual sampai phase terkait.
+**Versi:** 1.3 | **Tanggal:** 6 November 2026 | **Status:** Phase 1B + Phase 2 local implemented dan terverifikasi lokal; hosted/device/UAT belum lulus
+**Berdasarkan:** Requirements v1.2, laporan Phase 0–2, baseline aktual, dan source repository. Path Phase 1B/2 di bawah telah divalidasi; fitur fase berikutnya tetap konseptual sampai phase terkait.
 
 ## A. Cara menggunakan
 
@@ -15,8 +15,8 @@
 | FTR ID | Modul/flow | Dependensi | Data & backend contract | Flutter components | Fase perubahan utama | HYB terkait | Acceptance criteria | Automated / integration coverage | Status |
 |---|---|---|---|---|---|---|---|---|---|
 | FTR-01 | Authentication & onboarding | auth, profile, store, route guard | Supabase auth; `profiles`, `stores`; bootstrap | Baseline, regression all phases, final UAT 6 | HYB-14, HYB-19 | register→verify→onboard→dashboard; relaunch tidak redirect loop |
-| FTR-02 | Organization & branch | owner membership, branch selection, RBAC | organizations/branches atau `stores` mapping; membership, RLS | 2 | HYB-14 | owner 3 cabang; kasir A hanya cabang A; raw RPC tidak bypass |
-| FTR-03 | Role/permissions | auth, memberships, devices | RBAC/RLS policies, RPC grants | 0/2; regression all | HYB-14 | grant/revoke teruji di hosted staging, tidak hanya UI |
+| FTR-02 | Organization & branch | owner membership, branch selection, RBAC | `organizations`, `organization_members`, `stores.organization_id/is_active`, `organization_backfill_issues`; `can_access_store`, hardened `current_store_id`, `list_authorized_branches`, `switch_active_branch`, `create_branch`, `update_branch_profile` | `Branch`, `BranchService`, `branchesProvider`, `BranchManagementScreen`, `BranchFormDialog`, route `/branches`, drawer/rail active branch | 2 | HYB-14 | owner 3 cabang; kasir A hanya cabang A; raw RPC tidak bypass | PGlite Phase 2 targeted 11/11 PASS; Flutter branch provider 9/9, UI/nav 27/27, matrix 8 viewport × scale 1.0/1.5 PASS | IMPLEMENTED locally; hosted RLS + two-connection gate BLOCKED |
+| FTR-03 | Role/permissions | auth, memberships, devices | RBAC/RLS policies, RPC grants, organization owner/admin vs store role per branch | `store_role_permissions` regression; no self-escalation | 0/2; regression all | HYB-14 | grant/revoke teruji di hosted staging, tidak hanya UI | PGlite Phase 2 RBAC targeted PASS (staff grant/revoke, nonaktif kehilangan izin, no self-escalation) | PARTIAL, hosted grant/revoke pending |
 | FTR-04 | Product catalog | product, category, prices, service, barcode | `products`, categories, product settings; sync cache | 2 untuk branch, 4 offline, 5 universal enhancements | HYB-01/02/03/19 | stock-tracked vs nontracked/jasa; category non-F&B tidak rusak |
 | FTR-05 | Inventory ledger | product, stock balances, locations, sales/receiving | `stock_movements`, balance source, RPC lock | 2/4/5 | HYB-02/07/08/18 | mutation append-only, stok final tak negatif, per branch benar |
 | FTR-06 | POS checkout online | catalog, stock, shift, payment, item snapshot | `transactions`, `transaction_items`, `create_transaction_with_items` (verify) | baseline; adapt 3/4 | HYB-02/03/05/09/12/16 | paid sale exactly once, shift correct, ledger & reports consistent |
@@ -68,9 +68,10 @@ Use a row per feature or journey in every implementation report:
 
 **No false-green rule:** feature completion requires its specified current-phase gate, not all future-phase tests. `implemented` without relevant test evidence is not `verified`.
 
-## E. Hasil gate Phase 1B per journey
+## E. Hasil gate Phase 1B dan Phase 2 per journey
 
 | Journey | Local automated | PGlite | Hosted staging | Device smoke | Deep UAT | Result |
 |---|---|---|---|---|---|---|
 | E2E-02 saved order create, edit, delete, reconnect, response lost | PASS | PASS | BLOCKED | NOT RUN | PENDING | Local engineering verified, integrasi hosted belum dibuktikan |
-| E2E-09 logout atau scope switch saat pending | PASS | PASS untuk tenant/RPC lokal | BLOCKED | NOT RUN | PENDING | Scope guard lokal verified, revocation hosted belum dibuktikan |
+| E2E-03 owner 3 cabang, kasir tidak dapat pilih/akses cabang lain | PASS | PASS (backfill deterministik, cross-org denial, cashier second membership, unauthorized switch, revocation, inactive branch) | BLOCKED | NOT RUN | PENDING | Server invariant lokal verified di PGlite; hosted RLS + two-connection belum dibuktikan |
+| E2E-09 logout atau branch/scope switch saat pending | PASS (branch switch + saved order scope) | PASS untuk tenant/RPC lokal | BLOCKED | NOT RUN | PENDING | Scope guard lokal dan immutable outbox verified; revocation hosted belum dibuktikan |

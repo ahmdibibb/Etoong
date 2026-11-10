@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../config/feature_flags.dart';
 import '../providers/auth_provider.dart';
+import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/rbac_provider.dart';
@@ -118,6 +119,15 @@ class AppDrawer extends ConsumerWidget {
     final profileAsync = ref.watch(profileProvider);
     final settings = ref.watch(settingsProvider);
     final cartCount = ref.watch(cartProvider).length;
+    final activeBranchName = ref.watch(branchesProvider).maybeWhen(
+      data: (branches) {
+        for (final branch in branches) {
+          if (branch.isCurrent) return branch.name;
+        }
+        return settings.storeName;
+      },
+      orElse: () => settings.storeName,
+    );
 
     // Deteksi route aktif saat ini
     String activeRoute = currentRoute ?? '';
@@ -150,7 +160,12 @@ class AppDrawer extends ConsumerWidget {
         child: Column(
           children: [
             // ─── Header Drawer ───
-            _buildDrawerHeader(context, profileAsync, settings),
+            _buildDrawerHeader(
+              context,
+              profileAsync,
+              settings,
+              activeBranchName,
+            ),
 
             // ─── Navigation List ───
             Expanded(
@@ -252,6 +267,14 @@ class AppDrawer extends ConsumerWidget {
                     route: '/settings',
                     isActive: activeRoute.startsWith('/settings'),
                   ),
+                  _buildMenuItem(
+                    context: context,
+                    icon: Icons.store_mall_directory_outlined,
+                    activeIcon: Icons.store_mall_directory_rounded,
+                    title: 'Kelola Cabang',
+                    route: '/branches',
+                    isActive: activeRoute.startsWith('/branches'),
+                  ),
                   if (canWidget(ref, Perm.staffManage))
                     _buildMenuItem(
                       context: context,
@@ -289,6 +312,7 @@ class AppDrawer extends ConsumerWidget {
     BuildContext context,
     AsyncValue<dynamic> profileAsync,
     SettingsState settings,
+    String activeBranchName,
   ) {
     final storeName = settings.storeName.isNotEmpty
         ? settings.storeName
@@ -310,50 +334,56 @@ class AppDrawer extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        width: 1,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.storefront_rounded,
-                      color: Colors.white,
-                      size: 19,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ETOONG',
-                        style: GoogleFonts.inter(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: 0.6,
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          width: 1,
                         ),
                       ),
-                      Text(
-                        'Point of Sale & Kasir',
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          color: const Color(0xFF94A3B8),
-                          fontWeight: FontWeight.w400,
-                        ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.storefront_rounded,
+                        color: Colors.white,
+                        size: 19,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ETOONG',
+                            style: GoogleFonts.inter(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          Text(
+                            'Point of Sale & Kasir',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: const Color(0xFF94A3B8),
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 icon: const Icon(
@@ -399,6 +429,52 @@ class AppDrawer extends ConsumerWidget {
                 error: (_, _) =>
                     _buildProfileCardContent('Kasir', 'K', storeName),
               ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.store_mall_directory_outlined,
+                  size: 18,
+                  color: Color(0xFFCBD5E1),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cabang aktif',
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          color: const Color(0xFF94A3B8),
+                        ),
+                      ),
+                      Text(
+                        activeBranchName.isEmpty
+                            ? 'Belum dipilih'
+                            : activeBranchName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],

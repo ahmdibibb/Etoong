@@ -3,26 +3,21 @@ import test from 'node:test';
 
 import {
   actAs,
+  checkoutV2,
   createPhase2Database,
   expectError,
+  openDefaultRegisterShift,
   seedStore,
 } from './phase2_helpers.mjs';
 
 async function sell(db, ids, { qty = 2, key = null, method = 'Cash' } = {}) {
-  return db.query(
-    `SELECT public.create_transaction_with_items(
-       $1, NULL, $2, $3, $4::jsonb, 0, FALSE, NULL, $5
-     ) AS payload;`,
-    [
-      `INV-${Math.random().toString(36).slice(2, 8)}`,
-      method,
-      ids.cashier,
-      JSON.stringify([
-        { product_id: ids.productTracked, quantity: qty, discount_amount: 0 },
-      ]),
-      key,
+  return checkoutV2(db, ids, {
+    method,
+    key: key ?? `ledger-sale-${crypto.randomUUID()}`,
+    items: [
+      { product_id: ids.productTracked, quantity: qty, discount_amount: 0 },
     ],
-  );
+  });
 }
 
 async function balance(db, productId) {
@@ -46,6 +41,7 @@ test('P2-03 ledger: setiap checkout/void menghasilkan tepat satu event', async (
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '31' });
   await actAs(db, ids.cashier);
+  await openDefaultRegisterShift(db, ids, { key: 'ledger-open-31' });
 
   await t.test('saldo awal tercatat sebagai opening_balance', async () => {
     const rows = await movements(db, ids.productTracked);
@@ -112,14 +108,11 @@ test('P2-03 ledger: setiap checkout/void menghasilkan tepat satu event', async (
 
   await t.test('produk jasa tidak menghasilkan mutasi stok', async () => {
     await actAs(db, ids.cashier);
-    await db.query(
-      `SELECT public.create_transaction_with_items(
-         'INV-SVC', NULL, 'Cash', $1, $2::jsonb, 0, FALSE, NULL, NULL);`,
-      [
-        ids.cashier,
-        JSON.stringify([{ product_id: ids.productService, quantity: 1 }]),
-      ],
-    );
+    await checkoutV2(db, ids, {
+      invoice: 'INV-SVC',
+      key: 'service-sale-31',
+      items: [{ product_id: ids.productService, quantity: 1 }],
+    });
     const rows = await movements(db, ids.productService);
     assert.equal(rows.length, 0);
   });
@@ -131,6 +124,7 @@ test('P2-03 ledger: otorisasi & penjagaan jalur tulis stok', async (t) => {
 
   await t.test('kasir tidak boleh void (T06)', async () => {
     await actAs(db, ids.cashier);
+    await openDefaultRegisterShift(db, ids, { key: 'ledger-open-32' });
     const sale = await sell(db, ids, { qty: 1 });
     await expectError(
       () =>

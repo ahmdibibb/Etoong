@@ -217,9 +217,9 @@ Lihat `FEATURE_TRACEABILITY_MATRIX.md` untuk relasi setiap fitur existing, tabel
 
 ## 12. Penggunaan dokumen dan kontrak dengan coding agent
 
-1. Simpan dokumen ini sebagai `docs/Etoong_Requirement_Hybrid_Offline_First_v1.2_2026-11-06.md`; biarkan v1.1 sebagai referensi historis, tetapi jangan jadikan dua versi aktif.
-2. **Jangan langsung mengganti** `docs/HYBRID_OFFLINE_IMPLEMENTATION_PLAN.md` yang sekarang berada di `D:\Etoong`. Bandingkan dengan draft `HYBRID_OFFLINE_IMPLEMENTATION_PLAN_v2_PROPOSED.md` dan buat revisi dengan mempertahankan temuan serta keputusan teknis yang sudah diverifikasi agent.
-3. Gunakan `FEATURE_TRACEABILITY_MATRIX.md` sebagai checklist impact lintas modul dan `DEVELOPMENT_QUALITY_GATES.md` sebagai gate tiap phase.
+1. Simpan dokumen ini sebagai `docs/requirements/Etoong_Requirement_Hybrid_Offline_First_v1.2_2026-11-06.md`; biarkan v1.1 sebagai referensi historis di `docs/archive/requirements/`, tetapi jangan jadikan dua versi aktif.
+2. **Jangan langsung mengganti** `docs/architecture/HYBRID_OFFLINE_IMPLEMENTATION_PLAN.md` yang sekarang berada di repository. Bandingkan dengan draft `HYBRID_OFFLINE_IMPLEMENTATION_PLAN_v2_PROPOSED.md` di `docs/archive/plans/` dan buat revisi dengan mempertahankan temuan serta keputusan teknis yang sudah diverifikasi agent.
+3. Gunakan `FEATURE_TRACEABILITY_MATRIX.md` sebagai checklist impact lintas modul dan `../quality/DEVELOPMENT_QUALITY_GATES.md` sebagai gate tiap phase.
 4. Prompt engineering lama yang hanya mengotorisasi Phase 0/1A bersifat **historis**. Prompt berikutnya harus spesifik mengotorisasi **Phase 1B saja** setelah preflight, tidak seluruh roadmap sekaligus.
 5. Pelaksanaan Phase 1B diawali design validation atas scope tenant/branch/register ID dan pengujian perubahan migration security pada hosted staging; jangan menyamakan local PGlite PASS dengan hosted RLS PASS.
 6. UAT final Phase 6 adalah target testing mendalam, tetapi minimal staging/security/financial smoke tetap diperlukan sebelum melanjutkan fase yang berdampak pada data nyata.

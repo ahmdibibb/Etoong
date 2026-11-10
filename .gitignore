@@ -49,4 +49,11 @@ android/app/build/
 # Environment secrets
 .env
 .env.*
-*.env.local
+*.env.local
+
+# Supabase CLI local state (project ref, linked project, pooler URL)
+supabase/.temp/
+
+# Local database backups must never be committed
+*.dump
+*.dump.gz

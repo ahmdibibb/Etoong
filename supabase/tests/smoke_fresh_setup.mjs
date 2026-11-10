@@ -62,11 +62,27 @@ await db.exec(`SELECT set_config('request.jwt.claim.sub', '${ids.cashier}', fals
                SELECT set_config('request.jwt.claim.role', 'authenticated', false);`);
 
 const items = JSON.stringify([{ product_id: ids.product, quantity: 2 }]);
-const res = await db.query(
-  `SELECT public.create_transaction_with_items($1, $2, 'Cash', $3, $4::jsonb) AS r;`,
-  ['INV-SMOKE-1', 36000, ids.cashier, items],
+const shift = await db.query(
+  `SELECT public.open_cash_shift_v2(
+     $1, 100000, 'Smoke shift', 'smoke-shift-1'
+   ) AS r;`,
+  [ids.store],
 );
-console.log('OK   create_transaction_with_items ->', JSON.stringify(res.rows[0].r).slice(0, 110));
+console.log('OK   open_cash_shift_v2 ->', JSON.stringify(shift.rows[0].r).slice(0, 110));
+const active = await db.query(
+  `SELECT public.get_active_cash_shift_v2($1) AS r;`,
+  [ids.store],
+);
+console.log('OK   get_active_cash_shift_v2 ->', JSON.stringify(active.rows[0].r).slice(0, 150));
+
+const res = await db.query(
+  `SELECT public.create_transaction_with_items_v2(
+     $1, $2, $3, 'Cash', $4, $5::jsonb,
+     0, FALSE, NULL, 'smoke-sale-1'
+   ) AS r;`,
+  [ids.store, 'INV-SMOKE-1', 36000, ids.cashier, items],
+);
+console.log('OK   create_transaction_with_items_v2 ->', JSON.stringify(res.rows[0].r).slice(0, 110));
 
 const held = (
   await db.query(
@@ -75,6 +91,7 @@ const held = (
   )
 ).rows[0].r;
 const heldSaleParams = [
+  ids.store,
   held.id,
   'INV-SMOKE-HELD-1',
   18000,
@@ -84,16 +101,16 @@ const heldSaleParams = [
 ];
 const heldSale = (
   await db.query(
-    `SELECT public.convert_held_order_to_sale(
-       $1, $2, $3, 'Cash', $4, $5::jsonb, 0, FALSE, NULL, $6
+    `SELECT public.convert_held_order_to_sale_v2(
+       $1, $2, $3, $4, 'Cash', $5, $6::jsonb, 0, FALSE, NULL, $7
      ) AS r;`,
     heldSaleParams,
   )
 ).rows[0].r;
 const heldSaleRetry = (
   await db.query(
-    `SELECT public.convert_held_order_to_sale(
-       $1, $2, $3, 'Cash', $4, $5::jsonb, 0, FALSE, NULL, $6
+    `SELECT public.convert_held_order_to_sale_v2(
+       $1, $2, $3, $4, 'Cash', $5, $6::jsonb, 0, FALSE, NULL, $7
      ) AS r;`,
     heldSaleParams,
   )
@@ -106,11 +123,6 @@ const moves = await db.query(
   [ids.product],
 );
 console.log(`      stok 10 -> ${stock.rows[0].current_stock}; ledger ${JSON.stringify(moves.rows)}`);
-
-const shift = await db.query(`SELECT public.open_cash_shift(100000) AS r;`);
-console.log('OK   open_cash_shift ->', JSON.stringify(shift.rows[0].r).slice(0, 110));
-const active = await db.query(`SELECT public.get_active_cash_shift() AS r;`);
-console.log('OK   get_active_cash_shift ->', JSON.stringify(active.rows[0].r).slice(0, 150));
 
 const stockAfterHeld = await db.query(
   `SELECT current_stock FROM public.products WHERE id = $1;`,
@@ -135,4 +147,4 @@ if (!okStock || !okLedger || !okHeld) {
   console.log('FAIL: stok/ledger tidak sesuai harapan');
   process.exit(1);
 }
-console.log('PASS snapshot fungsional: penjualan memotong stok, ledger tercatat, shift terbuka.');
+console.log('PASS snapshot fungsional: register shift, penjualan, saved order, stok, dan ledger valid.');

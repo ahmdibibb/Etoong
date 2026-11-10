@@ -189,3 +189,26 @@ Catatan gate eksternal:
 - iOS/iPad **NOT TESTED** pada Windows.
 - Deep manual UAT tetap **PENDING** sampai Phase 6.
 - Full Flutter runner lulus, tetapi tetap mencetak overflow legacy Rekap Kas dan Attendance yang sudah ada pada baseline. Temuan ini tidak diperbaiki dalam scope Phase 1B.
+
+## 11. Evidence Phase 2, 6 November 2026
+
+| Gate | Evidence aktual | Result |
+|---|---|---|
+| G-01 scope | Branch `feat/phase2-multibranch`; bekerja langsung di `D:\Etoong`; tidak ada commit, push, reset, clean, clone, atau worktree | PASS |
+| G-02 static analysis | `flutter analyze` | PASS, no issues |
+| G-03 Flutter regression | Branch provider 9/9; branch UI/nav 27/27; Saved Order Phase 1B 17/17; `flutter test` 310/310 | PASS |
+| G-04 DB/RPC | `npm.cmd test` di `supabase/tests` | PASS, 100/100 termasuk Phase 2 organization/branch 11/11 |
+| G-05 migration consistency | `npm.cmd run build:fresh`; `npm.cmd run smoke:fresh` | PASS, 29 migration source, 29 tabel publik, 70 fungsi |
+| G-06 authorization | `can_access_store`, hardened `current_store_id`, RLS/grants, cross-org denial, cashier second membership, revocation, inactive branch | PASS lokal; hosted BLOCKED |
+| G-07 tenant isolation | Direct `profiles.store_id` mutation ditolak; unauthorized `switch_active_branch` ditolak; `list_authorized_branches` hanya branch terotorisasi | PASS lokal |
+| G-08 Phase 1B preservation | In-flight Branch A tetap durable pada outbox `store-a`; ack stale tidak diterapkan ke Branch B | PASS |
+| G-09 traceability | ADR-008, FTR-02/03, E2E-03/09, dan plan Phase 2 diperbarui | PASS |
+| G-10 hygiene | `git diff --check`, high-confidence secret scan (JWT, private key, live key, Supabase token, AWS key), generated consistency | PASS; hanya warning CRLF, tidak ada pola secret |
+| G-13 responsive | 8 viewport x text scale 1.0/1.5, dialog 320x640, keyboard inset, loading/empty/error/long-name/unauthorized/in-progress | PASS |
+
+Catatan gate eksternal Phase 2:
+
+- Hosted migration, hosted RLS, dan authenticated two-connection security smoke tetap **BLOCKED** karena target staging, backup, credential, dan approval tidak tersedia.
+- Android interactive branch smoke **NOT RUN**; debug APK build PASS.
+- iOS/iPad **NOT TESTED** pada Windows.
+- Deep manual UAT E2E-03 tetap **PENDING** sampai Phase 6.

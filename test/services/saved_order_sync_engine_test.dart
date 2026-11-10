@@ -242,6 +242,15 @@ void main() {
     final operation = await db.select(db.syncOutbox).getSingle();
     expect(operation.syncStatus, 'syncing');
     expect(operation.serverAckAt, isNull);
+    expect(operation.userId, scope.userId);
+    expect(operation.storeId, scope.storeId);
+    expect(operation.operationId, request.operationId);
+    expect(operation.payloadHash, request.payloadHash);
+    expect(
+      await repository.loadVisible(otherScope),
+      isEmpty,
+      reason: 'ack scope A tidak boleh membuat aggregate pada scope B',
+    );
   });
 
   test('authorization error blocked dan tidak infinite retry', () async {

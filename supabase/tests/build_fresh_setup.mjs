@@ -6,55 +6,58 @@ import { PGlite } from '@electric-sql/pglite';
 
 const root = new URL('../', import.meta.url);
 const migDir = new URL('migrations/', root);
+const PHASE3_ENFORCE =
+  'deferred_migrations/20261109000200_phase3_register_enforce.sql';
 
 // Urutan terverifikasi. Beberapa file punya prasyarat tabel, jadi urutan
 // README lama (add_tax sebelum kalkulasi) TIDAK bisa dipakai di DB kosong.
+// Legacy SQL tidak lagi berada di migrations/ agar Supabase CLI tidak
+// memperingatkan/mencoba menerapkannya ulang; file tetap menjadi sumber
+// snapshot fresh melalui archive/legacy_sql/.
+const LEGACY = 'archive/legacy_sql/';
+
 const BASE = [
   'schema.sql',
-  'migrations/create_kalkulasi_tables.sql',
-  'migrations/add_tax_store_expense_guards.sql',
-  'migrations/add_transfer_payment_method.sql',
-  'migrations/fix_missing_subtotal_tax_columns.sql',
-  'migrations/phase3_discount_tax_exempt_void.sql',
-  'migrations/fix_security_audit_final.sql',
-  'migrations/harden_pricing_tax_void.sql',
-  'migrations/harden_create_transaction_rpc.sql',
-  'migrations/create_attendance_tables.sql',
-  'migrations/secure_employee_pin.sql',
-  'migrations/lock_expense_categories.sql',
-  'migrations/prepare_stock_opname.sql',
-  'migrations/fix_rpc_overload_and_stock_pricing.sql',
-  'migrations/create_stock_opname_tables.sql',
-  'migrations/20261102_phase1_business_onboarding.sql',
-  'migrations/20261102_phase1_require_legacy_business_profile.sql',
+  `${LEGACY}create_kalkulasi_tables.sql`,
+  `${LEGACY}add_tax_store_expense_guards.sql`,
+  `${LEGACY}add_transfer_payment_method.sql`,
+  `${LEGACY}fix_missing_subtotal_tax_columns.sql`,
+  `${LEGACY}phase3_discount_tax_exempt_void.sql`,
+  `${LEGACY}fix_security_audit_final.sql`,
+  `${LEGACY}harden_pricing_tax_void.sql`,
+  `${LEGACY}harden_create_transaction_rpc.sql`,
+  `${LEGACY}create_attendance_tables.sql`,
+  `${LEGACY}secure_employee_pin.sql`,
+  `${LEGACY}lock_expense_categories.sql`,
+  `${LEGACY}prepare_stock_opname.sql`,
+  `${LEGACY}fix_rpc_overload_and_stock_pricing.sql`,
+  `${LEGACY}create_stock_opname_tables.sql`,
+  'migrations/20261102000000_phase1_business_onboarding.sql',
+  'migrations/20261102000100_phase1_require_legacy_business_profile.sql',
 ];
 
-const phase2 = (await readdir(migDir))
-  .filter((f) => f.startsWith('20261103_phase2_') && f.endsWith('.sql'))
+const baseMigrationNames = new Set([
+  '20261102000000_phase1_business_onboarding.sql',
+  '20261102000100_phase1_require_legacy_business_profile.sql',
+]);
+
+// Urutkan migration berdasarkan timestamp agar nama phase tidak melompati dependency.
+const forwardMigrations = (await readdir(migDir))
+  .filter(
+    (f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f) && !baseMigrationNames.has(f),
+  )
   .sort()
   .map((f) => `migrations/${f}`);
 
-const phase3 = (await readdir(migDir))
-  .filter((f) => /^\d{8}_phase3_.*\.sql$/.test(f))
-  .sort()
-  .map((f) => `migrations/${f}`);
-
-const phase0Hardening = (await readdir(migDir))
-  .filter((f) => /^\d{8}_phase0_.*\.sql$/.test(f))
-  .sort()
-  .map((f) => `migrations/${f}`);
-
-const phase1b = (await readdir(migDir))
-  .filter((f) => /^\d{8}_phase1b_.*\.sql$/.test(f))
-  .sort()
-  .map((f) => `migrations/${f}`);
-
-const ORDER = [...BASE, ...phase2, ...phase3, ...phase0Hardening, ...phase1b];
+const ORDER = [
+  ...BASE,
+  ...forwardMigrations,
+];
 
 // Perbaikan non-destruktif: pernyataan ini ambigu bila ada dua overload.
 const REPAIRS = [
   {
-    file: 'migrations/fix_security_audit_final.sql',
+    file: 'archive/legacy_sql/fix_security_audit_final.sql',
     from: 'COMMENT ON FUNCTION public.create_transaction_with_items IS',
     to: 'COMMENT ON FUNCTION public.create_transaction_with_items(TEXT, INTEGER, TEXT, UUID, JSONB) IS',
   },
@@ -63,7 +66,9 @@ const REPAIRS = [
 let snapshot = `-- ============================================================
 -- ETOONG / KOPRAS — FRESH INSTALL SNAPSHOT (Phase 1 + Phase 2 + Phase 3)
 -- Dihasilkan & diverifikasi oleh supabase/tests/build_fresh_setup.mjs
--- Sumber kebenaran: supabase/migrations/ (urutan di bawah).
+-- Sumber kebenaran: supabase/migrations/ + supabase/archive/legacy_sql/ (urutan di bawah).
+-- Stage 3 Enforce tidak termasuk snapshot ini. Generator memverifikasinya
+-- secara terpisah dari ${PHASE3_ENFORCE}; penerapan memerlukan approval khusus.
 -- Jalankan SEKALI pada project Supabase baru di SQL Editor.
 -- ============================================================
 --
@@ -79,9 +84,10 @@ for (const rel of ORDER) {
   for (const r of REPAIRS) {
     if (r.file === rel) sql = sql.split(r.from).join(r.to);
   }
-  snapshot += `\n-- ================= ${rel} =================\n\n${sql}\n`;
+  snapshot += `\n-- ================= ${rel} =================\n\n${sql.trimEnd()}\n`;
 }
 
+snapshot = `${snapshot.trimEnd()}\n`;
 await writeFile(new URL('complete_fresh_setup.sql', root), snapshot, 'utf8');
 console.log(`Snapshot ditulis: supabase/complete_fresh_setup.sql (${ORDER.length} file sumber).`);
 
@@ -126,7 +132,8 @@ const expectTables = [
   'suppliers','purchase_invoices','purchase_invoice_items',
   'goods_receipts','goods_receipt_items','cash_shifts','cash_shift_movements',
   'rpc_idempotency','legacy_account_repair_issues','saved_orders',
-  'saved_order_sync_operations',
+  'saved_order_sync_operations','organizations','organization_members',
+  'organization_backfill_issues','registers',
 ];
 const expectFns = [
   'create_transaction_with_items','void_transaction','get_daily_summaries',
@@ -143,6 +150,14 @@ const expectFns = [
   'require_store_permission','complete_business_onboarding','get_business_onboarding',
   'save_business_profile','save_business_type','save_held_order',
   'delete_held_order','convert_held_order_to_sale','sync_saved_order_operation',
+  'organization_role_of','can_access_store','ensure_store_organization',
+  'list_authorized_branches','create_branch','switch_active_branch',
+  'update_organization_profile','update_branch_profile','set_branch_active',
+  'upsert_organization_member','deactivate_organization_member',
+  'list_authorized_registers','create_register','update_register','set_register_active',
+  'open_cash_shift_v2','get_active_cash_shift_v2','create_transaction_with_items_v2',
+  'convert_held_order_to_sale_v2','record_cash_movement_v2',
+  'get_cash_shift_summary_v2','close_cash_shift_v2',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);
@@ -216,6 +231,34 @@ if (
   missingT.length || missingF.length || missingRpc.length ||
   missingTable.length || !savedOrdersRlsOk
 ) {
+  process.exit(1);
+}
+
+try {
+  await db.exec(await readFile(new URL(PHASE3_ENFORCE, root), 'utf8'));
+  const enforceState = (
+    await db.query(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM pg_trigger
+          WHERE tgname = 'trg_enforce_phase3_transaction_context'
+            AND NOT tgisinternal
+        ) AS enforcement_trigger,
+        EXISTS (
+          SELECT 1 FROM pg_trigger
+          WHERE tgname IN (
+            'trg_assign_default_register_to_legacy_shift',
+            'trg_assign_register_from_legacy_shift'
+          ) AND NOT tgisinternal
+        ) AS compatibility_trigger;
+    `)
+  ).rows[0];
+  if (!enforceState.enforcement_trigger || enforceState.compatibility_trigger) {
+    throw new Error('trigger Enforce/compatibility tidak berada pada state final');
+  }
+  console.log('OK   deferred Phase 3 Enforce valid setelah Foundation + Expand');
+} catch (error) {
+  console.log('FAIL deferred Phase 3 Enforce:', error.message);
   process.exit(1);
 }
 console.log('PASS semua tabel & fungsi (skema + pemakaian aplikasi) tersedia.');

@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../config/supabase_config.dart';
 import '../../../config/supabase_tables.dart';
 import '../../../utils/app_logger.dart';
@@ -5,23 +7,30 @@ import '../../../utils/idempotency.dart';
 import '../models/cash_shift.dart';
 
 /// Akses shift kasir. Semua aksi lewat RPC agar:
-/// - hanya satu shift terbuka per toko (unique index parsial di server),
+/// - hanya satu shift terbuka per register dan per kasir,
 /// - tutup shift dihitung server dari transaksi sebenarnya,
 /// - retry aman (idempotency key).
 class CashShiftRepository {
-  final _client = SupabaseConfig.client;
+  CashShiftRepository({SupabaseClient? client}) : _providedClient = client;
+
+  final SupabaseClient? _providedClient;
+
+  SupabaseClient get _client => _providedClient ?? SupabaseConfig.client;
 
   static const String _columns =
-      'id, store_id, shift_number, status, opening_cash, expected_cash, '
+      'id, store_id, register_id, shift_number, status, opening_cash, expected_cash, '
       'closing_cash, cash_difference, cash_sales, non_cash_sales, '
       'voided_cash_total, cash_in_total, cash_out_total, transaction_count, '
       'notes, closing_notes, difference_reason, opened_by, closed_by, '
       'opened_at, closed_at';
 
   /// Shift yang sedang terbuka untuk pengguna/toko ini (null bila tidak ada).
-  Future<CashShift?> fetchActiveShift() async {
+  Future<CashShift?> fetchActiveShift(String registerId) async {
     try {
-      final response = await _client.rpc('get_active_cash_shift');
+      final response = await _client.rpc(
+        'get_active_cash_shift_v2',
+        params: {'p_register_id': registerId},
+      );
       if (response == null) return null;
       final map = Map<String, dynamic>.from(response as Map);
       if (map.isEmpty || map['id'] == null) return null;
@@ -39,13 +48,15 @@ class CashShiftRepository {
 
   /// Buka shift baru.
   Future<Map<String, dynamic>> openShift({
+    required String registerId,
     required int openingCash,
     String? notes,
     required String idempotencyKey,
   }) async {
     final response = await _client.rpc(
-      'open_cash_shift',
+      'open_cash_shift_v2',
       params: {
+        'p_register_id': registerId,
         'p_opening_cash': openingCash,
         'p_notes': notes,
         'p_idempotency_key': idempotencyKey,
@@ -57,7 +68,7 @@ class CashShiftRepository {
   /// Ringkasan shift (hanya pemilik shift, `reports.view`, atau `shift.manage`).
   Future<CashShift> fetchSummary(String shiftId) async {
     final response = await _client.rpc(
-      'get_cash_shift_summary',
+      'get_cash_shift_summary_v2',
       params: {'p_shift_id': shiftId},
     );
     return CashShift.fromJson(Map<String, dynamic>.from(response as Map));
@@ -69,14 +80,16 @@ class CashShiftRepository {
     required String type,
     required int amount,
     required String reason,
+    required String idempotencyKey,
   }) async {
     final response = await _client.rpc(
-      'record_cash_movement',
+      'record_cash_movement_v2',
       params: {
         'p_shift_id': shiftId,
         'p_type': type,
         'p_amount': amount,
         'p_reason': reason,
+        'p_idempotency_key': idempotencyKey,
       },
     );
     return Map<String, dynamic>.from(response as Map);
@@ -89,15 +102,17 @@ class CashShiftRepository {
     String? differenceReason,
     String? closingNotes,
     required String idempotencyKey,
+    String? managerOverrideReason,
   }) async {
     final response = await _client.rpc(
-      'close_cash_shift',
+      'close_cash_shift_v2',
       params: {
         'p_shift_id': shiftId,
         'p_closing_cash': closingCash,
         'p_difference_reason': differenceReason,
         'p_closing_notes': closingNotes,
         'p_idempotency_key': idempotencyKey,
+        'p_manager_override_reason': managerOverrideReason,
       },
     );
     return Map<String, dynamic>.from(response as Map);

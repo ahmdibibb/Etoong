@@ -1,7 +1,7 @@
 # Etoong Architecture Decisions
 
 **Tanggal pembaruan:** 6 November 2026  
-**Scope:** Hybrid Offline-First, Phase 1B
+**Scope:** Hybrid Offline-First, Phase 1B; Phase 2 Organization & Multi-Branch Foundation
 
 ## ADR-001: Outbox durable dengan server operation receipt
 
@@ -155,3 +155,31 @@ Gunakan warna, typography, modal width, dan adaptive pattern existing. Status se
 
 - Perubahan visual kecil dan terukur.
 - Existing contrast issues di luar komponen yang disentuh tidak diperluas ke scope ini.
+
+## ADR-008: `stores` tetap branch fisik; organization ditambahkan di atasnya
+
+**Status:** Accepted untuk Phase 2
+
+### Context
+
+Phase 2 membutuhkan identitas tenant lintas branch dan secure branch switching, tetapi `stores.id` sudah menjadi branch identity de facto di seluruh operasional (`products`, `transactions`, `stock_movements`, `purchasing`, `opname`, `shifts`, `saved_orders`, receipt sync, RLS, RPC, dan Drift). Saved Order Sync mengikat receipt dan outbox secara immutable ke `store_id`.
+
+### Decision
+
+Option A: `stores.id` tetap branch ID. Lapisan `organizations` + `organization_members` ditambahkan di atas `stores`; `stores.organization_id` (nullable selama legacy review) menghubungkan branch ke organisasi. Tidak ada tabel `branches` paralel, rename massal, atau pemindahan data operasional.
+
+`profiles.store_id` hanya **active branch pointer**, bukan bukti otorisasi. `current_store_id()` di-hardening agar mengembalikan pointer hanya bila `can_access_store(store_id, auth.uid())` lulus (branch aktif dan actor owner branch / owner-admin organisasi / anggota branch aktif). Policy existing yang membandingkan `store_id = current_store_id()` otomatis default-deny setelah revocation, deactivation, atau pointer legacy invalid.
+
+Backfill deterministik dan replay-safe: store milik owner sama dipetakan ke satu organisasi ber-ID UUID owner; store tanpa owner dicatat pada `organization_backfill_issues`, bukan ditebak. Branch switching hanya melalui RPC `switch_active_branch`; setelah acknowledgement server, client invalidate `profileProvider` lalu menaikkan `authEpochProvider`.
+
+### Alternatives
+
+- Option B: tabel `branches` paralel dengan mapping/rewrite seluruh FK dan dual identity di setiap boundary. Ditolak karena blast radius dan biaya maintenance tidak sebanding dengan manfaat pada model repository aktual.
+- Biarkan `profiles.store_id` sebagai otorisasi: ditolak karena pointer stale/forged tetap memberi akses tenant.
+
+### Consequences
+
+- Migration additive dan forward-only; tidak diterapkan ke hosted dalam sesi ini.
+- Drift dan Phase 1B outbox tidak berubah; pending Branch A tetap durable dan tidak dipindahkan saat switch.
+- RLS/grants baru wajib diverifikasi PGlite; hosted RLS dan two-connection concurrency tetap gate terpisah.
+- Organization-wide reporting, stock transfer, register, dan mandatory shift tetap deferred ke fase berikutnya.

@@ -5,16 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/register_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/idempotency.dart';
 import '../../../utils/responsive.dart';
 import '../models/cash_shift.dart';
 import '../providers/cash_shift_providers.dart';
+import '../../../models/register.dart';
 
 /// Layar shift kasir: buka shift, catat kas masuk/keluar, tutup & rekonsiliasi.
 ///
-/// Semua angka dihitung server. Layar ini menampilkan hasil `get_cash_shift_summary`
+/// Semua angka dihitung server. Layar ini menampilkan hasil `get_cash_shift_summary_v2`
 /// setelah setiap aksi supaya kasir melihat angka yang sama dengan laporan.
 class CashShiftScreen extends ConsumerWidget {
   const CashShiftScreen({super.key});
@@ -23,6 +26,9 @@ class CashShiftScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeAsync = ref.watch(activeShiftProvider);
     final historyAsync = ref.watch(shiftHistoryProvider);
+    final registersAsync = ref.watch(authorizedRegistersProvider);
+    final selectedAsync = ref.watch(selectedRegisterProvider);
+    final selectedRegister = selectedAsync.asData?.value;
     final canOpen = canWidget(ref, Perm.shiftOpen);
     final canClose = canWidget(ref, Perm.shiftClose);
     final canMovement = canWidget(ref, Perm.shiftCashMovement);
@@ -35,6 +41,7 @@ class CashShiftScreen extends ConsumerWidget {
             tooltip: 'Muat ulang',
             icon: const Icon(Icons.refresh),
             onPressed: () {
+              ref.read(selectedRegisterProvider.notifier).refresh();
               ref.read(activeShiftProvider.notifier).refresh();
               ref.read(shiftHistoryProvider.notifier).refresh();
             },
@@ -50,6 +57,11 @@ class CashShiftScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
+                _RegisterContextCard(
+                  registersAsync: registersAsync,
+                  selectedAsync: selectedAsync,
+                ),
+                const SizedBox(height: 16),
                 activeAsync.when(
                   loading: () => const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
@@ -61,7 +73,10 @@ class CashShiftScreen extends ConsumerWidget {
                         ref.read(activeShiftProvider.notifier).refresh(),
                   ),
                   data: (shift) => shift == null
-                      ? _OpenShiftCard(enabled: canOpen)
+                      ? _OpenShiftCard(
+                          enabled: canOpen && selectedRegister != null,
+                          missingRegister: selectedRegister == null,
+                        )
                       : _ActiveShiftCard(
                           shift: shift,
                           canClose: canClose,
@@ -100,6 +115,122 @@ class CashShiftScreen extends ConsumerWidget {
   }
 }
 
+class _RegisterContextCard extends ConsumerWidget {
+  const _RegisterContextCard({
+    required this.registersAsync,
+    required this.selectedAsync,
+  });
+
+  final AsyncValue<List<Register>> registersAsync;
+  final AsyncValue<Register?> selectedAsync;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: registersAsync.when(
+        loading: () => const Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 12),
+            Expanded(child: Text('Memuat register cabang...')),
+          ],
+        ),
+        error: (error, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Register cabang gagal dimuat.'),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () {
+                  ref.invalidate(authorizedRegistersProvider);
+                  ref.read(selectedRegisterProvider.notifier).refresh();
+                },
+                child: const Text('Coba lagi'),
+              ),
+            ),
+          ],
+        ),
+        data: (registers) {
+          if (registers.isEmpty) {
+            return const Text(
+              'Tidak ada register aktif di cabang ini. Hubungi pemilik toko.',
+              style: TextStyle(color: AppColors.textSecondary),
+            );
+          }
+          final selected = selectedAsync.asData?.value;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Register perangkat ini',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Pilih laci kas yang dipakai pada perangkat ini. Pilihan tetap divalidasi server.',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: registers.any((item) => item.id == selected?.id)
+                    ? selected?.id
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Register',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final register in registers)
+                    DropdownMenuItem(
+                      value: register.id,
+                      child: Text(register.label),
+                    ),
+                ],
+                onChanged: selectedAsync.isLoading
+                    ? null
+                    : (id) async {
+                        final chosen = registers
+                            .where((item) => item.id == id)
+                            .firstOrNull;
+                        await ref
+                            .read(selectedRegisterProvider.notifier)
+                            .select(chosen);
+                      },
+              ),
+              if (selected?.hasOpenShift == true &&
+                  selected?.activeShiftOwnerId != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  selected!.activeShiftOwnerId ==
+                          ref.read(currentUserIdProvider)
+                      ? 'Shift Anda sedang aktif pada register ini.'
+                      : 'Register ini sedang dipakai kasir lain.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _ErrorBox extends StatelessWidget {
   const _ErrorBox({required this.message, required this.onRetry});
 
@@ -126,9 +257,10 @@ class _ErrorBox extends StatelessWidget {
 }
 
 class _OpenShiftCard extends ConsumerStatefulWidget {
-  const _OpenShiftCard({required this.enabled});
+  const _OpenShiftCard({required this.enabled, required this.missingRegister});
 
   final bool enabled;
+  final bool missingRegister;
 
   @override
   ConsumerState<_OpenShiftCard> createState() => _OpenShiftCardState();
@@ -225,10 +357,12 @@ class _OpenShiftCardState extends ConsumerState<_OpenShiftCard> {
               ),
             ),
             if (!widget.enabled)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
-                  'Peran Anda tidak memiliki izin membuka shift.',
+                  widget.missingRegister
+                      ? 'Pilih register terlebih dahulu.'
+                      : 'Peran Anda tidak memiliki izin membuka shift.',
                   style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ),
@@ -368,54 +502,36 @@ class _ActiveShiftCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              if (canMovement) ...[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    onPressed: () =>
-                        _openMovementSheet(context, ref, 'cash_in'),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Kas masuk'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    onPressed: () =>
-                        _openMovementSheet(context, ref, 'cash_out'),
-                    icon: const Icon(Icons.remove, size: 16),
-                    label: const Text('Kas keluar'),
-                  ),
-                ),
-              ],
-              if (canClose) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.goldBase,
-                    ),
-                    onPressed: () => _openCloseSheet(context, shift),
-                    icon: const Icon(Icons.lock_outline, size: 16),
-                    label: const Text('Tutup'),
-                  ),
-                ),
-              ],
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final movementRow = Row(
+                children: [
+                  Expanded(child: _movementButton(context, ref, 'cash_in')),
+                  const SizedBox(width: 8),
+                  Expanded(child: _movementButton(context, ref, 'cash_out')),
+                ],
+              );
+              final closeButton = _closeButton(context);
+
+              if (constraints.maxWidth < 440) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (canMovement) movementRow,
+                    if (canMovement && canClose) const SizedBox(height: 8),
+                    if (canClose) closeButton,
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  if (canMovement) Expanded(flex: 2, child: movementRow),
+                  if (canMovement && canClose) const SizedBox(width: 8),
+                  if (canClose) Expanded(child: closeButton),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -442,6 +558,31 @@ class _ActiveShiftCard extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _movementButton(BuildContext context, WidgetRef ref, String type) {
+    final isCashIn = type == 'cash_in';
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
+      ),
+      onPressed: () => _openMovementSheet(context, ref, type),
+      icon: Icon(isCashIn ? Icons.add : Icons.remove, size: 16),
+      label: Text(isCashIn ? 'Kas masuk' : 'Kas keluar'),
+    );
+  }
+
+  Widget _closeButton(BuildContext context) {
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.goldBase,
+      ),
+      onPressed: () => _openCloseSheet(context, shift),
+      icon: const Icon(Icons.lock_outline, size: 16),
+      label: const Text('Tutup shift'),
     );
   }
 
@@ -482,6 +623,7 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _reasonController = TextEditingController();
+  final String _idempotencyKey = Idempotency.newKey('cash-movement');
   bool _saving = false;
 
   bool get _isCashIn => widget.type == 'cash_in';
@@ -566,6 +708,7 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
           type: widget.type,
           amount: int.parse(_amountController.text.trim()),
           reason: _reasonController.text.trim(),
+          idempotencyKey: _idempotencyKey,
         );
 
     if (!mounted) return;
@@ -597,6 +740,7 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
   final _closingController = TextEditingController();
   final _reasonController = TextEditingController();
   final _notesController = TextEditingController();
+  final _overrideReasonController = TextEditingController();
   final String _idempotencyKey = Idempotency.newKey('shift-close');
   bool _saving = false;
 
@@ -605,6 +749,7 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
     _closingController.dispose();
     _reasonController.dispose();
     _notesController.dispose();
+    _overrideReasonController.dispose();
     super.dispose();
   }
 
@@ -618,6 +763,9 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final difference = _difference;
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final isForcedClose =
+        widget.shift.openedBy != null && widget.shift.openedBy != currentUserId;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
@@ -654,6 +802,20 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
                 return null;
               },
             ),
+            if (isForcedClose) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _overrideReasonController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Alasan manager menutup shift kasir',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => (value == null || value.trim().length < 3)
+                    ? 'Alasan manager override wajib diisi'
+                    : null,
+              ),
+            ],
             if (difference != null) ...[
               const SizedBox(height: 8),
               Container(
@@ -783,6 +945,9 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
               ? null
               : _notesController.text.trim(),
           idempotencyKey: _idempotencyKey,
+          managerOverrideReason: _overrideReasonController.text.trim().isEmpty
+              ? null
+              : _overrideReasonController.text.trim(),
         );
 
     if (!mounted) return;

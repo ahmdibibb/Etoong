@@ -130,7 +130,7 @@ async function scalar(db, sql, params = []) {
 
 async function applyPhase1Migrations(db) {
   const filenames = (await readdir(migrationsUrl))
-    .filter((name) => name.startsWith('20261102_phase1_') && name.endsWith('.sql'))
+    .filter((name) => /^20261102\d{6}_phase1_.*\.sql$/.test(name))
     .sort();
   for (const filename of filenames) {
     const sql = await readFile(new URL(filename, migrationsUrl), 'utf8');

@@ -7,19 +7,27 @@ import { PGlite } from '@electric-sql/pglite';
 
 const migrationsUrl = new URL('../migrations/', import.meta.url);
 const baselineUrl = new URL('./fixtures/phase2_baseline.sql', import.meta.url);
+const phase3EnforceUrl = new URL(
+  '../deferred_migrations/20261109000200_phase3_register_enforce.sql',
+  import.meta.url,
+);
 
 /** Jalankan seluruh migration Phase 2 berurutan di atas baseline. */
-export async function createPhase2Database() {
+export async function createPhase2Database(options = {}) {
   const db = new PGlite();
   await db.exec(await readFile(baselineUrl, 'utf8'));
+
+  if (options.beforeMigrations) {
+    await options.beforeMigrations(db);
+  }
 
   const files = (await readdir(migrationsUrl))
     .filter(
       (f) =>
-        (f.startsWith('20261103_phase2_') ||
-          /^\d{8}_phase3_/.test(f) ||
-          /^\d{8}_phase0_/.test(f) ||
-          /^\d{8}_phase1b_/.test(f)) &&
+        (/^\d{14}_phase2_/.test(f) ||
+          /^\d{14}_phase3_/.test(f) ||
+          /^\d{14}_phase0_/.test(f) ||
+          /^\d{14}_phase1b_/.test(f)) &&
         f.endsWith('.sql'),
     )
     .sort();
@@ -31,6 +39,10 @@ export async function createPhase2Database() {
     } catch (error) {
       throw new Error(`Migration ${file} gagal: ${error.message}`);
     }
+  }
+
+  if (options.phase3Enforce) {
+    await db.exec(await readFile(phase3EnforceUrl, 'utf8'));
   }
 
   return { db, files };
@@ -55,6 +67,90 @@ export async function expectError(fn, matcher) {
     return error;
   }
   throw new Error('Operasi seharusnya ditolak, tetapi berhasil.');
+}
+
+export async function openDefaultRegisterShift(
+  db,
+  ids,
+  { openingCash = 0, notes = null, key = `open-${crypto.randomUUID()}` } = {},
+) {
+  return db.query(
+    `SELECT public.open_cash_shift_v2($1, $2, $3, $4) AS payload;`,
+    [ids.store, openingCash, notes, key],
+  );
+}
+
+export async function checkoutV2(
+  db,
+  ids,
+  {
+    registerId = ids.store,
+    invoice = null,
+    totalAmount = null,
+    method = 'Cash',
+    cashierId = ids.cashier,
+    items = [{ product_id: ids.productTracked, quantity: 1 }],
+    discountAmount = 0,
+    isTaxExempt = false,
+    taxExemptReason = null,
+    key = `sale-${crypto.randomUUID()}`,
+  } = {},
+) {
+  return db.query(
+    `SELECT public.create_transaction_with_items_v2(
+       $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10
+     ) AS payload;`,
+    [
+      registerId,
+      invoice ?? `INV-${key}`,
+      totalAmount,
+      method,
+      cashierId,
+      JSON.stringify(items),
+      discountAmount,
+      isTaxExempt,
+      taxExemptReason,
+      key,
+    ],
+  );
+}
+
+export async function closeShiftV2(
+  db,
+  shiftId,
+  {
+    closingCash,
+    differenceReason = null,
+    closingNotes = null,
+    key = `close-${crypto.randomUUID()}`,
+    managerOverrideReason = null,
+  },
+) {
+  return db.query(
+    `SELECT public.close_cash_shift_v2($1, $2, $3, $4, $5, $6) AS payload;`,
+    [
+      shiftId,
+      closingCash,
+      differenceReason,
+      closingNotes,
+      key,
+      managerOverrideReason,
+    ],
+  );
+}
+
+export async function recordCashMovementV2(
+  db,
+  shiftId,
+  type,
+  amount,
+  reason,
+  key = `movement-${crypto.randomUUID()}`,
+) {
+  return db.query(
+    `SELECT public.record_cash_movement_v2($1, $2, $3, $4, $5) AS payload;`,
+    [shiftId, type, amount, reason, key],
+  );
 }
 
 /** Seed satu toko dengan pemilik + produk, mengembalikan id-id penting. */

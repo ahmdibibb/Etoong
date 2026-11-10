@@ -22,8 +22,8 @@ lib/services/
 lib/providers/
 └── stock_opname_provider.dart             # Riverpod providers
 
-supabase/migrations/
-└── create_stock_opname_tables.sql         # Database schema
+supabase/archive/legacy_sql/
+└── create_stock_opname_tables.sql         # Baseline legacy (TIDAK dijalankan ulang oleh CLI)
 ```
 
 ## Alur Penggunaan

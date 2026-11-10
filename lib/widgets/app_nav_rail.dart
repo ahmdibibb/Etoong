@@ -124,6 +124,12 @@ class AppNavRail extends ConsumerWidget {
       label: 'Pengaturan',
       route: '/settings',
     ),
+    const NavRailDestination(
+      icon: Icons.store_mall_directory_outlined,
+      activeIcon: Icons.store_mall_directory_rounded,
+      label: 'Cabang',
+      route: '/branches',
+    ),
   ];
 
   @override

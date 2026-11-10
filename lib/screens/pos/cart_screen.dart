@@ -16,6 +16,10 @@ import '../../providers/ticket_provider.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
 import '../../features/rekap_kas/providers/rekap_kas_providers.dart';
+import '../../features/cash_shift/models/cash_shift.dart';
+import '../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../models/register.dart';
+import '../../providers/register_provider.dart';
 import '../../utils/date_range.dart';
 import '../../utils/idempotency.dart';
 import '../../services/receipt_service.dart';
@@ -33,6 +37,39 @@ Future<void> persistSavedOrderBeforeClearingCart({
   clearCart();
 }
 
+String? checkoutRegisterShiftBlockReason({
+  required Register? register,
+  required CashShift? shift,
+  required String? userId,
+}) {
+  if (userId == null) {
+    return 'Sesi login telah berakhir. Silakan login ulang.';
+  }
+  if (register == null) {
+    return 'Pilih register di menu Shift Kasir sebelum menerima pembayaran.';
+  }
+  if (!register.isActive) return 'Register yang dipilih sudah tidak aktif.';
+  if (shift == null || !shift.isOpen) {
+    return 'Buka shift pada register yang dipilih sebelum menerima pembayaran.';
+  }
+  if (shift.registerId != register.id) {
+    return 'Shift aktif tidak sesuai dengan register yang dipilih.';
+  }
+  if (shift.openedBy != userId) {
+    return 'Shift register ini dibuka oleh kasir lain.';
+  }
+  return null;
+}
+
+Future<bool> runCheckoutWhenAuthorized({
+  required String? blockReason,
+  required Future<void> Function() checkout,
+}) async {
+  if (blockReason != null) return false;
+  await checkout();
+  return true;
+}
+
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
@@ -46,6 +83,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   /// Kunci idempotensi checkout: dibentuk sekali per percobaan pembayaran dan
   /// dipakai ulang saat retry agar transaksi/stok tidak terduplikasi.
   String? _checkoutIdempotencyKey;
+  String? _checkoutInvoiceNumber;
   String _selectedPaymentMethod = PaymentMethods.tunaiLabel;
   int _receivedAmount = 0;
   final _amountController = TextEditingController();
@@ -1851,30 +1889,35 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     int? receivedAmount,
     int? changeAmount,
   }) async {
+    final userId = ref.read(currentUserProvider)?.id;
+    final register = ref.read(selectedRegisterProvider).asData?.value;
+    final activeShift = ref.read(activeShiftProvider).asData?.value;
+    final blockReason = checkoutRegisterShiftBlockReason(
+      register: register,
+      shift: activeShift,
+      userId: userId,
+    );
+    if (blockReason != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(blockReason), backgroundColor: AppTheme.error),
+        );
+      }
+      return;
+    }
+    final cashierId = userId!;
+
     setState(() => _isProcessing = true);
 
     try {
       final cart = ref.read(cartProvider);
       final subtotal = ref.read(cartTotalProvider);
-      final userId = ref.read(currentUserProvider)?.id;
-
-      if (userId == null) {
-        if (mounted) {
-          setState(() => _isProcessing = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Sesi login telah berakhir. Silakan login ulang.'),
-              backgroundColor: AppTheme.error,
-            ),
-          );
-        }
-        return;
-      }
 
       final nowJakarta = DateRange.nowJakarta();
       final datePart = AppDateFormat.compactDateTimestamp.format(nowJakarta);
       final randomSuffix = (Random().nextInt(9000) + 1000).toString();
-      final invoiceNumber = 'INV-$datePart-$randomSuffix';
+      final invoiceNumber = _checkoutInvoiceNumber ??=
+          'INV-$datePart-$randomSuffix';
 
       final items = cart
           .map(
@@ -1910,11 +1953,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       final isServerSavedOrder = activeServerId != null;
       final transaction = isServerSavedOrder
           ? await transactionService.checkoutSavedOrder(
+              registerId: register!.id,
               orderId: activeServerId,
               invoiceNumber: invoiceNumber,
               totalAmount: totalForServer,
               paymentMethod: backendMethod,
-              cashierId: userId,
+              cashierId: cashierId,
               items: items,
               discountAmount: _discountAmount,
               isTaxExempt: _isTaxExempt,
@@ -1922,10 +1966,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               idempotencyKey: checkoutKey,
             )
           : await transactionService.createTransaction(
+              registerId: register!.id,
               invoiceNumber: invoiceNumber,
               totalAmount: totalForServer,
               paymentMethod: backendMethod,
-              cashierId: userId,
+              cashierId: cashierId,
               items: items,
               discountAmount: _discountAmount,
               isTaxExempt: _isTaxExempt,
@@ -1954,6 +1999,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       // Hapus key dan keranjang hanya setelah cleanup saved order selesai.
       // Jika cleanup lokal gagal, retry tetap memakai key sale yang sama.
       _checkoutIdempotencyKey = null;
+      _checkoutInvoiceNumber = null;
       ref.read(cartProvider.notifier).clear();
 
       ref.invalidate(recentTransactionsProvider);
