@@ -1,7 +1,7 @@
 # ETOONG — PHASE 3 MASTER IMPLEMENTATION PLAN
 ## Multi-Register & Mandatory Cash Shift
 
-**Status:** TAHAP 2 LOCAL IMPLEMENTATION COMPLETE — HOSTED/DEVICE FINAL GATES PENDING
+**Status:** F1 RESIDUAL F-01..F-05 CLOSED/LIMITATION DOCUMENTED; AWAITING PRODUCT OWNER REVIEW; HOSTED DEPLOYMENT NOT AUTHORIZED
 
 **Tanggal perencanaan:** 9 November 2026
 
@@ -28,7 +28,7 @@
 - Phase 2 implementation/staging gates selesai; hosted migrations 15/15, targeted JWT tests 10/10, fixture QA dibersihkan; commit lokal Phase 2 dan working tree clean.
 - `organizations` mengelompokkan `stores` sebagai branch; `store_members`, role/RLS, dan `current_store_id()` sudah tersedia.
 - `cash_shifts`, `cash_shift_movements`; RPC `open_cash_shift`, `get_active_cash_shift`, `get_cash_shift_summary`, `close_cash_shift`, `record_cash_movement`; Flutter `CashShiftScreen`, `ActiveShiftNotifier`, `CashShiftRepository`, `ShiftHistoryNotifier` sudah ada.
-- `idx_cash_shifts_one_open_per_store` membatasi shift aktif ke satu per toko. `registers`, `cash_shifts.register_id`, dan `transactions.register_id` diimplementasikan di Phase 3. `require_open_shift` diubah menjadi mandatory.
+- `idx_cash_shifts_one_open_per_store` membatasi shift aktif ke satu per toko. `registers`, `cash_shifts.register_id`, dan `transactions.register_id` diimplementasikan di Phase 3. `require_open_shift` baru menjadi universal pada Stage 3 Enforce, bukan saat Expand.
 - Saved Order Sync (Phase 1B), transaksi idempotent dan append-only stock ledger dipertahankan.
 
 ## 2. Product invariants (tidak dapat ditawar)
@@ -93,7 +93,7 @@ Device Installation ── local register binding (bukan bukti otorisasi)
 - **DEC-02 (Shift Ownership):** Satu kasir maksimal satu shift aktif. Satu register maksimal satu shift aktif. No shared drawer tanpa handover.
 - **DEC-03 (Universal Mandatory Shift):** Seluruh checkout POS (Cash, EDC, Transfer, Saved Order) wajib register + shift aktif.
 - **DEC-04 (Register Deactivation):** Register dengan shift aktif tidak boleh dinonaktifkan. Forced close manager mewajibkan alasan audit.
-- **DEC-05 (Legacy Application):** Checkout RPC lama tanpa register attribution wajib fail-closed dengan pesan upgrade jelas.
+- **DEC-05 (Legacy Application):** Expand mempertahankan mutator legacy dengan telemetry `phase3.legacy_rpc_used`. Mutator legacy baru fail-closed pada Stage 3 Enforce setelah rollout client terverifikasi dan Product Owner memberi approval khusus.
 - **DEC-06 (Shift Close):** Penutupan shift online Phase 3 bersifat final. Provisional close kontrak disiapkan untuk Phase 4.
 - **DEC-07 (Device Binding):** Binding lokal per user+store+device via SharedPreferences. Otorisasi divalidasi server setiap request.
 - **DEC-08 (Default Register & Backfill):** Default register 1 per store. Transaksi historis tanpa atribusi tetap NULL.
@@ -107,7 +107,8 @@ Device Installation ── local register binding (bukan bukti otorisasi)
 | Responsibility | File |
 |---|---|
 | Register schema, default backfill, FK, index, RLS | `supabase/migrations/20261109000000_phase3_register_foundation.sql` |
-| Register-aware shift, checkout, reconciliation, legacy fail-closed | `supabase/migrations/20261109000100_phase3_register_rpc.sql` |
+| Register-aware shift, checkout, reconciliation, legacy telemetry | `supabase/migrations/20261109000100_phase3_register_expand.sql` |
+| Deferred universal enforcement, tidak aktif untuk `db push` | `supabase/deferred_migrations/20261109000200_phase3_register_enforce.sql` |
 | PGlite register/RPC/financial/security proof | `supabase/tests/phase3_multi_register.test.mjs` |
 | Register domain model | `lib/models/register.dart` |
 | Register RPC and local binding service | `lib/services/register_service.dart` |
@@ -124,6 +125,12 @@ Device Installation ── local register binding (bukan bukti otorisasi)
 4. Forced close wajib memakai counted cash nyata dan alasan override, tidak boleh mengarang `closing_cash = expected_cash`.
 5. Legacy transaction tanpa shift/register terbukti tetap NULL dan tetap terbaca.
 
+### P0 remediation decision
+
+F1 menemukan bahwa `create_transaction_with_items_v2` memakai receipt scope `create_transaction_v2`, tetapi meneruskan key `phase3:<key>` ke engine legacy. Engine legacy membaca scope `create_transaction` sebelum menyelesaikan mandatory shift. Receipt legacy yang bertabrakan dapat dikembalikan sebagai hasil checkout v2 dan dapat dipakai Saved Order untuk mengubah status menjadi `converted`.
+
+Perbaikan tidak mengganti prefix. Satu financial core tanpa lookup receipt menerima actor, store, register, shift, cashier, dan payload tervalidasi secara eksplisit. Wrapper legacy dan v2 memiliki otoritas receipt terpisah. Replay v2 memvalidasi actor, register, payload hash, receipt shift, dan transaksi tersimpan sebelum sukses. Saved Order memvalidasi transaction identity sebelum mengubah status.
+
 ### Task B1: Database Register Foundation
 
 **Produces:** `registers`, nullable historical attribution, composite integrity constraints, deterministic default register, partial unique open-shift guards, RLS and least privilege.
@@ -137,11 +144,12 @@ Device Installation ── local register binding (bukan bukti otorisasi)
 
 **Consumes:** B1 register/store/shift relationships.
 
-**Produces:** versioned register-aware RPC and fail-closed legacy checkout.
+**Produces:** versioned register-aware RPC, isolated v2 idempotency, private financial core, dan legacy compatibility telemetry selama Expand.
 
 - [x] Tambahkan failing PGlite tests T02, T03, T05–T10, T16: simultaneous registers, double-open, one-shift-per-cashier, no-shift/wrong-register/wrong-cashier denial, Saved Order parity, replay conflict, close-vs-checkout ordering, inactive register.
 - [x] Jalankan targeted tests dan catat RED karena RPC v2 belum ada.
-- [x] Implementasikan register management, shift v2, checkout v2, Saved Order v2, lock ordering, payload hash validation, replay authorization, dan legacy fail-closed.
+- [x] Implementasikan register management, shift v2, checkout v2, Saved Order v2, lock ordering, payload hash validation, replay authorization, dan private financial core tanpa legacy receipt lookup.
+- [x] Pertahankan legacy mutator selama Expand dengan telemetry; pisahkan fail-close ke deferred Enforce.
 - [x] Jalankan B2 tests dan stock ledger/Saved Order regressions sampai GREEN.
 
 ### Task B3: Cash Reconciliation & Handover
@@ -203,11 +211,14 @@ Device Installation ── local register binding (bukan bukti otorisasi)
 
 ## 8. Safe cutover and compatibility
 
-1. Apply additive foundation migration first.
-2. Deploy register-aware Flutter client and verify all v2 call sites locally/staging.
-3. Apply RPC migration that provides v2 paths and makes legacy checkout fail closed with explicit upgrade error.
-4. Do not silently infer a register for old clients.
-5. Hosted writes require separate Phase 3 FINAL approval, backup, dry run, JWT tests, fixture manifest, and cleanup approval.
+1. Stage 1 Foundation: apply `20261109000000_phase3_register_foundation.sql`. Migration menjalankan preflight read-only (dua shift open per register, satu kasir dengan lebih dari satu shift open, shift open tanpa kasir valid, shift open tanpa register yang dapat dibackfill, mismatch store/register/shift). Pelanggaran menggagalkan migration dengan diagnosis; tidak ada auto-close, auto-delete, atau counted cash karangan.
+2. Stage 2 Expand: apply `20261109000100_phase3_register_expand.sql`, deploy the register-aware Flutter client, dan pantau `phase3.legacy_rpc_used`.
+3. Selama Expand, legacy open/close/movement/checkout tetap bekerja pada default register. Checkout legacy tidak boleh mengambil shift register lain secara arbitrer. `resolve_active_shift(UUID)` dicabut dari semua API role karena hanya dipakai jalur legacy `SECURITY DEFINER`.
+4. Upgrade client wajib quiesced: hentikan checkout, pastikan nol pending payment, baru ganti versi. Retry lintas versi memakai key operasi yang sama; server mengadopsi receipt legacy hanya bila actor, register, shift, payload hash, dan transaksi tersimpan cocok. Invoice/payload yang diregenerasi atau receipt pra-Expand ditolak untuk rekonsiliasi manual.
+5. Verifikasi seluruh client aktif memakai RPC `_v2` dengan bukti positif `phase3.v2_rpc_used`, telemetry legacy nol dalam observation window yang disetujui, hosted JWT lulus, dan backup tersedia. Absennya telemetry legacy bukan bukti rollout selesai.
+6. Stage 3 Enforce tetap di `supabase/deferred_migrations/20261109000200_phase3_register_enforce.sql`. File ini tidak berada di antrean `supabase db push` karena Supabase CLI 3.0.0 tidak dapat berhenti pada target version.
+7. Setelah approval khusus Product Owner, aktifkan Enforce melalui prosedur runbook. Enforce menutup mutator legacy, menghapus compatibility trigger, dan mewajibkan register serta shift pada transaksi baru.
+8. Hosted writes tetap membutuhkan approval terpisah, dry run, JWT tests, fixture manifest, dan cleanup approval.
 
 ## 9. Risk register
 
@@ -215,7 +226,14 @@ Device Installation ── local register binding (bukan bukti otorisasi)
 |---|---|
 | Unique index replacement opens a double-shift window | Backfill and index cutover occur in one migration transaction; constraints tested before old index removal |
 | RPC overload/default ambiguity | Versioned `_v2` names and exact PostgREST parameter tests |
-| Old client bypass | Legacy checkout RPC fails closed after cutover, never maps to default register |
+| Cutover mendadak memutus client lama | Expand mempertahankan legacy RPC dengan telemetry; fail-close hanya pada Enforce terpisah |
+| Legacy checkout salah memilih shift register lain | Wrapper Expand hanya menerima shift actor pada default register dan mencatat penggunaan |
+| Enforce ikut ter-push tanpa approval | File Enforce berada di `supabase/deferred_migrations/`, bukan `supabase/migrations/` |
+| Collision receipt legacy dan v2 | Financial core tidak membaca receipt; wrapper v2 menjadi satu-satunya otoritas idempotency v2 |
+| Retry lintas versi setelah upgrade client | Lock `sale-v2:` dipakai kedua versi; receipt legacy pasca-Expand menyimpan actor/register/shift/payload hash dan hanya diadopsi bila identik; mismatch ditolak untuk rekonsiliasi |
+| Retry dengan invoice diregenerasi | Tidak dapat dibuktikan identik, jadi ditolak `CONFLICT`; rollout wajib quiesced (nol pending payment) |
+| Data shift lama melanggar constraint baru | Preflight read-only menggagalkan migration dengan diagnosis; rekonsiliasi manual, tanpa auto-close atau counted cash karangan |
+| Cross-tenant shift ID disclosure | `resolve_active_shift(UUID)` dicabut dari PUBLIC, anon, authenticated, service_role |
 | Device binding copied/restored | Binding is only a UX hint; every operation revalidates server scope and shift owner |
 | Cashier change while shift open | Close then open; manager forced close needs counted cash and reason |
 | Cash/noncash mixing | Separate server aggregates and T11/T13 assertions |
@@ -225,8 +243,9 @@ Device Installation ── local register binding (bukan bukti otorisasi)
 
 ## 10. Quality and release policy
 
-- PGlite proves local PostgreSQL-compatible logic, not hosted RLS or true multi-connection PostgreSQL behavior.
+- PGlite proves local PostgreSQL-compatible logic, not hosted RLS atau true multi-connection PostgreSQL behavior.
 - `flutter analyze` and tests prove local code quality, not device smoke.
 - Hosted JWT, hosted concurrency, Android interactive smoke, and fixture cleanup are Phase 3 FINAL gates.
 - Full exploratory/manual UAT and independent audit remain Phase 6.
-- No hosted mutation, worktree, commit, push, or merge is authorized during Tahap 2.
+- Hasil remediation aktual: full PGlite 138/138, targeted Phase 3 21/21, migration integrity 8/8, fresh build/smoke pass (30 tabel, 96 fungsi), Flutter 319/319, responsive Phase 3 43/43, dan analyzer tanpa issue. Flutter tidak dijalankan ulang karena tidak ada perubahan `lib/`.
+- Tidak ada hosted mutation, worktree, commit, push, atau merge yang diizinkan dalam remediation ini.

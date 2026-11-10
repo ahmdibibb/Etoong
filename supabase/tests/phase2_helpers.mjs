@@ -7,6 +7,10 @@ import { PGlite } from '@electric-sql/pglite';
 
 const migrationsUrl = new URL('../migrations/', import.meta.url);
 const baselineUrl = new URL('./fixtures/phase2_baseline.sql', import.meta.url);
+const phase3EnforceUrl = new URL(
+  '../deferred_migrations/20261109000200_phase3_register_enforce.sql',
+  import.meta.url,
+);
 
 /** Jalankan seluruh migration Phase 2 berurutan di atas baseline. */
 export async function createPhase2Database(options = {}) {
@@ -35,6 +39,10 @@ export async function createPhase2Database(options = {}) {
     } catch (error) {
       throw new Error(`Migration ${file} gagal: ${error.message}`);
     }
+  }
+
+  if (options.phase3Enforce) {
+    await db.exec(await readFile(phase3EnforceUrl, 'utf8'));
   }
 
   return { db, files };

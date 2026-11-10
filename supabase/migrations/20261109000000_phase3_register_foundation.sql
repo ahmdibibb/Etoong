@@ -133,9 +133,9 @@ BEGIN
 END
 $$;
 
--- Transitional compatibility for the foundation migration: the existing
--- shift RPC does not yet accept a register. B2 drops this trigger when v2 and
--- the fail-closed legacy cutover are installed.
+-- Transitional compatibility for Foundation and Expand: the existing shift
+-- RPC does not accept a register. The separately approved Enforce migration
+-- removes this trigger after legacy client rollout is verified.
 CREATE OR REPLACE FUNCTION public.assign_default_register_to_legacy_shift()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -177,6 +177,103 @@ DROP TRIGGER IF EXISTS trg_assign_register_from_legacy_shift
 CREATE TRIGGER trg_assign_register_from_legacy_shift
   BEFORE INSERT ON public.transactions
   FOR EACH ROW EXECUTE FUNCTION public.assign_register_from_legacy_shift();
+
+-- Read-only preflight. The checks below only diagnose; they never close a shift,
+-- delete a row, or invent counted cash. Violating data must be reconciled by a
+-- human before this migration can apply.
+DO $$
+DECLARE
+  v_problems TEXT[] := ARRAY[]::TEXT[];
+  v_samples TEXT;
+BEGIN
+  SELECT string_agg(register_id::TEXT, ', ' ORDER BY register_id) INTO v_samples
+  FROM (
+    SELECT register_id
+    FROM public.cash_shifts
+    WHERE status = 'open'
+    GROUP BY register_id
+    HAVING count(*) > 1
+    LIMIT 5
+  ) duplicates;
+  IF v_samples IS NOT NULL THEN
+    v_problems := v_problems || format(
+      'dua atau lebih shift open pada register yang sama (register_id: %s)',
+      v_samples
+    );
+  END IF;
+
+  SELECT string_agg(opened_by::TEXT, ', ' ORDER BY opened_by) INTO v_samples
+  FROM (
+    SELECT opened_by
+    FROM public.cash_shifts
+    WHERE status = 'open' AND opened_by IS NOT NULL
+    GROUP BY opened_by
+    HAVING count(*) > 1
+    LIMIT 5
+  ) duplicates;
+  IF v_samples IS NOT NULL THEN
+    v_problems := v_problems || format(
+      'satu kasir memegang lebih dari satu shift open (opened_by: %s)',
+      v_samples
+    );
+  END IF;
+
+  SELECT string_agg(id::TEXT, ', ' ORDER BY id) INTO v_samples
+  FROM (
+    SELECT cs.id
+    FROM public.cash_shifts cs
+    LEFT JOIN public.profiles p ON p.id = cs.opened_by
+    WHERE cs.status = 'open'
+      AND (cs.opened_by IS NULL OR p.id IS NULL)
+    LIMIT 5
+  ) invalid_cashier;
+  IF v_samples IS NOT NULL THEN
+    v_problems := v_problems || format(
+      'shift open tanpa kasir yang valid (shift_id: %s)',
+      v_samples
+    );
+  END IF;
+
+  SELECT string_agg(id::TEXT, ', ' ORDER BY id) INTO v_samples
+  FROM (
+    SELECT cs.id
+    FROM public.cash_shifts cs
+    LEFT JOIN public.registers r
+      ON r.id = cs.register_id AND r.store_id = cs.store_id
+    WHERE cs.status = 'open' AND r.id IS NULL
+    LIMIT 5
+  ) invalid_register;
+  IF v_samples IS NOT NULL THEN
+    v_problems := v_problems || format(
+      'shift open tanpa register yang dapat dibackfill (shift_id: %s)',
+      v_samples
+    );
+  END IF;
+
+  SELECT string_agg(id::TEXT, ', ' ORDER BY id) INTO v_samples
+  FROM (
+    SELECT t.id
+    FROM public.transactions t
+    JOIN public.cash_shifts cs ON cs.id = t.shift_id
+    WHERE t.store_id <> cs.store_id
+       OR t.register_id IS DISTINCT FROM cs.register_id
+    LIMIT 5
+  ) mismatched;
+  IF v_samples IS NOT NULL THEN
+    v_problems := v_problems || format(
+      'store/register/shift tidak konsisten pada transaksi (transaction_id: %s)',
+      v_samples
+    );
+  END IF;
+
+  IF array_length(v_problems, 1) > 0 THEN
+    RAISE EXCEPTION
+      'PREFLIGHT Phase 3 gagal: data shift/register perlu rekonsiliasi manual:%',
+      E'\n- ' || array_to_string(v_problems, E'\n- ')
+      USING ERRCODE = '23514';
+  END IF;
+END
+$$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_shifts_one_open_per_register
   ON public.cash_shifts (register_id)

@@ -136,7 +136,7 @@ New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 
 $tablesQuery = "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1;"
 $tablesCsv = Join-Path $outDir '_tables.csv'
-Invoke-Native -CapturePath $tablesCsv -ArgList @('db','query','--remote','--read-only','-o','csv',$tablesQuery) | Out-Null
+Invoke-Native -CapturePath $tablesCsv -ArgList @('db','query',"--remote=$ProjectRef",'--read-only','-o','csv',$tablesQuery) | Out-Null
 
 $tableList = @(Get-Content $tablesCsv | Select-Object -Skip 1 | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[a-z0-9_]+$' })
 Write-Log "Tabel publik terdeteksi: $($tableList.Count)"
@@ -145,7 +145,7 @@ $rowCounts = [ordered]@{}
 foreach ($t in $tableList) {
   $file = Join-Path $dataDir "$t.jsonl"
   $sql = "select to_jsonb(t)::text as line from public.$t t;"
-  Invoke-Native -CapturePath $file -ArgList @('db','query','--remote','--read-only','-o','csv',$sql) | Out-Null
+  Invoke-Native -CapturePath $file -ArgList @('db','query',"--remote=$ProjectRef",'--read-only','-o','csv',$sql) | Out-Null
   # CSV: baris pertama header ("line"), sisanya JSON yang di-quote ganda.
   $dataLines = @(Get-Content $file -ErrorAction SilentlyContinue | Select-Object -Skip 1 | Where-Object { $_.Trim() -ne '' })
   $unquoted = foreach ($l in $dataLines) {
@@ -166,11 +166,11 @@ Remove-Item $tablesCsv -ErrorAction SilentlyContinue
 $histFile = Join-Path $outDir 'migration_history.csv'
 $histProbe = "select (to_regclass('supabase_migrations.schema_migrations') is not null)::text as hist_exists;"
 $probeFile = Join-Path $outDir '_hist_probe.csv'
-Invoke-Native -CapturePath $probeFile -ArgList @('db','query','--remote','--read-only','-o','csv',$histProbe) | Out-Null
+Invoke-Native -CapturePath $probeFile -ArgList @('db','query',"--remote=$ProjectRef",'--read-only','-o','csv',$histProbe) | Out-Null
 $histExists = ((Get-Content $probeFile -Raw -ErrorAction SilentlyContinue) -match 'true')
 if ($histExists) {
   $histSql = "select version, name from supabase_migrations.schema_migrations order by version;"
-  Invoke-Native -CapturePath $histFile -ArgList @('db','query','--remote','--read-only','-o','csv',$histSql) | Out-Null
+  Invoke-Native -CapturePath $histFile -ArgList @('db','query',"--remote=$ProjectRef",'--read-only','-o','csv',$histSql) | Out-Null
 } else {
   Write-Utf8NoBom $histFile "status`nNO_HISTORY_TABLE`n"
 }
@@ -198,7 +198,7 @@ $catalogQueries = [ordered]@{
 
 foreach ($key in $catalogQueries.Keys) {
   $file = Join-Path $catalogDir "$key.csv"
-  Invoke-Native -CapturePath $file -ArgList @('db','query','--remote','--read-only','-o','csv',$catalogQueries[$key]) | Out-Null
+  Invoke-Native -CapturePath $file -ArgList @('db','query',"--remote=$ProjectRef",'--read-only','-o','csv',$catalogQueries[$key]) | Out-Null
   Write-Log "  catalog $key"
 }
 

@@ -6,6 +6,8 @@ import { PGlite } from '@electric-sql/pglite';
 
 const root = new URL('../', import.meta.url);
 const migDir = new URL('migrations/', root);
+const PHASE3_ENFORCE =
+  'deferred_migrations/20261109000200_phase3_register_enforce.sql';
 
 // Urutan terverifikasi. Beberapa file punya prasyarat tabel, jadi urutan
 // README lama (add_tax sebelum kalkulasi) TIDAK bisa dipakai di DB kosong.
@@ -65,6 +67,8 @@ let snapshot = `-- ============================================================
 -- ETOONG / KOPRAS — FRESH INSTALL SNAPSHOT (Phase 1 + Phase 2 + Phase 3)
 -- Dihasilkan & diverifikasi oleh supabase/tests/build_fresh_setup.mjs
 -- Sumber kebenaran: supabase/migrations/ + supabase/archive/legacy_sql/ (urutan di bawah).
+-- Stage 3 Enforce tidak termasuk snapshot ini. Generator memverifikasinya
+-- secara terpisah dari ${PHASE3_ENFORCE}; penerapan memerlukan approval khusus.
 -- Jalankan SEKALI pada project Supabase baru di SQL Editor.
 -- ============================================================
 --
@@ -129,7 +133,7 @@ const expectTables = [
   'goods_receipts','goods_receipt_items','cash_shifts','cash_shift_movements',
   'rpc_idempotency','legacy_account_repair_issues','saved_orders',
   'saved_order_sync_operations','organizations','organization_members',
-  'organization_backfill_issues',
+  'organization_backfill_issues','registers',
 ];
 const expectFns = [
   'create_transaction_with_items','void_transaction','get_daily_summaries',
@@ -150,6 +154,10 @@ const expectFns = [
   'list_authorized_branches','create_branch','switch_active_branch',
   'update_organization_profile','update_branch_profile','set_branch_active',
   'upsert_organization_member','deactivate_organization_member',
+  'list_authorized_registers','create_register','update_register','set_register_active',
+  'open_cash_shift_v2','get_active_cash_shift_v2','create_transaction_with_items_v2',
+  'convert_held_order_to_sale_v2','record_cash_movement_v2',
+  'get_cash_shift_summary_v2','close_cash_shift_v2',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);
@@ -223,6 +231,34 @@ if (
   missingT.length || missingF.length || missingRpc.length ||
   missingTable.length || !savedOrdersRlsOk
 ) {
+  process.exit(1);
+}
+
+try {
+  await db.exec(await readFile(new URL(PHASE3_ENFORCE, root), 'utf8'));
+  const enforceState = (
+    await db.query(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM pg_trigger
+          WHERE tgname = 'trg_enforce_phase3_transaction_context'
+            AND NOT tgisinternal
+        ) AS enforcement_trigger,
+        EXISTS (
+          SELECT 1 FROM pg_trigger
+          WHERE tgname IN (
+            'trg_assign_default_register_to_legacy_shift',
+            'trg_assign_register_from_legacy_shift'
+          ) AND NOT tgisinternal
+        ) AS compatibility_trigger;
+    `)
+  ).rows[0];
+  if (!enforceState.enforcement_trigger || enforceState.compatibility_trigger) {
+    throw new Error('trigger Enforce/compatibility tidak berada pada state final');
+  }
+  console.log('OK   deferred Phase 3 Enforce valid setelah Foundation + Expand');
+} catch (error) {
+  console.log('FAIL deferred Phase 3 Enforce:', error.message);
   process.exit(1);
 }
 console.log('PASS semua tabel & fungsi (skema + pemakaian aplikasi) tersedia.');

@@ -4,10 +4,91 @@
 **Project Reference:** `yxqfxlcduvbfbfyrpvbg`
 **Region:** `ap-southeast-1`
 **Environment:** Development / Staging
-**Branch Git:** `feat/phase2-multibranch`
-**Status deployment:** `HOSTED DEPLOYMENT: AWAITING APPROVAL`
+**Branch Git:** `feat/phase3-multi-register`
+**Status deployment:** `HOSTED DEPLOYMENT: NOT AUTHORIZED`
 
 Runbook ini adalah prosedur operasional. Setiap operasi tulis hosted memerlukan approval Product Owner secara eksplisit, per operasi. Approval pada satu langkah bukan izin untuk langkah berikutnya.
+
+---
+
+## Phase 3 cutover addendum, 10 November 2026
+
+Bagian ini menggantikan inventaris Phase 2 lama di bawah untuk deployment Phase 3. Bagian lama tetap disimpan sebagai riwayat operasional.
+
+F1 read-only verification menemukan 15 migration hosted sudah applied. Dua migration Phase 3 berikut belum applied:
+
+1. `supabase/migrations/20261109000000_phase3_register_foundation.sql`
+2. `supabase/migrations/20261109000100_phase3_register_expand.sql`
+
+Stage 3 berada di `supabase/deferred_migrations/20261109000200_phase3_register_enforce.sql`. File ini bukan migration aktif dan tidak boleh dipindahkan ke `supabase/migrations/` tanpa approval khusus Product Owner.
+
+### Deployment Foundation dan Expand
+
+1. Verifikasi branch, project reference, backup, migration history, dan dry run secara read-only.
+2. Dry run harus menampilkan Foundation lalu Expand, tanpa Enforce.
+3. Ajukan satu approval tertulis untuk menerapkan dua migration aktif tersebut ke Etoong Dev.
+4. Jalankan push tanpa `--yes`. Satu kegagalan berarti STOP.
+5. Verifikasi schema, ACL internal, checkout v2, Saved Order v2, dan legacy compatibility telemetry.
+6. Rollout client register-aware dan pantau `store_activity_log.action = 'phase3.legacy_rpc_used'`.
+
+Supabase CLI 3.0.0 tidak memiliki target-version push. Karena itu Enforce wajib tetap di folder deferred selama rollout Expand.
+
+#### Verifikasi target dan backup (read-only, sebelum approval)
+
+`supabase/.temp/project-ref` tidak selalu ada. Jangan pernah membacanya sebagai satu-satunya sumber kebenaran. Target diverifikasi eksplisit dari dua sinyal independen:
+
+```powershell
+$sx = "$env:USERPROFILE\scoop\shims\supabase.exe"
+$ref = 'yxqfxlcduvbfbfyrpvbg'
+& $sx projects list                              # harus memuat $ref, tidak ada project lain yang tidak dikenal
+& $sx db query --remote --read-only -o csv "select current_database() as db, current_user as usr;" 2>&1 |
+  Select-String $ref                             # banner Target wajib menyebut $ref
+```
+
+Jika banner menyebut ref lain, atau `projects list` tidak memuat `$ref`, **STOP**. Tidak ada fallback ke `.temp/project-ref`.
+
+Fingerprint baseline (read-only) dicatat sebelum push dan dibandingkan setelah push:
+
+```powershell
+& $sx db query --remote --read-only -o csv @'
+select
+  (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public') as functions,
+  (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') as tables,
+  (select count(*) from pg_policies where schemaname='public') as policies,
+  (select count(*) from public.transactions) as transactions,
+  (select count(*) from public.cash_shifts) as cash_shifts,
+  (select count(*) from public.rpc_idempotency) as rpc_idempotency;
+'@ 2>$null
+```
+
+Backup: `D:\Etoong-db-backups\20261107_024006` dan `20261108_014210` **pre-date** state staging sekarang. Backup baru wajib diambil setelah approval backup dan sebelum `db push`; tanpa backup baru, push **tidak boleh** dijalankan. `db dump` tidak tersedia (Docker/`pg_dump` absen), jadi backup dilakukan lewat prosedur `SUPABASE_STAGING_BACKUP_MANIFEST.md` yang disetujui PO.
+
+#### Rollout client: quiesced upgrade (kontrak F-04)
+
+Retry checkout lintas versi hanya aman bila server dapat membuktikan operasi yang sama. Jaminan itu bergantung pada key operasi yang tetap dan pada tidak adanya checkout yang masih berjalan saat client diganti. Karena itu upgrade client wajib **quiesced**:
+
+1. Hentikan semua checkout POS (tidak ada keranjang aktif yang menunggu pembayaran).
+2. Pastikan nol pending payment: tidak ada request checkout yang belum selesai, tidak ada retry tertunda.
+3. Baru lakukan upgrade client legacy → v2.
+4. Setelah upgrade, lanjutkan checkout. Retry dengan key yang sama akan mengadopsi receipt legacy hanya bila actor, register, shift, payload hash, dan transaksi tersimpan semuanya cocok.
+5. Retry yang tidak dapat dibuktikan identik (invoice/payload berubah, receipt pra-Expand tanpa metadata, atau konteks tanpa shift) **ditolak** dengan `CONFLICT` dan wajib direkonsiliasi manual. Jangan mengulang dengan key baru tanpa memeriksa transaksi tersimpan.
+
+### Approval gate Enforce
+
+Enforce hanya dapat diajukan jika semua kondisi ini terpenuhi:
+
+- client aktif sudah memakai RPC `_v2`;
+- ada bukti positif pemakaian v2 (`store_activity_log.action = 'phase3.v2_rpc_used'`) dari seluruh client/store yang aktif;
+- telemetry legacy nol selama observation window yang disetujui;
+- hosted JWT dan two-connection PostgreSQL verification lulus;
+- backup dan rollback application plan tersedia;
+- Product Owner memberi approval khusus untuk Enforce.
+
+Absennya telemetry legacy **bukan** bukti bahwa semua client sudah upgrade; client yang tidak aktif atau tidak pernah melaporkan tidak terlihat. Tanpa bukti positif cakupan seluruh client, status Enforce adalah **BLOCKED**, bukan PASS.
+
+Setelah approval, pindahkan file Enforce ke `supabase/migrations/` tanpa mengubah timestamp atau isi yang sudah direview. Jalankan migration integrity, full PGlite, fresh build/smoke, dan `db push --dry-run`. Dry run harus menampilkan tepat satu migration Enforce. Apply tetap memerlukan approval operasi tulis tersendiri dan tidak boleh memakai `--yes`.
+
+**HOSTED DEPLOYMENT: NOT AUTHORIZED** sampai approval tersebut diberikan.
 
 ---
 
@@ -27,9 +108,9 @@ Runbook ini adalah prosedur operasional. Setiap operasi tulis hosted memerlukan 
 | Item | Nilai / Lokasi |
 | --- | --- |
 | Supabase CLI | 3.0.0 (`%USERPROFILE%\scoop\shims\supabase.exe`) |
-| Project ter-link | `supabase/.temp/project-ref` = `yxqfxlcduvbfbfyrpvbg` |
-| Backup terakhir | `D:\Etoong-db-backups\20261107_024006` |
-| Status backup | `BACKUP FILE VERIFIED` + `RESTORE VERIFIED` (PGlite) |
+| Project target | `yxqfxlcduvbfbfyrpvbg` — diverifikasi eksplisit lewat `projects list` dan banner `db query --remote`; **jangan** bergantung pada `supabase/.temp/project-ref` (tidak selalu ada) |
+| Backup terakhir | `D:\Etoong-db-backups\20261108_014210` (14 migration); `20261107_024006` lebih lama dan tidak punya tabel history |
+| Status backup | Keduanya **pre-date** state staging sekarang; backup baru wajib setelah approval, sebelum push |
 | Docker | **Tidak tersedia** — `db dump` tidak dapat dipakai |
 | `pg_dump` / `psql` | **Tidak tersedia** |
 
@@ -45,12 +126,13 @@ Runbook ini adalah prosedur operasional. Setiap operasi tulis hosted memerlukan 
 
 ```powershell
 cd D:\Etoong
-git branch --show-current                      # harapan: feat/phase2-multibranch
-Get-Content supabase\.temp\project-ref         # harapan: yxqfxlcduvbfbfyrpvbg
-& "$env:USERPROFILE\scoop\shims\supabase.exe" projects list
+git branch --show-current                      # harapan: feat/phase3-multi-register
+$sx = "$env:USERPROFILE\scoop\shims\supabase.exe"
+& $sx projects list                            # harus memuat yxqfxlcduvbfbfyrpvbg
+& $sx db query --remote --read-only -o csv "select 1 as ok;" 2>&1 | Select-String 'yxqfxlcduvbfbfyrpvbg'
 ```
 
-**STOP** jika project ref berbeda, atau ada lebih dari satu project yang tidak dikenal.
+**STOP** jika banner `Target` menyebut project ref lain, `projects list` tidak memuat `yxqfxlcduvbfbfyrpvbg`, atau ada lebih dari satu project yang tidak dikenal. Jangan membaca `supabase/.temp/project-ref` sebagai pengganti verifikasi ini.
 
 Verifikasi konektivitas read-only:
 

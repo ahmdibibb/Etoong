@@ -5,7 +5,9 @@
   "scripts": {
     "test:phase1-legacy": "node --test phase1_legacy_account_repair.test.mjs",
     "test:phase2": "node --test phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs",
-    "test": "node --test migration_integrity.test.mjs phase0_security.test.mjs phase1_legacy_account_repair.test.mjs phase1b_saved_order_sync.test.mjs phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase3_saved_orders.test.mjs phase3_multi_register.test.mjs security_forward_fix.test.mjs",
+    "test:phase3": "node --test phase3_saved_orders.test.mjs phase3_multi_register.test.mjs",
+    "test:pglite": "node --test migration_integrity.test.mjs phase0_security.test.mjs phase1_legacy_account_repair.test.mjs phase1b_saved_order_sync.test.mjs phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase3_saved_orders.test.mjs phase3_multi_register.test.mjs security_forward_fix.test.mjs",
+    "test": "npm run test:pglite",
     "build:fresh": "node build_fresh_setup.mjs",
     "smoke:fresh": "node smoke_fresh_setup.mjs",
     "restore:rehearsal": "node restore_rehearsal.mjs"

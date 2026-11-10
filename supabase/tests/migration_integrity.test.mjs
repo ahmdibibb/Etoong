@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const migrationsUrl = new URL('migrations/', root);
+const deferredUrl = new URL('deferred_migrations/', root);
 const legacyUrl = new URL('archive/legacy_sql/', root);
 
 const VALID_NAME = /^\d{14}_[a-z0-9_]+\.sql$/;
@@ -14,6 +15,10 @@ async function migrationFiles() {
   return (await readdir(migrationsUrl))
     .filter((f) => f.endsWith('.sql'))
     .sort();
+}
+
+async function deferredMigrationFiles() {
+  return (await readdir(deferredUrl)).filter((f) => f.endsWith('.sql')).sort();
 }
 
 test('setiap migration memakai versi 14 digit dan nama valid', async () => {
@@ -59,7 +64,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261106000200_phase2_organization_multibranch.sql',
     '20261108000000_phase2_07_security_forward_fix.sql',
     '20261109000000_phase3_register_foundation.sql',
-    '20261109000100_phase3_register_rpc.sql',
+    '20261109000100_phase3_register_expand.sql',
   ];
   assert.deepEqual(files, expected);
 
@@ -97,6 +102,18 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
   );
 });
 
+test('enforce terpisah dari migration aktif dan memiliki urutan dependency final', async () => {
+  const active = await migrationFiles();
+  const deferred = await deferredMigrationFiles();
+  assert.deepEqual(deferred, ['20261109000200_phase3_register_enforce.sql']);
+  assert.equal(active.includes(deferred[0]), false);
+  assert.ok(
+    deferred[0].slice(0, 14) > active.at(-1).slice(0, 14),
+    'Enforce harus memiliki timestamp setelah Expand',
+  );
+  assert.match(deferred[0], VALID_NAME);
+});
+
 test('setiap migration tidak kosong dan tidak memakai placeholder', async () => {
   for (const file of await migrationFiles()) {
     const sql = await readFile(new URL(file, migrationsUrl), 'utf8');
@@ -130,6 +147,12 @@ test('build fresh mereferensikan seluruh migration dan legacy yang ada', async (
     assert.ok(
       generator.includes(file) && generator.includes('archive/legacy_sql/'),
       `Generator tidak memuat legacy ${file}`,
+    );
+  }
+  for (const file of await deferredMigrationFiles()) {
+    assert.ok(
+      generator.includes(`deferred_migrations/${file}`),
+      `Generator tidak memverifikasi deferred migration ${file}`,
     );
   }
 });

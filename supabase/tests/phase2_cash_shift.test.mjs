@@ -259,21 +259,28 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
     );
   });
 
-  await t.test('RPC checkout legacy fail-closed dengan pesan upgrade', async () => {
+  await t.test('RPC checkout legacy tetap kompatibel dan tercatat selama expand', async () => {
     await actAs(db, ids.cashier);
-    await expectError(
-      () =>
-        db.query(
-          `SELECT public.create_transaction_with_items(
-             'INV-LEGACY-62', NULL, 'Cash', $1, $2::jsonb,
-             0, FALSE, NULL, 'legacy-62'
-           );`,
-          [
-            ids.cashier,
-            JSON.stringify([{ product_id: ids.productTracked, quantity: 1 }]),
-          ],
-        ),
-      /Upgrade aplikasi.*register/i,
+    const result = await db.query(
+      `SELECT public.create_transaction_with_items(
+         'INV-LEGACY-62', NULL, 'Cash', $1, $2::jsonb,
+         0, FALSE, NULL, 'legacy-62'
+       ) AS payload;`,
+      [
+        ids.cashier,
+        JSON.stringify([{ product_id: ids.productTracked, quantity: 1 }]),
+      ],
     );
+    assert.equal(result.rows[0].payload.shift_id, null);
+    assert.equal(result.rows[0].payload.register_id, null);
+    const telemetry = await db.query(
+      `SELECT count(*)::int AS count
+       FROM public.store_activity_log
+       WHERE store_id = $1
+         AND action = 'phase3.legacy_rpc_used'
+         AND detail->>'rpc_name' = 'create_transaction_with_items';`,
+      [ids.store],
+    );
+    assert.equal(telemetry.rows[0].count, 1);
   });
 });
