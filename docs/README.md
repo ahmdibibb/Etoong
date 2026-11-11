@@ -12,6 +12,7 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [DATABASE.md](DATABASE.md) | Struktur Supabase, migration, deployment, backup, dan recovery |
 | [QUALITY.md](QUALITY.md) | Quality gates, test commands, UAT, dan aturan klaim kelulusan |
 | [HISTORY.md](HISTORY.md) | Ringkasan Phase 0 sampai Phase 3 dan riwayat hosted staging |
+| [SESSION_MEMORY.md](SESSION_MEMORY.md) | Handoff percakapan, kondisi terakhir, keputusan, dan langkah berikutnya |
 
 ## Status per 11 November 2026
 
@@ -25,11 +26,12 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 
 ## Urutan membaca
 
-1. Baca `PRODUCT.md` untuk memahami produk.
-2. Baca `ARCHITECTURE.md` sebelum mengubah domain, keamanan, atau data.
-3. Baca `ROADMAP.md` sebelum memulai milestone baru.
-4. Baca `DATABASE.md` sebelum menyentuh Supabase.
-5. Jalankan gate di `QUALITY.md` sebelum menyatakan pekerjaan selesai.
+1. Baca `SESSION_MEMORY.md` bila melanjutkan dari chat baru.
+2. Baca `PRODUCT.md` untuk memahami produk.
+3. Baca `ARCHITECTURE.md` sebelum mengubah domain, keamanan, atau data.
+4. Baca `ROADMAP.md` sebelum memulai milestone baru.
+5. Baca `DATABASE.md` sebelum menyentuh Supabase.
+6. Jalankan gate di `QUALITY.md` sebelum menyatakan pekerjaan selesai.
 
 ## Aturan dokumentasi
 
