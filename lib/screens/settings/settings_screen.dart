@@ -335,9 +335,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     // ─── SECTION 2: Perangkat Kasir ───
+    final canViewRegisters = canWidget(ref, Perm.shiftManage);
+    final canManageRegisters =
+        ref.watch(currentRoleProvider) == StoreRole.owner;
+
     final sectionPerangkat = SettingGroupCard(
       title: 'PERANGKAT & HARDWARE',
       children: [
+        SettingItemTile(
+          icon: Icons.point_of_sale_outlined,
+          title: 'Register kasir',
+          subtitle: canManageRegisters
+              ? 'Tambah, ubah, aktifkan, atau nonaktifkan titik kasir cabang'
+              : canViewRegisters
+              ? 'Pantau status register. Hanya pemilik yang dapat mengubahnya'
+              : 'Perlu izin kelola shift untuk melihat daftar register',
+          trailingBadge: _buildBadge(
+            text: canManageRegisters
+                ? 'Kelola'
+                : canViewRegisters
+                ? 'Pantau'
+                : 'Terkunci',
+            textColor: canViewRegisters
+                ? const Color(0xFF1D4ED8)
+                : const Color(0xFF64748B),
+            bgColor: canViewRegisters
+                ? const Color(0xFFDBEAFE)
+                : const Color(0xFFF1F5F9),
+          ),
+          onTap: canViewRegisters
+              ? () => context.push('/settings/registers')
+              : () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Anda tidak memiliki izin kelola shift untuk melihat register.',
+                      ),
+                    ),
+                  );
+                },
+        ),
         SettingItemTile(
           icon: Icons.print_outlined,
           title: 'Printer Thermal',

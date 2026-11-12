@@ -30,7 +30,7 @@ Jalankan targeted test ketika mengubah satu domain, kemudian full suite sebelum 
 - Nama dan versi migration valid serta unik.
 - Dependency order lulus.
 - Fresh build berjalan pada database kosong.
-- Deferred migration tetap terpisah.
+- `deferred_migrations/` kosong; Enforce aktif di migration resmi dan diverifikasi snapshot.
 - RLS dan grants diuji untuk role positif serta negatif.
 - Dua tenant digunakan untuk isolation test.
 - Idempotency diuji dengan replay identik dan changed payload.
@@ -42,9 +42,10 @@ Jalankan targeted test ketika mengubah satu domain, kemudian full suite sebelum 
 - Analyzer tanpa issue baru.
 - Unit, provider, repository, dan widget tests lulus.
 - Logout, account switch, dan branch switch tidak membocorkan state.
-- Phone dan tablet layout tidak overflow.
+- Phone dan tablet layout tidak overflow pada text scale 1.0, 1.3, dan 2.0, diuji dengan data panjang. Test tidak boleh menelan exception overflow.
 - Loading, empty, error, retry, blocked, conflict, dan disabled state tersedia.
 - Permission ditolak server, bukan hanya disembunyikan di UI.
+- Widget test bukan pengganti uji klik pada perangkat.
 
 ## Acceptance journey utama
 
@@ -68,17 +69,56 @@ Jalankan targeted test ketika mengubah satu domain, kemudian full suite sebelum 
 - Real Android phone dan tablet smoke lulus.
 - Product Owner UAT dilakukan sebelum phase dinyatakan complete.
 
-## Evidence historis terakhir
+## Evidence hosted terbaru
 
-Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya pada source tanpa perubahan `lib` saat itu. Angka ini tidak menggantikan fresh verification pada source sekarang.
+Verifikasi tulis pada `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`) tanggal 2026-11-11:
+
+- `hosted_v2_register_test.mjs` — 20/20 lulus: dua tenant, tiga register, dua shift paralel, checkout v2, replay idempoten, konflik payload, cash movement, convert Saved Order, close shift, RLS, dan concurrency dua koneksi.
+- `hosted_phase45_attendance_test.mjs` — 27/27 lulus: kategori produk per organization, trigger sinkronisasi `category`/`category_id`, penolakan kategori lintas organization, assignment cabang, clock-in idempoten per hari Jakarta, dan RLS absensi.
+- `hosted_phase3_enforce_test.mjs` — 9/9 lulus: `open_cash_shift`, `create_transaction_with_items`, `convert_held_order_to_sale` ditolak `0A000`; jalur v2 (checkout, replay idempoten, close shift) tetap berfungsi; insert `completed` tanpa register/shift ditolak trigger.
+- Status Enforce hosted: `all_require_shift=true`, `enforce_trigger=true`, `compat_trigger=false`, `compat_fns=0`.
+- Fixture dibersihkan; baseline hosted final 4 organization, 4 store, 4 profile, 4 auth user, 7 produk, 12 kategori, 0 karyawan, 0 attendance, 0 assignment, 2 transaksi, 4 register.
+- `supabase/tests/hosted_qa_cleanup.mjs` melaporkan "Tidak ada fixture QA tertinggal."
+
+## Evidence lokal terbaru
+
+Verifikasi dari source terkini pada 2026-11-12 (setelah M2C financial ledger dan M3 laporan/Excel):
+
+- `flutter analyze` (termasuk `test/`): tidak ada issue.
+- `flutter test`: 434/434 pass.
+- `test/layout/report_screen_layout_test.dart`: 18/18 pass — 5 viewport (360×800, 430×932, 600×960, 800×1280, 1280×800) × 3 text scale (1.0, 1.5, 2.0), data panjang, nominal ratusan juta, banner rekonsiliasi, empty state, label definisi angka.
+- `test/layout/phase3_responsive_test.dart`: 36/36 pass.
+- `test/models/financial_report_test.dart`: 12/12; `test/services/report_excel_service_test.dart`: 11/11 (decode `.xlsx`); `test/screens/reports/report_dimension_filter_test.dart`: 5/5.
+- Full PGlite: 180/180 pass, 0 fail (termasuk ledger, backfill, idempotency, concurrency, tenant, permission, tanggal Jakarta, rekonsiliasi).
+- Fresh setup: 37 file sumber, 33 tabel, 124 fungsi, 52 RPC; snapshot memverifikasi "Phase 3 Enforce aktif di snapshot final"; smoke register, shift, sale, Saved Order, stok, serta ledger pass.
+- `flutter build apk --debug`: berhasil.
+
+### Perbaikan overflow Rekap Kas dan Absensi
+
+Test layout sebelumnya memakai `_drainOverflowExceptions` yang membuang exception overflow, sehingga diagnostic muncul tetapi test tetap hijau. Itu dihapus dan diganti `_expectNoOverflow` yang menggagalkan test.
+
+Overflow hanya muncul dengan data realistis (nominal puluhan juta, nama karyawan panjang) dan text scale besar, jadi data uji memakai nilai panjang. Perbaikan dilakukan di kode produksi, bukan di test:
+
+- `rekap_kas_screen.dart`: date nav pill, header hero card, label serta nominal Kas Masuk/Keluar, `_buildRowItem`, dan nominal pada tile pengeluaran dibungkus `Flexible`/`FittedBox`.
+- `riwayat_screen.dart`: dua `Row` baris ringkasan diganti `Wrap`.
+- `attendance_screen.dart`: header "Daftar Karyawan", banner KPI, dan tinggi sel grid yang kini tumbuh mengikuti `textScaler`.
+- `employee_grid_item.dart`: tombol aksi, label tombol, dan baris status memakai `Flexible`.
+
+Keterbatasan: ini widget test. Klik nyata pada perangkat Android belum dijalankan, sehingga belum ada status `device tested` maupun `UAT passed` untuk kedua modul.
+
+## Evidence historis
+
+Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.
 
 ## Technical debt aktif
 
-- Absensi dan Rekap Kas masih dikunci feature flag.
-- Laporan masih melakukan sebagian agregasi client-side.
-- UI Absensi dan Rekap Kas pernah menghasilkan overflow diagnostics.
-- Kategori produk masih F&B-specific.
-- Android real-device smoke dan Product Owner UAT Phase 3 belum dilakukan.
+- Laporan dan dashboard memakai RPC server-authoritative (`get_financial_report`, `get_financial_day_summary`); tidak ada agregasi angka uang di client.
+- Rekap Kas membaca financial ledger melalui `get_financial_day_summary` (M2C).
+- Migration M2C/M3 sudah terverifikasi lokal tetapi belum diterapkan ke hosted; `db push` menunggu approval.
+- Kategori produk sudah universal, tetapi belum ada layar pengelolaan kategori (buat/nonaktifkan) di aplikasi.
+- Android real-device smoke dan Product Owner UAT Phase 3, Absensi, serta Rekap Kas belum dilakukan.
+- Test layout membuktikan tidak ada overflow pada widget tree, bukan pada perangkat nyata dengan font sistem berbeda.
+- Gate Enforce untuk `Etoong Dev` memakai penyesuaian (tanpa observation window telemetry legacy) karena belum ada pengguna aktif; gate production harus tetap memakai syarat asli.
 
 ## Aturan completion
 
@@ -86,3 +126,4 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 - Jangan menyatakan pass bila command tidak dijalankan pada perubahan terakhir.
 - Catat blocker serta risiko sisa.
 - Jangan mengubah hosted database, mengaktifkan Enforce, atau menghapus data operasional tanpa approval khusus.
+- Jangan menyatakan UI lulus hanya karena widget test hijau bila masih ada diagnostic overflow.

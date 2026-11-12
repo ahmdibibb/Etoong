@@ -36,6 +36,12 @@ class Transaction {
   /// Alasan pembatalan transaksi
   final String? voidReason;
 
+  /// Register tempat transaksi dibuat (NULL pada data historis).
+  final String? registerId;
+
+  /// Shift kasir saat transaksi dibuat (NULL pada data historis).
+  final String? shiftId;
+
   const Transaction({
     required this.id,
     required this.invoiceNumber,
@@ -53,6 +59,8 @@ class Transaction {
     this.voidedAt,
     this.voidedBy,
     this.voidReason,
+    this.registerId,
+    this.shiftId,
   });
 
   bool get isVoided => status == 'voided';
@@ -97,6 +105,8 @@ class Transaction {
           : null,
       voidedBy: json['voided_by'] as String?,
       voidReason: json['void_reason'] as String?,
+      registerId: json['register_id'] as String?,
+      shiftId: json['shift_id'] as String?,
     );
   }
 

@@ -69,18 +69,20 @@ Mengakses fungsi terbatas seperti penerimaan barang, stock opname, atau absensi 
 - Autentikasi dan onboarding usaha.
 - Organization, multi-branch, membership, RBAC, dan branch switching.
 - Produk, purchasing, goods receipt, stock ledger, dan stock opname online.
+- Kategori produk per organization dengan filter POS dan tab katalog dinamis.
 - POS online dengan pricing, tax, stock, serta checkout server-authoritative.
 - Saved Order local-first dengan Drift, durable outbox, retry, conflict, dan tombstone.
 - Register dan cash shift v2 pada client serta database.
+- Pengelolaan register tersedia untuk owner; manager mendapat tampilan read-only sesuai permission `shift.manage`.
+- Karyawan dan absensi: assignment cabang, clock-in/out, rekap harian, dan permission `attendance.*`.
+- Rekap Kas harian: kategori pengeluaran, pencatatan pengeluaran, ringkasan kas masuk/keluar/sisa, serta riwayat.
 - Laporan cabang aktif dan ekspor PDF.
 
 ### Belum lengkap
 
-- Phase 3 perlu fresh verification dari source terkini.
-- UI owner untuk mengelola register belum terhubung.
-- Kategori produk masih dibatasi kategori F&B lama.
-- Absensi dan Rekap Kas masih dikunci feature flag.
-- Belum ada financial ledger terpadu.
+- Phase 3 sudah terverifikasi lokal dan hosted (termasuk Enforce), tetapi real-device smoke dan Product Owner UAT belum dilakukan.
+- Kategori produk sudah universal per organization; layar pengelolaan kategori belum tersedia.
+- Rekap Kas masih membaca `daily_expenses` dan agregasi transaksi, belum financial ledger append-only.
 - Belum ada laporan gabungan organization yang server-authoritative.
 - Belum ada ekspor Excel.
 - Belum ada offline cash sale atau offline shift finalization.

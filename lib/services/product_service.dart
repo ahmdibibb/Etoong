@@ -1,6 +1,7 @@
 import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 import '../models/product.dart';
+import '../models/product_category.dart';
 import '../utils/app_logger.dart';
 
 class ProductService {
@@ -85,6 +86,34 @@ class ProductService {
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error deleting product $id',
+        tag: 'ProductService',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  /// Kategori produk aktif untuk organization toko aktif.
+  ///
+  /// RLS `product_categories` memfilter organization; client tidak perlu
+  /// mengirim organization_id.
+  Future<List<ProductCategory>> fetchCategories() async {
+    try {
+      final response = await _client
+          .from(SupaTables.productCategories)
+          .select('id, name, is_active')
+          .eq('is_active', true)
+          .order('name');
+
+      return (response as List)
+          .map(
+            (json) => ProductCategory.fromJson(json as Map<String, dynamic>),
+          )
+          .toList();
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error fetching product categories',
         tag: 'ProductService',
         error: e,
         stackTrace: stackTrace,

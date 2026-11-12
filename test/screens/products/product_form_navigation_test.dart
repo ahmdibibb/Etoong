@@ -107,7 +107,7 @@ void main() {
 
       final formFields = find.byType(TextFormField);
       final nameField = formFields.at(0);
-      final priceField = formFields.at(5);
+      final priceField = formFields.at(6);
 
       await tester.enterText(nameField, 'Kopi Tubruk');
       await tester.enterText(priceField, '12000');

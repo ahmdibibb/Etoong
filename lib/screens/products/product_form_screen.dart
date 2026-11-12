@@ -32,16 +32,23 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _unitController = TextEditingController(text: 'pcs');
   final _purchasePriceController = TextEditingController();
   final _minStockController = TextEditingController(text: '0');
-  String _selectedCategory = AppCategories.makanan;
+  final _categoryController = TextEditingController(
+    text: AppCategories.makanan,
+  );
   bool _isLoading = false;
   bool _trackStock = false;
   bool _isService = false;
   bool _isActive = true;
   Product? _existingProduct;
 
-  final _categories = AppCategories.all;
-
   bool get isEditing => widget.productId != null;
+
+  /// Saran kategori dari organization; fallback ke seed lama bila belum termuat.
+  List<String> get _categoryNames {
+    final categories = ref.watch(productCategoriesProvider).value;
+    if (categories == null || categories.isEmpty) return AppCategories.all;
+    return categories.map((category) => category.name).toList();
+  }
 
   /// Produk lama yang sebelumnya TIDAK melacak stok. Saat stok baru
   /// diaktifkan, kasir harus bisa mengisi stok awal (bukan read-only).
@@ -72,7 +79,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _nameController.text = _existingProduct!.name;
       _priceController.text = _existingProduct!.price.toString();
       _descriptionController.text = _existingProduct!.description ?? '';
-      _selectedCategory = _existingProduct!.category;
+      _categoryController.text = _existingProduct!.category;
       _trackStock = _existingProduct!.trackStock;
       _skuController.text = _existingProduct!.sku ?? '';
       _barcodeController.text = _existingProduct!.barcode ?? '';
@@ -115,6 +122,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _unitController.dispose();
     _purchasePriceController.dispose();
     _minStockController.dispose();
+    _categoryController.dispose();
     super.dispose();
   }
 
@@ -126,7 +134,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     final userId = ref.read(currentUserProvider)?.id;
     final data = <String, dynamic>{
       'name': _nameController.text.trim(),
-      'category': _selectedCategory,
+      'category': _categoryController.text.trim(),
       'price': int.parse(_priceController.text.trim()),
       'description': _descriptionController.text.trim().isEmpty
           ? null
@@ -356,70 +364,51 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   // KATEGORI
                   _buildLabel('KATEGORI'),
                   const SizedBox(height: 4),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      return DropdownMenu<String>(
-                        initialSelection: _selectedCategory,
-                        width: constraints.maxWidth,
-                        textStyle: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 18,
-                          color: AppColors.textPrimary,
-                        ),
-                        inputDecorationTheme: const InputDecorationTheme(
-                          filled: true,
-                          fillColor: Colors.transparent,
-                          border: UnderlineInputBorder(
-                            borderSide: BorderSide(color: AppColors.border),
-                          ),
-                          enabledBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: AppColors.border),
-                          ),
-                          focusedBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: AppColors.goldBase),
-                          ),
-                          contentPadding: EdgeInsets.symmetric(vertical: 8),
-                          isDense: true,
-                        ),
-                        trailingIcon: const Icon(
+                  TextFormField(
+                    controller: _categoryController,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 18,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Ketik nama kategori',
+                      hintStyle: const TextStyle(color: AppColors.textMuted),
+                      suffixIcon: PopupMenuButton<String>(
+                        tooltip: 'Pilih kategori yang ada',
+                        icon: const Icon(
                           Icons.keyboard_arrow_down,
                           color: AppColors.goldBase,
                         ),
-                        selectedTrailingIcon: const Icon(
-                          Icons.keyboard_arrow_up,
-                          color: AppColors.goldBase,
-                        ),
-                        menuStyle: const MenuStyle(
-                          backgroundColor: WidgetStatePropertyAll(
-                            AppColors.surface,
-                          ),
-                          elevation: WidgetStatePropertyAll(4),
-                        ),
-                        dropdownMenuEntries: _categories
+                        onSelected: (value) =>
+                            _categoryController.text = value,
+                        itemBuilder: (context) => _categoryNames
                             .map(
-                              (c) => DropdownMenuEntry(
-                                value: c,
-                                label: c,
-                                style: const ButtonStyle(
-                                  textStyle: WidgetStatePropertyAll(
-                                    TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  foregroundColor: WidgetStatePropertyAll(
-                                    AppColors.textPrimary,
-                                  ),
-                                ),
+                              (name) => PopupMenuItem<String>(
+                                value: name,
+                                child: Text(name),
                               ),
                             )
                             .toList(),
-                        onSelected: (value) {
-                          if (value != null) {
-                            setState(() => _selectedCategory = value);
-                          }
-                        },
-                      );
+                      ),
+                      border: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.goldBase),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      isDense: true,
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Kategori wajib diisi';
+                      }
+                      return null;
                     },
                   ),
                   const SizedBox(height: 32),

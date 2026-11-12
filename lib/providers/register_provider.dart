@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/permissions.dart';
 import '../models/register.dart';
 import '../services/register_service.dart';
+import '../utils/app_logger.dart';
 import '../utils/idempotency.dart';
 import 'auth_epoch_provider.dart';
 import 'auth_provider.dart';
+import 'rbac_provider.dart';
 
 const _installationIdKey = 'etoong.installation_id.v1';
 
@@ -76,6 +79,140 @@ final authorizedRegistersProvider = FutureProvider<List<Register>>((ref) async {
   }
   return ref.watch(registerServiceProvider).fetchRegisters();
 });
+
+class RegisterManagementNotifier extends AsyncNotifier<List<Register>> {
+  @override
+  Future<List<Register>> build() async {
+    ref.watch(authEpochProvider);
+    final userId = ref.watch(currentUserIdProvider);
+    final profile = await ref.watch(profileProvider.future);
+    if (userId == null ||
+        profile?.storeId == null ||
+        profile!.storeId!.isEmpty) {
+      return const [];
+    }
+    final access = await ref.watch(storeAccessProvider.future);
+    if (!access.can(Perm.shiftManage)) return const [];
+    return ref
+        .watch(registerServiceProvider)
+        .fetchRegisters(includeInactive: true);
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncValue.loading();
+    state = await AsyncValue.guard(() async {
+      final access = await ref.read(storeAccessProvider.future);
+      if (!access.can(Perm.shiftManage)) return const <Register>[];
+      return ref
+          .read(registerServiceProvider)
+          .fetchRegisters(includeInactive: true);
+    });
+  }
+
+  Future<String?> create({required String code, required String name}) {
+    return _mutate(
+      () => ref
+          .read(registerServiceProvider)
+          .createRegister(code: code.trim().toUpperCase(), name: name.trim()),
+    );
+  }
+
+  Future<String?> updateRegister({
+    required String registerId,
+    required String code,
+    required String name,
+  }) {
+    return _mutate(
+      () => ref
+          .read(registerServiceProvider)
+          .updateRegister(
+            registerId: registerId,
+            code: code.trim().toUpperCase(),
+            name: name.trim(),
+          ),
+    );
+  }
+
+  Future<String?> setActive({
+    required Register register,
+    required bool isActive,
+    String? reason,
+  }) async {
+    if (!isActive && register.hasOpenShift) {
+      return 'Register tidak dapat dinonaktifkan karena shift masih terbuka.';
+    }
+    final normalizedReason = reason?.trim();
+    if (!isActive && (normalizedReason == null || normalizedReason.isEmpty)) {
+      return 'Alasan menonaktifkan register wajib diisi.';
+    }
+    return _mutate(
+      () => ref
+          .read(registerServiceProvider)
+          .setRegisterActive(
+            registerId: register.id,
+            isActive: isActive,
+            reason: normalizedReason,
+          ),
+    );
+  }
+
+  Future<String?> _mutate(Future<Object?> Function() mutation) async {
+    final access = ref.read(storeAccessProvider).value;
+    if (access?.role != StoreRole.owner) {
+      return 'Hanya pemilik usaha yang dapat mengubah register.';
+    }
+
+    try {
+      await mutation();
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Gagal menyimpan register',
+        tag: 'RegisterProvider',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return _friendlyError(error);
+    }
+
+    if (!ref.mounted) return 'Sesi berubah sebelum perubahan selesai.';
+    ref.invalidate(authorizedRegistersProvider);
+    ref.invalidate(selectedRegisterProvider);
+
+    try {
+      state = AsyncValue.data(
+        await ref
+            .read(registerServiceProvider)
+            .fetchRegisters(includeInactive: true),
+      );
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Register tersimpan, tetapi daftar gagal dimuat ulang',
+        tag: 'RegisterProvider',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      state = AsyncValue.error(
+        StateError(
+          'Perubahan tersimpan, tetapi daftar register gagal dimuat ulang.',
+        ),
+        stackTrace,
+      );
+    }
+    return null;
+  }
+
+  String _friendlyError(Object error) {
+    final text = error.toString();
+    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
+    if (match != null) return match.group(1)!.trim();
+    return text.replaceFirst('Exception: ', '');
+  }
+}
+
+final registerManagementProvider =
+    AsyncNotifierProvider<RegisterManagementNotifier, List<Register>>(
+      RegisterManagementNotifier.new,
+    );
 
 class SelectedRegisterNotifier extends AsyncNotifier<Register?> {
   @override

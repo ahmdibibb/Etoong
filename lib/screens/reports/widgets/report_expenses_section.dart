@@ -1,47 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
-
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import '../../../config/app_theme.dart';
 import '../../../config/feature_flags.dart';
-import '../../../features/rekap_kas/models/daily_expense.dart';
 import '../../../features/rekap_kas/providers/rekap_kas_providers.dart';
+import '../../../models/financial_report.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
 
+/// Daftar pengeluaran operasional pada periode laporan.
+///
+/// Angka total berasal dari server; baris di sini hanya rincian. Saat filter
+/// register/shift aktif, server mengeluarkan pengeluaran dari laporan dan
+/// [FinancialReportMeta.expensesIncluded] bernilai `false` — keadaan itu
+/// dinyatakan sebagai catatan, bukan ditampilkan sebagai "tidak ada
+/// pengeluaran".
 class ReportExpensesSection extends ConsumerWidget {
-  final ReportData report;
+  final FinancialReport report;
 
   const ReportExpensesSection({super.key, required this.report});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final expenses = report.expenses;
+    final included = report.meta.expensesIncluded;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Text(
-                  'Pengeluaran Operasional',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
-                  ),
+              Text(
+                'Pengeluaran Operasional',
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
                 ),
               ),
-              const SizedBox(width: 8),
-              Row(
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -53,7 +63,7 @@ class ReportExpensesSection extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${report.expenses.length} Item',
+                      '${expenses.length} entri',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -61,64 +71,26 @@ class ReportExpensesSection extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () {
-                      if (FeatureFlags.isRekapKasEnabled) {
-                        context.go('/rekap-kas');
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Row(
-                              children: [
-                                const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 18),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Fitur Rekap Kas sedang dalam pemeliharaan (Segera hadir)',
-                                    style: GoogleFonts.inter(fontWeight: FontWeight.w500),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            backgroundColor: const Color(0xFF0F172A),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  TextButton(
+                    onPressed: () => _openRekapKas(context),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: AppColors.accent,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Rekap Kas',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
-                        );
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentContainer,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.border.withValues(alpha: 0.6),
                         ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Rekap Kas',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.accent,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            size: 14,
-                            color: AppColors.accent,
-                          ),
-                        ],
-                      ),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.chevron_right_rounded, size: 14),
+                      ],
                     ),
                   ),
                 ],
@@ -127,104 +99,222 @@ class ReportExpensesSection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-
-        // Expense Card Container
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
             decoration: AppColors.cardDecoration(radius: 16),
-            child: report.expenses.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 24,
-                      horizontal: 16,
-                    ),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          const Icon(
-                            Icons.receipt_long_outlined,
-                            size: 36,
-                            color: AppColors.inkMuted,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Belum ada pengeluaran operasional pada periode ini',
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: AppColors.inkMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          TextButton.icon(
-                            onPressed: () => context.go('/rekap-kas'),
-                            icon: const Icon(
-                              Icons.account_balance_wallet_outlined,
-                              size: 15,
-                            ),
-                            label: Text(
-                              'Buka Rekap Kas',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.accent,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : ListView.separated(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!included)
+                  const _ExpensesNotIncludedNotice()
+                else if (expenses.isEmpty)
+                  _EmptyExpenses(context: context)
+                else
+                  ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: report.expenses.length,
+                    itemCount: expenses.length,
                     separatorBuilder: (_, _) => Divider(
                       height: 1,
                       indent: 14,
                       endIndent: 14,
                       color: AppColors.border.withValues(alpha: 0.7),
                     ),
-                    itemBuilder: (context, index) {
-                      return _ExpenseTile(
-                        expense: report.expenses[index],
-                        report: report,
-                      );
-                    },
+                    itemBuilder: (context, index) =>
+                        _ExpenseTile(expense: expenses[index]),
                   ),
+                if (included && expenses.isNotEmpty) ...[
+                  const Divider(height: 1, color: AppColors.border),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Total pengeluaran',
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              formatCurrency(report.totals.expenses),
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'Pengeluaran tidak mengurangi kas fisik laci; kas fisik shift '
+            'hanya dihitung dari penjualan tunai dan kas masuk/keluar.',
+            style: GoogleFonts.inter(
+              fontSize: 10.5,
+              color: AppColors.inkMuted,
+              height: 1.35,
+            ),
           ),
         ),
       ],
     );
   }
+
+  void _openRekapKas(BuildContext context) {
+    if (FeatureFlags.isRekapKasEnabled) {
+      context.go('/rekap-kas');
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(
+              Icons.lock_outline_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Fitur Rekap Kas sedang dalam pemeliharaan (Segera hadir)',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFF0F172A),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+}
+
+class _ExpensesNotIncludedNotice extends StatelessWidget {
+  const _ExpensesNotIncludedNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 20,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Pengeluaran tidak dihitung karena filter register atau shift '
+              'aktif. Pengeluaran tidak memiliki register/shift, jadi '
+              'hasil operasional pada laporan ini tidak memuat beban '
+              'operasional.',
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                color: AppColors.ink,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyExpenses extends StatelessWidget {
+  const _EmptyExpenses({required this.context});
+
+  final BuildContext context;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.receipt_long_outlined,
+            size: 36,
+            color: AppColors.inkMuted,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Belum ada pengeluaran operasional pada periode ini',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: AppColors.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: () => context.go('/rekap-kas'),
+            icon: const Icon(
+              Icons.account_balance_wallet_outlined,
+              size: 15,
+            ),
+            label: Text(
+              'Buka Rekap Kas',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.accent,
+              minimumSize: const Size(44, 40),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ExpenseTile extends ConsumerWidget {
-  final DailyExpense expense;
-  final ReportData report;
+  const _ExpenseTile({required this.expense});
 
-  const _ExpenseTile({required this.expense, required this.report});
+  final FinancialExpenseRow expense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canDelete = DateRange.isToday(expense.expenseDate);
-    final timeStr = DateFormat(
-      'dd MMM, HH:mm',
-      'id_ID',
-    ).format(expense.createdAt);
+    final canDelete = DateRange.isToday(expense.date);
+    final timestamp = expense.createdAt ?? expense.date;
 
     final tile = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 36,
@@ -245,26 +335,27 @@ class _ExpenseTile extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  expense.categoryName ?? 'Lain-lain',
+                  expense.displayCategory,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: AppColors.ink,
                   ),
                 ),
-                if (expense.description != null &&
-                    expense.description!.isNotEmpty)
+                if (expense.description != null)
                   Text(
                     expense.description!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       color: AppColors.inkMuted,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 Text(
-                  timeStr,
+                  AppDateFormat.dateTimeShortId.format(timestamp),
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     color: AppColors.inkMuted,
@@ -273,12 +364,19 @@ class _ExpenseTile extends ConsumerWidget {
               ],
             ),
           ),
-          Text(
-            formatCurrency(expense.amount),
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                formatCurrency(expense.amount),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
             ),
           ),
         ],
@@ -320,11 +418,9 @@ class _ExpenseTile extends ConsumerWidget {
           ),
         ),
         content: Text(
-          'Apakah Anda yakin ingin menghapus pengeluaran ini?',
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            color: AppColors.inkMuted,
-          ),
+          'Pengeluaran akan dihapus dan ledger mencatat pembaliknya. '
+          'Laporan periode ini akan dihitung ulang.',
+          style: GoogleFonts.inter(fontSize: 13, color: AppColors.inkMuted),
         ),
         actions: [
           TextButton(
@@ -339,7 +435,7 @@ class _ExpenseTile extends ConsumerWidget {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: const Color(0xFFB91C1C),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -348,13 +444,12 @@ class _ExpenseTile extends ConsumerWidget {
             onPressed: () async {
               Navigator.pop(ctx, true);
               try {
-                final repo = ref.read(rekapKasRepositoryProvider);
-                await repo.deleteExpense(expense.id, expense.expenseDate);
+                await ref
+                    .read(rekapKasRepositoryProvider)
+                    .deleteExpense(expense.id, expense.date);
                 ref.invalidate(reportDataProvider);
                 ref.invalidate(
-                  dailySummaryProvider(
-                    DateRange.startOfDay(expense.expenseDate),
-                  ),
+                  dailySummaryProvider(DateRange.startOfDay(expense.date)),
                 );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -366,7 +461,9 @@ class _ExpenseTile extends ConsumerWidget {
               } catch (e) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Gagal menghapus pengeluaran: $e')),
+                    SnackBar(
+                      content: Text('Gagal menghapus pengeluaran: $e'),
+                    ),
                   );
                 }
               }

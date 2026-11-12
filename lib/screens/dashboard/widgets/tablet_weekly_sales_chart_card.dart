@@ -95,7 +95,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Tren Penjualan Mingguan',
+                    'Tren Penjualan Bersih Mingguan',
                     style: GoogleFonts.inter(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
@@ -105,7 +105,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Penerimaan 7 hari terakhir',
+                    'Penjualan bersih 7 hari terakhir, tanpa pajak',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,

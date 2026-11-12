@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product.dart';
+import '../models/product_category.dart';
 import '../services/product_service.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
@@ -72,6 +73,22 @@ final productsProvider = AsyncNotifierProvider<ProductsNotifier, List<Product>>(
 final productCountProvider = Provider<AsyncValue<int>>((ref) {
   return ref.watch(productsProvider).whenData((products) => products.length);
 });
+
+/// Kategori produk organization aktif. Dipakai filter POS, tab katalog, dan
+/// saran kategori pada form produk.
+class ProductCategoriesNotifier
+    extends AsyncNotifier<List<ProductCategory>> {
+  @override
+  Future<List<ProductCategory>> build() async {
+    ref.watch(authEpochProvider);
+    return ref.watch(productServiceProvider).fetchCategories();
+  }
+}
+
+final productCategoriesProvider =
+    AsyncNotifierProvider<ProductCategoriesNotifier, List<ProductCategory>>(
+      ProductCategoriesNotifier.new,
+    );
 
 class PosCategoryNotifier extends Notifier<String?> {
   @override

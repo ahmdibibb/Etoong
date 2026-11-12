@@ -48,7 +48,7 @@ void main() {
     expect(find.text('Rp 800.000'), findsOneWidget);
     // 800.000 / 7 hari
     expect(find.text('Rp 114.285'), findsOneWidget);
-    expect(find.text('Tren Penjualan Mingguan'), findsOneWidget);
+    expect(find.text('Tren Penjualan Bersih Mingguan'), findsOneWidget);
     expect(find.textContaining('Hari terbaik'), findsOneWidget);
     expect(find.textContaining('Rp 400.000'), findsOneWidget);
     expect(find.text('Belum ada transaksi dalam 7 hari terakhir'), findsNothing);

@@ -9,7 +9,12 @@ import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
 
 /// Key Metrics Row (4 Cards - Tablet Dashboard Style)
-/// Menampilkan: Penjualan Hari Ini, Total Pengeluaran, Kas di Laci, dan Rata-rata Transaksi.
+/// Menampilkan: Penjualan Bersih Hari Ini, Total Pengeluaran, Kas di Laci, dan
+/// Rata-rata Transaksi.
+///
+/// Angka penjualan memakai definisi M3: penjualan bersih (subtotal − diskon,
+/// tanpa pajak). Penerimaan bruto termasuk pajak ditulis sebagai keterangan
+/// kecil supaya pembaca tidak menyamakan keduanya.
 /// Adaptif terhadap lebar layar (2x2 pada tablet sempit/portrait, 4 kolom pada tablet lebar).
 class TabletMetricsRow extends ConsumerWidget {
   const TabletMetricsRow({super.key});
@@ -23,6 +28,7 @@ class TabletMetricsRow extends ConsumerWidget {
 
     final todayStats = todayStatsAsync.asData?.value;
     final todayTotal = (todayStats?['total'] as num?)?.toInt();
+    final todayGross = (todayStats?['gross'] as num?)?.toInt();
     final txCount = (todayStats?['count'] as num?)?.toInt();
 
     final dailySummary = todaySummaryAsync.when(
@@ -36,13 +42,19 @@ class TabletMetricsRow extends ConsumerWidget {
         : null;
 
     final card1 = _MetricCard(
-      title: 'Penjualan Hari Ini',
+      title: 'Penjualan Bersih Hari Ini',
       amount: todayTotal == null ? '—' : formatCurrency(todayTotal),
       icon: Icons.trending_up_rounded,
       iconBg: AppColors.accentSurface,
       iconColor: AppColors.accent,
       bottomWidget: Text(
-        txCount == null ? 'Data belum tersedia' : '$txCount pesanan selesai',
+        txCount == null
+            ? 'Data belum tersedia'
+            : todayGross == null
+            ? '$txCount pesanan selesai'
+            : '$txCount pesanan · bruto ${formatCurrency(todayGross)}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
       ),
     );
@@ -91,7 +103,7 @@ class TabletMetricsRow extends ConsumerWidget {
       iconBg: const Color(0xFFDAEAF8),
       iconColor: AppColors.accentLight,
       bottomWidget: Text(
-        'Rasio basket belanja',
+        'Penjualan bersih ÷ jumlah nota',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),

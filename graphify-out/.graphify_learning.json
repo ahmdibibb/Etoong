@@ -1,0 +1,86 @@
+{
+  "generated_at": "2026-11-11T10:16:52.493422+00:00",
+  "nodes": {
+    "features_registers_screens_register_management_screen_registermanagementscreen": {
+      "code_fingerprint": "f66d52994ca9a75dd73c306fbd62bebdae0df886d70c22c11f8e8193f87dcede",
+      "label": "RegisterManagementScreen",
+      "last": "2026-11-11T10:15:50.436262+00:00",
+      "provenance": [
+        {
+          "date": "2026-11-11T10:15:50.436262+00:00",
+          "outcome": "useful",
+          "q": "Bagaimana alur register management dari UI ke binding perangkat?"
+        }
+      ],
+      "score": 0.999983405,
+      "source_file": "features/registers/screens/register_management_screen.dart",
+      "status": "tentative",
+      "uses": 1
+    },
+    "providers_rbac_provider_currentroleprovider": {
+      "code_fingerprint": "24f3ac50c2d01011f9acd48ec3e4267e7d5487f172e8e8ee03b1522dd026e323",
+      "label": "currentRoleProvider",
+      "last": "2026-11-11T10:15:50.436262+00:00",
+      "provenance": [
+        {
+          "date": "2026-11-11T10:15:50.436262+00:00",
+          "outcome": "useful",
+          "q": "Bagaimana alur register management dari UI ke binding perangkat?"
+        }
+      ],
+      "score": 0.999983405,
+      "source_file": "providers/rbac_provider.dart",
+      "status": "tentative",
+      "uses": 1
+    },
+    "providers_register_provider_registermanagementnotifier": {
+      "code_fingerprint": "3ac72f3a05cea0eb6c06be0af3d33535b835a9e1e399eca3f32f9ba261a743ae",
+      "label": "RegisterManagementNotifier",
+      "last": "2026-11-11T10:15:50.436262+00:00",
+      "provenance": [
+        {
+          "date": "2026-11-11T10:15:50.436262+00:00",
+          "outcome": "useful",
+          "q": "Bagaimana alur register management dari UI ke binding perangkat?"
+        }
+      ],
+      "score": 0.999983405,
+      "source_file": "providers/register_provider.dart",
+      "status": "tentative",
+      "uses": 1
+    },
+    "providers_register_provider_registermanagementprovider": {
+      "code_fingerprint": "3ac72f3a05cea0eb6c06be0af3d33535b835a9e1e399eca3f32f9ba261a743ae",
+      "label": "registerManagementProvider",
+      "last": "2026-11-11T10:15:50.436262+00:00",
+      "provenance": [
+        {
+          "date": "2026-11-11T10:15:50.436262+00:00",
+          "outcome": "useful",
+          "q": "Bagaimana alur register management dari UI ke binding perangkat?"
+        }
+      ],
+      "score": 0.999983405,
+      "source_file": "providers/register_provider.dart",
+      "status": "tentative",
+      "uses": 1
+    },
+    "providers_register_provider_selectedregisterprovider": {
+      "code_fingerprint": "3ac72f3a05cea0eb6c06be0af3d33535b835a9e1e399eca3f32f9ba261a743ae",
+      "label": "selectedRegisterProvider",
+      "last": "2026-11-11T10:15:50.436262+00:00",
+      "provenance": [
+        {
+          "date": "2026-11-11T10:15:50.436262+00:00",
+          "outcome": "useful",
+          "q": "Bagaimana alur register management dari UI ke binding perangkat?"
+        }
+      ],
+      "score": 0.999983405,
+      "source_file": "providers/register_provider.dart",
+      "status": "tentative",
+      "uses": 1
+    }
+  },
+  "version": 1
+}

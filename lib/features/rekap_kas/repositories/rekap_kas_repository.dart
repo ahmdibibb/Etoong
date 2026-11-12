@@ -220,70 +220,24 @@ class RekapKasRepository {
   // DAILY SUMMARY
   // ============================================
 
-  /// Get daily summary for a specific date
+  /// Ringkasan satu hari.
+  ///
+  /// Angka dihitung server lewat `get_financial_day_summary` — RPC yang sama
+  /// dengan laporan dan Excel — sehingga diskon, pajak, void, dan pengeluaran
+  /// tidak lagi di-`fold` di perangkat dan tidak ada `totalDiscount: 0`
+  /// hardcode.
   Future<DailySummary> getDailySummary(DateTime date) async {
     try {
       final userId = _supabase.auth.currentUser?.id;
       if (userId == null) throw Exception('User not authenticated');
 
-      final startOfDay = DateRange.startOfDay(date);
-      final endOfDay = DateRange.startOfNextDay(date);
-
-      // Query transactions (income) and expenses separately
-      final transactionsResponse = await _supabase
-          .from(SupaTables.transactions)
-          .select('subtotal, tax_amount, total_amount, status')
-          .eq('status', 'completed') // Hanya hitung transaksi completed
-          .gte('created_at', startOfDay.toUtc().toIso8601String())
-          .lt('created_at', endOfDay.toUtc().toIso8601String());
-
-      final expenses = await getExpensesByDate(date);
-
-      // Calculate income (subtotal, tanpa pajak)
-      final totalIncome = transactionsResponse.fold<int>(
-        0,
-        (sum, row) =>
-            sum + ((row['subtotal'] ?? row['total_amount']) as num).toInt(),
+      final response = await _supabase.rpc(
+        'get_financial_day_summary',
+        params: {'p_date': DateRange.toDateString(date)},
       );
 
-      // Calculate tax
-      final totalTax = transactionsResponse.fold<int>(
-        0,
-        (sum, row) => sum + ((row['tax_amount'] ?? 0) as num).toInt(),
-      );
-
-      // Calculate gross total
-      final grossTotal = transactionsResponse.fold<int>(
-        0,
-        (sum, row) => sum + (row['total_amount'] as num).toInt(),
-      );
-
-      final transactionCount = transactionsResponse.length;
-
-      // Calculate total expenses
-      final totalExpenses = expenses.fold<int>(
-        0,
-        (sum, expense) => sum + expense.amount,
-      );
-
-      // Calculate net profit (income tanpa pajak - expenses)
-      final netProfit = totalIncome - totalExpenses;
-
-      AppLogger.debug(
-        'Daily summary: Income=$totalIncome, Discount=0, Tax=$totalTax, Gross=$grossTotal, Expenses=$totalExpenses, Net=$netProfit',
-        tag: 'RekapKasRepository',
-      );
-
-      return DailySummary(
-        date: startOfDay,
-        totalIncome: totalIncome,
-        totalDiscount: 0,
-        totalTax: totalTax,
-        grossIncome: grossTotal,
-        totalExpenses: totalExpenses,
-        netProfit: netProfit,
-        transactionCount: transactionCount,
-        expenses: expenses,
+      return DailySummary.fromFinancialDayJson(
+        Map<String, dynamic>.from(response as Map),
       );
     } catch (e, stackTrace) {
       AppLogger.error(

@@ -11,6 +11,7 @@ import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
 import 'package:etoong/features/rekap_kas/models/daily_summary.dart';
 import 'package:etoong/features/rekap_kas/providers/rekap_kas_providers.dart';
 import 'package:etoong/models/cart_item.dart';
+import 'package:etoong/models/financial_report.dart';
 import 'package:etoong/models/product.dart';
 import 'package:etoong/models/profile.dart';
 import 'package:etoong/models/store_member.dart';
@@ -28,7 +29,6 @@ import 'package:etoong/screens/pos/pos_screen.dart';
 import 'package:etoong/screens/pos/widgets/cart_panel.dart';
 import 'package:etoong/screens/reports/report_screen.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
-import 'package:etoong/utils/date_range.dart';
 
 /// 6 Target Viewports (Mobile & Tablet):
 /// 1. 360 x 800 (HP Compact)
@@ -135,6 +135,98 @@ final List<Transaction> _fakeTransactions = [
   ),
 ];
 
+/// Fixture laporan memakai DTO server yang sama dengan layar, PDF, dan Excel.
+///
+/// Angka mengikuti definisi M3: penjualan bersih tanpa pajak, pajak sebagai
+/// kewajiban terpisah, dan hasil operasional = penjualan − pengeluaran.
+FinancialReport _fakeFinancialReport() {
+  final day = DateTime(2026, 11, 4);
+  return FinancialReport(
+    meta: FinancialReportMeta(
+      startDate: day,
+      endDate: day,
+      timezone: 'Asia/Jakarta',
+      scope: ReportScope.store,
+      storeIds: const ['st1'],
+      storeNames: const ['Cabang Utama'],
+      registerId: null,
+      shiftId: null,
+      paymentMethod: null,
+      expensesIncluded: true,
+      days: 1,
+      generatedAt: day,
+    ),
+    totals: const FinancialReportTotals(
+      netSales: 79000,
+      discounts: 0,
+      tax: 0,
+      grossReceipts: 79000,
+      cashReceipts: 43000,
+      nonCashReceipts: 36000,
+      expenses: 20000,
+      operatingResult: 59000,
+      transactionCount: 2,
+      averageTicket: 39500,
+      productSubtotal: 79000,
+      productQuantity: 3,
+      cashLedgerNet: 43000,
+      openingCashTotal: 100000,
+    ),
+    paymentMethods: const [
+      FinancialPaymentMethodRow(
+        method: 'Cash',
+        count: 1,
+        netSales: 43000,
+        gross: 43000,
+        cashImpact: 43000,
+      ),
+      FinancialPaymentMethodRow(
+        method: 'Transfer',
+        count: 1,
+        netSales: 36000,
+        gross: 36000,
+      ),
+    ],
+    daily: [
+      FinancialDailyRow(
+        date: day,
+        netSales: 79000,
+        gross: 79000,
+        expenses: 20000,
+        operatingResult: 59000,
+        transactionCount: 2,
+      ),
+    ],
+    hourly: const [
+      FinancialHourlyRow(hour: 9, netSales: 43000, transactionCount: 1),
+      FinancialHourlyRow(hour: 10, netSales: 36000, transactionCount: 1),
+    ],
+    products: const [
+      FinancialProductRow(
+        productName: 'Kopi Susu Gula Aren',
+        quantity: 3,
+        revenue: 54000,
+      ),
+      FinancialProductRow(
+        productName: 'Croissant Cokelat',
+        quantity: 1,
+        revenue: 25000,
+      ),
+    ],
+    expenses: [
+      FinancialExpenseRow(
+        id: 'ex1',
+        date: day,
+        categoryName: 'Bahan Baku',
+        categoryIcon: '📦',
+        description: 'Susu UHT',
+        amount: 20000,
+        createdAt: day,
+      ),
+    ],
+  );
+}
+
 class _FakeActiveShiftNotifier extends ActiveShiftNotifier {
   @override
   Future<CashShift?> build() async => CashShift(
@@ -206,12 +298,7 @@ Future<void> _pumpWidgetWithViewport({
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
-  final reportData = ReportData.fromTransactions(
-    _fakeTransactions,
-    ReportPeriod.daily,
-    DateRange.startOfDay(DateTime(2026, 11, 4)),
-    DateRange.startOfDay(DateTime(2026, 11, 4)),
-  );
+  final reportData = _fakeFinancialReport();
 
   await tester.pumpWidget(
     ProviderScope(
@@ -268,6 +355,9 @@ Future<void> _pumpWidgetWithViewport({
           ),
         ),
         reportDataProvider.overrideWith((ref) async => reportData),
+        reportTransactionsProvider.overrideWith(
+          (ref) async => _fakeTransactions,
+        ),
       ],
       child: MaterialApp(
         theme: ThemeData(

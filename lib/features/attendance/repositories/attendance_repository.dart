@@ -3,11 +3,13 @@ import '../../../config/supabase_tables.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
 import '../models/employee.dart';
+import '../models/employee_branch.dart';
 import '../models/attendance_record.dart';
 
 /// Explicit column list for employee queries.
 /// Never select pin_hash or *.
-const _employeeCols = 'id, name, is_active, created_at';
+const _employeeCols =
+    'id, name, is_active, created_at, store_id, organization_id';
 
 class AttendanceRepository {
   final _supabase = SupabaseConfig.client;
@@ -95,20 +97,17 @@ class AttendanceRepository {
 
   /// Ambil record absensi hari ini untuk karyawan tertentu.
   /// Return null jika belum clock in hari ini.
-  /// Menggunakan limit(1) + order desc untuk menghindari error jika
-  /// ada lebih dari satu baris (defensive).
+  /// Memakai kolom `date` yang ditetapkan server dalam kalender Jakarta,
+  /// bukan rentang `clock_in` lokal perangkat.
   Future<AttendanceRecord?> getTodayRecord(String employeeId) async {
     try {
-      final now = DateRange.nowJakarta();
-      final startOfDay = DateRange.startOfDay(now);
-      final endOfDay = DateRange.startOfNextDay(now);
+      final today = DateRange.toDateString(DateRange.nowJakarta());
 
       final response = await _supabase
           .from(SupaTables.attendanceRecords)
           .select('*, ${SupaTables.employees}(name)')
           .eq('employee_id', employeeId)
-          .gte('clock_in', startOfDay.toUtc().toIso8601String())
-          .lt('clock_in', endOfDay.toUtc().toIso8601String())
+          .eq('date', today)
           .order('clock_in', ascending: false)
           .limit(1);
 
@@ -180,14 +179,12 @@ class AttendanceRepository {
   /// Ambil semua attendance records untuk tanggal tertentu (dengan nama karyawan)
   Future<List<AttendanceRecord>> getDailyAttendance(DateTime date) async {
     try {
-      final startOfDay = DateRange.startOfDay(date);
-      final endOfDay = DateRange.startOfNextDay(date);
+      final dateString = DateRange.toDateString(date);
 
       final response = await _supabase
           .from(SupaTables.attendanceRecords)
           .select('*, ${SupaTables.employees}(name)')
-          .gte('clock_in', startOfDay.toUtc().toIso8601String())
-          .lt('clock_in', endOfDay.toUtc().toIso8601String())
+          .eq('date', dateString)
           .order('clock_in');
 
       return (response as List)
@@ -297,6 +294,69 @@ class AttendanceRepository {
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error setting PIN for employee $employeeId',
+        tag: 'AttendanceRepository',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  // ============================================
+  // BRANCH ASSIGNMENT (via RPC)
+  // ============================================
+
+  /// Daftar cabang tempat karyawan boleh absen.
+  Future<List<EmployeeBranch>> getEmployeeBranches(String employeeId) async {
+    try {
+      final result = await _supabase.rpc(
+        'list_employee_branches',
+        params: {'p_employee_id': employeeId},
+      );
+
+      return (result as List)
+          .map((json) => EmployeeBranch.fromJson(json as Map<String, dynamic>))
+          .toList();
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error listing branches for employee $employeeId',
+        tag: 'AttendanceRepository',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  /// Aktifkan atau nonaktifkan assignment cabang.
+  ///
+  /// Home branch karyawan ditolak server; nonaktifkan karyawan bila ingin
+  /// menghentikan seluruh akses absensi.
+  Future<EmployeeBranch> setEmployeeBranch({
+    required String employeeId,
+    required String storeId,
+    required bool isActive,
+  }) async {
+    try {
+      final result = await _supabase.rpc(
+        'assign_employee_branch',
+        params: {
+          'p_employee_id': employeeId,
+          'p_store_id': storeId,
+          'p_is_active': isActive,
+        },
+      );
+
+      final json = Map<String, dynamic>.from(result as Map);
+      return EmployeeBranch(
+        id: json['id'] as String,
+        storeId: json['store_id'] as String,
+        storeName: '',
+        isActive: json['is_active'] as bool? ?? isActive,
+      );
+    } catch (e, stackTrace) {
+      AppLogger.error(
+        'Error assigning employee $employeeId to store $storeId',
         tag: 'AttendanceRepository',
         error: e,
         stackTrace: stackTrace,

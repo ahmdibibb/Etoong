@@ -13,10 +13,8 @@ import {
 
 const migrationsUrl = new URL('../migrations/', import.meta.url);
 const baselineUrl = new URL('./fixtures/phase2_baseline.sql', import.meta.url);
-const enforceUrl = new URL(
-  '../deferred_migrations/20261109000200_phase3_register_enforce.sql',
-  import.meta.url,
-);
+const enforceName = '20261112000100_phase3_register_enforce.sql';
+const enforceUrl = new URL(`../migrations/${enforceName}`, import.meta.url);
 const foundationName = '20261109000000_phase3_register_foundation.sql';
 const expandName = '20261109000100_phase3_register_expand.sql';
 const foundationUrl = new URL(`../migrations/${foundationName}`, import.meta.url);
@@ -49,13 +47,17 @@ async function seedLegacyTransactionReceipt(db, ids, key, suffix) {
 async function createDatabaseBeforeRegisterFoundation() {
   const db = new PGlite();
   await db.exec(await readFile(baselineUrl, 'utf8'));
+  // Simulasikan database historis SEBELUM Phase 3 register foundation:
+  // hanya migration yang versinya lebih lama dari foundation yang dijalankan.
+  // Migration setelahnya (expand, enforce, ledger, laporan) memang belum ada
+  // pada snapshot itu dan tidak boleh ikut, karena kolom register_id/shift_id
+  // belum terbentuk.
   const files = (await readdir(migrationsUrl))
     .filter(
       (file) =>
         /^\d{14}_(phase0|phase1b|phase2|phase3)_/.test(file) &&
         file.endsWith('.sql') &&
-        file !== foundationName &&
-        file !== expandName,
+        file < foundationName,
     )
     .sort();
   for (const file of files) {
@@ -382,7 +384,7 @@ test('B2 checkout v2: mandatory shift, actor guard, dan payload replay', async (
 });
 
 test('P0-01 checkout v2 tidak mengadopsi receipt legacy dengan key phase3 yang bertabrakan', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '78' });
   const key = 'collision-78';
   const legacy = await seedLegacyTransactionReceipt(
@@ -417,7 +419,7 @@ test('P0-01 checkout v2 tidak mengadopsi receipt legacy dengan key phase3 yang b
 });
 
 test('P0-02 saved order tidak dikonversi memakai receipt transaksi legacy', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '79' });
   await actAs(db, ids.cashier);
   const items = JSON.stringify([{ product_id: ids.productTracked2, quantity: 1 }]);
@@ -554,7 +556,7 @@ test('SEC-02 authenticated tidak dapat memanggil legacy shift resolver lintas te
 });
 
 test('CUT-01 expand mempertahankan legacy checkout dengan telemetry sebelum enforce', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '80' });
   await actAs(db, ids.cashier);
   const shift = (
@@ -588,7 +590,7 @@ test('CUT-01 expand mempertahankan legacy checkout dengan telemetry sebelum enfo
 });
 
 test('F-03 telemetry mencatat pemakaian v2 harian tanpa menyimpulkan klien legacy sudah upgrade', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '94' });
   await actAs(db, ids.cashier);
   await openShiftV2(db, ids.store, 0, 'v2-open-94');
@@ -619,7 +621,7 @@ test('F-03 telemetry mencatat pemakaian v2 harian tanpa menyimpulkan klien legac
 });
 
 test('P1-01 retry sale legacy ke v2 dengan identity sama tidak menggandakan financial writes', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '89' });
   await actAs(db, ids.cashier);
   await db.query(`SELECT public.open_cash_shift(0, NULL, 'legacy-open-89');`);
@@ -658,7 +660,7 @@ test('P1-01 retry sale legacy ke v2 dengan identity sama tidak menggandakan fina
 });
 
 test('P1-02 retry lintas versi dengan invoice regenerasi ditolak tanpa financial write kedua', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '90' });
   await actAs(db, ids.cashier);
   await db.query(`SELECT public.open_cash_shift(0, NULL, 'legacy-open-90');`);
@@ -695,7 +697,7 @@ test('P1-02 retry lintas versi dengan invoice regenerasi ditolak tanpa financial
 });
 
 test('P1-03 retry Saved Order legacy ke v2 mempertahankan satu conversion dan satu sale', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '91' });
   await actAs(db, ids.cashier);
   await db.query(`SELECT public.open_cash_shift(0, NULL, 'legacy-open-91');`);
@@ -745,7 +747,7 @@ test('P1-03 retry Saved Order legacy ke v2 mempertahankan satu conversion dan sa
 });
 
 test('CUT-01 legacy shift selama expand terisolasi ke default register', async () => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '86' });
   const registerB = await addRegister(db, ids.store, ids.owner, 'REG-02', 'Kasir B');
 
@@ -776,7 +778,10 @@ test('CUT-01 legacy shift selama expand terisolasi ke default register', async (
   );
 });
 
-test('CUT-01 enforce opt-in memblokir legacy mutator dan mempertahankan jalur v2', async () => {
+test('CUT-01 enforce memblokir legacy mutator, idempoten, dan mempertahankan jalur v2', async () => {
+  // Enforce sudah menjadi migration aktif terakhir, jadi database default
+  // berada pada state final. Menjalankan ulang file migration membuktikan
+  // migration tetap idempoten pada database yang sudah ter-enforce.
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '81' });
   await actAs(db, ids.cashier);

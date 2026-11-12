@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_logger.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
+import 'employee_branch_sheet.dart';
 
 class EditEmployeeSheet extends ConsumerStatefulWidget {
   final Employee employee;
@@ -126,6 +128,17 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
 
             const SizedBox(height: 24),
 
+            // ── Kelola Cabang ──
+            _buildActionTile(
+              icon: Icons.store_mall_directory_outlined,
+              iconColor: AppColors.goldBase,
+              title: 'Cabang Absensi',
+              subtitle: 'Atur cabang tempat karyawan boleh absen',
+              onTap: _showBranchSheet,
+            ),
+
+            const SizedBox(height: 10),
+
             // ── Reset PIN ──
             _buildActionTile(
               icon: Icons.lock_reset,
@@ -225,6 +238,18 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
   }
 
   // ── Actions ──
+
+  void _showBranchSheet() {
+    showAdaptiveSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EmployeeBranchSheet(
+        employee: widget.employee,
+        onUpdated: widget.onUpdated,
+      ),
+    );
+  }
 
   Future<void> _updateName() async {
     final newName = _nameController.text.trim();

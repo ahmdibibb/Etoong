@@ -1,0 +1,165 @@
+0: Config App Theme | app_theme.dart; accent; accentContainer
+1: Local App Database | ColumnFilters; ColumnOrderings; _alias
+2: Local App Database G | _; actualTableName; _aggregateIdMeta
+3: Providers Settings Provider | settings_provider.dart; bankAccount; bankAccountHolder
+4: Rekap Kas Screens | AsyncValue; rekap_kas_providers.dart; build
+5: Config Supabase Tables | supabase_tables.dart; amount; attendanceRecords
+6: Screens Report Summary Cards | package:google_fonts/google_fonts.dart; ../providers/report_provider.dart; ReportData
+7: Config App Router | app_access.dart; ChangeNotifier; app_router.dart
+8: Attendance Screens | Color get; attendance_screen.dart; _actionColor
+9: Providers Rbac Provider | manage_access_screen.dart; build; canManage
+10: Inventory Screens | stock_movement_screen.dart; build; _buildEmpty
+11: Screens Cart Screen | ../../features/cash_shift/models/cash_shift.dart; cart_screen.dart; _actionBtn
+12: Models Saved Order | ../../../models/cart_item.dart; saved_order.dart; blocked
+13: Branches Screens | _AccessErrorScreen; _LoadingScreen; branch_management_screen.dart
+14: Providers Report Provider | report_provider.dart; _aggregateProductSales; build
+15: Cash Shift Models | cash_shift.dart; amount; cashDifference
+16: Config Permissions | permissions.dart; all; assignable
+17: Models Stock Opname Session | stock_opname_session.dart; approvedAt; canApprove
+18: Saved Order Repository | package:crypto/crypto.dart; package:drift/drift.dart; saved_order_repository.dart
+19: Screens Dashboard Screen | setup_complete_screen.dart; build; SetupCompleteScreen
+20: Cash Shift Screens | cash_shift_screen.dart; _amountController; canClose
+21: Providers Saved Order Provider | saved_order_provider.dart; appDatabaseProvider; build
+22: Services Receipt Preview | ../../models/transaction_item.dart; SettingsState; receipt_bluetooth_printer.dart
+23: Screens Printer Settings Sheet | BlueThermalPrinter; BluetoothDevice?; package:blue_thermal_printer/blue_thermal_printer.dart
+24: Screens Tax Settings Screen | settingsProvider; transaction_detail_sheet.dart; _askVoidReason
+25: Models Saved Order Sync | dart:convert; Exception; ../local/app_database.dart
+26: Purchasing Screens | supplier.dart; address; email
+27: Purchasing Screens | purchase_form_screen.dart; _buildLine; costController
+28: Models Product | product.dart; barcode; category
+29: Attendance Widgets | Animation; AnimationController; pin_keypad.dart
+30: Screens Dashboard Screen | build; activeShiftProvider; profileProvider
+31: Services Branch Service | ../models/branch.dart; ../models/register.dart; package:supabase_flutter/supabase_flutter.dart
+32: Models Stock Opname Item | stock_opname_item.dart; countedAt; countedBy
+33: Screens Product Form Screen | product_form_screen.dart; _barcodeController; build
+34: Providers Register Provider | shiftHistoryProvider; build; CashShiftScreen
+35: Purchasing Providers | AsyncNotifier; ActiveEmployeesNotifier; purchasing_providers.dart
+36: Purchasing Screens | purchase_detail_screen.dart; _askReason; _cancelInvoice
+37: Services Receipt Widgets | CustomPainter; receipt_widgets.dart; build
+38: Widgets App Drawer | ../../features/cash_shift/providers/cash_shift_providers.dart; package:flutter_riverpod/flutter_riverpod.dart; auth_epoch_provider.dart
+39: Purchasing Models | goods_receipt.dart; fromJson; GoodsReceipt
+40: Screens All Transactions Screen | filteredTransactionsProvider; ../reports/widgets/custom_date_picker.dart; all_transactions_screen.dart
+41: Purchasing Models | purchase_invoice.dart; canCancel; cancelledAt
+42: Business Onboarding Providers | business_onboarding_provider.dart; bootstrap_provider.dart; BootstrapNotifier
+43: Screens Report Expenses Section | ../config/feature_flags.dart; ConsumerWidget; _ActiveShiftCard
+44: Models Transaction | transaction.dart; cashierId; createdAt
+45: Providers Product Provider | product_provider.dart; build; category
+46: Services Stock Opname Service | stock_opname_service.dart; approve; cancel
+47: Providers Ticket Provider | cart_provider.dart; ticket_provider.dart; amount
+48: Providers Stock Opname Provider | ../models/stock_opname_item.dart; stock_opname_provider.dart; approve
+49: Services Report Pdf Service | package:intl/intl.dart; package:pdf/pdf.dart; package:pdf/widgets.dart
+50: Screens Cart Screen | activeSavedOrderIdProvider; activeSavedOrderNameProvider; cartItemCountProvider
+51: Widgets App Nav Rail | static final List; WidgetRef; app_nav_rail.dart
+52: Cash Shift Screens | ConsumerState; ConsumerStatefulWidget; BranchManagementScreen
+53: Attendance Widgets | AllEmployeesNotifier; attendanceRepositoryProvider; _fetch
+54: Attendance Screens | dailyAttendanceProvider; rekapDateProvider; daily_recap_screen.dart
+55: Business Onboarding Models | business_onboarding.dart; address; BusinessSetupStep
+56: Screens Custom Date Picker | custom_date_picker.dart; build; _buildCalendarGrid
+57: Config App Constants | app_constants.dart; all; AppCategories
+58: Providers Cart Provider | DateTime; RekapDateNotifier; PurchaseStatusFilterNotifier
+59: Purchasing Repositories | purchasing_repository.dart; cancelInvoice; _client
+60: Stock Opname Screens | stock_opname_detail_screen.dart; _askReason; _askVarianceReason
+61: Screens Tablet Weekly Sales | package:fl_chart/fl_chart.dart; dailySalesProvider; revenue_chart_section.dart
+62: Screens Cart Panel | ../../../providers/ticket_provider.dart; Route /cart; _showCart
+63: Providers Transaction Provider | transaction_provider.dart; copyWith; endDate
+64: Utilities Date Format | static final DateFormat; date_format.dart; AppDateFormat
+65: Providers Branch Provider | auth_epoch_provider.dart; currentUserIdProvider; branch_provider.dart
+66: Utilities Responsive | BuildContext; double get; static const double
+67: Branches Widgets | branch_form_dialog.dart; _addressController; branch
+68: Screens Tablet Metrics Row | todaySummaryProvider; ../../providers/product_provider.dart; productCountProvider
+69: Models Stock Movement | int?; stock_movement.dart; actorId
+70: Screens Saved Orders Sheet | initState; SavedOrderSyncStatus; savedOrdersProvider
+71: Providers Auth Provider | AuthState; ../../models/profile.dart; auth_provider.dart
+72: Rekap Kas Models | daily_expense.dart; daily_summary.dart; copyWith
+73: Services Saved Order Sync | Duration; Map; ../repositories/saved_order_repository.dart
+74: Business Onboarding Screens | business_profile_screen.dart; _address; _addressField
+75: Rekap Kas Screens | add_expense_screen.dart; _addPresetAmount; _amountController
+76: Stock Opname Screens | stock_opname_list_screen.dart; build; _buildEmptyState
+77: Stock Opname Screens | stock_opname_review_screen.dart; _askReason; _buildActions
+78: Models Store Member | store_member.dart; can; canAny
+79: Screens Product List Screen | ../config/app_theme.dart; ../models/product.dart; tablet_low_stock_card.dart
+80: Models Branch | branch.dart; address; Branch
+81: Screens Login Screen | login_screen.dart; _buildPhoneForm; _buildTabletForm
+82: Screens Payment Methods Sheet | payment_methods_sheet.dart; _bankAccountController; _bankNameController
+83: Services Auth Service | auth_service.dart; authRedirectUrl; AuthService
+84: App | App; _AppState; build
+85: Services Product Service | app.dart; main.dart; apply
+86: Business Onboarding Screens | businessOnboardingProvider; business_type_screen.dart; build
+87: Purchasing Models | purchase_invoice_item.dart; description; fromJson
+88: Stock Opname | current_store_id(); finalize_stock_opname(session_id); Fitur Stok Opname
+89: Screens Register Screen | register_screen.dart; _agreeTerms; _buildBenefitCard
+90: Screens Outlet Settings Sheet | outlet_settings_sheet.dart; _addressController; build
+91: Attendance Models | Duration? get; attendance_record.dart; clockIn
+92: Attendance Screens | allEmployeesProvider; manage_employees_screen.dart; build
+93: Attendance Repositories | attendance_repository.dart; addEmployee; AttendanceRepository
+94: Purchasing Screens | PurchaseInvoice; purchaseInvoicesProvider; purchase_list_screen.dart
+95: Rekap Kas Repositories | rekap_kas_repository.dart; addExpense; createCategory
+96: Models Transaction Item | int get; transaction_item.dart; discountAmount
+97: Screens Product Card | product_card.dart; _atStockLimit; build
+98: Screens Settings Screen | settings_screen.dart; _buildBadge; _buildDetailRow
+99: Screens Order Methods Sheet | order_methods_sheet.dart; build; _buildToggleTile
+100: Screens Shipping Methods Sheet | shipping_methods_sheet.dart; build; _buildToggleTile
+101: Services Transaction Service | transaction_service.dart; checkoutSavedOrder; _client
+102: Models Register | bool get; register.dart; activeShiftId
+103: Config App Access | app_access.dart; appAccessProvider; AppAccessState
+104: Attendance Widgets | AttendanceRecord; employee_grid_item.dart; _avatarColor
+105: Cash Shift Providers | cash_shift_providers.dart; cashShiftActionsProvider; closeShift
+106: Cash Shift Repositories | cash_shift_repository.dart; _client; closeShift
+107: Rekap Kas Models | daily_expense.dart; amount; categoryIcon
+108: Screens Setting Item Tile | IconData; setting_item_tile.dart; build
+109: Screens Login Screen | authNotifierProvider; Route /login; Route /onboarding
+110: Utilities Adaptive Modal | required WidgetBuilder builder,
+  bool; responsive.dart; ShapeBorder? shape,
+  Clip
+111: Screens Main Shell | ScaffoldState; main_shell.dart; build
+112: Screens Verify Email Screen | verify_email_screen.dart; _cooldownSeconds; createState
+113: Screens Auth Text Field | auth_text_field.dart; AuthTextField; build
+114: Screens Report Date Filter | custom_date_picker.dart; DateTimeRange; report_date_filter.dart
+115: Screens Report Screen | ../dashboard/widgets/transaction_detail_sheet.dart; ../dashboard/widgets/transaction_tile.dart; report_screen.dart
+116: Business Onboarding Services | bootstrap_service.dart; BootstrapService; clearForUser
+117: Providers Stock Opname Provider | build; _buildFilterChip; StockOpnameDetailScreen
+118: Screens Reset Password Screen | FormState; reset_password_screen.dart; build
+119: Screens Report Screen | reportDataProvider; reportFilterProvider; build
+120: Screens Receipt Display Settings | receipt_display_settings_screen.dart; _bg; _border
+121: Utilities Date Range | static const Duration; date_range.dart; containsDay
+122: Screens Auth Button | Color?; auth_button.dart; AuthButton
+123: Services Rbac Service | ../config/permissions.dart; rbac_service.dart; allPermissions
+124: Services Saved Order Sync | dart:async; package:flutter/widgets.dart; saved_order_sync_lifecycle.dart
+125: Services Saved Order Remote | dart:io; ../models/saved_order.dart; ../models/saved_order_sync.dart
+126: Business Onboarding Providers | BusinessOnboarding; business_onboarding_provider.dart; build
+127: Business Onboarding Screens | bootstrapProvider; initial_setup_screen.dart; build
+128: Rekap Kas | AddExpenseScreen; AppLogger; DateRange.nowJakarta()
+129: Widgets Hamburger Button | ../providers/cart_provider.dart; ../screens/main_shell.dart; hamburger_button.dart
+130: Screens Pos Screen | pos_screen.dart; _addToCart; _buildCatalogPanel
+131: Rekap Kas Screens | class; manage_categories_screen.dart; _addCategory
+132: Rekap Kas Models | expense_category.dart; copyWith; ExpenseCategory
+133: Models Cart Item | cart_item.dart; CartItem; copyWith
+134: Attendance Models | employee.dart; copyWith; createdAt
+135: Attendance Providers | attendance_providers.dart; build; goToToday
+136: Cash Shift Providers | CashShift; ActiveShiftNotifier; build
+137: Purchasing Providers | goodsReceiptsProvider; purchaseInvoiceDetailProvider; suppliersProvider
+138: Models Profile | profile.dart; createdAt; email
+139: Providers Cart Provider | auth_provider.dart; cart_provider.dart; addItem
+140: Screens Transaction Tile | ../config/app_constants.dart; Transaction; transaction_tile.dart
+141: Config Supabase Config | supabase_config.dart; client; initialize
+142: Business Onboarding Repositories | ../config/supabase_config.dart; business_onboarding_repository.dart; BusinessOnboardingRepository
+143: Services Inventory Service | ../config/supabase_tables.dart; ../models/stock_movement.dart; inventory_service.dart
+144: Utilities Orientation | dart:ui; package:flutter/services.dart; _
+145: Services Receipt Service | ../models/transaction.dart; receipt/receipt_pdf_printer.dart; receipt/receipt_preview.dart
+146: Local App Database G | LocalSavedOrder; LocalSavedOrdersCompanion; SyncOutboxCompanion
+147: Utilities App Logger | dart:developer; app_logger.dart; AppLogger
+148: Attendance Widgets | PinKeypad; _PinKeypadState; ModernDateRangePicker
+149: Screens Setting Group Card | setting_group_card.dart; build; children
+150: Utilities Idempotency | dart:math; static final Random; idempotency.dart
+151: Attendance Screens | activeEmployeesProvider; AttendanceScreen; _AttendanceScreenState
+152: Rekap Kas Screens | _buildCategoryGrid; _buildCategorySection; _buildTopBar
+153: Utilities Currency Formatter | currency_formatter.dart; CurrencyFormatter; format
+154: Config Feature Flags | feature_flags.dart; FeatureFlags; isAbsensiEnabled
+155: Rekap Kas Screens | expenseCategoriesProvider; AddExpenseScreen; _AddExpenseScreenState
+156: Local App Database | @TableIndex; LocalSavedOrders; SyncOutbox
+157: Attendance Screens | _buildEmptyEmployeesState; _buildTopBar; Route /absensi/karyawan
+158: Screens Product Form Screen | currentUserProvider; _handleSave; ProductFormScreen
+159: Screens Settings Screen | Route /access; Route /settings/receipt; Route /settings/tax
+160: Local App Database | _; @DriftDatabase; AppDatabase
+161: Rekap Kas Screens | _ThousandsSeparatorFormatter; TextInputFormatter
+162: Providers Report Provider | ReportFilterNotifier; ReportFilterState

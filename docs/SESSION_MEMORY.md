@@ -1,6 +1,7 @@
 # Memori Sesi Etoong
 
 **Dibuat:** 11 November 2026  
+**Diperbarui:** 12 November 2026 (M2C financial ledger + M3 laporan/Excel)  
 **Tujuan:** handoff ke chat Codex baru  
 **Workspace:** `D:\Etoong`
 
@@ -47,7 +48,7 @@ Tujuan produk:
 - PGlite untuk pengujian database lokal.
 - Source utama berada di `lib/`.
 - Migration berada di `supabase/migrations/`.
-- Phase 3 Enforce berada di `supabase/deferred_migrations/`.
+- Phase 3 Enforce sudah aktif di `supabase/migrations/20261112000100_phase3_register_enforce.sql`; `deferred_migrations/` kosong.
 
 ## Kondisi implementasi
 
@@ -59,29 +60,39 @@ Tujuan produk:
 - POS online dengan pricing, tax, stock, dan checkout server-authoritative.
 - Saved Order local-first dengan Drift, durable outbox, retry, conflict, dependency, dan tombstone.
 - Register serta cash shift v2 pada client dan database.
-- Laporan cabang aktif dan ekspor PDF.
+- Register management UI untuk owner dengan tampilan read-only untuk manager.
+- Karyawan dan absensi: assignment cabang, PIN, clock-in/out, rekap harian, dan permission `attendance.*`.
+- Rekap Kas harian dengan kategori pengeluaran, pencatatan, ringkasan, dan riwayat.
+- Financial ledger append-only M2C (`financial_ledger_entries`) dengan trigger atomik, immutability, RLS, backfill idempoten, dan rekonsiliasi shift.
+- Laporan keuangan M3 server-authoritative (`get_financial_report`, `get_financial_day_summary`), filter organization/cabang/register/shift/metode bayar, DTO tunggal `FinancialReport`, PDF, dan ekspor Excel `.xlsx` 7 sheet.
 
 ### Belum lengkap
 
-- Phase 3 belum melewati fresh Flutter verification, hosted rollout, device smoke, dan Product Owner UAT.
-- UI owner untuk create, update, activate, dan deactivate register belum tersedia.
-- Kategori produk masih F&B-specific: `Makanan`, `Minuman`, dan `Snack`.
-- Absensi dan Rekap Kas masih dikunci feature flag.
-- Financial ledger terpadu belum tersedia.
-- Laporan gabungan organization masih belum server-authoritative.
-- Ekspor Excel belum tersedia.
+- Migration M2C (`20261113000000_phase2_08_financial_ledger.sql`) dan M3 (`20261113000100_phase2_09_financial_reports.sql`) sudah terverifikasi lokal tetapi **belum** diterapkan ke hosted; `db push` menunggu approval.
+- Phase 3 sudah melewati hosted write tests dan Enforce sudah aktif di hosted; real-device smoke dan Product Owner UAT belum.
+- Kategori produk sudah universal per organization, tetapi layar pengelolaan kategori belum tersedia.
 - Offline cash sale dan offline shift finalization belum tersedia.
+
+## Status M2C dan M3
+
+- M2C: `20261113000000_phase2_08_financial_ledger.sql` — `financial_ledger_entries` append-only, trigger immutability `0A000`, RLS SELECT + REVOKE DML, helper tulis atomik, trigger pada `transactions`/`daily_expenses`/`cash_shift_movements`/`cash_shifts`, backfill idempoten (dry-run default), `get_shift_ledger_reconciliation`.
+- M3: `20261113000100_phase2_09_financial_reports.sql` — `get_financial_report` (7 parameter), `get_financial_day_summary`, `get_daily_summaries` diperbaiki ke penjualan bersih.
+- DTO tunggal `lib/models/financial_report.dart` dipakai dashboard, laporan, PDF, Excel, dan Rekap Kas. Tidak ada agregasi angka uang di client.
+- Definisi angka: `penjualan_bersih = subtotal − diskon`, `pajak = total_amount − penjualan_bersih`, `penerimaan_bruto = total_amount`, `hasil_operasional = penjualan_bersih − pengeluaran`.
+- Keputusan D1/D2: penjualan tanpa pajak; pengeluaran tidak mengurangi kas laci (`cash_impact = 0`), selisih dijelaskan di laporan rekonsiliasi.
+- Kedua migration **belum** di-push ke hosted; hosted masih 20 versi sampai `20261112000100`.
 
 ## Status Phase 3
 
 - Foundation aktif: `20261109000000_phase3_register_foundation.sql`.
 - Expand aktif: `20261109000100_phase3_register_expand.sql`.
-- Enforce deferred: `20261109000200_phase3_register_enforce.sql`.
+- Enforce aktif: `20261112000100_phase3_register_enforce.sql` dan sudah diterapkan ke hosted.
 - Flutter checkout memakai `create_transaction_with_items_v2`.
 - Saved Order checkout memakai `convert_held_order_to_sale_v2`.
 - Cash shift repository memakai RPC v2.
-- Legacy mutator masih tersedia selama Expand dan memiliki telemetry.
-- Enforce tetap blocked sampai rollout v2 terbukti, hosted JWT dan concurrency tests lulus, backup baru tersedia, serta Product Owner memberi approval khusus.
+- Legacy mutator sudah ditolak `0A000` di hosted; compatibility trigger dan fungsinya dihapus.
+- Migration history hosted `Etoong Dev` 20/20 pada 2026-11-11, latest `20261112000100`.
+- Gate Enforce asli (telemetry legacy nol) disesuaikan khusus `Etoong Dev` karena belum ada pengguna aktif; alasan dan batasannya di `docs/DATABASE.md`.
 
 ## Dokumentasi yang sudah dirapikan
 
@@ -119,16 +130,23 @@ npm --prefix supabase/tests install --ignore-scripts
 
 ## Bukti verifikasi terakhir
 
-Verifikasi dilakukan setelah cleanup dokumentasi dan Supabase:
+Verifikasi dari source terkini dilakukan pada 2026-11-12 (setelah M2C financial ledger dan M3 laporan/Excel):
 
-- PGlite/database tests: 138/138 pass.
-- Fresh setup: 30 tabel dan 96 fungsi.
+- `flutter analyze` (termasuk `test/`): tidak ada issue.
+- Flutter tests: 434/434 pass.
+- `test/layout/report_screen_layout_test.dart`: 18/18 pass (5 viewport × text scale 1.0/1.5/2.0, data panjang, nominal ratusan juta, banner rekonsiliasi, empty state).
+- `test/layout/phase3_responsive_test.dart`: 36/36 pass.
+- `test/models/financial_report_test.dart`: 12/12; `test/services/report_excel_service_test.dart`: 11/11 (decode `.xlsx`); `test/screens/reports/report_dimension_filter_test.dart`: 5/5.
+- Full PGlite/database tests: 180/180 pass, 0 fail.
+- Fresh setup: 37 file sumber, 33 tabel, 124 fungsi, 52 RPC; snapshot memverifikasi Enforce aktif.
 - Smoke test: register, shift, sale, Saved Order, stok, dan ledger pass.
-- Semua tautan Markdown lokal valid.
-- `git diff --check` bersih pada saat pemeriksaan.
-- Hash `complete_fresh_setup.sql` sama dengan `HEAD` setelah generator dijalankan.
+- Debug APK berhasil dibangun di `build/app/outputs/flutter-apk/app-debug.apk`.
+- Hosted: migration history 20/20, latest `20261112000100`; M2C/M3 belum diterapkan. Enforce aktif (`all_require_shift=true`, `enforce_trigger=true`, `compat_trigger=false`, `compat_fns=0`).
+- Hosted write tests: `hosted_v2_register_test.mjs` 20/20, `hosted_phase45_attendance_test.mjs` 27/27, `hosted_phase3_enforce_test.mjs` 9/9.
+- Backup: `D:\Etoong-db-backups\20261111_184742` (pra-Phase 4/5), `20261111_210638` (pasca-Phase 4/5), `20261111_215738` (pra-Enforce).
+- Fixture hosted dibersihkan; baseline final 4 organization, 4 store, 4 profile, 4 auth user, 7 produk, 12 kategori, 0 karyawan, 0 attendance, 0 assignment, 2 transaksi, 4 register. `hosted_qa_cleanup.mjs` melaporkan tidak ada fixture tertinggal.
 
-Flutter analyzer dan full Flutter test tidak dijalankan pada cleanup tersebut karena tidak ada source Dart yang diubah. Hasil Flutter 319/319 dari laporan lama hanya evidence historis.
+Absensi dan Rekap Kas kini aktif (`isAbsensiEnabled` dan `isRekapKasEnabled` bernilai `true`). Overflow yang sebelumnya muncul dengan data panjang dan text scale besar sudah diperbaiki di kode produksi, dan test layout sekarang menggagalkan test bila ada overflow. Keterbatasan: seluruh bukti UI adalah widget test; klik nyata pada perangkat Android dan UAT belum dilakukan.
 
 ## Graphify
 
@@ -139,6 +157,9 @@ Graphify `0.9.106` telah dipasang global untuk Codex.
 - `multi_agent = true` telah ditambahkan ke konfigurasi Codex.
 - Windows Application Control memblokir shim `.exe`, jadi wrapper `.cmd` dipakai untuk menjalankan modul Python resmi.
 - Perintah `graphify --version` sudah diverifikasi.
+- Graph terakhir diperbarui dari workspace pada 2026-11-12 setelah M2C/M3: 4.550 node, 7.024 edge, dan 228 community. Label community sebagian masih memakai nama hub karena `graphify label` butuh LLM API key.
+- Peringatan graphify: `tree_sitter_sql` tidak terpasang, sehingga 39 file `.sql` tidak menyumbang node. Ini batas tool, bukan masalah kode.
+- Health check graph: 0 missing endpoint dan 2 self-loop. Output utama berada di `graphify-out/graph.html`, `graphify-out/graph.json`, dan `graphify-out/GRAPH_REPORT.md`.
 
 Pada chat baru, skill dipanggil dengan:
 
@@ -161,18 +182,14 @@ Urutannya:
 
 ## Pekerjaan berikutnya yang direkomendasikan
 
-Mulai dari M1A dan M1B:
+M1A, M1B, M1C, M2A, M2B, M2C, M3, Phase 4/5 hosted, dan Phase 3 Enforce sudah selesai (M2C/M3 lokal). Langkah berikutnya:
 
-1. Periksa working tree.
-2. Pasang ulang dependency Supabase test.
-3. Jalankan `flutter analyze` dan `flutter test`.
-4. Jalankan Phase 3 serta full PGlite tests.
-5. Jalankan fresh build, smoke, dan debug APK build.
-6. Audit receipt agar selalu memakai nilai canonical server.
-7. Implementasikan register management UI untuk owner.
-8. Tambahkan permission dan responsive tests.
-9. Perbarui dokumentasi aktif berdasarkan evidence baru.
-10. Berhenti sebelum hosted mutation dan Enforce.
+1. Review `docs/M2C_M3_DB_PUSH_REVIEW.md` (SQL final, checksum, hasil test, dampak, backup/dry-run) lalu minta approval hosted mutation.
+2. Real-device smoke dan Product Owner UAT Phase 3, Absensi, Rekap Kas, serta laporan/Excel.
+3. Tambahkan layar pengelolaan kategori produk (buat/nonaktifkan) yang masih belum ada.
+4. Jaga gate Enforce production tetap memakai syarat asli; penyesuaian hanya berlaku untuk `Etoong Dev`.
+
+Fixture hosted sudah dibersihkan dan backup tersedia di `D:\Etoong-db-backups\20261111_215738` (pra-Enforce). Phase 4, Phase 5, dan Enforce sudah diterapkan ke hosted.
 
 ## Definition of done paket berikutnya
 
@@ -181,13 +198,16 @@ Mulai dari M1A dan M1B:
 - Register dengan shift terbuka tidak dapat dinonaktifkan.
 - Kasir tidak dapat checkout tanpa register serta shift valid.
 - Receipt memakai nilai server.
-- Phase 3 memiliki status lokal yang jelas.
-- Tidak ada hosted mutation tanpa approval terpisah.
+- Phase 3 memiliki status lokal dan hosted yang jelas.
+- Karyawan memiliki assignment cabang eksplisit dan clock-in idempoten per hari Jakarta.
+- Owner/manager dapat mengatur cabang absensi karyawan; home branch tidak dapat dinonaktifkan.
+- Hosted mutation hanya dilakukan dengan approval eksplisit.
+- UI Rekap Kas dan Absensi bebas overflow pada ukuran ponsel, ponsel sempit, dan tablet di text scale 1.0–2.0 dengan data panjang.
 
 ## Prompt pembuka untuk chat baru
 
 Salin pesan berikut bila chat baru tidak otomatis membaca workspace:
 
 ```text
-Lanjutkan pengerjaan Etoong di D:\Etoong. Baca docs/SESSION_MEMORY.md lalu docs/PRODUCT.md, docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/DATABASE.md, dan docs/QUALITY.md. Periksa git status sebelum mengubah file. Fokus berikutnya adalah M1A fresh verification dan M1B register management UI. Jangan melakukan hosted Supabase mutation atau mengaktifkan Phase 3 Enforce tanpa approval eksplisit. Gunakan evidence baru sebelum mengklaim test lulus.
+Lanjutkan pengerjaan Etoong di D:\Etoong. Baca docs/SESSION_MEMORY.md lalu docs/PRODUCT.md, docs/ARCHITECTURE.md, docs/ROADMAP.md, docs/DATABASE.md, dan docs/QUALITY.md. Periksa git status sebelum mengubah file. Phase 4, Phase 5, dan Phase 3 Enforce sudah diterapkan ke hosted Etoong Dev; M2C financial ledger dan M3 laporan/Excel sudah terverifikasi lokal tetapi belum di-push ke hosted. Absensi dan Rekap Kas sudah aktif. Fokus berikutnya adalah review db push M2C/M3, layar pengelolaan kategori produk, serta real-device smoke dan UAT. Jangan melakukan hosted Supabase mutation baru tanpa approval eksplisit. Gunakan evidence baru sebelum mengklaim test lulus.
 ```

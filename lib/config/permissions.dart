@@ -39,6 +39,11 @@ class Perm {
   static const String shiftManage = 'shift.manage';
   static const String shiftCashMovement = 'shift.cash_movement';
 
+  static const String attendanceView = 'attendance.view';
+  static const String attendanceManage = 'attendance.manage';
+  static const String attendanceClock = 'attendance.clock';
+  static const String attendanceReport = 'attendance.report';
+
   /// Label manusiawi untuk ditampilkan di layar kelola akses.
   static const Map<String, String> labels = {
     storeSettings: 'Ubah pengaturan toko',
@@ -63,6 +68,10 @@ class Perm {
     shiftClose: 'Menutup shift kasir',
     shiftManage: 'Mengelola semua shift',
     shiftCashMovement: 'Mencatat kas masuk/keluar',
+    attendanceView: 'Melihat data absensi',
+    attendanceManage: 'Mengelola karyawan & cabang',
+    attendanceClock: 'Mencatat clock in/out',
+    attendanceReport: 'Melihat laporan absensi',
   };
 
   /// Kelompok izin per peran — salinan matriks server, dipakai UI untuk
@@ -91,6 +100,10 @@ class Perm {
       shiftClose,
       shiftManage,
       shiftCashMovement,
+      attendanceView,
+      attendanceManage,
+      attendanceClock,
+      attendanceReport,
     ],
     'manager': [
       posSell,
@@ -112,6 +125,10 @@ class Perm {
       shiftClose,
       shiftManage,
       shiftCashMovement,
+      attendanceView,
+      attendanceManage,
+      attendanceClock,
+      attendanceReport,
     ],
     'cashier': [
       posSell,
@@ -120,6 +137,8 @@ class Perm {
       shiftOpen,
       shiftClose,
       shiftCashMovement,
+      attendanceView,
+      attendanceClock,
     ],
     'warehouse': [
       productsManage,
@@ -129,8 +148,15 @@ class Perm {
       inventoryAdjust,
       opnameCount,
       opnameReview,
+      attendanceView,
+      attendanceClock,
     ],
-    'staff': [inventoryView, opnameCount],
+    'staff': [
+      inventoryView,
+      opnameCount,
+      attendanceView,
+      attendanceClock,
+    ],
   };
 }
 

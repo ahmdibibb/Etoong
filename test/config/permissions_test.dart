@@ -40,9 +40,18 @@ void main() {
       },
     );
 
-    test('staf hanya melihat stok dan menghitung', () {
+    test('staf melihat stok, menghitung, dan mencatat absensi', () {
       final staff = Perm.rolePermissions[StoreRole.staff]!.toSet();
-      expect(staff, equals({Perm.inventoryView, Perm.opnameCount}));
+      expect(
+        staff,
+        equals({
+          Perm.inventoryView,
+          Perm.opnameCount,
+          Perm.attendanceView,
+          Perm.attendanceClock,
+        }),
+      );
+      expect(staff.contains(Perm.attendanceManage), isFalse);
     });
 
     test('setiap kunci izin punya label dan setiap peran punya label', () {

@@ -31,15 +31,24 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
 - Mandatory guard, idempotency hardening, Saved Order conversion validation, internal RPC ACL, telemetry, dan migration preflight ditambahkan.
 - Legacy mutator masih tersedia selama Expand.
 - Enforce dipisahkan agar tidak ikut `db push` tanpa keputusan eksplisit.
-- Phase 3 belum complete karena hosted rollout, real-device smoke, dan Product Owner UAT belum dilakukan.
+- Pada 11 November 2026 Enforce dipindahkan ke `migrations/20261112000100_phase3_register_enforce.sql` dan diterapkan ke hosted `Etoong Dev` setelah approval eksplisit. Legacy mutator kini ditolak `0A000`, compatibility trigger dihapus, dan hosted Enforce test 9/9 lulus.
+- Phase 3 belum `production ready` karena real-device smoke dan Product Owner UAT belum dilakukan.
+
+## Phase 4 dan Phase 5
+
+- Phase 4: `product_categories` per organization, `products.category_id` canonical, cermin teks `products.category` lewat trigger, seed tiga kategori per organization, dan soft deactivation tanpa grant DELETE.
+- Phase 5: `employees.organization_id`, `employee_branch_assignments`, permission `attendance.*`, clock-in idempoten per hari `Asia/Jakarta`, dan RLS tenant/branch.
+- Keduanya diterapkan ke hosted `Etoong Dev` pada 11 November 2026 dan diverifikasi lewat hosted Phase 4/5 test 27/27.
+- Absensi dan Rekap Kas diaktifkan setelah overflow UI diperbaiki dan test layout diperketat agar gagal bila ada overflow.
 
 ## Risiko Phase 3 yang terbuka
 
 - PGlite tidak membuktikan JWT hosted atau race dua koneksi PostgreSQL nyata.
 - Upgrade harus quiesced agar retry lintas versi dapat direkonsiliasi.
 - Receipt legacy pra-Expand dengan konteks kosong tidak dapat diadopsi otomatis.
-- Tidak adanya telemetry legacy tidak membuktikan seluruh client sudah upgrade.
-- Backup staging historis mendahului state Phase 3.
+- Enforce sudah aktif di `Etoong Dev`, sehingga klien lama yang masih memanggil mutator legacy akan gagal `0A000`. Ini disengaja, tetapi belum diuji pada perangkat pengguna nyata.
+- Gate Enforce untuk `Etoong Dev` tidak memakai observation window telemetry legacy karena project belum melayani pengguna aktif; gate production harus tetap memakai syarat asli.
+- Backup staging historis mendahului state Phase 3; backup terbaru ada di `D:\Etoong-db-backups\20261111_215738`.
 
 ## Konsolidasi 11 November 2026
 

@@ -2,8 +2,11 @@
 /// All magic strings that appear in multiple places should live here.
 library;
 
-/// Product categories — must match DB constraint:
-/// `CHECK (category IN ('Makanan', 'Minuman', 'Snack'))`
+/// Seed kategori produk lama.
+///
+/// Sejak Phase 4 (M2A) kategori adalah data per organization di tabel
+/// `product_categories`. Daftar ini hanya fallback tampilan saat kategori
+/// belum termuat dan nilai awal form produk baru.
 class AppCategories {
   AppCategories._();
 

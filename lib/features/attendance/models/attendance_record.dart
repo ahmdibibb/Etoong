@@ -7,6 +7,12 @@ class AttendanceRecord {
   final String? notes;
   final DateTime createdAt;
 
+  /// Tanggal absensi menurut zona waktu Asia/Jakarta (ditetapkan server).
+  final DateTime? date;
+
+  /// Status kehadiran; default server `Hadir`.
+  final String? status;
+
   const AttendanceRecord({
     required this.id,
     required this.employeeId,
@@ -15,6 +21,8 @@ class AttendanceRecord {
     this.clockOut,
     this.notes,
     required this.createdAt,
+    this.date,
+    this.status,
   });
 
   /// Helper: apakah sudah clock out
@@ -26,6 +34,7 @@ class AttendanceRecord {
   factory AttendanceRecord.fromJson(Map<String, dynamic> json) {
     // Handle joined employee data
     final employeeData = json['employees'] as Map<String, dynamic>?;
+    final rawDate = json['date'] as String?;
 
     return AttendanceRecord(
       id: json['id'] as String,
@@ -37,6 +46,8 @@ class AttendanceRecord {
           : null,
       notes: json['notes'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+      date: rawDate == null ? null : DateTime.parse(rawDate),
+      status: json['status'] as String?,
     );
   }
 
@@ -55,6 +66,8 @@ class AttendanceRecord {
     DateTime? clockOut,
     String? notes,
     DateTime? createdAt,
+    DateTime? date,
+    String? status,
   }) {
     return AttendanceRecord(
       id: id ?? this.id,
@@ -64,6 +77,8 @@ class AttendanceRecord {
       clockOut: clockOut ?? this.clockOut,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
+      date: date ?? this.date,
+      status: status ?? this.status,
     );
   }
 }

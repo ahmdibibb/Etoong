@@ -16,6 +16,8 @@ class StatsSection extends ConsumerWidget {
     final productCountAsync = ref.watch(productCountProvider);
     final stats = todayStatsAsync.asData?.value;
     final todayTotal = (stats?['total'] as num?)?.toInt();
+    final todayGross = (stats?['gross'] as num?)?.toInt();
+    final todayTax = (stats?['tax'] as num?)?.toInt();
     final txCount = (stats?['count'] as num?)?.toInt();
     final productCount = productCountAsync.asData?.value;
     final statusLabel = todayStatsAsync.isLoading
@@ -66,7 +68,7 @@ class StatsSection extends ConsumerWidget {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'Penjualan Hari Ini',
+                        'Penjualan Bersih Hari Ini',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -134,6 +136,19 @@ class StatsSection extends ConsumerWidget {
                 letterSpacing: -0.6,
               ),
             ),
+          ),
+          const SizedBox(height: 4),
+          // Definisi angka dinyatakan eksplisit: pajak bukan pendapatan, jadi
+          // penerimaan bruto ditampilkan terpisah dari penjualan bersih.
+          Text(
+            todayGross == null || todayTax == null
+                ? 'Penjualan bersih tanpa pajak'
+                : 'Penjualan bersih tanpa pajak · bruto '
+                      '${formatCurrency(todayGross)} termasuk pajak '
+                      '${formatCurrency(todayTax)}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
           ),
           const SizedBox(height: 14),
 

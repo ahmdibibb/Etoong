@@ -40,6 +40,10 @@ organization
 
 `stores.id` tetap menjadi identitas cabang karena seluruh data operasional telah menggunakannya. `organizations` berada di atas store. Tidak dibuat tabel branch paralel.
 
+Katalog produk tetap per store (`products.store_id`), sedangkan `product_categories` berada pada scope organization agar satu usaha memakai daftar kategori yang sama di semua cabang. `products.category_id` adalah referensi canonical; kolom teks `products.category` hanya cermin kompatibilitas.
+
+Karyawan memakai dua tingkat scope: `employees.organization_id` sebagai identitas lintas cabang, dan `employee_branch_assignments` sebagai daftar cabang tempat ia boleh absen. `employees.store_id` dipertahankan sebagai home branch untuk kompatibilitas dan tidak boleh dinonaktifkan assignment-nya. `attendance_records` tetap per cabang agar rekap harian dan RLS mengikuti cabang aktif.
+
 ## Authentication dan authorization
 
 - Supabase Auth menentukan identitas pengguna.
@@ -80,6 +84,23 @@ Client tidak boleh mengganti total final dengan kalkulasi lokal setelah server m
 - Penutupan shift online bersifat final.
 - Penutupan offline nantinya provisional sampai operasi dependen tersinkronisasi.
 
+## Karyawan dan absensi
+
+- Identitas karyawan berada pada organization; assignment cabang menentukan lokasi absen yang sah.
+- Home branch selalu memiliki assignment aktif dan tidak dapat dinonaktifkan lewat RPC.
+- Clock-in memakai RPC server-authoritative dan idempoten per karyawan per hari `Asia/Jakarta`.
+- Tanggal dan status record ditetapkan trigger server, bukan payload client.
+- Clock-out hanya untuk record cabang aktif yang belum ditutup.
+- Nonaktifkan karyawan atau assignment; tidak ada hard delete untuk role API.
+- Rute `/absensi` dijaga `Perm.attendanceView` di `permissionForLocation`, bukan hanya disembunyikan di drawer.
+
+## Register Enforce
+
+- Sejak `20261112000100_phase3_register_enforce.sql`, setiap transaksi `completed` wajib memiliki register dan shift valid; trigger menolaknya bila tidak.
+- Legacy mutator (`open_cash_shift`, `create_transaction_with_items`, `convert_held_order_to_sale`, `record_cash_movement`, `close_cash_shift`) ditolak `0A000`. Client hanya boleh memakai `*_v2`.
+- Compatibility trigger dan fungsinya sudah dihapus; tidak ada jalur tulis alternatif.
+- Test fase transisi Expand harus meminta state Expand secara eksplisit; default PGlite memakai state final.
+
 ## Saved Order dan offline foundation
 
 ```text
@@ -106,7 +127,9 @@ Offline sale akan memakai local sale, items, payment, stock movement, receipt, d
 
 ## Reporting
 
-Saat ini query berfokus pada cabang aktif dan sebagian agregasi dilakukan client-side. Targetnya adalah RPC server-authoritative dengan filter organization, store, rentang waktu, timezone usaha, dan permission. UI, PDF, serta Excel memakai DTO laporan yang sama.
+Agregasi laporan kini server-authoritative. RPC `get_financial_report` (organization/cabang/register/shift/metode bayar, batas tanggal Asia/Jakarta) dan `get_financial_day_summary` (Rekap Kas) mengembalikan satu payload; `lib/models/financial_report.dart` adalah satu-satunya DTO yang dipakai dashboard, layar Laporan, PDF, dan Excel. Tidak ada angka uang yang dihitung ulang di client.
+
+Sumber angka: `financial_ledger_entries` append-only (M2C) yang diisi trigger dari transaksi, pengeluaran, dan movement kas dalam transaksi DB yang sama. Definisi: `penjualan_bersih = subtotal − diskon`, `pajak = total_amount − penjualan_bersih`, `penerimaan_bruto = total_amount`, `hasil_operasional = penjualan_bersih − pengeluaran`. Kas fisik hanya dari entri `cash_impact`; pengeluaran tidak mengurangi kas laci (D2).
 
 ## Keputusan aktif
 
@@ -116,8 +139,8 @@ Saat ini query berfokus pada cabang aktif dan sebagian agregasi dilakukan client
 4. Migration bersifat additive dan forward-only.
 5. Ledger tidak dimutasi secara destruktif.
 6. Phase 3 memakai Foundation, Expand, lalu Enforce terpisah.
-7. Enforce tidak aktif sebelum rollout client v2 terbukti.
-8. UI tetap adaptif untuk phone dan tablet.
+7. Enforce sudah aktif di `Etoong Dev` setelah rollout v2 terbukti dan hosted Enforce test lulus; legacy mutator kini ditolak `0A000`.
+8. UI tetap adaptif untuk phone dan tablet, termasuk pada text scale 2.0.
 
 ## Invariant
 

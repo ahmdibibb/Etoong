@@ -1,16 +1,20 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
-import '../../../providers/report_provider.dart';
+import '../../../models/financial_report.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 
+/// Grafik tren pendapatan.
+///
+/// Titik grafik dibaca langsung dari deret server: `hourly` untuk rentang satu
+/// hari, `daily` untuk rentang lainnya. Tidak ada penjumlahan ulang transaksi
+/// di perangkat, sehingga bentuk grafik dan total di kartu ringkasan selalu
+/// memakai angka yang sama.
 class ReportRevenueChart extends StatelessWidget {
-  final ReportData report;
-  final ReportPeriod period;
+  final FinancialReport report;
 
   /// Tinggi area grafik; di tablet dinaikkan agar garis tren terbaca dari jauh.
   final double chartHeight;
@@ -18,31 +22,29 @@ class ReportRevenueChart extends StatelessWidget {
   const ReportRevenueChart({
     super.key,
     required this.report,
-    required this.period,
     this.chartHeight = 180,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Calculate average
-    final daysCount = _getDaysCount();
-    final avgDaily = daysCount > 0
-        ? (report.totalSales / daysCount).round()
+    final series = _series();
+    final average = report.meta.days > 0
+        ? (report.totals.netSales / report.meta.days).round()
         : 0;
+    final hasData = series.any((point) => point.value != 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(
                   'Tren Pendapatan',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 15.5,
@@ -52,20 +54,24 @@ class ReportRevenueChart extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                'Rata-rata: ${formatCurrency(avgDaily)}',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.inkMuted,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Rata-rata: ${formatCurrency(average)}',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 8),
-
-        // Chart Card
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
@@ -74,14 +80,13 @@ class ReportRevenueChart extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Subheader & Legend
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Text(
-                        _getPeriodSubtitle(),
-                        maxLines: 1,
+                        _subtitle(),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 11,
@@ -91,53 +96,60 @@ class ReportRevenueChart extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: AppColors.accentLight,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
+                    // Legenda mengecil sebelum mendorong subjudul keluar layar.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: AppColors.accentLight,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Tren',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: AppColors.accent,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Puncak',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Tren',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: AppColors.inkMuted,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Puncak',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: AppColors.inkMuted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-
-                // Line Chart
-                SizedBox(height: chartHeight, child: _buildLineChart()),
-
+                SizedBox(
+                  height: chartHeight,
+                  child: hasData
+                      ? _buildLineChart(series)
+                      : _buildEmptyChart(),
+                ),
                 const SizedBox(height: 14),
-
-                // Insight Snippet (Gaya Kartu)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -148,6 +160,7 @@ class ReportRevenueChart extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Icon(
                         Icons.lightbulb_outline_rounded,
@@ -157,7 +170,7 @@ class ReportRevenueChart extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _getInsightText(),
+                          _insight(hasData),
                           style: GoogleFonts.inter(
                             fontSize: 11.5,
                             color: AppColors.ink,
@@ -176,170 +189,96 @@ class ReportRevenueChart extends StatelessWidget {
     );
   }
 
-  int _getDaysCount() {
-    switch (period) {
-      case ReportPeriod.daily:
-        return 1;
-      case ReportPeriod.weekly:
-        return 7;
-      case ReportPeriod.monthly:
-        return DateTime(report.endDate.year, report.endDate.month + 1, 0).day;
-      case ReportPeriod.custom:
-        return report.endDate.difference(report.startDate).inDays + 1;
-    }
+  String _subtitle() {
+    if (report.usesHourlySeries) return 'Per jam · Asia/Jakarta';
+    if (report.meta.days == 1) return 'Satu hari';
+    return '${report.meta.days} hari · Asia/Jakarta';
   }
 
-  String _getPeriodSubtitle() {
-    switch (period) {
-      case ReportPeriod.daily:
-        return 'Jam Operasional';
-      case ReportPeriod.weekly:
-        return '7 Hari Terakhir';
-      case ReportPeriod.monthly:
-        return AppDateFormat.monthYearId.format(report.endDate);
-      case ReportPeriod.custom:
-        return 'Rentang Terpilih';
+  String _insight(bool hasData) {
+    if (!hasData) {
+      return 'Belum ada penjualan tercatat pada periode ini.';
     }
+    final net = formatCurrency(report.totals.netSales);
+    final count = report.totals.transactionCount;
+    return 'Penjualan bersih $net dari $count transaksi pada periode ini.';
   }
 
-  String _getInsightText() {
-    if (report.transactions.isEmpty) {
-      return 'Belum ada transaksi tercatat pada periode ini.';
+  /// Deret titik grafik dari server. Nilai yang dipakai adalah penjualan
+  /// bersih (`sales_revenue`), sama dengan kartu ringkasan.
+  List<_ChartPoint> _series() {
+    if (report.usesHourlySeries) {
+      return report.hourly
+          .map(
+            (row) => _ChartPoint(
+              label: '${row.hour.toString().padLeft(2, '0')}:00',
+              axisLabel: row.hour.toString(),
+              value: row.netSales,
+            ),
+          )
+          .toList(growable: false);
     }
-    return 'Total penjualan mencapai ${formatCurrency(report.totalSales)} dengan ${report.totalTransactions} transaksi berhasil.';
+
+    final daily = report.daily;
+    final isWeekly = report.meta.days == 7;
+    return daily
+        .map(
+          (row) => _ChartPoint(
+            label: AppDateFormat.dateShortId.format(row.date),
+            axisLabel: isWeekly
+                ? _dayShort(row.date.weekday)
+                : '${row.date.day}',
+            value: row.netSales,
+          ),
+        )
+        .toList(growable: false);
   }
 
-  Widget _buildLineChart() {
-    final Map<String, int> totals = {};
-    List<String> labels = [];
+  static String _dayShort(int weekday) {
+    const names = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    final index = (weekday - 1).clamp(0, 6);
+    return names[index];
+  }
 
-    if (period == ReportPeriod.daily) {
-      if (report.transactions.isEmpty) {
-        labels = List.generate(24, (i) => i.toString());
-      } else {
-        int minHour = 23;
-        int maxHour = 0;
-        for (var tx in report.transactions) {
-          final hour = tx.createdAt.toLocal().hour;
-          if (hour < minHour) minHour = hour;
-          if (hour > maxHour) maxHour = hour;
-        }
-        minHour = minHour > 0 ? minHour - 1 : 0;
-        maxHour = maxHour < 23 ? maxHour + 1 : 23;
+  Widget _buildEmptyChart() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.show_chart_rounded,
+            size: 32,
+            color: AppColors.inkMuted,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Tidak ada data untuk digrafikkan',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: AppColors.inkMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-        for (int i = minHour; i <= maxHour; i++) {
-          labels.add(i.toString());
-        }
-      }
-
-      for (var tx in report.transactions) {
-        final hour = tx.createdAt.toLocal().hour;
-        final label = hour.toString();
-        if (labels.contains(label)) {
-          totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
-        }
-      }
-    } else if (period == ReportPeriod.monthly) {
-      final daysInMonth = DateTime(
-        report.startDate.year,
-        report.startDate.month + 1,
-        0,
-      ).day;
-      for (int i = 1; i <= daysInMonth; i++) {
-        labels.add(i.toString());
-      }
-      for (var tx in report.transactions) {
-        final day = tx.createdAt.toLocal().day.toString();
-        if (labels.contains(day)) {
-          totals[day] = ((totals[day] ?? 0) + tx.totalAmount).toInt();
-        }
-      }
-    } else if (period == ReportPeriod.weekly) {
-      labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-      for (var tx in report.transactions) {
-        final dayIndex = tx.createdAt.toLocal().weekday - 1;
-        final label = labels[dayIndex];
-        totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
-      }
-    } else {
-      final days = report.endDate.difference(report.startDate).inDays + 1;
-      if (days <= 31) {
-        for (int i = 0; i < days; i++) {
-          final d = report.startDate.add(Duration(days: i));
-          labels.add('${d.day}/${d.month}');
-        }
-        for (var tx in report.transactions) {
-          final d = tx.createdAt.toLocal();
-          final label = '${d.day}/${d.month}';
-          if (labels.contains(label)) {
-            totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
-          }
-        }
-      } else if (days <= 180) {
-        final weeks = (days / 7).ceil();
-        for (int i = 0; i < weeks; i++) {
-          final d = report.startDate.add(Duration(days: i * 7));
-          labels.add('${d.day}/${d.month}');
-        }
-        for (var tx in report.transactions) {
-          final txDate = tx.createdAt.toLocal();
-          final startMidnight = DateTime(
-            report.startDate.year,
-            report.startDate.month,
-            report.startDate.day,
-          );
-          final txMidnight = DateTime(txDate.year, txDate.month, txDate.day);
-          final txDiffDays = txMidnight.difference(startMidnight).inDays;
-          int weekIndex = (txDiffDays / 7).floor();
-          if (weekIndex < 0) weekIndex = 0;
-          if (weekIndex >= weeks) weekIndex = weeks - 1;
-
-          final label = labels[weekIndex];
-          totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
-        }
-      } else {
-        var current = DateTime(
-          report.startDate.year,
-          report.startDate.month,
-          1,
-        );
-        final end = DateTime(report.endDate.year, report.endDate.month, 1);
-        final Map<String, String> monthKeysToLabels = {};
-
-        while (current.isBefore(end) || current.isAtSameMomentAs(end)) {
-          final label = DateFormat('MMM yy', 'id_ID').format(current);
-          final key = '${current.year}-${current.month}';
-          labels.add(label);
-          monthKeysToLabels[key] = label;
-          current = DateTime(current.year, current.month + 1, 1);
-        }
-
-        for (var tx in report.transactions) {
-          final txDate = tx.createdAt.toLocal();
-          final key = '${txDate.year}-${txDate.month}';
-          final label = monthKeysToLabels[key];
-          if (label != null) {
-            totals[label] = ((totals[label] ?? 0) + tx.totalAmount).toInt();
-          }
-        }
-      }
-    }
-
+  Widget _buildLineChart(List<_ChartPoint> series) {
     final spots = <FlSpot>[];
-    double maxVal = 0;
-    int peakIndex = -1;
+    var maxVal = 0.0;
+    var peakIndex = -1;
 
-    for (int i = 0; i < labels.length; i++) {
-      final label = labels[i];
-      final val = (totals[label] ?? 0).toDouble();
-      spots.add(FlSpot(i.toDouble(), val));
-      if (val > maxVal) {
-        maxVal = val;
-        peakIndex = i;
+    for (var index = 0; index < series.length; index++) {
+      final value = series[index].value.toDouble();
+      spots.add(FlSpot(index.toDouble(), value));
+      if (value > maxVal) {
+        maxVal = value;
+        peakIndex = index;
       }
     }
 
-    final maxY = maxVal == 0 ? 100000.0 : maxVal * 1.3;
+    final maxY = maxVal <= 0 ? 100000.0 : maxVal * 1.3;
+    final labelStep = _labelStep(series.length);
 
     return LineChart(
       LineChartData(
@@ -349,14 +288,12 @@ class ReportRevenueChart extends StatelessWidget {
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          horizontalInterval: maxY == 0 ? 1 : maxY / 4,
-          getDrawingHorizontalLine: (value) {
-            return FlLine(
-              color: AppColors.border.withValues(alpha: 0.7),
-              strokeWidth: 1,
-              dashArray: [4, 4],
-            );
-          },
+          horizontalInterval: maxY / 4,
+          getDrawingHorizontalLine: (value) => FlLine(
+            color: AppColors.border.withValues(alpha: 0.7),
+            strokeWidth: 1,
+            dashArray: [4, 4],
+          ),
         ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
@@ -373,32 +310,22 @@ class ReportRevenueChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               interval: 1,
-              reservedSize: 28,
+              reservedSize: 30,
               getTitlesWidget: (value, meta) {
                 if (value % 1 != 0) return const SizedBox.shrink();
-
-                final idx = value.toInt();
-                if (idx < 0 || idx >= labels.length) {
+                final index = value.toInt();
+                if (index < 0 || index >= series.length) {
                   return const SizedBox.shrink();
                 }
-
-                if (period == ReportPeriod.monthly && idx % 3 != 0) {
-                  return const SizedBox.shrink();
-                }
-                if (period == ReportPeriod.custom &&
-                    labels.length > 15 &&
-                    idx % 3 != 0) {
-                  return const SizedBox.shrink();
-                }
-
+                if (index % labelStep != 0) return const SizedBox.shrink();
                 return Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    labels[idx],
+                    series[index].axisLabel,
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w500,
-                      color: idx == peakIndex
+                      color: index == peakIndex
                           ? AppColors.accent
                           : AppColors.inkMuted,
                     ),
@@ -418,12 +345,16 @@ class ReportRevenueChart extends StatelessWidget {
             ),
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
+                final index = spot.x.toInt();
+                final label = index >= 0 && index < series.length
+                    ? series[index].label
+                    : '';
                 return LineTooltipItem(
-                  formatCurrency(spot.y.toInt()),
+                  '$label\n${formatCurrency(spot.y.toInt())}',
                   GoogleFonts.inter(
                     color: AppColors.ink,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 );
               }).toList();
@@ -439,14 +370,12 @@ class ReportRevenueChart extends StatelessWidget {
             barWidth: 2.5,
             isStrokeCapRound: true,
             dotData: FlDotData(
-              show: true,
+              show: series.length <= 32,
               getDotPainter: (spot, percent, barData, index) {
                 final isPeak = index == peakIndex && spot.y > 0;
                 return FlDotCirclePainter(
                   radius: isPeak ? 4.5 : 3,
-                  color: isPeak
-                      ? AppColors.accent
-                      : AppColors.accentLight,
+                  color: isPeak ? AppColors.accent : AppColors.accentLight,
                   strokeWidth: 2,
                   strokeColor: Colors.white,
                 );
@@ -468,4 +397,28 @@ class ReportRevenueChart extends StatelessWidget {
       ),
     );
   }
+
+  /// Jarak label sumbu-X supaya tidak bertumpuk pada layar sempit.
+  static int _labelStep(int length) {
+    if (length <= 8) return 1;
+    if (length <= 12) return 2;
+    if (length <= 24) return 3;
+    if (length <= 62) return 5;
+    return 14;
+  }
+}
+
+class _ChartPoint {
+  const _ChartPoint({
+    required this.label,
+    required this.axisLabel,
+    required this.value,
+  });
+
+  /// Label lengkap untuk tooltip.
+  final String label;
+
+  /// Label pendek pada sumbu-X.
+  final String axisLabel;
+  final int value;
 }

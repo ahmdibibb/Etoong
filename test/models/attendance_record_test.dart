@@ -101,6 +101,25 @@ void main() {
       expect(record.employeeName, isNull);
       expect(record.isCheckedOut, isTrue);
       expect(record.notes, equals('shift pagi'));
+      expect(record.date, isNull);
+      expect(record.status, isNull);
+    });
+
+    test('parses server date and status dari Phase 5', () {
+      final json = {
+        'id': 'r1',
+        'employee_id': 'e1',
+        'clock_in': '2026-10-25T01:00:00Z',
+        'clock_out': null,
+        'notes': null,
+        'created_at': '2026-10-25T01:00:00Z',
+        'date': '2026-10-25',
+        'status': 'Hadir',
+      };
+
+      final record = AttendanceRecord.fromJson(json);
+      expect(record.date, equals(DateTime(2026, 10, 25)));
+      expect(record.status, equals('Hadir'));
     });
 
     test('parses with employee join', () {

@@ -29,11 +29,13 @@ Offline POS tidak dimulai sebelum register, shift, transaksi, stock ledger, dan 
 - Tandai hasil test lama sebagai evidence historis.
 - Gunakan `PRODUCT.md`, `ARCHITECTURE.md`, dan file ini sebagai sumber arah aktif.
 
-Selesai jika tidak ada dokumen aktif yang menyatakan Phase 3 belum dimulai, status hosted Phase 2 dan Phase 3 tidak tercampur, dan Enforce selalu tercatat deferred.
+Selesai jika tidak ada dokumen aktif yang menyatakan Phase 3 belum dimulai, status hosted Phase 2 dan Phase 3 tidak tercampur, dan status Enforce (kini aktif di `Etoong Dev`) tercatat apa adanya beserta alasan penyesuaian gate.
 
 ## M1. Online operational baseline
 
 ### M1A. Fresh local verification
+
+**Status lokal 2026-11-11 (evidence historis, sebelum Phase 4/5): selesai.** Analyzer bersih, Flutter 359/359, Phase 3 29/29, PGlite 138/138, fresh schema 30 tabel/96 fungsi, smoke lulus, dan debug APK berhasil dibangun. Angka terbaru ada di `docs/QUALITY.md`. Hosted verification, device smoke, dan UAT bukan bagian dari status ini.
 
 ```powershell
 flutter analyze
@@ -57,6 +59,8 @@ Verifikasi:
 
 ### M1B. Register management UI
 
+**Status lokal 2026-11-11: selesai.** Owner dapat membuat, mengubah, mengaktifkan, dan menonaktifkan register; manager mendapat tampilan read-only; kasir ditolak oleh route guard. Deaktivasi dengan shift terbuka ditolak dan pilihan register perangkat di-refresh setelah mutasi.
+
 - Buat layar daftar register per cabang.
 - Hubungkan create, update, activate, dan deactivate pada `RegisterService`.
 - Batasi akses dengan permission `shift.manage`.
@@ -67,6 +71,8 @@ Verifikasi:
 
 ### M1C. Hosted rollout terpisah
 
+**Status 2026-11-11: selesai untuk hosted `Etoong Dev`.** Migration history hosted sinkron 20/20, backup tersedia, RPC v2 terverifikasi, dan hosted write tests lulus 20/20 (dua tenant, tiga register, dua shift, checkout, Saved Order, kas, RLS, idempotency, concurrency). Fixture dibersihkan kembali ke baseline. Enforce sudah dipindahkan ke `migrations/20261112000100_phase3_register_enforce.sql` dan diterapkan ke hosted dengan hosted Enforce test 9/9.
+
 1. Verifikasi project reference dan migration history.
 2. Buat backup baru.
 3. Jalankan preflight dan dry-run.
@@ -75,11 +81,13 @@ Verifikasi:
 6. Uji checkout, Saved Order, shift, kas, RLS, dan concurrency.
 7. Pantau telemetry legacy dan v2.
 
-Enforce tetap deferred sampai seluruh client aktif terbukti memakai v2, telemetry legacy nol dalam observation window yang disepakati, backup tersedia, dan approval khusus diberikan.
+Gate Enforce asli mensyaratkan telemetry legacy nol dalam observation window. Gate itu disesuaikan khusus untuk `Etoong Dev` karena project ini belum melayani pengguna aktif, sehingga telemetry legacy tidak akan pernah muncul secara alami. Penggantinya: seluruh klien di repository hanya memanggil `*_v2`, dan hosted Enforce test membuktikan legacy mutator ditolak `0A000`. Penyesuaian ini tidak berlaku sebagai preseden untuk database production yang sudah melayani pengguna.
 
 ## M2. Universal UMKM domain
 
 ### M2A. Kategori produk universal
+
+**Status 2026-11-11: selesai dan deployed ke hosted `Etoong Dev`.** `product_categories` per organization, migrasi tiga kategori lama, `products.category_id` canonical, unique name case-insensitive per organization, soft deactivation tanpa grant DELETE, serta form, filter POS, tab katalog, RLS, dan PGlite tests diperbarui. Migration `20261111000000_phase4_product_categories.sql` sudah diterapkan ke hosted: 12 baris kategori (3/org × 4 org) dan `products.category_id` tanpa NULL. Layar pengelolaan kategori belum dibuat.
 
 - Tambahkan `product_categories` dalam scope organization.
 - Migrasikan `Makanan`, `Minuman`, dan `Snack` ke data kategori.
@@ -89,6 +97,8 @@ Enforce tetap deferred sampai seluruh client aktif terbukti memakai v2, telemetr
 - Gunakan migration tambahan, bukan mengubah migration historis.
 
 ### M2B. Karyawan dan absensi
+
+**Status 2026-11-11: selesai, deployed, dan fitur diaktifkan.** Migration `20261112000000_phase5_employees_attendance.sql` memisahkan identitas karyawan (`employees.organization_id`) dari assignment cabang (`employee_branch_assignments`), menambah permission absensi, RLS tenant/branch, clock-in idempoten per hari Jakarta, dan soft deactivation. Sheet `EmployeeBranchSheet` memungkinkan owner/manager mengaktifkan atau menonaktifkan assignment cabang; home branch terkunci. Migration sudah diterapkan ke hosted dan hosted Phase 4/5 test 27/27 lulus. Feature flag `isAbsensiEnabled` kini `true`; rute `/absensi` dijaga `attendance.view`. Yang belum: real-device smoke dan UAT.
 
 - Pisahkan identitas karyawan dan assignment cabang.
 - Audit permission create, update, clock-in/out, dan report.
@@ -107,6 +117,8 @@ Bangun ledger append-only dengan organization, store, register, shift, source, d
 - Data `daily_expenses` dimigrasikan atau disajikan melalui compatibility view.
 - Rekap Kas diaktifkan setelah rekonsiliasi sale, expense, void, dan shift lulus.
 
+**Status 2026-11-12: selesai dan terverifikasi lokal.** Migration `20261113000000_phase2_08_financial_ledger.sql` menambah tabel append-only `financial_ledger_entries` (organization, store, register, shift, sumber event, arah, nominal, metode bayar, actor, waktu kejadian, idempotency key), trigger immutability `0A000`, RLS SELECT + REVOKE DML, helper tulis atomik, trigger pada `transactions`/`daily_expenses`/`cash_shift_movements`/`cash_shifts`, backfill idempoten (dry-run default), dan `get_shift_ledger_reconciliation`. Rekap Kas kini membaca `get_financial_day_summary`. PGlite 180/180, fresh setup 33 tabel/124 fungsi, smoke PASS. Migration **belum** diterapkan ke hosted; `db push` menunggu approval.
+
 ## M3. Dashboard, laporan, dan Excel
 
 - Pindahkan agregasi penting ke RPC server.
@@ -116,6 +128,8 @@ Bangun ledger append-only dengan organization, store, register, shift, source, d
 - Bentuk satu report DTO untuk UI, PDF, dan Excel.
 - Tambahkan `.xlsx` untuk penjualan, transaksi, produk, stok, pengeluaran, kas, dan cabang.
 - Pastikan ekspor memakai dataset serta filter yang sama dengan layar.
+
+**Status 2026-11-12: selesai dan terverifikasi lokal.** Migration `20261113000100_phase2_09_financial_reports.sql` menambah `get_financial_report` (organization/cabang/register/shift/metode, batas tanggal Asia/Jakarta), `get_financial_day_summary`, dan memperbaiki `get_daily_summaries` ke definisi penjualan bersih. Satu DTO `FinancialReport` dipakai dashboard, laporan, PDF, dan Excel. Ekspor `.xlsx` 7 sheet dengan angka/tanggal bertipe; total cocok diverifikasi dengan membaca ulang workbook. `flutter test` 434/434, layout laporan 18/18 tanpa overflow pada text scale 2.0. Migration **belum** diterapkan ke hosted; `db push` menunggu approval.
 
 ## M4. Offline cash POS
 
@@ -144,12 +158,14 @@ QRIS dan EDC tetap online-only sampai kontrak settlement tersedia.
 
 ## Paket implementasi pertama
 
+**Status 2026-11-11: selesai dan deployed.** Phase 4, Phase 5, dan Register Enforce sudah diterapkan ke hosted `Etoong Dev`; hosted write tests lulus (20/20 v2, 27/27 Phase 4/5, 9/9 Enforce) dan fixture dibersihkan ke baseline. Absensi serta Rekap Kas kini aktif.
+
 1. Selesaikan M0.
 2. Jalankan M1A dari source terkini.
 3. Perbaiki temuan yang memblokir Phase 3.
 4. Implementasikan M1B.
 5. Perbarui status lokal di dokumen aktif.
-6. Berhenti sebelum hosted mutation dan Enforce.
+6. Terapkan hosted mutation dan Enforce setelah approval eksplisit.
 
 ### Definition of done
 
@@ -158,5 +174,5 @@ QRIS dan EDC tetap online-only sampai kontrak settlement tersedia.
 - Owner dapat mengelola register melalui UI.
 - Kasir tidak dapat checkout tanpa register serta shift valid.
 - Receipt memakai nilai server.
-- Phase 3 mempunyai status lokal yang jelas.
-- Tidak ada hosted mutation tanpa approval terpisah.
+- Phase 3 mempunyai status lokal dan hosted yang jelas.
+- Hosted mutation hanya dilakukan dengan approval eksplisit.

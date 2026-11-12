@@ -124,7 +124,9 @@ class EmployeeGridItem extends StatelessWidget {
               const SizedBox(width: 8),
 
               // ─── Direct Action Button ───
-              _buildActionButton(),
+              // Boleh menyusut: pada text scale besar label tombol tidak
+              // boleh mendorong nama karyawan keluar dari kartu.
+              Flexible(child: _buildActionButton()),
             ],
           ),
         ),
@@ -200,7 +202,7 @@ class EmployeeGridItem extends StatelessWidget {
           ),
         if (icon != null) Icon(icon, size: 13, color: iconColor),
         const SizedBox(width: 5),
-        Expanded(
+        Flexible(
           child: Text(
             text,
             style: style,
@@ -231,14 +233,16 @@ class EmployeeGridItem extends StatelessWidget {
               color: Color(0xFF15803D),
             ),
             const SizedBox(width: 4),
-            Text(
-              'Absen Masuk',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF15803D),
+            Flexible(
+              child: Text(
+                'Absen Masuk',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF15803D),
+                ),
               ),
             ),
           ],
@@ -264,14 +268,16 @@ class EmployeeGridItem extends StatelessWidget {
               color: Color(0xFF0369A1),
             ),
             const SizedBox(width: 4),
-            Text(
-              'Absen Pulang',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0369A1),
+            Flexible(
+              child: Text(
+                'Absen Pulang',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0369A1),
+                ),
               ),
             ),
           ],
@@ -295,14 +301,16 @@ class EmployeeGridItem extends StatelessWidget {
             color: Color(0xFF64748B),
           ),
           const SizedBox(width: 4),
-          Text(
-            'Selesai',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF64748B),
+          Flexible(
+            child: Text(
+              'Selesai',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF64748B),
+              ),
             ),
           ),
         ],

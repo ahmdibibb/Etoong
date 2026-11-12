@@ -31,6 +31,10 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(productsProvider);
     final selectedCategory = ref.watch(catalogCategoryProvider);
+    final categoriesAsync = ref.watch(productCategoriesProvider);
+    final categoryNames = categoriesAsync.value?.isNotEmpty == true
+        ? categoriesAsync.value!.map((category) => category.name).toList()
+        : AppCategories.all;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -162,48 +166,29 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             SizedBox(
               height: 48,
               width: double.infinity,
-              child: Padding(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
+                children: [
+                  _categoryTab(
+                    'Semua',
+                    selectedCategory == null,
+                    () => ref
+                        .read(catalogCategoryProvider.notifier)
+                        .select(null),
+                  ),
+                  for (final name in categoryNames)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 24),
                       child: _categoryTab(
-                        'Semua',
-                        selectedCategory == null,
+                        name,
+                        selectedCategory == name,
                         () => ref
                             .read(catalogCategoryProvider.notifier)
-                            .select(null),
+                            .select(name),
                       ),
                     ),
-                    Expanded(
-                      child: _categoryTab(
-                        AppCategories.minuman,
-                        selectedCategory == AppCategories.minuman,
-                        () => ref
-                            .read(catalogCategoryProvider.notifier)
-                            .select(AppCategories.minuman),
-                      ),
-                    ),
-                    Expanded(
-                      child: _categoryTab(
-                        AppCategories.makanan,
-                        selectedCategory == AppCategories.makanan,
-                        () => ref
-                            .read(catalogCategoryProvider.notifier)
-                            .select(AppCategories.makanan),
-                      ),
-                    ),
-                    Expanded(
-                      child: _categoryTab(
-                        AppCategories.snack,
-                        selectedCategory == AppCategories.snack,
-                        () => ref
-                            .read(catalogCategoryProvider.notifier)
-                            .select(AppCategories.snack),
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
 

@@ -234,48 +234,62 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                       color: Color(0xFF64748B),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      AppDateFormat.dateShortId.format(selectedDate),
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                    // Tanggal dan label boleh menyusut: pada ponsel sempit atau
+                    // text scale besar keduanya tidak lagi muat berdampingan.
+                    Flexible(
+                      child: Text(
+                        AppDateFormat.dateShortId.format(selectedDate),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F172A),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isToday
-                            ? const Color(0xFFDCFCE7)
-                            : const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isToday ? Icons.check_circle_outline : Icons.lock_outline,
-                            size: 11,
-                            color: isToday
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFFD97706),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isToday ? 'Hari Ini' : 'Arsip',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isToday
+                              ? const Color(0xFFDCFCE7)
+                              : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isToday
+                                  ? Icons.check_circle_outline
+                                  : Icons.lock_outline,
+                              size: 11,
                               color: isToday
-                                  ? const Color(0xFF15803D)
-                                  : const Color(0xFFB45309),
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFD97706),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                isToday ? 'Hari Ini' : 'Arsip',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isToday
+                                      ? const Color(0xFF15803D)
+                                      : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -605,30 +619,37 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: isSurplus
-                          ? const Color(0xFF34D399)
-                          : const Color(0xFFF87171),
-                      shape: BoxShape.circle,
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: isSurplus
+                            ? const Color(0xFF34D399)
+                            : const Color(0xFFF87171),
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'SISA KAS OPERASIONAL',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF94A3B8),
-                      letterSpacing: 0.8,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'SISA KAS OPERASIONAL',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF94A3B8),
+                          letterSpacing: 0.8,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -639,6 +660,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                 ),
                 child: Text(
                   isSurplus ? 'SURPLUS KAS' : 'DEFISIT KAS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -683,27 +706,38 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                             color: Color(0xFF34D399),
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            'Kas Masuk (Gross)',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: const Color(0xFF94A3B8),
-                              fontWeight: FontWeight.w500,
+                          Flexible(
+                            child: Text(
+                              'Kas Masuk (Gross)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: const Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        formatCurrency(effectiveGross),
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF34D399),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          formatCurrency(effectiveGross),
+                          maxLines: 1,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF34D399),
+                          ),
                         ),
                       ),
                       Text(
                         '${summary.transactionCount} transaksi POS',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: const Color(0xFF64748B),
@@ -731,27 +765,38 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                             color: Color(0xFFF87171),
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            'Kas Keluar (Biaya)',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: const Color(0xFF94A3B8),
-                              fontWeight: FontWeight.w500,
+                          Flexible(
+                            child: Text(
+                              'Kas Keluar (Biaya)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: const Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        formatCurrency(summary.totalExpenses),
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFFF87171),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          formatCurrency(summary.totalExpenses),
+                          maxLines: 1,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFF87171),
+                          ),
                         ),
                       ),
                       Text(
                         '${summary.expenses.length} item tercatat',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: const Color(0xFF64748B),
@@ -841,20 +886,32 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: isBold ? 13 : 12.5,
-            fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
-            color: isBold ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: isBold ? 13 : 12.5,
+              fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
+              color: isBold ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+            ),
           ),
         ),
-        Text(
-          value,
-          style: GoogleFonts.inter(
-            fontSize: isBold ? 14 : 13,
-            fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
-            color: valueColor,
+        const SizedBox(width: 8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: GoogleFonts.inter(
+                fontSize: isBold ? 14 : 13,
+                fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
+                color: valueColor,
+              ),
+            ),
           ),
         ),
       ],
@@ -933,12 +990,21 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
           ),
           // Amount
-          Text(
-            '- ${formatCurrency(expense.amount)}',
-            style: GoogleFonts.inter(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFFEF4444),
+          // Nominal boleh menyusut: dengan nominal puluhan juta dan text scale
+          // besar, teks ini dulu mendorong baris melewati lebar kartu.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                '- ${formatCurrency(expense.amount)}',
+                maxLines: 1,
+                style: GoogleFonts.inter(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFEF4444),
+                ),
+              ),
             ),
           ),
           if (!locked) ...[

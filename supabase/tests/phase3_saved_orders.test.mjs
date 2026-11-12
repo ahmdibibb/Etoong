@@ -10,7 +10,9 @@ import {
 } from './phase2_helpers.mjs';
 
 test('P3-02 saved orders: multi-device, version concurrency, and convert-to-sale', async (t) => {
-  const { db } = await createPhase2Database();
+  // Menguji kontrak legacy `convert_held_order_to_sale(UUID, UUID)` yang sudah
+  // ditutup oleh Enforce; state final diuji di phase3_enforce.test.mjs.
+  const { db } = await createPhase2Database({ expandOnly: true });
   const a = await seedStore(db, { suffix: '11' });
   const b = await seedStore(db, { suffix: '12' });
 

@@ -70,6 +70,48 @@ Future<bool> runCheckoutWhenAuthorized({
   return true;
 }
 
+typedef CheckoutReceiptPresenter =
+    void Function(
+      BuildContext context,
+      Transaction transaction,
+      String method,
+      SettingsState settings, {
+      int? receivedAmount,
+      int? changeAmount,
+      bool isBill,
+      String receiptType,
+      bool isPreviewOnly,
+      String? cashierName,
+      String? orderName,
+    });
+
+void presentCanonicalCheckoutReceipt({
+  required BuildContext context,
+  required Transaction serverTransaction,
+  required String method,
+  required SettingsState settings,
+  int? receivedAmount,
+  int? changeAmount,
+  String? cashierName,
+  String? orderName,
+  CheckoutReceiptPresenter? presenter,
+}) {
+  final showReceipt = presenter ?? ReceiptService.showReceiptDialog;
+  showReceipt(
+    context,
+    serverTransaction,
+    method,
+    settings,
+    receivedAmount: receivedAmount,
+    changeAmount: changeAmount,
+    isBill: false,
+    receiptType: 'Pembayaran',
+    isPreviewOnly: false,
+    cashierName: cashierName,
+    orderName: orderName,
+  );
+}
+
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
@@ -2018,43 +2060,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
       if (mounted) {
         Navigator.pop(context);
-        final clientTaxAmount = (settings.taxEnabled && !_isTaxExempt)
-            ? (subtotal * (settings.taxRate / 100)).round()
-            : 0;
-        final clientTotalAmount = subtotal - _discountAmount + clientTaxAmount;
-        final displayTransaction =
-            (transaction.taxAmount == null || transaction.taxAmount == 0) &&
-                clientTaxAmount > 0
-            ? Transaction(
-                id: transaction.id,
-                invoiceNumber: transaction.invoiceNumber,
-                totalAmount: clientTotalAmount,
-                paymentMethod: transaction.paymentMethod,
-                cashierId: transaction.cashierId,
-                createdAt: transaction.createdAt,
-                items: transaction.items,
-                subtotalAmount: transaction.subtotalAmount ?? subtotal,
-                discountAmount: transaction.discountAmount > 0
-                    ? transaction.discountAmount
-                    : _discountAmount,
-                taxAmount: clientTaxAmount,
-                status: transaction.status,
-                isTaxExempt: transaction.isTaxExempt,
-                taxExemptReason: transaction.taxExemptReason,
-                voidedAt: transaction.voidedAt,
-                voidedBy: transaction.voidedBy,
-                voidReason: transaction.voidReason,
-              )
-            : transaction;
-
-        ReceiptService.showReceiptDialog(
-          context,
-          displayTransaction,
-          method,
-          settings,
+        presentCanonicalCheckoutReceipt(
+          context: context,
+          serverTransaction: transaction,
+          method: method,
+          settings: settings,
           receivedAmount: receivedAmount,
           changeAmount: changeAmount,
-          receiptType: 'Pembayaran',
           cashierName: cashierDisplayName,
           orderName: activeOrderName ?? 'Dine In',
         );

@@ -130,13 +130,16 @@ class RiwayatScreen extends ConsumerWidget {
             const SizedBox(height: 10),
 
             // Income · Expense
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Masuk ${formatCurrency(summary.totalIncome)}',
                   style: const TextStyle(fontSize: 13, color: AppColors.success),
                 ),
-                const Text('  ·  ', style: TextStyle(color: AppColors.textMuted)),
+                const Text('·', style: TextStyle(color: AppColors.textMuted)),
                 Text(
                   'Keluar ${formatCurrency(summary.totalExpenses)}',
                   style: const TextStyle(fontSize: 13, color: AppColors.error),
@@ -147,7 +150,10 @@ class RiwayatScreen extends ConsumerWidget {
             const SizedBox(height: 4),
 
             // Net profit · transaction count
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Sisa ${formatCurrency(summary.netProfit)}',
@@ -158,7 +164,7 @@ class RiwayatScreen extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  '  ·  ${summary.transactionCount} trx',
+                  '· ${summary.transactionCount} trx',
                   style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                 ),
               ],

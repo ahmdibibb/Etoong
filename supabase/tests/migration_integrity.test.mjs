@@ -65,6 +65,11 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261108000000_phase2_07_security_forward_fix.sql',
     '20261109000000_phase3_register_foundation.sql',
     '20261109000100_phase3_register_expand.sql',
+    '20261111000000_phase4_product_categories.sql',
+    '20261112000000_phase5_employees_attendance.sql',
+    '20261112000100_phase3_register_enforce.sql',
+    '20261113000000_phase2_08_financial_ledger.sql',
+    '20261113000100_phase2_09_financial_reports.sql',
   ];
   assert.deepEqual(files, expected);
 
@@ -102,16 +107,29 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
   );
 });
 
-test('enforce terpisah dari migration aktif dan memiliki urutan dependency final', async () => {
+test('enforce berjalan setelah dependency register dan sebelum migration ledger', async () => {
   const active = await migrationFiles();
   const deferred = await deferredMigrationFiles();
-  assert.deepEqual(deferred, ['20261109000200_phase3_register_enforce.sql']);
-  assert.equal(active.includes(deferred[0]), false);
+  assert.deepEqual(deferred, [], 'tidak boleh ada migration deferred yang tertinggal');
   assert.ok(
-    deferred[0].slice(0, 14) > active.at(-1).slice(0, 14),
-    'Enforce harus memiliki timestamp setelah Expand',
+    active.includes('20261112000100_phase3_register_enforce.sql'),
+    'Enforce harus berada di migrations/ sebagai migration tercatat',
   );
-  assert.match(deferred[0], VALID_NAME);
+  assert.ok(
+    active.indexOf('20261112000100_phase3_register_enforce.sql') >
+      active.indexOf('20261112000000_phase5_employees_attendance.sql'),
+    'Enforce harus berjalan setelah Phase 5',
+  );
+  for (const ledger of [
+    '20261113000000_phase2_08_financial_ledger.sql',
+    '20261113000100_phase2_09_financial_reports.sql',
+  ]) {
+    assert.ok(
+      active.indexOf(ledger) >
+        active.indexOf('20261112000100_phase3_register_enforce.sql'),
+      `${ledger} harus berjalan setelah Enforce agar ledger membaca state final`,
+    );
+  }
 });
 
 test('setiap migration tidak kosong dan tidak memakai placeholder', async () => {
@@ -137,6 +155,8 @@ test('build fresh mereferensikan seluruh migration dan legacy yang ada', async (
       generator.includes('readdir(migDir)') &&
       (/^\d{14}_phase2_\d/.test(file) ||
         /^\d{14}_phase3_/.test(file) ||
+        /^\d{14}_phase4_/.test(file) ||
+        /^\d{14}_phase5_/.test(file) ||
         /^\d{14}_phase0_/.test(file) ||
         /^\d{14}_phase1b_/.test(file) ||
         /^\d{14}_phase2_organization_/.test(file));

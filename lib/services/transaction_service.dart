@@ -21,7 +21,8 @@ class TransactionService {
   static const String _transactionColumns =
       'id, invoice_number, total_amount, payment_method, cashier_id, '
       'created_at, subtotal, discount_amount, tax_amount, status, '
-      'is_tax_exempt, tax_exempt_reason, voided_at, voided_by, void_reason';
+      'is_tax_exempt, tax_exempt_reason, voided_at, voided_by, void_reason, '
+      'register_id, shift_id';
 
   /// Create a transaction with its items atomically via Supabase RPC.
   ///
@@ -198,8 +199,12 @@ class TransactionService {
   ///
   /// Memakai RPC agregat `get_daily_summaries(1)`: server yang menjumlahkan,
   /// jadi tidak ada baris transaksi yang perlu diunduh dan di-`fold` di
-  /// perangkat. Angkanya identik dengan sebelumnya karena `gross_total`
-  /// adalah `SUM(total_amount)` untuk transaksi berstatus `completed`.
+  /// perangkat.
+  ///
+  /// Definisi angka mengikuti `docs/M2C_M3_FINANCIAL_LEDGER_PLAN.md`:
+  /// `total` = penjualan bersih (subtotal − diskon, tanpa pajak), sedangkan
+  /// `gross` = penerimaan bruto termasuk pajak. Pajak bukan pendapatan, jadi
+  /// kartu "Penjualan Hari Ini" tidak boleh memakai `gross`.
   Future<Map<String, dynamic>> getTodayStats() async {
     try {
       final response = await _client.rpc(
@@ -209,13 +214,26 @@ class TransactionService {
 
       final rows = response as List?;
       if (rows == null || rows.isEmpty) {
-        return {'count': 0, 'total': 0};
+        return {
+          'count': 0,
+          'total': 0,
+          'gross': 0,
+          'discount': 0,
+          'tax': 0,
+          'expenses': 0,
+          'netProfit': 0,
+        };
       }
 
-      final today = rows.first as Map<String, dynamic>;
+      final today = Map<String, dynamic>.from(rows.first as Map);
       return {
         'count': (today['transaction_count'] as num?)?.toInt() ?? 0,
-        'total': (today['gross_total'] as num?)?.toInt() ?? 0,
+        'total': (today['total_income'] as num?)?.toInt() ?? 0,
+        'gross': (today['gross_total'] as num?)?.toInt() ?? 0,
+        'discount': (today['total_discount'] as num?)?.toInt() ?? 0,
+        'tax': (today['total_tax'] as num?)?.toInt() ?? 0,
+        'expenses': (today['total_expenses'] as num?)?.toInt() ?? 0,
+        'netProfit': (today['net_profit'] as num?)?.toInt() ?? 0,
       };
     } catch (e, stackTrace) {
       AppLogger.error(
@@ -228,10 +246,10 @@ class TransactionService {
     }
   }
 
-  /// Get daily sales summary for chart (last 7 days)
+  /// Get daily sales summary for chart (last 7 days).
   ///
-  /// Memakai RPC agregat `get_daily_summaries(7)` lalu mengurutkan hasilnya
-  /// naik (terlama → hari ini) supaya urutan pembacaan grafik tidak berubah.
+  /// `total` adalah penjualan bersih (subtotal − diskon, tanpa pajak) supaya
+  /// grafik dashboard memakai definisi yang sama dengan laporan dan Excel.
   Future<List<Map<String, dynamic>>> getDailySalesSummary() async {
     try {
       final response = await _client.rpc(
@@ -243,10 +261,13 @@ class TransactionService {
       if (rows == null) return [];
 
       final dailySales = rows.map((row) {
-        final entry = row as Map<String, dynamic>;
+        final entry = Map<String, dynamic>.from(row as Map);
         return {
           'date': entry['date'].toString(),
-          'total': (entry['gross_total'] as num?)?.toInt() ?? 0,
+          'total': (entry['total_income'] as num?)?.toInt() ?? 0,
+          'gross': (entry['gross_total'] as num?)?.toInt() ?? 0,
+          'expenses': (entry['total_expenses'] as num?)?.toInt() ?? 0,
+          'count': (entry['transaction_count'] as num?)?.toInt() ?? 0,
         };
       }).toList();
 

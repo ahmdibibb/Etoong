@@ -7,15 +7,30 @@ import { PGlite } from '@electric-sql/pglite';
 
 const migrationsUrl = new URL('../migrations/', import.meta.url);
 const baselineUrl = new URL('./fixtures/phase2_baseline.sql', import.meta.url);
-const phase3EnforceUrl = new URL(
-  '../deferred_migrations/20261109000200_phase3_register_enforce.sql',
-  import.meta.url,
-);
 
-/** Jalankan seluruh migration Phase 2 berurutan di atas baseline. */
+/**
+ * Enforce adalah migration aktif terakhir dan sudah diterapkan ke hosted.
+ * Database test default merepresentasikan state final itu.
+ *
+ * Test yang memang menguji perilaku transisi fase Expand (legacy mutator masih
+ * hidup, telemetry legacy, compatibility trigger) memakai `expandOnly: true`
+ * agar tetap menguji kontrak yang dimaksud, bukan state produksi.
+ */
+export const PHASE3_ENFORCE_FILE =
+  '20261112000100_phase3_register_enforce.sql';
+
+/** Jalankan seluruh migration aktif berurutan di atas baseline. */
 export async function createPhase2Database(options = {}) {
   const db = new PGlite();
   await db.exec(await readFile(baselineUrl, 'utf8'));
+  // PGlite tidak membundel pgcrypto; Supabase menyediakannya di schema extensions.
+  await db.exec(`
+    CREATE SCHEMA IF NOT EXISTS extensions;
+    CREATE OR REPLACE FUNCTION extensions.crypt(text, text) RETURNS text
+      LANGUAGE sql AS 'SELECT $1';
+    CREATE OR REPLACE FUNCTION extensions.gen_salt(text) RETURNS text
+      LANGUAGE sql AS 'SELECT ''shim''';
+  `);
 
   if (options.beforeMigrations) {
     await options.beforeMigrations(db);
@@ -26,27 +41,29 @@ export async function createPhase2Database(options = {}) {
       (f) =>
         (/^\d{14}_phase2_/.test(f) ||
           /^\d{14}_phase3_/.test(f) ||
+          /^\d{14}_phase4_/.test(f) ||
+          /^\d{14}_phase5_/.test(f) ||
           /^\d{14}_phase0_/.test(f) ||
           /^\d{14}_phase1b_/.test(f)) &&
         f.endsWith('.sql'),
     )
     .sort();
 
+  const applied = [];
   for (const file of files) {
+    if (file === PHASE3_ENFORCE_FILE && options.expandOnly) continue;
     const sql = await readFile(new URL(file, migrationsUrl), 'utf8');
     try {
       await db.exec(sql);
     } catch (error) {
       throw new Error(`Migration ${file} gagal: ${error.message}`);
     }
+    applied.push(file);
   }
 
-  if (options.phase3Enforce) {
-    await db.exec(await readFile(phase3EnforceUrl, 'utf8'));
-  }
-
-  return { db, files };
+  return { db, files: applied };
 }
+
 
 /** Bertindak sebagai user tertentu (auth.uid()). */
 export async function actAs(db, userId) {

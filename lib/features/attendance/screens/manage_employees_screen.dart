@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_logger.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
@@ -54,13 +56,15 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => _buildError(err),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddEmployeeDialog(),
-        icon: const Icon(Icons.person_add),
-        label: const Text('Tambah Karyawan'),
-        backgroundColor: AppColors.goldBase,
-        foregroundColor: Colors.white,
-      ),
+      floatingActionButton: canWidget(ref, Perm.attendanceManage)
+          ? FloatingActionButton.extended(
+              onPressed: () => _showAddEmployeeDialog(),
+              icon: const Icon(Icons.person_add),
+              label: const Text('Tambah Karyawan'),
+              backgroundColor: AppColors.goldBase,
+              foregroundColor: Colors.white,
+            )
+          : null,
     );
   }
 

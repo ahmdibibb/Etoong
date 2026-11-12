@@ -56,7 +56,7 @@ class RevenueChartSection extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tren Penjualan 7 Hari',
+                      'Tren Penjualan Bersih 7 Hari',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
@@ -70,7 +70,7 @@ class RevenueChartSection extends ConsumerWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Total: ${formatCurrency(total7Days)}',
+                        'Total: ${formatCurrency(total7Days)} tanpa pajak',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w400,

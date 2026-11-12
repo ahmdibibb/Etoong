@@ -121,6 +121,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   Widget _buildCatalogPanel(BuildContext context, List<CartItem> cart, {bool hasPermanentCart = false}) {
     final filteredProducts = ref.watch(filteredProductsProvider);
     final selectedCategory = ref.watch(posCategoryProvider);
+    final categoriesAsync = ref.watch(productCategoriesProvider);
+    final categoryNames = categoriesAsync.value?.isNotEmpty == true
+        ? categoriesAsync.value!.map((category) => category.name).toList()
+        : AppCategories.all;
     final savedOrders = ref.watch(savedOrdersProvider);
 
     return Column(
@@ -271,33 +275,15 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 selectedCategory == null,
                 () => ref.read(posCategoryProvider.notifier).select(null),
               ),
-              const SizedBox(width: 8),
-              _categoryChip(
-                AppCategories.minuman,
-                Icons.local_cafe_rounded,
-                selectedCategory == AppCategories.minuman,
-                () => ref
-                    .read(posCategoryProvider.notifier)
-                    .select(AppCategories.minuman),
-              ),
-              const SizedBox(width: 8),
-              _categoryChip(
-                AppCategories.makanan,
-                Icons.restaurant_rounded,
-                selectedCategory == AppCategories.makanan,
-                () => ref
-                    .read(posCategoryProvider.notifier)
-                    .select(AppCategories.makanan),
-              ),
-              const SizedBox(width: 8),
-              _categoryChip(
-                AppCategories.snack,
-                Icons.cookie_outlined,
-                selectedCategory == AppCategories.snack,
-                () => ref
-                    .read(posCategoryProvider.notifier)
-                    .select(AppCategories.snack),
-              ),
+              for (final name in categoryNames) ...[
+                const SizedBox(width: 8),
+                _categoryChip(
+                  name,
+                  _categoryIcon(name),
+                  selectedCategory == name,
+                  () => ref.read(posCategoryProvider.notifier).select(name),
+                ),
+              ],
             ],
           ),
         ),
@@ -529,6 +515,22 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         ),
       ),
     );
+  }
+
+  /// Ikon chip mengikuti makna nama kategori, bukan daftar tetap, supaya
+  /// kategori buatan pemilik tetap punya penanda visual.
+  IconData _categoryIcon(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('minum') || lower.contains('kopi')) {
+      return Icons.local_cafe_rounded;
+    }
+    if (lower.contains('makan') || lower.contains('nasi')) {
+      return Icons.restaurant_rounded;
+    }
+    if (lower.contains('snack') || lower.contains('cemilan')) {
+      return Icons.cookie_outlined;
+    }
+    return Icons.label_outline_rounded;
   }
 
   Widget _categoryChip(

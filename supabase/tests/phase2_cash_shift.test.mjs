@@ -171,7 +171,7 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
 });
 
 test('P2-10 shift: otorisasi dan isolasi', async (t) => {
-  const { db } = await createPhase2Database();
+  const { db } = await createPhase2Database({ expandOnly: true });
   const ids = await seedStore(db, { suffix: '62' });
 
   await t.test('staf tanpa izin shift ditolak membuka shift', async () => {

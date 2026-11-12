@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
@@ -165,41 +167,43 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             ),
           ),
           // Tombol Rekap Harian
-          IconButton(
-            onPressed: () => context.push('/absensi/rekap'),
-            icon: const Icon(Icons.summarize_outlined, size: 21),
-            tooltip: 'Rekap Absensi',
-            color: const Color(0xFF334155),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+          if (canWidget(ref, Perm.attendanceReport))
+            IconButton(
+              onPressed: () => context.push('/absensi/rekap'),
+              icon: const Icon(Icons.summarize_outlined, size: 21),
+              tooltip: 'Rekap Absensi',
+              color: const Color(0xFF334155),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.all(8),
+                minimumSize: const Size(38, 38),
               ),
-              padding: const EdgeInsets.all(8),
-              minimumSize: const Size(38, 38),
             ),
-          ),
           const SizedBox(width: 6),
           // Tombol Kelola Karyawan
-          IconButton(
-            onPressed: () async {
-              await context.push('/absensi/karyawan');
-              _refreshAll();
-            },
-            icon: const Icon(Icons.people_outline_rounded, size: 21),
-            tooltip: 'Kelola Karyawan',
-            color: const Color(0xFF334155),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+          if (canWidget(ref, Perm.attendanceManage))
+            IconButton(
+              onPressed: () async {
+                await context.push('/absensi/karyawan');
+                _refreshAll();
+              },
+              icon: const Icon(Icons.people_outline_rounded, size: 21),
+              tooltip: 'Kelola Karyawan',
+              color: const Color(0xFF334155),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.all(8),
+                minimumSize: const Size(38, 38),
               ),
-              padding: const EdgeInsets.all(8),
-              minimumSize: const Size(38, 38),
             ),
-          ),
         ],
       ),
     );
@@ -272,20 +276,32 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Daftar Karyawan',
-                  style: GoogleFonts.inter(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Text(
+                    'Daftar Karyawan',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F172A),
+                    ),
                   ),
                 ),
-                Text(
-                  '${filteredEmployees.length} dari ${employees.length} staf',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF64748B),
+                const SizedBox(width: 8),
+                // Jumlah staf boleh menyusut agar tidak meluber di ponsel
+                // sempit atau saat text scale diperbesar.
+                Flexible(
+                  child: Text(
+                    '${filteredEmployees.length} dari ${employees.length} staf',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF64748B),
+                    ),
                   ),
                 ),
               ],
@@ -321,6 +337,10 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final columns = context.isTabletLandscape && context.screenWidth >= 1100
         ? 4
         : 3;
+    // Tinggi sel tetap, tetapi harus ikut membesar saat pengguna memperbesar
+    // ukuran teks; kalau tidak, nama + status + tombol aksi meluber ke bawah.
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final rowExtent = 96 + ((textScale - 1).clamp(0.0, 2.0) * 32);
 
     return GridView.builder(
       shrinkWrap: true,
@@ -330,7 +350,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         crossAxisCount: columns,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        mainAxisExtent: 96,
+        mainAxisExtent: rowExtent,
       ),
       itemCount: employees.length,
       itemBuilder: (context, index) {
@@ -370,27 +390,39 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'RINGKASAN KEHADIRAN HARI INI',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF94A3B8),
-                  letterSpacing: 0.8,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(6),
-                ),
+              Expanded(
                 child: Text(
-                  '$total Karyawan Aktif',
+                  'RINGKASAN KEHADIRAN HARI INI',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF94A3B8),
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E293B),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '$total Karyawan Aktif',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -589,6 +621,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   // ─── Modal Bottom Sheet: PIN Input ───
   void _showAttendanceSheet(Employee employee) {
+    if (!canWidget(ref, Perm.attendanceClock)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Anda tidak memiliki izin mencatat absensi.'),
+        ),
+      );
+      return;
+    }
     final record = _todayRecords[employee.id];
 
     showAdaptiveSheet(

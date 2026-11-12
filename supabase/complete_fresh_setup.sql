@@ -1,9 +1,9 @@
 -- ============================================================
--- ETOONG / KOPRAS — FRESH INSTALL SNAPSHOT (Phase 1 + Phase 2 + Phase 3)
+-- ETOONG / KOPRAS — FRESH INSTALL SNAPSHOT
+--   (Phase 1 + Phase 2 + Phase 3 Foundation/Expand/Enforce + Phase 4 + Phase 5)
 -- Dihasilkan & diverifikasi oleh supabase/tests/build_fresh_setup.mjs
 -- Sumber kebenaran: supabase/migrations/ + supabase/archive/legacy_sql/ (urutan di bawah).
--- Stage 3 Enforce tidak termasuk snapshot ini. Generator memverifikasinya
--- secara terpisah dari deferred_migrations/20261109000200_phase3_register_enforce.sql; penerapan memerlukan approval khusus.
+-- Stage 3 Enforce sudah menjadi migration aktif terakhir dan termasuk snapshot ini.
 -- Jalankan SEKALI pada project Supabase baru di SQL Editor.
 -- ============================================================
 --
@@ -40,6 +40,11 @@
 -- 30. migrations/20261108000000_phase2_07_security_forward_fix.sql
 -- 31. migrations/20261109000000_phase3_register_foundation.sql
 -- 32. migrations/20261109000100_phase3_register_expand.sql
+-- 33. migrations/20261111000000_phase4_product_categories.sql
+-- 34. migrations/20261112000000_phase5_employees_attendance.sql
+-- 35. migrations/20261112000100_phase3_register_enforce.sql
+-- 36. migrations/20261113000000_phase2_08_financial_ledger.sql
+-- 37. migrations/20261113000100_phase2_09_financial_reports.sql
 --
 -- ============================================================
 
@@ -13023,3 +13028,3113 @@ GRANT EXECUTE ON FUNCTION public.close_cash_shift(UUID, INTEGER, TEXT, TEXT, TEX
   TO authenticated;
 GRANT EXECUTE ON FUNCTION public.record_cash_movement(UUID, TEXT, INTEGER, TEXT)
   TO authenticated;
+
+-- ================= migrations/20261111000000_phase4_product_categories.sql =================
+
+-- Phase 4 (M2A): kategori produk menjadi data per organization.
+--
+-- Aditif dan forward-only:
+--  * `products.category` (TEXT) tetap ada sebagai cermin kompatibilitas agar
+--    client lama, import, dan laporan stok opname tetap berjalan.
+--  * Sumber kebenaran baru adalah `product_categories` + `products.category_id`.
+--  * Kolom teks diisi ulang oleh trigger, jadi tidak ada dua nilai yang berbeda.
+--  * Hard delete tidak disediakan; nonaktifkan lewat `is_active = FALSE`.
+
+CREATE TABLE IF NOT EXISTS public.product_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL
+    REFERENCES public.organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT product_categories_name_not_blank CHECK (btrim(name) <> '')
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_product_categories_org_name_unique
+  ON public.product_categories (organization_id, lower(btrim(name)));
+
+CREATE INDEX IF NOT EXISTS idx_product_categories_org_active
+  ON public.product_categories (organization_id, is_active);
+
+CREATE OR REPLACE FUNCTION public.set_product_categories_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  NEW.updated_at := timezone('utc'::text, now());
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_product_categories_updated_at
+  ON public.product_categories;
+CREATE TRIGGER trg_product_categories_updated_at
+  BEFORE UPDATE ON public.product_categories
+  FOR EACH ROW EXECUTE FUNCTION public.set_product_categories_updated_at();
+
+-- Organization baru langsung mendapat tiga kategori awal yang sama.
+CREATE OR REPLACE FUNCTION public.seed_default_product_categories()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  INSERT INTO public.product_categories (organization_id, name)
+  VALUES (NEW.id, 'Makanan'), (NEW.id, 'Minuman'), (NEW.id, 'Snack')
+  ON CONFLICT (organization_id, lower(btrim(name))) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_seed_product_categories ON public.organizations;
+CREATE TRIGGER trg_seed_product_categories
+  AFTER INSERT ON public.organizations
+  FOR EACH ROW EXECUTE FUNCTION public.seed_default_product_categories();
+
+-- Seed tiga kategori F&B lama untuk setiap organization yang sudah ada,
+-- lalu lengkapi dengan kategori lain yang benar-benar dipakai produk.
+INSERT INTO public.product_categories (organization_id, name)
+SELECT DISTINCT s.organization_id, c.name
+FROM public.stores s
+CROSS JOIN (VALUES ('Makanan'), ('Minuman'), ('Snack')) AS c(name)
+WHERE s.organization_id IS NOT NULL
+ON CONFLICT (organization_id, lower(btrim(name))) DO NOTHING;
+
+INSERT INTO public.product_categories (organization_id, name)
+SELECT DISTINCT s.organization_id, btrim(p.category)
+FROM public.products p
+JOIN public.stores s ON s.id = p.store_id
+WHERE s.organization_id IS NOT NULL
+  AND btrim(COALESCE(p.category, '')) <> ''
+ON CONFLICT (organization_id, lower(btrim(name))) DO NOTHING;
+
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS category_id UUID
+    REFERENCES public.product_categories(id) ON DELETE RESTRICT;
+
+CREATE INDEX IF NOT EXISTS idx_products_category_id
+  ON public.products (category_id);
+
+UPDATE public.products p
+SET category_id = c.id
+FROM public.stores s, public.product_categories c
+WHERE p.category_id IS NULL
+  AND s.id = p.store_id
+  AND s.organization_id IS NOT NULL
+  AND c.organization_id = s.organization_id
+  AND lower(btrim(c.name)) = lower(btrim(p.category));
+
+-- Client lama masih mengirim nama kategori bebas; batasan nilai tetap
+-- ditegakkan lewat tabel kategori, bukan lagi CHECK pada kolom teks.
+ALTER TABLE public.products DROP CONSTRAINT IF EXISTS products_category_check;
+
+CREATE OR REPLACE FUNCTION public.sync_product_category()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_org UUID;
+  v_name TEXT;
+  v_id UUID;
+  v_category_org UUID;
+BEGIN
+  SELECT s.organization_id INTO v_org
+  FROM public.stores s
+  WHERE s.id = COALESCE(NEW.store_id, public.current_store_id());
+
+  IF NEW.category_id IS NOT NULL THEN
+    SELECT c.organization_id, c.name INTO v_category_org, v_name
+    FROM public.product_categories c
+    WHERE c.id = NEW.category_id;
+
+    IF v_name IS NULL THEN
+      RAISE EXCEPTION 'Kategori produk tidak ditemukan';
+    END IF;
+    IF v_org IS NOT NULL AND v_category_org IS DISTINCT FROM v_org THEN
+      RAISE EXCEPTION 'Kategori produk bukan milik organisasi toko ini';
+    END IF;
+
+    NEW.category := v_name;
+    RETURN NEW;
+  END IF;
+
+  v_name := NULLIF(btrim(COALESCE(NEW.category, '')), '');
+  IF v_name IS NULL THEN
+    RAISE EXCEPTION 'Kategori produk wajib diisi';
+  END IF;
+
+  -- Tanpa organization (mis. store belum ter-resolve) biarkan kolom teks apa
+  -- adanya; trigger set_products_store_id yang berjalan lebih dulu sudah
+  -- mengisi store_id pada alur normal.
+  IF v_org IS NULL THEN
+    NEW.category := v_name;
+    RETURN NEW;
+  END IF;
+
+  SELECT c.id INTO v_id
+  FROM public.product_categories c
+  WHERE c.organization_id = v_org
+    AND lower(btrim(c.name)) = lower(v_name)
+  LIMIT 1;
+
+  IF v_id IS NULL THEN
+    INSERT INTO public.product_categories (organization_id, name)
+    VALUES (v_org, v_name)
+    ON CONFLICT (organization_id, lower(btrim(name))) DO NOTHING;
+
+    SELECT c.id INTO v_id
+    FROM public.product_categories c
+    WHERE c.organization_id = v_org
+      AND lower(btrim(c.name)) = lower(v_name)
+    LIMIT 1;
+  END IF;
+
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'Kategori produk gagal disimpan';
+  END IF;
+
+  SELECT c.name INTO v_name
+  FROM public.product_categories c
+  WHERE c.id = v_id;
+
+  NEW.category_id := v_id;
+  NEW.category := v_name;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS sync_product_category ON public.products;
+CREATE TRIGGER sync_product_category
+  BEFORE INSERT OR UPDATE OF category_id, category, store_id
+  ON public.products
+  FOR EACH ROW EXECUTE FUNCTION public.sync_product_category();
+
+ALTER TABLE public.product_categories ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Authorized users can view product categories"
+  ON public.product_categories FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.stores s
+      WHERE s.organization_id = product_categories.organization_id
+        AND public.can_access_store(s.id)
+    )
+  );
+
+CREATE POLICY "Store managers can create product categories"
+  ON public.product_categories FOR INSERT TO authenticated
+  WITH CHECK (
+    organization_id = (
+      SELECT s.organization_id FROM public.stores s
+      WHERE s.id = public.current_store_id()
+    )
+    AND public.has_store_permission(
+      public.current_store_id(),
+      'products.manage'
+    )
+  );
+
+CREATE POLICY "Store managers can update product categories"
+  ON public.product_categories FOR UPDATE TO authenticated
+  USING (
+    organization_id = (
+      SELECT s.organization_id FROM public.stores s
+      WHERE s.id = public.current_store_id()
+    )
+    AND public.has_store_permission(
+      public.current_store_id(),
+      'products.manage'
+    )
+  )
+  WITH CHECK (
+    organization_id = (
+      SELECT s.organization_id FROM public.stores s
+      WHERE s.id = public.current_store_id()
+    )
+    AND public.has_store_permission(
+      public.current_store_id(),
+      'products.manage'
+    )
+  );
+
+REVOKE ALL ON TABLE public.product_categories
+  FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.product_categories
+  TO authenticated;
+
+REVOKE ALL ON FUNCTION public.sync_product_category()
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_product_categories_updated_at()
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.seed_default_product_categories()
+  FROM PUBLIC, anon, authenticated;
+
+COMMENT ON TABLE public.product_categories IS
+  'Kategori produk per organization. Nonaktifkan lewat is_active, bukan DELETE.';
+COMMENT ON COLUMN public.products.category_id IS
+  'Kategori canonical. products.category hanya cermin teks untuk kompatibilitas.';
+
+-- ================= migrations/20261112000000_phase5_employees_attendance.sql =================
+
+-- Phase 5 (M2B): identitas karyawan dipisahkan dari assignment cabang,
+-- ditambah permission serta isolasi tenant/cabang untuk absensi.
+--
+-- Aditif dan forward-only:
+--  * `employees.organization_id` menjadi scope identitas karyawan.
+--  * `employees.store_id` tetap ada sebagai home branch untuk kompatibilitas.
+--  * `employee_branch_assignments` menjadi sumber kebenaran cabang tempat
+--    karyawan boleh absen.
+--  * Absensi tetap dicatat per cabang pada `attendance_records.store_id`.
+--  * Hard delete tidak disediakan; nonaktifkan assignment atau karyawan.
+
+-- ── 1. Kolom yang mungkin belum ada pada database lama ──
+ALTER TABLE public.attendance_records
+  ADD COLUMN IF NOT EXISTS date DATE;
+ALTER TABLE public.attendance_records
+  ADD COLUMN IF NOT EXISTS status TEXT;
+ALTER TABLE public.attendance_records
+  ADD COLUMN IF NOT EXISTS organization_id UUID
+    REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+UPDATE public.attendance_records
+SET date = (clock_in AT TIME ZONE 'Asia/Jakarta')::date
+WHERE date IS NULL;
+
+UPDATE public.attendance_records
+SET status = 'Hadir'
+WHERE status IS NULL;
+
+ALTER TABLE public.attendance_records
+  ALTER COLUMN date SET DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date);
+ALTER TABLE public.attendance_records
+  ALTER COLUMN date SET NOT NULL;
+ALTER TABLE public.attendance_records
+  ALTER COLUMN status SET DEFAULT 'Hadir';
+ALTER TABLE public.attendance_records
+  ALTER COLUMN status SET NOT NULL;
+
+ALTER TABLE public.employees
+  ADD COLUMN IF NOT EXISTS organization_id UUID
+    REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+UPDATE public.employees e
+SET organization_id = s.organization_id
+FROM public.stores s
+WHERE s.id = e.store_id
+  AND e.organization_id IS NULL;
+
+UPDATE public.attendance_records ar
+SET organization_id = e.organization_id
+FROM public.employees e
+WHERE e.id = ar.employee_id
+  AND ar.organization_id IS NULL;
+
+-- ── 2. Assignment cabang ──
+CREATE TABLE IF NOT EXISTS public.employee_branch_assignments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id UUID NOT NULL
+    REFERENCES public.organizations(id) ON DELETE CASCADE,
+  employee_id UUID NOT NULL
+    REFERENCES public.employees(id) ON DELETE CASCADE,
+  store_id UUID NOT NULL
+    REFERENCES public.stores(id) ON DELETE CASCADE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT employee_branch_assignments_unique
+    UNIQUE (employee_id, store_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_employee_branch_assignments_store
+  ON public.employee_branch_assignments (store_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_employee_branch_assignments_org
+  ON public.employee_branch_assignments (organization_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_employees_organization
+  ON public.employees (organization_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_attendance_store_date
+  ON public.attendance_records (store_id, date);
+
+-- Satu clock-in per karyawan per hari Jakarta. Sudah ada di database lama;
+-- IF NOT EXISTS menjaga migration tetap aman dijalankan ulang.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_one_per_day
+  ON public.attendance_records (
+    employee_id,
+    ((clock_in AT TIME ZONE 'Asia/Jakarta')::date)
+  );
+
+INSERT INTO public.employee_branch_assignments
+  (organization_id, employee_id, store_id, is_active)
+SELECT e.organization_id, e.id, e.store_id, TRUE
+FROM public.employees e
+WHERE e.organization_id IS NOT NULL
+  AND e.store_id IS NOT NULL
+ON CONFLICT (employee_id, store_id) DO NOTHING;
+
+-- ── 3. Helper scope ──
+CREATE OR REPLACE FUNCTION public.current_organization_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT s.organization_id
+  FROM public.stores s
+  WHERE s.id = public.current_store_id();
+$$;
+
+CREATE OR REPLACE FUNCTION public.employee_assigned_to_store(
+  p_employee_id UUID,
+  p_store_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT COALESCE(EXISTS (
+    SELECT 1
+    FROM public.employee_branch_assignments a
+    WHERE a.employee_id = p_employee_id
+      AND a.store_id = p_store_id
+      AND a.is_active
+  ), FALSE);
+$$;
+
+-- ── 4. Trigger konsistensi ──
+CREATE OR REPLACE FUNCTION public.sync_employee_organization()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_org UUID;
+BEGIN
+  SELECT s.organization_id INTO v_org
+  FROM public.stores s
+  WHERE s.id = COALESCE(NEW.store_id, public.current_store_id());
+
+  IF NEW.organization_id IS NULL THEN
+    NEW.organization_id := v_org;
+  ELSIF v_org IS NOT NULL AND NEW.organization_id IS DISTINCT FROM v_org THEN
+    RAISE EXCEPTION 'Organisasi karyawan tidak sesuai dengan cabangnya'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS sync_employee_organization ON public.employees;
+CREATE TRIGGER sync_employee_organization
+  BEFORE INSERT OR UPDATE OF store_id, organization_id ON public.employees
+  FOR EACH ROW EXECUTE FUNCTION public.sync_employee_organization();
+
+CREATE OR REPLACE FUNCTION public.ensure_home_branch_assignment()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF NEW.store_id IS NOT NULL AND NEW.organization_id IS NOT NULL THEN
+    INSERT INTO public.employee_branch_assignments
+      (organization_id, employee_id, store_id, is_active)
+    VALUES (NEW.organization_id, NEW.id, NEW.store_id, TRUE)
+    ON CONFLICT (employee_id, store_id) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS ensure_home_branch_assignment ON public.employees;
+CREATE TRIGGER ensure_home_branch_assignment
+  AFTER INSERT OR UPDATE OF store_id ON public.employees
+  FOR EACH ROW EXECUTE FUNCTION public.ensure_home_branch_assignment();
+
+CREATE OR REPLACE FUNCTION public.validate_employee_branch_assignment()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_employee_org UUID;
+  v_store_org UUID;
+BEGIN
+  SELECT e.organization_id INTO v_employee_org
+  FROM public.employees e
+  WHERE e.id = NEW.employee_id;
+
+  SELECT s.organization_id INTO v_store_org
+  FROM public.stores s
+  WHERE s.id = NEW.store_id;
+
+  IF v_employee_org IS NULL OR v_store_org IS NULL
+     OR v_employee_org IS DISTINCT FROM v_store_org THEN
+    RAISE EXCEPTION 'Assignment cabang harus berada dalam organisasi karyawan'
+      USING ERRCODE = '23514';
+  END IF;
+
+  NEW.organization_id := v_store_org;
+  NEW.updated_at := timezone('utc'::text, now());
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS validate_employee_branch_assignment
+  ON public.employee_branch_assignments;
+CREATE TRIGGER validate_employee_branch_assignment
+  BEFORE INSERT OR UPDATE ON public.employee_branch_assignments
+  FOR EACH ROW EXECUTE FUNCTION public.validate_employee_branch_assignment();
+
+CREATE OR REPLACE FUNCTION public.sync_attendance_record_scope()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store_org UUID;
+BEGIN
+  SELECT s.organization_id INTO v_store_org
+  FROM public.stores s
+  WHERE s.id = COALESCE(NEW.store_id, public.current_store_id());
+
+  NEW.organization_id := v_store_org;
+  NEW.store_id := COALESCE(NEW.store_id, public.current_store_id());
+  NEW.date := (COALESCE(NEW.clock_in, now()) AT TIME ZONE 'Asia/Jakarta')::date;
+  NEW.status := COALESCE(NULLIF(btrim(NEW.status), ''), 'Hadir');
+
+  IF TG_OP = 'INSERT' THEN
+    IF NOT public.employee_assigned_to_store(NEW.employee_id, NEW.store_id) THEN
+      RAISE EXCEPTION 'Karyawan tidak memiliki assignment aktif pada cabang ini'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS sync_attendance_record_scope
+  ON public.attendance_records;
+CREATE TRIGGER sync_attendance_record_scope
+  BEFORE INSERT OR UPDATE OF employee_id, store_id, clock_in, status
+  ON public.attendance_records
+  FOR EACH ROW EXECUTE FUNCTION public.sync_attendance_record_scope();
+
+-- ── 5. Permission absensi ──
+INSERT INTO public.store_role_permissions (role, permission) VALUES
+  ('owner', 'attendance.view'), ('owner', 'attendance.manage'),
+  ('owner', 'attendance.clock'), ('owner', 'attendance.report'),
+  ('manager', 'attendance.view'), ('manager', 'attendance.manage'),
+  ('manager', 'attendance.clock'), ('manager', 'attendance.report'),
+  ('cashier', 'attendance.view'), ('cashier', 'attendance.clock'),
+  ('warehouse', 'attendance.view'), ('warehouse', 'attendance.clock'),
+  ('staff', 'attendance.view'), ('staff', 'attendance.clock')
+ON CONFLICT (role, permission) DO NOTHING;
+
+-- ── 6. RLS ──
+ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employee_branch_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_records ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Store can view employees" ON public.employees;
+DROP POLICY IF EXISTS "Store can create employees" ON public.employees;
+DROP POLICY IF EXISTS "Store can update employees" ON public.employees;
+
+CREATE POLICY "Attendance users can view assigned employees"
+  ON public.employees FOR SELECT TO authenticated
+  USING (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.view'
+    )
+    AND (
+      public.employee_assigned_to_store(employees.id, public.current_store_id())
+      OR employees.store_id = public.current_store_id()
+    )
+  );
+
+CREATE POLICY "Attendance managers can create employees"
+  ON public.employees FOR INSERT TO authenticated
+  WITH CHECK (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.manage'
+    )
+    AND employees.organization_id = public.current_organization_id()
+    AND employees.store_id = public.current_store_id()
+  );
+
+CREATE POLICY "Attendance managers can update employees"
+  ON public.employees FOR UPDATE TO authenticated
+  USING (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.manage'
+    )
+    AND (
+      public.employee_assigned_to_store(employees.id, public.current_store_id())
+      OR employees.store_id = public.current_store_id()
+    )
+  )
+  WITH CHECK (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.manage'
+    )
+    AND employees.organization_id = public.current_organization_id()
+  );
+
+DROP POLICY IF EXISTS "Store can view attendance" ON public.attendance_records;
+DROP POLICY IF EXISTS "Store can create attendance" ON public.attendance_records;
+DROP POLICY IF EXISTS "Store can update attendance" ON public.attendance_records;
+
+CREATE POLICY "Attendance users can view branch records"
+  ON public.attendance_records FOR SELECT TO authenticated
+  USING (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.view'
+    )
+    AND attendance_records.store_id = public.current_store_id()
+  );
+
+CREATE POLICY "Attendance users can clock in"
+  ON public.attendance_records FOR INSERT TO authenticated
+  WITH CHECK (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.clock'
+    )
+    AND attendance_records.store_id = public.current_store_id()
+    AND public.employee_assigned_to_store(
+      attendance_records.employee_id,
+      public.current_store_id()
+    )
+  );
+
+CREATE POLICY "Attendance users can clock out"
+  ON public.attendance_records FOR UPDATE TO authenticated
+  USING (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.clock'
+    )
+    AND attendance_records.store_id = public.current_store_id()
+  )
+  WITH CHECK (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.clock'
+    )
+    AND attendance_records.store_id = public.current_store_id()
+  );
+
+DROP POLICY IF EXISTS "Attendance users can view branch assignments"
+  ON public.employee_branch_assignments;
+DROP POLICY IF EXISTS "Attendance managers can write branch assignments"
+  ON public.employee_branch_assignments;
+
+CREATE POLICY "Attendance users can view branch assignments"
+  ON public.employee_branch_assignments FOR SELECT TO authenticated
+  USING (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.view'
+    )
+    AND employee_branch_assignments.organization_id
+      = public.current_organization_id()
+  );
+
+CREATE POLICY "Attendance managers can write branch assignments"
+  ON public.employee_branch_assignments FOR INSERT TO authenticated
+  WITH CHECK (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.manage'
+    )
+    AND employee_branch_assignments.organization_id
+      = public.current_organization_id()
+  );
+
+CREATE POLICY "Attendance managers can update branch assignments"
+  ON public.employee_branch_assignments FOR UPDATE TO authenticated
+  USING (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.manage'
+    )
+    AND employee_branch_assignments.organization_id
+      = public.current_organization_id()
+  )
+  WITH CHECK (
+    public.has_store_permission(
+      public.current_store_id(),
+      'attendance.manage'
+    )
+    AND employee_branch_assignments.organization_id
+      = public.current_organization_id()
+  );
+
+REVOKE ALL ON TABLE public.employees
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.employee_branch_assignments
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.attendance_records
+  FROM PUBLIC, anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE ON TABLE public.employees TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.employee_branch_assignments
+  TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.attendance_records
+  TO authenticated;
+
+-- ── 7. RPC ──
+CREATE OR REPLACE FUNCTION public.create_employee(
+  p_name TEXT,
+  p_pin TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, extensions
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_org UUID := public.current_organization_id();
+  v_id UUID;
+  v_result JSONB;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'attendance.manage');
+  IF v_org IS NULL THEN
+    RAISE EXCEPTION 'Cabang tidak memiliki organisasi' USING ERRCODE = '23514';
+  END IF;
+  IF NULLIF(btrim(COALESCE(p_name, '')), '') IS NULL THEN
+    RAISE EXCEPTION 'Nama karyawan wajib diisi' USING ERRCODE = '23514';
+  END IF;
+  IF p_pin IS NULL OR length(p_pin) < 4 THEN
+    RAISE EXCEPTION 'PIN minimal 4 digit' USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO public.employees (name, pin_hash, is_active, store_id, organization_id)
+  VALUES (
+    btrim(p_name),
+    extensions.crypt(p_pin, extensions.gen_salt('bf')),
+    TRUE,
+    v_store,
+    v_org
+  )
+  RETURNING id INTO v_id;
+
+  SELECT jsonb_build_object(
+    'id', e.id,
+    'name', e.name,
+    'is_active', e.is_active,
+    'created_at', e.created_at,
+    'store_id', e.store_id,
+    'organization_id', e.organization_id
+  ) INTO v_result
+  FROM public.employees e
+  WHERE e.id = v_id;
+
+  RETURN v_result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_employee_pin(
+  p_employee_id UUID,
+  p_pin TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, extensions
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'attendance.manage');
+  IF p_pin IS NULL OR length(p_pin) < 4 THEN
+    RAISE EXCEPTION 'PIN minimal 4 digit' USING ERRCODE = '23514';
+  END IF;
+
+  UPDATE public.employees e
+  SET pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf'))
+  WHERE e.id = p_employee_id
+    AND e.organization_id = public.current_organization_id()
+    AND (
+      public.employee_assigned_to_store(e.id, v_store)
+      OR e.store_id = v_store
+    );
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Karyawan tidak ditemukan pada cabang ini'
+      USING ERRCODE = 'P0002';
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.verify_employee_pin(
+  p_employee_id UUID,
+  p_pin TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, extensions
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_hash TEXT;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'attendance.clock');
+
+  SELECT e.pin_hash INTO v_hash
+  FROM public.employees e
+  WHERE e.id = p_employee_id
+    AND e.is_active
+    AND (
+      public.employee_assigned_to_store(e.id, v_store)
+      OR e.store_id = v_store
+    );
+
+  IF v_hash IS NULL OR v_hash = '' THEN
+    RETURN FALSE;
+  END IF;
+
+  RETURN v_hash = extensions.crypt(p_pin, v_hash);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.employee_clock_in(
+  p_employee_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_org UUID := public.current_organization_id();
+  v_today DATE := (now() AT TIME ZONE 'Asia/Jakarta')::date;
+  v_existing JSONB;
+  v_new_id UUID;
+  v_result JSONB;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'attendance.clock');
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.employees e
+    WHERE e.id = p_employee_id
+      AND e.is_active
+      AND e.organization_id = v_org
+      AND (
+        public.employee_assigned_to_store(e.id, v_store)
+        OR e.store_id = v_store
+      )
+  ) THEN
+    RAISE EXCEPTION 'Karyawan tidak ditemukan, nonaktif, atau bukan cabang ini'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'id', ar.id,
+    'employee_id', ar.employee_id,
+    'clock_in', ar.clock_in,
+    'clock_out', ar.clock_out,
+    'notes', ar.notes,
+    'created_at', ar.created_at,
+    'date', ar.date,
+    'status', ar.status,
+    'employees', jsonb_build_object('name', e.name)
+  ) INTO v_existing
+  FROM public.attendance_records ar
+  JOIN public.employees e ON e.id = ar.employee_id
+  WHERE ar.employee_id = p_employee_id
+    AND (ar.clock_in AT TIME ZONE 'Asia/Jakarta')::date = v_today;
+
+  IF v_existing IS NOT NULL THEN
+    RETURN v_existing;
+  END IF;
+
+  INSERT INTO public.attendance_records
+    (employee_id, store_id, organization_id, clock_in, date, status)
+  VALUES (p_employee_id, v_store, v_org, now(), v_today, 'Hadir')
+  RETURNING id INTO v_new_id;
+
+  SELECT jsonb_build_object(
+    'id', ar.id,
+    'employee_id', ar.employee_id,
+    'clock_in', ar.clock_in,
+    'clock_out', ar.clock_out,
+    'notes', ar.notes,
+    'created_at', ar.created_at,
+    'date', ar.date,
+    'status', ar.status,
+    'employees', jsonb_build_object('name', e.name)
+  ) INTO v_result
+  FROM public.attendance_records ar
+  JOIN public.employees e ON e.id = ar.employee_id
+  WHERE ar.id = v_new_id;
+
+  RETURN v_result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.employee_clock_out(
+  p_record_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_result JSONB;
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'attendance.clock');
+
+  UPDATE public.attendance_records ar
+  SET clock_out = now()
+  WHERE ar.id = p_record_id
+    AND ar.store_id = v_store
+    AND ar.clock_out IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Record tidak ditemukan, bukan cabang ini, atau sudah clock out'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT jsonb_build_object(
+    'id', ar.id,
+    'employee_id', ar.employee_id,
+    'clock_in', ar.clock_in,
+    'clock_out', ar.clock_out,
+    'notes', ar.notes,
+    'created_at', ar.created_at,
+    'date', ar.date,
+    'status', ar.status,
+    'employees', jsonb_build_object('name', e.name)
+  ) INTO v_result
+  FROM public.attendance_records ar
+  JOIN public.employees e ON e.id = ar.employee_id
+  WHERE ar.id = p_record_id;
+
+  RETURN v_result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.assign_employee_branch(
+  p_employee_id UUID,
+  p_store_id UUID,
+  p_is_active BOOLEAN DEFAULT TRUE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_org UUID := public.current_organization_id();
+  v_employee_org UUID;
+  v_home UUID;
+  v_store_org UUID;
+  v_id UUID;
+  v_active BOOLEAN := COALESCE(p_is_active, TRUE);
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'attendance.manage');
+
+  SELECT e.organization_id, e.store_id INTO v_employee_org, v_home
+  FROM public.employees e
+  WHERE e.id = p_employee_id;
+
+  IF v_employee_org IS NULL THEN
+    RAISE EXCEPTION 'Karyawan tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_employee_org IS DISTINCT FROM v_org THEN
+    RAISE EXCEPTION 'Karyawan bukan milik organisasi ini'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT s.organization_id INTO v_store_org
+  FROM public.stores s
+  WHERE s.id = p_store_id;
+
+  IF v_store_org IS DISTINCT FROM v_org THEN
+    RAISE EXCEPTION 'Cabang tujuan bukan milik organisasi ini'
+      USING ERRCODE = '42501';
+  END IF;
+  IF NOT v_active AND p_store_id = v_home THEN
+    RAISE EXCEPTION 'Cabang utama karyawan tidak boleh dinonaktifkan'
+      USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO public.employee_branch_assignments
+    (organization_id, employee_id, store_id, is_active)
+  VALUES (v_org, p_employee_id, p_store_id, v_active)
+  ON CONFLICT (employee_id, store_id) DO UPDATE
+  SET is_active = EXCLUDED.is_active,
+      updated_at = timezone('utc'::text, now())
+  RETURNING id INTO v_id;
+
+  RETURN jsonb_build_object(
+    'id', v_id,
+    'employee_id', p_employee_id,
+    'store_id', p_store_id,
+    'is_active', v_active
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.list_employee_branches(
+  p_employee_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_org UUID := public.current_organization_id();
+BEGIN
+  PERFORM public.require_store_permission(v_store, 'attendance.view');
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.employees e
+    WHERE e.id = p_employee_id
+      AND e.organization_id = v_org
+  ) THEN
+    RAISE EXCEPTION 'Karyawan bukan milik organisasi ini'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', a.id,
+      'store_id', a.store_id,
+      'store_name', s.name,
+      'is_active', a.is_active,
+      'assigned_at', a.assigned_at
+    ) ORDER BY s.name)
+    FROM public.employee_branch_assignments a
+    JOIN public.stores s ON s.id = a.store_id
+    WHERE a.employee_id = p_employee_id
+  ), '[]'::JSONB);
+END;
+$$;
+
+-- ── 8. Grant fungsi ──
+REVOKE ALL ON FUNCTION public.current_organization_id()
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.employee_assigned_to_store(UUID, UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_employee(TEXT, TEXT)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_employee_pin(UUID, TEXT)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.verify_employee_pin(UUID, TEXT)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.employee_clock_in(UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.employee_clock_out(UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.assign_employee_branch(UUID, UUID, BOOLEAN)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.list_employee_branches(UUID)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.sync_employee_organization()
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.ensure_home_branch_assignment()
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.validate_employee_branch_assignment()
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.sync_attendance_record_scope()
+  FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.current_organization_id()
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.employee_assigned_to_store(UUID, UUID)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_employee(TEXT, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_employee_pin(UUID, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.verify_employee_pin(UUID, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.employee_clock_in(UUID)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.employee_clock_out(UUID)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.assign_employee_branch(UUID, UUID, BOOLEAN)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.list_employee_branches(UUID)
+  TO authenticated;
+
+COMMENT ON TABLE public.employee_branch_assignments IS
+  'Cabang tempat karyawan boleh absen. Identitas karyawan tetap pada organization.';
+COMMENT ON COLUMN public.employees.store_id IS
+  'Home branch untuk kompatibilitas. Assignment cabang ada di employee_branch_assignments.';
+
+-- ================= migrations/20261112000100_phase3_register_enforce.sql =================
+
+-- Phase 3 Stage 3 ENFORCE.
+-- This migration is intentionally outside supabase/migrations/. Apply it only
+-- after client rollout verification and explicit Product Owner approval.
+
+ALTER TABLE public.stores
+  ALTER COLUMN require_open_shift SET DEFAULT TRUE;
+
+UPDATE public.stores
+SET require_open_shift = TRUE
+WHERE require_open_shift IS DISTINCT FROM TRUE;
+
+DROP TRIGGER IF EXISTS trg_assign_default_register_to_legacy_shift
+  ON public.cash_shifts;
+DROP TRIGGER IF EXISTS trg_assign_register_from_legacy_shift
+  ON public.transactions;
+DROP FUNCTION IF EXISTS public.assign_default_register_to_legacy_shift();
+DROP FUNCTION IF EXISTS public.assign_register_from_legacy_shift();
+
+CREATE OR REPLACE FUNCTION public.enforce_phase3_transaction_context()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND (
+    NEW.store_id IS DISTINCT FROM OLD.store_id
+    OR NEW.cashier_id IS DISTINCT FROM OLD.cashier_id
+    OR NEW.shift_id IS DISTINCT FROM OLD.shift_id
+    OR NEW.register_id IS DISTINCT FROM OLD.register_id
+  ) THEN
+    RAISE EXCEPTION 'Actor, cabang, register, dan shift transaksi tidak dapat diubah'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.status = 'completed'
+     AND (NEW.register_id IS NULL OR NEW.shift_id IS NULL) THEN
+    RAISE EXCEPTION 'Transaksi baru wajib memiliki register dan shift aktif'
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF TG_OP = 'INSERT' AND NEW.status = 'completed' AND NOT EXISTS (
+    SELECT 1
+    FROM public.cash_shifts cs
+    JOIN public.registers r
+      ON r.id = cs.register_id AND r.store_id = cs.store_id
+    WHERE cs.id = NEW.shift_id
+      AND cs.store_id = NEW.store_id
+      AND cs.register_id = NEW.register_id
+      AND cs.status = 'open'
+      AND cs.opened_by = auth.uid()
+      AND r.is_active
+  ) THEN
+    RAISE EXCEPTION 'Register dan shift transaksi tidak valid untuk actor aktif'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.enforce_phase3_transaction_context()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_enforce_phase3_transaction_context
+  ON public.transactions;
+CREATE TRIGGER trg_enforce_phase3_transaction_context
+  BEFORE INSERT OR UPDATE OF store_id, cashier_id, shift_id, register_id, status
+  ON public.transactions
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_phase3_transaction_context();
+
+CREATE OR REPLACE FUNCTION public.create_transaction_with_items(
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB,
+  p_discount_amount INTEGER DEFAULT 0,
+  p_is_tax_exempt BOOLEAN DEFAULT FALSE,
+  p_tax_exempt_reason TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RAISE EXCEPTION
+    'Upgrade aplikasi diperlukan: checkout wajib membawa register dan shift aktif.'
+    USING ERRCODE = '0A000';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.convert_held_order_to_sale(
+  p_order_id UUID,
+  p_invoice_number TEXT,
+  p_total_amount INTEGER,
+  p_payment_method TEXT,
+  p_cashier_id UUID,
+  p_items JSONB,
+  p_discount_amount INTEGER DEFAULT 0,
+  p_is_tax_exempt BOOLEAN DEFAULT FALSE,
+  p_tax_exempt_reason TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RAISE EXCEPTION
+    'Upgrade aplikasi diperlukan: checkout Saved Order wajib membawa register dan shift aktif.'
+    USING ERRCODE = '0A000';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.open_cash_shift(
+  p_opening_cash INTEGER DEFAULT 0,
+  p_notes TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RAISE EXCEPTION
+    'Upgrade aplikasi diperlukan: buka shift wajib memilih register.'
+    USING ERRCODE = '0A000';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.close_cash_shift(
+  p_shift_id UUID,
+  p_closing_cash INTEGER,
+  p_difference_reason TEXT DEFAULT NULL,
+  p_closing_notes TEXT DEFAULT NULL,
+  p_idempotency_key TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RAISE EXCEPTION
+    'Upgrade aplikasi diperlukan: tutup shift wajib memakai kontrak register v2.'
+    USING ERRCODE = '0A000';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.record_cash_movement(
+  p_shift_id UUID,
+  p_type TEXT,
+  p_amount INTEGER,
+  p_reason TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RAISE EXCEPTION
+    'Upgrade aplikasi diperlukan: pergerakan kas wajib memakai kontrak register v2.'
+    USING ERRCODE = '0A000';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_transaction_with_items(
+  TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.convert_held_order_to_sale(
+  UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.open_cash_shift(INTEGER, TEXT, TEXT)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.close_cash_shift(UUID, INTEGER, TEXT, TEXT, TEXT)
+  FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.record_cash_movement(UUID, TEXT, INTEGER, TEXT)
+  FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.create_transaction_with_items(
+  TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.convert_held_order_to_sale(
+  UUID, TEXT, INTEGER, TEXT, UUID, JSONB, INTEGER, BOOLEAN, TEXT, TEXT
+) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.open_cash_shift(INTEGER, TEXT, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.close_cash_shift(UUID, INTEGER, TEXT, TEXT, TEXT)
+  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.record_cash_movement(UUID, TEXT, INTEGER, TEXT)
+  TO authenticated;
+
+REVOKE ALL ON FUNCTION public.convert_held_order_to_sale(UUID, UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+
+-- ================= migrations/20261113000000_phase2_08_financial_ledger.sql =================
+
+-- ============================================================================
+-- M2C — FINANCIAL LEDGER (append-only, server-authoritative)
+--
+-- Satu ledger untuk penjualan, pajak, penerimaan uang, pengeluaran, pergerakan
+-- kas, kas awal, dan selisih kas. Definisi angka (lihat
+-- docs/M2C_M3_FINANCIAL_LEDGER_PLAN.md):
+--
+--   penjualan_bersih  = subtotal - diskon_transaksi        (tanpa pajak)
+--   pajak             = total_amount - penjualan_bersih
+--   penerimaan_bruto  = penjualan_bersih + pajak = total_amount
+--   hasil_operasional = penjualan_bersih - pengeluaran
+--
+-- Kas fisik HANYA dijumlahkan dari kolom cash_impact. Pembayaran EDC/Transfer
+-- selalu cash_impact = 0. Pengeluaran juga cash_impact = 0 karena
+-- daily_expenses tidak menyimpan sumber pembayaran (keputusan Product Owner).
+--
+-- Additive & idempotent. Tidak mengubah tabel/kolom lama, tidak menulis ulang
+-- data historis kecuali lewat backfill eksplisit.
+-- ============================================================================
+
+-- ── 1. Tabel ledger ─────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.financial_ledger_entries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- NULL hanya bila cabang sumber belum punya organisasi (data legacy).
+  -- Tidak pernah dikarang: nilai diambil apa adanya dari stores.organization_id.
+  organization_id UUID REFERENCES public.organizations(id) ON DELETE SET NULL,
+  store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
+  -- NULL untuk data historis yang memang tidak punya register/shift.
+  register_id UUID,
+  shift_id UUID,
+  entry_group_id UUID NOT NULL,
+  source_type TEXT NOT NULL,
+  source_id UUID NOT NULL,
+  source_reference TEXT,
+  account TEXT NOT NULL,
+  direction TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  cash_impact INTEGER NOT NULL DEFAULT 0,
+  payment_method TEXT,
+  actor_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  occurred_at TIMESTAMPTZ NOT NULL,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  idempotency_key TEXT NOT NULL,
+  reversal_of_group_id UUID,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  CONSTRAINT financial_ledger_amount_non_negative CHECK (amount >= 0),
+  CONSTRAINT financial_ledger_direction_check CHECK (direction IN ('in', 'out')),
+  CONSTRAINT financial_ledger_source_type_check CHECK (
+    source_type IN (
+      'sale', 'sale_void', 'expense', 'expense_void',
+      'cash_movement', 'shift_open', 'shift_close'
+    )
+  ),
+  CONSTRAINT financial_ledger_account_check CHECK (
+    account IN (
+      'sales_revenue', 'sales_tax', 'payment_receipt', 'operating_expense',
+      'cash_in', 'cash_out', 'opening_cash', 'cash_variance'
+    )
+  ),
+  CONSTRAINT financial_ledger_payment_method_check CHECK (
+    payment_method IS NULL OR payment_method IN ('Cash', 'EDC', 'Transfer')
+  ),
+  CONSTRAINT financial_ledger_idempotency_unique UNIQUE (store_id, idempotency_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_store_time
+  ON public.financial_ledger_entries (store_id, occurred_at);
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_account_time
+  ON public.financial_ledger_entries (store_id, account, occurred_at);
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_shift
+  ON public.financial_ledger_entries (shift_id, occurred_at);
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_register
+  ON public.financial_ledger_entries (register_id, occurred_at);
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_source
+  ON public.financial_ledger_entries (source_type, source_id);
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_organization
+  ON public.financial_ledger_entries (organization_id, occurred_at);
+
+COMMENT ON TABLE public.financial_ledger_entries IS
+  'Ledger keuangan append-only. Penulisan hanya lewat helper SECURITY DEFINER; UPDATE/DELETE ditolak trigger.';
+COMMENT ON COLUMN public.financial_ledger_entries.cash_impact IS
+  'Perubahan kas fisik bertanda. Non-tunai dan pengeluaran selalu 0.';
+COMMENT ON COLUMN public.financial_ledger_entries.occurred_at IS
+  'Waktu kejadian bisnis (created_at/voided_at/closed_at), bukan waktu insert.';
+
+-- ── 2. Immutability ─────────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.guard_financial_ledger_immutable()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RAISE EXCEPTION
+    'Ledger keuangan bersifat append-only: koreksi dilakukan lewat entri pembalik'
+    USING ERRCODE = '0A000';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.guard_financial_ledger_immutable()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_financial_ledger_immutable
+  ON public.financial_ledger_entries;
+CREATE TRIGGER trg_financial_ledger_immutable
+  BEFORE UPDATE OR DELETE ON public.financial_ledger_entries
+  FOR EACH ROW EXECUTE FUNCTION public.guard_financial_ledger_immutable();
+
+-- ── 3. RLS & hak akses ──────────────────────────────────────────────────────
+ALTER TABLE public.financial_ledger_entries ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Store can view financial ledger"
+  ON public.financial_ledger_entries;
+CREATE POLICY "Store can view financial ledger"
+  ON public.financial_ledger_entries FOR SELECT TO authenticated
+  USING (
+    store_id = public.current_store_id()
+    AND public.has_store_permission(store_id, 'reports.view')
+  );
+
+-- Tulis hanya lewat helper SECURITY DEFINER. Tidak ada policy INSERT/UPDATE/
+-- DELETE, dan seluruh DML dicabut dari peran API.
+REVOKE ALL ON TABLE public.financial_ledger_entries
+  FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.financial_ledger_entries TO authenticated;
+
+-- ── 4. Helper tulis (satu-satunya jalur INSERT) ─────────────────────────────
+CREATE OR REPLACE FUNCTION public.ledger_append_entry(
+  p_store_id UUID,
+  p_register_id UUID,
+  p_shift_id UUID,
+  p_entry_group_id UUID,
+  p_source_type TEXT,
+  p_source_id UUID,
+  p_source_reference TEXT,
+  p_account TEXT,
+  p_direction TEXT,
+  p_amount INTEGER,
+  p_cash_impact INTEGER,
+  p_payment_method TEXT,
+  p_actor_id UUID,
+  p_occurred_at TIMESTAMPTZ,
+  p_idempotency_key TEXT,
+  p_reversal_of_group_id UUID DEFAULT NULL,
+  p_metadata JSONB DEFAULT '{}'::jsonb
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_organization UUID;
+  v_id UUID;
+BEGIN
+  IF p_store_id IS NULL OR p_source_id IS NULL
+     OR p_idempotency_key IS NULL OR p_occurred_at IS NULL THEN
+    RAISE EXCEPTION 'Entri ledger membutuhkan cabang, sumber, kunci, dan waktu'
+      USING ERRCODE = '23514';
+  END IF;
+
+  SELECT s.organization_id INTO v_organization
+  FROM public.stores s
+  WHERE s.id = p_store_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Cabang % tidak ditemukan untuk entri ledger', p_store_id
+      USING ERRCODE = '23503';
+  END IF;
+
+  INSERT INTO public.financial_ledger_entries (
+    organization_id, store_id, register_id, shift_id, entry_group_id,
+    source_type, source_id, source_reference, account, direction,
+    amount, cash_impact, payment_method, actor_id, occurred_at,
+    idempotency_key, reversal_of_group_id, metadata
+  ) VALUES (
+    v_organization, p_store_id, p_register_id, p_shift_id, p_entry_group_id,
+    p_source_type, p_source_id, p_source_reference, p_account, p_direction,
+    GREATEST(COALESCE(p_amount, 0), 0), COALESCE(p_cash_impact, 0),
+    p_payment_method, p_actor_id, p_occurred_at,
+    p_idempotency_key, p_reversal_of_group_id, COALESCE(p_metadata, '{}'::jsonb)
+  )
+  ON CONFLICT (store_id, idempotency_key) DO NOTHING
+  RETURNING id INTO v_id;
+
+  RETURN v_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ledger_append_entry(
+  UUID, UUID, UUID, UUID, TEXT, UUID, TEXT, TEXT, TEXT, INTEGER, INTEGER,
+  TEXT, UUID, TIMESTAMPTZ, TEXT, UUID, JSONB
+) FROM PUBLIC, anon, authenticated, service_role;
+
+-- ── 5. Perekam peristiwa ────────────────────────────────────────────────────
+-- Penjualan: tiga entri (penjualan bersih, pajak bila ada, penerimaan bruto).
+CREATE OR REPLACE FUNCTION public.ledger_record_sale(
+  p_transaction_id UUID,
+  p_actor_id UUID DEFAULT NULL
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_row public.transactions%ROWTYPE;
+  v_group UUID := gen_random_uuid();
+  v_net INTEGER;
+  v_receipt INTEGER;
+  v_tax INTEGER;
+  v_cash INTEGER;
+  v_actor UUID;
+BEGIN
+  SELECT * INTO v_row FROM public.transactions WHERE id = p_transaction_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  v_actor := COALESCE(p_actor_id, v_row.cashier_id);
+  v_receipt := COALESCE(v_row.total_amount, 0);
+  v_net := GREATEST(
+    0,
+    COALESCE(v_row.subtotal, v_row.total_amount, 0)
+      - COALESCE(v_row.discount_amount, 0)
+  );
+  v_tax := GREATEST(0, v_receipt - v_net);
+  v_cash := CASE WHEN v_row.payment_method = 'Cash' THEN v_receipt ELSE 0 END;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, v_row.register_id, v_row.shift_id, v_group,
+    'sale', v_row.id, v_row.invoice_number, 'sales_revenue', 'in',
+    v_net, 0, v_row.payment_method, v_actor, v_row.created_at,
+    'sale:' || v_row.id::TEXT || ':revenue', NULL,
+    jsonb_build_object(
+      'subtotal', COALESCE(v_row.subtotal, 0),
+      'discount_amount', COALESCE(v_row.discount_amount, 0)
+    )
+  );
+
+  IF v_tax > 0 THEN
+    PERFORM public.ledger_append_entry(
+      v_row.store_id, v_row.register_id, v_row.shift_id, v_group,
+      'sale', v_row.id, v_row.invoice_number, 'sales_tax', 'in',
+      v_tax, 0, v_row.payment_method, v_actor, v_row.created_at,
+      'sale:' || v_row.id::TEXT || ':tax', NULL,
+      jsonb_build_object('tax_amount', v_tax, 'tax_exempt', v_row.is_tax_exempt)
+    );
+  END IF;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, v_row.register_id, v_row.shift_id, v_group,
+    'sale', v_row.id, v_row.invoice_number, 'payment_receipt', 'in',
+    v_receipt, v_cash, v_row.payment_method, v_actor, v_row.created_at,
+    'sale:' || v_row.id::TEXT || ':receipt', NULL,
+    jsonb_build_object('payment_method', v_row.payment_method)
+  );
+END;
+$$;
+
+-- Void: pembalik dari nilai yang TERSIMPAN, bukan hitung ulang harga produk.
+CREATE OR REPLACE FUNCTION public.ledger_record_sale_void(
+  p_transaction_id UUID,
+  p_actor_id UUID DEFAULT NULL
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_row public.transactions%ROWTYPE;
+  v_original_group UUID;
+  v_group UUID := gen_random_uuid();
+  v_net INTEGER;
+  v_receipt INTEGER;
+  v_tax INTEGER;
+  v_cash INTEGER;
+  v_actor UUID;
+  v_occurred TIMESTAMPTZ;
+BEGIN
+  SELECT * INTO v_row FROM public.transactions WHERE id = p_transaction_id;
+  IF NOT FOUND OR v_row.status <> 'voided' THEN
+    RETURN;
+  END IF;
+
+  -- Penjualan historis yang belum di-backfill tetap punya jejak lengkap:
+  -- entri asal ditulis lebih dulu dari baris transaksi yang tersimpan, lalu
+  -- dibalik. Net efeknya nol, jadi tidak ada angka yang dikarang.
+  PERFORM public.ledger_record_sale(v_row.id, p_actor_id);
+
+  SELECT e.entry_group_id INTO v_original_group
+  FROM public.financial_ledger_entries e
+  WHERE e.store_id = v_row.store_id
+    AND e.source_type = 'sale'
+    AND e.source_id = v_row.id
+  LIMIT 1;
+
+  IF v_original_group IS NULL THEN
+    RETURN;
+  END IF;
+
+  v_actor := COALESCE(p_actor_id, v_row.voided_by, v_row.cashier_id);
+  v_occurred := COALESCE(v_row.voided_at, timezone('utc'::text, now()));
+  v_receipt := COALESCE(v_row.total_amount, 0);
+  v_net := GREATEST(
+    0,
+    COALESCE(v_row.subtotal, v_row.total_amount, 0)
+      - COALESCE(v_row.discount_amount, 0)
+  );
+  v_tax := GREATEST(0, v_receipt - v_net);
+  v_cash := CASE WHEN v_row.payment_method = 'Cash' THEN -v_receipt ELSE 0 END;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, v_row.register_id, v_row.shift_id, v_group,
+    'sale_void', v_row.id, v_row.invoice_number, 'sales_revenue', 'out',
+    v_net, 0, v_row.payment_method, v_actor, v_occurred,
+    'sale-void:' || v_row.id::TEXT || ':revenue', v_original_group,
+    jsonb_build_object('void_reason', v_row.void_reason)
+  );
+
+  IF v_tax > 0 THEN
+    PERFORM public.ledger_append_entry(
+      v_row.store_id, v_row.register_id, v_row.shift_id, v_group,
+      'sale_void', v_row.id, v_row.invoice_number, 'sales_tax', 'out',
+      v_tax, 0, v_row.payment_method, v_actor, v_occurred,
+      'sale-void:' || v_row.id::TEXT || ':tax', v_original_group,
+      jsonb_build_object('void_reason', v_row.void_reason)
+    );
+  END IF;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, v_row.register_id, v_row.shift_id, v_group,
+    'sale_void', v_row.id, v_row.invoice_number, 'payment_receipt', 'out',
+    v_receipt, v_cash, v_row.payment_method, v_actor, v_occurred,
+    'sale-void:' || v_row.id::TEXT || ':receipt', v_original_group,
+    jsonb_build_object('void_reason', v_row.void_reason)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.ledger_record_expense(
+  p_expense_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_row public.daily_expenses%ROWTYPE;
+  v_group UUID := gen_random_uuid();
+  v_category TEXT;
+BEGIN
+  SELECT * INTO v_row FROM public.daily_expenses WHERE id = p_expense_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  SELECT c.name INTO v_category
+  FROM public.expense_categories c
+  WHERE c.id = v_row.category_id;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, NULL, NULL, v_group,
+    'expense', v_row.id, NULL, 'operating_expense', 'out',
+    COALESCE(v_row.amount, 0), 0, NULL, v_row.created_by,
+    COALESCE(v_row.created_at, timezone('utc'::text, now())),
+    'expense:' || v_row.id::TEXT, NULL,
+    jsonb_build_object(
+      'expense_date', v_row.expense_date,
+      'category_id', v_row.category_id,
+      'category', v_category,
+      'description', v_row.description,
+      'cash_impact_reason', 'daily_expenses tidak menyimpan sumber pembayaran'
+    )
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.ledger_record_expense_void(
+  p_expense_id UUID,
+  p_store_id UUID,
+  p_amount INTEGER,
+  p_occurred_at TIMESTAMPTZ,
+  p_actor_id UUID,
+  p_metadata JSONB DEFAULT '{}'::jsonb
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_original_group UUID;
+  v_group UUID := gen_random_uuid();
+BEGIN
+  SELECT e.entry_group_id INTO v_original_group
+  FROM public.financial_ledger_entries e
+  WHERE e.store_id = p_store_id
+    AND e.source_type = 'expense'
+    AND e.source_id = p_expense_id
+  LIMIT 1;
+
+  IF v_original_group IS NULL THEN
+    RETURN;
+  END IF;
+
+  PERFORM public.ledger_append_entry(
+    p_store_id, NULL, NULL, v_group,
+    'expense_void', p_expense_id, NULL, 'operating_expense', 'in',
+    COALESCE(p_amount, 0), 0, NULL, p_actor_id,
+    COALESCE(p_occurred_at, timezone('utc'::text, now())),
+    'expense-void:' || p_expense_id::TEXT, v_original_group,
+    COALESCE(p_metadata, '{}'::jsonb)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.ledger_record_cash_movement(
+  p_movement_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_row public.cash_shift_movements%ROWTYPE;
+  v_register UUID;
+  v_group UUID := gen_random_uuid();
+  v_direction TEXT;
+  v_impact INTEGER;
+BEGIN
+  SELECT * INTO v_row FROM public.cash_shift_movements WHERE id = p_movement_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  SELECT cs.register_id INTO v_register
+  FROM public.cash_shifts cs
+  WHERE cs.id = v_row.shift_id;
+
+  IF v_row.movement_type = 'cash_in' THEN
+    v_direction := 'in';
+    v_impact := COALESCE(v_row.amount, 0);
+  ELSE
+    v_direction := 'out';
+    v_impact := -COALESCE(v_row.amount, 0);
+  END IF;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, v_register, v_row.shift_id, v_group,
+    'cash_movement', v_row.id, NULL, v_row.movement_type, v_direction,
+    COALESCE(v_row.amount, 0), v_impact, NULL, v_row.created_by,
+    COALESCE(v_row.created_at, timezone('utc'::text, now())),
+    'cash-movement:' || v_row.id::TEXT, NULL,
+    jsonb_build_object('reason', v_row.reason)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.ledger_record_shift_open(
+  p_shift_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_row public.cash_shifts%ROWTYPE;
+  v_group UUID := gen_random_uuid();
+BEGIN
+  SELECT * INTO v_row FROM public.cash_shifts WHERE id = p_shift_id;
+  IF NOT FOUND OR COALESCE(v_row.opening_cash, 0) <= 0 THEN
+    RETURN;
+  END IF;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, v_row.register_id, v_row.id, v_group,
+    'shift_open', v_row.id, v_row.shift_number, 'opening_cash', 'in',
+    v_row.opening_cash, v_row.opening_cash, NULL, v_row.opened_by,
+    COALESCE(v_row.opened_at, timezone('utc'::text, now())),
+    'shift-open:' || v_row.id::TEXT, NULL,
+    jsonb_build_object('shift_number', v_row.shift_number)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.ledger_record_shift_variance(
+  p_shift_id UUID
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_row public.cash_shifts%ROWTYPE;
+  v_group UUID := gen_random_uuid();
+  v_difference INTEGER;
+  v_direction TEXT;
+BEGIN
+  SELECT * INTO v_row FROM public.cash_shifts WHERE id = p_shift_id;
+  IF NOT FOUND OR v_row.status <> 'closed' THEN
+    RETURN;
+  END IF;
+
+  v_difference := COALESCE(v_row.cash_difference, 0);
+  IF v_difference = 0 THEN
+    RETURN;
+  END IF;
+  v_direction := CASE WHEN v_difference > 0 THEN 'in' ELSE 'out' END;
+
+  PERFORM public.ledger_append_entry(
+    v_row.store_id, v_row.register_id, v_row.id, v_group,
+    'shift_close', v_row.id, v_row.shift_number, 'cash_variance', v_direction,
+    ABS(v_difference), v_difference, NULL, v_row.closed_by,
+    COALESCE(v_row.closed_at, timezone('utc'::text, now())),
+    'shift-close:' || v_row.id::TEXT || ':variance', NULL,
+    jsonb_build_object(
+      'expected_cash', v_row.expected_cash,
+      'closing_cash', v_row.closing_cash,
+      'difference_reason', v_row.difference_reason
+    )
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ledger_record_sale(UUID, UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.ledger_record_sale_void(UUID, UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.ledger_record_expense(UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.ledger_record_expense_void(
+  UUID, UUID, INTEGER, TIMESTAMPTZ, UUID, JSONB
+) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.ledger_record_cash_movement(UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.ledger_record_shift_open(UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.ledger_record_shift_variance(UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+
+-- ── 6. Trigger: penulisan ledger selalu satu transaksi dengan sumbernya ─────
+CREATE OR REPLACE FUNCTION public.ledger_on_transaction()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status = 'completed' THEN
+      PERFORM public.ledger_record_sale(NEW.id, NEW.cashier_id);
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND COALESCE(OLD.status, '') = 'completed'
+     AND NEW.status = 'voided' THEN
+    PERFORM public.ledger_record_sale_void(NEW.id, NEW.voided_by);
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ledger_on_transaction()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_ledger_transaction_insert ON public.transactions;
+CREATE TRIGGER trg_ledger_transaction_insert
+  AFTER INSERT ON public.transactions
+  FOR EACH ROW EXECUTE FUNCTION public.ledger_on_transaction();
+
+DROP TRIGGER IF EXISTS trg_ledger_transaction_void ON public.transactions;
+CREATE TRIGGER trg_ledger_transaction_void
+  AFTER UPDATE OF status ON public.transactions
+  FOR EACH ROW EXECUTE FUNCTION public.ledger_on_transaction();
+
+CREATE OR REPLACE FUNCTION public.ledger_on_expense()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM public.ledger_record_expense(NEW.id);
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    PERFORM public.ledger_record_expense_void(
+      OLD.id, OLD.store_id, OLD.amount,
+      timezone('utc'::text, now()), auth.uid(),
+      jsonb_build_object(
+        'expense_date', OLD.expense_date,
+        'deleted', TRUE
+      )
+    );
+    RETURN OLD;
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ledger_on_expense()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_ledger_expense_insert ON public.daily_expenses;
+CREATE TRIGGER trg_ledger_expense_insert
+  AFTER INSERT ON public.daily_expenses
+  FOR EACH ROW EXECUTE FUNCTION public.ledger_on_expense();
+
+DROP TRIGGER IF EXISTS trg_ledger_expense_delete ON public.daily_expenses;
+CREATE TRIGGER trg_ledger_expense_delete
+  AFTER DELETE ON public.daily_expenses
+  FOR EACH ROW EXECUTE FUNCTION public.ledger_on_expense();
+
+CREATE OR REPLACE FUNCTION public.ledger_on_cash_movement()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM public.ledger_record_cash_movement(NEW.id);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ledger_on_cash_movement()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_ledger_cash_movement ON public.cash_shift_movements;
+CREATE TRIGGER trg_ledger_cash_movement
+  AFTER INSERT ON public.cash_shift_movements
+  FOR EACH ROW EXECUTE FUNCTION public.ledger_on_cash_movement();
+
+CREATE OR REPLACE FUNCTION public.ledger_on_shift()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM public.ledger_record_shift_open(NEW.id);
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND NEW.status = 'closed'
+     AND COALESCE(OLD.status, '') <> 'closed' THEN
+    PERFORM public.ledger_record_shift_variance(NEW.id);
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ledger_on_shift()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_ledger_shift_insert ON public.cash_shifts;
+CREATE TRIGGER trg_ledger_shift_insert
+  AFTER INSERT ON public.cash_shifts
+  FOR EACH ROW EXECUTE FUNCTION public.ledger_on_shift();
+
+DROP TRIGGER IF EXISTS trg_ledger_shift_close ON public.cash_shifts;
+CREATE TRIGGER trg_ledger_shift_close
+  AFTER UPDATE OF status ON public.cash_shifts
+  FOR EACH ROW EXECUTE FUNCTION public.ledger_on_shift();
+
+-- ── 7. Backfill idempoten (dry-run default) ─────────────────────────────────
+-- Tidak mengarang atribusi: register_id/shift_id diambil apa adanya dari baris
+-- sumber, termasuk bila NULL.
+CREATE OR REPLACE FUNCTION public.backfill_financial_ledger(
+  p_store_id UUID DEFAULT NULL,
+  p_dry_run BOOLEAN DEFAULT TRUE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_dry BOOLEAN := COALESCE(p_dry_run, TRUE);
+  v_scope UUID := p_store_id;
+  v_pending_sales INTEGER := 0;
+  v_pending_voids INTEGER := 0;
+  v_pending_expenses INTEGER := 0;
+  v_pending_movements INTEGER := 0;
+  v_pending_shifts INTEGER := 0;
+  v_applied INTEGER := 0;
+  v_before INTEGER := 0;
+  v_after INTEGER := 0;
+  v_row RECORD;
+  v_stores UUID[];
+BEGIN
+  IF v_actor IS NOT NULL THEN
+    -- Pemanggil terautentikasi hanya boleh mem-backfill cabangnya sendiri.
+    IF v_scope IS NULL THEN
+      v_scope := public.current_store_id();
+    END IF;
+    PERFORM public.require_store_permission(v_scope, 'reports.view');
+  END IF;
+
+  SELECT COALESCE(array_agg(DISTINCT s.id), '{}'::UUID[]) INTO v_stores
+  FROM public.stores s
+  WHERE v_scope IS NULL OR s.id = v_scope;
+
+  -- Hitung pekerjaan yang belum tercatat.
+  -- Transaksi voided juga butuh entri asal agar pembaliknya punya grup asal
+  -- dan net efeknya nol.
+  SELECT COUNT(*) INTO v_pending_sales
+  FROM public.transactions t
+  WHERE t.status IN ('completed', 'voided')
+    AND (v_scope IS NULL OR t.store_id = v_scope)
+    AND NOT EXISTS (
+      SELECT 1 FROM public.financial_ledger_entries e
+      WHERE e.store_id = t.store_id
+        AND e.source_type = 'sale'
+        AND e.source_id = t.id
+    );
+
+  SELECT COUNT(*) INTO v_pending_voids
+  FROM public.transactions t
+  WHERE t.status = 'voided'
+    AND (v_scope IS NULL OR t.store_id = v_scope)
+    AND EXISTS (
+      SELECT 1 FROM public.financial_ledger_entries e
+      WHERE e.store_id = t.store_id
+        AND e.source_type = 'sale'
+        AND e.source_id = t.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.financial_ledger_entries e
+      WHERE e.store_id = t.store_id
+        AND e.source_type = 'sale_void'
+        AND e.source_id = t.id
+    );
+
+  SELECT COUNT(*) INTO v_pending_expenses
+  FROM public.daily_expenses d
+  WHERE d.store_id IS NOT NULL
+    AND (v_scope IS NULL OR d.store_id = v_scope)
+    AND NOT EXISTS (
+      SELECT 1 FROM public.financial_ledger_entries e
+      WHERE e.store_id = d.store_id
+        AND e.source_type = 'expense'
+        AND e.source_id = d.id
+    );
+
+  SELECT COUNT(*) INTO v_pending_movements
+  FROM public.cash_shift_movements m
+  WHERE (v_scope IS NULL OR m.store_id = v_scope)
+    AND NOT EXISTS (
+      SELECT 1 FROM public.financial_ledger_entries e
+      WHERE e.store_id = m.store_id
+        AND e.source_type = 'cash_movement'
+        AND e.source_id = m.id
+    );
+
+  SELECT COUNT(*) INTO v_pending_shifts
+  FROM public.cash_shifts cs
+  WHERE (v_scope IS NULL OR cs.store_id = v_scope)
+    AND (
+      (
+        COALESCE(cs.opening_cash, 0) > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM public.financial_ledger_entries e
+          WHERE e.store_id = cs.store_id
+            AND e.source_type = 'shift_open'
+            AND e.source_id = cs.id
+        )
+      )
+      OR (
+        cs.status = 'closed'
+        AND COALESCE(cs.cash_difference, 0) <> 0
+        AND NOT EXISTS (
+          SELECT 1 FROM public.financial_ledger_entries e
+          WHERE e.store_id = cs.store_id
+            AND e.source_type = 'shift_close'
+            AND e.source_id = cs.id
+        )
+      )
+    );
+
+  IF v_dry THEN
+    RETURN jsonb_build_object(
+      'dry_run', TRUE,
+      'pending', jsonb_build_object(
+        'sales', v_pending_sales,
+        'voids', v_pending_voids,
+        'expenses', v_pending_expenses,
+        'cash_movements', v_pending_movements,
+        'shifts', v_pending_shifts
+      ),
+      'applied', jsonb_build_object('entries', 0),
+      'stores', to_jsonb(v_stores)
+    );
+  END IF;
+
+  SELECT COUNT(*) INTO v_before FROM public.financial_ledger_entries;
+
+  -- Penjualan lebih dulu supaya pembalik punya grup asal.
+  FOR v_row IN
+    SELECT t.id
+    FROM public.transactions t
+    WHERE t.status IN ('completed', 'voided')
+      AND (v_scope IS NULL OR t.store_id = v_scope)
+      AND NOT EXISTS (
+        SELECT 1 FROM public.financial_ledger_entries e
+        WHERE e.store_id = t.store_id
+          AND e.source_type = 'sale'
+          AND e.source_id = t.id
+      )
+    ORDER BY t.created_at, t.id
+  LOOP
+    PERFORM public.ledger_record_sale(v_row.id, NULL);
+  END LOOP;
+
+  FOR v_row IN
+    SELECT t.id
+    FROM public.transactions t
+    WHERE t.status = 'voided'
+      AND (v_scope IS NULL OR t.store_id = v_scope)
+      AND EXISTS (
+        SELECT 1 FROM public.financial_ledger_entries e
+        WHERE e.store_id = t.store_id
+          AND e.source_type = 'sale'
+          AND e.source_id = t.id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.financial_ledger_entries e
+        WHERE e.store_id = t.store_id
+          AND e.source_type = 'sale_void'
+          AND e.source_id = t.id
+      )
+    ORDER BY t.created_at, t.id
+  LOOP
+    PERFORM public.ledger_record_sale_void(v_row.id, NULL);
+  END LOOP;
+
+  FOR v_row IN
+    SELECT d.id
+    FROM public.daily_expenses d
+    WHERE d.store_id IS NOT NULL
+      AND (v_scope IS NULL OR d.store_id = v_scope)
+      AND NOT EXISTS (
+        SELECT 1 FROM public.financial_ledger_entries e
+        WHERE e.store_id = d.store_id
+          AND e.source_type = 'expense'
+          AND e.source_id = d.id
+      )
+    ORDER BY d.created_at, d.id
+  LOOP
+    PERFORM public.ledger_record_expense(v_row.id);
+  END LOOP;
+
+  FOR v_row IN
+    SELECT m.id
+    FROM public.cash_shift_movements m
+    WHERE (v_scope IS NULL OR m.store_id = v_scope)
+      AND NOT EXISTS (
+        SELECT 1 FROM public.financial_ledger_entries e
+        WHERE e.store_id = m.store_id
+          AND e.source_type = 'cash_movement'
+          AND e.source_id = m.id
+      )
+    ORDER BY m.created_at, m.id
+  LOOP
+    PERFORM public.ledger_record_cash_movement(v_row.id);
+  END LOOP;
+
+  FOR v_row IN
+    SELECT cs.id
+    FROM public.cash_shifts cs
+    WHERE (v_scope IS NULL OR cs.store_id = v_scope)
+      AND (
+        (
+          COALESCE(cs.opening_cash, 0) > 0
+          AND NOT EXISTS (
+            SELECT 1 FROM public.financial_ledger_entries e
+            WHERE e.store_id = cs.store_id
+              AND e.source_type = 'shift_open'
+              AND e.source_id = cs.id
+          )
+        )
+        OR (
+          cs.status = 'closed'
+          AND COALESCE(cs.cash_difference, 0) <> 0
+          AND NOT EXISTS (
+            SELECT 1 FROM public.financial_ledger_entries e
+            WHERE e.store_id = cs.store_id
+              AND e.source_type = 'shift_close'
+              AND e.source_id = cs.id
+          )
+        )
+      )
+    ORDER BY cs.opened_at, cs.id
+  LOOP
+    PERFORM public.ledger_record_shift_open(v_row.id);
+    PERFORM public.ledger_record_shift_variance(v_row.id);
+  END LOOP;
+
+  SELECT COUNT(*) INTO v_after FROM public.financial_ledger_entries;
+  v_applied := v_after - v_before;
+
+  RETURN jsonb_build_object(
+    'dry_run', FALSE,
+    'pending', jsonb_build_object(
+      'sales', v_pending_sales,
+      'voids', v_pending_voids,
+      'expenses', v_pending_expenses,
+      'cash_movements', v_pending_movements,
+      'shifts', v_pending_shifts
+    ),
+    'applied', jsonb_build_object('entries', v_applied),
+    'stores', to_jsonb(v_stores)
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.backfill_financial_ledger(UUID, BOOLEAN)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.backfill_financial_ledger(UUID, BOOLEAN)
+  TO authenticated;
+
+COMMENT ON FUNCTION public.backfill_financial_ledger(UUID, BOOLEAN) IS
+  'Backfill ledger dari tabel sumber secara idempoten. Default dry-run; jalankan ulang tidak pernah menggandakan entri.';
+
+-- ── 8. Rekonsiliasi ledger vs snapshot shift ────────────────────────────────
+CREATE OR REPLACE FUNCTION public.get_shift_ledger_reconciliation(
+  p_shift_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_shift public.cash_shifts%ROWTYPE;
+  v_cash INTEGER := 0;
+  v_non_cash INTEGER := 0;
+  v_voided INTEGER := 0;
+  v_cash_in INTEGER := 0;
+  v_cash_out INTEGER := 0;
+  v_opening INTEGER := 0;
+  v_variance INTEGER := 0;
+  v_count INTEGER := 0;
+  v_expected INTEGER := 0;
+  v_on_hand INTEGER := 0;
+  v_recorded_variance INTEGER := 0;
+  v_checks JSONB;
+BEGIN
+  IF v_store IS NULL OR auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Akses rekonsiliasi ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_shift FROM public.cash_shifts
+  WHERE id = p_shift_id AND store_id = v_store;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Shift tidak ditemukan pada cabang ini' USING ERRCODE = 'P0002';
+  END IF;
+
+  PERFORM public.require_store_permission(v_store, 'reports.view');
+
+  -- Angka ledger. `cash_variance` dipisahkan supaya `expected_cash` tetap
+  -- berarti kas yang SEHARUSNYA ada sebelum selisih hitung.
+  SELECT
+    COALESCE(SUM(CASE
+      WHEN account = 'payment_receipt' AND payment_method = 'Cash' THEN
+        CASE direction WHEN 'in' THEN amount ELSE -amount END
+    END), 0),
+    COALESCE(SUM(CASE
+      WHEN account = 'payment_receipt' AND payment_method <> 'Cash' THEN
+        CASE direction WHEN 'in' THEN amount ELSE -amount END
+    END), 0),
+    COALESCE(SUM(CASE
+      WHEN account = 'payment_receipt' AND payment_method = 'Cash'
+       AND direction = 'out' THEN amount
+    END), 0),
+    COALESCE(SUM(CASE WHEN account = 'cash_in' THEN amount END), 0),
+    COALESCE(SUM(CASE WHEN account = 'cash_out' THEN amount END), 0),
+    COALESCE(SUM(CASE WHEN account = 'opening_cash' THEN amount END), 0),
+    COALESCE(SUM(CASE
+      WHEN account = 'cash_variance' THEN
+        CASE direction WHEN 'in' THEN amount ELSE -amount END
+    END), 0)
+  INTO v_cash, v_non_cash, v_voided, v_cash_in, v_cash_out, v_opening,
+       v_variance
+  FROM public.financial_ledger_entries
+  WHERE store_id = v_store AND shift_id = p_shift_id;
+
+  v_expected := v_opening + v_cash + v_cash_in - v_cash_out;
+  v_on_hand := v_expected + v_variance;
+  v_recorded_variance := CASE
+    WHEN v_shift.status = 'closed'
+      THEN COALESCE(v_shift.closing_cash, 0) - COALESCE(v_shift.expected_cash, 0)
+    ELSE 0
+  END;
+
+  SELECT COUNT(DISTINCT source_id) INTO v_count
+  FROM public.financial_ledger_entries
+  WHERE store_id = v_store
+    AND shift_id = p_shift_id
+    AND source_type = 'sale';
+
+  -- Pembanding: snapshot bila shift sudah ditutup, sumber bila masih terbuka.
+  v_checks := jsonb_build_array(
+    jsonb_build_object(
+      'name', 'cash_sales',
+      'ledger', v_cash,
+      'recorded', CASE WHEN v_shift.status = 'closed' THEN v_shift.cash_sales ELSE v_cash END,
+      'difference', CASE WHEN v_shift.status = 'closed' THEN v_cash - v_shift.cash_sales ELSE 0 END,
+      'matches', v_shift.status <> 'closed' OR v_cash = v_shift.cash_sales
+    ),
+    jsonb_build_object(
+      'name', 'non_cash_sales',
+      'ledger', v_non_cash,
+      'recorded', CASE WHEN v_shift.status = 'closed' THEN v_shift.non_cash_sales ELSE v_non_cash END,
+      'difference', CASE WHEN v_shift.status = 'closed' THEN v_non_cash - v_shift.non_cash_sales ELSE 0 END,
+      'matches', v_shift.status <> 'closed' OR v_non_cash = v_shift.non_cash_sales
+    ),
+    jsonb_build_object(
+      'name', 'voided_cash_total',
+      'ledger', v_voided,
+      'recorded', CASE WHEN v_shift.status = 'closed' THEN v_shift.voided_cash_total ELSE v_voided END,
+      'difference', CASE WHEN v_shift.status = 'closed' THEN v_voided - v_shift.voided_cash_total ELSE 0 END,
+      'matches', v_shift.status <> 'closed' OR v_voided = v_shift.voided_cash_total
+    ),
+    jsonb_build_object(
+      'name', 'cash_in_total',
+      'ledger', v_cash_in,
+      'recorded', CASE WHEN v_shift.status = 'closed' THEN v_shift.cash_in_total ELSE v_cash_in END,
+      'difference', CASE WHEN v_shift.status = 'closed' THEN v_cash_in - v_shift.cash_in_total ELSE 0 END,
+      'matches', v_shift.status <> 'closed' OR v_cash_in = v_shift.cash_in_total
+    ),
+    jsonb_build_object(
+      'name', 'cash_out_total',
+      'ledger', v_cash_out,
+      'recorded', CASE WHEN v_shift.status = 'closed' THEN v_shift.cash_out_total ELSE v_cash_out END,
+      'difference', CASE WHEN v_shift.status = 'closed' THEN v_cash_out - v_shift.cash_out_total ELSE 0 END,
+      'matches', v_shift.status <> 'closed' OR v_cash_out = v_shift.cash_out_total
+    ),
+    jsonb_build_object(
+      'name', 'transaction_count',
+      'ledger', v_count,
+      'recorded', CASE WHEN v_shift.status = 'closed' THEN v_shift.transaction_count ELSE v_count END,
+      'difference', CASE WHEN v_shift.status = 'closed' THEN v_count - v_shift.transaction_count ELSE 0 END,
+      'matches', v_shift.status <> 'closed' OR v_count = v_shift.transaction_count
+    ),
+    jsonb_build_object(
+      'name', 'expected_cash',
+      'ledger', v_expected,
+      'recorded', CASE
+        WHEN v_shift.status = 'closed' THEN v_shift.expected_cash
+        ELSE v_expected
+      END,
+      'difference', CASE
+        WHEN v_shift.status = 'closed' THEN v_expected - v_shift.expected_cash
+        ELSE 0
+      END,
+      'matches', v_shift.status <> 'closed' OR v_expected = v_shift.expected_cash
+    ),
+    jsonb_build_object(
+      'name', 'cash_variance',
+      'ledger', v_variance,
+      'recorded', v_recorded_variance,
+      'difference', v_variance - v_recorded_variance,
+      'matches', v_variance = v_recorded_variance
+    ),
+    jsonb_build_object(
+      'name', 'cash_on_hand',
+      'ledger', v_on_hand,
+      'recorded', CASE
+        WHEN v_shift.status = 'closed' THEN COALESCE(v_shift.closing_cash, 0)
+        ELSE v_on_hand
+      END,
+      'difference', CASE
+        WHEN v_shift.status = 'closed'
+          THEN v_on_hand - COALESCE(v_shift.closing_cash, 0)
+        ELSE 0
+      END,
+      'matches', v_shift.status <> 'closed'
+        OR v_on_hand = COALESCE(v_shift.closing_cash, 0)
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'shift_id', v_shift.id,
+    'store_id', v_shift.store_id,
+    'register_id', v_shift.register_id,
+    'shift_number', v_shift.shift_number,
+    'status', v_shift.status,
+    'expected_cash', v_expected,
+    'cash_variance', v_variance,
+    'cash_on_hand', v_on_hand,
+    'checks', v_checks,
+    'balanced', NOT EXISTS (
+      SELECT 1 FROM jsonb_array_elements(v_checks) c
+      WHERE NOT COALESCE((c ->> 'matches')::BOOLEAN, FALSE)
+    )
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_shift_ledger_reconciliation(UUID)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_shift_ledger_reconciliation(UUID)
+  TO authenticated;
+
+-- ── 9. Backfill satu kali saat deploy ───────────────────────────────────────
+-- Idempoten: menjalankan migration ulang tidak menggandakan entri. Dry-run
+-- tersedia lewat `backfill_financial_ledger(store, TRUE)` untuk pemeriksaan
+-- sebelum/sesudah.
+SELECT public.backfill_financial_ledger(NULL, FALSE);
+
+-- ================= migrations/20261113000100_phase2_09_financial_reports.sql =================
+
+-- ============================================================================
+-- M3 — LAPORAN KEUANGAN SERVER-AUTHORITATIVE
+--
+-- Satu sumber angka untuk dashboard, layar Laporan, PDF, dan Excel:
+--
+--   penjualan_bersih  = subtotal - diskon_transaksi          (tanpa pajak)
+--   pajak             = total_amount - penjualan_bersih
+--   penerimaan_bruto  = penjualan_bersih + pajak
+--   hasil_operasional = penjualan_bersih - pengeluaran
+--
+-- Batas tanggal memakai Asia/Jakarta dan rentang half-open
+-- [start 00:00 WIB, hari setelah end 00:00 WIB).
+--
+-- Additive & idempotent. Definisi angka mengikuti keputusan Product Owner di
+-- docs/M2C_M3_FINANCIAL_LEDGER_PLAN.md.
+-- ============================================================================
+
+-- ── 1. Resolusi cabang yang boleh dilaporkan ────────────────────────────────
+CREATE OR REPLACE FUNCTION public.financial_scope_store_ids(
+  p_scope TEXT,
+  p_store_id UUID DEFAULT NULL
+)
+RETURNS UUID[]
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_current UUID := public.current_store_id();
+  v_org UUID;
+  v_stores UUID[];
+  v_scope TEXT := lower(btrim(COALESCE(p_scope, 'store')));
+BEGIN
+  IF auth.uid() IS NULL OR v_current IS NULL THEN
+    RAISE EXCEPTION 'Akses laporan ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  IF v_scope = 'store' THEN
+    v_stores := ARRAY[COALESCE(p_store_id, v_current)];
+  ELSIF v_scope = 'organization' THEN
+    SELECT s.organization_id INTO v_org
+    FROM public.stores s
+    WHERE s.id = v_current;
+
+    IF v_org IS NULL THEN
+      RAISE EXCEPTION 'Cabang aktif belum terhubung ke organisasi'
+        USING ERRCODE = '42501';
+    END IF;
+
+    SELECT COALESCE(array_agg(s.id ORDER BY s.name, s.id), '{}'::UUID[])
+    INTO v_stores
+    FROM public.stores s
+    WHERE s.organization_id = v_org
+      AND s.is_active
+      AND public.can_access_store(s.id, auth.uid())
+      AND public.has_store_permission(s.id, 'reports.view');
+  ELSE
+    RAISE EXCEPTION 'Scope laporan tidak dikenal: %', p_scope
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF v_stores IS NULL OR array_length(v_stores, 1) IS NULL THEN
+    RAISE EXCEPTION 'Tidak ada cabang yang boleh dilaporkan'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_store_id IS NOT NULL AND NOT (p_store_id = ANY (v_stores)) THEN
+    RAISE EXCEPTION 'Cabang % tidak termasuk dalam scope laporan', p_store_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- Izin ditegakkan per cabang: scope 'store' hanya butuh satu pemeriksaan.
+  IF NOT public.has_store_permission(v_stores[1], 'reports.view') THEN
+    RAISE EXCEPTION 'Akses ditolak: izin reports.view diperlukan'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN v_stores;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.financial_scope_store_ids(TEXT, UUID)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.financial_scope_store_ids(TEXT, UUID)
+  TO authenticated;
+
+-- ── 2. Laporan keuangan utama ───────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.get_financial_report(
+  p_start_date DATE,
+  p_end_date DATE,
+  p_scope TEXT DEFAULT 'store',
+  p_store_id UUID DEFAULT NULL,
+  p_register_id UUID DEFAULT NULL,
+  p_shift_id UUID DEFAULT NULL,
+  p_payment_method TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_stores UUID[];
+  v_start DATE := p_start_date;
+  v_end DATE := p_end_date;
+  v_start_ts TIMESTAMPTZ;
+  v_end_ts TIMESTAMPTZ;
+  v_method TEXT := NULLIF(btrim(COALESCE(p_payment_method, '')), '');
+  v_expenses_included BOOLEAN;
+  v_days INTEGER;
+  v_totals JSONB;
+  v_methods JSONB;
+  v_daily JSONB;
+  v_hourly JSONB;
+  v_products JSONB;
+  v_expenses JSONB;
+  v_checks JSONB;
+  v_store_names JSONB;
+  v_net_sales BIGINT := 0;
+  v_tax BIGINT := 0;
+  v_gross BIGINT := 0;
+  v_cash BIGINT := 0;
+  v_non_cash BIGINT := 0;
+  v_expense_total BIGINT := 0;
+  v_tx_count BIGINT := 0;
+  v_voided_count BIGINT := 0;
+  v_voided_amount BIGINT := 0;
+  v_discounts BIGINT := 0;
+  v_product_subtotal BIGINT := 0;
+  v_product_qty BIGINT := 0;
+  v_cash_ledger_net BIGINT := 0;
+  v_opening BIGINT := 0;
+  v_src_net BIGINT := 0;
+  v_src_tax BIGINT := 0;
+  v_src_gross BIGINT := 0;
+  v_src_expense BIGINT := 0;
+  v_src_net_created BIGINT := 0;
+  v_src_net_voided BIGINT := 0;
+  v_src_tax_created BIGINT := 0;
+  v_src_tax_voided BIGINT := 0;
+  v_src_gross_created BIGINT := 0;
+  v_src_discount_created BIGINT := 0;
+  v_src_discount_voided BIGINT := 0;
+BEGIN
+  IF v_start IS NULL OR v_end IS NULL THEN
+    RAISE EXCEPTION 'Tanggal mulai dan akhir wajib diisi'
+      USING ERRCODE = '23514';
+  END IF;
+  IF v_end < v_start THEN
+    RAISE EXCEPTION 'Tanggal akhir tidak boleh sebelum tanggal mulai'
+      USING ERRCODE = '23514';
+  END IF;
+  IF (v_end - v_start) > 366 THEN
+    RAISE EXCEPTION 'Rentang laporan maksimal 366 hari'
+      USING ERRCODE = '23514';
+  END IF;
+  IF v_method IS NOT NULL AND v_method NOT IN ('Cash', 'EDC', 'Transfer') THEN
+    RAISE EXCEPTION 'Metode pembayaran tidak valid: %', v_method
+      USING ERRCODE = '23514';
+  END IF;
+
+  v_stores := public.financial_scope_store_ids(p_scope, p_store_id);
+
+  -- Pengeluaran hanya bisa difilter per cabang; ia tidak punya register,
+  -- shift, maupun metode bayar. Bila filter itu aktif, pengeluaran
+  -- dikeluarkan dari laporan dan meta menyatakannya eksplisit.
+  v_expenses_included := p_register_id IS NULL AND p_shift_id IS NULL;
+
+  v_start_ts := (v_start::timestamp AT TIME ZONE 'Asia/Jakarta');
+  v_end_ts := ((v_end + 1)::timestamp AT TIME ZONE 'Asia/Jakarta');
+  v_days := (v_end - v_start) + 1;
+
+  SELECT COALESCE(jsonb_agg(s.name ORDER BY s.name, s.id), '[]'::JSONB)
+  INTO v_store_names
+  FROM public.stores s
+  WHERE s.id = ANY (v_stores);
+
+  -- ── Totals dari ledger ───────────────────────────────────────────────────
+  SELECT
+    COALESCE(SUM(CASE WHEN account = 'sales_revenue'
+      THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0),
+    COALESCE(SUM(CASE WHEN account = 'sales_tax'
+      THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0),
+    COALESCE(SUM(CASE WHEN account = 'payment_receipt'
+      THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0),
+    COALESCE(SUM(CASE WHEN account = 'payment_receipt' AND payment_method = 'Cash'
+      THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0),
+    COALESCE(SUM(CASE WHEN account = 'payment_receipt' AND payment_method <> 'Cash'
+      THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0),
+    COALESCE(SUM(cash_impact), 0),
+    COALESCE(SUM(CASE WHEN account = 'opening_cash' THEN amount END), 0),
+    COUNT(DISTINCT CASE WHEN source_type = 'sale' THEN source_id END)
+  INTO v_net_sales, v_tax, v_gross, v_cash, v_non_cash, v_cash_ledger_net,
+       v_opening, v_tx_count
+  FROM public.financial_ledger_entries
+  WHERE store_id = ANY (v_stores)
+    AND occurred_at >= v_start_ts
+    AND occurred_at < v_end_ts
+    AND (p_register_id IS NULL OR register_id = p_register_id)
+    AND (p_shift_id IS NULL OR shift_id = p_shift_id)
+    AND (v_method IS NULL OR payment_method = v_method);
+
+  SELECT COALESCE(SUM(CASE direction WHEN 'out' THEN amount ELSE -amount END), 0)
+  INTO v_expense_total
+  FROM public.financial_ledger_entries
+  WHERE store_id = ANY (v_stores)
+    AND source_type IN ('expense', 'expense_void')
+    AND account = 'operating_expense'
+    AND v_expenses_included
+    AND ((metadata ->> 'expense_date')::DATE) BETWEEN v_start AND v_end;
+
+  -- ── Pembanding dari tabel sumber ─────────────────────────────────────────
+  -- Sumber dihitung dengan aturan waktu yang sama seperti ledger:
+  -- penjualan memakai created_at, pembalik memakai voided_at.
+  SELECT
+    COALESCE(SUM(GREATEST(0, COALESCE(t.subtotal, t.total_amount, 0)
+      - COALESCE(t.discount_amount, 0))), 0),
+    COALESCE(SUM(GREATEST(0, COALESCE(t.total_amount, 0)
+      - GREATEST(0, COALESCE(t.subtotal, t.total_amount, 0)
+        - COALESCE(t.discount_amount, 0)))), 0),
+    COALESCE(SUM(t.total_amount), 0),
+    COALESCE(SUM(t.discount_amount), 0)
+  INTO v_src_net_created, v_src_tax_created, v_src_gross_created,
+       v_src_discount_created
+  FROM public.transactions t
+  WHERE t.store_id = ANY (v_stores)
+    AND t.created_at >= v_start_ts
+    AND t.created_at < v_end_ts
+    AND (p_register_id IS NULL OR t.register_id = p_register_id)
+    AND (p_shift_id IS NULL OR t.shift_id = p_shift_id)
+    AND (v_method IS NULL OR t.payment_method = v_method);
+
+  SELECT
+    COUNT(*),
+    COALESCE(SUM(t.total_amount), 0),
+    COALESCE(SUM(GREATEST(0, COALESCE(t.subtotal, t.total_amount, 0)
+      - COALESCE(t.discount_amount, 0))), 0),
+    COALESCE(SUM(GREATEST(0, COALESCE(t.total_amount, 0)
+      - GREATEST(0, COALESCE(t.subtotal, t.total_amount, 0)
+        - COALESCE(t.discount_amount, 0)))), 0),
+    COALESCE(SUM(t.discount_amount), 0)
+  INTO v_voided_count, v_voided_amount, v_src_net_voided,
+       v_src_tax_voided, v_src_discount_voided
+  FROM public.transactions t
+  WHERE t.store_id = ANY (v_stores)
+    AND t.status = 'voided'
+    AND t.voided_at >= v_start_ts
+    AND t.voided_at < v_end_ts
+    AND (p_register_id IS NULL OR t.register_id = p_register_id)
+    AND (p_shift_id IS NULL OR t.shift_id = p_shift_id)
+    AND (v_method IS NULL OR t.payment_method = v_method);
+
+  v_src_net := v_src_net_created - v_src_net_voided;
+  v_src_tax := v_src_tax_created - v_src_tax_voided;
+  v_src_gross := v_src_gross_created - v_voided_amount;
+  v_discounts := v_src_discount_created - v_src_discount_voided;
+
+  IF v_expenses_included THEN
+    SELECT COALESCE(SUM(d.amount), 0) INTO v_src_expense
+    FROM public.daily_expenses d
+    WHERE d.store_id = ANY (v_stores)
+      AND d.expense_date BETWEEN v_start AND v_end;
+  END IF;
+
+  -- ── Produk: penjualan periode dikurangi pembalik void periode ────────────
+  WITH sold AS (
+    SELECT ti.product_name,
+           SUM(ti.quantity)::BIGINT AS qty,
+           SUM(ti.subtotal)::BIGINT AS revenue
+    FROM public.transaction_items ti
+    JOIN public.transactions t ON t.id = ti.transaction_id
+    WHERE t.store_id = ANY (v_stores)
+      AND t.created_at >= v_start_ts
+      AND t.created_at < v_end_ts
+      AND (p_register_id IS NULL OR t.register_id = p_register_id)
+      AND (p_shift_id IS NULL OR t.shift_id = p_shift_id)
+      AND (v_method IS NULL OR t.payment_method = v_method)
+    GROUP BY ti.product_name
+  ), voided AS (
+    SELECT ti.product_name,
+           SUM(ti.quantity)::BIGINT AS qty,
+           SUM(ti.subtotal)::BIGINT AS revenue
+    FROM public.transaction_items ti
+    JOIN public.transactions t ON t.id = ti.transaction_id
+    WHERE t.store_id = ANY (v_stores)
+      AND t.status = 'voided'
+      AND t.voided_at >= v_start_ts
+      AND t.voided_at < v_end_ts
+      AND (p_register_id IS NULL OR t.register_id = p_register_id)
+      AND (p_shift_id IS NULL OR t.shift_id = p_shift_id)
+      AND (v_method IS NULL OR t.payment_method = v_method)
+    GROUP BY ti.product_name
+  ), merged AS (
+    SELECT COALESCE(s.product_name, v.product_name) AS product_name,
+           COALESCE(s.qty, 0) - COALESCE(v.qty, 0) AS qty,
+           COALESCE(s.revenue, 0) - COALESCE(v.revenue, 0) AS revenue
+    FROM sold s
+    FULL OUTER JOIN voided v ON v.product_name = s.product_name
+  )
+  SELECT
+    COALESCE(jsonb_agg(jsonb_build_object(
+      'product_name', product_name,
+      'quantity', qty,
+      'revenue', revenue
+    ) ORDER BY qty DESC, revenue DESC, product_name), '[]'::JSONB),
+    COALESCE(SUM(revenue), 0),
+    COALESCE(SUM(qty), 0)
+  INTO v_products, v_product_subtotal, v_product_qty
+  FROM merged
+  WHERE qty <> 0 OR revenue <> 0;
+
+  -- ── Breakdown metode bayar ───────────────────────────────────────────────
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'method', method,
+    'count', tx_count,
+    'net_sales', net_sales,
+    'tax', tax,
+    'gross', gross,
+    'cash_impact', cash_impact
+  ) ORDER BY method), '[]'::JSONB)
+  INTO v_methods
+  FROM (
+    SELECT
+      payment_method AS method,
+      COUNT(DISTINCT CASE WHEN source_type = 'sale' THEN source_id END) AS tx_count,
+      COALESCE(SUM(CASE WHEN account = 'sales_revenue'
+        THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0) AS net_sales,
+      COALESCE(SUM(CASE WHEN account = 'sales_tax'
+        THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0) AS tax,
+      COALESCE(SUM(CASE WHEN account = 'payment_receipt'
+        THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0) AS gross,
+      COALESCE(SUM(cash_impact), 0) AS cash_impact
+    FROM public.financial_ledger_entries
+    WHERE store_id = ANY (v_stores)
+      AND occurred_at >= v_start_ts
+      AND occurred_at < v_end_ts
+      AND payment_method IS NOT NULL
+      AND (p_register_id IS NULL OR register_id = p_register_id)
+      AND (p_shift_id IS NULL OR shift_id = p_shift_id)
+      AND (v_method IS NULL OR payment_method = v_method)
+    GROUP BY payment_method
+  ) m;
+
+  -- ── Deret harian (selalu lengkap, termasuk hari nol) ─────────────────────
+  WITH days AS (
+    SELECT generate_series(v_start, v_end, INTERVAL '1 day')::DATE AS day
+  ), ledger_day AS (
+    SELECT
+      (occurred_at AT TIME ZONE 'Asia/Jakarta')::DATE AS day,
+      COALESCE(SUM(CASE WHEN account = 'sales_revenue'
+        THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0) AS net_sales,
+      COALESCE(SUM(CASE WHEN account = 'sales_tax'
+        THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0) AS tax,
+      COALESCE(SUM(CASE WHEN account = 'payment_receipt'
+        THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0) AS gross,
+      COUNT(DISTINCT CASE WHEN source_type = 'sale' THEN source_id END) AS tx_count
+    FROM public.financial_ledger_entries
+    WHERE store_id = ANY (v_stores)
+      AND occurred_at >= v_start_ts
+      AND occurred_at < v_end_ts
+      AND (p_register_id IS NULL OR register_id = p_register_id)
+      AND (p_shift_id IS NULL OR shift_id = p_shift_id)
+      AND (v_method IS NULL OR payment_method = v_method)
+    GROUP BY 1
+  ), expense_day AS (
+    SELECT
+      ((metadata ->> 'expense_date')::DATE) AS day,
+      COALESCE(SUM(CASE direction WHEN 'out' THEN amount ELSE -amount END), 0) AS expenses
+    FROM public.financial_ledger_entries
+    WHERE store_id = ANY (v_stores)
+      AND source_type IN ('expense', 'expense_void')
+      AND account = 'operating_expense'
+      AND v_expenses_included
+      AND ((metadata ->> 'expense_date')::DATE) BETWEEN v_start AND v_end
+    GROUP BY 1
+  )
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'date', d.day,
+    'net_sales', COALESCE(l.net_sales, 0),
+    'tax', COALESCE(l.tax, 0),
+    'gross', COALESCE(l.gross, 0),
+    'expenses', COALESCE(e.expenses, 0),
+    'operating_result', COALESCE(l.net_sales, 0) - COALESCE(e.expenses, 0),
+    'transaction_count', COALESCE(l.tx_count, 0)
+  ) ORDER BY d.day), '[]'::JSONB)
+  INTO v_daily
+  FROM days d
+  LEFT JOIN ledger_day l ON l.day = d.day
+  LEFT JOIN expense_day e ON e.day = d.day;
+
+  -- ── Deret per jam (hanya bila rentang satu hari) ─────────────────────────
+  -- Grafik "Tren Pendapatan" harian memakai deret ini supaya bentuk grafik
+  -- dan angkanya berasal dari server, bukan dihitung ulang dari daftar
+  -- transaksi di perangkat.
+  IF v_days = 1 THEN
+    WITH hours AS (
+      SELECT generate_series(0, 23) AS hour
+    ), ledger_hour AS (
+      SELECT
+        EXTRACT(HOUR FROM (occurred_at AT TIME ZONE 'Asia/Jakarta'))::INT AS hour,
+        COALESCE(SUM(CASE WHEN account = 'sales_revenue'
+          THEN CASE direction WHEN 'in' THEN amount ELSE -amount END END), 0) AS net_sales,
+        COUNT(DISTINCT CASE WHEN source_type = 'sale' THEN source_id END) AS tx_count
+      FROM public.financial_ledger_entries
+      WHERE store_id = ANY (v_stores)
+        AND occurred_at >= v_start_ts
+        AND occurred_at < v_end_ts
+        AND (p_register_id IS NULL OR register_id = p_register_id)
+        AND (p_shift_id IS NULL OR shift_id = p_shift_id)
+        AND (v_method IS NULL OR payment_method = v_method)
+      GROUP BY 1
+    )
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'hour', h.hour,
+      'net_sales', COALESCE(l.net_sales, 0),
+      'transaction_count', COALESCE(l.tx_count, 0)
+    ) ORDER BY h.hour), '[]'::JSONB)
+    INTO v_hourly
+    FROM hours h
+    LEFT JOIN ledger_hour l ON l.hour = h.hour;
+  ELSE
+    v_hourly := '[]'::JSONB;
+  END IF;
+
+  -- ── Daftar pengeluaran (untuk tabel laporan dan Excel) ───────────────────
+  IF v_expenses_included THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'id', d.id,
+      'date', d.expense_date,
+      'category_id', d.category_id,
+      'category', COALESCE(c.name, 'Lain-lain'),
+      'category_icon', c.icon,
+      'description', d.description,
+      'amount', d.amount,
+      'store_id', d.store_id,
+      'created_at', d.created_at
+    ) ORDER BY d.expense_date, d.created_at), '[]'::JSONB)
+    INTO v_expenses
+    FROM public.daily_expenses d
+    LEFT JOIN public.expense_categories c ON c.id = d.category_id
+    WHERE d.store_id = ANY (v_stores)
+      AND d.expense_date BETWEEN v_start AND v_end;
+  ELSE
+    v_expenses := '[]'::JSONB;
+  END IF;
+
+  -- ── Rekonsiliasi ledger vs tabel sumber ──────────────────────────────────
+  v_checks := jsonb_build_array(
+    jsonb_build_object(
+      'name', 'net_sales',
+      'ledger', v_net_sales,
+      'source', v_src_net,
+      'difference', v_net_sales - v_src_net,
+      'matches', v_net_sales = v_src_net
+    ),
+    jsonb_build_object(
+      'name', 'tax',
+      'ledger', v_tax,
+      'source', v_src_tax,
+      'difference', v_tax - v_src_tax,
+      'matches', v_tax = v_src_tax
+    ),
+    jsonb_build_object(
+      'name', 'gross_receipts',
+      'ledger', v_gross,
+      'source', v_src_gross,
+      'difference', v_gross - v_src_gross,
+      'matches', v_gross = v_src_gross
+    ),
+    jsonb_build_object(
+      'name', 'expenses',
+      'ledger', v_expense_total,
+      'source', v_src_expense,
+      'difference', v_expense_total - v_src_expense,
+      'matches', v_expense_total = v_src_expense
+    ),
+    jsonb_build_object(
+      'name', 'product_bridge',
+      'ledger', v_net_sales,
+      'source', v_product_subtotal - v_discounts,
+      'difference', v_net_sales - (v_product_subtotal - v_discounts),
+      'matches', v_net_sales = (v_product_subtotal - v_discounts)
+    )
+  );
+
+  v_totals := jsonb_build_object(
+    'net_sales', v_net_sales,
+    'discounts', v_discounts,
+    'tax', v_tax,
+    'gross_receipts', v_gross,
+    'cash_receipts', v_cash,
+    'non_cash_receipts', v_non_cash,
+    'expenses', v_expense_total,
+    'operating_result', v_net_sales - v_expense_total,
+    'transaction_count', v_tx_count,
+    'average_ticket', CASE WHEN v_tx_count > 0
+      THEN (v_net_sales / v_tx_count) ELSE 0 END,
+    'voided_count', v_voided_count,
+    'voided_amount', v_voided_amount,
+    'product_subtotal', v_product_subtotal,
+    'product_quantity', v_product_qty,
+    'cash_ledger_net', v_cash_ledger_net,
+    'opening_cash_total', v_opening
+  );
+
+  RETURN jsonb_build_object(
+    'meta', jsonb_build_object(
+      'start_date', v_start,
+      'end_date', v_end,
+      'timezone', 'Asia/Jakarta',
+      'scope', lower(btrim(COALESCE(p_scope, 'store'))),
+      'store_ids', to_jsonb(v_stores),
+      'store_names', v_store_names,
+      'register_id', p_register_id,
+      'shift_id', p_shift_id,
+      'payment_method', v_method,
+      'payment_method_applies_to', 'sales',
+      'expenses_included', v_expenses_included,
+      'days', v_days,
+      'generated_at', timezone('utc'::text, now())
+    ),
+    'totals', v_totals,
+    'payment_methods', v_methods,
+    'daily', v_daily,
+    'hourly', v_hourly,
+    'products', v_products,
+    'expenses', v_expenses,
+    'reconciliation', jsonb_build_object(
+      'balanced', NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_checks) c
+        WHERE NOT COALESCE((c ->> 'matches')::BOOLEAN, FALSE)
+      ),
+      'checks', v_checks
+    )
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_financial_report(
+  DATE, DATE, TEXT, UUID, UUID, UUID, TEXT
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_financial_report(
+  DATE, DATE, TEXT, UUID, UUID, UUID, TEXT
+) TO authenticated;
+
+COMMENT ON FUNCTION public.get_financial_report(
+  DATE, DATE, TEXT, UUID, UUID, UUID, TEXT
+) IS
+  'Laporan keuangan server-authoritative: penjualan bersih tanpa pajak, pajak terpisah, kas fisik hanya dari cash_impact, plus rekonsiliasi ledger vs sumber.';
+
+-- ── 3. Ringkasan satu hari (Rekap Kas) ──────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.get_financial_day_summary(
+  p_date DATE,
+  p_store_id UUID DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID := public.current_store_id();
+  v_report JSONB;
+  v_expenses JSONB;
+BEGIN
+  IF v_store IS NULL OR auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Akses rekap kas ditolak' USING ERRCODE = '42501';
+  END IF;
+  IF p_date IS NULL THEN
+    RAISE EXCEPTION 'Tanggal rekap wajib diisi' USING ERRCODE = '23514';
+  END IF;
+  IF p_store_id IS NOT NULL AND p_store_id <> v_store THEN
+    RAISE EXCEPTION 'Rekap kas hanya untuk cabang aktif'
+      USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM public.require_store_permission(v_store, 'reports.view');
+
+  v_report := public.get_financial_report(
+    p_date, p_date, 'store', v_store, NULL, NULL, NULL
+  );
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'id', d.id,
+    'expense_date', d.expense_date,
+    'category_id', d.category_id,
+    'category_name', COALESCE(c.name, 'Lain-lain'),
+    'category_icon', c.icon,
+    'amount', d.amount,
+    'description', d.description,
+    'created_at', d.created_at
+  ) ORDER BY d.created_at DESC), '[]'::JSONB)
+  INTO v_expenses
+  FROM public.daily_expenses d
+  LEFT JOIN public.expense_categories c ON c.id = d.category_id
+  WHERE d.store_id = v_store AND d.expense_date = p_date;
+
+  RETURN jsonb_build_object(
+    'date', p_date,
+    'totals', v_report -> 'totals',
+    'reconciliation', v_report -> 'reconciliation',
+    'expenses', v_expenses
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_financial_day_summary(DATE, UUID)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_financial_day_summary(DATE, UUID)
+  TO authenticated;
+
+-- ── 4. get_daily_summaries: definisi angka disamakan ────────────────────────
+-- Perubahan dari versi lama:
+--   * pemasukan = SUM(subtotal - diskon) - pembalik void, bukan SUM(subtotal)
+--   * total_discount dilaporkan (sebelumnya tidak ada)
+--   * net_profit = pemasukan - pengeluaran (identitas sama, angka diskon benar)
+--   * void dihitung pada tanggal void-nya, sama seperti entri pembalik ledger
+CREATE OR REPLACE FUNCTION public.get_daily_summaries(p_days INTEGER DEFAULT 7)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID;
+  v_today DATE := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE;
+  v_days INTEGER;
+  v_from DATE;
+BEGIN
+  v_store := public.current_store_id();
+  IF v_store IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+
+  v_days := GREATEST(1, LEAST(COALESCE(p_days, 7), 90));
+  v_from := v_today - (v_days - 1);
+
+  RETURN (
+    SELECT COALESCE(jsonb_agg(row_data ORDER BY day DESC), '[]'::JSONB)
+    FROM (
+      SELECT
+        d.day::DATE AS day,
+        jsonb_build_object(
+          'date', d.day::DATE,
+          'total_income', COALESCE(s.income, 0) - COALESCE(v.income, 0),
+          'total_discount', COALESCE(s.discount, 0) - COALESCE(v.discount, 0),
+          'total_tax', COALESCE(s.tax, 0) - COALESCE(v.tax, 0),
+          'gross_total', COALESCE(s.gross, 0) - COALESCE(v.gross, 0),
+          'gross_income', COALESCE(s.gross, 0) - COALESCE(v.gross, 0),
+          'total_expenses', COALESCE(e.expense, 0),
+          'net_profit',
+            (COALESCE(s.income, 0) - COALESCE(v.income, 0))
+            - COALESCE(e.expense, 0),
+          'transaction_count', COALESCE(s.cnt, 0),
+          'voided_count', COALESCE(v.cnt, 0),
+          'voided_amount', COALESCE(v.gross, 0)
+        ) AS row_data
+      FROM generate_series(v_from, v_today, INTERVAL '1 day') AS d(day)
+      LEFT JOIN (
+        SELECT
+          (timezone('Asia/Jakarta', created_at))::DATE AS day,
+          SUM(GREATEST(0, COALESCE(subtotal, total_amount, 0)
+            - COALESCE(discount_amount, 0)))::INTEGER AS income,
+          SUM(COALESCE(discount_amount, 0))::INTEGER AS discount,
+          SUM(COALESCE(tax_amount, 0))::INTEGER AS tax,
+          SUM(total_amount)::INTEGER AS gross,
+          COUNT(*)::INTEGER AS cnt
+        FROM public.transactions
+        WHERE store_id = v_store
+          AND (timezone('Asia/Jakarta', created_at))::DATE >= v_from
+        GROUP BY 1
+      ) s ON s.day = d.day::DATE
+      LEFT JOIN (
+        SELECT
+          (timezone('Asia/Jakarta', voided_at))::DATE AS day,
+          SUM(GREATEST(0, COALESCE(subtotal, total_amount, 0)
+            - COALESCE(discount_amount, 0)))::INTEGER AS income,
+          SUM(COALESCE(discount_amount, 0))::INTEGER AS discount,
+          SUM(COALESCE(tax_amount, 0))::INTEGER AS tax,
+          SUM(total_amount)::INTEGER AS gross,
+          COUNT(*)::INTEGER AS cnt
+        FROM public.transactions
+        WHERE store_id = v_store
+          AND status = 'voided'
+          AND voided_at IS NOT NULL
+          AND (timezone('Asia/Jakarta', voided_at))::DATE >= v_from
+        GROUP BY 1
+      ) v ON v.day = d.day::DATE
+      LEFT JOIN (
+        SELECT expense_date AS day, SUM(amount)::INTEGER AS expense
+        FROM public.daily_expenses
+        WHERE store_id = v_store
+          AND expense_date >= v_from
+        GROUP BY 1
+      ) e ON e.day = d.day::DATE
+    ) s
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_daily_summaries(INTEGER) FROM anon;
+GRANT EXECUTE ON FUNCTION public.get_daily_summaries(INTEGER) TO authenticated;
+
+COMMENT ON FUNCTION public.get_daily_summaries(INTEGER) IS
+  'Ringkasan harian: pemasukan = subtotal - diskon (tanpa pajak) dikurangi pembalik void pada tanggal void, diskon dan pajak dilaporkan terpisah, laba = pemasukan - pengeluaran.';

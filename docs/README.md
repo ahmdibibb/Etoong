@@ -13,16 +13,21 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [QUALITY.md](QUALITY.md) | Quality gates, test commands, UAT, dan aturan klaim kelulusan |
 | [HISTORY.md](HISTORY.md) | Ringkasan Phase 0 sampai Phase 3 dan riwayat hosted staging |
 | [SESSION_MEMORY.md](SESSION_MEMORY.md) | Handoff percakapan, kondisi terakhir, keputusan, dan langkah berikutnya |
+| [M2C_M3_FINANCIAL_LEDGER_PLAN.md](M2C_M3_FINANCIAL_LEDGER_PLAN.md) | Kontrak dan hasil implementasi M2C financial ledger + M3 laporan/Excel |
+| [M2C_M3_DB_PUSH_REVIEW.md](M2C_M3_DB_PUSH_REVIEW.md) | Paket review `db push` M2C/M3: SQL, dampak, backup/dry-run, verifikasi |
 
-## Status per 11 November 2026
+## Status per 12 November 2026
 
 - Phase 0, Phase 1A, Phase 1B, dan Phase 2 telah diimplementasikan.
 - Phase 2 telah melewati integrasi dan verifikasi hosted yang terdokumentasi.
-- Phase 3 Foundation dan Expand tersedia di migration aktif dan telah diverifikasi secara lokal.
-- Phase 3 belum selesai karena hosted rollout, device smoke, dan Product Owner UAT belum dilakukan.
-- Phase 3 Enforce tetap di `supabase/deferred_migrations` dan memerlukan approval khusus.
+- Phase 3 Foundation, Expand, dan **Enforce** sudah diterapkan ke hosted `Etoong Dev`; hosted Enforce test 9/9 lulus.
+- Phase 3 belum `production ready` karena real-device smoke dan Product Owner UAT belum dilakukan.
+- Phase 4 (kategori produk) dan Phase 5 (karyawan/absensi) sudah diterapkan ke hosted; hosted Phase 4/5 test 27/27 lulus.
+- M2C financial ledger dan M3 laporan/Excel **terverifikasi lokal** (PGlite 180/180, Flutter 434/434) tetapi **belum** di-push ke hosted; lihat `M2C_M3_DB_PUSH_REVIEW.md`.
+- `deferred_migrations/` kosong.
+- Absensi dan Rekap Kas kini aktif (`isAbsensiEnabled` dan `isRekapKasEnabled` bernilai `true`) dengan overflow UI yang sudah diperbaiki.
 - Offline Saved Order sudah tersedia. Offline cash sale belum tersedia.
-- Absensi dan Rekap Kas memiliki implementasi, tetapi masih dikunci feature flag.
+- Status `device tested` dan `UAT passed` belum dicapai untuk modul mana pun.
 
 ## Urutan membaca
 

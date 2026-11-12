@@ -13,6 +13,7 @@ import '../features/purchasing/screens/purchase_detail_screen.dart';
 import '../features/purchasing/screens/purchase_form_screen.dart';
 import '../features/purchasing/screens/purchase_list_screen.dart';
 import '../features/rbac/screens/manage_access_screen.dart';
+import '../features/registers/screens/register_management_screen.dart';
 import '../providers/rbac_provider.dart';
 import '../features/business_onboarding/screens/business_profile_screen.dart';
 import '../features/business_onboarding/screens/business_type_screen.dart';
@@ -54,6 +55,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = RouterRefreshNotifier();
   ref.onDispose(refresh.dispose);
   ref.listen(appAccessProvider, (_, _) => refresh.refresh());
+  ref.listen(storeAccessProvider, (_, _) => refresh.refresh());
 
   return GoRouter(
     initialLocation: '/dashboard',
@@ -83,12 +85,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/dashboard';
       }
 
+      if (state.uri.path == '/permission-loading') {
+        final target = state.uri.queryParameters['continue'];
+        if (target == null || permissionForLocation(target) == null) {
+          return '/dashboard';
+        }
+        final storeAccess = ref.read(storeAccessProvider);
+        if (storeAccess.isLoading) return null;
+        final resolved = storeAccess.value;
+        if (resolved == null) return '/dashboard';
+        return permissionForLocation(target)!.any(resolved.can)
+            ? target
+            : '/dashboard';
+      }
+
       // Gerbang izin Phase 2: halaman operasi hanya untuk peran berizin.
       // Server tetap penentu akhir; ini mencegah layar kosong karena RLS.
-      final accessValue = ref.read(storeAccessProvider).value;
-      if (accessValue != null) {
-        final routePermission = _permissionForLocation(location);
-        if (routePermission != null && !routePermission.any(accessValue.can)) {
+      final routePermission = permissionForLocation(location);
+      if (routePermission != null) {
+        final storeAccess = ref.read(storeAccessProvider);
+        if (storeAccess.isLoading) {
+          return Uri(
+            path: '/permission-loading',
+            queryParameters: {'continue': location},
+          ).toString();
+        }
+        final resolved = storeAccess.value;
+        if (resolved == null || !routePermission.any(resolved.can)) {
           return '/dashboard';
         }
       }
@@ -96,6 +119,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/auth-loading', builder: (_, _) => const _LoadingScreen()),
+      GoRoute(
+        path: '/permission-loading',
+        builder: (_, _) => const _LoadingScreen(),
+      ),
       GoRoute(
         path: '/access-error',
         builder: (_, _) => _AccessErrorScreen(
@@ -199,6 +226,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/settings',
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: SettingsScreen()),
+          ),
+          GoRoute(
+            path: '/settings/registers',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: RegisterManagementScreen()),
           ),
         ],
       ),
@@ -314,12 +346,17 @@ class _AccessErrorScreen extends StatelessWidget {
 }
 
 /// Izin yang boleh membuka sebuah lokasi (cukup salah satu).
-List<String>? _permissionForLocation(String location) {
+@visibleForTesting
+List<String>? permissionForLocation(String location) {
   if (location.startsWith('/purchasing')) {
     return [Perm.purchasingManage, Perm.purchasingReceive];
   }
   if (location.startsWith('/inventory')) return [Perm.inventoryView];
   if (location.startsWith('/cash-shift')) return [Perm.shiftOpen];
+  if (location.startsWith('/absensi')) return [Perm.attendanceView];
+  if (location.startsWith('/settings/registers')) {
+    return [Perm.shiftManage];
+  }
   if (location.startsWith('/access')) return [Perm.staffManage];
   return null;
 }

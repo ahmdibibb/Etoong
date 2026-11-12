@@ -40,7 +40,7 @@ Hosted mutation, `migration repair`, dan `db push` memerlukan verifikasi target,
 | `schema.sql` | Baseline awal sebelum migration bertimestamp |
 | `archive/legacy_sql/` | SQL baseline yang masih menjadi input generator fresh setup |
 | `migrations/` | Migration resmi berurutan untuk database existing |
-| `deferred_migrations/` | Migration yang sengaja tidak ikut push aktif |
+| `deferred_migrations/` | Migration yang sengaja tidak ikut push aktif (saat ini kosong) |
 | `complete_fresh_setup.sql` | Snapshot generated untuk database kosong |
 | `scripts/` | Script operasi reusable |
 | `tests/` | Integrity, security, domain, fresh build, smoke, dan hosted tests |
@@ -48,13 +48,16 @@ Hosted mutation, `migration repair`, dan `db push` memerlukan verifikasi target,
 
 Migration tidak boleh dilebur menjadi satu file. Supabase membandingkan nama dan versi migration dengan history remote. Menggabungkan, mengganti nama, atau mengurutkan ulang file historis dapat membuat deployment salah atau mencoba menjalankan perubahan dua kali.
 
-## Status Phase 3
+## Status Phase 3, Phase 4, dan Phase 5
 
 - `20261109000000_phase3_register_foundation.sql` aktif.
 - `20261109000100_phase3_register_expand.sql` aktif.
-- `20261109000200_phase3_register_enforce.sql` tetap deferred.
-- Foundation dan Expand telah memiliki bukti lokal historis, tetapi belum diotorisasi untuk hosted rollout.
-- Enforce tidak boleh dipindahkan tanpa bukti rollout v2, hosted tests, backup baru, dan approval khusus.
+- `20261112000100_phase3_register_enforce.sql` aktif dan sudah diterapkan ke hosted `Etoong Dev`.
+- `deferred_migrations/` kosong.
+- `20261111000000_phase4_product_categories.sql` dan `20261112000000_phase5_employees_attendance.sql` sudah diterapkan ke hosted.
+- Migration history hosted: 20 versi, latest `20261112000100`.
+- Enforce memblokir legacy mutator dengan `0A000`; client hanya boleh memakai RPC `*_v2`.
+- Gate Enforce untuk `Etoong Dev` memakai penyesuaian karena project belum melayani pengguna aktif (tanpa observation window telemetry legacy). Alasan dan batasannya dicatat di `docs/DATABASE.md`.
 
 ## Test commands
 
@@ -65,7 +68,10 @@ npm --prefix supabase/tests run test:phase3
 npm --prefix supabase/tests run test:pglite
 npm --prefix supabase/tests run build:fresh
 npm --prefix supabase/tests run smoke:fresh
+npm --prefix supabase/tests run test:hosted:phase45
 ```
+
+Hosted test menjalankan mutasi nyata pada `Etoong Dev` dan wajib membersihkan fixture-nya. Jalankan hanya dengan approval eksplisit.
 
 `node_modules` tidak disimpan di repository. Jalankan install kembali setelah clone atau setelah generated dependency dibersihkan.
 
@@ -74,6 +80,6 @@ npm --prefix supabase/tests run smoke:fresh
 - Tambahkan migration baru dengan timestamp 14 digit.
 - Jangan mengedit migration yang sudah pernah dipakai.
 - Jangan menaruh SQL bernama bebas di `migrations/`.
-- Jangan memindahkan Enforce ke migration aktif tanpa approval.
+- Jangan memindahkan Enforce kembali ke `deferred_migrations` tanpa alasan dan approval baru; state hosted sudah memakai Enforce.
 - Jalankan migration integrity, full PGlite, fresh build, dan smoke setelah perubahan schema.
 - Jangan commit `.temp`, `.env`, backup, log, atau `node_modules`.
