@@ -13,7 +13,9 @@ import '../../../widgets/hamburger_button.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
+import '../repositories/rekap_kas_repository.dart';
 import '../../../utils/date_format.dart';
+import '../../cash_shift/providers/cash_shift_providers.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
   const RekapKasScreen({super.key});
@@ -358,13 +360,12 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          // ── Hero Sisa Kas Card ──
-          _buildHeroCashCard(summary),
+          _buildExpenseSummaryCard(summary),
 
-          const SizedBox(height: 12),
-
-          // ── Rincian Arus Kas (Breakdown Table) ──
-          _buildCashFlowBreakdownCard(summary),
+          if (ref.watch(activeShiftProvider).asData?.value == null) ...[
+            const SizedBox(height: 10),
+            _buildShiftHint(),
+          ],
 
           const SizedBox(height: 18),
 
@@ -390,7 +391,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
-  // ─── Hero Sisa Kas Operasional Card ───
   void _openAddExpense(DateTime normalizedDate) async {
     final result = await context.push<bool>('/rekap-kas/tambah');
     if (result == true) {
@@ -412,9 +412,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              _buildHeroCashCard(summary),
-              const SizedBox(height: 12),
-              _buildCashFlowBreakdownCard(summary),
+              _buildExpenseSummaryCard(summary),
+              if (ref.watch(activeShiftProvider).asData?.value == null) ...[
+                const SizedBox(height: 10),
+                _buildShiftHint(),
+              ],
             ],
           ),
         ),
@@ -593,13 +595,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
-  // ─── Hero Sisa Kas Operasional Card ───
-  Widget _buildHeroCashCard(DailySummary summary) {
-    final isSurplus = summary.netProfit >= 0;
-    final int effectiveGross = summary.grossIncome > 0
-        ? summary.grossIncome
-        : (summary.totalIncome - summary.totalDiscount + summary.totalTax);
-
+  Widget _buildExpenseSummaryCard(DailySummary summary) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -616,72 +612,36 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: isSurplus
-                            ? const Color(0xFF34D399)
-                            : const Color(0xFFF87171),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'SISA KAS OPERASIONAL',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF94A3B8),
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: isSurplus
-                      ? const Color(0x2610B981)
-                      : const Color(0x26EF4444),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  isSurplus ? 'SURPLUS KAS' : 'DEFISIT KAS',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: isSurplus
-                        ? const Color(0xFF34D399)
-                        : const Color(0xFFF87171),
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            'TOTAL PENGELUARAN',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF94A3B8),
+              letterSpacing: 0.8,
+            ),
           ),
           const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatCurrency(summary.totalExpenses),
+              style: GoogleFonts.inter(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                letterSpacing: -0.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
           Text(
-            formatCurrency(summary.netProfit),
+            '${summary.expenses.length} pengeluaran tercatat',
+            maxLines: 2,
             style: GoogleFonts.inter(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.5,
+              fontSize: 11,
+              color: const Color(0xFF94A3B8),
             ),
           ),
           const SizedBox(height: 16),
@@ -693,116 +653,18 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
             child: Row(
               children: [
-                // Inflow
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.arrow_downward_rounded,
-                            size: 13,
-                            color: Color(0xFF34D399),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Kas Masuk (Gross)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                color: const Color(0xFF94A3B8),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          formatCurrency(effectiveGross),
-                          maxLines: 1,
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF34D399),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${summary.transactionCount} transaksi POS',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
+                  child: _expenseSourceAmount(
+                    'Uang laci',
+                    summary.drawerExpenses,
                   ),
                 ),
-                Container(
-                  width: 1,
-                  height: 38,
-                  color: const Color(0xFF334155),
-                ),
+                Container(width: 1, height: 38, color: const Color(0xFF334155)),
                 const SizedBox(width: 14),
-                // Outflow
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.arrow_upward_rounded,
-                            size: 13,
-                            color: Color(0xFFF87171),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Kas Keluar (Biaya)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                color: const Color(0xFF94A3B8),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          formatCurrency(summary.totalExpenses),
-                          maxLines: 1,
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFFF87171),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${summary.expenses.length} item tercatat',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
+                  child: _expenseSourceAmount(
+                    'Di luar laci',
+                    summary.nonDrawerExpenses,
                   ),
                 ),
               ],
@@ -813,104 +675,30 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
-  // ─── Rincian Arus Kas Card ───
-  Widget _buildCashFlowBreakdownCard(DailySummary summary) {
-    final hasDiscount = summary.totalDiscount > 0;
-    final hasTax = summary.totalTax > 0;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Rincian Pendapatan POS',
-            style: GoogleFonts.inter(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _buildRowItem(
-            label: 'Penjualan Subtotal',
-            value: formatCurrency(summary.totalIncome),
-            valueColor: const Color(0xFF0F172A),
-          ),
-          if (hasDiscount) ...[
-            const SizedBox(height: 8),
-            _buildRowItem(
-              label: 'Diskon Diberikan',
-              value: '- ${formatCurrency(summary.totalDiscount)}',
-              valueColor: const Color(0xFFD97706),
-            ),
-          ],
-          if (hasTax) ...[
-            const SizedBox(height: 8),
-            _buildRowItem(
-              label: 'Pajak Terkumpul',
-              value: '+ ${formatCurrency(summary.totalTax)}',
-              valueColor: const Color(0xFF0284C7),
-            ),
-          ],
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Divider(height: 1, color: Color(0xFFE2E8F0)),
-          ),
-          _buildRowItem(
-            label: 'Total Masuk Kas',
-            value: formatCurrency(
-              summary.grossIncome > 0
-                  ? summary.grossIncome
-                  : (summary.totalIncome - summary.totalDiscount + summary.totalTax),
-            ),
-            valueColor: const Color(0xFF0F172A),
-            isBold: true,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRowItem({
-    required String label,
-    required String value,
-    required Color valueColor,
-    bool isBold = false,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _expenseSourceAmount(String label, int amount) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: isBold ? 13 : 12.5,
-              fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
-              color: isBold ? const Color(0xFF0F172A) : const Color(0xFF64748B),
-            ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            color: const Color(0xFF94A3B8),
+            fontWeight: FontWeight.w500,
           ),
         ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: GoogleFonts.inter(
-                fontSize: isBold ? 14 : 13,
-                fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
-                color: valueColor,
-              ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            formatCurrency(amount),
+            style: GoogleFonts.inter(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
             ),
           ),
         ),
@@ -918,7 +706,56 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
+  Widget _buildShiftHint() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFFED7AA)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 18,
+            color: Color(0xFF9A3412),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Buka kasir dulu sebelum mencatat pengeluaran.',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                color: const Color(0xFF9A3412),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ─── Expense Item Tile ───
+  Widget _fundSourceBadge(DailyExpense expense) {
+    final isDrawer = expense.isDrawerFund;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: isDrawer ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        expense.fundSourceLabel,
+        style: GoogleFonts.inter(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: isDrawer ? const Color(0xFF92400E) : const Color(0xFF475569),
+        ),
+      ),
+    );
+  }
+
   Widget _buildExpenseItem(
     DailyExpense expense,
     bool locked,
@@ -946,10 +783,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               borderRadius: BorderRadius.circular(10),
             ),
             alignment: Alignment.center,
-            child: Text(
-              iconEmoji,
-              style: const TextStyle(fontSize: 20),
-            ),
+            child: Text(iconEmoji, style: const TextStyle(fontSize: 20)),
           ),
           const SizedBox(width: 12),
           // Info
@@ -979,12 +813,28 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                   ),
                 ],
                 const SizedBox(height: 2),
-                Text(
-                  'Pukul $timeStr WIB',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: const Color(0xFF94A3B8),
-                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Pukul $timeStr WIB',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: const Color(0xFF94A3B8),
+                      ),
+                    ),
+                    _fundSourceBadge(expense),
+                    if (expense.fundSourceNote?.trim().isNotEmpty == true)
+                      Text(
+                        expense.fundSourceNote!.trim(),
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -1060,7 +910,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         ),
         content: Text(
           'Yakin ingin menghapus catatan "${expense.description ?? expense.categoryName}" sebesar ${formatCurrency(expense.amount)}?',
-          style: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF475569)),
+          style: GoogleFonts.inter(
+            fontSize: 13.5,
+            color: const Color(0xFF475569),
+          ),
         ),
         actions: [
           TextButton(
@@ -1098,6 +951,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         await repository.deleteExpense(expense.id, expense.expenseDate);
         ref.invalidate(dailySummaryProvider(normalizedDate));
         ref.invalidate(reportDataProvider);
+        ref.invalidate(shiftSummaryProvider);
+        ref.invalidate(shiftHistoryProvider);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1112,7 +967,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Gagal menghapus: $e'),
+              content: Text(RekapKasRepository.serverMessage(e)),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -1189,7 +1044,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFF0F172A),
                 side: const BorderSide(color: Color(0xFF0F172A)),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -1209,7 +1067,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline_rounded, size: 44, color: AppColors.error),
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 44,
+              color: AppColors.error,
+            ),
             const SizedBox(height: 12),
             Text(
               'Gagal Memuat Rekap Kas',
@@ -1223,7 +1085,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             Text(
               '$error',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                color: const Color(0xFF64748B),
+              ),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
@@ -1231,7 +1096,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                 ref.invalidate(dailySummaryProvider(normalizedDate));
               },
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text('Coba Lagi', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+              label: Text(
+                'Coba Lagi',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0F172A),
                 foregroundColor: Colors.white,

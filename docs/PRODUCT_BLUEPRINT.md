@@ -1,0 +1,900 @@
+# Etoong Product Blueprint
+
+**Status:** DRAFT v0.7. `D-17` (karyawan tanpa email, perangkat terdaftar) sudah disetujui PO dan wajib dibuktikan dengan spike (`PK-06s`) sebelum PK-06b dimulai. Pertanyaan 3 sampai 10 dan 16 sampai 20 sudah dijawab PO pada 13 November (rangkuman di bagian 11). Yang masih terbuka: isi Atur Toko 2/2 dan "Lama Beroperasi" (butir 3), serta referensi Hak Akses per role dan layar input modal awal (butir 10).
+**Tanggal:** 13 November 2026
+**Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
+**Sumber bukti:** pembacaan source client Flutter dan migration Supabase (statis; tidak ada yang dijalankan terhadap hosted), dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
+
+## 0. Cara memakai dokumen ini
+
+1. Dokumen ini adalah acuan arah. Mengubah lingkup berarti merevisi dokumen ini dulu (tambahkan tanggal revisi), baru pengerjaan.
+2. Setiap prompt pengerjaan wajib menyebut ID dari dokumen ini (mis. `S-01`, `P-04`, `D-05`, `PK-03`) dan menyalin bagian **Batas paket** (bagian 10).
+3. Dokumen ini tidak menggantikan `PRD.md` (dokumen produk; `PRODUCT.md` kini hanya penunjuk), `ARCHITECTURE.md`, `ROADMAP.md`, `DATABASE.md`, dan `QUALITY.md`. Bagian di dokumen lain yang sudah usang dicatat di Lampiran C.
+4. Label bukti yang dipakai:
+   - **[kode]** dibaca langsung dari source.
+   - **[ref]** terlihat di tangkapan layar Majoo.
+   - **[PO]** keputusan atau permintaan PO.
+   - **[usul]** usulan penyusun beserta alasannya, belum disetujui.
+   - **[inferensi]** disimpulkan dari kode dan belum diuji di runtime.
+5. Catatan sumber: zip referensi hanya berisi tangkapan layar **Majoo**. Tidak ada tangkapan layar Moka POS, dan pencarian web untuk hak akses Moka tidak menghasilkan sumber yang bisa diverifikasi. Dokumen ini tidak membuat klaim tentang Moka.
+6. Batas kebenaran: tidak ada klaim baru tentang hosted, RLS runtime, atau perilaku di perangkat. Status `device tested` dan `UAT passed` tetap belum tercapai untuk modul mana pun.
+
+## 1. Ringkasan temuan
+
+1. **Fondasi kuat, lapisan produk belum selesai.** Multi-tenant, RBAC 5 role, register, shift, ledger keuangan, dan laporan server-authoritative sudah ada. Yang kurang adalah alur harian yang utuh, pengelolaan karyawan yang layak, dan penegakan role yang konsisten.
+2. **Identitas karyawan adalah celah produk terbesar.** Sekarang karyawan harus mendaftar sendiri dengan email, tidak ada undangan, PIN hanya untuk absensi, tidak ada PIN untuk tutup kasir atau void, dan daftar `employees` (absensi) terpisah total dari `store_members` (akun login). [kode] **Target [PO]:** hanya Owner yang memakai email dan sandi; karyawan dibuat Owner tanpa email dan masuk lewat nama + PIN pada perangkat yang didaftarkan Owner (`D-17`).
+3. **Jenis usaha hanya label.** Ada 5 nilai, dan tidak ada perilaku aplikasi yang berubah karenanya. Daftar nilai tersebar di 5 tempat kode dan SQL. [kode]
+4. **Toko, organisasi, register, dan 3 kategori produk dibuat saat `signUp`, sebelum email diverifikasi.** Pendaftar yang tidak pernah verifikasi meninggalkan baris yatim. [kode]
+5. **Keamanan data perlu ditutup sebelum UAT dengan karyawan nyata.** Empat celah tingkat Tinggi: `pin_hash` karyawan terbaca oleh pemegang `attendance.view`, tabel absensi dan opname bisa ditulis langsung, serta data finansial terbaca semua anggota toko. (Bagian 6, `S-01` sampai `S-04`.) [kode]
+6. **Empat izin tampil di matriks tetapi tidak ditegakkan server:** `pos.discount`, `products.price.edit`, `store.tax`, `attendance.report`. Banyak layar juga tidak punya gate UI sama sekali (POS, Produk, Laporan, Rekap Kas, Pengaturan, Cabang, Void). [kode]
+7. **Layar Shift Kasir menampilkan angka nol.** `get_active_cash_shift_v2` hanya mengembalikan modal awal, sehingga "Uang seharusnya di laci" dan sheet Tutup Shift tidak menampilkan penjualan, kas masuk, atau kas keluar. [kode, belum dijalankan di perangkat]
+8. **Beberapa pengaturan tampak berfungsi tetapi dekoratif:** pajak inklusif, biaya layanan, biaya kemasan, Dine In/Take Away/Delivery, QRIS/Transfer, dan pengiriman hanya tersimpan lokal dan tidak dipakai di total atau struk. [kode]
+9. **Fitur standar POS UMKM yang belum ada:** pelanggan, diskon persen atau per item, promo, varian/modifier, refund, kas bon, QRIS di checkout, laba rugi, scan barcode, import produk, multi-printer, dan struk digital. (Bagian 7.) [kode]
+10. **Laporan Tutup Kasir, PIN tutup kasir, dan layar "Buka Kasir" belum ada**, padahal itu inti alur harian di aplikasi referensi. [ref]
+
+## 2. Tujuan, non-tujuan, dan anti-tujuan
+
+### Tujuan
+
+- Pemilik usaha dapat memakai Etoong dari **daftar akun sampai tutup kasir** tanpa bantuan teknis.
+- Satu alur harian yang jelas: buka kasir, jual, catat pengeluaran, tutup kasir, lihat dan cetak laporan.
+- Setiap role hanya melihat dan melakukan apa yang menjadi haknya, **ditegakkan di server**, bukan hanya disembunyikan di layar.
+- Angka uang selalu dihitung server dan bisa ditelusuri ke aktor dan waktu.
+- Tampil dan berfungsi: setiap pengaturan atau menu yang terlihat pengguna harus bekerja dari ujung ke ujung.
+
+### Non-tujuan (periode ini)
+
+- Offline cash POS (M4) dan seluruh offline lanjutan (M5) sebelum UAT lulus.
+- Integrasi marketplace (GrabFood, GoFood, dsb.).
+- Loyalty dan CRM penuh, payroll, akuntansi lengkap (jurnal, neraca), billing atau langganan.
+- Verifikasi akun lewat WhatsApp OTP.
+- Multi-bahasa (Majoo menyediakan Indonesia dan Inggris [ref]; Etoong tetap Indonesia).
+
+### Anti-tujuan (dianggap gagal walau lulus test)
+
+- Fitur atau pengaturan yang terlihat tetapi tidak berfungsi.
+- Izin yang hanya hiasan di UI atau hanya ada di seed.
+- Angka uang yang dihitung di client.
+- Mengubah migration yang sudah di-push atau mengubah hosted tanpa approval eksplisit.
+- Percabangan kode besar per jenis usaha.
+- Menyimpan sesi Owner di perangkat bersama, atau membiarkan beberapa orang bertindak atas nama satu akun di server.
+
+## 3. Aktor, role, dan izin
+
+### 3.1 Aktor dan role
+
+Label di layar (sudah dipakai di `StoreRole.labels`): **Pemilik, Manajer, Kasir, Gudang, Staf**. Kode tetap `owner`, `manager`, `cashier`, `warehouse`, `staff`. Tabel di bawah memakai istilah Owner/Manager untuk keterbacaan. [PO, 13 November]
+
+| Role | Siapa | Tujuan role | Catatan |
+|---|---|---|---|
+| **Owner** | Pemilik usaha. Pembuat akun pertama. | Akses penuh: pengaturan, pajak, tim, cabang, register. | Diberikan otomatis lewat `stores.owner_id`. Tidak bisa ditetapkan dari UI. `has_store_permission` meloloskan owner untuk permission apa pun. [kode] **Satu-satunya yang memakai email dan sandi** (untuk mendaftar, mendaftarkan perangkat, dan pemulihan); sehari-hari Owner juga masuk lewat nama + PIN di perangkat terdaftar (`D-17`). [PO] |
+| **Manager** | Orang kepercayaan pemilik (setara Admin/Manager di Majoo [ref]). | Operasional harian cabang: kasir, produk, pembelian, opname, shift, laporan, absensi. | Tanpa `store.settings` dan `store.tax`. Saat ini juga tanpa `staff.manage` [kode]; target (PO 13 November, `D-08`): memegang `staff.manage` dengan batas di server, hanya boleh mengelola Kasir, Gudang, dan Staf. |
+| **Kasir** | Penjaga kasir. | Menjual, buka dan tutup shift sendiri, kas masuk dan keluar. | Tanpa `pos.void`, `reports.view`, `shift.manage`. [kode] |
+| **Gudang** | Petugas stok. | Produk, pembelian, penerimaan, koreksi stok, hitung opname. | Tanpa akses kasir. [kode] |
+| **Staf** | Pegawai umum. | Lihat stok, bantu hitung opname, absen. | Paling terbatas. [kode] |
+| Admin organisasi | Peran tingkat organisasi (`organization_members.role = admin`). | Mengelola cabang. | **Dipetakan menjadi `owner` di semua cabang**, tanpa UI dan tanpa audit. Lihat `S-08`, `D-09`. [kode] |
+| Karyawan (akun internal) | Semua selain Owner: Manager, Kasir, Gudang, Staf. Dibuat Owner (Manager hanya untuk Kasir, Gudang, Staf) di Pengaturan **tanpa email**. | Masuk lewat nama + PIN pada perangkat terdaftar; absen dengan PIN yang sama. | Satu daftar orang untuk masuk dan absen (`D-05`, `D-17`). Karyawan lama di tabel `employees` dimigrasikan. [PO] |
+
+Majoo membedakan 6 role bawaan: Manager, Admin, Waiters, Warehouse, Kasir, Staff, dipilih satu per orang lewat modal "Hak Akses" [ref]. Etoong belum punya **Waiter** (pramusaji). Lihat `D-07`: tidak dibuat sekarang karena menunggu fitur meja dan pengambilan pesanan.
+
+### 3.2 Prinsip izin
+
+1. **Gate UI untuk kenyamanan, gate server untuk kebenaran.** Keduanya wajib. Hanya gate UI dianggap celah. [usul, sesuai prinsip produk 2 di `PRD.md` bagian 2]
+2. **Default tolak.** Saat akses belum termuat, hasil `false`. (Sudah begitu di `canWidget`. [kode])
+3. **Satu sumber matriks.** `store_role_permissions` (seed migration), `lib/config/permissions.dart`, dan tabel di dokumen ini harus selaras. Test `permissions_test.dart` menjaga keselarasan sisi client. [kode]
+4. **Menambah atau mengubah izin = migration baru**, bukan UI. Matriks bersifat global per role, bukan per toko, dan tidak ada role kustom. [kode]
+5. **Tindakan sensitif memakai PIN ulang** (step-up): tutup kasir, void, tutup paksa shift orang lain, reset PIN. PIN awal yang ditetapkan Owner wajib diganti karyawan saat pertama masuk. Lihat `D-13`. [PO untuk tutup kasir dan PIN awal; usul untuk sisanya]
+
+### 3.3 Katalog izin saat ini (26)
+
+`store.settings`, `store.tax`, `staff.manage`, `pos.sell`, `pos.void`, `pos.discount`, `reports.view`, `products.manage`, `products.price.edit`, `purchasing.manage`, `purchasing.receive`, `inventory.view`, `inventory.adjust`, `opname.count`, `opname.review`, `opname.approve`, `opname.post`, `opname.exception`, `shift.open`, `shift.close`, `shift.manage`, `shift.cash_movement`, `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. [kode]
+
+**Tidak ditegakkan server:** `pos.discount`, `products.price.edit`, `store.tax` (pajak diubah lewat `store.settings`), `attendance.report`. Wajib dijadikan nyata (`S-07`).
+**Usulan izin baru (hanya dua):** `expenses.record` (Owner, Manager, Kasir) dan `expenses.manage` (Owner, Manager) untuk menutup `S-06`. Izin lain tidak ditambah: menambah karyawan memakai `staff.manage` (Owner semua role; Manager hanya Kasir, Gudang, Staf, dibatasi di server); mendaftarkan perangkat hanya Owner (cek role); durasi kunci otomatis memakai `store.settings`; reset PIN oleh Manager memakai `attendance.manage`.
+
+### 3.4 Matriks fitur x role (TARGET)
+
+Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** menyatakan penegakan saat ini: `S` server menegakkan, `U` ada gate UI, `-` tidak ada.
+
+| # | Fitur | Owner | Manager | Kasir | Gudang | Staf | Sekarang | Catatan target |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| **Penjualan** | | | | | | | | |
+| 1 | Menjual di POS (`pos.sell`) | ✔ | ✔ | ✔ | — | — | S | Tambah gate UI rute `/pos`, `/cart`. |
+| 2 | Diskon (`pos.discount`) | ✔ | ✔ | ✔ | — | — | - | Tegakkan di server. Batas diskon per peran = kelas 2. |
+| 3 | Bebas pajak (alasan wajib) | ✔ | ✔ | ◐ | — | — | U | Sudah ada saklar bebas pajak dengan alasan wajib di client dan parameter di RPC checkout; penolakan tanpa alasan di server belum diverifikasi. Izin yang dipakai: `pos.discount`. |
+| 4 | Simpan pesanan (Saved Order) | ✔ | ✔ | ✔ | — | — | S | — |
+| 5 | Void transaksi (`pos.void`) + alasan + PIN | ✔ | ✔ | — | — | — | S | Sembunyikan tombol untuk non-pemegang. Tambah PIN. |
+| 6 | Riwayat transaksi | ✔ semua | ✔ semua | ◐ miliknya, hari ini | — | — | - | Server saat ini membolehkan **semua anggota** membaca semua transaksi (`S-04`). Pembeda tanpa izin baru: `reports.view` = semua; selain itu `cashier_id = auth.uid()` pada hari berjalan (Asia/Jakarta). |
+| 7 | Cetak ulang struk | ✔ | ✔ | ◐ miliknya, hari ini | — | — | - | Ikut aturan #6. |
+| **Shift dan kas** | | | | | | | | |
+| 8 | Buka shift (`shift.open`) | ✔ | ✔ | ✔ | — | — | S,U | — |
+| 9 | Tutup shift sendiri (`shift.close`) + PIN | ✔ | ✔ | ✔ | — | — | S,U | Tambah PIN dan laporan tutup kasir (PK-02). |
+| 10 | Tutup paksa shift orang lain (`shift.manage`, alasan) | ✔ | ✔ | — | — | — | S | PIN wajib. |
+| 11 | Kas masuk dan keluar (`shift.cash_movement`) | ✔ | ✔ | ✔ | — | — | S,U | — |
+| 12 | Lihat laporan tutup kasir | ✔ semua | ✔ semua | ◐ shift sendiri | — | — | - | Belum ada fitur (PK-02). |
+| 13 | Kelola register (buat, ubah, nonaktif) | ✔ | ◐ lihat | — | — | — | S (role), U | Server memakai cek role `owner`, bukan permission (`S-09`). Target: mutasi memakai `store.settings` (izin milik Owner), melihat memakai `shift.manage`. |
+| **Pengeluaran dan Rekap Kas** | | | | | | | | |
+| 14 | Catat pengeluaran lewat Rekap Kas (`expenses.record`) | ✔ | ✔ | ✔ | — | — | - | Input dan daftar pengeluaran shift sendiri, tanpa angka penjualan. Semua pengeluaran wajib shift terbuka. Penegakan role dan rute dikerjakan di PK-04. |
+| 15 | Hapus pengeluaran hari ini (`expenses.manage`) | ✔ | ✔ | — | — | — | - | Hanya hari berjalan (sudah ada). |
+| 16 | Kelola kategori pengeluaran | ✔ | ✔ | — | — | — | - | `expenses.manage`. |
+| 17 | Lihat Rekap Kas dan riwayat pengeluaran | ✔ | ✔ | — | — | — | - | Pemilik dan Manajer melihat pengeluaran dan riwayat walau shift tutup. `reports.view` untuk `/rekap-kas` dan `/rekap-kas/riwayat`; gate rute dikerjakan di PK-04. |
+| **Produk dan stok** | | | | | | | | |
+| 18 | Lihat katalog | ✔ | ✔ | ✔ | ✔ | ✔ | S | — |
+| 19 | Tambah dan ubah produk (`products.manage`) | ✔ | ✔ | — | ✔ | — | S | Tambah gate UI. |
+| 20 | Ubah harga jual (`products.price.edit`) | ✔ | ✔ | — | — | — | - | Gudang saat ini bisa mengubah harga (`S-07`). Gudang tetap boleh mengisi harga awal saat membuat produk; mengubah harga produk yang sudah ada butuh izin ini (dijaga trigger di server). |
+| 21 | Hapus produk | ✔ | ✔ | — | — | — | - | Default nonaktifkan. Hard delete hanya bila belum pernah dipakai (`P-16`, `D-12`). |
+| 22 | Kelola kategori produk | ✔ | ✔ | — | ✔ | — | S (tanpa layar) | Layar belum ada (`P-23`). |
+| 23 | Lihat mutasi stok (`inventory.view`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | — |
+| 24 | Koreksi stok (`inventory.adjust`) | ✔ | ✔ | — | ✔ | — | S,U | — |
+| 25 | Pembelian dan supplier (`purchasing.manage`) | ✔ | ✔ | — | ✔ | — | S,U | — |
+| 26 | Terima barang (`purchasing.receive`) | ✔ | ✔ | — | ✔ | — | S,U | — |
+| 27 | Opname: hitung (`opname.count`) | ✔ | ✔ | — | ✔ | ✔ | S | Tabel opname bisa ditulis langsung (`S-02`). |
+| 28 | Opname: review | ✔ | ✔ | — | ✔ | — | S | — |
+| 29 | Opname: approve, post, pengecualian | ✔ | ✔ | — | — | — | S | Pemisahan pembuat dan penyetuju = kelas 2. |
+| **Laporan** | | | | | | | | |
+| 30 | Laporan penjualan, PDF, Excel (`reports.view`) | ✔ | ✔ | — | — | — | S (RPC) | Sembunyikan menu untuk non-pemegang. |
+| 31 | Laporan semua cabang | ✔ | ◐ cabang yang diizinkan | — | — | — | S | — |
+| 32 | Angka penjualan di Dashboard | ✔ | ✔ | ◐ shift sendiri | ◐ stok rendah | — | - | `get_daily_summaries` tanpa cek izin saat ini (`S-04`). |
+| **Tim dan absensi** | | | | | | | | |
+| 33 | Kelola karyawan: tambah (tanpa email), ubah role dan cabang, set PIN awal, nonaktifkan (`staff.manage`) | ✔ semua | ◐ hanya Kasir, Gudang, Staf | — | — | — | S,U | Keputusan PO 13 November (`D-08`, opsi b dipersempit): Manager boleh menambah dan mengubah Kasir, Gudang, dan Staf; Manager **tidak** boleh menambah, mengubah, atau menonaktifkan Manager lain maupun Owner, dan tidak boleh menetapkan role Manager atau Owner. Penegakan di server dikerjakan di PK-04 dan PK-06b. Satu layar "Karyawan" menggantikan Kelola Akses dan Kelola Karyawan (`D-17`). Kasir hanya boleh satu cabang. Izin `staff.manage` ditambahkan ke seed Manager di PK-04. |
+| 34 | Kelola absensi dan reset PIN Kasir, Gudang, Staf (`attendance.manage`) | ✔ | ✔ | — | — | — | S,U | PIN Owner hanya dapat direset Owner sendiri (`D-13`). PIN Manager lain hanya dapat direset Owner. |
+| 35 | Absen masuk dan pulang (`attendance.clock`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | PIN diverifikasi dan dikunci di server (`S-03`). Layar: Pilih Karyawan, PIN pad, Clock In/Clock Out [ref]. Wajib di perangkat yang sama untuk masuk dan pulang = kelas 2. |
+| 36 | Rekap absensi (`attendance.report`) | ✔ | ✔ | — | — | — | U | Tegakkan di server. |
+| **Pengaturan** | | | | | | | | |
+| 37 | Profil toko, jenis usaha | ✔ | — | — | — | — | S (RLS) | UI saat ini bisa dibuka semua peran, simpan ditolak server. |
+| 38 | Pajak | ✔ | — | — | — | — | S (`store.settings`) | Pakai `store.tax` yang nyata. |
+| 39 | Metode bayar dan info bank di struk | ✔ | — | — | — | — | - | Saat ini lokal dan terbuka untuk semua. |
+| 40 | Printer dan format struk (pengaturan **perangkat**) | ✔ | ✔ | ✔ | — | — | - | Disimpan lokal per perangkat. |
+| 41 | Buat, ubah, nonaktifkan cabang | ✔ | — | — | — | — | S | Org owner atau admin. |
+| 42 | Ganti cabang aktif | ✔ | ◐ | — | ◐ | ◐ | S | ◐ = hanya bila punya akses ke lebih dari satu cabang. Kasir hanya boleh aktif di satu cabang (aturan server). UI saat ini membatasi dengan `canManage` (`P-22`). |
+| 43 | Keluar | ✔ | ✔ | ✔ | ✔ | ✔ | U | Tersedia di drawer dan Pengaturan; belum di rail tablet. Di perangkat terdaftar, "Keluar" mengakhiri sesi karyawan dan kembali ke daftar nama; perangkat tetap terdaftar sampai dicabut Owner. |
+| 44 | Daftarkan dan cabut perangkat | ✔ | — | — | — | — | - | Baru (`D-17`). Hanya Owner (meminta kata sandi akun). Karena Manager kini memegang `staff.manage` (baris 33), izin ini memakai cek role Owner di server, bukan `staff.manage`. Jumlah perangkat tidak dibatasi; token berlaku sampai dicabut. [PO] |
+| 45 | Atur durasi kunci otomatis | ✔ | — | — | — | — | - | Baru (PK-06c). Per toko, default 5 menit. Memakai `store.settings`. [PO] |
+| 46 | Ganti PIN sendiri; wajib ganti PIN awal saat pertama masuk | ✔ | ✔ | ✔ | ✔ | ✔ | - | Baru (PK-06a). |
+
+## 4. Alur target
+
+Setiap alur menyebut kondisi **Sekarang** (dari kode), **Referensi** (Majoo, dari tangkapan layar), dan **Target**. Kolom Status: `ada`, `ubah`, `baru`.
+
+### A-01. Daftar akun, Atur Toko, sampai Dashboard (Owner)
+
+**Sekarang** [kode]: `/onboarding` → `/register` → `/verify-email` → tautan di email (deep link `etoong://auth-callback`) → `/login` → `/business-type` → `/business-profile` → `/initial-setup` → `/setup-complete` → `/dashboard`.
+
+**Referensi** [ref]: splash (Daftar/Masuk) → Daftar (email, nomor WhatsApp + OTP, sandi, konfirmasi sandi, kode referral, setuju ketentuan) → **Atur Toko 1/2 "Informasi Usaha"** (Nama Pemilik Usaha, Nama Usaha, Jenis Usaha lewat modal berpencarian, Lama Beroperasi lewat dropdown, Lokasi Usaha lewat picker) → langkah 2/2 berupa survei singkat → layar sinkronisasi dengan persen dan nama tahap (termasuk "Download Data Hak Akses") → tombol Mulai → layar Kasir.
+
+**Target**
+
+| # | Langkah | Isi | Server | Status |
+|---|---|---|---|---|
+| 1 | Landing | Tombol Daftar dan Masuk. | publik | ada |
+| 2 | Daftar akun | Nama lengkap, email, sandi (min 8), konfirmasi sandi, centang ketentuan. Tanpa WhatsApp OTP (`D-01`). | `signUp` | ada |
+| 3 | Verifikasi email | Tautan dikirim; app kembali lewat deep link. Kirim ulang dengan jeda 60 detik. | Auth | ada |
+| 4 | Masuk | Email dan sandi (hanya Owner). Hapus "Ingat Saya" dan tombol biometrik yang tidak berfungsi sampai benar-benar dibuat (`P-10`). Setelah perangkat terdaftar (langkah 7), Owner juga masuk lewat nama + PIN; email dan sandi tetap dipakai untuk mendaftarkan perangkat baru dan pemulihan. | `signInWithPassword` | ubah |
+| 5 | **Atur Toko 1/2: Informasi Usaha** | Satu layar dengan penanda "1/2": Nama pemilik (diisi dari nama lengkap, bisa diubah), Nama usaha (wajib), **Jenis usaha** (modal berpencarian, daftar di Lampiran D), Lama beroperasi, Alamat/lokasi (teks). | `save_business_type` + `save_business_profile` (boleh digabung jadi satu RPC atomik) | ubah |
+| 6 | **Atur Toko 2/2: Pengaturan awal** | Kelola stok (ya/tidak, default mengikuti jenis usaha), pajak (aktif/tidak dan tarif), ringkasan template yang akan dibuat (kategori produk dan kategori pengeluaran). Isi final = `D-03`. | `complete_business_onboarding` + simpan pengaturan | baru |
+| 7 | **Buat PIN Owner dan daftarkan perangkat** | Owner membuat PIN 6 digit, lalu perangkat ini didaftarkan sebagai perangkat toko (`D-17`). Boleh ditunda dan dilakukan dari Pengaturan, tetapi karyawan baru bisa masuk lewat nama + PIN hanya setelah ada perangkat terdaftar. | pembuatan PIN + pendaftaran perangkat | baru (PK-06c) |
+| 8 | Persiapan sistem | Progres dengan persen dan nama tahap. **Otomatis** menuju Dashboard setelah selesai, tanpa tombol manual. Layar sukses boleh tampil singkat. | `get_business_onboarding` | ubah |
+| 9 | Dashboard pertama | Kartu "Langkah berikutnya": tambah produk, atur printer, tambah karyawan (Pengaturan → Karyawan), buka kasir. | membaca data | baru (kelas 2) |
+
+**Aturan state** [kode, tetap]: `needs_business_type → needs_business_profile → needs_initial_sync → ready`. Router memaksa pengguna kembali ke langkah yang tertinggal, jadi onboarding aman dilanjutkan di perangkat lain. [usul] Langkah 2/2 menempati state `needs_initial_sync`: layar Pengaturan awal tampil lebih dulu, lalu Persiapan sistem. Tidak ada state baru. Bila langkah 1/2 digabung menjadi satu RPC, state langsung dari `needs_business_type` ke `needs_initial_sync`.
+
+**Template per jenis usaha (`D-06`)**: begitu jenis usaha dipilih, sistem membuat kategori produk awal dan **kategori pengeluaran awal** (sekarang tidak ada sama sekali, `P-07`), serta menyarankan default stok dan produk jasa. Isi usulan ada di Lampiran D. Tidak boleh ada percabangan kode lain per jenis usaha.
+
+**Celah yang ditutup alur ini:** `P-01`, `P-02` (mitigasi), `P-03`, `P-07`. (`P-10` dikerjakan di PK-07.)
+
+### A-02. Owner menambah karyawan dan role
+
+**Sekarang** [kode]: ada dua layar dan dua daftar yang tidak terhubung. (1) Pengaturan → "Hak Akses & Anggota Tim" → `/access` → "Tambah Anggota" (email + role) → RPC `upsert_store_member`; email **harus sudah terdaftar**, dan pencarian memakai `profiles.email` yang bisa diubah pengguna sendiri (`S-05`). (2) `/absensi/karyawan` → "Tambah Karyawan" (nama + PIN 4 sampai 6 digit) untuk absensi. Tidak ada undangan, tidak ada pembuatan akun dari dalam aplikasi, dan tidak ada Edge Function di repo.
+
+**Referensi** [ref]: Pengaturan → Karyawan → "Tambah Karyawan"; daftar berkolom Nama/Email dan Posisi/Outlet; role dipilih dari modal "Hak Akses" (satu pilihan, berpencarian); toggle "Kamera Absensi"; menu "Kata Sandi & PIN" terpisah. Layar Absensi memakai daftar karyawan yang sama: Pilih Karyawan, PIN pad, Clock In/Clock Out. Catatan di layar itu: masuk dan keluar wajib di perangkat yang sama.
+
+**Target (`D-17`, disetujui PO 13 November)**
+
+| # | Langkah | Isi | Status |
+|---|---|---|---|
+| 1 | Owner atau Manager: Pengaturan → **Karyawan** → Tambah karyawan | Nama, role, cabang, PIN awal 6 digit. **Tanpa email.** Owner boleh memilih Manager, Kasir, Gudang, Staf; Manager hanya boleh memilih Kasir, Gudang, Staf dan tidak boleh mengubah atau menonaktifkan Manager lain maupun Owner (`D-08`, PO 13 November; ditegakkan server di PK-04 dan PK-06b). Satu layar ini menggantikan Kelola Akses dan Kelola Karyawan. | ubah |
+| 2 | Server membuat **akun internal** | Akun tanpa email nyata dan tanpa kata sandi yang diketahui siapa pun; keanggotaan toko dengan role itu; `profiles.store_id` menunjuk cabang yang dipilih; baris karyawan terhubung ke akun (`employees.user_id`). **Tidak** membuat toko, organisasi, register, atau kategori placeholder. | baru |
+| 3 | PIN awal | Owner menetapkan PIN awal dan menyampaikannya. Saat pertama masuk, karyawan **wajib menggantinya** dengan PIN 6 digit miliknya sendiri; sebelum itu ia belum bisa memakai fitur apa pun. [PO] | baru |
+| 4 | Karyawan masuk | Pilih nama + PIN pada perangkat terdaftar (A-03). Menu dan izin mengikuti role. | baru |
+| 5 | Owner (dan Manager dalam batas di atas) mengelola | Daftar dengan status: Aktif, Nonaktif, Belum ganti PIN, Terkunci. Aksi: ubah role dan cabang, reset PIN (karyawan wajib mengganti lagi), nonaktifkan. Semua tercatat di audit. | ubah |
+| 6 | Nonaktifkan | Sesi yang sedang aktif dicabut dan nama hilang dari daftar masuk. Tidak ada layar buntu. | ubah |
+
+**Aturan**
+
+- Kasir hanya boleh aktif di satu cabang (aturan server yang sudah ada).
+- Karyawan tidak pernah punya kata sandi; pemulihan hanya lewat reset PIN oleh Owner (atau Manager untuk Kasir, Gudang, Staf; `D-13`).
+- **Migrasi karyawan lama:** karyawan di tabel `employees` (tanpa akun) diberi akun internal dan wajib membuat PIN 6 digit baru saat pertama masuk; PIN lama (4 sampai 6 digit) tidak dipakai lagi. Akun email yang sudah ada tetap bisa masuk dengan email dan sandi, dan ditambahkan ke daftar nama dengan PIN (wajib dibuat pada masuk berikutnya).
+- Toggle "Kamera Absensi" dan foto absensi: kelas 3 (tidak dibuat sekarang).
+- Undangan email untuk orang yang sudah punya akun sendiri: kelas 2.
+
+**Celah yang ditutup:** `P-05`, `P-06`, `S-05`, `S-13`. `P-04` tidak berlaku lagi untuk karyawan tanpa email.
+
+### A-03. Masuk di perangkat bersama: perangkat terdaftar, nama + PIN, kunci otomatis
+
+**Referensi** [ref]: layar masuk PIN dengan dropdown nama pengguna dan PIN pad 6 digit; tutup kasir meminta PIN; setelah tutup tampil "Halo {nama}, sudah siap menerima pesanan?" dengan tombol Buka Kasir; layar Absensi memakai pilihan karyawan + PIN pad yang sama.
+**Sekarang** [kode]: satu akun email per orang. PIN hanya untuk absensi (4 sampai 6 digit di tabel `employees`), diverifikasi di client tanpa pembatasan percobaan di server (`S-03`). Tidak ada kunci layar.
+
+**Target** [PO: 13 November; mekanisme teknis di `D-17`]
+
+1. **Perangkat terdaftar.** Owner login dengan email dan sandi sekali, lalu mendaftarkan perangkat. Perangkat menyimpan token terbatas di penyimpanan aman; sesi Owner tidak perlu tetap tersimpan. Owner dapat melihat dan mencabut perangkat di Pengaturan → Perangkat.
+2. **Masuk lewat nama + PIN.** Layar masuk menampilkan daftar nama karyawan toko (termasuk Owner). Karyawan memilih namanya dan memasukkan PIN 6 digit. Server memeriksa lalu membuka sesi **atas nama orang itu**.
+3. **Role otomatis.** Role sudah diatur Owner di Pengaturan → Karyawan dan tersimpan di server, sehingga begitu nama dipilih menu dan izin langsung sesuai role itu. Karyawan tidak memilih role sendiri.
+4. **PIN awal.** PIN yang ditetapkan Owner wajib diganti pada masuk pertama dan setelah setiap reset.
+5. **Kunci otomatis.** Bila aplikasi tidak disentuh selama durasi yang diatur Owner di Pengaturan (per toko; **default 5 menit**; pilihan 1, 2, 5, 10, 15 menit atau mati) [PO], layar terkunci. Layar kunci menampilkan nama pengguna aktif dan PIN pad. Membukanya **memakai PIN** pengguna itu, dengan tombol "Ganti pengguna". Isi keranjang yang sedang berjalan tidak hilang. Tombol gembok di POS mengunci layar secara manual.
+6. **Ganti pengguna.** Pilih nama lain + PIN. Perangkat hanya memegang **satu sesi aktif**; sesi sebelumnya berakhir.
+7. **Batas percobaan.** 5 PIN salah berturut-turut mengunci akun itu 15 menit, dihitung server (berlaku untuk masuk, buka kunci, step-up, dan absensi).
+8. **Step-up.** Tutup kasir [PO], void, tutup paksa shift orang lain, dan reset PIN meminta PIN ulang yang diverifikasi server (`D-13`).
+9. **Keluar.** Mengakhiri sesi dan kembali ke daftar nama; perangkat tetap terdaftar. Hanya pencabutan oleh Owner yang mengembalikan perangkat ke login email.
+10. **Absensi.** Layar Pilih Karyawan + PIN pad + Clock In/Clock Out memakai daftar dan PIN yang sama (`D-05`). Server memverifikasi PIN karyawan yang dipilih dan menerapkan batas percobaan; aksi dilakukan dari sesi pengguna aktif yang punya `attendance.clock`.
+11. **Offline.** [PO, 13 November] Saat perangkat offline, hitung waktu diam (idle) untuk kunci otomatis ikut berhenti, sehingga layar tidak terkunci dan aplikasi tidak keluar sendiri. Kunci kembali normal begitu online. Ganti pengguna memerlukan koneksi; verifikasi PIN lokal menunggu M4 (PK-09). Pengguna yang sesinya sedang aktif tetap bisa bekerja (Saved Order tetap tersedia). [usul] Tombol gembok manual dinonaktifkan saat offline, karena membuka kembali butuh verifikasi PIN di server.
+
+**Pendekatan yang ditolak:** satu akun perangkat bersama milik Owner dengan "profil" karyawan di tingkat aplikasi. Server hanya melihat satu `auth.uid()`, sehingga audit per orang, satu shift per kasir (`opened_by`, indeks unik per kasir), dan RLS tidak lagi bermakna; siapa pun yang menguasai perangkat juga memegang hak Owner. Ini bertentangan dengan prinsip produk 2 dan 6 di `PRD.md` bagian 2.
+
+### A-04. Alur harian kasir
+
+**Target** (menyatukan M2D dan M2E; keputusan koreksi pasca-tutup sudah disepakati PO)
+
+```text
+Masuk (pilih nama + PIN) -> [Gate "Sudah siap menerima pesanan?" bila belum ada shift]
+  -> Buka Kasir (pilih register, modal awal, catatan)
+  -> Jual (cari/scan -> keranjang -> diskon -> bayar Tunai/EDC/Transfer -> struk)
+       |- Simpan pesanan, bayar nanti
+       |- Catat pengeluaran (sumber dana: Uang laci / Bukan laci)
+       |- Kas masuk / kas keluar manual
+       |- Void (Owner/Manager, alasan + PIN)
+  -> Tutup Kasir: tekan Tutup -> PIN -> konfirmasi -> Laporan Tutup Kasir
+       (centang: Cetak laporan, Cetak barang/jasa terjual) -> Tutup Kasir final -> cetak
+  -> kembali ke Gate "Buka Kasir" (besok diulang)
+```
+
+| # | Langkah | Aturan | Status |
+|---|---|---|---|
+| 1 | Gate "Buka Kasir" di POS | Muncul bila register terpilih belum punya shift terbuka milik pengguna. Sekarang aplikasi baru menolak saat tombol bayar ditekan. | baru (PK-02) |
+| 2 | Buka Kasir | Satu shift terbuka per register dan per kasir (DB sudah memaksa). Modal awal boleh 0. | ada |
+| 3 | Jual | Pajak, stok, harga, diskon divalidasi server. Hanya Tunai/EDC/Transfer. | ada |
+| 4 | Pengeluaran | Semua sumber wajib shift terbuka. `drawer` mengurangi **kas laci**, `non_drawer` hanya mengurangi hasil operasional. Penjualan tunai tidak dikurangi. | ubah (PK-01) |
+| 5 | Void | Pembatalan atas transaksi dari shift yang sudah tutup dibukukan ke shift terbuka milik pelaku, lalu shift terbuka di register yang sama, lalu **shift terakhir** sebagai "koreksi setelah tutup". Snapshot shift tutup **tidak pernah berubah**. | ubah (PK-01) |
+| 6 | Tutup Kasir | Urutan: PIN → konfirmasi → laporan → tutup final → cetak. Uang fisik dihitung dan alasan selisih tetap wajib. | baru (PK-02) |
+| 7 | Laporan Tutup Kasir | Modal awal; pendapatan per metode; pengeluaran per sumber dana beserta rincian; barang dan jasa terjual; kas seharusnya, kas dihitung, selisih; pesanan tersimpan belum dibayar (peringatan, tidak memblokir). Dibekukan saat tutup agar cetak ulang identik. | baru (PK-02) |
+
+Catatan: "Biaya layanan" (service charge) yang ada di Majoo [ref] tidak dibuat (`D-14`).
+
+### A-05. Produk, stok, dan pembelian
+
+Urutan target: **Tambah produk** (kategori, SKU, barcode, harga, stok awal) → **Pembelian** (faktur draft → terima barang → stok masuk) → **Mutasi stok** (penjualan, void, penerimaan, opname, koreksi) → **Opname** (sesi → hitung → ajukan → review → setujui → posting). [kode, sudah ada]
+
+Referensi Majoo [ref]: Inventori terdiri atas Faktur Pembelian, Stok Opname, Terima Mutasi Stok, dan Stok Terbuang; produk punya tab per kanal jual dan satuan. Belum ada di Etoong: **Stok Terbuang** (rusak/kedaluwarsa) dan **mutasi antar cabang** (kelas 2).
+
+Perbaikan wajib sebelum UAT: layar kelola kategori produk (`P-23`), filter Stok Opname yang rusak (`P-12`), soft delete produk (`P-16`), tabel opname tidak boleh ditulis langsung (`S-02`).
+
+### A-06. Laporan dan Rekap Kas (Owner, Manager)
+
+- **Rekap Kas harian**: pencatatan dan riwayat pengeluaran saja, termasuk total pengeluaran, sumber dana, dan catatan sumber dana. [PO]
+- **Laporan**: periode, cabang atau semua cabang, register, shift, metode bayar; pendapatan, transaksi, pengeluaran per sumber, **sisa kas tunai** = penjualan tunai − pengeluaran laci, dan hasil operasional; PDF dan Excel. Filter register/shift memuat pengeluaran yang tercatat pada dimensi itu. [kode, ada]
+- Majoo punya 11 kategori laporan: Ringkasan Penjualan, 10 Laporan Teratas, Komisi, Void, Kasir, Kas Kasir, Produk Terjual, Jenis Bayar, Kepuasan Pelanggan, Lainnya, Penjualan Deposit [ref]. Usulan kelas 2 untuk Etoong: tab **Void**, **Kasir**, **Produk Terjual**, dan **Jenis Bayar** yang lebih lengkap. Laba rugi (HPP) kelas 2.
+
+### A-07. Multi-cabang
+
+Owner membuat cabang (nama, alamat, telepon, jenis usaha, stok). Cabang baru langsung `ready` tanpa wizard. Anggota diberi akses per cabang lewat `store_members`; kasir hanya boleh aktif di satu cabang. Ganti cabang aktif lewat `switch_active_branch`. [kode]
+
+Celah: tidak ada layar organisasi; `organizations.name` tetap "Toko baru" setelah onboarding (`P-03`); tidak ada batas jumlah cabang; `update_branch_profile` dan `set_branch_active` tidak diaudit (`S-08`).
+
+## 5. Inventaris fitur saat ini
+
+Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di layar. "Gate server" = penegakan di RPC atau RLS. [kode]
+
+| ID | Fitur | Rute atau layar | Status | Gate UI | Gate server | Catatan |
+|---|---|---|---|---|---|---|
+| F-01 | Landing, daftar, masuk, lupa dan reset sandi | `/onboarding`, `/register`, `/login`, `/reset-password` | LENGKAP | publik | Auth | "Ingat Saya" tidak berfungsi; biometrik hanya snackbar (`P-10`) |
+| F-02 | Verifikasi email | `/verify-email` | LENGKAP | status akses | Auth | Login ditolak bila email belum terverifikasi |
+| F-03 | Onboarding usaha | `/business-type`, `/business-profile`, `/initial-setup`, `/setup-complete` | LENGKAP | status akses | `assert_verified_owner` | Jenis usaha hanya label (`P-01`) |
+| F-04 | Detail akun | Pengaturan → Detail Akun | SEBAGIAN | — | — | Read-only; tidak ada ubah nama atau sandi (`P-24`) |
+| F-05 | Dashboard | `/dashboard` | LENGKAP | tidak ada | `get_daily_summaries` tanpa cek izin (`S-04`) | Notifikasi hanya stok rendah |
+| F-06 | Riwayat transaksi, detail, cetak ulang, void | `/all-transactions` | LENGKAP | tombol Batalkan tanpa gate | `pos.void` + guard shift tutup | Void tidak terlihat lagi (`P-17`) |
+| F-07 | Katalog POS | `/pos` | LENGKAP | tidak ada | `pos.sell` saat checkout | — |
+| F-08 | Keranjang dan pembayaran | `/cart` | LENGKAP | tidak ada | `pos.sell` | Tunai/EDC/Transfer; diskon nominal saja; pajak eksklusif dari subtotal |
+| F-09 | Saved Order | sheet "Pesanan Tersimpan" | LENGKAP | — | `pos.sell` | Local-first (Drift + outbox); satu-satunya fitur offline |
+| F-10 | Struk | dialog pratinjau | SEBAGIAN | — | — | Thermal Bluetooth dan PDF sistem; kirim digital tidak terhubung (`P-18`) |
+| F-11 | Produk | `/products`, form | LENGKAP | hanya blok koreksi stok | `products.manage` (RLS) | Hard delete (`P-16`); tanpa foto, import, scan |
+| F-12 | Kategori produk | — | SEBAGIAN | — | RLS `products.manage` | Tidak ada layar kelola (`P-23`) |
+| F-13 | Mutasi dan koreksi stok | `/inventory` | LENGKAP | `inventory.view`, `inventory.adjust` | sesuai | — |
+| F-14 | Pembelian, supplier, terima barang | `/purchasing*` | LENGKAP | `purchasing.*` | sesuai | — |
+| F-15 | Stok opname | `/stock-opname*` | SEBAGIAN | sebagian | RPC sesuai; **tabel bisa ditulis langsung** (`S-02`) | Filter status rusak (`P-12`) |
+| F-16 | Register | `/settings/registers` | LENGKAP | `shift.manage` (rute) | cek role `owner` (`S-09`) | — |
+| F-17 | Shift kasir | `/cash-shift` | SEBAGIAN | `shift.*` | sesuai | Angka nol (`P-08`); tanpa PIN; tanpa laporan tutup (`P-09`) |
+| F-18 | Rekap Kas, pengeluaran, kategori pengeluaran | `/rekap-kas*` | LENGKAP (fungsional) | hanya feature flag | RLS hanya cek toko (`S-06`) | Tanpa sumber dana (PK-01) |
+| F-19 | Laporan, PDF, Excel | `/reports` | LENGKAP | tidak ada | `reports.view` di RPC | Tanpa laba rugi |
+| F-20 | Absensi dan karyawan | `/absensi*` | LENGKAP | sebagian | RPC sesuai; tabel dan `pin_hash` bermasalah (`S-01`, `S-03`) | Tile Pengaturan terkunci (`P-13`) |
+| F-21 | Kelola akses dan anggota | `/access` | SEBAGIAN | `staff.manage` | `staff.manage` | Harus karyawan berakun email (`P-04`); nama anggota kosong (`P-05`). Akan digantikan layar Karyawan (`D-17`) |
+| F-22 | Cabang | `/branches` | LENGKAP | rute tanpa guard | RPC org owner/admin | `P-22`, `P-03` |
+| F-23 | Pengaturan toko | `/settings*` | SEBAGIAN | hampir tanpa gate | `stores` UPDATE butuh `store.settings` | Banyak yang dekoratif (`P-11`) |
+| F-24 | Audit log | DB saja | SEBAGIAN | tidak ada layar | baca butuh `reports.view` | Banyak aksi tidak dicatat (`S-14`) |
+| F-25 | Offline | Saved Order saja | SEBAGIAN | — | — | Checkout dan shift tetap online |
+
+**Navigasi saat ini.** Drawer ponsel: Beranda, Kasir, Katalog Produk, Stok Opname, Pembelian, Mutasi Stok, Shift Kasir, Rekap Kas, Absensi, Laporan, Pengaturan Toko, Kelola Cabang, Kelola Akses, Riwayat Transaksi, Keluar Akun. Rail tablet: Beranda, Kasir, Produk, Pembelian, Opname, Mutasi, Shift, Rekap Kas, Absensi, Laporan, Pengaturan, Cabang. Perbedaan keduanya adalah `P-15`. Rincian rute di Lampiran B.
+
+## 6. Daftar celah, bug, dan dokumen usang
+
+### 6.1 Keamanan (S)
+
+| ID | Tingkat | Celah | Bukti | Perbaikan target | Paket |
+|---|---|---|---|---|---|
+| S-01 | **Tinggi** | `employees.pin_hash` terbaca oleh semua pemegang `attendance.view` (kasir, gudang, staf). Hash bcrypt PIN 4 digit mudah dipecahkan offline. | Grant SELECT seluruh kolom (`phase5_employees_attendance.sql`) | Hanya kolom non-rahasia yang bisa di-SELECT; hash dipindah ke tabel tanpa akses client | PK-03 |
+| S-02 | **Tinggi** | Tabel opname (`stock_opname_sessions`, `stock_opname_items`) bisa ditulis langsung semua anggota toko; alur hitung → review → setujui → posting bisa dilewati. | Policy hanya cek toko (`supabase/archive/legacy_sql/create_stock_opname_tables.sql`; tidak ada migration pengganti) | Migration baru: cabut tulis langsung; semua tulis lewat RPC; ubah test yang memakai tulis langsung | PK-03 |
+| S-03 | **Tinggi** | `attendance_records` bisa di-INSERT/UPDATE langsung; `employee_clock_in` tidak memverifikasi PIN; `verify_employee_pin` tanpa batas percobaan. | `phase5` grant dan RPC | Cabut tulis langsung; PIN diverifikasi dan dikunci di server | PK-03, PK-06a |
+| S-04 | **Tinggi** | Data finansial terbuka untuk semua anggota: `get_daily_summaries` tanpa cek izin; `transactions` dan `transaction_items` terbaca semua anggota. | `financial_reports` (SECURITY INVOKER), policy legacy | Cek `reports.view`; kasir hanya transaksi miliknya (hari ini) | PK-03 |
+| S-05 | Sedang-Tinggi | `profiles.email` bisa diubah pengguna sendiri, tidak unik; `upsert_store_member` mencari email di sana dengan `LIMIT 1` tanpa urutan. Penyerang bisa mengisi email korban. | `phase0` grant, `organization_multibranch` | Cabut UPDATE `email`; pensiunkan pencarian email di `upsert_store_member` (karyawan dibuat tanpa email, `D-17`) | PK-06b |
+| S-06 | Sedang | Pengeluaran dan kategori pengeluaran bisa ditulis semua anggota; `created_by` bisa dipalsukan. Baris masuk ke ledger yang tidak bisa diubah. | policy legacy `daily_expenses` | Izin `expenses.record` dan `expenses.manage`; `WITH CHECK created_by = auth.uid()` | PK-04 |
+| S-07 | Sedang | Izin tidak ditegakkan: `pos.discount`, `products.price.edit`, `store.tax`, `attendance.report`. Gudang bisa mengubah harga jual. | hanya ada di seed | Tegakkan di server dan UI | PK-04 |
+| S-08 | Sedang | Admin organisasi setara owner di semua cabang; aksi organisasi dan cabang tidak diaudit. | `private_store_role_of` | Putuskan `D-09`; catat audit | PK-04 |
+| S-09 | Sedang | Kelola register memakai cek **role** `owner`, bukan permission. | `register_expand` | Pakai permission yang tercatat di matriks | PK-04 |
+| S-10 | Rendah-Sedang | `post_stock_opname` dapat menyetujui sendiri bila status bukan `awaiting_approval`. | `stock_opname` | Pisahkan pembuat dan penyetuju | kelas 2 |
+| S-11 | Rendah-Sedang | Kasir membaca semua shift dan movement di toko. | policy `cash_shifts` | Batasi ke milik sendiri kecuali `shift.manage` atau `reports.view` | PK-03 |
+| S-12 | Rendah | `assign_employee_branch` bisa menugaskan ke cabang mana pun dalam organisasi tanpa cek akses; tidak diaudit. | `phase5` | Cek akses cabang tujuan; audit | kelas 2 |
+| S-13 | Rendah | Pesan error penambahan anggota membedakan email terdaftar atau tidak (enumerasi). | `upsert_store_member` | Hilang karena karyawan dibuat tanpa email dan jalur email dipensiunkan | PK-06b |
+| S-14 | Rendah | Audit log tidak mencakup harga produk, pengaturan toko dan pajak, supplier, operasi karyawan, pengeluaran. | `store_activity_log` | Tambah aksi penting | PK-04 |
+
+### 6.2 Alur dan produk (P)
+
+| ID | Gap | Bukti | Paket |
+|---|---|---|---|
+| P-01 | Jenis usaha hanya label; hanya 5 nilai; daftar tersebar di 5 tempat (Dart `businessTypeOptions`, ikon, form cabang, CHECK `stores_business_type_check`, 3 RPC). | `business_onboarding.dart`, `phase1_business_onboarding.sql` | PK-05 |
+| P-02 | Toko, organisasi, register, dan 3 kategori produk dibuat saat `signUp`, sebelum verifikasi email; pendaftar yang tidak verifikasi meninggalkan baris yatim. | trigger `handle_new_user` | PK-05 (mitigasi, `D-02`) |
+| P-03 | `organizations.name` tetap "Toko baru" setelah onboarding. | `save_business_profile` hanya mengubah `stores.name` | PK-05 |
+| P-04 | Karyawan harus sudah mendaftar sendiri dengan email dan melewati wizard toko placeholder miliknya. Tidak berlaku lagi untuk karyawan tanpa email (`D-17`). | `upsert_store_member` | PK-06b |
+| P-05 | Daftar anggota kemungkinan menampilkan "Pengguna" dan menu ubah peran mengirim email kosong, karena `profiles` hanya terbaca untuk baris sendiri. [inferensi] Selesai bila daftar diambil dari tabel karyawan. | `rbac_service.dart`, policy `profiles` | PK-06b |
+| P-06 | Anggota yang dinonaktifkan terjebak di `/access-error` yang tidak punya tombol Keluar. | `app_router.dart` | PK-06b |
+| P-07 | Tidak ada kategori pengeluaran awal untuk toko baru; kategori produk awal sama untuk semua jenis usaha. | trigger `trg_seed_product_categories` (fungsi `seed_default_product_categories`) | PK-05 |
+| P-08 | Layar Shift Kasir menampilkan angka nol. | `cash_shift_providers.dart`, `get_active_cash_shift_v2` | PK-01 (kode lokal selesai; menunggu `db push`) |
+| P-09 | Tidak ada Laporan Tutup Kasir, PIN tutup kasir, dan gate "Buka Kasir". | — | PK-02 |
+| P-10 | "Ingat Saya" tidak dipakai logika mana pun; "Masuk dengan Biometrik" hanya snackbar. | `login_screen.dart` | PK-07 |
+| P-11 | Pengaturan dekoratif: pajak inklusif, biaya layanan, biaya kemasan, biaya custom, Dine In/Take Away/Delivery, QRIS/Transfer, pengiriman, jam buka. Tersimpan lokal dan tidak dipakai di total atau struk. Snackbar sukses muncul sebelum simpan selesai, dan teks audit pajak ditulis "- Pemilik" untuk semua peran. | `settings_provider.dart`, `tax_settings_screen.dart` | PK-07 (`D-10`) |
+| P-12 | Chip filter Stok Opname memakai status lama (`in_progress`, `completed`), tidak cocok dengan status server (`counting`, `review`, `awaiting_approval`, `posted`). | `stock_opname_list_screen.dart` | PK-07 |
+| P-13 | Tile "Presensi Karyawan" di Pengaturan terkunci permanen walau modul aktif. | `settings_screen.dart` | PK-07 |
+| P-14 | Lima layar di ponsel tanpa tombol menu atau kembali: Pembelian, Opname, Mutasi, Shift, Kelola Akses. | `AppBar` tanpa `leading` | PK-07 |
+| P-15 | Drawer dan rail tidak konsisten (Opname, Kelola Akses, Riwayat Transaksi, Keluar Akun, cabang aktif). | `app_drawer.dart`, `app_nav_rail.dart` | PK-04 |
+| P-16 | Hapus produk adalah hard delete tanpa gate dan tanpa penanganan khusus bila sudah dipakai. | `product_service.dart` | PK-08 (`D-12`) |
+| P-17 | Transaksi void tidak bisa dilihat lagi dari UI (filter `completed`), tidak ada jejak visual. | `transaction_service.dart` | PK-07 |
+| P-18 | Tombol "Simpan PDF" memanggil printer sistem; `shareReceiptPdf` tidak terhubung. | `receipt_preview.dart` | kelas 2 |
+| P-19 | Nama pesanan default "Dine In" di struk walau Dine In dimatikan di Pengaturan. | `cart_screen.dart` | PK-07 |
+| P-20 | Pesan error mentah (`'Gagal ...: $e'`) di Rekap Kas, void, laporan; tidak ada util pemetaan terpusat. | beberapa layar | PK-07 |
+| P-21 | Batas percobaan PIN absensi dihitung di client. | `attendance_screen.dart` | PK-06a |
+| P-22 | Ganti cabang dibatasi `branch.canManage`, sehingga non-manajer multi-cabang tidak bisa berganti. [inferensi] | `branch_management_screen.dart` | PK-04 |
+| P-23 | Tidak ada layar kelola kategori produk (ubah nama, nonaktifkan). | — | PK-08 |
+| P-24 | Tidak ada ubah nama, email, atau sandi saat sudah login. | `Detail Akun` read-only | kelas 2 |
+| P-25 | Versi aplikasi di drawer di-hard-code; tidak ada indikator status online seperti di aplikasi referensi [ref]. | `app_drawer.dart` | kelas 2 |
+
+### 6.3 Dokumen usang
+
+Dicatat di Lampiran C (`DOC-01` sampai `DOC-06`).
+
+## 7. Fitur POS UMKM yang belum ada, diurutkan kelas prioritas
+
+Kelas: **1** wajib sebelum UAT, **2** setelah UAT, **3** nanti, **4** tidak dikerjakan. Pengelompokan ini adalah usulan (`D-14`).
+
+| Fitur | Status di kode | Kelas | Referensi Majoo [ref] |
+|---|---|:-:|---|
+| Pengeluaran bersumber dana laci dan koreksi pasca-tutup | tidak ada | **1** | Tutup kasir memisahkan "Tunai" dan "Saldo Akhir" |
+| Laporan Tutup Kasir, PIN tutup kasir, cetak, gate Buka Kasir | tidak ada | **1** | Alur tutup kasir lengkap |
+| Penegakan role dan penutupan celah keamanan | sebagian | **1** | Daftar role bawaan |
+| Layar kategori produk | tidak ada | **1** | Menu Produk & Kategori |
+| Pelanggan sederhana (nama, telepon, "tanpa nama" otomatis) | tidak ada | 2 | "+ Pelanggan" di POS, ID otomatis "#noname-…" |
+| Diskon persen, diskon per item, batas diskon per peran | sebagian | 2 | Ikon diskon/promo di keranjang |
+| Pajak inklusif dan mode hitung pajak | dekoratif | 2 | Tiga mode pajak: harga termasuk pajak, sebelum diskon, setelah diskon |
+| Jenis order per transaksi (dine-in, take away, delivery) | dekoratif | 2 | "Jenis Order" di POS |
+| Struk digital (bagikan WhatsApp, email) | tidak terhubung | 2 | "Bagikan Struk", "Kirim - WhatsApp/Email/SMS" |
+| Refund atau retur sederhana | tidak ada (hanya void penuh) | 2 | Kartu "Refund" di laporan |
+| Scanner barcode **Bluetooth atau USB** (bekerja seperti keyboard di kolom pencarian) | belum diverifikasi apakah pencarian POS mencocokkan barcode | 3 (ditunda: target pasar belum mencakup retail kemasan, swalayan, atau minimarket) [PO] | Ikon barcode di pencarian POS |
+| Scan barcode lewat kamera, import produk, foto produk | tidak ada | 2 | Ikon barcode di pencarian POS |
+| Laporan laba rugi (HPP) dan laporan Void, Kasir, Produk Terjual | tidak ada | 2 | Kategori laporan |
+| QRIS di checkout | tidak ada | 2 | Menu "Pembayaran Nontunai" |
+| Stok terbuang dengan alasan terstruktur (Rusak, Hilang, Kedaluwarsa, Lainnya), opname per kategori, mutasi antar cabang | tidak ada | 2 | Inventori: Stok Terbuang, Terima Mutasi Stok |
+| Ubah profil dan sandi saat login | tidak ada | 2 | Menu "Kata Sandi & PIN" |
+| Undangan email untuk orang yang sudah punya akun sendiri | tidak ada | 2 | Daftar karyawan berkolom Nama/Email |
+| Promo, voucher, bundle | tidak ada | 3 | Menu Promo |
+| Varian, modifier, topping, catatan item | tidak ada | 3 | — |
+| Meja atau denah, split bill; role Waiter | tidak ada | 3 | Role Waiters |
+| Piutang, utang, kas bon | tidak ada | 3 | — |
+| Loyalty | tidak ada | 3 | — |
+| Kamera absensi (foto saat absen) | tidak ada | 3 | Toggle "Kamera Absensi"; di layar Absensi tertulis foto absensi tidak tersedia di versi berlangganan tertentu |
+| Clock-in dan clock-out wajib di perangkat yang sama | tidak ada | 2 (butuh perangkat terdaftar, D-17) | Catatan di layar Absensi: "Presensi masuk dan keluar wajib dilakukan pada perangkat yang sama" |
+| Customer display | tidak ada | 3 | "Interactive Display" |
+| Notifikasi push | tidak ada | 3 | Lonceng notifikasi |
+| Multi-printer (Bill, Dapur, Checker, Label) | satu printer | 3 | Dropdown cetak: Bill, Checker, Dapur, Surat Jalan, Label |
+| Offline cash POS | rencana M4 | 3 | — |
+| Integrasi GrabFood, GoFood, GrabMart | — | 4 | Tab kanal di form produk |
+| Payroll, komisi | — | 4 | Laporan Komisi |
+| Biaya layanan (service charge) | — | 4 | "Penerimaan Biaya Layanan" |
+| Multi-bahasa, verifikasi WhatsApp OTP | — | 4 | Pengaturan Bahasa, daftar dengan OTP |
+
+## 8. Keputusan dan pendekatan
+
+Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak dipilih dicatat agar tidak dibahas ulang.
+
+### D-01. Verifikasi akun
+
+- Pilihan: (a) email dengan tautan, (b) nomor WhatsApp dengan OTP seperti Majoo [ref].
+- **Rekomendasi: (a).** Sudah ada dan berfungsi. OTP WhatsApp butuh penyedia berbayar dan data nomor, dan tidak dibutuhkan untuk tujuan produk.
+
+### D-02. Kapan toko dan organisasi dibuat
+
+- Pilihan: (a) tetap saat `signUp` lalu bersihkan akun yang tidak pernah verifikasi, (b) tunda sampai email terverifikasi lewat RPC baru.
+- **Rekomendasi: (a).** Kode memakai `stores.id = user id` di banyak tempat (register default, organisasi lama, `assert_verified_owner`). Pilihan (b) menyentuh trigger, router, bootstrap, dan banyak test dengan manfaat kecil. Konsekuensinya baris yatim tetap ada sampai pembersih berjalan. Pembersih (dikerjakan di PK-05): fungsi khusus `service_role` yang menghapus akun dengan `email_confirmed_at` kosong dan umur lebih dari 7 hari (baris turunan ikut terhapus lewat cascade). Pembersih tidak boleh menyentuh akun internal karyawan (`D-17`): akun itu ditandai di metadata dan sudah terkonfirmasi. Dijalankan manual lewat runbook dengan approval seperti mutasi hosted lain; penjadwalan otomatis (mis. `pg_cron`) ditunda ke kelas 2.
+
+### D-03. Isi Atur Toko langkah 2/2
+
+- Pilihan: (a) survei singkat seperti Majoo [ref], (b) **Pengaturan awal** (stok, pajak, ringkasan template), (c) tanpa langkah kedua.
+- **Rekomendasi: (b).** Survei tidak membantu pengguna menjalankan toko. Pengaturan awal menyiapkan dua hal yang paling sering salah diatur di awal.
+- **Jawaban PO (13 November):** Atur Toko berisi nama pemilik usaha, nama usaha, jenis usaha, dan lokasi usaha, mengikuti referensi Majoo; lokasi usaha dipilih lewat provinsi dan kota seperti Majoo. **Belum diputuskan:** isi langkah 2/2 (rekomendasi (b) belum dikonfirmasi) dan apakah "Lama Beroperasi" dipakai. Keputusan final dikunci sebelum PK-05 dimulai.
+
+### D-04. Model identitas karyawan
+
+| Pendekatan | Isi | Kelebihan | Kekurangan |
+|---|---|---|---|
+| A. Karyawan dengan email | Karyawan daftar sendiri atau diundang lewat email; pilih nama + PIN setelah login penuh sekali per perangkat | Mudah dibangun, tanpa komponen server baru | Memaksa karyawan punya email; tidak sesuai maksud PO. **Cadangan** bila spike `PK-06s` gagal. |
+| B. Profil di satu akun perangkat | Perangkat memegang sesi Owner; karyawan hanya profil di aplikasi | UX paling cepat | **Ditolak.** Server hanya melihat satu pengguna; audit per orang, shift per kasir, RLS, dan izin tidak bermakna; penguasa perangkat memegang hak Owner. |
+| **C. Karyawan tanpa email, akun internal, perangkat terdaftar** | Detail di `D-17` | Pengalaman sesuai maksud PO; server tetap tahu siapa melakukan apa; menutup `P-05`, `P-06`, `S-03`, `S-05`, `P-21` | Butuh Edge Function, tabel perangkat, migrasi karyawan lama, dan review keamanan |
+
+- **Keputusan PO (13 November): C.** Dikerjakan sebagai `PK-06a` (PIN per akun), `PK-06s` (spike), `PK-06b` (karyawan tanpa email), dan `PK-06c` (perangkat terdaftar, nama + PIN, kunci otomatis). Semuanya terjadwal; tidak ada yang opsional.
+
+### D-05. Karyawan absensi dan akun login
+
+- **Keputusan PO (13 November): disatukan**, mengikuti layar Absensi di referensi (Pilih Karyawan, PIN pad, Clock In/Clock Out, tombol Daftar Kehadiran) [ref]. Satu daftar orang dan satu PIN untuk masuk dan untuk absen.
+- Konsekuensi di data: `employees.user_id` terhubung ke akun internal (`D-17`). Setelah migrasi tidak ada lagi karyawan tanpa akun; `user_id` hanya boleh kosong pada data lama sebelum migrasi dijalankan. PIN lama diganti PIN 6 digit baru (wajib dibuat saat pertama masuk).
+- Pengelolaan karyawan menjadi satu layar di Pengaturan → Karyawan (A-02). Rute `/absensi/karyawan` dan `/access` dipensiunkan.
+
+### D-06. Jenis usaha dan template
+
+- Pilihan: (a) perluas `CHECK` dan daftar di 5 tempat, (b) tabel `business_types` (kode, label, kelompok, template) dengan RPC daftar, (c) teks bebas.
+- **Rekomendasi: (b).** Satu sumber kebenaran; daftar bisa ditambah lewat migration data; 5 kode lama dipetakan ke kode baru agar data lama aman. Daftar dan template usulan ada di Lampiran D.
+- **Jawaban PO (13 November):** jenis usaha khusus UMKM (kopi/coffee shop, warung makan, toko baju, toko buku, toko pizza, dan sejenisnya); tanpa swalayan, minimarket, atau supermarket. Daftar final dikunci di PK-05.
+
+### D-07. Role Waiter (pramusaji)
+
+- **Rekomendasi: tidak dibuat sekarang.** Waiter hanya bermakna bila ada meja dan pengambilan pesanan (kelas 3). Sementara itu Kasir menutup kebutuhan.
+
+### D-08. Manager mengelola anggota
+
+- Pilihan: (a) hanya Owner, (b) Manager boleh mengelola Kasir/Gudang/Staf tetapi tidak Manager.
+- **Keputusan PO (13 November): (b).** Manager boleh menambah dan mengubah Kasir, Gudang, dan Staf. Manager tidak boleh menambah, mengubah, atau menonaktifkan Manager lain maupun Owner, dan tidak boleh menetapkan role Manager atau Owner. Tetap hanya Owner: perangkat terdaftar, ubah email atau sandi, dan reset PIN Owner.
+- **Penegakan** dikerjakan di PK-04 (izin `staff.manage` masuk seed Manager dan batasan role target di RPC) dan PK-06b (Edge Function karyawan: pemanggil Owner atau Manager; Manager ditolak bila role target atau role baru adalah Manager atau Owner). Bukan bagian PK-01. Sampai itu selesai, perilaku server saat ini (Manager tanpa `staff.manage`) tidak berubah.
+- Matriks 3.4 baris 33 dan 34, A-02, dan `D-17` sudah diselaraskan.
+
+### D-09. Admin organisasi
+
+- Pilihan: (a) pertahankan setara owner dan tambahkan audit, (b) hapus pemetaan.
+- **Rekomendasi: (a).** Tidak ada UI untuk menetapkan admin, jadi risikonya terbatas pada data yang sudah ada. Tambahkan audit (`S-08`) dan dokumentasikan.
+
+### D-10. Pengaturan dekoratif
+
+- **Keputusan PO (13 November): (a)**, disembunyikan sampai berfungsi dan dibutuhkan. Dikerjakan di PK-07.
+- Pilihan: (a) sembunyikan sampai berfungsi, (b) implementasikan sekarang, (c) biarkan.
+- **Rekomendasi: (a) untuk periode ini**, lalu implementasi bertahap di kelas 2 (pajak inklusif dan jenis order paling bernilai). Tetap tampil yang benar-benar dipakai: nama bank dan rekening di struk, printer, lebar kertas, tarif pajak eksklusif.
+
+### D-11. Kasir melihat transaksi
+
+- **Rekomendasi:** kasir hanya melihat transaksi miliknya pada hari berjalan (Asia/Jakarta); Owner dan Manager melihat semua. Perlu perubahan policy server (`S-04`).
+
+### D-12. Hapus produk
+
+- **Rekomendasi:** default **nonaktifkan**. Hapus permanen hanya bila produk belum pernah muncul di transaksi, mutasi stok, atau pembelian; server menolak selain itu.
+
+### D-13. Kebijakan PIN
+
+- PIN 6 digit angka; hash bcrypt di server; 5 percobaan salah berturut-turut mengunci akun itu 15 menit (dihitung server) untuk masuk, buka kunci, step-up, dan absensi.
+- **PIN awal** ditetapkan Owner dan **wajib diganti** karyawan saat pertama masuk; berlaku juga setelah setiap reset. [PO]
+- **Step-up (minta PIN ulang, diverifikasi server):** tutup kasir [PO], void, tutup paksa shift orang lain, reset PIN [usul].
+- **Reset PIN:** Owner untuk semua karyawan (`staff.manage`); Manager hanya untuk Kasir, Gudang, dan Staf (`attendance.manage`); PIN Owner hanya dapat direset oleh Owner sendiri lewat email dan sandi (pemulihan). [PO untuk pemulihan lewat email]
+- Pengguna dapat mengganti PIN sendiri setelah memasukkan PIN lama.
+- **Owner masuk lewat nama + PIN** setelah perangkat terdaftar; email dan sandi hanya untuk mendaftarkan perangkat dan pemulihan. [PO] Aksi Owner yang paling sensitif (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Owner) meminta **kata sandi akun**, bukan PIN. [PO, 13 November, bagian 11 butir 16]
+- **Kunci otomatis saat offline:** hitung waktu diam berhenti saat offline (A-03 butir 11). [PO]
+- Akun email yang sudah ada wajib membuat PIN pada masuk berikutnya setelah `PK-06a` dirilis.
+
+### D-14. Kelas prioritas dan batas fitur
+
+- Klasifikasi di bagian 7 berlaku sampai direvisi. Biaya layanan (service charge) tidak dibuat.
+
+### D-15. Status dokumen ini
+
+- **Keputusan PO (13 November): `docs/PRD.md` menjadi satu-satunya dokumen produk** (apa dan mengapa), disusun ulang sebagai v1.1 yang selaras dengan blueprint ini dan merujuk ID-nya. `PRODUCT.md` dipangkas menjadi penunjuk ke PRD. Blueprint tetap menjadi dokumen kondisi, alur, fase, dan batas pengerjaan. Bila PRD dan blueprint bertentangan, blueprint menang sampai PO merevisi. Setelah itu tambahkan keduanya ke indeks `docs/README.md` dan koreksi dokumen usang di Lampiran C. **Status 13 November:** PRD v1.1.1 sudah ditulis, `PRODUCT.md` sudah dipangkas menjadi penunjuk (DOC-01 sampai DOC-04 selesai), dan indeks `docs/README.md` sudah memuat PRD dan Blueprint.
+
+### D-16. Hal yang diadopsi dari PRD v1.0 (13 November)
+
+**Diadopsi**
+
+1. Pilih nama lalu PIN sebagai jalur masuk perangkat bersama, ditambah kunci otomatis saat idle: menjadi PK-06c, di atas perangkat terdaftar (`D-17`). [PO]
+2. Alasan koreksi stok terstruktur (Rusak, Hilang, Kedaluwarsa, Lainnya) dan opname per kategori: kelas 2, digabung dengan "Stok Terbuang". [PO]
+3. Definisi dashboard, persyaratan non-fungsional, dan rencana pengujian perangkat keras: bagian 12.
+
+**Tidak diadopsi (blueprint tetap)**
+
+- Google OAuth dan OTP (`D-01`).
+- Offline-first sebagai syarat awal: kasir tunai offline di M4, setelah UAT.
+- Lima metode bayar: awal hanya Tunai, EDC, Transfer; QRIS kelas 2.
+- Role bernama Admin: label layar **Manajer**. [PO]
+- Navigasi bawah di ponsel: project memakai drawer di ponsel dan rail di tablet; ubah hanya bila UAT menunjukkan masalah.
+- PIN per toko: tetap PIN per akun.
+- Scanner barcode Bluetooth atau USB: ditunda ke kelas 3 karena target pasar belum mencakup retail kemasan, swalayan, atau minimarket. [PO, 13 November]
+- Varian produk, konversi satuan, foto produk, laba rugi, biaya layanan: kelas 2 sampai 4 di bagian 7.
+### D-17. Karyawan tanpa email dan perangkat terdaftar (disetujui PO 13 November, dengan spike)
+
+**Maksud PO.** Hanya Owner yang mendaftar dan login dengan email dan sandi, sekali saja. Owner menambah karyawan di Pengaturan dengan nama, role, dan PIN. Karyawan masuk lewat nama + PIN dan sistem langsung tahu rolenya. Absensi memakai daftar dan PIN yang sama (`D-05`). Owner sendiri juga masuk lewat nama + PIN setelah perangkat terdaftar. [PO]
+
+**Mekanisme** (kelayakan teknis dinilai dari dokumentasi dan diskusi publik Supabase; **belum dijalankan di project ini**)
+
+1. **Pendaftaran perangkat.** Owner login dengan email dan sandi, lalu memilih "Daftarkan perangkat ini". Server membuat **token perangkat**: rahasia acak, hanya hash-nya yang disimpan, terikat pada satu toko, bernama, mencatat terakhir dipakai, dan dapat dicabut Owner. Token disimpan di penyimpanan aman perangkat. Token ini **hanya** berhak meminta sesi karyawan; ia tidak punya hak lain.
+2. **Tambah karyawan.** Edge Function (butuh sesi Owner dengan `staff.manage`) membuat akun internal lewat `auth.admin.createUser` dengan email sintetis yang tidak bisa dikirimi surat, `email_confirm: true`, sandi acak yang dibuang, dan metadata penanda akun internal. Lalu membuat profil, keanggotaan toko dengan role, baris karyawan, dan hash PIN awal.
+3. **Masuk.** Client memanggil Edge Function dengan token perangkat, id karyawan, dan PIN. Fungsi memeriksa token (hash cocok, belum dicabut, toko sama), karyawan aktif dan anggota toko itu, kunci percobaan, dan PIN (bcrypt). Bila lolos, fungsi menyiapkan token sekali pakai untuk akun itu (pola `admin.generateLink` lalu `verifyOtp` di client) dan client membuka sesi atas nama karyawan itu. Dari sini semua RPC dan RLS yang ada bekerja apa adanya: `auth.uid()` adalah karyawan, dan role serta izin dibaca dari keanggotaan tokonya.
+4. **Satu sesi aktif per perangkat.** Ganti pengguna mengulang langkah 3; perangkat tidak menyimpan sesi karyawan lain.
+5. **Nonaktifkan.** `is_active = false` ditambah pencabutan sesi aktif karyawan itu.
+6. **Owner masuk lewat nama + PIN.** Fungsi yang sama membuka sesi untuk akun email Owner. Karena PIN lebih lemah daripada sandi, aksi Owner yang paling sensitif tetap meminta kata sandi akun (`D-13`).
+
+**Pendekatan** A (karyawan dengan email) menjadi cadangan; B ditolak. Lihat `D-04`.
+
+**Keputusan PO tambahan (13 November):**
+
+- **Pemanggil Edge Function tambah karyawan** = Owner atau Manager. Manager dibatasi: hanya role target Kasir, Gudang, Staf (`D-08`). Pendaftaran perangkat tetap hanya Owner.
+- **Aksi Owner paling sensitif** (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Owner) meminta kata sandi akun. Disetujui.
+- **Jumlah perangkat terdaftar tidak dibatasi.** Satu akun Owner dapat mengelola banyak toko atau cabang; daftar perangkat menampilkan "terakhir dipakai". Disetujui.
+- **Masa berlaku token perangkat:** sampai Owner mengeluarkan (logout) atau mencabutnya. Tanpa kedaluwarsa berkala. Disetujui.
+- **Spike `PK-06s`** disetujui dan dikerjakan saat jadwal pengerjaannya tiba (setelah PK-03), dengan approval deploy terpisah.
+
+**Spike `PK-06s`**: percobaan kecil sekali pakai untuk membuktikan bahwa mekanisme di atas berfungsi di project ini. **Wajib lulus sebelum `PK-06b` dimulai.**
+
+Kriteria lulus (dilaporkan satu per satu, lulus atau gagal beserta buktinya):
+
+1. Edge Function dapat di-deploy ke `Etoong Dev` lewat CLI dan membaca secret service role.
+2. `createUser` untuk akun internal berhasil, dan trigger `handle_new_user` **tidak** membuat toko, organisasi, register, atau kategori placeholder untuk akun itu. (Trigger harus mengenali penanda di metadata; perubahan trigger = migration.)
+3. Sesi karyawan terbentuk dari token perangkat + PIN **tanpa ada surel yang terkirim**, dan RPC yang ada bekerja sebagai karyawan itu: buka shift (`opened_by`), checkout (`cashier_id = auth.uid()`), izin diterima atau ditolak sesuai role.
+4. Kunci percobaan 5 kali berlaku di server dan tidak bisa dilewati dengan memanggil jalur lain.
+5. Token perangkat yang dicabut langsung berhenti bekerja; akun nonaktif tidak bisa membuka sesi dan sesi aktifnya berakhir.
+6. **Batas laju Auth per alamat IP**: beberapa kasir bergantian masuk dari satu jaringan toko (satu IP) tidak terkena batas laju. Catat berapa penggantian per jam yang aman.
+7. Masa berlaku sesi dan perilaku refresh bagi karyawan yang idle lama.
+8. Pengaturan "Confirm email" dan penyedia email project tidak mengubah hasil.
+9. Waktu masuk (pilih nama + PIN sampai sesi siap) di jaringan seluler biasa; target di bawah 2 detik [usul].
+
+Keluaran: laporan singkat berisi hasil tiap kriteria dan rekomendasi go atau no-go. Kode spike dilabeli sekali pakai; mengubahnya menjadi kode produk adalah permintaan baru. Spike memerlukan deploy ke hosted dev, jadi butuh **approval eksplisit** (bagian 10, butir 3). Bila kriteria 3 atau 6 gagal, pakai pendekatan A dan revisi blueprint ini.
+
+**Risiko dan penangkalnya**
+
+| Risiko | Penangkal |
+|---|---|
+| PIN 6 digit lebih lemah daripada sandi | Kunci percobaan di server; token perangkat dapat dicabut; fungsi hanya melayani perangkat terdaftar; aksi sensitif meminta PIN ulang atau, bagi Owner, kata sandi |
+| Perangkat hilang atau dicuri | Owner mencabut token di Pengaturan → Perangkat |
+| Akun internal tidak bisa memulihkan diri | Reset PIN oleh Owner (atau Manager untuk Kasir, Gudang, Staf) |
+| Edge Function menjadi titik ketersediaan | Sesi yang sedang aktif tetap berjalan; hanya ganti pengguna dan buka kunci yang terhenti |
+| Offline | Ganti pengguna dan buka kunci butuh koneksi sampai M4 (A-03 butir 11) |
+| `handle_new_user` membuat toko placeholder untuk setiap akun internal | Trigger mengenali metadata penanda (kriteria spike 2); jadi bagian `PK-06b` |
+| Pembersih akun (`D-02`) menghapus akun internal | Pembersih mengecualikan akun bertanda internal |
+| Email sintetis tampil di layar | Layar tidak pernah menampilkan email akun internal |
+| Batas laju Auth per IP | Kriteria spike 6 |
+
+**Dampak ke paket**
+
+- `PK-06a`: PIN per akun di server (hash, verifikasi, kunci percobaan, ganti PIN sendiri, step-up); absensi memverifikasi PIN di server.
+- `PK-06s`: spike di atas.
+- `PK-06b`: Edge Function tambah dan nonaktifkan karyawan; akun internal; `handle_new_user` mengenali akun internal; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan; penyatuan absensi dan migrasi karyawan lama; PIN awal wajib ganti; pencabutan `UPDATE` pada `profiles.email` (`S-05`).
+- `PK-06c`: tabel dan pendaftaran perangkat, Pengaturan → Perangkat, masuk lewat nama + PIN, kunci otomatis dan durasinya.
+- Undangan email untuk orang yang sudah punya akun sendiri: kelas 2.
+
+### D-18. Batas Rekap Kas dan aturan pengeluaran (disetujui PO 13 November)
+
+- Rekap Kas hanya memuat input dan riwayat pengeluaran. Ringkasan pendapatan per
+  metode, pengeluaran per sumber, sisa kas tunai, dan hasil operasional berada
+  di Laporan.
+- Setiap pengeluaran membutuhkan shift terbuka. Sumber dana terdiri dari
+  `drawer` (uang laci) dan `non_drawer` (di luar laci), dengan keterangan sumber
+  dana opsional maksimal 100 karakter.
+- Pemilihan shift: shift terbuka milik pencatat dipilih lebih dulu. Bila
+  pencatat tidak punya shift sendiri, pemegang `shift.manage` dapat memakai
+  tepat satu shift terbuka di toko. Lebih dari satu shift terbuka tanpa shift
+  sendiri ditolak; tidak ada shift terbuka juga ditolak.
+- Menghapus pengeluaran `drawer` mengembalikan kas ke shift terbuka. Pelaku
+  harus pemilik shift tujuan atau memiliki `shift.manage`. Penghapusan ditolak
+  bila tidak ada shift terbuka yang sah.
+- Izin `expenses.*` dan gate role tetap dikerjakan di PK-04.
+
+## 9. Rencana paket kerja (usulan urutan)
+
+```text
+PK-01 (M2D) -> PK-03 (Hardening) -> PK-06a (PIN) -> PK-02 (M2E Laporan Tutup Kasir)
+      -> PK-04 (Role) -> PK-06b (Karyawan tanpa email) -> PK-06c (Perangkat terdaftar, nama + PIN, kunci otomatis)
+      -> PK-05 (Onboarding) -> PK-07 (UX/bug) + PK-08 (Kategori produk) -> UAT di perangkat -> PK-09 (M4 offline)
+PK-06s (spike) dikerjakan segera setelah PK-03 dan wajib lulus sebelum PK-06b dimulai.
+```
+
+| Paket | Nama | Menutup | Bergantung pada | Ukuran |
+|---|---|---|---|---|
+| **PK-01** | M2D: koreksi pasca-tutup, sumber dana pengeluaran, perbaikan layar shift | `P-08`; sebagian `S-06` | — | Besar; rencana pengerjaan di Lampiran G |
+| **PK-03** | Hardening data (H1) | `S-01`, `S-02`, `S-03` (tulis langsung), `S-04`, `S-11` | PK-01 (migration berurutan) | Sedang, hampir seluruhnya database |
+| **PK-06s** | Spike akun internal dan sesi dari server (`D-17`): 9 kriteria lulus di `D-17` | keputusan go atau no-go untuk PK-06b dan PK-06c | PK-03; approval deploy ke `Etoong Dev` | Kecil-sedang |
+| **PK-06a** | PIN per akun: hash dan verifikasi di server, kunci percobaan, ganti PIN sendiri, step-up, absensi memverifikasi PIN di server | `S-03` sisa, `P-21`, `D-13` | PK-03 | Sedang |
+| **PK-02** | M2E: Laporan Tutup Kasir, PIN tutup kasir, cetak (struk dan produk terjual), gate "Buka Kasir" | `P-09` | PK-01, PK-06a | Besar |
+| **PK-04** | Penegakan role (R1): izin `expenses.*`, izin mati dijadikan nyata, `staff.manage` untuk Manager dengan batas role target di server (`D-08`), gate rute dan menu sesuai bagian 3.4, drawer dan rail konsisten, audit, ganti cabang | `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, `P-15`, `P-22` | PK-03 | Besar |
+| **PK-06b** | Karyawan tanpa email (`D-17`): Edge Function tambah dan nonaktifkan karyawan (pemanggil Owner atau Manager; Manager ditolak bila role target atau role baru adalah Manager atau Owner, `D-08`); akun internal; `handle_new_user` mengenali akun internal; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan; satukan absensi dan akun (`D-05`); migrasi karyawan lama; PIN awal wajib diganti; cabut `UPDATE` pada `profiles.email` | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Besar (dipecah) |
+| **PK-06c** | Perangkat terdaftar (`D-17`): tabel dan pendaftaran perangkat, Pengaturan → Perangkat (daftar dan cabut), masuk lewat nama + PIN, kunci otomatis dan pengaturan durasinya | pengalaman perangkat bersama; `D-16` butir 1 | PK-06b; review keamanan | Besar (dipecah) |
+| **PK-05** | Onboarding dan jenis usaha (O1): wizard 1/2 dan 2/2, langkah buat PIN Owner dan daftarkan perangkat, tabel `business_types`, template, nama organisasi, pembersih akun tak terverifikasi | `P-01`, `P-02`, `P-03`, `P-07` | PK-04, PK-06c | Besar (dipecah) |
+| **PK-07** | Perbaikan UX dan bug | `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20` | — | Sedang, bisa dipecah |
+| **PK-08** | Layar kategori produk dan soft delete produk | `P-16`, `P-23` | PK-04 | Kecil-sedang |
+| **UAT** | Real-device smoke dan UAT Owner, Manager, Kasir, Gudang | status `device tested` dan `UAT passed` | PK-01 sampai PK-08 | Manual |
+| **PK-09** | M4 offline cash POS (dicantumkan agar urutan lengkap; **tidak dikerjakan sebelum UAT lulus**) | roadmap M4 | UAT | Besar |
+
+Catatan: PK-01 dan PK-02 juga dikenal sebagai **M2D** dan **M2E**; penamaan itu ditambahkan ke `ROADMAP.md` setelah dokumen ini disetujui. Isi keduanya ada di Lampiran F. Butir kelas 2 (bagian 7, termasuk `P-18`, `P-24`, `P-25`, `S-10`, `S-12`) belum dipaketkan; paketnya disusun setelah UAT.
+
+Alasan urutan: keamanan data sebelum ada karyawan nyata; PIN sebelum laporan tutup kasir karena tutup kasir meminta PIN; spike lebih awal karena hasilnya menentukan bentuk PK-06b dan PK-06c, dan bila gagal rencana identitas berubah; role sebelum karyawan dan onboarding karena keduanya bergantung pada matriks izin yang benar; onboarding sesudah perangkat terdaftar karena langkah 7 alurnya membuat PIN Owner dan mendaftarkan perangkat. **PO boleh mengubah urutan**, selama ketergantungan di kolom "Bergantung pada" dihormati.
+
+## 10. Batas paket (disalin ke setiap prompt pengerjaan)
+
+1. Satu paket, satu tujuan. Hanya ID yang disebut di prompt yang boleh dikerjakan. Temuan lain **dicatat di laporan, tidak dikerjakan**.
+2. **Database:** paling banyak satu migration baru per paket atau sub-paket, forward-only. Paket berukuran Besar (PK-04, PK-05, PK-06b) **dipecah menjadi sub-paket sebelum dikerjakan** agar tiap migration tetap bisa direview. Dilarang mengubah migration yang sudah ada atau sudah di-push. Nama berawalan fase yang dikenali helper (mis. `phase2_NN_...`). Perbarui daftar di `migration_integrity.test.mjs`, `build_fresh_setup.mjs`, dan `package.json`.
+3. **Hosted:** dilarang `db push`, `migration repair`, `db reset`, dan mutasi data tanpa approval eksplisit untuk tindakan itu. Deploy atau perubahan Edge Function dan secret di hosted termasuk mutasi hosted dan butuh approval yang sama. Urutan wajib untuk database: backup → preflight → dry-run → approval → push → verifikasi.
+4. **Izin:** setiap perubahan izin harus selaras di empat tempat: bagian 3.4 dokumen ini, seed migration, `lib/config/permissions.dart`, dan test. Ditegakkan di server **dan** UI.
+5. **Uang:** dihitung server. Client hanya menampilkan.
+6. **Tampil berarti berfungsi.** Pengaturan atau menu baru harus bekerja dari ujung ke ujung. Jika belum, jangan ditampilkan.
+7. **Test dulu** untuk bug yang dibuktikan (merah, lalu perbaiki). Layar yang berubah wajib lolos layout HP dan tablet, portrait dan landscape, text scale 1.0, 1.5, dan 2.0.
+8. **Gate lokal wajib:** `flutter analyze`, `flutter test`, `npm --prefix supabase/tests run test:pglite`, `build:fresh`, `smoke:fresh`. Laporkan angka nyata.
+9. **Dokumentasi:** perbarui dokumen topik yang ada, jangan membuat laporan baru per sesi. Bedakan status `implemented`, `verified locally`, `deployed`, `device tested`, `production ready`.
+10. **Git:** tidak commit atau push kecuali diminta. Jangan menyentuh `graphify-out/` dan `.agents/`.
+11. **Referensi desain:** ikuti alur dan praktik UX, jangan menyalin merek, aset, atau teks promosi Majoo.
+12. **Definisi selesai:** gate lokal lulus, matriks izin selaras, dokumen diperbarui, paket review `db push` disiapkan bila ada migration, dan daftar hal yang belum diverifikasi ditulis jujur.
+
+**Di luar batas (tidak dikerjakan di paket mana pun tanpa revisi dokumen ini):** semua yang berstatus kelas 3 dan 4 di bagian 7, butir kelas 2 sebelum dipaketkan setelah UAT, offline cash POS sebelum UAT, dan perubahan arsitektur identitas selain `D-04` dan `D-17`.
+
+## 11. Pertanyaan terbuka untuk PO (urut menurut dampak)
+
+1. **[Dijawab 13 November]** `D-04`: setuju pendekatan C; pilih nama lalu PIN (PK-06c) terjadwal.
+2. **[Dijawab 13 November]** `D-05`: absensi disatukan dengan daftar karyawan dan satu PIN.
+3. **[Dijawab sebagian, 13 November]** `D-03`: Atur Toko berisi nama pemilik usaha, nama usaha, jenis usaha, dan lokasi usaha, mengikuti referensi Majoo. **Masih terbuka:** isi langkah 2/2 (rekomendasi: pengaturan awal untuk stok, pajak, dan template; belum dikonfirmasi) dan apakah "Lama Beroperasi" dipakai.
+4. **[Dijawab 13 November]** `D-06`: jenis usaha khusus UMKM (kopi/coffee shop, warung makan, toko baju, toko buku, toko pizza, dan sejenisnya); tanpa swalayan, minimarket, atau supermarket. Daftar final di Lampiran D dikunci di PK-05.
+5. **[Dijawab 13 November]** `D-08`: Manager boleh kelola anggota, dibatasi ke Kasir, Gudang, dan Staf. Manager tidak boleh mengubah Manager lain atau Owner.
+6. **[Dijawab 13 November]** `D-11`: Kasir hanya melihat transaksi miliknya (hari berjalan).
+7. **[Dijawab 13 November]** `D-10`: pengaturan dekoratif disembunyikan sampai berfungsi dan dibutuhkan (PK-07).
+8. **[Dijawab 13 November]** Lokasi Usaha: pilih provinsi dan kota seperti Majoo.
+9. **[Dijawab 13 November]** Urutan paket di bagian 9 sudah sesuai.
+10. **[Dijawab sebagian, 13 November]** Layar Buka Kasir sudah diberikan PO (modal di atas layar POS yang diredupkan; Lampiran A). **Masih terbuka:** halaman Hak Akses per role dan layar input modal awal setelah tombol "Buka Kasir" (belum ada di zip maupun tangkapan layar PO).
+11. **[Dijawab 13 November]** Scanner barcode Bluetooth atau USB ditunda ke kelas 3.
+12. **[Dijawab 13 November]** `D-17`: karyawan dibuat Owner tanpa email; hanya Owner yang memakai email dan sandi; perangkat didaftarkan Owner; spike dulu.
+13. **[Dijawab 13 November]** Durasi kunci otomatis default 5 menit, dapat diatur Owner di Pengaturan. Pilihan 1, 2, 5, 10, 15 menit atau mati.
+14. **[Dijawab 13 November]** PIN awal ditetapkan Owner dan wajib diganti karyawan saat pertama masuk.
+15. **[Dijawab 13 November]** Owner ikut masuk lewat nama + PIN setelah perangkat terdaftar; email dan sandi hanya untuk mendaftarkan perangkat dan pemulihan.
+16. **[Dijawab 13 November]** Aksi Owner paling sensitif (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Owner) meminta kata sandi akun, walau Owner masuk lewat PIN.
+17. **[Dijawab 13 November]** Jumlah perangkat terdaftar tanpa batas, dengan tampilan "terakhir dipakai" (satu akun Owner dapat mengelola banyak toko atau cabang).
+18. **[Dijawab 13 November]** Token perangkat berlaku sampai Owner mengeluarkan (logout) atau mencabutnya. Tanpa kedaluwarsa berkala.
+19. **[Dijawab 13 November]** Saat offline, hitung waktu diam untuk kunci otomatis berhenti sehingga aplikasi tidak terkunci. Ganti pengguna butuh online; verifikasi PIN lokal menunggu PK-09 (A-03 butir 11).
+20. **[Dijawab 13 November]** Spike `PK-06s` disetujui, dikerjakan saat jadwalnya tiba dengan approval deploy tersendiri.
+
+**Sisa yang benar-benar terbuka:** butir 3 (isi langkah 2/2 dan "Lama Beroperasi") dan butir 10 (Hak Akses per role dan layar input modal awal).
+
+## 12. Dashboard, persyaratan non-fungsional, dan pengujian
+
+Bagian ini diadopsi dari PRD v1.0 (`D-16`) dan disesuaikan dengan kondisi project. Semua butir berlabel [usul] sampai PO menyetujui.
+
+### 12.1 Dashboard per role
+
+| Role | Isi dashboard | Status |
+|---|---|---|
+| Pemilik, Manajer | Penjualan bersih hari ini; jumlah transaksi; item terjual; rata-rata nilai transaksi; tren harian, mingguan, bulanan; 5 produk terlaris (jumlah dan nominal); peringatan stok minimum | Sebagian ada: penjualan, transaksi, grafik, stok rendah, dan metode bayar. Rata-rata nilai transaksi dan produk terlaris ada di Laporan, belum di Dashboard. Item terjual belum diverifikasi. [kode] |
+| Kasir | Ringkasan shift sendiri: shift berjalan, kas seharusnya, jumlah transaksi sendiri. Tanpa omzet toko | Belum ada (`S-04`, matriks #32) |
+| Gudang | Stok rendah, sesi opname berjalan, faktur pembelian yang belum diterima | Sebagian (stok rendah) |
+| Staf | Absensi | ada |
+
+### 12.2 Persyaratan non-fungsional
+
+1. **Responsif.** Ponsel portrait memakai drawer; tablet landscape memakai rail dan panel keranjang berdampingan. Semua layar yang berubah lolos uji layout pada text scale 1.0, 1.5, dan 2.0.
+2. **Kinerja.** Pencarian produk dan hitung keranjang terasa instan dari data di perangkat (target di bawah 100 ms, **diukur** di perangkat acuan yang ditetapkan PO). Struk mulai dikirim ke printer Bluetooth dalam 2 detik setelah pembayaran selesai (tidak termasuk kecepatan cetak printer).
+3. **Keamanan.** Kata sandi di-hash oleh Supabase Auth. PIN di-hash bcrypt di server dengan kunci percobaan dihitung server. Sesi dan refresh token berbatas waktu. Perangkat hanya menyimpan token perangkat (hash di server, dapat dicabut) dan satu sesi aktif; sesi karyawan dibuat server setelah PIN diverifikasi (`D-17`). Sesi Owner tidak disimpan di perangkat bersama. RLS ketat di setiap tabel. Angka uang, harga, pajak, dan stok ditentukan server.
+4. **Isolasi data.** Cabang atau organisasi lain tidak pernah terbaca atau termutasi. Sudah diuji di PGlite dan di hosted; tetap diuji ulang di setiap paket yang menambah tabel atau RPC.
+5. **Offline.** Sesuai roadmap: Saved Order sudah offline; kasir tunai offline di M4 setelah UAT; QRIS dan EDC tetap online.
+6. **Bahasa dan mata uang.** Indonesia dan Rupiah bilangan bulat. Batas hari memakai zona Asia/Jakarta.
+
+### 12.3 Rencana pengujian
+
+| Jenis | Cakupan | Status |
+|---|---|---|
+| Unit | Kalkulasi harga, diskon, pajak, kembalian, total shift | Ada (diperluas per paket) |
+| Integrasi database | Isolasi tenant, izin per RPC dan tabel, idempotensi, ledger dan rekonsiliasi (PGlite) | Ada |
+| Layout | Ponsel dan tablet, portrait dan landscape, text scale | Ada |
+| Hosted | Uji tulis terbatas di toko uji, dengan approval | Ada, dijalankan per paket |
+| Perangkat keras | Printer thermal 58 mm dan 80 mm pada daftar HP dan tablet yang ditetapkan PO; PIN pad dan kunci otomatis | Belum, bagian dari paket UAT |
+| Identitas | Spike D-17 (9 kriteria); kunci percobaan; pencabutan perangkat dan karyawan; akun internal tidak membuat toko placeholder; batas laju Auth dari satu IP | Belum (PK-06s dan PK-06b/c) |
+| Sinkronisasi offline | Transaksi saat offline lalu kirim otomatis saat online | Menunggu PK-09 (M4) |
+| UAT per role | Pemilik, Manajer, Kasir, Gudang menjalankan alur A-01 sampai A-07 | Belum |
+
+## Lampiran A. Ringkasan referensi Majoo (33 tangkapan layar)
+
+Semua gambar berasal dari **Majoo** di tablet Android landscape. Tidak ada Moka. Dibaca dari `referensi_design.zip`.
+
+**Onboarding.** Splash dengan carousel promosi dan tombol Daftar/Masuk. Daftar: email, nomor WhatsApp dengan verifikasi OTP, sandi, konfirmasi sandi, kode referral (opsional), persetujuan ketentuan; tombol aksi di pojok kanan atas abu-abu sampai form valid. Atur Toko 1/2 "Informasi Usaha": Nama Pemilik Usaha, Nama Usaha, Jenis Usaha (modal berpencarian, 12 item terlihat: Toko Kosmetik, Toko Kue (Bakery), Toko Lainnya, Toko Makanan dan Minuman kemasan, Toko Obat, Toko Perangkat Elektronik, Toko Swalayan, Toko Tekstil dan Pakaian, Usaha Jasa Lainnya, Usaha Makanan dan Minuman Lainnya, Warung dan Kedai Makanan, Warung dan kedai minuman), Lama Beroperasi (dropdown), Lokasi Usaha (picker). Langkah 2/2 tampaknya survei ("Survei Terkirim"). Lalu sinkronisasi dengan persen dan nama tahap, termasuk "Download Data Hak Akses"; tombol Mulai terkunci sampai selesai.
+
+**Layar Kasir.** Header: hamburger, avatar dan "toko - nama kasir", badge "Status: Online", lonceng, tombol "Daftar Order". Pencarian minimal 3 karakter dengan ikon barcode, rail ikon kategori, grid produk, keranjang di kanan dengan "Jenis Order", "+ Pelanggan", hapus, diskon, Simpan, dan tombol Bayar berlencana jumlah. Nomor order berformat `CS/01/yymmdd/0001`. Detail Order: tambah pesanan, Batalkan, Bayar, Cetak. Dialog cetak: Print Bill, Checker, Dapur, Surat Jalan, Label, Kirim SMS, WhatsApp, Email. Layar sukses bayar: Total Tagihan, metode, Kembalian, lalu Bagikan Struk, Cetak, Selesai.
+
+**Drawer.** Kasir, Penjualan, Laporan, Absensi, Inventori, Pengaturan, Care, **Tutup Kasir**, Keluar Kasir.
+
+**Pengaturan** (dua panel). OPERASIONAL: Produk & Kategori, Order Online, Struk & Biaya, Pajak, Kasir, Perangkat, Notifikasi Suara, Pembayaran Nontunai, Promo, Refund, Cetak Barcode. AKUN: Daftar Notifikasi, Daftar Pesan, Bahasa, **Karyawan**, Info Outlet, **Kata Sandi & PIN**, Langganan & Support. APLIKASI: Sinkronisasi, Keluar. Pajak: status, tiga mode (harga termasuk pajak, pajak sebelum diskon, pajak setelah diskon), jenis pajak per transaksi. Kasir: mode grid, 8 jenis order, order wajib online, sembunyikan stok, interactive display, notifikasi gagal autoprint. Karyawan: daftar Nama/Email dan Posisi/Outlet, "Tambah Karyawan", toggle "Kamera Absensi". **Hak Akses**: modal pilih satu dari **Manager, Admin, Waiters, Warehouse, Kasir, Staff**. Izin rinci per role tidak terlihat.
+
+**Inventori.** Faktur Pembelian, Stok Opname (wizard 2 langkah: Informasi, Produk; Simpan Draf atau Selanjutnya; nomor dokumen otomatis bila kosong), Terima Mutasi Stok, Stok Terbuang.
+
+**Laporan.** 11 kategori: Ringkasan Penjualan, 10 Laporan Teratas, Komisi, Void, Kasir, Kas Kasir, Produk Terjual, Jenis Bayar, Kepuasan Pelanggan, Lainnya, Penjualan Deposit. Filter periode dengan preset dan panah tanggal, serta outlet. Delapan kartu KPI dan grafik batang per jam.
+
+**Tutup Kasir.** Ikon gembok → "Tutup Kasir • nama" dengan jam buka dan jam tutup → PIN 6 digit → dialog "Kasir ... akan ditutup. Lanjutkan?" → **Laporan Tutup Kasir** (Waktu Buka dan Tutup, Modal Awal, Tunai, Total Penerimaan Kasir, Total Penerimaan, Saldo Akhir, Penerimaan Pajak, Penerimaan Biaya Layanan, Transaksi Selesai, Transaksi Belum Terbayar, Transaksi Belum Terbayar (Rp), Total Tunai Sistem, seksi Produk Terjual; centang "Cetak di printer" dan "Cetak produk terjual"; tombol Tutup Kasir) → layar "Halo {nama}, sudah siap menerima pesanan? **Buka Kasir**".
+
+**Praktik UX yang patut ditiru.** Tombol aksi di app bar nonaktif sampai form valid; stepper dengan penanda "1/2"; picker panjang berupa modal berpencarian dan picker pendek berupa dropdown; hint satu baris di bawah setiap pengaturan; radio card dengan penjelasan (mode pajak); badge "opsional" pada label; nomor dokumen otomatis; empty state berilustrasi yang menunjuk tombol aksi; badge "Status: Online" di setiap header; pelanggan tanpa nama diberi ID otomatis; sinkronisasi dengan progres terbuka.
+
+**Layar Buka Kasir** (tangkapan layar dari PO, 13 November). Gate berupa modal putih di atas layar Kasir yang diredupkan (katalog dan keranjang tetap tampak di belakang): ilustrasi kasir, teks "Halo {nama}" dan "Sudah siap menerima pesanan?", dan satu tombol hijau "Buka Kasir". Header layar Kasir: hamburger, avatar dan "toko - nama kasir" dengan badge "Status: Online", logo, lonceng, ikon daftar, **ikon gembok**, dan tombol "Daftar Order". Ikon gembok dipakai untuk kunci/tutup kasir; sebagai acuan tombol kunci manual dan ganti pengguna di PK-06c. Pencarian bertuliskan "Ketik minimal 3 karakter untuk mulai mencari", dengan ikon barcode. Bagian bawah keranjang: ikon hapus, ikon diskon, "Simpan", dan tombol "Bayar" berlencana jumlah.
+
+**Tidak terlihat di referensi:** isi langkah 2/2, daftar jenis usaha lengkap, layar input modal awal setelah tombol "Buka Kasir", layar input pembayaran, matriks izin per role, layar Absensi, layar Struk dan Printer.
+
+## Lampiran B. Peta rute dan guard saat ini
+
+| Rute | Layar | Guard rute |
+|---|---|---|
+| `/onboarding`, `/login`, `/register`, `/verify-email`, `/reset-password` | Auth | status akses |
+| `/business-type`, `/business-profile`, `/initial-setup`, `/setup-complete` | Onboarding usaha | status akses |
+| `/dashboard` | Dashboard | tidak ada |
+| `/pos`, `/cart` | Kasir, keranjang | **tidak ada** |
+| `/products`, `/products/create`, `/products/edit/:id` | Produk | **tidak ada** |
+| `/all-transactions` | Riwayat transaksi | **tidak ada** |
+| `/rekap-kas`, `/rekap-kas/tambah`, `/rekap-kas/riwayat`, `/rekap-kas/kategori` | Rekap Kas | feature flag saja |
+| `/absensi`, `/absensi/rekap`, `/absensi/karyawan` | Absensi | flag + `attendance.view` (gate `manage` dan `report` hanya pada tombol) |
+| `/stock-opname`, `/stock-opname/:id`, `/stock-opname/:id/review` | Opname | **tidak ada** |
+| `/purchasing*` | Pembelian | `purchasing.manage` atau `purchasing.receive` |
+| `/inventory` | Mutasi stok | `inventory.view` |
+| `/cash-shift` | Shift | `shift.open` |
+| `/access` | Kelola akses | `staff.manage` |
+| `/branches` | Cabang | **tidak ada** |
+| `/reports` | Laporan | **tidak ada** |
+| `/settings`, `/settings/tax`, `/settings/receipt` | Pengaturan | **tidak ada** |
+| `/settings/registers` | Register | `shift.manage` |
+
+Catatan: pencocokan awalan rute menyebabkan `startsWith('/absensi')` dan `startsWith('/access')` (juga mengenai `/access-error`); praktis tidak berdampak, tetapi perlu diperhatikan saat menambah rute baru. Navigasi memakai drawer (ponsel) dan rail (tablet) lewat `MainShell`; tidak ada bottom nav.
+
+## Lampiran C. Koreksi dokumen usang
+
+| ID | Dokumen | Klaim yang usang | Kondisi sebenarnya |
+|---|---|---|---|
+| DOC-01 | `PRODUCT.md` (selesai 13 November: dipangkas, isi pindah ke PRD v1.1) | "Belum ada ekspor Excel" | Sudah ada, 7 sheet (`report_excel_service.dart`) |
+| DOC-02 | `PRODUCT.md` (selesai 13 November: dipangkas, isi pindah ke PRD v1.1) | "Belum ada laporan gabungan organization yang server-authoritative" | Cakupan "Semua cabang" ada di `get_financial_report` |
+| DOC-03 | `PRODUCT.md` (selesai 13 November: dipangkas, isi pindah ke PRD v1.1) | "Rekap Kas masih membaca `daily_expenses` ... belum financial ledger" | Ringkasan harian memakai `get_financial_day_summary` (ledger); tulis dan hapus pengeluaran masih ke `daily_expenses` |
+| DOC-04 | `PRODUCT.md` (selesai 13 November: dipangkas, isi pindah ke PRD v1.1) | Dashboard memuat "performa cabang"; modul produk memuat import | Tidak ada performa cabang di dashboard; tidak ada import produk |
+| DOC-05 | `lib/features/stock_opname/README.md` | Alur `finalize_stock_opname` dengan override absolut | Alur sekarang: hitung → ajukan → review → setujui → posting |
+| DOC-06 | `M2C_M3_FINANCIAL_LEDGER_PLAN.md` | "Void setelah shift ditutup tetap ditolak"; D2 "pengeluaran tidak mengubah kas laci" | Void pasca-tutup diizinkan bagi `shift.manage`; D2 digantikan M2D/PK-01, deployed ke Etoong Dev 15 November 2026 |
+
+## Lampiran D. Jenis usaha dan template (usulan, `D-06`)
+
+**Daftar jenis usaha** (kode `business_types`, label, kelompok). Diisi lewat migration data, bukan `CHECK`. Jenis usaha khusus UMKM [PO, 13 November]; `fnb_pizza` dan `retail_books` ditambahkan karena disebut PO (toko pizza, toko buku). **Daftar ini masih usulan; daftar final dikunci di PK-05.**
+
+| Kelompok | Kode | Label |
+|---|---|---|
+| Kuliner | `fnb_restaurant` | Restoran / Rumah Makan |
+| Kuliner | `fnb_cafe` | Kafe / Kedai Kopi (coffee shop) |
+| Kuliner | `fnb_pizza` | Toko Pizza dan Makanan Cepat Saji |
+| Kuliner | `fnb_food_stall` | Warung dan Kedai Makanan |
+| Kuliner | `fnb_drink_stall` | Warung dan Kedai Minuman |
+| Kuliner | `fnb_bakery` | Toko Kue (Bakery) |
+| Kuliner | `fnb_catering` | Katering |
+| Kuliner | `fnb_other` | Usaha Makanan dan Minuman Lainnya |
+| Retail | `retail_grocery` | Toko Kelontong |
+| Retail | `retail_books` | Toko Buku dan Alat Tulis |
+| Retail | `retail_packaged_food` | Toko Makanan dan Minuman Kemasan |
+| Retail | `retail_pharmacy` | Toko Obat / Apotek |
+| Retail | `retail_cosmetics` | Toko Kosmetik |
+| Retail | `retail_fashion` | Toko Pakaian dan Tekstil |
+| Retail | `retail_electronics` | Toko Perangkat Elektronik |
+| Retail | `retail_other` | Toko Lainnya |
+| Jasa | `service_automotive` | Bengkel dan Otomotif |
+| Jasa | `service_beauty` | Salon dan Barbershop |
+| Jasa | `service_laundry` | Laundry |
+| Jasa | `service_other` | Usaha Jasa Lainnya |
+| Lainnya | `other` | Lainnya |
+
+**Pemetaan kode lama:** `culinary_cafe` → `fnb_cafe`, `retail_store` → `retail_other`, `minimarket` → `retail_grocery`, `services` → `service_other`, `other` → `other`. Label "Swalayan / Minimarket" dihapus karena target pasar belum mencakup itu [PO]; data lama bertipe `minimarket` tetap dipetakan ke `retail_grocery`.
+
+**Aturan penerapan template** [usul]: (1) template dibuat **sekali**, saat Atur Toko selesai, dan hanya menambah data yang namanya belum ada; tidak pernah menimpa atau menghapus. (2) Kategori produk bersifat per organisasi, jadi cabang baru tidak menambah kategori produk; kategori pengeluaran bersifat per toko, jadi cabang baru mendapat template kelompok jenis usahanya. (3) Mengubah jenis usaha di kemudian hari tidak mengubah data yang sudah ada. (4) Trigger yang sekarang mengisi tiga kategori produk saat `signUp` dihentikan untuk organisasi baru; pengisiannya pindah ke langkah ini. Organisasi lama tidak diubah. (5) Template hanya per kelompok; variasi per jenis (mis. toko obat) tidak ada di paket awal. (6) "Produk jasa" berarti nilai awal saklar `is_service` pada form produk baru.
+
+**Template per kelompok** (hanya data awal; tidak ada percabangan kode lain):
+
+| Kelompok | Kategori produk awal | Kategori pengeluaran awal | Kelola stok (default) | Produk jasa |
+|---|---|---|---|---|
+| Kuliner | Makanan, Minuman, Snack | Bahan Baku, Gas dan Listrik, Upah, Transport, Kemasan, Lain-lain | Tidak | Tidak |
+| Retail | Umum | Pembelian Barang, Listrik dan Air, Upah, Transport, Lain-lain | Ya | Tidak |
+| (catatan) | Toko pakaian dan toko buku memakai template Retail; toko pizza dan kafe memakai template Kuliner. | | | |
+| Jasa | Layanan, Suku Cadang atau Bahan | Bahan dan Suku Cadang, Listrik dan Air, Upah, Transport, Lain-lain | Tidak | Ya |
+| Lainnya | Umum | Operasional, Upah, Transport, Lain-lain | Tidak | Tidak |
+
+## Lampiran E. Sumber bukti dan batasan verifikasi
+
+**Dibaca:** `app_router.dart`, `app_access.dart`, layar dan provider auth, onboarding, rekap kas, shift, laporan, pengaturan, absensi, akses, cabang; `permissions.dart`; migration `phase1_business_onboarding`, `rbac`, `organization_multibranch`, `security_forward_fix`, `phase3_*`, `phase5_employees_attendance`, `financial_ledger`, `financial_reports`; docs aktif; 33 tangkapan layar Majoo.
+
+**Kelayakan `D-17`** (membuat pengguna lewat `admin.createUser` dan membuka sesi lewat `generateLink` + `verifyOtp`) dinilai dari dokumentasi dan diskusi publik Supabase. Tidak ada yang dijalankan di project ini; spike `PK-06s` yang membuktikannya.
+
+**Tidak dilakukan:** menjalankan aplikasi di perangkat, memverifikasi RLS atau grant di database hosted, menjalankan test, dan membaca Moka POS. Temuan bertanda [inferensi] perlu dibuktikan dengan test sebelum dijadikan dasar perbaikan. Beberapa file dibaca sebagian (mis. isi sheet cabang, form pemasok, widget dashboard tablet) dan tidak dijadikan dasar klaim.
+
+**Riwayat revisi**
+
+| Versi | Tanggal | Catatan |
+|---|---|---|
+| 0.1 | 13 November 2026 | Draf awal, menunggu persetujuan PO |
+| 0.2 | 13 November 2026 | Keputusan PO: pendekatan identitas C dengan PK-06c terjadwal (pilih nama lalu PIN, kunci otomatis); label role Manajer; PRD menjadi satu-satunya dokumen produk; alasan koreksi stok terstruktur diterima. Ditambahkan D-16, bagian 12, dan pertanyaan 11 sampai 13. |
+| 0.3 | 13 November 2026 | Jawaban PO: scanner barcode ditunda ke kelas 3; kunci otomatis default 5 menit; absensi disatukan (`D-05`); jenis usaha tanpa Swalayan/Minimarket. Koreksi pemahaman: karyawan tidak memakai email, hanya Owner. Ditambahkan `D-17` (karyawan tanpa email dan perangkat terdaftar) yang menunggu PO. |
+| 0.4 | 13 November 2026 | `D-17` disetujui PO (karyawan tanpa email, perangkat terdaftar, spike dulu). PIN awal ditetapkan Owner dan wajib diganti; Owner masuk lewat nama + PIN. A-02 dan A-03 ditulis ulang; matriks role (baris 33, 34, 35, 44 sampai 46), A-01 (langkah 7), D-04, D-05, D-13, D-17, dan rencana paket diselaraskan; ditambahkan paket `PK-06s` (spike); pertanyaan 16 sampai 20; risiko `handle_new_user`, batas laju Auth, dan offline dicatat. |
+| 0.5 | 13 November 2026 | PRD v1.1 selesai ditulis dan menjadi dokumen produk; PRODUCT.md dipangkas menjadi penunjuk. DOC-01 sampai DOC-04 ditandai selesai; rujukan prinsip produk dialihkan ke PRD.md bagian 2; D-15 diperbarui. |
+| 0.6 | 13 November 2026 | Jawaban PO atas pertanyaan 3 sampai 10 dan 16 sampai 20 dicatat (bagian 11). `D-08` menjadi opsi (b): Manager boleh kelola Kasir, Gudang, Staf, tidak boleh ubah Manager atau Owner; matriks baris 33, 34, 44, A-02, `D-17`, PK-04, dan PK-06b diselaraskan. `D-10` diputuskan (a). `D-03` dan `D-06` dicatat (Atur Toko, jenis usaha UMKM; `fnb_pizza` dan `retail_books` ditambahkan di Lampiran D). `D-13`/A-03 butir 11 dan `D-17` memuat keputusan offline, kata sandi untuk aksi sensitif, perangkat tanpa batas, token sampai dicabut, dan spike disetujui. Lampiran A memuat layar Buka Kasir dan ikon gembok. Ditambahkan Lampiran G (rencana pengerjaan PK-01). |
+| 0.7 | 13 November 2026 | Menambahkan `D-18`: Rekap Kas khusus pengeluaran, ringkasan keuangan berada di Laporan, semua pengeluaran wajib shift terbuka, aturan sumber dana dan pemilihan shift, serta otorisasi pengembalian kas saat hapus. Matriks 3.4 baris 14 dan 17 serta status Lampiran G diselaraskan. |
+
+## Lampiran F. Keputusan yang sudah disepakati untuk PK-01 (M2D) dan PK-02 (M2E)
+
+Sumber: diskusi dengan PO, 12-13 November 2026. Isi ini adalah ringkasan agar blueprint berdiri sendiri; prompt pengerjaan PK-01 yang lebih rinci disusun terpisah.
+
+**Prinsip**
+
+- **P1.** Shift yang sudah ditutup tidak pernah berubah (snapshot beku). Yang terlewat dibukukan pada shift berikutnya atau shift terakhir. [PO]
+- **P2.** Owner dan Manager boleh void tanpa membuka shift; pembatalan dibukukan otomatis ke "shift terakhir". [PO]
+- **P3.** Pengeluaran punya sumber dana `drawer` (uang laci) atau `non_drawer` (transfer atau lainnya), dengan catatan sumber opsional maksimal 100 karakter. Semua sumber wajib shift terbuka. Semua pengeluaran mengurangi hasil operasional; hanya `drawer` mengurangi **kas laci**; penjualan tunai tidak dikurangi. [PO]
+- **P4.** Rekap Kas hanya memuat pencatatan dan riwayat pengeluaran. Pendapatan, transaksi, sisa kas tunai = penjualan tunai − pengeluaran laci (di luar modal awal), dan hasil operasional = penjualan bersih − semua pengeluaran ditampilkan di Laporan. [PO]
+- **P5.** Database hosted adalah dev dan toko "Bengkel Yanto" adalah toko uji. Karena ledger append-only, data uji tidak bisa dibersihkan. [PO]
+
+**Definisi "shift terakhir"** [usul, disetujui PO untuk intinya]. Urutan: (1) shift terbuka milik pelaku; (2) shift terbuka pada register yang sama dengan transaksi; (3) bila tidak ada register acuan dan hanya ada satu shift terbuka di toko, shift itu; (4) shift terbaru pada register itu (atau di toko), boleh berstatus tutup; (5) tidak ada.
+
+**Perilaku**
+
+- **Void.** Shift asal masih terbuka: perilaku lama. Shift asal sudah tutup: pakai urutan di atas. Bila hasilnya shift yang sudah tutup, pembatalan dicatat sebagai **"koreksi setelah tutup"**: entri ledger menempel pada shift itu dengan waktu setelah jam tutup, snapshot tidak berubah, dan koreksi ditampilkan sebagai blok terpisah.
+- **Semua pengeluaran.** Wajib shift terbuka. Urutan khusus pengeluaran: (1) shift terbuka milik pelaku; (2) bila hanya ada satu shift terbuka di toko, shift itu dan pelaku wajib memiliki `shift.manage`; (3) lebih dari satu atau tidak ada shift terbuka ditolak. Shift tertutup tidak pernah menjadi fallback. Insert langsung untuk kedua sumber ditolak; semua pencatatan lewat `record_expense_v1`.
+- **Hapus pengeluaran `drawer`** (hanya hari berjalan): kas dikembalikan sebagai kas masuk pada shift asal bila masih terbuka; bila sudah tutup, gunakan shift terbuka dengan aturan khusus pengeluaran. Tanpa shift terbuka ditolak. `non_drawer` tidak membuat kas masuk.
+- **Rumus kas.** Shift: kas seharusnya = modal awal + penjualan tunai + kas masuk − kas keluar (termasuk kas keluar otomatis dari pengeluaran laci) − pembatalan tunai dari shift sebelumnya yang dibukukan ke shift ini. Laporan menghitung sisa kas tunai harian tanpa modal awal dan tanpa kas masuk atau keluar manual. Rekap Kas hanya memuat pengeluaran.
+- **Layar Shift** menampilkan angka dari server (`P-08`).
+
+**Laporan Tutup Kasir (PK-02)**
+
+- Urutan: Tutup → PIN (diverifikasi server) → hitung uang fisik dan alasan selisih → konfirmasi → **pratinjau laporan** (centang "Cetak laporan" dan "Cetak barang/jasa terjual") → tombol **Tutup Kasir final** → cetak → gate "Buka Kasir". Shift baru berstatus tutup setelah tombol final.
+- Isi: modal awal; pendapatan per metode bayar; pengeluaran per sumber dana beserta rincian; barang dan jasa terjual; kas seharusnya, kas dihitung, selisih; pesanan tersimpan belum dibayar sebagai peringatan tanpa memblokir. Dihitung dari tabel server `saved_orders` (hanya yang sudah tersinkron) dan diberi label demikian [usul].
+- Isi laporan **dibekukan** saat tutup agar cetak ulang identik. Koreksi setelah tutup tampil sebagai blok terpisah yang dihitung langsung saat cetak ulang.
+- Tidak ada biaya layanan (`D-14`).
+- **Gate "Buka Kasir"** berupa modal di atas layar POS yang diredupkan: "Halo {nama}, sudah siap menerima pesanan?" dengan tombol "Buka Kasir" (tangkapan layar PO, Lampiran A). Layar input modal awal setelah tombol itu belum ada acuannya (bagian 11 butir 10); sementara memakai sheet buka shift yang ada.
+
+## Lampiran G. Rencana pengerjaan PK-01 (M2D)
+
+Disusun 13 November 2026 dari pembacaan kode dan aturan PO di Lampiran F. Status pengerjaan dicatat di akhir lampiran ini. Aturan paket: bagian 10. Hanya satu migration baru: `20261114000000_phase2_10_shift_correction_and_expense_source.sql`. Tidak menyentuh hosted.
+
+**Menutup:** `P-08`, sebagian `S-06`. Ikut diperbaiki: hitungan `transaction_count` di rekonsiliasi shift (analisis kode; dibuktikan dulu dengan test merah).
+
+**Temuan kode yang menentukan rancangan**
+
+- `get_active_cash_shift_v2` hanya mengembalikan 8 kunci (`phase3_register_expand.sql`), sehingga `CashShift.fromJson` mengisi angka 0 (`P-08`). Layar menghitung kas seharusnya di klien (`computedExpectedCash`), sedangkan `get_cash_shift_summary_v2` sudah menghitung di server tetapi tidak dipakai layar Shift.
+- `void_transaction` tidak memeriksa shift. Pembalik di ledger selalu menempel ke `shift_id` asal (`ledger_record_sale_void`). Aturan "shift terakhir" belum ada.
+- Tidak ada RPC pengeluaran. Klien insert dan delete langsung ke `daily_expenses`; tabel tidak punya kolom shift, register, atau sumber dana. Hapus pengeluaran adalah DELETE fisik.
+- Pembekuan shift tertutup hanya konvensi RPC; tidak ada trigger penjaga.
+- Kartu Rekap Kas berlabel "SISA KAS OPERASIONAL" tetapi berisi hasil operasional (`totals.operating_result`).
+- Test lama yang mengunci perilaku D2 (pengeluaran tidak mengubah kas laci): `phase2_financial_ledger.test.mjs` (test "M2C pengeluaran").
+
+**Rancangan**
+
+- *Koreksi setelah tutup.* Entri ledger dengan `shift_id = S`, S berstatus tutup, dan `occurred_at > S.closed_at` adalah koreksi. Snapshot S tidak berubah. Rekonsiliasi S mengecualikan koreksi dari pembandingan snapshot dan mengembalikannya sebagai blok `post_close_corrections`.
+- *Void.* Kolom baru `transactions.void_shift_id`. `void_transaction` mengisinya: shift asal bila masih terbuka; selain itu hasil `resolve_correction_shift` (urutan di Lampiran F); bila tidak ada, perilaku lama. `ledger_record_sale_void` memakai `COALESCE(void_shift_id, shift_id)` dan menulis `original_shift_id` di metadata.
+- *Pembatalan tunai dari shift lain ke shift terbuka.* Kolom baru `cash_shifts.prior_shift_void_cash`. Kas seharusnya = modal awal + penjualan tunai + kas masuk − kas keluar − `prior_shift_void_cash`. Dibekukan saat tutup.
+- *Trigger penjaga.* BEFORE UPDATE `cash_shifts`: kolom beku tidak boleh berubah bila `OLD.status = 'closed'`.
+- *Pengeluaran.* Kolom `daily_expenses.fund_source` (`drawer` atau `non_drawer`, default `non_drawer`), `fund_source_note` (opsional, maksimal 100 karakter), `shift_id`, `register_id`, `cash_movement_id`; kolom `cash_shift_movements.expense_id`. RPC enam parameter `record_expense_v1` tetap kompatibel untuk pemanggil lima parameter. `resolve_expense_shift` hanya memilih shift terbuka. Pengeluaran `drawer` membuat kas keluar otomatis; entri ledger pengeluaran tetap `register_id`/`shift_id` NULL dan menyimpan atribusi di metadata agar `cash_impact = 0` tidak terhitung dua kali. Insert langsung kedua sumber ditolak.
+- *Rekap Kas dan Laporan.* Rekap Kas hanya memuat pengeluaran. `get_financial_day_summary` dan `get_financial_report` mendapat `drawer_expenses`, `non_drawer_expenses`, `cash_remaining`, `fund_source`, dan `fund_source_note`. Filter register/shift memakai atribusi pengeluaran M2D; baris lama tanpa atribusi tidak ikut saat filter aktif. Semua angka uang dihitung server.
+
+**Task**
+
+1. Test pglite merah sebagai bukti bug dan kontrak baru (`phase2_shift_correction.test.mjs`).
+2. Angka shift dari server, trigger shift beku, perbaikan `transaction_count`.
+3. Void setelah tutup menjadi koreksi setelah tutup.
+4. Sumber dana pengeluaran.
+5. Rekap Kas harian di server.
+6. Flutter: layar Shift memakai angka server.
+7. Flutter: form pengeluaran dan Rekap Kas.
+8. Dokumen, gate lokal, paket review `db push` (tidak dijalankan).
+
+**Di luar PK-01:** PIN tutup kasir dan Laporan Tutup Kasir (PK-02); hardening `S-01` sampai `S-04` (PK-03); izin `expenses.*` dan penegakan role (PK-04); semua yang lain di bagian 9.
+
+**Status pengerjaan:** T1-T10 selesai. PK-01 `implemented`, `verified locally`,
+dan `deployed ke Etoong Dev` pada 15 November 2026. Gate lokal: analyze 0 isu,
+Flutter 484/484, PGlite 203/203, fresh 33 tabel/132 fungsi, smoke dan verify
+lulus. Gate hosted: backup
+`D:\Etoong-db-backups\20261114_002908_pra_M2D`, dry-run satu migration,
+history 23/23, objek/trigger/RLS/grant sesuai paket, dan row count 33/33 tidak
+berubah. Smoke baca RPC dilewati karena tidak ada kredensial pengguna uji pada
+skrip existing; smoke tulis belum disetujui. Paket bukti:
+`docs/PK01_M2D_DB_PUSH_REVIEW.md`. Belum diverifikasi: perangkat nyata, UAT,
+printer, konkurensi hosted, dan smoke JWT/RLS M2D.

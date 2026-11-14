@@ -563,6 +563,9 @@ test('security forward-fix: tanggal pengeluaran ditetapkan server dan update dit
      RETURNING id;`,
     [ids.store],
   );
+  // Test ini sengaja menguji trigger tanggal/update tingkat rendah, bukan
+  // pintu input produk. Guard RPC dibuka lokal hanya untuk INSERT fixture.
+  await db.query(`SELECT set_config('etoong.expense_rpc', 'on', false);`);
   const inserted = await db.query(
     `INSERT INTO public.daily_expenses
        (expense_date, category_id, amount, created_by, store_id)
@@ -571,6 +574,7 @@ test('security forward-fix: tanggal pengeluaran ditetapkan server dan update dit
        (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE AS jakarta_today;`,
     [category.rows[0].id, ids.owner, ids.store],
   );
+  await db.query(`SELECT set_config('etoong.expense_rpc', 'off', false);`);
   assert.deepEqual(
     inserted.rows[0].expense_date,
     inserted.rows[0].jakarta_today,

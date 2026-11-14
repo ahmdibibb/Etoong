@@ -156,6 +156,22 @@ class ReportSummaryCards extends StatelessWidget {
                   label: 'Diskon transaksi',
                   value: formatCurrency(totals.discounts),
                 ),
+                const SizedBox(height: 4),
+                _InfoRow(
+                  label: 'Sisa kas tunai',
+                  value: formatCurrency(totals.cashRemaining),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Sisa kas tunai hanya menghitung penjualan tunai dikurangi '
+                  'pengeluaran laci. Hasil operasional menghitung seluruh '
+                  'penjualan bersih dan pengeluaran.',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    color: _textMuted,
+                    height: 1.35,
+                  ),
+                ),
               ],
             ),
           ),

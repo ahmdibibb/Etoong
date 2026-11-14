@@ -20,7 +20,7 @@ class CashShiftRepository {
   static const String _columns =
       'id, store_id, register_id, shift_number, status, opening_cash, expected_cash, '
       'closing_cash, cash_difference, cash_sales, non_cash_sales, '
-      'voided_cash_total, cash_in_total, cash_out_total, transaction_count, '
+      'voided_cash_total, prior_shift_void_cash, cash_in_total, cash_out_total, transaction_count, '
       'notes, closing_notes, difference_reason, opened_by, closed_by, '
       'opened_at, closed_at';
 

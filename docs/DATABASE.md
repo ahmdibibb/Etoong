@@ -22,7 +22,7 @@ supabase/
 
 ## Migration aktif
 
-Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, dan laporan keuangan M3.
+Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, laporan keuangan M3, dan koreksi shift/sumber dana M2D.
 
 `deferred_migrations/` sekarang kosong. Enforce dipindahkan ke `migrations/20261112000100_phase3_register_enforce.sql` (setelah Phase 5) dan sudah diterapkan ke hosted `Etoong Dev`.
 
@@ -61,7 +61,7 @@ Konsekuensi test: PGlite default kini memakai state final (Enforce aktif). Test 
 
 ## Financial ledger M2C
 
-`20261113000000_phase2_08_financial_ledger.sql` aktif di `migrations/`, **belum** diterapkan ke hosted.
+`20261113000000_phase2_08_financial_ledger.sql` aktif di `migrations/` dan **sudah** diterapkan ke hosted `Etoong Dev` pada 2026-11-12.
 
 - `financial_ledger_entries` append-only: organization, store, register, shift, sumber event, akun, arah, nominal, metode bayar, actor, `occurred_at`, `idempotency_key`.
 - Unik `(store_id, idempotency_key)`; trigger `trg_financial_ledger_immutable` menolak UPDATE/DELETE dengan `0A000`.
@@ -73,13 +73,28 @@ Konsekuensi test: PGlite default kini memakai state final (Enforce aktif). Test 
 
 ## Laporan keuangan M3
 
-`20261113000100_phase2_09_financial_reports.sql` aktif di `migrations/`, **belum** diterapkan ke hosted.
+`20261113000100_phase2_09_financial_reports.sql` aktif di `migrations/` dan **sudah** diterapkan ke hosted `Etoong Dev` pada 2026-11-12.
 
 - `get_financial_report(p_start_date, p_end_date, p_scope, p_store_id, p_register_id, p_shift_id, p_payment_method)` — agregasi server-authoritative untuk satu cabang atau organisasi; batas hari `Asia/Jakarta` half-open; permission `reports.view` per cabang.
 - `get_financial_day_summary(p_date)` — ringkasan satu hari untuk Rekap Kas.
 - `get_daily_summaries` diperbaiki ke definisi penjualan bersih (`subtotal − diskon`, pembalik void di tanggal void) dan menambah `total_discount`/`voided_count`/`voided_amount`.
 - `financial_scope_store_ids` membatasi cabang yang ikut diagregasi sesuai akses.
 - Definisi angka: `penjualan_bersih = subtotal − diskon`, `pajak = total_amount − penjualan_bersih`, `penerimaan_bruto = total_amount`, `hasil_operasional = penjualan_bersih − pengeluaran`.
+
+## Koreksi shift dan sumber dana M2D
+
+`20261114000000_phase2_10_shift_correction_and_expense_source.sql` aktif di
+`migrations/` dan **sudah diterapkan** ke hosted `Etoong Dev` pada 15 November
+2026. SHA-256:
+`223e8884213bbd8bc5ab9ed8a862ae92cf73adf2ade95d5c81ae87c85b67ba79`.
+Paket bukti: `docs/PK01_M2D_DB_PUSH_REVIEW.md`.
+
+- `cash_shifts.prior_shift_void_cash` (check ≥ 0) dan `transactions.void_shift_id` + index parsial: void tanpa shift terbuka dibukukan ke shift terakhir sebagai koreksi setelah tutup.
+- `guard_closed_cash_shift` menolak perubahan snapshot shift tertutup dengan `0A000`; `closed_by` dikecualikan karena FK `ON DELETE SET NULL`.
+- `cash_shift_post_close_corrections`, `cash_shift_summary_payload`, `get_cash_shift_summary_v2`, `get_active_cash_shift_v2`, `close_cash_shift_v2`, `get_shift_ledger_reconciliation`, `void_transaction`, dan `ledger_record_sale_void` membaca/menulis angka shift dari server. `get_active_cash_shift_v2` hanya mengirim 8 kunci identitas untuk pengguna tanpa hak.
+- `daily_expenses.fund_source` (`drawer`/`non_drawer`, default `non_drawer` untuk baris lama), `shift_id`, `register_id`, `cash_movement_id`; `cash_shift_movements.expense_id` + unique parsial.
+- `record_expense_v1` membuat kas keluar otomatis untuk `drawer`, mengembalikan kas saat pengeluaran dihapus (`guard_expense_drawer_refund`), dan idempoten per `(store_id, idempotency_key)` dengan hash payload. `guard_expense_fund_source` menolak insert langsung `drawer` di luar RPC (GUC `etoong.expense_rpc`).
+- `get_financial_report` dan `get_financial_day_summary` menambah `drawer_expenses`, `non_drawer_expenses`, dan `cash_remaining`; pembatalan menempel ke shift tempat dibukukan.
 
 ## Fresh database
 
@@ -110,21 +125,34 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 ## Status hosted
 
 - Project linked: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), region ap-southeast-1, PostgreSQL 17.11. Database production tidak tersambung.
-- Migration history hosted: **20 versi**, latest `20261112000100` (Register Enforce). Mencakup Foundation, Expand, kategori produk Phase 4, karyawan/absensi Phase 5, dan Enforce.
-- Repo lokal kini punya **22 migration**; dua tambahan (`20261113000000_phase2_08_financial_ledger.sql`, `20261113000100_phase2_09_financial_reports.sql`) **belum** diterapkan ke hosted. `db push` menunggu approval terpisah.
+- Migration history hosted: **23 versi**, latest `20261114000000`
+  (`phase2_10_shift_correction_and_expense_source`, M2D). Local/remote mismatch
+  0. Push M2D selesai 15 November 2026 setelah Gate 0-3 dan approval push
+  eksplisit.
+- `db push` M2C/M3 selesai 2026-11-12 setelah Gate 0–3 lulus. Verifikasi pasca-push: ledger 4 baris dari 2 transaksi, seluruh selisih rekonsiliasi 0, RLS aktif dengan grant SELECT saja, 7 trigger ledger enabled, dan row count 32 tabel lain tidak berubah. Smoke tulis kemudian menambah 6 entri ledger (total 10). Detail: `docs/M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
 - Backup (tidak disimpan di repository):
   - `D:\Etoong-db-backups\20261111_184742` — pra-Phase 4/5 (30 tabel).
   - `D:\Etoong-db-backups\20261111_210638` — pasca Phase 4/5 (30 tabel, history 17).
   - `D:\Etoong-db-backups\20261111_215738` — pra-Enforce (32 tabel, history 19).
+  - `D:\Etoong-db-backups\20261112_135415_pra_M2C_M3` — pra-M2C/M3 (32 tabel, 192 file, checksum valid).
+  - `D:\Etoong-db-backups\20261114_002908_pra_M2D` — pra-M2D (33 tabel,
+    212 file, checksum 212/212 valid, row count 33/33 cocok).
 - Verifikasi schema hosted pasca-push: `product_categories` 12 baris (3/org × 4 org), `products.category_id` 0 NULL, 12 policy, RLS aktif pada 4 tabel, 6 trigger, `idx_attendance_one_per_day` ada, default `attendance_records.date` = `((now() AT TIME ZONE 'Asia/Jakarta'::text))::date`, grant DELETE dicabut, 10 fungsi Phase 4/5 ada.
 - Hosted write tests:
   - `supabase/tests/hosted_v2_register_test.mjs` — 20/20 lulus (dua tenant, tiga register, dua shift, checkout, Saved Order, kas, RLS, idempotency, concurrency).
   - `supabase/tests/hosted_phase45_attendance_test.mjs` — 27/27 lulus (`npm run test:hosted:phase45`).
   - `supabase/tests/hosted_phase3_enforce_test.mjs` — 9/9 lulus: `open_cash_shift`, `create_transaction_with_items`, `convert_held_order_to_sale` ditolak `0A000`; jalur v2 (checkout, replay idempoten, close shift) tetap berfungsi; insert `completed` tanpa register/shift ditolak trigger.
+- Verifikasi pasca-push M2D: 8 kolom dan 2 indeks baru ada; 18 fungsi
+  baru/terganti terdeteksi; trigger `trg_guard_closed_cash_shift`,
+  `guard_expense_fund_source`, dan `guard_expense_drawer_refund` enabled;
+  RLS, empat policy, dan grant tabel `daily_expenses` tidak berubah; helper
+  internal tidak executable oleh `anon` atau `authenticated`; seluruh row
+  count 33 tabel tidak berubah dari baseline.
 - Status Enforce hosted: `all_require_shift=true`, `enforce_trigger=true`, `compat_trigger=false`, `compat_fns=0`.
-- Baseline hosted final: 4 organization, 4 store, 4 profile, 4 auth user, 7 produk, 12 kategori, 0 karyawan, 0 attendance, 0 assignment, 2 transaksi, 4 register.
+- Baseline hosted sebelum smoke M2C/M3: 4 organization, 4 store, 4 profile, 4 auth user, 7 produk, 12 kategori, 0 karyawan, 0 attendance, 0 assignment, 2 transaksi, 4 register. Setelah smoke M2C/M3: 3 transaksi, 1 shift, 1 movement, 1 pengeluaran, 10 entri ledger.
 - Cleanup: `supabase/tests/hosted_qa_cleanup.mjs` melaporkan "Tidak ada fixture QA tertinggal." Semua fixture pengujian ini sudah dihapus dan row count kembali ke baseline.
 - Keterbatasan: verifikasi hosted di atas adalah test SQL/HTTP langsung. Klik nyata pada perangkat Android belum dilakukan.
+- Smoke jalur tulis M2C/M3 hosted sudah dijalankan 2026-11-12: buka shift, penjualan tunai 110000, pengeluaran 25000, kas masuk 50000, tutup shift dengan selisih -1000. Semua trigger insert/close berhasil, rekonsiliasi shift `balanced = true`, isolasi tenant runtime terbukti (tenant lain 0 baris), dan non-member ditolak `42501`. Sisa data permanen: 1 transaksi, 1 item, 1 shift, 1 movement, 1 pengeluaran, 6 entri ledger, 4 baris idempotency, 7 baris activity log. Trigger void dan delete pengeluaran belum dijalankan pada smoke.
 
 ## Backup dan recovery
 

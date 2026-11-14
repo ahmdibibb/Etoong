@@ -77,7 +77,9 @@ class TabletMetricsRow extends ConsumerWidget {
       title: 'Kas di Laci (Cash Drawer)',
       amount: activeShift == null
           ? '—'
-          : formatCurrency(activeShift.computedExpectedCash),
+          : activeShift.expectedCash == null
+          ? '—'
+          : formatCurrency(activeShift.expectedCash!),
       amountColor: AppColors.accent,
       icon: Icons.savings_outlined,
       iconBg: AppColors.accentContainer,

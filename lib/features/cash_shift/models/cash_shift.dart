@@ -1,8 +1,13 @@
 /// Shift kasir (`public.cash_shifts`).
 ///
-/// Uang fisik yang diharapkan di laci saat tutup:
-/// opening + penjualan cash + kas masuk − kas keluar.
+/// Uang fisik yang seharusnya di laci dihitung server (`expected_cash`):
+/// modal awal + penjualan tunai + kas masuk − kas keluar
+/// − pembatalan tunai dari shift lain yang dibukukan ke shift ini.
+/// Kas keluar sudah mencakup pengeluaran bersumber laci.
 /// Penjualan non-tunai (transfer/EDC) sengaja dipisah dan TIDAK dihitung.
+///
+/// Shift tertutup bersifat beku; yang terjadi sesudah tutup tampil sebagai
+/// [postCloseCorrections] (koreksi setelah tutup).
 class CashShift {
   final String id;
   final String storeId;
@@ -16,6 +21,7 @@ class CashShift {
   final int cashSales;
   final int nonCashSales;
   final int voidedCashTotal;
+  final int priorShiftVoidCash;
   final int cashInTotal;
   final int cashOutTotal;
   final int transactionCount;
@@ -27,6 +33,7 @@ class CashShift {
   final DateTime openedAt;
   final DateTime? closedAt;
   final List<CashShiftMovement> movements;
+  final PostCloseCorrections? postCloseCorrections;
 
   const CashShift({
     required this.id,
@@ -41,6 +48,7 @@ class CashShift {
     this.cashSales = 0,
     this.nonCashSales = 0,
     this.voidedCashTotal = 0,
+    this.priorShiftVoidCash = 0,
     this.cashInTotal = 0,
     this.cashOutTotal = 0,
     this.transactionCount = 0,
@@ -52,6 +60,7 @@ class CashShift {
     required this.openedAt,
     this.closedAt,
     this.movements = const [],
+    this.postCloseCorrections,
   });
 
   factory CashShift.fromJson(Map<String, dynamic> json) {
@@ -70,6 +79,7 @@ class CashShift {
       cashSales: (json['cash_sales'] as num?)?.toInt() ?? 0,
       nonCashSales: (json['non_cash_sales'] as num?)?.toInt() ?? 0,
       voidedCashTotal: (json['voided_cash_total'] as num?)?.toInt() ?? 0,
+      priorShiftVoidCash: (json['prior_shift_void_cash'] as num?)?.toInt() ?? 0,
       cashInTotal: (json['cash_in_total'] as num?)?.toInt() ?? 0,
       cashOutTotal: (json['cash_out_total'] as num?)?.toInt() ?? 0,
       transactionCount: (json['transaction_count'] as num?)?.toInt() ?? 0,
@@ -93,14 +103,24 @@ class CashShift {
                 )
                 .toList()
           : const [],
+      postCloseCorrections: PostCloseCorrections.tryParse(
+        json['post_close_corrections'],
+      ),
     );
   }
 
   bool get isOpen => status == 'open';
 
-  /// Uang yang seharusnya ada di laci menurut server.
+  /// Uang yang seharusnya ada di laci. Memakai `expected_cash` dari server;
+  /// rumus lokal hanya cadangan untuk baris yang tidak membawa angka itu
+  /// (mis. daftar riwayat shift yang masih terbuka).
   int get computedExpectedCash =>
-      openingCash + cashSales + cashInTotal - cashOutTotal;
+      expectedCash ??
+      (openingCash +
+          cashSales +
+          cashInTotal -
+          cashOutTotal -
+          priorShiftVoidCash);
 
   /// Selisih bila `closingCash` sudah diisi.
   int? get computedDifference =>
@@ -147,4 +167,86 @@ class CashShiftMovement {
   bool get isCashIn => movementType == 'cash_in';
 
   String get typeLabel => isCashIn ? 'Kas masuk' : 'Kas keluar';
+}
+
+/// Koreksi setelah tutup: kejadian pada shift yang sudah tertutup, terjadi
+/// sesudah `closed_at` (mis. void atau pengeluaran laci tanpa shift terbuka).
+/// Snapshot shift tidak berubah; angka ini hanya tampil sebagai blok terpisah.
+class PostCloseCorrections {
+  final int count;
+
+  /// Perubahan kas laci bertanda (negatif = kas berkurang).
+  final int cashEffect;
+  final List<PostCloseCorrectionItem> items;
+
+  const PostCloseCorrections({
+    required this.count,
+    required this.cashEffect,
+    this.items = const [],
+  });
+
+  bool get isEmpty => count == 0;
+
+  /// `null` bila bukan peta (shift terbuka mengirim null).
+  static PostCloseCorrections? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final map = Map<String, dynamic>.from(json);
+    final rawItems = map['items'];
+    return PostCloseCorrections(
+      count: (map['count'] as num?)?.toInt() ?? 0,
+      cashEffect: (map['cash_effect'] as num?)?.toInt() ?? 0,
+      items: rawItems is List
+          ? rawItems
+                .whereType<Map>()
+                .map(
+                  (e) => PostCloseCorrectionItem.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
+                .toList()
+          : const [],
+    );
+  }
+}
+
+class PostCloseCorrectionItem {
+  final String type;
+  final String? reference;
+  final DateTime occurredAt;
+  final int amount;
+  final int cashImpact;
+  final String? reason;
+
+  const PostCloseCorrectionItem({
+    required this.type,
+    this.reference,
+    required this.occurredAt,
+    required this.amount,
+    required this.cashImpact,
+    this.reason,
+  });
+
+  factory PostCloseCorrectionItem.fromJson(Map<String, dynamic> json) {
+    return PostCloseCorrectionItem(
+      type: json['type'] as String? ?? '',
+      reference: json['reference'] as String?,
+      occurredAt:
+          DateTime.tryParse(json['occurred_at'] as String? ?? '')?.toLocal() ??
+          DateTime.now(),
+      amount: (json['amount'] as num?)?.toInt() ?? 0,
+      cashImpact: (json['cash_impact'] as num?)?.toInt() ?? 0,
+      reason: json['reason'] as String?,
+    );
+  }
+
+  String get typeLabel {
+    switch (type) {
+      case 'sale_void':
+        return 'Pembatalan penjualan';
+      case 'cash_movement':
+        return cashImpact >= 0 ? 'Kas masuk' : 'Kas keluar';
+      default:
+        return 'Koreksi';
+    }
+  }
 }

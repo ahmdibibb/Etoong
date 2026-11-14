@@ -93,6 +93,18 @@ Verifikasi dari source terkini pada 2026-11-12 (setelah M2C financial ledger dan
 - Fresh setup: 37 file sumber, 33 tabel, 124 fungsi, 52 RPC; snapshot memverifikasi "Phase 3 Enforce aktif di snapshot final"; smoke register, shift, sale, Saved Order, stok, serta ledger pass.
 - `flutter build apk --debug`: berhasil.
 
+### PK-01 M2D (13 November 2026)
+
+Verifikasi source terkini setelah layar shift memakai angka server, sumber dana pengeluaran, dan koreksi pasca-tutup. Migration M2D **belum** di-push.
+
+- `flutter analyze`: 0 isu.
+- `flutter test`: 484/484 lulus (baseline sebelum PK-01: 434/434).
+- `test/features/cash_shift/cash_shift_screen_test.dart`: 17/17 — kartu, sheet tutup, sheet detail, dan 4 viewport × 3 text scale (1.0, 1.5, 2.0).
+- Test Rekap Kas mencakup kedua sumber dana, catatan sumber, blokir Kasir tanpa shift, invalidasi provider, riwayat hanya pengeluaran, serta HP/tablet portrait/landscape pada text scale 1.0/1.5/2.0.
+- `test:pglite`: 202/202 lulus. `build:fresh`: 38 file sumber, 33 tabel, 132 fungsi. `smoke:fresh`: lulus (shift, penjualan, saved order, stok, ledger).
+- `tool/verify.sh` melalui Git Bash: lulus; redaction guard OK.
+- Belum: hosted, perangkat nyata, UAT, printer, dan konkurensi void/close/expense bersamaan.
+
 ### Perbaikan overflow Rekap Kas dan Absensi
 
 Test layout sebelumnya memakai `_drainOverflowExceptions` yang membuang exception overflow, sehingga diagnostic muncul tetapi test tetap hijau. Itu dihapus dan diganti `_expectNoOverflow` yang menggagalkan test.
@@ -114,7 +126,7 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 
 - Laporan dan dashboard memakai RPC server-authoritative (`get_financial_report`, `get_financial_day_summary`); tidak ada agregasi angka uang di client.
 - Rekap Kas membaca financial ledger melalui `get_financial_day_summary` (M2C).
-- Migration M2C/M3 sudah terverifikasi lokal tetapi belum diterapkan ke hosted; `db push` menunggu approval.
+- Migration M2C/M3 sudah terverifikasi lokal, sudah diterapkan ke hosted, dan smoke jalur tulis hosted sudah dijalankan; sisa data uji permanen karena ledger append-only.
 - Kategori produk sudah universal, tetapi belum ada layar pengelolaan kategori (buat/nonaktifkan) di aplikasi.
 - Android real-device smoke dan Product Owner UAT Phase 3, Absensi, serta Rekap Kas belum dilakukan.
 - Test layout membuktikan tidak ada overflow pada widget tree, bukan pada perangkat nyata dengan font sistem berbeda.

@@ -85,10 +85,7 @@ class ReportPdfService {
             ],
           ),
           pw.SizedBox(height: 4),
-          pw.Text(
-            _scopeLine(report),
-            style: const pw.TextStyle(fontSize: 10),
-          ),
+          pw.Text(_scopeLine(report), style: const pw.TextStyle(fontSize: 10)),
           pw.SizedBox(height: 16),
 
           // ── Ringkasan ──
@@ -164,17 +161,18 @@ class ReportPdfService {
                   _pdfRow(
                     PaymentMethods.toUiLabel(row.method),
                     '${row.count} transaksi '
-                        '(${formatCurrency(row.gross)})',
+                    '(${formatCurrency(row.gross)})',
                   ),
               ],
             ),
           ),
 
-          if (!report.meta.expensesIncluded) ...[
+          if (report.meta.expensesScope == 'shift_filtered') ...[
             pw.SizedBox(height: 10),
             pw.Text(
-              'Catatan: filter register/shift aktif sehingga pengeluaran tidak '
-              'dihitung. Pengeluaran tidak memiliki register/shift.',
+              'Catatan: filter register/shift memuat pengeluaran yang tercatat '
+              'pada dimensi tersebut. Pengeluaran lama tanpa atribusi shift '
+              'tidak ikut.',
               style: const pw.TextStyle(fontSize: 9),
             ),
           ],
@@ -215,10 +213,7 @@ class ReportPdfService {
           if (report.daily.length > 1) ...[
             pw.Text(
               'Rincian Harian',
-              style: pw.TextStyle(
-                fontSize: 14,
-                fontWeight: pw.FontWeight.bold,
-              ),
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
@@ -238,7 +233,13 @@ class ReportPdfService {
                 3: const pw.FlexColumnWidth(2),
                 4: const pw.FlexColumnWidth(1.2),
               },
-              headers: ['Tanggal', 'Penjualan Bersih', 'Pajak', 'Pengeluaran', 'Transaksi'],
+              headers: [
+                'Tanggal',
+                'Penjualan Bersih',
+                'Pajak',
+                'Pengeluaran',
+                'Transaksi',
+              ],
               data: report.daily
                   .map(
                     (row) => [
@@ -257,10 +258,7 @@ class ReportPdfService {
           if (report.expenses.isNotEmpty) ...[
             pw.Text(
               'Pengeluaran',
-              style: pw.TextStyle(
-                fontSize: 14,
-                fontWeight: pw.FontWeight.bold,
-              ),
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
@@ -295,10 +293,7 @@ class ReportPdfService {
           if (report.products.isNotEmpty) ...[
             pw.Text(
               'Produk Terlaris',
-              style: pw.TextStyle(
-                fontSize: 14,
-                fontWeight: pw.FontWeight.bold,
-              ),
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
             pw.TableHelper.fromTextArray(
@@ -318,7 +313,9 @@ class ReportPdfService {
                 3: const pw.FlexColumnWidth(2),
               },
               headers: ['#', 'Produk', 'Qty', 'Subtotal Item'],
-              data: report.products.asMap().entries
+              data: report.products
+                  .asMap()
+                  .entries
                   .map(
                     (entry) => [
                       '${entry.key + 1}',
@@ -339,10 +336,7 @@ class ReportPdfService {
 
           pw.Text(
             'Detail Transaksi',
-            style: pw.TextStyle(
-              fontSize: 14,
-              fontWeight: pw.FontWeight.bold,
-            ),
+            style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 8),
           if (transactions.isEmpty)

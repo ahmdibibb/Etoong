@@ -177,6 +177,8 @@ void main() {
       int cashIn = 20000,
       int cashOut = 30000,
       int? closing,
+      int? expected,
+      int priorVoid = 0,
     }) {
       return CashShift(
         id: 'sh1',
@@ -184,8 +186,10 @@ void main() {
         shiftNumber: 'SHIFT-1',
         status: closing == null ? 'open' : 'closed',
         openingCash: opening,
+        expectedCash: expected,
         cashSales: cashSales,
         nonCashSales: nonCash,
+        priorShiftVoidCash: priorVoid,
         cashInTotal: cashIn,
         cashOutTotal: cashOut,
         closingCash: closing,
@@ -195,6 +199,14 @@ void main() {
 
     test('uang diharapkan = modal + tunai + kas masuk - kas keluar', () {
       expect(shift().computedExpectedCash, 240000);
+    });
+
+    test('expected_cash server menang atas rumus lokal', () {
+      expect(shift(expected: 275000).computedExpectedCash, 275000);
+    });
+
+    test('pembatalan dari shift lain mengurangi rumus cadangan', () {
+      expect(shift(priorVoid: 40000).computedExpectedCash, 200000);
     });
 
     test('penjualan non-tunai tidak masuk laci', () {
@@ -207,6 +219,72 @@ void main() {
       expect(shift(closing: 235000).computedDifference, -5000);
       expect(shift(closing: 240000).computedDifference, 0);
       expect(shift(closing: 250000).computedDifference, 10000);
+    });
+  });
+
+  group('Koreksi setelah tutup (post_close_corrections)', () {
+    CashShift parse(Object? corrections) => CashShift.fromJson({
+      'id': 'sh1',
+      'store_id': 'st1',
+      'shift_number': 'SHIFT-1',
+      'status': 'closed',
+      'opening_cash': 100000,
+      'opened_at': '2026-11-12T01:00:00Z',
+      'post_close_corrections': corrections,
+    });
+
+    test('map dengan item diparse lengkap', () {
+      final shift = parse({
+        'count': 2,
+        'cash_effect': -30000,
+        'items': [
+          {
+            'type': 'sale_void',
+            'reference': 'TRX-1',
+            'occurred_at': '2026-11-12T14:00:00Z',
+            'amount': 20000,
+            'cash_impact': -20000,
+            'reason': 'Salah input',
+          },
+          {
+            'type': 'cash_movement',
+            'occurred_at': '2026-11-12T15:00:00Z',
+            'amount': 10000,
+            'cash_impact': -10000,
+          },
+        ],
+      });
+
+      final corrections = shift.postCloseCorrections!;
+      expect(corrections.count, 2);
+      expect(corrections.cashEffect, -30000);
+      expect(corrections.isEmpty, isFalse);
+      expect(corrections.items, hasLength(2));
+      expect(corrections.items.first.typeLabel, 'Pembatalan penjualan');
+      expect(corrections.items.first.reference, 'TRX-1');
+      expect(corrections.items.first.reason, 'Salah input');
+      expect(corrections.items.last.typeLabel, 'Kas keluar');
+    });
+
+    test('null untuk shift terbuka', () {
+      expect(parse(null).postCloseCorrections, isNull);
+    });
+
+    test('kunci yang tidak ada tetap aman', () {
+      expect(parse('bukan-map').postCloseCorrections, isNull);
+    });
+
+    test('prior_shift_void_cash dibaca dari JSON', () {
+      final shift = CashShift.fromJson({
+        'id': 'sh1',
+        'store_id': 'st1',
+        'shift_number': 'SHIFT-1',
+        'status': 'open',
+        'opening_cash': 100000,
+        'prior_shift_void_cash': 25000,
+        'opened_at': '2026-11-12T01:00:00Z',
+      });
+      expect(shift.priorShiftVoidCash, 25000);
     });
   });
 

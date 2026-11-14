@@ -168,6 +168,10 @@ const expectFns = [
   'ledger_record_expense','ledger_record_cash_movement',
   'ledger_record_shift_open','ledger_record_shift_variance',
   'financial_scope_store_ids',
+  'record_expense_v1','resolve_correction_shift','resolve_expense_shift',
+  'cash_shift_summary_payload',
+  'cash_shift_post_close_corrections','guard_closed_cash_shift',
+  'guard_expense_fund_source','guard_expense_drawer_refund',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);

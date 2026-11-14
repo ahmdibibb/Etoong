@@ -17,6 +17,7 @@ Map<String, dynamic> _reportJson({bool expensesIncluded = true}) => {
     'shift_id': null,
     'payment_method': null,
     'expenses_included': expensesIncluded,
+    'expenses_scope': 'all',
     'days': 3,
     'generated_at': '2026-11-03T10:00:00+00:00',
   },
@@ -28,6 +29,9 @@ Map<String, dynamic> _reportJson({bool expensesIncluded = true}) => {
     'cash_receipts': 200000,
     'non_cash_receipts': 133000,
     'expenses': 50000,
+    'drawer_expenses': 20000,
+    'non_drawer_expenses': 30000,
+    'cash_remaining': 180000,
     'operating_result': 250000,
     'transaction_count': 4,
     'average_ticket': 75000,
@@ -103,6 +107,10 @@ Map<String, dynamic> _reportJson({bool expensesIncluded = true}) => {
       'description': 'Susu UHT',
       'amount': 20000,
       'store_id': 'st1',
+      'fund_source': 'drawer',
+      'fund_source_note': 'kas depan',
+      'shift_id': 'sh1',
+      'register_id': 'rg1',
       'created_at': '2026-11-01T03:00:00+00:00',
     },
     {
@@ -148,6 +156,7 @@ void main() {
       expect(report.meta.timezone, 'Asia/Jakarta');
       expect(report.meta.days, 3);
       expect(report.meta.expensesIncluded, isTrue);
+      expect(report.meta.expensesScope, 'all');
       expect(report.meta.startDate, DateTime(2026, 11, 1));
       expect(report.meta.endDate, DateTime(2026, 11, 3));
 
@@ -156,6 +165,9 @@ void main() {
       expect(report.totals.tax, 33000);
       expect(report.totals.grossReceipts, 333000);
       expect(report.totals.operatingResult, 250000);
+      expect(report.totals.drawerExpenses, 20000);
+      expect(report.totals.nonDrawerExpenses, 30000);
+      expect(report.totals.cashRemaining, 180000);
       expect(report.totals.transactionCount, 4);
       expect(report.totals.voidedCount, 1);
       expect(report.totals.cashLedgerNet, 200000);
@@ -200,6 +212,10 @@ void main() {
       expect(report.expenses, hasLength(2));
       expect(report.expenses.first.displayCategory, 'Bahan Baku');
       expect(report.expenses.first.categoryIcon, '📦');
+      expect(report.expenses.first.fundSource, 'drawer');
+      expect(report.expenses.first.fundSourceNote, 'kas depan');
+      expect(report.expenses.first.shiftId, 'sh1');
+      expect(report.expenses.first.registerId, 'rg1');
       expect(report.expenses.last.displayCategory, 'Lain-lain');
       expect(report.expenses.last.createdAt, isNull);
     });

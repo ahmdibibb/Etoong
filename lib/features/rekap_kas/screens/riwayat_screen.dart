@@ -72,8 +72,6 @@ class RiwayatScreen extends ConsumerWidget {
     DailySummary summary,
   ) {
     final dateStr = AppDateFormat.dayDateLongId.format(summary.date);
-    final isProfit = summary.netProfit >= 0;
-
     return GestureDetector(
       onTap: () {
         // Set selected date dan kembali ke halaman utama
@@ -129,45 +127,13 @@ class RiwayatScreen extends ConsumerWidget {
 
             const SizedBox(height: 10),
 
-            // Income · Expense
-            Wrap(
-              spacing: 6,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Masuk ${formatCurrency(summary.totalIncome)}',
-                  style: const TextStyle(fontSize: 13, color: AppColors.success),
-                ),
-                const Text('·', style: TextStyle(color: AppColors.textMuted)),
-                Text(
-                  'Keluar ${formatCurrency(summary.totalExpenses)}',
-                  style: const TextStyle(fontSize: 13, color: AppColors.error),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 4),
-
-            // Net profit · transaction count
-            Wrap(
-              spacing: 6,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Sisa ${formatCurrency(summary.netProfit)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isProfit ? AppColors.success : AppColors.error,
-                  ),
-                ),
-                Text(
-                  '· ${summary.transactionCount} trx',
-                  style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
-                ),
-              ],
+            Text(
+              'Total pengeluaran ${formatCurrency(summary.totalExpenses)}',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.error,
+              ),
             ),
           ],
         ),

@@ -4,13 +4,17 @@ import 'daily_expense.dart';
 /// Ringkasan satu hari untuk Rekap Kas.
 ///
 /// Angka berasal dari RPC server (`get_financial_day_summary` /
-/// `get_daily_summaries`). Definisi mengikuti keputusan bisnis M2C/M3:
+/// `get_daily_summaries`). Definisi mengikuti keputusan bisnis M2D:
 ///
 /// ```text
-/// totalIncome  = penjualan bersih (subtotal − diskon, tanpa pajak)
-/// grossIncome  = penerimaan bruto (termasuk pajak)
-/// netProfit    = totalIncome − totalExpenses
+/// totalIncome   = penjualan bersih (subtotal − diskon, tanpa pajak)
+/// grossIncome   = penerimaan bruto (termasuk pajak)
+/// netProfit     = hasil operasional (penjualan bersih − semua pengeluaran)
+/// cashRemaining = penjualan tunai bersih − pengeluaran dari uang laci
 /// ```
+///
+/// [netProfit] dan [cashRemaining] sengaja dipisah: yang pertama mengukur
+/// untung operasional, yang kedua mengukur uang tunai yang masih ada di laci.
 class DailySummary {
   final DateTime date;
 
@@ -30,6 +34,16 @@ class DailySummary {
   final int netProfit;
   final int transactionCount;
 
+  /// Pengeluaran bersumber uang laci pada hari itu.
+  final int drawerExpenses;
+
+  /// Pengeluaran yang bukan dari laci (transfer, tunai pemilik, dll).
+  final int nonDrawerExpenses;
+
+  /// Penjualan tunai bersih − pengeluaran laci (tanpa modal awal).
+  /// Beda dari [netProfit] yang merupakan hasil operasional.
+  final int cashRemaining;
+
   /// Transaksi void pada tanggal void-nya.
   final int voidedCount;
   final int voidedAmount;
@@ -45,6 +59,9 @@ class DailySummary {
     required this.totalExpenses,
     required this.netProfit,
     required this.transactionCount,
+    this.drawerExpenses = 0,
+    this.nonDrawerExpenses = 0,
+    this.cashRemaining = 0,
     this.voidedCount = 0,
     this.voidedAmount = 0,
     required this.expenses,
@@ -83,6 +100,9 @@ class DailySummary {
       totalExpenses: _int(totals['expenses']),
       netProfit: _int(totals['operating_result']),
       transactionCount: _int(totals['transaction_count']),
+      drawerExpenses: _int(totals['drawer_expenses']),
+      nonDrawerExpenses: _int(totals['non_drawer_expenses']),
+      cashRemaining: _int(totals['cash_remaining']),
       voidedCount: _int(totals['voided_count']),
       voidedAmount: _int(totals['voided_amount']),
       expenses: rawExpenses
@@ -112,6 +132,9 @@ class DailySummary {
       amount: _int(json['amount']),
       description: json['description'] as String?,
       createdAt: createdAt ?? DateTime.now(),
+      fundSource: json['fund_source'] as String? ?? 'non_drawer',
+      fundSourceNote: json['fund_source_note'] as String?,
+      shiftId: json['shift_id'] as String?,
     );
   }
 
@@ -130,6 +153,9 @@ class DailySummary {
     int? totalExpenses,
     int? netProfit,
     int? transactionCount,
+    int? drawerExpenses,
+    int? nonDrawerExpenses,
+    int? cashRemaining,
     int? voidedCount,
     int? voidedAmount,
     List<DailyExpense>? expenses,
@@ -143,6 +169,9 @@ class DailySummary {
       totalExpenses: totalExpenses ?? this.totalExpenses,
       netProfit: netProfit ?? this.netProfit,
       transactionCount: transactionCount ?? this.transactionCount,
+      drawerExpenses: drawerExpenses ?? this.drawerExpenses,
+      nonDrawerExpenses: nonDrawerExpenses ?? this.nonDrawerExpenses,
+      cashRemaining: cashRemaining ?? this.cashRemaining,
       voidedCount: voidedCount ?? this.voidedCount,
       voidedAmount: voidedAmount ?? this.voidedAmount,
       expenses: expenses ?? this.expenses,

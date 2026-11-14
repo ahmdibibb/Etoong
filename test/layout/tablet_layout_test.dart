@@ -26,12 +26,14 @@ import 'package:etoong/widgets/hamburger_button.dart';
 /// Tablet landscape 10", ponsel umum, dan ponsel sempit — semuanya dalam
 /// satuan logis.
 const _tablet = Size(1280, 800);
+const _tabletPortrait = Size(800, 1280);
 const _phone = Size(390, 844);
+const _phoneLandscape = Size(844, 390);
 const _smallPhone = Size(360, 800);
 
 /// Ukuran teks yang wajib tetap rapi: 1.0 (default), 1.3 (aksesibilitas
 /// ringan), dan 2.0 (batas maksimum yang umum dipakai pengguna lanjut usia).
-const _textScales = <double>[1.0, 1.3, 2.0];
+const _textScales = <double>[1.0, 1.5, 2.0];
 
 /// Nominal sengaja dibuat panjang (puluhan juta) supaya baris ringkasan kas
 /// benar-benar diuji terhadap lebar sempit, bukan hanya nominal pendek yang
@@ -47,6 +49,9 @@ DailySummary _summary() {
     totalExpenses: 2000000,
     netProfit: 10375000,
     transactionCount: 180,
+    drawerExpenses: 1500000,
+    nonDrawerExpenses: 500000,
+    cashRemaining: 11000000,
     expenses: [
       DailyExpense(
         id: 'e1',
@@ -56,6 +61,9 @@ DailySummary _summary() {
         amount: 1500000,
         description: 'Belanja harian pasar induk',
         createdAt: today,
+        fundSource: 'drawer',
+        fundSourceNote: 'kas depan',
+        shiftId: 'sh1',
       ),
       DailyExpense(
         id: 'e2',
@@ -224,6 +232,7 @@ void main() {
         reason: 'panel ringkasan dan daftar pengeluaran harus satu baris',
       );
       expect(find.byType(GridView), findsNothing);
+      expect(find.text('kas depan'), findsOneWidget);
     });
 
     testWidgets('ponsel tetap satu kolom dengan drawer', (tester) async {
@@ -246,7 +255,13 @@ void main() {
     // Kombinasi ukuran x text scale: setiap kombinasi harus benar-benar bebas
     // overflow. Sebelumnya tes ini membuang exception overflow; sekarang
     // exception apa pun menggagalkan tes.
-    for (final size in [_phone, _smallPhone, _tablet]) {
+    for (final size in [
+      _phone,
+      _phoneLandscape,
+      _smallPhone,
+      _tabletPortrait,
+      _tablet,
+    ]) {
       for (final scale in _textScales) {
         testWidgets(
           'tanpa overflow ${size.width.toInt()}x${size.height.toInt()} '
@@ -266,8 +281,10 @@ void main() {
               'text scale $scale',
             );
 
-            // Ringkasan utama harus tetap terbaca, bukan terpotong hilang.
-            expect(find.text('SISA KAS OPERASIONAL'), findsOneWidget);
+            expect(find.text('TOTAL PENGELUARAN'), findsOneWidget);
+            expect(find.text('SISA KAS TUNAI'), findsNothing);
+            expect(find.text('Hasil operasional'), findsNothing);
+            expect(find.text('Penjualan Subtotal'), findsNothing);
 
             // Header daftar pengeluaran bisa berada di bawah lipatan pada
             // text scale 2.0 (ListView malas membangun anaknya). Gulir dulu
@@ -289,6 +306,20 @@ void main() {
               );
             }
             expect(expenseHeader, findsOneWidget);
+
+            // Badge sumber dana membedakan uang laci dari di luar laci.
+            for (final label in ['Uang laci', 'Di luar laci']) {
+              final badge = find.text(label);
+              if (badge.evaluate().isEmpty) {
+                await tester.scrollUntilVisible(
+                  badge,
+                  200,
+                  scrollable: find.byType(Scrollable).first,
+                );
+                await tester.pumpAndSettle();
+              }
+              expect(badge, findsWidgets);
+            }
           },
         );
       }

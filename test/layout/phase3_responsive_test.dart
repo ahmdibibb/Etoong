@@ -403,7 +403,8 @@ void main() {
               // Tablet Header rendered
               expect(find.textContaining('Shift 1'), findsWidgets);
               expect(find.textContaining('Ahmad Kasir'), findsOneWidget);
-              expect(find.textContaining('143.000'), findsOneWidget);
+              expect(find.text('—'), findsWidgets);
+              expect(find.textContaining('143.000'), findsNothing);
               expect(find.text('Batas Minimum: 5 pcs'), findsOneWidget);
               if (size.width >= 800) {
                 expect(find.text('Printer Kasir Siap'), findsNothing);

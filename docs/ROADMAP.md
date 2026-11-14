@@ -117,7 +117,29 @@ Bangun ledger append-only dengan organization, store, register, shift, source, d
 - Data `daily_expenses` dimigrasikan atau disajikan melalui compatibility view.
 - Rekap Kas diaktifkan setelah rekonsiliasi sale, expense, void, dan shift lulus.
 
-**Status 2026-11-12: selesai dan terverifikasi lokal.** Migration `20261113000000_phase2_08_financial_ledger.sql` menambah tabel append-only `financial_ledger_entries` (organization, store, register, shift, sumber event, arah, nominal, metode bayar, actor, waktu kejadian, idempotency key), trigger immutability `0A000`, RLS SELECT + REVOKE DML, helper tulis atomik, trigger pada `transactions`/`daily_expenses`/`cash_shift_movements`/`cash_shifts`, backfill idempoten (dry-run default), dan `get_shift_ledger_reconciliation`. Rekap Kas kini membaca `get_financial_day_summary`. PGlite 180/180, fresh setup 33 tabel/124 fungsi, smoke PASS. Migration **belum** diterapkan ke hosted; `db push` menunggu approval.
+**Status 2026-11-12: selesai, terverifikasi lokal, dan sudah di-push ke hosted `Etoong Dev`.** Migration `20261113000000_phase2_08_financial_ledger.sql` menambah tabel append-only `financial_ledger_entries` (organization, store, register, shift, sumber event, arah, nominal, metode bayar, actor, waktu kejadian, idempotency key), trigger immutability `0A000`, RLS SELECT + REVOKE DML, helper tulis atomik, trigger pada `transactions`/`daily_expenses`/`cash_shift_movements`/`cash_shifts`, backfill idempoten (dry-run default), dan `get_shift_ledger_reconciliation`. Rekap Kas kini membaca `get_financial_day_summary`. PGlite 180/180, fresh setup 33 tabel/124 fungsi, smoke PASS. Pasca-push: history 22 versi, ledger 4 baris dari 2 transaksi, seluruh selisih rekonsiliasi 0. Smoke jalur tulis hosted sudah dijalankan 2026-11-12 (shift, penjualan, pengeluaran, kas masuk, tutup shift); 6 entri ledger baru, rekonsiliasi shift balanced, data uji permanen karena ledger append-only. Trigger void dan delete pengeluaran belum diuji. Real-device smoke dan UAT belum.
+
+### M2D. Koreksi pasca-tutup dan sumber dana pengeluaran
+
+Koreksi setelah shift ditutup dibukukan sebagai koreksi, bukan dengan mengubah snapshot. Pengeluaran punya sumber dana yang jelas.
+
+- Shift tertutup beku; void tanpa shift terbuka menempel ke shift terakhir sebagai koreksi setelah tutup.
+- Angka shift (kas seharusnya, pembatalan dari shift lain, koreksi setelah tutup) dihitung server; klien hanya menampilkan.
+- Semua sumber pengeluaran wajib shift terbuka; `drawer` mengurangi kas laci lewat pergerakan kas; `non_drawer` hanya mengurangi hasil operasional.
+- Rekap Kas hanya memuat pengeluaran. Sisa kas tunai dan hasil operasional berada di Laporan.
+
+**Status 2026-11-13: selesai PK-01, `implemented` dan `verified locally`; migration belum di-push.** Migration `20261114000000_phase2_10_shift_correction_and_expense_source.sql` menambah pembekuan snapshot shift tertutup (`0A000`), koreksi pasca-tutup, `record_expense_v1` dengan sumber dan catatan sumber dana, pengembalian kas saat hapus, filter laporan, dan angka shift dari server. Flutter memakai angka server; Rekap Kas hanya memuat pengeluaran. `flutter test` 484/484, PGlite 202/202, build/smoke fresh lulus. PIN dan laporan tutup kasir ada di M2E (PK-02).
+
+## M2E. Laporan Tutup Kasir, PIN, dan gate Buka Kasir
+
+Laporan tutup kasir yang dicetak, PIN khusus tutup kasir, dan gate "Buka Kasir" setelah tutup.
+
+- PIN tutup kasir terpisah dari PIN karyawan dan diverifikasi server; percobaan salah dibatasi dan diaudit.
+- Laporan tutup kasir memakai angka server yang sama dengan layar shift dan Rekap Kas.
+- Cetak/berbagi laporan setelah tutup, lalu gate "Buka Kasir".
+- Void, close, dan expense harus tetap konsisten saat laporan dibuka.
+
+**Status: belum dimulai (PK-02).** Bergantung pada PK-01 (angka shift dari server) dan PK-06a (PIN server).
 
 ## M3. Dashboard, laporan, dan Excel
 
@@ -129,7 +151,7 @@ Bangun ledger append-only dengan organization, store, register, shift, source, d
 - Tambahkan `.xlsx` untuk penjualan, transaksi, produk, stok, pengeluaran, kas, dan cabang.
 - Pastikan ekspor memakai dataset serta filter yang sama dengan layar.
 
-**Status 2026-11-12: selesai dan terverifikasi lokal.** Migration `20261113000100_phase2_09_financial_reports.sql` menambah `get_financial_report` (organization/cabang/register/shift/metode, batas tanggal Asia/Jakarta), `get_financial_day_summary`, dan memperbaiki `get_daily_summaries` ke definisi penjualan bersih. Satu DTO `FinancialReport` dipakai dashboard, laporan, PDF, dan Excel. Ekspor `.xlsx` 7 sheet dengan angka/tanggal bertipe; total cocok diverifikasi dengan membaca ulang workbook. `flutter test` 434/434, layout laporan 18/18 tanpa overflow pada text scale 2.0. Migration **belum** diterapkan ke hosted; `db push` menunggu approval.
+**Status 2026-11-12: selesai, terverifikasi lokal, dan sudah di-push ke hosted `Etoong Dev`.** Migration `20261113000100_phase2_09_financial_reports.sql` menambah `get_financial_report` (organization/cabang/register/shift/metode, batas tanggal Asia/Jakarta), `get_financial_day_summary`, dan memperbaiki `get_daily_summaries` ke definisi penjualan bersih. Satu DTO `FinancialReport` dipakai dashboard, laporan, PDF, dan Excel. Ekspor `.xlsx` 7 sheet dengan angka/tanggal bertipe; total cocok diverifikasi dengan membaca ulang workbook. `flutter test` 434/434, layout laporan 18/18 tanpa overflow pada text scale 2.0. Pasca-push: 22 versi, latest `20261113000100`, fungsi dan kolom laporan terpasang. Isolasi tenant runtime terbukti: tenant Bengkel melihat 8 entri dan 0 entri tenant lain, tenant bob's cafe melihat 2 entri dan 0 entri tenant lain; non-member ditolak `42501`. Real-device smoke dan UAT belum diuji.
 
 ## M4. Offline cash POS
 

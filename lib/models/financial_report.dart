@@ -81,6 +81,7 @@ class FinancialReportMeta {
     required this.shiftId,
     required this.paymentMethod,
     required this.expensesIncluded,
+    this.expensesScope = 'all',
     required this.days,
     required this.generatedAt,
   });
@@ -100,6 +101,7 @@ class FinancialReportMeta {
   /// `false` bila filter register/shift aktif: pengeluaran tidak punya
   /// register/shift sehingga tidak ikut dihitung dan selisihnya dinyatakan.
   final bool expensesIncluded;
+  final String expensesScope;
   final int days;
   final DateTime? generatedAt;
 
@@ -121,6 +123,7 @@ class FinancialReportMeta {
       shiftId: _asNullableString(json['shift_id']),
       paymentMethod: _asNullableString(json['payment_method']),
       expensesIncluded: json['expenses_included'] as bool? ?? true,
+      expensesScope: json['expenses_scope']?.toString() ?? 'all',
       days: _asInt(json['days']),
       generatedAt: _asDate(json['generated_at']),
     );
@@ -143,6 +146,9 @@ class FinancialReportTotals {
     this.cashReceipts = 0,
     this.nonCashReceipts = 0,
     this.expenses = 0,
+    this.drawerExpenses = 0,
+    this.nonDrawerExpenses = 0,
+    this.cashRemaining = 0,
     this.operatingResult = 0,
     this.transactionCount = 0,
     this.averageTicket = 0,
@@ -166,6 +172,9 @@ class FinancialReportTotals {
   final int cashReceipts;
   final int nonCashReceipts;
   final int expenses;
+  final int drawerExpenses;
+  final int nonDrawerExpenses;
+  final int cashRemaining;
   final int operatingResult;
   final int transactionCount;
   final int averageTicket;
@@ -187,6 +196,9 @@ class FinancialReportTotals {
       cashReceipts: _asInt(json['cash_receipts']),
       nonCashReceipts: _asInt(json['non_cash_receipts']),
       expenses: _asInt(json['expenses']),
+      drawerExpenses: _asInt(json['drawer_expenses']),
+      nonDrawerExpenses: _asInt(json['non_drawer_expenses']),
+      cashRemaining: _asInt(json['cash_remaining']),
       operatingResult: _asInt(json['operating_result']),
       transactionCount: _asInt(json['transaction_count']),
       averageTicket: _asInt(json['average_ticket']),
@@ -319,6 +331,10 @@ class FinancialExpenseRow {
     this.description,
     this.amount = 0,
     this.storeId,
+    this.fundSource = 'non_drawer',
+    this.fundSourceNote,
+    this.shiftId,
+    this.registerId,
     this.createdAt,
   });
 
@@ -330,6 +346,10 @@ class FinancialExpenseRow {
   final String? description;
   final int amount;
   final String? storeId;
+  final String fundSource;
+  final String? fundSourceNote;
+  final String? shiftId;
+  final String? registerId;
   final DateTime? createdAt;
 
   factory FinancialExpenseRow.fromJson(Map<String, dynamic> json) {
@@ -342,6 +362,10 @@ class FinancialExpenseRow {
       description: _asNullableString(json['description']),
       amount: _asInt(json['amount']),
       storeId: _asNullableString(json['store_id']),
+      fundSource: _asNullableString(json['fund_source']) ?? 'non_drawer',
+      fundSourceNote: _asNullableString(json['fund_source_note']),
+      shiftId: _asNullableString(json['shift_id']),
+      registerId: _asNullableString(json['register_id']),
       createdAt: _asDate(json['created_at']),
     );
   }

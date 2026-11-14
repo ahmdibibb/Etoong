@@ -262,4 +262,67 @@ void main() {
       expect(updated.transactionCount, equals(5));
     });
   });
+  group('DailySummary — fromFinancialDayJson (M2D)', () {
+    test('drawer, non-drawer, dan sisa kas tunai dibaca dari totals', () {
+      final summary = DailySummary.fromFinancialDayJson({
+        'date': '2026-11-13',
+        'totals': {
+          'net_sales': 500000,
+          'expenses': 120000,
+          'operating_result': 380000,
+          'transaction_count': 4,
+          'drawer_expenses': 70000,
+          'non_drawer_expenses': 50000,
+          'cash_remaining': 230000,
+        },
+        'expenses': [
+          {
+            'id': 'e1',
+            'expense_date': '2026-11-13',
+            'category_id': 'c1',
+            'amount': 70000,
+            'fund_source': 'drawer',
+            'fund_source_note': 'uang pemilik',
+            'shift_id': 'sh1',
+            'created_at': '2026-11-13T10:00:00Z',
+          },
+        ],
+      });
+
+      expect(summary.netProfit, 380000);
+      expect(summary.drawerExpenses, 70000);
+      expect(summary.nonDrawerExpenses, 50000);
+      expect(summary.cashRemaining, 230000);
+      expect(summary.expenses.single.fundSource, 'drawer');
+      expect(summary.expenses.single.fundSourceNote, 'uang pemilik');
+      expect(summary.expenses.single.shiftId, 'sh1');
+      expect(summary.expenses.single.isDrawerFund, isTrue);
+    });
+
+    test('field baru default 0 bila RPC lama belum mengirimnya', () {
+      final summary = DailySummary.fromFinancialDayJson({
+        'date': '2026-11-13',
+        'totals': {'net_sales': 0, 'expenses': 0, 'operating_result': 0},
+      });
+
+      expect(summary.drawerExpenses, 0);
+      expect(summary.nonDrawerExpenses, 0);
+      expect(summary.cashRemaining, 0);
+    });
+  });
+
+  group('DailyExpense — sumber dana', () {
+    test('tanpa fund_source dianggap non_drawer', () {
+      final expense = DailyExpense.fromJson({
+        'id': 'e1',
+        'expense_date': '2026-11-13T00:00:00Z',
+        'category_id': 'c1',
+        'amount': 10000,
+        'created_at': '2026-11-13T10:00:00Z',
+      });
+      expect(expense.fundSource, 'non_drawer');
+      expect(expense.shiftId, isNull);
+      expect(expense.fundSourceLabel, 'Di luar laci');
+    });
+  });
 }

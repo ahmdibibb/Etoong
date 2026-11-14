@@ -187,6 +187,7 @@ class _RegisterContextCard extends ConsumerWidget {
                 initialValue: registers.any((item) => item.id == selected?.id)
                     ? selected?.id
                     : null,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Register',
                   border: OutlineInputBorder(),
@@ -498,6 +499,8 @@ class _ActiveShiftCard extends ConsumerWidget {
               _metric('Non-tunai', shift.nonCashSales),
               _metric('Kas masuk', shift.cashInTotal),
               _metric('Kas keluar', shift.cashOutTotal),
+              if (shift.priorShiftVoidCash > 0)
+                _metric('Pembatalan dari shift lain', shift.priorShiftVoidCash),
               _metric('Transaksi', shift.transactionCount, isCount: true),
             ],
           ),
@@ -753,145 +756,169 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
     super.dispose();
   }
 
-  int get _expected => widget.shift.computedExpectedCash;
-
   int? get _closing => int.tryParse(_closingController.text.trim());
 
-  int? get _difference => _closing == null ? null : _closing! - _expected;
+  CashShift get _summary =>
+      ref.read(shiftSummaryProvider(widget.shift.id)).asData?.value ??
+      widget.shift;
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final difference = _difference;
+    final summaryAsync = ref.watch(shiftSummaryProvider(widget.shift.id));
+    // Angka dari server; `widget.shift` hanya cadangan saat ringkasan belum
+    // siap atau gagal dimuat.
+    final shift = summaryAsync.asData?.value ?? widget.shift;
+    final expected = shift.expectedCash;
+    final difference = _closing == null
+        ? null
+        : _closing! - shift.computedExpectedCash;
     final currentUserId = ref.watch(currentUserIdProvider);
     final isForcedClose =
         widget.shift.openedBy != null && widget.shift.openedBy != currentUserId;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
-      child: Form(
-        key: _formKey,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const Text(
-              'Tutup Shift',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
-            _row('Modal awal', widget.shift.openingCash),
-            _row('Penjualan tunai', widget.shift.cashSales),
-            _row('Kas masuk', widget.shift.cashInTotal),
-            _row('Kas keluar', -widget.shift.cashOutTotal),
-            const Divider(),
-            _row('Uang seharusnya', _expected, bold: true),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _closingController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Uang fisik dihitung (Rp)',
-                border: OutlineInputBorder(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Text(
+                'Tutup Shift',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
-              validator: (value) {
-                final parsed = int.tryParse(value ?? '');
-                if (parsed == null) return 'Masukkan hasil hitung laci';
-                if (parsed < 0) return 'Tidak boleh negatif';
-                return null;
-              },
-            ),
-            if (isForcedClose) ...[
+              const SizedBox(height: 12),
+              if (summaryAsync.isLoading) const LinearProgressIndicator(),
+              _row('Modal awal', shift.openingCash),
+              _row('Penjualan tunai', shift.cashSales),
+              _row('Kas masuk', shift.cashInTotal),
+              _row('Kas keluar', -shift.cashOutTotal),
+              if (shift.priorShiftVoidCash > 0)
+                _row('Pembatalan dari shift lain', -shift.priorShiftVoidCash),
+              const Divider(),
+              _row('Uang seharusnya', shift.computedExpectedCash, bold: true),
+              if (expected == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Rincian shift belum tersedia dari server.',
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                  ),
+                ),
               const SizedBox(height: 12),
               TextFormField(
-                controller: _overrideReasonController,
-                maxLines: 2,
+                controller: _closingController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
-                  labelText: 'Alasan manager menutup shift kasir',
+                  labelText: 'Uang fisik dihitung (Rp)',
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => (value == null || value.trim().length < 3)
-                    ? 'Alasan manager override wajib diisi'
-                    : null,
+                validator: (value) {
+                  final parsed = int.tryParse(value ?? '');
+                  if (parsed == null) return 'Masukkan hasil hitung laci';
+                  if (parsed < 0) return 'Tidak boleh negatif';
+                  return null;
+                },
               ),
-            ],
-            if (difference != null) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: difference == 0
-                      ? AppColors.successDim
-                      : AppColors.unpaidSurface,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      difference == 0
-                          ? Icons.check_circle_outline
-                          : Icons.error_outline,
-                      size: 18,
-                      color: difference == 0
-                          ? AppColors.success
-                          : AppColors.error,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        difference == 0
-                            ? 'Uang sesuai perhitungan sistem'
-                            : 'Selisih ${CurrencyFormatter.format(difference)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: difference == 0
-                              ? AppColors.success
-                              : AppColors.error,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (difference != 0) ...[
+              if (isForcedClose) ...[
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: _reasonController,
+                  controller: _overrideReasonController,
                   maxLines: 2,
                   decoration: const InputDecoration(
-                    labelText: 'Alasan selisih',
+                    labelText: 'Alasan manager menutup shift kasir',
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) =>
                       (value == null || value.trim().length < 3)
-                      ? 'Alasan selisih wajib diisi'
+                      ? 'Alasan manager override wajib diisi'
                       : null,
                 ),
               ],
-            ],
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'Catatan penutupan (opsional)',
-                border: OutlineInputBorder(),
+              if (difference != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: difference == 0
+                        ? AppColors.successDim
+                        : AppColors.unpaidSurface,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        difference == 0
+                            ? Icons.check_circle_outline
+                            : Icons.error_outline,
+                        size: 18,
+                        color: difference == 0
+                            ? AppColors.success
+                            : AppColors.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          difference == 0
+                              ? 'Uang sesuai perhitungan sistem'
+                              : 'Selisih ${CurrencyFormatter.format(difference)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: difference == 0
+                                ? AppColors.success
+                                : AppColors.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (difference != 0) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _reasonController,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Alasan selisih',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) =>
+                        (value == null || value.trim().length < 3)
+                        ? 'Alasan selisih wajib diisi'
+                        : null,
+                  ),
+                ],
+              ],
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _notesController,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan penutupan (opsional)',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _saving ? null : _submit,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.lock_outline),
-              label: Text(_saving ? 'Menutup...' : 'Tutup Shift'),
-            ),
-          ],
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _saving ? null : _submit,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.lock_outline),
+                label: Text(_saving ? 'Menutup...' : 'Tutup Shift'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -912,12 +939,19 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
               ),
             ),
           ),
-          Text(
-            CurrencyFormatter.format(value),
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-              color: AppColors.textPrimary,
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                CurrencyFormatter.format(value),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
           ),
         ],
@@ -931,7 +965,7 @@ class _CloseShiftSheetState extends ConsumerState<_CloseShiftSheet> {
     if (closing == null) return;
 
     setState(() => _saving = true);
-    final difference = closing - _expected;
+    final difference = closing - _summary.computedExpectedCash;
 
     final error = await ref
         .read(cashShiftActionsProvider.notifier)
@@ -974,59 +1008,302 @@ class _HistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final difference = shift.cashDifference;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => _ShiftDetailSheet(shift: shift),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      shift.shiftNumber,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppDateFormat.dateTimeShortId.format(shift.openedAt),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        shift.isOpen
+                            ? 'Berjalan'
+                            : CurrencyFormatter.format(shift.closingCash ?? 0),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (!shift.isOpen && difference != null)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          difference == 0
+                              ? 'Sesuai'
+                              : 'Selisih ${CurrencyFormatter.format(difference)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: difference == 0
+                                ? AppColors.success
+                                : AppColors.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
+            ],
+          ),
+        ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
+    );
+  }
+}
+
+/// Detail shift dari ringkasan server, termasuk koreksi setelah tutup.
+/// Snapshot shift tertutup tidak berubah; koreksi tampil sebagai blok terpisah.
+class _ShiftDetailSheet extends ConsumerWidget {
+  const _ShiftDetailSheet({required this.shift});
+
+  final CashShift shift;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summaryAsync = ref.watch(shiftSummaryProvider(shift.id));
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              shift.shiftNumber,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${shift.statusLabel} · ${AppDateFormat.dateTimeShortId.format(shift.openedAt)}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: summaryAsync.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, _) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    error.toString().contains('42501')
+                        ? 'Anda tidak punya izin melihat ringkasan shift ini'
+                        : 'Gagal memuat ringkasan shift: $error',
+                    style: const TextStyle(color: AppColors.error),
+                  ),
+                ),
+                data: (summary) => ListView(
+                  shrinkWrap: true,
+                  children: [_shiftNumbers(summary), _corrections(summary)],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shiftNumbers(CashShift summary) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DetailRow('Modal awal', summary.openingCash),
+        _DetailRow('Penjualan tunai', summary.cashSales),
+        _DetailRow('Penjualan non-tunai', summary.nonCashSales),
+        _DetailRow('Kas masuk', summary.cashInTotal),
+        _DetailRow('Kas keluar', -summary.cashOutTotal),
+        if (summary.priorShiftVoidCash > 0)
+          _DetailRow('Pembatalan dari shift lain', -summary.priorShiftVoidCash),
+        const Divider(),
+        _DetailRow('Uang seharusnya', summary.computedExpectedCash, bold: true),
+        _DetailRow('Uang dihitung', summary.closingCash ?? 0),
+        _DetailRow('Selisih', summary.cashDifference ?? 0, bold: true),
+        if (summary.expectedCash == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'Rincian shift tidak tersedia dari server.',
+              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _corrections(CashShift summary) {
+    final corrections = summary.postCloseCorrections;
+    if (corrections == null || corrections.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        const Divider(),
+        const SizedBox(height: 4),
+        const Text(
+          'Koreksi setelah tutup',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${corrections.count} koreksi · efek kas '
+          '${CurrencyFormatter.format(corrections.cashEffect)}',
+          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 6),
+        for (final item in corrections.items)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  shift.shiftNumber,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.typeLabel,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppDateFormat.dateTimeShortId.format(item.occurredAt),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      if (item.reason != null && item.reason!.isNotEmpty)
+                        Text(
+                          item.reason!,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  AppDateFormat.dateTimeShortId.format(shift.openedAt),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textMuted,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      CurrencyFormatter.format(item.amount),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                shift.isOpen
-                    ? 'Berjalan'
-                    : CurrencyFormatter.format(shift.closingCash ?? 0),
-                style: const TextStyle(
+      ],
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow(this.label, this.value, {this.bold = false});
+
+  final String label;
+  final int value;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                CurrencyFormatter.format(value),
+                style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              if (!shift.isOpen && difference != null)
-                Text(
-                  difference == 0
-                      ? 'Sesuai'
-                      : 'Selisih ${CurrencyFormatter.format(difference)}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: difference == 0
-                        ? AppColors.success
-                        : AppColors.error,
-                  ),
-                ),
-            ],
+            ),
           ),
         ],
       ),

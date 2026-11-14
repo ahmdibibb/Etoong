@@ -66,10 +66,13 @@ async function addExpense(db, ids, amount, description = 'Beli galon') {
     [ids.store],
   );
   await db.query(
-    `INSERT INTO public.daily_expenses
-       (expense_date, category_id, amount, description, created_by, store_id)
-     VALUES ($1, $2, $3, $4, $5, $6);`,
-    [day, category.rows[0].id, amount, description, ids.owner, ids.store],
+    `SELECT public.record_expense_v1($1, $2, $3, 'non_drawer', $4);`,
+    [
+      category.rows[0].id,
+      amount,
+      description,
+      `fin-expense-${crypto.randomUUID()}`,
+    ],
   );
   return day;
 }
@@ -302,7 +305,11 @@ test('M2C pengeluaran: mengurangi hasil operasional, tidak menggeser kas laci', 
   assert.equal(expenseRow.account, 'operating_expense');
   assert.equal(expenseRow.direction, 'out');
   assert.equal(expenseRow.amount, 7000);
-  assert.equal(expenseRow.cash_impact, 0, 'keputusan D2: laci tidak berkurang');
+  assert.equal(
+    expenseRow.cash_impact,
+    0,
+    'pengeluaran non_drawer lewat RPC tidak menyentuh laci; sumber laci diuji di phase2_shift_correction.test.mjs',
+  );
 
   await actAs(db, ids.cashier);
   const summary = await db.query(
@@ -615,16 +622,16 @@ test('M3 laporan: filter register/shift/metode dan rentang harian lengkap', asyn
   );
   assert.equal(multiDay.reconciliation.balanced, true);
 
-  // Filter register/shift mengeluarkan pengeluaran karena daily_expenses tidak
-  // menyimpan register/shift.
+  // M2D menyimpan atribusi shift/register untuk semua sumber pengeluaran.
   await addExpense(db, ids, 4000);
   const withExpense = await report(db, day, day);
   assert.equal(withExpense.totals.expenses, 4000);
   assert.equal(withExpense.totals.operating_result, 3 * KOPI_HARGA - 4000);
   const shiftOnly = await report(db, day, day, `, 'store', NULL, NULL, '${shiftId}'`);
-  assert.equal(shiftOnly.meta.expenses_included, false);
-  assert.equal(shiftOnly.totals.expenses, 0);
-  assert.deepEqual(shiftOnly.expenses, []);
+  assert.equal(shiftOnly.meta.expenses_included, true);
+  assert.equal(shiftOnly.meta.expenses_scope, 'shift_filtered');
+  assert.equal(shiftOnly.totals.expenses, 4000);
+  assert.equal(shiftOnly.expenses.length, 1);
 });
 
 test('M3 laporan: Rekap Kas memakai definisi angka yang sama', async () => {
@@ -650,8 +657,15 @@ test('M3 laporan: Rekap Kas memakai definisi angka yang sama', async () => {
   assert.equal(summary.expenses[0].amount, 5000);
   assert.equal(summary.expenses[0].category_name, 'Operasional');
 
+  // M2D menambah tiga angka sumber dana. Pengeluaran RPC ini non_drawer.
   const reportPayload = await report(db, day, day);
   assert.deepEqual(summary.totals, reportPayload.totals);
+  assert.equal(summary.totals.drawer_expenses, 0);
+  assert.equal(summary.totals.non_drawer_expenses, 5000);
+  assert.equal(
+    summary.totals.cash_remaining,
+    reportPayload.totals.cash_receipts,
+  );
 
   const daily = await db.query(
     `SELECT public.get_daily_summaries(3) AS payload;`,

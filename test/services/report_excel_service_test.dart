@@ -1,4 +1,4 @@
-﻿import 'package:excel/excel.dart';
+import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -381,9 +381,12 @@ void main() {
         isTrue,
       );
       expect(
-        texts.any((text) => text.contains('tanpa pengeluaran')),
+        texts.any(
+          (text) =>
+              text.contains('penjualan tunai dikurangi pengeluaran uang laci'),
+        ),
         isTrue,
-        reason: 'catatan kas fisik harus menyebut pengeluaran tidak mengurangi',
+        reason: 'catatan kas harus membedakan sumber uang laci',
       );
     });
 
@@ -429,13 +432,14 @@ void main() {
 
       expect(
         texts.any(
-          (text) => text.contains('tidak ditampilkan pada cakupan semua cabang'),
+          (text) =>
+              text.contains('tidak ditampilkan pada cakupan semua cabang'),
         ),
         isTrue,
       );
     });
 
-    test('filter register aktif menyatakan pengeluaran tidak dihitung', () {
+    test('filter register aktif menjelaskan cakupan pengeluaran M2D', () {
       final report = FinancialReport(
         meta: FinancialReportMeta(
           startDate: DateTime(2026, 11, 1),
@@ -447,7 +451,8 @@ void main() {
           registerId: 'rg-12345678',
           shiftId: null,
           paymentMethod: null,
-          expensesIncluded: false,
+          expensesIncluded: true,
+          expensesScope: 'shift_filtered',
           days: 1,
           generatedAt: DateTime(2026, 11, 1),
         ),
@@ -478,7 +483,11 @@ void main() {
           .toList();
 
       expect(
-        summaryTexts.any((text) => text.contains('pengeluaran tidak dihitung')),
+        summaryTexts.any(
+          (text) => text.contains(
+            'memuat pengeluaran yang tercatat pada dimensi tersebut',
+          ),
+        ),
         isTrue,
       );
       expect(

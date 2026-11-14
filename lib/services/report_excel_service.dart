@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
@@ -220,20 +220,20 @@ class ReportExcelBuilder {
       ),
     ]);
 
-    if (!report.meta.expensesIncluded) {
+    if (report.meta.expensesScope == 'shift_filtered') {
       sheet.appendRow([
         TextCellValue('Catatan pengeluaran'),
         TextCellValue(
-          'Filter register/shift aktif: pengeluaran tidak dihitung karena '
-          'pengeluaran tidak memiliki register/shift.',
+          'Filter register/shift memuat pengeluaran yang tercatat pada dimensi '
+          'tersebut. Pengeluaran lama tanpa atribusi shift tidak ikut.',
         ),
       ]);
     }
 
     sheet.appendRow([
       TextCellValue(
-        'Kas fisik hanya dari penjualan tunai dan kas masuk/keluar; '
-        'pengeluaran tidak mengurangi kas laci.',
+        'Sisa kas tunai laporan = penjualan tunai − pengeluaran uang laci. '
+        'Kas shift juga memperhitungkan modal awal dan kas masuk/keluar.',
       ),
     ]);
     _styleCell(sheet, 0, sheet.maxRows - 1, _noteStyle);
@@ -425,7 +425,7 @@ class ReportExcelBuilder {
         TextCellValue(
           report.meta.expensesIncluded
               ? 'Tidak ada pengeluaran pada periode ini'
-              : 'Pengeluaran tidak dihitung karena filter register/shift aktif',
+              : 'Payload laporan tidak menyertakan pengeluaran',
         ),
       ]);
       _styleCell(sheet, 0, sheet.maxRows - 1, _noteStyle);
@@ -578,15 +578,16 @@ class ReportExcelBuilder {
       TextCellValue('Catatan pengeluaran'),
       TextCellValue(
         report.meta.expensesIncluded
-            ? 'Pengeluaran dihitung sebagai beban; kas fisik tidak terpengaruh.'
-            : 'Pengeluaran tidak dihitung karena filter register/shift aktif.',
+            ? 'Semua pengeluaran mengurangi hasil operasional; hanya sumber '
+                  'uang laci yang mengurangi sisa kas tunai.'
+            : 'Payload laporan tidak menyertakan pengeluaran.',
       ),
     ]);
     sheet.appendRow([
       TextCellValue('Kas fisik'),
       TextCellValue(
-        'Dihitung dari penjualan tunai + kas masuk − kas keluar, '
-        'tanpa pengeluaran.',
+        'Sisa kas tunai laporan dihitung dari penjualan tunai dikurangi '
+        'pengeluaran uang laci.',
       ),
     ]);
 
@@ -616,15 +617,13 @@ class ReportExcelBuilder {
     sheet.appendRow([TextCellValue('')]);
   }
 
-  static void _styleCell(
-    Sheet sheet,
-    int column,
-    int row,
-    CellStyle style,
-  ) {
+  static void _styleCell(Sheet sheet, int column, int row, CellStyle style) {
     sheet
-        .cell(CellIndex.indexByColumnRow(columnIndex: column, rowIndex: row))
-        .cellStyle = style;
+            .cell(
+              CellIndex.indexByColumnRow(columnIndex: column, rowIndex: row),
+            )
+            .cellStyle =
+        style;
   }
 
   static void _setWidths(Sheet sheet, List<double> widths) {

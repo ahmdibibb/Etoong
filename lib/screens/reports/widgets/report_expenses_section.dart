@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/feature_flags.dart';
 import '../../../features/rekap_kas/providers/rekap_kas_providers.dart';
+import '../../../features/rekap_kas/repositories/rekap_kas_repository.dart';
 import '../../../models/financial_report.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
@@ -15,10 +16,8 @@ import '../../../utils/date_range.dart';
 /// Daftar pengeluaran operasional pada periode laporan.
 ///
 /// Angka total berasal dari server; baris di sini hanya rincian. Saat filter
-/// register/shift aktif, server mengeluarkan pengeluaran dari laporan dan
-/// [FinancialReportMeta.expensesIncluded] bernilai `false` — keadaan itu
-/// dinyatakan sebagai catatan, bukan ditampilkan sebagai "tidak ada
-/// pengeluaran".
+/// register/shift aktif, server memuat pengeluaran yang tercatat pada dimensi
+/// itu. Data lama sebelum M2D tanpa atribusi shift tidak ikut.
 class ReportExpensesSection extends ConsumerWidget {
   final FinancialReport report;
 
@@ -101,11 +100,26 @@ class ReportExpensesSection extends ConsumerWidget {
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'Uang laci: ${formatCurrency(report.totals.drawerExpenses)}, '
+            'Di luar laci: ${formatCurrency(report.totals.nonDrawerExpenses)}',
+            style: GoogleFonts.inter(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
             decoration: AppColors.cardDecoration(radius: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (report.meta.expensesScope == 'shift_filtered')
+                  const _ExpensesFilterNotice(),
                 if (!included)
                   const _ExpensesNotIncludedNotice()
                 else if (expenses.isEmpty)
@@ -234,10 +248,41 @@ class _ExpensesNotIncludedNotice extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Pengeluaran tidak dihitung karena filter register atau shift '
-              'aktif. Pengeluaran tidak memiliki register/shift, jadi '
-              'hasil operasional pada laporan ini tidak memuat beban '
-              'operasional.',
+              'Payload laporan ini tidak menyertakan pengeluaran.',
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                color: AppColors.ink,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExpensesFilterNotice extends StatelessWidget {
+  const _ExpensesFilterNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 20,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Filter register atau shift memuat pengeluaran yang tercatat '
+              'pada register atau shift tersebut. Pengeluaran lama sebelum '
+              'M2D yang belum memiliki atribusi shift tidak ikut.',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 color: AppColors.ink,
@@ -271,18 +316,12 @@ class _EmptyExpenses extends StatelessWidget {
           Text(
             'Belum ada pengeluaran operasional pada periode ini',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: AppColors.inkMuted,
-            ),
+            style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
           ),
           const SizedBox(height: 10),
           TextButton.icon(
             onPressed: () => context.go('/rekap-kas'),
-            icon: const Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 15,
-            ),
+            icon: const Icon(Icons.account_balance_wallet_outlined, size: 15),
             label: Text(
               'Buka Rekap Kas',
               style: GoogleFonts.inter(
@@ -347,6 +386,24 @@ class _ExpenseTile extends ConsumerWidget {
                 if (expense.description != null)
                   Text(
                     expense.description!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+                Text(
+                  expense.fundSource == 'drawer' ? 'Uang laci' : 'Di luar laci',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.inkMuted,
+                  ),
+                ),
+                if (expense.fundSourceNote != null)
+                  Text(
+                    expense.fundSourceNote!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
@@ -462,7 +519,7 @@ class _ExpenseTile extends ConsumerWidget {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Gagal menghapus pengeluaran: $e'),
+                      content: Text(RekapKasRepository.serverMessage(e)),
                     ),
                   );
                 }

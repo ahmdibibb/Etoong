@@ -6,10 +6,16 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../providers/report_provider.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/rbac_provider.dart';
+import '../../../config/permissions.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
+import '../../../utils/idempotency.dart';
+import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../models/expense_category.dart';
 import '../providers/rekap_kas_providers.dart';
+import '../repositories/rekap_kas_repository.dart';
 
 class AddExpenseScreen extends ConsumerStatefulWidget {
   const AddExpenseScreen({super.key});
@@ -21,24 +27,49 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   final _amountController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _fundSourceNoteController = TextEditingController();
   final _amountFocusNode = FocusNode();
 
   ExpenseCategory? _selectedCategory;
   bool _isSubmitting = false;
 
+  /// `drawer` = uang laci, `non_drawer` = di luar laci (transfer/tunai lain).
+  String _fundSource = 'non_drawer';
+  bool _fundSourceTouched = false;
+
+  /// Dibuat sekali per isian form; diperbarui bila isian berubah supaya retry
+  /// dengan nominal/kategori berbeda tidak ditolak server sebagai konflik.
+  String _idempotencyKey = Idempotency.newKey('expense');
+
   @override
   void initState() {
     super.initState();
     // Auto-focus amount field after build
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       _amountFocusNode.requestFocus();
+      if (!mounted || _fundSourceTouched) return;
+      // Tunggu data shift selesai dimuat; post-frame pertama masih loading.
+      try {
+        final shift = await ref.read(activeShiftProvider.future);
+        if (!mounted || _fundSourceTouched) return;
+        if (shift != null && shift.isOpen) {
+          setState(() => _fundSource = 'drawer');
+        }
+      } catch (_) {
+        // Tanpa data shift, default di luar laci tetap aman.
+      }
     });
+  }
+
+  void _renewIdempotencyKey() {
+    _idempotencyKey = Idempotency.newKey('expense');
   }
 
   @override
   void dispose() {
     _amountController.dispose();
     _descriptionController.dispose();
+    _fundSourceNoteController.dispose();
     _amountFocusNode.dispose();
     super.dispose();
   }
@@ -56,11 +87,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     final formatted = NumberFormat('#,###', 'id_ID').format(newAmount);
     _amountController.text = formatted;
     _amountController.selection = TextSelection.collapsed(offset: formatted.length);
+    _renewIdempotencyKey();
     setState(() {});
   }
 
   void _resetAmount() {
     _amountController.clear();
+    _renewIdempotencyKey();
     setState(() {});
   }
 
@@ -79,9 +112,17 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         description: _descriptionController.text.trim().isNotEmpty
             ? _descriptionController.text.trim()
             : null,
+        fundSource: _fundSource,
+        fundSourceNote: _fundSourceNoteController.text.trim().isNotEmpty
+            ? _fundSourceNoteController.text.trim()
+            : null,
+        idempotencyKey: _idempotencyKey,
       );
       ref.invalidate(dailySummaryProvider(normalizedToday));
       ref.invalidate(reportDataProvider);
+      ref.invalidate(activeShiftProvider);
+      ref.invalidate(shiftSummaryProvider);
+      ref.invalidate(shiftHistoryProvider);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -110,9 +151,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal menyimpan: $e'),
+            content: Text(RekapKasRepository.serverMessage(e)),
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 6),
           ),
         );
       }
@@ -122,6 +164,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(expenseCategoriesProvider);
+    final activeShiftAsync = ref.watch(activeShiftProvider);
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final canManageShift = ref.watch(canProvider(Perm.shiftManage));
+    final activeShift = activeShiftAsync.asData?.value;
+    final hasOwnOpenShift =
+        activeShift?.isOpen == true &&
+        activeShift?.openedBy != null &&
+        activeShift?.openedBy == currentUserId;
+    final blocked =
+        !activeShiftAsync.isLoading && !canManageShift && !hasOwnOpenShift;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -133,7 +185,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
             // ─── Form Body ───
             Expanded(
-              child: SingleChildScrollView(
+              child: blocked
+                  ? _buildShiftRequired()
+                  : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 child: Column(
@@ -144,12 +198,21 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
                     const SizedBox(height: 18),
 
-                    // ── Card 2: Kategori Biaya ──
+                    // ── Card 2: Sumber Dana ──
+                    _buildFundSourceCard(),
+
+                    const SizedBox(height: 18),
+
+                    _buildFundSourceNoteCard(),
+
+                    const SizedBox(height: 18),
+
+                    // ── Card 3: Kategori Biaya ──
                     _buildCategorySection(categoriesAsync),
 
                     const SizedBox(height: 18),
 
-                    // ── Card 3: Catatan / Keterangan ──
+                    // ── Card 4: Catatan / Keterangan ──
                     _buildDescriptionCard(),
 
                     const SizedBox(height: 24),
@@ -161,6 +224,58 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildShiftRequired() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 480),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.point_of_sale_outlined,
+                size: 36,
+                color: Color(0xFF0F172A),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Buka kasir dulu sebelum mencatat pengeluaran',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Setiap pengeluaran harus dicatat ke shift yang sedang terbuka.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => context.go('/cash-shift'),
+                icon: const Icon(Icons.lock_open_rounded, size: 18),
+                label: const Text('Buka Kasir'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -254,13 +369,15 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'NOMINAL PENGELUARAN *',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF64748B),
-                  letterSpacing: 0.6,
+              Expanded(
+                child: Text(
+                  'NOMINAL PENGELUARAN *',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF64748B),
+                    letterSpacing: 0.6,
+                  ),
                 ),
               ),
               if (_currentAmount > 0)
@@ -321,7 +438,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                     contentPadding: EdgeInsets.zero,
                     border: InputBorder.none,
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) {
+                    _renewIdempotencyKey();
+                    setState(() {});
+                  },
                 ),
               ),
             ],
@@ -374,6 +494,150 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     );
   }
 
+  // ─── Fund Source Section ───
+  Widget _buildFundSourceCard() {
+    final activeShiftAsync = ref.watch(activeShiftProvider);
+    final hasOpenShift = activeShiftAsync.asData?.value?.isOpen ?? false;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'SUMBER DANA *',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF64748B),
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _fundSourceOption(
+            value: 'drawer',
+            icon: Icons.point_of_sale_rounded,
+            title: 'Uang laci',
+            subtitle: hasOpenShift
+                ? 'Mengurangi kas laci shift yang sedang terbuka'
+                : 'Butuh shift terbuka; server menolak bila belum ada',
+          ),
+          const SizedBox(height: 8),
+          _fundSourceOption(
+            value: 'non_drawer',
+            icon: Icons.account_balance_wallet_outlined,
+            title: 'Di luar laci',
+            subtitle: 'Transfer atau uang pemilik; kas laci tidak berubah',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFundSourceNoteCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'KETERANGAN SUMBER DANA (OPSIONAL)',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF64748B),
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _fundSourceNoteController,
+            maxLength: 100,
+            onChanged: (_) => _renewIdempotencyKey(),
+            decoration: const InputDecoration(
+              hintText: 'uang pemilik, transfer BCA',
+              counterText: '',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fundSourceOption({
+    required String value,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = _fundSource == value;
+    return InkWell(
+      onTap: () => setState(() {
+        _fundSource = value;
+        _fundSourceTouched = true;
+        _renewIdempotencyKey();
+      }),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFF1F5F9) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+            width: selected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: const Color(0xFF334155)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: Color(0xFF0F172A),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ─── Category Selection Section ───
   Widget _buildCategorySection(AsyncValue<List<ExpenseCategory>> categoriesAsync) {
     return Column(
@@ -382,26 +646,37 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'PILIH KATEGORI *',
-              style: GoogleFonts.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF64748B),
-                letterSpacing: 0.6,
+            Expanded(
+              child: Text(
+                'PILIH KATEGORI *',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF64748B),
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
-            InkWell(
-              onTap: () => context.push('/rekap-kas/kategori'),
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Text(
-                  '+ Tambah Kategori',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0F172A),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: InkWell(
+                  onTap: () => context.push('/rekap-kas/kategori'),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      '+ Tambah Kategori',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -490,7 +765,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           children: categories.map((cat) {
             final isSelected = _selectedCategory?.id == cat.id;
             return InkWell(
-              onTap: () => setState(() => _selectedCategory = cat),
+              onTap: () {
+                _renewIdempotencyKey();
+                setState(() => _selectedCategory = cat);
+              },
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 width: itemWidth,
@@ -575,6 +853,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             controller: _descriptionController,
             maxLines: 2,
             maxLength: 100,
+            onChanged: (_) => _renewIdempotencyKey(),
             style: GoogleFonts.inter(
               fontSize: 13.5,
               color: const Color(0xFF0F172A),
@@ -645,15 +924,18 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   strokeWidth: 2,
                 ),
               )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (_canSubmit) ...[
-                    const Icon(Icons.check_rounded, size: 18),
-                    const SizedBox(width: 8),
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_canSubmit) ...[
+                      const Icon(Icons.check_rounded, size: 18),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(buttonLabel),
                   ],
-                  Text(buttonLabel),
-                ],
+                ),
               ),
       ),
     );

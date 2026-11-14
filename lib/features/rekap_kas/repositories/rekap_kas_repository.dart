@@ -93,35 +93,35 @@ class RekapKasRepository {
   // DAILY EXPENSES
   // ============================================
 
-  /// Add new expense — HANYA untuk hari ini
-  Future<DailyExpense> addExpense({
+  /// Catat pengeluaran lewat RPC server.
+  ///
+  /// Server memutuskan sumber dana (`drawer`/`non_drawer`), memilih shift bila
+  /// sumbernya laci, dan membuat kas keluar otomatis. Kunci idempotensi dibuat
+  /// sekali per isian form supaya kiriman ulang tidak menggandakan pengeluaran.
+  Future<Map<String, dynamic>> addExpense({
     required String categoryId,
     required int amount,
     String? description,
+    required String fundSource,
+    String? fundSourceNote,
+    required String idempotencyKey,
   }) async {
     try {
-      final userId = _supabase.auth.currentUser?.id;
-      if (userId == null) throw Exception('User not authenticated');
+      final response = await _supabase.rpc(
+        'record_expense_v1',
+        params: {
+          'p_category_id': categoryId,
+          'p_amount': amount,
+          'p_description': description,
+          'p_fund_source': fundSource,
+          'p_fund_source_note': fundSourceNote,
+          'p_idempotency_key': idempotencyKey,
+        },
+      );
 
-      final data = {
-        'expense_date': DateRange.toDateString(DateRange.nowJakarta()),
-        'category_id': categoryId,
-        'amount': amount,
-        'description': description,
-      };
-      // `store_id` & `created_by` TIDAK dikirim dari client — trigger
-      // `set_daily_expense_store_id` mengisinya dari current_store_id()
-      // dan auth.uid() sehingga data selalu terikat ke toko yang benar.
+      AppLogger.info('Expense recorded', tag: 'RekapKasRepository');
 
-      final response = await _supabase
-          .from(SupaTables.dailyExpenses)
-          .insert(data)
-          .select('*, ${SupaTables.expenseCategories}(*)')
-          .single();
-
-      AppLogger.info('Expense added successfully', tag: 'RekapKasRepository');
-
-      return DailyExpense.fromJson(response);
+      return Map<String, dynamic>.from(response as Map);
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error adding expense',
@@ -214,6 +214,16 @@ class RekapKasRepository {
       );
       rethrow;
     }
+  }
+
+  /// Pesan server apa adanya untuk SnackBar.
+  ///
+  /// Pemetaan pesan terpusat menyusul di PK-07; untuk sekarang hanya membuang
+  /// pembungkus `PostgrestException(...)` agar pesan penolakan server terbaca.
+  static String serverMessage(Object error) {
+    final text = error.toString();
+    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
+    return match?.group(1)?.trim() ?? text.replaceFirst('Exception: ', '');
   }
 
   // ============================================

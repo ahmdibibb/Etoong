@@ -3,9 +3,10 @@
 Dokumen ini adalah kontrak implementasi. Semua angka di dashboard, laporan, PDF,
 dan Excel berasal dari satu definisi di sini.
 
-Status per 2026-11-12: **selesai dan terverifikasi lokal**. Belum ada migration
-M2C/M3 yang dijalankan ke Supabase hosted; `db push` menunggu approval terpisah.
-Lihat bagian 9 untuk hasil implementasi dan bukti aktual.
+Status per 2026-11-12: **selesai, terverifikasi lokal, sudah di-push ke hosted
+`Etoong Dev`, dan smoke jalur tulis hosted sudah dijalankan**. Lihat bagian 9
+untuk hasil implementasi dan bukti aktual, serta `M2C_M3_DB_PUSH_REVIEW.md`
+bagian 9/9a untuk hasil push dan sisa data smoke.
 
 ## 1. Keputusan bisnis yang mengikat
 
@@ -15,7 +16,13 @@ menggantikan definisi lama di kode.
 | Nomor | Keputusan | Konsekuensi |
 |---|---|---|
 | D1 | **Penjualan = subtotal − diskon transaksi, tanpa pajak** (penjualan bersih). Pajak adalah kewajiban, bukan pendapatan. | `totalSales` di Laporan berubah dari `SUM(total_amount)` menjadi penjualan bersih. Rekap Kas dan Laporan memakai angka yang sama. |
-| D2 | **Pengeluaran tidak mengurangi kas fisik laci.** `expected_cash` shift tetap `kas awal + penjualan tunai + kas masuk − kas keluar`. | Ledger mencatat pengeluaran sebagai bucket pengeluaran dengan `cash_impact = 0`. Selisih yang muncul dijelaskan di laporan rekonsiliasi. |
+| D2 | **Pengeluaran tidak mengurangi kas fisik laci.** `expected_cash` shift tetap `kas awal + penjualan tunai + kas masuk - kas keluar`. | Ledger mencatat pengeluaran sebagai bucket pengeluaran dengan `cash_impact = 0`. Selisih yang muncul dijelaskan di laporan rekonsiliasi. |
+
+> **D2 digantikan PK-01 (M2D), 13 November 2026.** Pengeluaran bersumber
+> `drawer` sekarang mengurangi kas laci lewat `record_expense_v1` dan
+> pergerakan kas; `non_drawer` tetap `cash_impact = 0`. Kontrak berlaku:
+> `docs/PRODUCT_BLUEPRINT.md` Lampiran F (P3/P4). Lampiran C `DOC-06`
+> ditutup oleh M2D.
 
 Turunan D1 yang dipakai di seluruh sistem:
 
@@ -71,7 +78,7 @@ Aturan append-only ditegakkan tiga lapis:
 | `sales_revenue` | `in` | Penjualan bersih (subtotal − diskon) | 0 |
 | `sales_tax` | `in` | Pajak keluaran, kewajiban bukan pendapatan | 0 |
 | `payment_receipt` | `in` | Uang diterima bruto per metode bayar | `+amount` bila `Cash`, selain itu 0 |
-| `operating_expense` | `out` | Pengeluaran operasional | 0 (keputusan D2) |
+| `operating_expense` | `out` | Pengeluaran operasional | 0 untuk `non_drawer`; `drawer` mengurangi kas laci lewat pergerakan kas (M2D) |
 | `cash_in` | `in` | Kas masuk manual pada shift | `+amount` |
 | `cash_out` | `out` | Kas keluar manual pada shift | `−amount` |
 | `opening_cash` | `in` | Kas awal shift | `+amount` |
@@ -84,7 +91,9 @@ Konsekuensi: **tidak ada angka yang dihitung dua kali**.
 - Penerimaan uang bruto hanya dihitung dari `payment_receipt`, dan
   `payment_receipt = sales_revenue + sales_tax` per transaksi.
 - Pengeluaran hanya dihitung dari `operating_expense`; `cash_impact`-nya 0
-  sehingga tidak menggeser kas fisik.
+  sehingga tidak menggeser kas fisik. Sejak M2D, pengeluaran `drawer`
+  menggeser kas laci lewat baris `cash_shift_movements`, bukan lewat entri
+  pengeluaran.
 - Kas fisik hanya dijumlahkan dari `cash_impact`, sehingga EDC/Transfer tidak
   pernah menambah laci.
 - Refund/void tidak mengurangi penjualan secara langsung; ia menulis entri
@@ -333,11 +342,13 @@ Wajib lulus sebelum M2C/M3 dinyatakan selesai:
 
 - `daily_expenses` tidak menyimpan metode pembayaran, sehingga pengeluaran
   tidak bisa diatribusikan ke kas fisik. Ini alasan keputusan D2 dan dicatat di
-  laporan rekonsiliasi.
+  laporan rekonsiliasi. **Sejak M2D** `daily_expenses` menyimpan `fund_source`,
+  `shift_id`, `register_id`, dan `cash_movement_id`; risiko ini tinggal untuk
+  baris lama yang dianggap `non_drawer`.
 - Transaksi historis tanpa `register_id`/`shift_id` tidak bisa direkonsiliasi
   per shift; hanya bisa direkonsiliasi per cabang.
-- Migration ini belum diterapkan ke Supabase hosted. Semua status di dokumen
-  ini adalah status lokal sampai ada approval `db push` terpisah.
+- Migration ini sudah diterapkan ke Supabase hosted `Etoong Dev` pada
+  2026-11-12; status hosted dan sisa data smoke ada di bagian 9.6.
 
 ## 9. Hasil implementasi (2026-11-12)
 
@@ -423,9 +434,13 @@ Test `report_screen_layout_test.dart` menemukan overflow nyata pada text scale
 
 ### 9.6 Status hosted dan pekerjaan tersisa
 
-- Migration M2C/M3 **belum** diterapkan ke `Etoong Dev`; hosted masih 20 versi
-  sampai `20261112000100`. Tabel ledger dan RPC baru belum ada di hosted.
-- `db push` menunggu approval eksplisit. Paket review (SQL final, hasil test,
-  analisis dampak, rencana backup/dry-run) disiapkan terpisah.
+- Migration M2C/M3 sudah diterapkan ke `Etoong Dev` pada 2026-11-12; hosted
+  sekarang 22 versi, latest `20261113000100`. Tabel ledger dan RPC baru sudah ada.
+- `db push` selesai setelah Gate 0–3 lulus. Backup pra-push:
+  `D:\Etoong-db-backups\20261112_135415_pra_M2C_M3`.
+- Smoke tulis hosted sudah dijalankan: 6 entri ledger baru, rekonsiliasi shift
+  balanced, isolasi tenant terbukti. Data uji permanen karena ledger append-only;
+  rincian di `M2C_M3_DB_PUSH_REVIEW.md` bagian 9a.
+- Trigger void dan delete pengeluaran belum diuji pada smoke.
 - Belum ada `device tested` maupun UAT; seluruh bukti UI adalah widget test.
 - Layar pengelolaan kategori produk masih belum ada (di luar scope M2C/M3).

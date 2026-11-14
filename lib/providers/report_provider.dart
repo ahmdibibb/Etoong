@@ -44,8 +44,9 @@ class ReportFilterState {
   /// Metode bayar (nilai DB: `Cash`/`EDC`/`Transfer`). `null` = semua.
   final String? paymentMethod;
 
-  /// Apakah ada filter register/shift aktif. Saat aktif, pengeluaran tidak
-  /// ikut dihitung karena `daily_expenses` tidak punya register/shift.
+  /// Apakah ada filter register/shift aktif. Saat aktif, laporan memuat
+  /// pengeluaran yang dicatat pada register/shift itu. Pengeluaran lama sebelum
+  /// M2D yang belum memiliki atribusi shift tidak ikut.
   bool get hasOperationalFilter => registerId != null || shiftId != null;
 
   bool get hasAnyDimensionFilter =>

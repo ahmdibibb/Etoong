@@ -19,7 +19,10 @@ import 'package:etoong/screens/reports/report_screen.dart';
 /// Data panjang & nominal besar: nama produk 60 karakter, nama cabang panjang,
 /// dan nominal ratusan juta. Semua harus tetap terbaca tanpa overflow pada
 /// text scale sampai 2.0 — batas yang diminta roadmap.
-FinancialReport _longReport({bool balanced = true}) {
+FinancialReport _longReport({
+  bool balanced = true,
+  String expensesScope = 'all',
+}) {
   final day = DateTime(2026, 11, 4);
   const longName =
       'Kopi Susu Gula Aren Spesial dengan Topping Cokelat dan Keju Parut';
@@ -38,6 +41,7 @@ FinancialReport _longReport({bool balanced = true}) {
       shiftId: null,
       paymentMethod: null,
       expensesIncluded: true,
+      expensesScope: expensesScope,
       days: 1,
       generatedAt: day,
     ),
@@ -49,6 +53,9 @@ FinancialReport _longReport({bool balanced = true}) {
       cashReceipts: 500000000,
       nonCashReceipts: 596296296,
       expenses: 123456789,
+      drawerExpenses: 23456789,
+      nonDrawerExpenses: 100000000,
+      cashRemaining: 476543211,
       operatingResult: 864197532,
       transactionCount: 1234,
       averageTicket: 800000,
@@ -119,6 +126,8 @@ FinancialReport _longReport({bool balanced = true}) {
         description:
             'Pembelian susu UHT, gula aren, cup plastik, dan sedotan kertas',
         amount: 123456789,
+        fundSource: 'drawer',
+        fundSourceNote: 'kas depan',
         createdAt: day,
       ),
     ],
@@ -301,15 +310,28 @@ void main() {
 
     expect(find.text('Hasil Operasional'), findsOneWidget);
     expect(find.text('Penjualan bersih'), findsOneWidget);
-    expect(
-      find.text('Pajak (kewajiban, bukan pendapatan)'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Penerimaan bruto termasuk pajak'),
-      findsWidgets,
-    );
+    expect(find.text('Sisa kas tunai'), findsOneWidget);
+    expect(find.text('Pajak (kewajiban, bukan pendapatan)'), findsOneWidget);
+    expect(find.text('Penerimaan bruto termasuk pajak'), findsWidgets);
     // Kas fisik terpisah dari penerimaan bruto.
     expect(find.text('Kas fisik dari ledger'), findsOneWidget);
+  });
+
+  testWidgets('filter shift menjelaskan cakupan pengeluaran M2D', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      size: const Size(390, 844),
+      fontScale: 1.0,
+      report: _longReport(expensesScope: 'shift_filtered'),
+    );
+
+    expect(
+      find.textContaining(
+        'Filter register atau shift memuat pengeluaran yang tercatat',
+      ),
+      findsOneWidget,
+    );
   });
 }
