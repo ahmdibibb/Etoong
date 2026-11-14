@@ -23,6 +23,11 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
 - Active branch switching diamankan melalui authorization server.
 - RBAC, product metadata, stock ledger, purchasing, opname, cash shift foundation, dan security forward fix diterapkan.
 - Hosted staging integration, security verification, functional test, backup rehearsal, dan QA fixture cleanup pernah diselesaikan.
+- PK-03 hardening data H1 diimplementasikan dan diverifikasi lokal pada 15
+  November 2026: `employees.pin_hash` ditutup dari klien, opname dan absensi
+  menjadi RPC-only untuk mutasi, transaksi/ringkasan dibatasi menurut
+  `reports.view` atau transaksi Kasir sendiri hari ini, dan riwayat shift Kasir
+  dibatasi ke miliknya. Status belum deployed; hosted tidak disentuh pada Fase A.
 
 ## Phase 3
 

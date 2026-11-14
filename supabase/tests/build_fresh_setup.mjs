@@ -241,9 +241,64 @@ if (!savedOrdersRlsOk) {
   console.log('RLS SAVED ORDERS HILANG: ENABLE + FORCE + SELECT policy wajib ada');
 }
 
+const dataHardening = (
+  await db.query(`
+    SELECT
+      (
+        SELECT count(*) = 9
+          AND bool_and(policyname LIKE 'PK03 %')
+        FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename IN (
+            'employees', 'stock_opname_sessions', 'stock_opname_items',
+            'attendance_records', 'transactions', 'transaction_items',
+            'cash_shifts', 'cash_shift_movements'
+          )
+      ) AS policies_ok,
+      NOT has_column_privilege(
+        'authenticated', 'public.employees', 'pin_hash', 'SELECT'
+      ) AS pin_select_closed,
+      NOT has_column_privilege(
+        'authenticated', 'public.employees', 'pin_hash', 'UPDATE'
+      ) AS pin_update_closed,
+      has_column_privilege(
+        'authenticated', 'public.employees', 'name', 'SELECT'
+      ) AS employee_safe_select,
+      has_column_privilege(
+        'authenticated', 'public.employees', 'name', 'UPDATE'
+      ) AS employee_safe_update,
+      NOT EXISTS (
+        SELECT 1
+        FROM information_schema.role_table_grants
+        WHERE table_schema = 'public'
+          AND table_name IN (
+            'stock_opname_sessions', 'stock_opname_items',
+            'attendance_records', 'transactions', 'transaction_items',
+            'cash_shifts', 'cash_shift_movements'
+          )
+          AND grantee IN ('anon', 'authenticated')
+          AND privilege_type IN (
+            'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'
+          )
+      ) AS direct_writes_closed,
+      (
+        SELECT p.prosecdef
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname = 'get_daily_summaries'
+          AND pg_get_function_identity_arguments(p.oid) = 'p_days integer'
+      ) AS daily_summaries_definer;
+  `)
+).rows[0];
+const dataHardeningOk = Object.values(dataHardening).every(Boolean);
+if (!dataHardeningOk) {
+  console.log(`HARDENING PK-03 TIDAK LENGKAP: ${JSON.stringify(dataHardening)}`);
+}
+
 if (
   missingT.length || missingF.length || missingRpc.length ||
-  missingTable.length || !savedOrdersRlsOk
+  missingTable.length || !savedOrdersRlsOk || !dataHardeningOk
 ) {
   process.exit(1);
 }

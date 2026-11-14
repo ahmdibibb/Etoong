@@ -114,13 +114,14 @@ Paket berukuran Besar dipecah menjadi sub-paket sebelum dikerjakan, dengan satu 
 
 ---
 
-## 5. Status saat ini (14 November 2026)
+## 5. Status saat ini (15 November 2026)
 
 | Paket | Status | Catatan |
 |---|---|---|
-| Fase 0 (docs) | Selesai | Blueprint v0.7, PRD 1.1.2, `PRODUCT.md` jadi penunjuk, `README.md` memuat PRD dan Blueprint. |
+| Fase 0 (docs) | Selesai | Blueprint v0.8, PRD 1.1.2, `PRODUCT.md` jadi penunjuk, `README.md` memuat PRD dan Blueprint. |
 | PK-01 | **Deployed ke Etoong Dev** | T1 sampai T10 selesai. Gate lokal dan hosted lulus; smoke tulis M2D dilewati. Bukan device tested, UAT passed, atau production ready. |
-| PK-03 dan seterusnya | Belum dimulai | |
+| PK-03 | **Implemented, verified locally** | T1 sampai T8 selesai; hosted belum disentuh; menunggu "approve Fase B". |
+| PK-06s dan seterusnya | Belum dimulai | |
 
 **Hasil terverifikasi untuk PK-01 (lokal, 14 November 2026):**
 - `flutter analyze`: 0 isu.
@@ -190,17 +191,23 @@ setelah T10 selesai. PO menyetujui Fase B dan push secara terpisah.
 
 **Sebelum mulai:** verifikasi kondisi nyata tiap tabel di kode dan DB test (grant, policy, RPC). Beberapa temuan di Blueprint berstatus pembacaan statis (`[inferensi]`); buktikan dengan test merah dulu.
 
-- [ ] **PK-03.T1** Test merah untuk setiap celah: kasir/gudang/staf membaca `employees.pin_hash`; anggota biasa menulis langsung `stock_opname_sessions` dan `stock_opname_items`; menulis langsung `attendance_records`; anggota biasa membaca `transactions`, `transaction_items`, dan memanggil `get_daily_summaries` tanpa `reports.view`; kasir membaca shift dan movement orang lain. Pakai `SET ROLE authenticated` (lihat pola di `phase2_organization_branch.test.mjs`).
-- [ ] **PK-03.T2** `S-01`: hanya kolom non-rahasia `employees` yang bisa di-SELECT klien; `pin_hash` tidak terbaca (pindah ke tabel tanpa akses klien atau cabut grant kolom). Pastikan `verify_employee_pin` dan alur absensi yang ada tetap berfungsi.
-- [ ] **PK-03.T3** `S-02`: cabut tulis langsung tabel opname; semua tulis lewat RPC yang sudah ada. Ubah test yang memakai tulis langsung. Cek kode Flutter yang menulis langsung.
-- [ ] **PK-03.T4** `S-03` (bagian tulis langsung): cabut INSERT/UPDATE langsung `attendance_records`; clock-in/out hanya lewat RPC. Verifikasi PIN di server menyusul di PK-06a.
-- [ ] **PK-03.T5** `S-04`: `get_daily_summaries` mengecek izin (`reports.view` untuk angka toko; ringkasan shift sendiri untuk Kasir). Policy `transactions` dan `transaction_items`: `reports.view` melihat semua; selain itu hanya `cashier_id = auth.uid()` pada hari berjalan (Asia/Jakarta). Sesuaikan layar Riwayat Transaksi dan Dashboard Kasir agar tidak meminta data yang tidak boleh.
-- [ ] **PK-03.T6** `S-11`: policy `cash_shifts` dan `cash_shift_movements` dibatasi ke milik sendiri kecuali `shift.manage` atau `reports.view`. Pastikan alur gate buka kasir, tutup shift, dan `get_active_cash_shift_v2` tidak rusak.
-- [ ] **PK-03.T7** Sesuaikan klien Flutter dan test yang bergantung pada akses lama. Tambah test isolasi tenant baru.
-- [ ] **PK-03.T8** Dokumen, gate, paket review `db push` (tidak dijalankan).
+- [x] **PK-03.T1** Test merah untuk setiap celah: kasir/gudang/staf membaca `employees.pin_hash`; anggota biasa menulis langsung `stock_opname_sessions` dan `stock_opname_items`; menulis langsung `attendance_records`; anggota biasa membaca `transactions`, `transaction_items`, dan memanggil `get_daily_summaries` tanpa `reports.view`; kasir membaca shift dan movement orang lain. Pakai `SET ROLE authenticated` (lihat pola di `phase2_organization_branch.test.mjs`).
+- [x] **PK-03.T2** `S-01`: hanya kolom non-rahasia `employees` yang bisa di-SELECT klien; `pin_hash` tidak terbaca (pindah ke tabel tanpa akses klien atau cabut grant kolom). Pastikan `verify_employee_pin` dan alur absensi yang ada tetap berfungsi.
+- [x] **PK-03.T3** `S-02`: cabut tulis langsung tabel opname; semua tulis lewat RPC yang sudah ada. Ubah test yang memakai tulis langsung. Cek kode Flutter yang menulis langsung.
+- [x] **PK-03.T4** `S-03` (bagian tulis langsung): cabut INSERT/UPDATE langsung `attendance_records`; clock-in/out hanya lewat RPC. Verifikasi PIN di server menyusul di PK-06a.
+- [x] **PK-03.T5** `S-04`: `get_daily_summaries` mengecek izin (`reports.view` untuk angka toko; ringkasan shift sendiri untuk Kasir). Policy `transactions` dan `transaction_items`: `reports.view` melihat semua; selain itu hanya `cashier_id = auth.uid()` pada hari berjalan (Asia/Jakarta). Sesuaikan layar Riwayat Transaksi dan Dashboard Kasir agar tidak meminta data yang tidak boleh.
+- [x] **PK-03.T6** `S-11`: policy `cash_shifts` dan `cash_shift_movements` dibatasi ke milik sendiri kecuali `shift.manage` atau `reports.view`. Pastikan alur gate buka kasir, tutup shift, dan `get_active_cash_shift_v2` tidak rusak.
+- [x] **PK-03.T7** Sesuaikan klien Flutter dan test yang bergantung pada akses lama. Tambah test isolasi tenant baru.
+- [x] **PK-03.T8** Dokumen, gate, paket review `db push` (tidak dijalankan).
 
 **Syarat selesai:** semua celah di atas punya test yang membuktikan penolakan; suite lama hijau; tidak ada fitur yang rusak untuk peran yang berhak.
 **Di luar lingkup:** izin `expenses.*`, enforcement `pos.discount` dan lainnya (PK-04), PIN server-side (PK-06a).
+
+**Status Fase A, 15 November 2026:** T1-T8 selesai; `implemented` dan
+`verified locally`. Gate: analyze 0 isu, Flutter 500/500, PGlite 210/210,
+Phase 2 132/132, fresh 39 sumber/33 tabel/132 fungsi, smoke dan
+`tool/verify.sh` lulus. Hosted belum disentuh. Paket:
+`docs/PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`. Menunggu **"approve Fase B"**.
 
 ---
 

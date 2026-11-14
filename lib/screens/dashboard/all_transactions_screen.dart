@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../config/permissions.dart';
 import '../../models/transaction.dart';
+import '../../providers/rbac_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../reports/widgets/custom_date_picker.dart';
 import 'widgets/transaction_detail_sheet.dart';
@@ -33,9 +35,18 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   @override
   void initState() {
     super.initState();
-    _startDate = DateTime.now().subtract(const Duration(days: 30));
-    _endDate = DateTime.now();
+    final now = DateTime.now();
+    _startDate = now;
+    _endDate = now;
     _updateFilter();
+    ref.listenManual<bool>(canProvider(Perm.reportsView), (_, canViewReports) {
+      final current = DateTime.now();
+      _startDate = canViewReports
+          ? current.subtract(const Duration(days: 30))
+          : current;
+      _endDate = current;
+      _updateFilter();
+    }, fireImmediately: true);
   }
 
   void _updateFilter() {
@@ -76,6 +87,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final transactionsAsync = ref.watch(filteredTransactionsProvider);
+    final canViewReports = ref.watch(canProvider(Perm.reportsView));
     final dateFormat = AppDateFormat.dateShort;
 
     return Scaffold(
@@ -101,43 +113,61 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               children: [
-                // Date Range Button
-                GestureDetector(
-                  onTap: _pickDateRange,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: _borderLight),
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _startDate != null && _endDate != null
-                              ? '${dateFormat.format(_startDate!)} - ${dateFormat.format(_endDate!)}'
-                              : 'Pilih tanggal',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: _text700,
+                if (canViewReports)
+                  GestureDetector(
+                    onTap: _pickDateRange,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: _borderLight),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _startDate != null && _endDate != null
+                                  ? '${dateFormat.format(_startDate!)} - ${dateFormat.format(_endDate!)}'
+                                  : 'Pilih tanggal',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: _text700,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 20,
-                          color: Color(0xFF9CA3AF),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 20,
+                            color: Color(0xFF9CA3AF),
+                          ),
+                        ],
+                      ),
                     ),
+                  )
+                else
+                  const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline, size: 18, color: _text500),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Anda hanya melihat transaksi Anda hari ini',
+                          style: TextStyle(fontSize: 14, color: _text700),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
                 const SizedBox(height: 12),
                 // Payment Method Pill Tabs
                 Row(
@@ -158,7 +188,9 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                         PaymentMethods.tunaiLabel,
                         _paymentFilter == PaymentMethods.cashDb,
                         () {
-                          setState(() => _paymentFilter = PaymentMethods.cashDb);
+                          setState(
+                            () => _paymentFilter = PaymentMethods.cashDb,
+                          );
                           _updateFilter();
                         },
                       ),
@@ -198,21 +230,30 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
             child: transactionsAsync.when(
               data: (transactions) {
                 if (transactions.isEmpty) {
-                  return const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.receipt_long_outlined,
-                          size: 64,
-                          color: _text500,
+                  return LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
                         ),
-                        SizedBox(height: 12),
-                        Text(
-                          'Tidak ada transaksi',
-                          style: TextStyle(color: _text500, fontSize: 16),
+                        child: const Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.receipt_long_outlined,
+                                size: 64,
+                                color: _text500,
+                              ),
+                              SizedBox(height: 12),
+                              Text(
+                                'Tidak ada transaksi',
+                                style: TextStyle(color: _text500, fontSize: 16),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
+                      ),
                     ),
                   );
                 }

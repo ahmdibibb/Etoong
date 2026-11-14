@@ -99,6 +99,14 @@ class _FakeAccess extends StoreAccessNotifier {
   );
 }
 
+class _CashierAccess extends StoreAccessNotifier {
+  @override
+  Future<StoreAccess> build() async => const StoreAccess(
+    role: StoreRole.cashier,
+    permissions: {Perm.shiftOpen, Perm.shiftClose, Perm.shiftCashMovement},
+  );
+}
+
 class _FakeSelectedRegister extends SelectedRegisterNotifier {
   @override
   Future<Register?> build() async => _register;
@@ -114,6 +122,11 @@ class _FakeShiftHistory extends ShiftHistoryNotifier {
   Future<List<CashShift>> build() async => [_closedShift()];
 }
 
+class _EmptyShiftHistory extends ShiftHistoryNotifier {
+  @override
+  Future<List<CashShift>> build() async => [];
+}
+
 const _viewports = <Size>[
   Size(390, 844), // ponsel portrait
   Size(844, 390), // ponsel landscape
@@ -127,6 +140,8 @@ Future<void> _pump(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   double textScale = 1.0,
+  bool cashierAccess = false,
+  bool emptyHistory = false,
   List<Override> extra = const [],
 }) async {
   tester.view.physicalSize = size;
@@ -137,11 +152,15 @@ Future<void> _pump(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        storeAccessProvider.overrideWith(_FakeAccess.new),
+        storeAccessProvider.overrideWith(
+          cashierAccess ? _CashierAccess.new : _FakeAccess.new,
+        ),
         selectedRegisterProvider.overrideWith(_FakeSelectedRegister.new),
         authorizedRegistersProvider.overrideWith((ref) async => [_register]),
         activeShiftProvider.overrideWith(_FakeActiveShift.new),
-        shiftHistoryProvider.overrideWith(_FakeShiftHistory.new),
+        shiftHistoryProvider.overrideWith(
+          emptyHistory ? _EmptyShiftHistory.new : _FakeShiftHistory.new,
+        ),
         currentUserIdProvider.overrideWithValue('user-1'),
         ...extra,
       ],
@@ -229,6 +248,28 @@ void main() {
     });
   });
 
+  group('Riwayat shift Kasir', () {
+    testWidgets('menampilkan daftar pendek yang sudah dibatasi server', (
+      tester,
+    ) async {
+      await _pump(tester, cashierAccess: true);
+
+      expect(find.text('Riwayat shift'), findsOneWidget);
+      expect(find.text('SHIFT-CLOSED'), findsOneWidget);
+      _expectNoException(tester, 'riwayat Kasir pendek');
+    });
+
+    testWidgets('menampilkan empty state bila Kasir belum punya riwayat', (
+      tester,
+    ) async {
+      await _pump(tester, cashierAccess: true, emptyHistory: true);
+
+      expect(find.text('Belum ada shift tercatat'), findsOneWidget);
+      expect(find.text('SHIFT-CLOSED'), findsNothing);
+      _expectNoException(tester, 'riwayat Kasir kosong');
+    });
+  });
+
   group('Sheet tutup memakai ringkasan server', () {
     testWidgets('rincian dan uang seharusnya dari shiftSummaryProvider', (
       tester,
@@ -236,9 +277,9 @@ void main() {
       await _pump(
         tester,
         extra: [
-          shiftSummaryProvider('sh-open').overrideWith(
-            (ref) async => _openShift(),
-          ),
+          shiftSummaryProvider(
+            'sh-open',
+          ).overrideWith((ref) async => _openShift()),
         ],
       );
 
@@ -270,9 +311,9 @@ void main() {
       await _pump(
         tester,
         extra: [
-          shiftSummaryProvider('sh-closed').overrideWith(
-            (ref) async => _closedShift(),
-          ),
+          shiftSummaryProvider(
+            'sh-closed',
+          ).overrideWith((ref) async => _closedShift()),
         ],
       );
 
@@ -283,10 +324,7 @@ void main() {
       expect(find.text('Pembatalan penjualan'), findsOneWidget);
       expect(find.text('Salah input'), findsOneWidget);
       expect(find.text('Beli gas'), findsOneWidget);
-      expect(
-        find.textContaining('2 koreksi · efek kas'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('2 koreksi · efek kas'), findsOneWidget);
     });
 
     testWidgets('42501 menampilkan pesan izin yang jelas', (tester) async {
@@ -313,41 +351,40 @@ void main() {
   group('Layout sheet di HP dan tablet, portrait dan landscape', () {
     for (final size in _viewports) {
       for (final scale in _textScales) {
-        testWidgets(
-          'kartu, sheet tutup, sheet detail aman '
-          '${size.width.toInt()}x${size.height.toInt()} scale $scale',
-          (tester) async {
-            await _pump(
-              tester,
-              size: size,
-              textScale: scale,
-              extra: [
-                shiftSummaryProvider('sh-open').overrideWith(
-                  (ref) async => _openShift(),
-                ),
-                shiftSummaryProvider('sh-closed').overrideWith(
-                  (ref) async => _closedShift(),
-                ),
-              ],
-            );
-            _expectNoException(tester, 'kartu aktif');
+        testWidgets('kartu, sheet tutup, sheet detail aman '
+            '${size.width.toInt()}x${size.height.toInt()} scale $scale', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            size: size,
+            textScale: scale,
+            extra: [
+              shiftSummaryProvider(
+                'sh-open',
+              ).overrideWith((ref) async => _openShift()),
+              shiftSummaryProvider(
+                'sh-closed',
+              ).overrideWith((ref) async => _closedShift()),
+            ],
+          );
+          _expectNoException(tester, 'kartu aktif');
 
-            await _openCloseSheet(tester);
-            _expectNoException(tester, 'sheet tutup');
-            // Di landscape + skala besar isi sheet perlu digulir.
-            await _scrollSheetTo(tester, find.text('Uang seharusnya'));
-            _expectNoException(tester, 'sheet tutup (gulir)');
-            expect(find.text('Uang seharusnya'), findsOneWidget);
+          await _openCloseSheet(tester);
+          _expectNoException(tester, 'sheet tutup');
+          // Di landscape + skala besar isi sheet perlu digulir.
+          await _scrollSheetTo(tester, find.text('Uang seharusnya'));
+          _expectNoException(tester, 'sheet tutup (gulir)');
+          expect(find.text('Uang seharusnya'), findsOneWidget);
 
-            Navigator.of(tester.element(find.text('Uang seharusnya'))).pop();
-            await tester.pumpAndSettle();
+          Navigator.of(tester.element(find.text('Uang seharusnya'))).pop();
+          await tester.pumpAndSettle();
 
-            await _openDetailSheet(tester);
-            await _scrollSheetTo(tester, find.text('Koreksi setelah tutup'));
-            _expectNoException(tester, 'sheet detail');
-            expect(find.text('Koreksi setelah tutup'), findsOneWidget);
-          },
-        );
+          await _openDetailSheet(tester);
+          await _scrollSheetTo(tester, find.text('Koreksi setelah tutup'));
+          _expectNoException(tester, 'sheet detail');
+          expect(find.text('Koreksi setelah tutup'), findsOneWidget);
+        });
       }
     }
   });

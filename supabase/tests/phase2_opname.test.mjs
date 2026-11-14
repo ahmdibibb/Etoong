@@ -42,6 +42,25 @@ async function startSession(db, ids) {
   return { sessionId, items: items.rows, tracked };
 }
 
+async function countRemainingItems(db, sessionId, excludedProductId = null) {
+  const result = await db.query(
+    `SELECT id, system_stock, count_version
+     FROM public.stock_opname_items
+     WHERE session_id = $1
+       AND ($2::uuid IS NULL OR product_id <> $2)
+       AND physical_count IS NULL
+     ORDER BY id;`,
+    [sessionId, excludedProductId],
+  );
+
+  for (const item of result.rows) {
+    await db.query(
+      `SELECT public.record_opname_count($1, $2, $3, $4, NULL, NULL);`,
+      [sessionId, item.id, item.system_stock, item.count_version],
+    );
+  }
+}
+
 test('P2-07/T08: penjualan setelah hitung tidak dihapus oleh posting (delta)', async (t) => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '51' });
@@ -64,13 +83,8 @@ test('P2-07/T08: penjualan setelah hitung tidak dihapus oleh posting (delta)', a
     assert.equal(counted.rows[0].payload.expected_at_count, 8);
     assert.equal(counted.rows[0].payload.variance, 0);
 
-    // Produk lain pada sesi dihitung sesuai sistem (variance 0).
-    await db.query(
-      `UPDATE public.stock_opname_items
-       SET physical_count = system_stock, expected_at_count = system_stock
-       WHERE session_id = $1 AND product_id <> $2;`,
-      [sessionId, ids.productTracked],
-    );
+    // Produk lain pada sesi dihitung sesuai sistem (variance 0) melalui RPC.
+    await countRemainingItems(db, sessionId, ids.productTracked);
 
     // Penjualan SETELAH hitung tetapi SEBELUM posting.
     await actAs(db, ids.cashier);
@@ -106,11 +120,7 @@ test('P2-07/T08: penjualan setelah hitung tidak dihapus oleh posting (delta)', a
       [sessionId, tracked.id, before - 1, tracked.count_version],
     );
 
-    await db.query(
-      `UPDATE public.stock_opname_items SET physical_count = system_stock
-       WHERE session_id = $1 AND product_id <> $2;`,
-      [sessionId, ids.productTracked],
-    );
+    await countRemainingItems(db, sessionId, ids.productTracked);
 
     await actAs(db, ids.cashier);
     await sell(db, ids, 1);
@@ -168,11 +178,7 @@ test('P2-07/T09/T10: concurrency, approval, dan penolakan posting', async (t) =>
   });
 
   await t.test('T10: kasir tidak boleh approve/posting', async () => {
-    await db.query(
-      `UPDATE public.stock_opname_items SET physical_count = 0
-       WHERE session_id = $1 AND product_id <> $2;`,
-      [sessionId, ids.productTracked],
-    );
+    await countRemainingItems(db, sessionId, ids.productTracked);
     await db.query(`SELECT public.submit_opname_for_approval($1, FALSE, NULL);`, [
       sessionId,
     ]);
@@ -254,21 +260,20 @@ test('P2-07 kompatibilitas: finalize_stock_opname klien lama tidak menghapus pen
   await sell(db, ids, 3);
   assert.equal(await balance(db, ids.productTracked), 7);
 
-  // Klien lama menulis physical_count langsung.
+  // Hitungan tetap dicatat melalui RPC sebelum finalize kompatibilitas dipanggil.
+  await actAs(db, ids.warehouse);
   const items = await db.query(
-    `SELECT id FROM public.stock_opname_items
+    `SELECT id, count_version FROM public.stock_opname_items
      WHERE session_id = $1 AND product_id = $2;`,
     [sessionId, ids.productTracked],
   );
   await db.query(
-    `UPDATE public.stock_opname_items SET physical_count = 6 WHERE id = $1;`,
-    [items.rows[0].id],
+    `SELECT public.record_opname_count(
+       $1, $2, 6, $3, NULL, 'Selisih fisik saat finalize kompatibilitas'
+     );`,
+    [sessionId, items.rows[0].id, items.rows[0].count_version],
   );
-  await db.query(
-    `UPDATE public.stock_opname_items SET physical_count = system_stock
-     WHERE session_id = $1 AND product_id <> $2;`,
-    [sessionId, ids.productTracked],
-  );
+  await countRemainingItems(db, sessionId, ids.productTracked);
 
   await actAs(db, ids.owner);
   const result = await db.query(

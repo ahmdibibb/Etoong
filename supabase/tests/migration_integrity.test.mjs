@@ -71,6 +71,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261113000000_phase2_08_financial_ledger.sql',
     '20261113000100_phase2_09_financial_reports.sql',
     '20261114000000_phase2_10_shift_correction_and_expense_source.sql',
+    '20261115000000_phase2_11_data_hardening.sql',
   ];
   assert.deepEqual(files, expected);
 
@@ -105,6 +106,10 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
   assertAfter(
     '20261102000100_phase1_require_legacy_business_profile.sql',
     '20261102000000_phase1_business_onboarding.sql',
+  );
+  assertAfter(
+    '20261115000000_phase2_11_data_hardening.sql',
+    '20261114000000_phase2_10_shift_correction_and_expense_source.sql',
   );
 });
 

@@ -22,7 +22,7 @@ supabase/
 
 ## Migration aktif
 
-Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, laporan keuangan M3, dan koreksi shift/sumber dana M2D.
+Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, laporan keuangan M3, koreksi shift/sumber dana M2D, dan hardening data PK-03.
 
 `deferred_migrations/` sekarang kosong. Enforce dipindahkan ke `migrations/20261112000100_phase3_register_enforce.sql` (setelah Phase 5) dan sudah diterapkan ke hosted `Etoong Dev`.
 
@@ -43,7 +43,7 @@ Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, st
 - `attendance_records` menyimpan `organization_id`, `date` (default tanggal `Asia/Jakarta`), dan `status` (default `Hadir`).
 - Satu clock-in per karyawan per hari Jakarta lewat unique index; `employee_clock_in` idempoten dan mengembalikan record yang sama.
 - Permission baru: `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. Owner dan manager mendapat keempatnya; cashier, warehouse, dan staff mendapat `view` dan `clock`.
-- RLS memakai `has_store_permission`; `authenticated` hanya mendapat SELECT/INSERT/UPDATE (tanpa DELETE) pada ketiga tabel.
+- Setelah migration PK-03 lokal, `employees` hanya membuka kolom aman untuk SELECT dan `name`/`is_active` untuk UPDATE; `pin_hash` tidak memiliki grant klien. `attendance_records` read-only bagi klien dan hanya ditulis lewat RPC. `employee_branch_assignments` tetap mengikuti grant Phase 5.
 - `create_employee`, `set_employee_pin`, dan `verify_employee_pin` tetap memakai bcrypt server-side.
 - Feature flag Absensi sudah `true` per 2026-11-11; rute `/absensi` dijaga `attendance.view` di `permissionForLocation`. Gate yang belum lulus hanya real-device smoke dan UAT.
 
@@ -96,6 +96,33 @@ Paket bukti: `docs/PK01_M2D_DB_PUSH_REVIEW.md`.
 - `record_expense_v1` membuat kas keluar otomatis untuk `drawer`, mengembalikan kas saat pengeluaran dihapus (`guard_expense_drawer_refund`), dan idempoten per `(store_id, idempotency_key)` dengan hash payload. `guard_expense_fund_source` menolak insert langsung `drawer` di luar RPC (GUC `etoong.expense_rpc`).
 - `get_financial_report` dan `get_financial_day_summary` menambah `drawer_expenses`, `non_drawer_expenses`, dan `cash_remaining`; pembatalan menempel ke shift tempat dibukukan.
 
+## Hardening data PK-03
+
+`20261115000000_phase2_11_data_hardening.sql` aktif secara lokal dan sudah
+`implemented` serta `verified locally`. Migration ini **belum diterapkan** ke
+hosted; Fase B menunggu approval eksplisit. Paket review:
+`docs/PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`.
+
+- Tepat satu migration forward-only dan replay-safe. Policy lama pada delapan
+  tabel dibuang melalui iterasi `pg_policies` berdasarkan tabel dan perintah,
+  bukan nama policy.
+- `employees.pin_hash` tidak dapat dibaca atau diubah role API.
+  `authenticated` hanya SELECT kolom aman dan UPDATE `name`/`is_active`, dengan
+  RLS `attendance.*`; RPC karyawan dan PIN tetap `SECURITY DEFINER`.
+- `stock_opname_sessions`, `stock_opname_items`, dan `attendance_records`
+  read-only bagi klien. Seluruh mutasi tetap melalui RPC yang sudah ada.
+- `transactions` dan `transaction_items`: pemegang `reports.view` melihat
+  seluruh transaksi cabang; pengguna `pos.sell` tanpa izin laporan hanya
+  transaksi sendiri pada hari Jakarta berjalan.
+- `get_daily_summaries` menjadi `SECURITY DEFINER` dengan pemeriksaan izin:
+  `reports.view` mendapat angka cabang termasuk pengeluaran; `pos.sell` tanpa
+  izin laporan hanya angka transaksi sendiri hari ini dan pengeluaran 0; role
+  lain ditolak `42501`.
+- Kasir hanya membaca `cash_shifts` dan `cash_shift_movements` miliknya.
+  `reports.view` atau `shift.manage` melihat semua dalam cabang.
+- `service_role` sengaja tidak diubah. Grant `PUBLIC`, `anon`, dan
+  `authenticated` direset lalu `authenticated` hanya mendapat hak minimum.
+
 ## Fresh database
 
 Untuk database baru dan kosong, gunakan `supabase/complete_fresh_setup.sql`.
@@ -125,10 +152,10 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 ## Status hosted
 
 - Project linked: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), region ap-southeast-1, PostgreSQL 17.11. Database production tidak tersambung.
-- Migration history hosted: **23 versi**, latest `20261114000000`
-  (`phase2_10_shift_correction_and_expense_source`, M2D). Local/remote mismatch
-  0. Push M2D selesai 15 November 2026 setelah Gate 0-3 dan approval push
-  eksplisit.
+- Migration history hosted terakhir yang diverifikasi: **23 versi**, latest
+  `20261114000000` (`phase2_10_shift_correction_and_expense_source`, M2D).
+  Lokal memiliki satu migration PK-03 tambahan (`20261115000000`) yang belum
+  di-push. Tidak ada query atau mutasi hosted dalam Fase A PK-03.
 - `db push` M2C/M3 selesai 2026-11-12 setelah Gate 0–3 lulus. Verifikasi pasca-push: ledger 4 baris dari 2 transaksi, seluruh selisih rekonsiliasi 0, RLS aktif dengan grant SELECT saja, 7 trigger ledger enabled, dan row count 32 tabel lain tidak berubah. Smoke tulis kemudian menambah 6 entri ledger (total 10). Detail: `docs/M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
 - Backup (tidak disimpan di repository):
   - `D:\Etoong-db-backups\20261111_184742` — pra-Phase 4/5 (30 tabel).

@@ -95,7 +95,7 @@ Verifikasi dari source terkini pada 2026-11-12 (setelah M2C financial ledger dan
 
 ### PK-01 M2D (13 November 2026)
 
-Verifikasi source terkini setelah layar shift memakai angka server, sumber dana pengeluaran, dan koreksi pasca-tutup. Migration M2D **belum** di-push.
+Verifikasi source setelah layar shift memakai angka server, sumber dana pengeluaran, dan koreksi pasca-tutup. Migration M2D kemudian diterapkan ke `Etoong Dev` pada 15 November 2026; detail hosted ada di `PK01_M2D_DB_PUSH_REVIEW.md`.
 
 - `flutter analyze`: 0 isu.
 - `flutter test`: 484/484 lulus (baseline sebelum PK-01: 434/434).
@@ -104,6 +104,35 @@ Verifikasi source terkini setelah layar shift memakai angka server, sumber dana 
 - `test:pglite`: 202/202 lulus. `build:fresh`: 38 file sumber, 33 tabel, 132 fungsi. `smoke:fresh`: lulus (shift, penjualan, saved order, stok, ledger).
 - `tool/verify.sh` melalui Git Bash: lulus; redaction guard OK.
 - Belum: hosted, perangkat nyata, UAT, printer, dan konkurensi void/close/expense bersamaan.
+
+### PK-03 hardening data H1 (15 November 2026)
+
+Status: **implemented** dan **verified locally**. Hosted tidak disentuh dalam
+Fase A.
+
+- Bukti merah awal: test PK-03 **0/7 lulus, 7/7 gagal** pada celah S-01, S-02,
+  S-03, S-04, S-11, audit policy/grant, dan migration yang belum ada.
+- Test PK-03 final: **7/7 lulus**; migration replay dua kali tanpa error.
+- `test:phase2`: **132/132 lulus**.
+- `flutter analyze`: **0 isu**.
+- `flutter test`: **500/500 lulus** (baseline PK-01 484/484).
+- Riwayat Transaksi: **14/14 lulus**; HP/tablet portrait/landscape pada text
+  scale 1.0/1.5/2.0, termasuk batas Kasir hari ini dan filter tanggal.
+- Shift Kasir: **19/19 lulus**; riwayat Kasir pendek/kosong dan matriks layout
+  HP/tablet portrait/landscape pada text scale 1.0/1.5/2.0.
+- `test:pglite`: **210/210 lulus** (baseline PK-01 203/203).
+- `build:fresh`: **39 sumber, 33 tabel, 132 fungsi**; assertion policy/grant
+  PK-03 lulus.
+- `smoke:fresh`: lulus untuk register, shift, penjualan, Saved Order, stok, dan
+  ledger.
+- `tool/verify.sh`: lulus; analyze, redaction guard, dan Flutter test hijau.
+- `git diff --check`: lulus.
+- Coverage graph seluruh path bukti diperiksa. Parser SQL melaporkan rentang
+  parsial pada migration baru; seluruh 400 baris kemudian dibaca langsung dan
+  diverifikasi lewat PGlite/fresh build.
+
+Belum: Fase B, dry-run/backup/push/verifikasi hosted, perangkat nyata, dan UAT.
+Paket review: `PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`.
 
 ### Perbaikan overflow Rekap Kas dan Absensi
 

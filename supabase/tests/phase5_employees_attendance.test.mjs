@@ -52,20 +52,30 @@ async function clockOut(db, recordId) {
   return result.rows[0].record;
 }
 
-test('Phase 5 absensi: grant tidak menyediakan DELETE', async () => {
+test('Phase 5 absensi: grant final hanya membuka mutasi yang aman', async () => {
   const { db } = await createPhase2Database();
 
   const grants = await db.query(`
     SELECT
       has_table_privilege('authenticated', 'public.employees', 'DELETE') AS employees_delete,
+      has_table_privilege('authenticated', 'public.employees', 'UPDATE') AS employees_table_update,
+      has_column_privilege('authenticated', 'public.employees', 'name', 'UPDATE') AS employees_name_update,
+      has_column_privilege('authenticated', 'public.employees', 'pin_hash', 'UPDATE') AS employees_pin_update,
+      has_table_privilege('authenticated', 'public.attendance_records', 'INSERT') AS attendance_insert,
+      has_table_privilege('authenticated', 'public.attendance_records', 'UPDATE') AS attendance_update,
       has_table_privilege('authenticated', 'public.attendance_records', 'DELETE') AS attendance_delete,
       has_table_privilege('authenticated', 'public.employee_branch_assignments', 'DELETE') AS assignments_delete,
-      has_table_privilege('authenticated', 'public.employees', 'UPDATE') AS employees_update;
+      has_table_privilege('authenticated', 'public.employee_branch_assignments', 'UPDATE') AS assignments_update;
   `);
   assert.equal(grants.rows[0].employees_delete, false);
+  assert.equal(grants.rows[0].employees_table_update, false);
+  assert.equal(grants.rows[0].employees_name_update, true);
+  assert.equal(grants.rows[0].employees_pin_update, false);
+  assert.equal(grants.rows[0].attendance_insert, false);
+  assert.equal(grants.rows[0].attendance_update, false);
   assert.equal(grants.rows[0].attendance_delete, false);
   assert.equal(grants.rows[0].assignments_delete, false);
-  assert.equal(grants.rows[0].employees_update, true);
+  assert.equal(grants.rows[0].assignments_update, true);
 });
 
 test('Phase 5 absensi: permission absensi terpasang per peran', async () => {
