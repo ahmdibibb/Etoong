@@ -1,9 +1,9 @@
 # Etoong Product Blueprint
 
-**Status:** DRAFT v0.8. PK-03 (`S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`) sudah `implemented` dan `verified locally`, tetapi belum diterapkan ke hosted. `D-17` (karyawan tanpa email, perangkat terdaftar) sudah disetujui PO dan wajib dibuktikan dengan spike (`PK-06s`) sebelum PK-06b dimulai. Yang masih terbuka: isi Atur Toko 2/2 dan "Lama Beroperasi" (butir 3), serta referensi Hak Akses per role dan layar input modal awal (butir 10).
+**Status:** DRAFT v0.9. PK-03 (`S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`) sudah ditutup dan deployed ke `Etoong Dev` pada 15 November 2026. Verifikasi PIN dan batas percobaan server pada `S-03` tetap pekerjaan `PK-06a`. `D-17` (karyawan tanpa email, perangkat terdaftar) sudah disetujui PO dan wajib dibuktikan dengan spike (`PK-06s`) sebelum PK-06b dimulai. Yang masih terbuka: isi Atur Toko 2/2 dan "Lama Beroperasi" (butir 3), serta referensi Hak Akses per role dan layar input modal awal (butir 10).
 **Tanggal:** 15 November 2026
 **Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
-**Sumber bukti:** pembacaan source client Flutter dan migration Supabase (statis; tidak ada yang dijalankan terhadap hosted), dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
+**Sumber bukti:** pembacaan source client Flutter dan migration Supabase, test lokal, verifikasi katalog dan integritas data hosted PK-03 secara read-only, dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
 
 ## 0. Cara memakai dokumen ini
 
@@ -17,7 +17,7 @@
    - **[usul]** usulan penyusun beserta alasannya, belum disetujui.
    - **[inferensi]** disimpulkan dari kode dan belum diuji di runtime.
 5. Catatan sumber: zip referensi hanya berisi tangkapan layar **Majoo**. Tidak ada tangkapan layar Moka POS, dan pencarian web untuk hak akses Moka tidak menghasilkan sumber yang bisa diverifikasi. Dokumen ini tidak membuat klaim tentang Moka.
-6. Batas kebenaran: tidak ada klaim baru tentang hosted, RLS runtime, atau perilaku di perangkat. Status `device tested` dan `UAT passed` tetap belum tercapai untuk modul mana pun.
+6. Batas kebenaran: klaim hosted PK-03 dibatasi pada verifikasi read-only yang dicatat di paket review. Smoke tulis dan uji JWT/RLS hosted dengan sesi pengguna belum dijalankan. Status `device tested` dan `UAT passed` tetap belum tercapai untuk modul mana pun.
 
 ## 1. Ringkasan temuan
 
@@ -25,7 +25,7 @@
 2. **Identitas karyawan adalah celah produk terbesar.** Sekarang karyawan harus mendaftar sendiri dengan email, tidak ada undangan, PIN hanya untuk absensi, tidak ada PIN untuk tutup kasir atau void, dan daftar `employees` (absensi) terpisah total dari `store_members` (akun login). [kode] **Target [PO]:** hanya Owner yang memakai email dan sandi; karyawan dibuat Owner tanpa email dan masuk lewat nama + PIN pada perangkat yang didaftarkan Owner (`D-17`).
 3. **Jenis usaha hanya label.** Ada 5 nilai, dan tidak ada perilaku aplikasi yang berubah karenanya. Daftar nilai tersebar di 5 tempat kode dan SQL. [kode]
 4. **Toko, organisasi, register, dan 3 kategori produk dibuat saat `signUp`, sebelum email diverifikasi.** Pendaftar yang tidak pernah verifikasi meninggalkan baris yatim. [kode]
-5. **Hardening data PK-03 sudah diverifikasi lokal, belum hosted.** Migration forward-only menutup pembacaan `pin_hash`, tulis langsung tabel absensi/opname, pembacaan transaksi lintas hak, dan pembacaan shift Kasir lain. Verifikasi PIN absensi dan batas percobaan server tetap pekerjaan `PK-06a`. (Bagian 6, `S-01` sampai `S-04`, `S-11`.) [kode, test lokal]
+5. **Hardening data PK-03 sudah deployed ke `Etoong Dev`.** Migration forward-only menutup pembacaan `pin_hash`, tulis langsung tabel absensi/opname, pembacaan transaksi lintas hak, dan pembacaan shift Kasir lain. Verifikasi hosted dilakukan read-only; smoke tulis dan uji JWT/RLS dengan sesi pengguna belum dijalankan. Verifikasi PIN absensi dan batas percobaan server tetap pekerjaan `PK-06a`. (Bagian 6, `S-01` sampai `S-04`, `S-11`.) [kode, test lokal, katalog hosted]
 6. **Empat izin tampil di matriks tetapi tidak ditegakkan server:** `pos.discount`, `products.price.edit`, `store.tax`, `attendance.report`. Banyak layar juga tidak punya gate UI sama sekali (POS, Produk, Laporan, Rekap Kas, Pengaturan, Cabang, Void). [kode]
 7. **Layar Shift Kasir menampilkan angka nol.** `get_active_cash_shift_v2` hanya mengembalikan modal awal, sehingga "Uang seharusnya di laci" dan sheet Tutup Shift tidak menampilkan penjualan, kas masuk, atau kas keluar. [kode, belum dijalankan di perangkat]
 8. **Beberapa pengaturan tampak berfungsi tetapi dekoratif:** pajak inklusif, biaya layanan, biaya kemasan, Dine In/Take Away/Delivery, QRIS/Transfer, dan pengiriman hanya tersimpan lokal dan tidak dipakai di total atau struk. [kode]
@@ -104,7 +104,7 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 3 | Bebas pajak (alasan wajib) | ✔ | ✔ | ◐ | — | — | U | Sudah ada saklar bebas pajak dengan alasan wajib di client dan parameter di RPC checkout; penolakan tanpa alasan di server belum diverifikasi. Izin yang dipakai: `pos.discount`. |
 | 4 | Simpan pesanan (Saved Order) | ✔ | ✔ | ✔ | — | — | S | — |
 | 5 | Void transaksi (`pos.void`) + alasan + PIN | ✔ | ✔ | — | — | — | S | Sembunyikan tombol untuk non-pemegang. Tambah PIN. |
-| 6 | Riwayat transaksi | ✔ semua | ✔ semua | ◐ miliknya, hari ini | — | — | S,U (lokal) | Migration PK-03: `reports.view` = semua; Kasir tanpa izin itu hanya `cashier_id = auth.uid()` pada hari berjalan (Asia/Jakarta). UI menjelaskan batas ini dan menyembunyikan filter tanggal. Belum hosted. |
+| 6 | Riwayat transaksi | ✔ semua | ✔ semua | ◐ miliknya, hari ini | — | — | S,U | Migration PK-03 deployed: `reports.view` = semua; Kasir tanpa izin itu hanya `cashier_id = auth.uid()` pada hari berjalan (Asia/Jakarta). UI menjelaskan batas ini dan menyembunyikan filter tanggal. |
 | 7 | Cetak ulang struk | ✔ | ✔ | ◐ miliknya, hari ini | — | — | - | Ikut aturan #6. |
 | **Shift dan kas** | | | | | | | | |
 | 8 | Buka shift (`shift.open`) | ✔ | ✔ | ✔ | — | — | S,U | — |
@@ -128,13 +128,13 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 24 | Koreksi stok (`inventory.adjust`) | ✔ | ✔ | — | ✔ | — | S,U | — |
 | 25 | Pembelian dan supplier (`purchasing.manage`) | ✔ | ✔ | — | ✔ | — | S,U | — |
 | 26 | Terima barang (`purchasing.receive`) | ✔ | ✔ | — | ✔ | — | S,U | — |
-| 27 | Opname: hitung (`opname.count`) | ✔ | ✔ | — | ✔ | ✔ | S (lokal) | Migration PK-03 mencabut tulis tabel langsung; seluruh mutasi lewat RPC. Belum hosted. |
+| 27 | Opname: hitung (`opname.count`) | ✔ | ✔ | — | ✔ | ✔ | S | Migration PK-03 deployed dan mencabut tulis tabel langsung; seluruh mutasi lewat RPC. |
 | 28 | Opname: review | ✔ | ✔ | — | ✔ | — | S | — |
 | 29 | Opname: approve, post, pengecualian | ✔ | ✔ | — | — | — | S | Pemisahan pembuat dan penyetuju = kelas 2. |
 | **Laporan** | | | | | | | | |
 | 30 | Laporan penjualan, PDF, Excel (`reports.view`) | ✔ | ✔ | — | — | — | S (RPC) | Sembunyikan menu untuk non-pemegang. |
 | 31 | Laporan semua cabang | ✔ | ◐ cabang yang diizinkan | — | — | — | S | — |
-| 32 | Angka penjualan di Dashboard | ✔ | ✔ | ◐ transaksi sendiri hari ini | ◐ stok rendah | — | S (lokal) | `get_daily_summaries`: `reports.view` mendapat angka cabang; `pos.sell` tanpa izin laporan hanya transaksi sendiri hari ini dan pengeluaran 0; role lain ditolak `42501`. Belum hosted. |
+| 32 | Angka penjualan di Dashboard | ✔ | ✔ | ◐ transaksi sendiri hari ini | ◐ stok rendah | — | S | `get_daily_summaries` deployed sebagai `SECURITY DEFINER`: `reports.view` mendapat angka cabang; `pos.sell` tanpa izin laporan hanya transaksi sendiri hari ini dan pengeluaran 0; role lain ditolak `42501`. |
 | **Tim dan absensi** | | | | | | | | |
 | 33 | Kelola karyawan: tambah (tanpa email), ubah role dan cabang, set PIN awal, nonaktifkan (`staff.manage`) | ✔ semua | ◐ hanya Kasir, Gudang, Staf | — | — | — | S,U | Keputusan PO 13 November (`D-08`, opsi b dipersempit): Manager boleh menambah dan mengubah Kasir, Gudang, dan Staf; Manager **tidak** boleh menambah, mengubah, atau menonaktifkan Manager lain maupun Owner, dan tidak boleh menetapkan role Manager atau Owner. Penegakan di server dikerjakan di PK-04 dan PK-06b. Satu layar "Karyawan" menggantikan Kelola Akses dan Kelola Karyawan (`D-17`). Kasir hanya boleh satu cabang. Izin `staff.manage` ditambahkan ke seed Manager di PK-04. |
 | 34 | Kelola absensi dan reset PIN Kasir, Gudang, Staf (`attendance.manage`) | ✔ | ✔ | — | — | — | S,U | PIN Owner hanya dapat direset Owner sendiri (`D-13`). PIN Manager lain hanya dapat direset Owner. |
@@ -265,7 +265,7 @@ Urutan target: **Tambah produk** (kategori, SKU, barcode, harga, stok awal) → 
 
 Referensi Majoo [ref]: Inventori terdiri atas Faktur Pembelian, Stok Opname, Terima Mutasi Stok, dan Stok Terbuang; produk punya tab per kanal jual dan satuan. Belum ada di Etoong: **Stok Terbuang** (rusak/kedaluwarsa) dan **mutasi antar cabang** (kelas 2).
 
-Perbaikan wajib sebelum UAT: layar kelola kategori produk (`P-23`), filter Stok Opname yang rusak (`P-12`), soft delete produk (`P-16`), dan deployment hardening tabel opname PK-03 (`S-02`, implementasi lokal selesai).
+Perbaikan wajib sebelum UAT: layar kelola kategori produk (`P-23`), filter Stok Opname yang rusak (`P-12`), dan soft delete produk (`P-16`). Hardening tabel opname PK-03 (`S-02`) sudah deployed.
 
 ### A-06. Laporan dan Rekap Kas (Owner, Manager)
 
@@ -289,8 +289,8 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | F-02 | Verifikasi email | `/verify-email` | LENGKAP | status akses | Auth | Login ditolak bila email belum terverifikasi |
 | F-03 | Onboarding usaha | `/business-type`, `/business-profile`, `/initial-setup`, `/setup-complete` | LENGKAP | status akses | `assert_verified_owner` | Jenis usaha hanya label (`P-01`) |
 | F-04 | Detail akun | Pengaturan → Detail Akun | SEBAGIAN | — | — | Read-only; tidak ada ubah nama atau sandi (`P-24`) |
-| F-05 | Dashboard | `/dashboard` | LENGKAP | tidak ada | `get_daily_summaries` dibatasi PK-03 (lokal) | Notifikasi hanya stok rendah; hardening belum hosted |
-| F-06 | Riwayat transaksi, detail, cetak ulang, void | `/all-transactions` | LENGKAP | batas Kasir hari ini; tombol Batalkan tanpa gate | policy transaksi PK-03 (lokal), `pos.void` + guard shift tutup | Void tidak terlihat lagi (`P-17`); hardening belum hosted |
+| F-05 | Dashboard | `/dashboard` | LENGKAP | tidak ada | `get_daily_summaries` dibatasi PK-03 (deployed) | Notifikasi hanya stok rendah |
+| F-06 | Riwayat transaksi, detail, cetak ulang, void | `/all-transactions` | LENGKAP | batas Kasir hari ini; tombol Batalkan tanpa gate | policy transaksi PK-03 (deployed), `pos.void` + guard shift tutup | Void tidak terlihat lagi (`P-17`) |
 | F-07 | Katalog POS | `/pos` | LENGKAP | tidak ada | `pos.sell` saat checkout | — |
 | F-08 | Keranjang dan pembayaran | `/cart` | LENGKAP | tidak ada | `pos.sell` | Tunai/EDC/Transfer; diskon nominal saja; pajak eksklusif dari subtotal |
 | F-09 | Saved Order | sheet "Pesanan Tersimpan" | LENGKAP | — | `pos.sell` | Local-first (Drift + outbox); satu-satunya fitur offline |
@@ -299,12 +299,12 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | F-12 | Kategori produk | — | SEBAGIAN | — | RLS `products.manage` | Tidak ada layar kelola (`P-23`) |
 | F-13 | Mutasi dan koreksi stok | `/inventory` | LENGKAP | `inventory.view`, `inventory.adjust` | sesuai | — |
 | F-14 | Pembelian, supplier, terima barang | `/purchasing*` | LENGKAP | `purchasing.*` | sesuai | — |
-| F-15 | Stok opname | `/stock-opname*` | SEBAGIAN | sebagian | mutasi hanya RPC pada PK-03 (lokal) | Filter status rusak (`P-12`); hardening belum hosted |
+| F-15 | Stok opname | `/stock-opname*` | SEBAGIAN | sebagian | mutasi hanya RPC pada PK-03 (deployed) | Filter status rusak (`P-12`) |
 | F-16 | Register | `/settings/registers` | LENGKAP | `shift.manage` (rute) | cek role `owner` (`S-09`) | — |
 | F-17 | Shift kasir | `/cash-shift` | SEBAGIAN | `shift.*` | sesuai | Angka nol (`P-08`); tanpa PIN; tanpa laporan tutup (`P-09`) |
 | F-18 | Rekap Kas, pengeluaran, kategori pengeluaran | `/rekap-kas*` | LENGKAP (fungsional) | hanya feature flag | RLS hanya cek toko (`S-06`) | Tanpa sumber dana (PK-01) |
 | F-19 | Laporan, PDF, Excel | `/reports` | LENGKAP | tidak ada | `reports.view` di RPC | Tanpa laba rugi |
-| F-20 | Absensi dan karyawan | `/absensi*` | LENGKAP | sebagian | kolom aman + mutasi absensi hanya RPC pada PK-03 (lokal); verifikasi PIN masih `S-03` | Tile Pengaturan terkunci (`P-13`); hardening belum hosted |
+| F-20 | Absensi dan karyawan | `/absensi*` | LENGKAP | sebagian | kolom aman + mutasi absensi hanya RPC pada PK-03 (deployed); verifikasi PIN masih `S-03` | Tile Pengaturan terkunci (`P-13`) |
 | F-21 | Kelola akses dan anggota | `/access` | SEBAGIAN | `staff.manage` | `staff.manage` | Harus karyawan berakun email (`P-04`); nama anggota kosong (`P-05`). Akan digantikan layar Karyawan (`D-17`) |
 | F-22 | Cabang | `/branches` | LENGKAP | rute tanpa guard | RPC org owner/admin | `P-22`, `P-03` |
 | F-23 | Pengaturan toko | `/settings*` | SEBAGIAN | hampir tanpa gate | `stores` UPDATE butuh `store.settings` | Banyak yang dekoratif (`P-11`) |
@@ -319,17 +319,17 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 
 | ID | Tingkat | Celah | Bukti | Perbaikan target | Paket |
 |---|---|---|---|---|---|
-| S-01 | **Tinggi** | **Ditutup lokal PK-03:** `authenticated` hanya SELECT kolom aman dan UPDATE `name`/`is_active`; `pin_hash` tanpa SELECT/UPDATE grant. | Test PGlite PK-03 dengan `SET ROLE authenticated` | Terapkan migration ke hosted setelah approval Fase B/push | PK-03 |
-| S-02 | **Tinggi** | **Ditutup lokal PK-03:** tabel opname read-only bagi klien; alur mutasi dan fixture test memakai RPC. | Test penolakan INSERT/UPDATE/DELETE semua role + alur RPC penuh | Terapkan migration ke hosted setelah approval Fase B/push | PK-03 |
-| S-03 | **Tinggi** | **Tulis langsung ditutup lokal PK-03:** `attendance_records` read-only bagi klien. Verifikasi PIN dan batas percobaan server belum selesai. | Test penolakan DML + clock-in/out RPC | PK-06a menyelesaikan verifikasi dan penguncian PIN | PK-03, PK-06a |
-| S-04 | **Tinggi** | **Ditutup lokal PK-03:** transaksi untuk `reports.view` atau Kasir sendiri hari ini; `get_daily_summaries` memeriksa izin eksplisit. | Test role, tenant, tanggal Jakarta, item transaksi, dan RPC | Terapkan migration ke hosted setelah approval Fase B/push | PK-03 |
+| S-01 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** `authenticated` hanya SELECT kolom aman dan UPDATE `name`/`is_active`; `pin_hash` tanpa SELECT/UPDATE grant. | Test PGlite PK-03; hosted read-only membuktikan grant kolom tepat dan `pin_hash` tertutup | Selesai di PK-03; pertahankan regression test grant | PK-03 |
+| S-02 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** tabel opname read-only bagi klien; alur mutasi dan fixture test memakai RPC. | Test penolakan DML dan alur RPC penuh; hosted grant mutasi `authenticated` 0 | Selesai di PK-03; seluruh mutasi tetap melalui RPC | PK-03 |
+| S-03 | **Tinggi** | **Tulis langsung ditutup dan deployed ke `Etoong Dev` (15 November 2026):** `attendance_records` read-only bagi klien. Verifikasi PIN dan batas percobaan server belum selesai. | Test penolakan DML dan clock-in/out RPC; hosted grant mutasi `authenticated` 0 | PK-06a menyelesaikan verifikasi dan penguncian PIN | PK-03, PK-06a |
+| S-04 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** transaksi untuk `reports.view` atau Kasir sendiri hari ini; `get_daily_summaries` memeriksa izin eksplisit. | Test role, tenant, tanggal Jakarta, item transaksi, dan RPC; hosted policy/fungsi diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
 | S-05 | Sedang-Tinggi | `profiles.email` bisa diubah pengguna sendiri, tidak unik; `upsert_store_member` mencari email di sana dengan `LIMIT 1` tanpa urutan. Penyerang bisa mengisi email korban. | `phase0` grant, `organization_multibranch` | Cabut UPDATE `email`; pensiunkan pencarian email di `upsert_store_member` (karyawan dibuat tanpa email, `D-17`) | PK-06b |
 | S-06 | Sedang | Pengeluaran dan kategori pengeluaran bisa ditulis semua anggota; `created_by` bisa dipalsukan. Baris masuk ke ledger yang tidak bisa diubah. | policy legacy `daily_expenses` | Izin `expenses.record` dan `expenses.manage`; `WITH CHECK created_by = auth.uid()` | PK-04 |
 | S-07 | Sedang | Izin tidak ditegakkan: `pos.discount`, `products.price.edit`, `store.tax`, `attendance.report`. Gudang bisa mengubah harga jual. | hanya ada di seed | Tegakkan di server dan UI | PK-04 |
 | S-08 | Sedang | Admin organisasi setara owner di semua cabang; aksi organisasi dan cabang tidak diaudit. | `private_store_role_of` | Putuskan `D-09`; catat audit | PK-04 |
 | S-09 | Sedang | Kelola register memakai cek **role** `owner`, bukan permission. | `register_expand` | Pakai permission yang tercatat di matriks | PK-04 |
 | S-10 | Rendah-Sedang | `post_stock_opname` dapat menyetujui sendiri bila status bukan `awaiting_approval`. | `stock_opname` | Pisahkan pembuat dan penyetuju | kelas 2 |
-| S-11 | Rendah-Sedang | **Ditutup lokal PK-03:** Kasir hanya membaca shift dan movement miliknya; `shift.manage`/`reports.view` melihat semua dalam toko. | Test dua Kasir + Owner/Manager | Terapkan migration ke hosted setelah approval Fase B/push | PK-03 |
+| S-11 | Rendah-Sedang | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** Kasir hanya membaca shift dan movement miliknya; `shift.manage`/`reports.view` melihat semua dalam toko. | Test dua Kasir + Owner/Manager; hosted policy dan grant diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
 | S-12 | Rendah | `assign_employee_branch` bisa menugaskan ke cabang mana pun dalam organisasi tanpa cek akses; tidak diaudit. | `phase5` | Cek akses cabang tujuan; audit | kelas 2 |
 | S-13 | Rendah | Pesan error penambahan anggota membedakan email terdaftar atau tidak (enumerasi). | `upsert_store_member` | Hilang karena karyawan dibuat tanpa email dan jalur email dipensiunkan | PK-06b |
 | S-14 | Rendah | Audit log tidak mencakup harga produk, pengaturan toko dan pajak, supplier, operasi karyawan, pengeluaran. | `store_activity_log` | Tambah aksi penting | PK-04 |
@@ -474,7 +474,7 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 ### D-11. Kasir melihat transaksi
 
 - **Keputusan:** kasir hanya melihat transaksi miliknya pada hari berjalan (Asia/Jakarta); Owner dan Manager melihat semua.
-- **Status:** diimplementasikan dan diverifikasi lokal pada PK-03; layar Riwayat Transaksi menampilkan batas akses dan tidak menawarkan filter tanggal bagi pengguna tanpa `reports.view`. Belum hosted.
+- **Status:** diimplementasikan, deployed ke `Etoong Dev`, dan diverifikasi read-only pada PK-03; layar Riwayat Transaksi menampilkan batas akses dan tidak menawarkan filter tanggal bagi pengguna tanpa `reports.view`. Uji JWT/RLS hosted dengan sesi pengguna belum dijalankan.
 
 ### D-12. Hapus produk
 
@@ -808,7 +808,7 @@ Catatan: pencocokan awalan rute menyebabkan `startsWith('/absensi')` dan `starts
 
 **Kelayakan `D-17`** (membuat pengguna lewat `admin.createUser` dan membuka sesi lewat `generateLink` + `verifyOtp`) dinilai dari dokumentasi dan diskusi publik Supabase. Tidak ada yang dijalankan di project ini; spike `PK-06s` yang membuktikannya.
 
-**Tidak dilakukan:** menjalankan aplikasi di perangkat, memverifikasi PK-03 pada RLS atau grant database hosted, dan membaca Moka POS. PK-03 diuji lokal dengan PGlite dan widget test; hasil gate rinci dicatat di `QUALITY.md` dan `PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`. Temuan lain bertanda [inferensi] tetap perlu dibuktikan dengan test sebelum dijadikan dasar perbaikan.
+**Tidak dilakukan:** menjalankan aplikasi di perangkat, smoke tulis PK-03, uji JWT/RLS hosted dengan sesi pengguna, dan membaca Moka POS. PK-03 diuji lokal dengan PGlite dan widget test, lalu policy, grant, fungsi, history, dan row count hosted diverifikasi read-only. Hasil gate rinci dicatat di `QUALITY.md` dan `PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`. Temuan lain bertanda [inferensi] tetap perlu dibuktikan dengan test sebelum dijadikan dasar perbaikan.
 
 **Riwayat revisi**
 
@@ -822,6 +822,7 @@ Catatan: pencocokan awalan rute menyebabkan `startsWith('/absensi')` dan `starts
 | 0.6 | 13 November 2026 | Jawaban PO atas pertanyaan 3 sampai 10 dan 16 sampai 20 dicatat (bagian 11). `D-08` menjadi opsi (b): Manager boleh kelola Kasir, Gudang, Staf, tidak boleh ubah Manager atau Owner; matriks baris 33, 34, 44, A-02, `D-17`, PK-04, dan PK-06b diselaraskan. `D-10` diputuskan (a). `D-03` dan `D-06` dicatat (Atur Toko, jenis usaha UMKM; `fnb_pizza` dan `retail_books` ditambahkan di Lampiran D). `D-13`/A-03 butir 11 dan `D-17` memuat keputusan offline, kata sandi untuk aksi sensitif, perangkat tanpa batas, token sampai dicabut, dan spike disetujui. Lampiran A memuat layar Buka Kasir dan ikon gembok. Ditambahkan Lampiran G (rencana pengerjaan PK-01). |
 | 0.7 | 13 November 2026 | Menambahkan `D-18`: Rekap Kas khusus pengeluaran, ringkasan keuangan berada di Laporan, semua pengeluaran wajib shift terbuka, aturan sumber dana dan pemilihan shift, serta otorisasi pengembalian kas saat hapus. Matriks 3.4 baris 14 dan 17 serta status Lampiran G diselaraskan. |
 | 0.8 | 15 November 2026 | PK-03 diimplementasikan dan diverifikasi lokal untuk `S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`, dan `D-11`. Matriks, inventaris fitur, daftar celah, dan batas verifikasi diperbarui. Status hosted tetap belum berubah sampai approval Fase B dan push terpisah. |
+| 0.9 | 15 November 2026 | PK-03 deployed ke `Etoong Dev`. `S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`, dan `D-11` diselaraskan dengan verifikasi hosted read-only. Smoke tulis dan uji JWT/RLS hosted dengan sesi pengguna belum dijalankan; status tetap bukan `device tested`, `UAT passed`, atau `production ready`. |
 
 ## Lampiran F. Keputusan yang sudah disepakati untuk PK-01 (M2D) dan PK-02 (M2E)
 

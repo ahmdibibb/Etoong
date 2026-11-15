@@ -120,7 +120,7 @@ Paket berukuran Besar dipecah menjadi sub-paket sebelum dikerjakan, dengan satu 
 |---|---|---|
 | Fase 0 (docs) | Selesai | Blueprint v0.8, PRD 1.1.2, `PRODUCT.md` jadi penunjuk, `README.md` memuat PRD dan Blueprint. |
 | PK-01 | **Deployed ke Etoong Dev** | T1 sampai T10 selesai. Gate lokal dan hosted lulus; smoke tulis M2D dilewati. Bukan device tested, UAT passed, atau production ready. |
-| PK-03 | **Implemented, verified locally** | T1 sampai T8 selesai; hosted belum disentuh; menunggu "approve Fase B". |
+| PK-03 | **Deployed ke Etoong Dev** | T1 sampai T8 dan Fase B selesai. History 24/24, policy/grant/fungsi serta row count terverifikasi read-only. Smoke tulis tidak dijalankan. |
 | PK-06s dan seterusnya | Belum dimulai | |
 
 **Hasil terverifikasi untuk PK-01 (lokal, 14 November 2026):**
@@ -199,15 +199,22 @@ setelah T10 selesai. PO menyetujui Fase B dan push secara terpisah.
 - [x] **PK-03.T6** `S-11`: policy `cash_shifts` dan `cash_shift_movements` dibatasi ke milik sendiri kecuali `shift.manage` atau `reports.view`. Pastikan alur gate buka kasir, tutup shift, dan `get_active_cash_shift_v2` tidak rusak.
 - [x] **PK-03.T7** Sesuaikan klien Flutter dan test yang bergantung pada akses lama. Tambah test isolasi tenant baru.
 - [x] **PK-03.T8** Dokumen, gate, paket review `db push` (tidak dijalankan).
+- [ ] **OPS-RESTORE.T1** Perbaiki `restore_rehearsal.mjs` (urutan index sebelum
+  foreign key) dan uji ulang pada backup terbaru
+  `D:\Etoong-db-backups\20261115_152401`. Jalur restore harus terbukti lulus
+  sebelum database client pertama dipakai.
 
 **Syarat selesai:** semua celah di atas punya test yang membuktikan penolakan; suite lama hijau; tidak ada fitur yang rusak untuk peran yang berhak.
 **Di luar lingkup:** izin `expenses.*`, enforcement `pos.discount` dan lainnya (PK-04), PIN server-side (PK-06a).
 
-**Status Fase A, 15 November 2026:** T1-T8 selesai; `implemented` dan
-`verified locally`. Gate: analyze 0 isu, Flutter 500/500, PGlite 210/210,
-Phase 2 132/132, fresh 39 sumber/33 tabel/132 fungsi, smoke dan
-`tool/verify.sh` lulus. Hosted belum disentuh. Paket:
-`docs/PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`. Menunggu **"approve Fase B"**.
+**Status, 15 November 2026:** T1-T8 selesai dan migration PK-03 sudah
+diterapkan ke `Etoong Dev`. Gate lokal: analyze 0 isu, Flutter 500/500,
+PGlite 210/210, Phase 2 132/132, fresh 39 sumber/33 tabel/132 fungsi, smoke
+dan `tool/verify.sh` lulus. Hosted: history 24/24 mismatch 0, sembilan policy
+PK-03 tanpa policy lama, hak tabel/kolom `anon` 0/0, `pin_hash` tertutup,
+fungsi definer dan row count 33/33 terverifikasi read-only. Smoke tulis tidak
+dijalankan. Paket bukti:
+`docs/PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`.
 
 ---
 

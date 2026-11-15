@@ -103,12 +103,12 @@ Verifikasi source setelah layar shift memakai angka server, sumber dana pengelua
 - Test Rekap Kas mencakup kedua sumber dana, catatan sumber, blokir Kasir tanpa shift, invalidasi provider, riwayat hanya pengeluaran, serta HP/tablet portrait/landscape pada text scale 1.0/1.5/2.0.
 - `test:pglite`: 202/202 lulus. `build:fresh`: 38 file sumber, 33 tabel, 132 fungsi. `smoke:fresh`: lulus (shift, penjualan, saved order, stok, ledger).
 - `tool/verify.sh` melalui Git Bash: lulus; redaction guard OK.
-- Belum: hosted, perangkat nyata, UAT, printer, dan konkurensi void/close/expense bersamaan.
+- Belum: perangkat nyata, UAT, printer, dan konkurensi void/close/expense bersamaan.
 
 ### PK-03 hardening data H1 (15 November 2026)
 
-Status: **implemented** dan **verified locally**. Hosted tidak disentuh dalam
-Fase A.
+Status: **deployed ke `Etoong Dev`** pada 15 November 2026 setelah Gate 0
+sampai Gate 3 dan approval push terpisah.
 
 - Bukti merah awal: test PK-03 **0/7 lulus, 7/7 gagal** pada celah S-01, S-02,
   S-03, S-04, S-11, audit policy/grant, dan migration yang belum ada.
@@ -131,8 +131,22 @@ Fase A.
   parsial pada migration baru; seluruh 400 baris kemudian dibaca langsung dan
   diverifikasi lewat PGlite/fresh build.
 
-Belum: Fase B, dry-run/backup/push/verifikasi hosted, perangkat nyata, dan UAT.
-Paket review: `PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`.
+- Backup pra-PK-03:
+  `D:\Etoong-db-backups\20261115_152401`, 221/221 checksum valid, termasuk
+  `catalog\relacl_before.csv`.
+- Push menerapkan tepat satu migration
+  `20261115000000_phase2_11_data_hardening.sql`.
+- History hosted **24/24**, mismatch 0, latest `20261115000000`.
+- Hosted read-only: tepat sembilan policy `PK03 ...`, policy lama 0; hak tabel
+  dan kolom `anon` 0/0; `employees.pin_hash` tanpa SELECT/UPDATE bagi
+  `authenticated`; `get_daily_summaries(integer)` `SECURITY DEFINER` dengan
+  EXECUTE non-owner hanya bagi `authenticated` dan `service_role`.
+- Row count seluruh 33 tabel sama dengan baseline.
+- Tidak dijalankan: smoke tulis dan uji JWT/RLS hosted dengan sesi pengguna.
+
+Belum: perangkat nyata dan UAT. Status bukan `device tested`, `UAT passed`,
+atau `production ready`. Paket review:
+`PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`.
 
 ### Perbaikan overflow Rekap Kas dan Absensi
 

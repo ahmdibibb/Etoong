@@ -18,9 +18,10 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [M2C_M3_FINANCIAL_LEDGER_PLAN.md](M2C_M3_FINANCIAL_LEDGER_PLAN.md) | Kontrak dan hasil implementasi M2C financial ledger + M3 laporan/Excel |
 | [M2C_M3_DB_PUSH_REVIEW.md](M2C_M3_DB_PUSH_REVIEW.md) | Paket review `db push` M2C/M3: SQL, dampak, backup/dry-run, verifikasi |
 | [plan_n_tasks.md](plan_n_tasks.md) | Master plan paket, task, gate, status, dan format laporan ke PO |
-| [PK01_M2D_DB_PUSH_REVIEW.md](PK01_M2D_DB_PUSH_REVIEW.md) | Paket review `db push` PK-01 (M2D): SQL, dampak, backup/dry-run, verifikasi (belum dijalankan) |
+| [PK01_M2D_DB_PUSH_REVIEW.md](PK01_M2D_DB_PUSH_REVIEW.md) | Bukti deployment PK-01 (M2D): SQL, backup, dry-run, push, dan verifikasi hosted |
+| [PK03_DATA_HARDENING_DB_PUSH_REVIEW.md](PK03_DATA_HARDENING_DB_PUSH_REVIEW.md) | Bukti deployment PK-03: hardening, backup, push, dan verifikasi hosted read-only |
 
-## Status per 13 November 2026
+## Status per 15 November 2026
 
 - Phase 0, Phase 1A, Phase 1B, dan Phase 2 telah diimplementasikan.
 - Phase 2 telah melewati integrasi dan verifikasi hosted yang terdokumentasi.
@@ -28,7 +29,8 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 - Phase 3 belum `production ready` karena real-device smoke dan Product Owner UAT belum dilakukan.
 - Phase 4 (kategori produk) dan Phase 5 (karyawan/absensi) sudah diterapkan ke hosted; hosted Phase 4/5 test 27/27 lulus.
 - M2C financial ledger dan M3 laporan/Excel terverifikasi lokal (PGlite 180/180, Flutter 434/434), sudah di-push ke hosted, dan smoke jalur tulis hosted sudah dijalankan; lihat `M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
-- PK-01 (M2D) selesai di kode lokal: `flutter test` 484/484, PGlite 202/202, build/smoke fresh lulus. Migration M2D **belum** di-push; paket review ada di `PK01_M2D_DB_PUSH_REVIEW.md`.
+- PK-01 (M2D) sudah diterapkan ke hosted `Etoong Dev`; gate hosted dan row count 33/33 lulus. Smoke tulis M2D tidak dijalankan.
+- PK-03 hardening data sudah diterapkan ke hosted `Etoong Dev`; history 24/24, policy/grant/fungsi dan row count terverifikasi read-only. Smoke tulis serta uji JWT/RLS hosted dengan sesi pengguna belum dijalankan.
 - `deferred_migrations/` kosong.
 - Absensi dan Rekap Kas kini aktif (`isAbsensiEnabled` dan `isRekapKasEnabled` bernilai `true`) dengan overflow UI yang sudah diperbaiki.
 - Offline Saved Order sudah tersedia. Offline cash sale belum tersedia.

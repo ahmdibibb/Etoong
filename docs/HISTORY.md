@@ -23,11 +23,16 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
 - Active branch switching diamankan melalui authorization server.
 - RBAC, product metadata, stock ledger, purchasing, opname, cash shift foundation, dan security forward fix diterapkan.
 - Hosted staging integration, security verification, functional test, backup rehearsal, dan QA fixture cleanup pernah diselesaikan.
-- PK-03 hardening data H1 diimplementasikan dan diverifikasi lokal pada 15
-  November 2026: `employees.pin_hash` ditutup dari klien, opname dan absensi
-  menjadi RPC-only untuk mutasi, transaksi/ringkasan dibatasi menurut
-  `reports.view` atau transaksi Kasir sendiri hari ini, dan riwayat shift Kasir
-  dibatasi ke miliknya. Status belum deployed; hosted tidak disentuh pada Fase A.
+- PK-03 hardening data H1 diimplementasikan, diverifikasi lokal, dan deployed
+  ke `Etoong Dev` pada 15 November 2026: `employees.pin_hash` ditutup dari
+  klien, opname dan absensi menjadi RPC-only untuk mutasi,
+  transaksi/ringkasan dibatasi menurut `reports.view` atau transaksi Kasir
+  sendiri hari ini, dan riwayat shift Kasir dibatasi ke miliknya.
+- Verifikasi hosted PK-03 dilakukan read-only: history 24/24 tanpa mismatch,
+  sembilan policy PK-03 tanpa policy lama, hak tabel/kolom `anon` 0/0, fungsi
+  definer dan grant karyawan sesuai kontrak, serta row count 33/33 tidak
+  berubah. Smoke tulis dan uji JWT/RLS hosted dengan sesi pengguna belum
+  dijalankan.
 
 ## Phase 3
 
@@ -53,7 +58,9 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
 - Receipt legacy pra-Expand dengan konteks kosong tidak dapat diadopsi otomatis.
 - Enforce sudah aktif di `Etoong Dev`, sehingga klien lama yang masih memanggil mutator legacy akan gagal `0A000`. Ini disengaja, tetapi belum diuji pada perangkat pengguna nyata.
 - Gate Enforce untuk `Etoong Dev` tidak memakai observation window telemetry legacy karena project belum melayani pengguna aktif; gate production harus tetap memakai syarat asli.
-- Backup staging historis mendahului state Phase 3; backup terbaru ada di `D:\Etoong-db-backups\20261111_215738`.
+- Backup terbaru adalah
+  `D:\Etoong-db-backups\20261115_152401`, diambil pra-PK-03 dengan 221 file
+  terverifikasi dan snapshot `catalog\relacl_before.csv`.
 
 ## Konsolidasi 11 November 2026
 

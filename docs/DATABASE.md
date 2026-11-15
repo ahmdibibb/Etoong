@@ -43,7 +43,7 @@ Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, st
 - `attendance_records` menyimpan `organization_id`, `date` (default tanggal `Asia/Jakarta`), dan `status` (default `Hadir`).
 - Satu clock-in per karyawan per hari Jakarta lewat unique index; `employee_clock_in` idempoten dan mengembalikan record yang sama.
 - Permission baru: `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. Owner dan manager mendapat keempatnya; cashier, warehouse, dan staff mendapat `view` dan `clock`.
-- Setelah migration PK-03 lokal, `employees` hanya membuka kolom aman untuk SELECT dan `name`/`is_active` untuk UPDATE; `pin_hash` tidak memiliki grant klien. `attendance_records` read-only bagi klien dan hanya ditulis lewat RPC. `employee_branch_assignments` tetap mengikuti grant Phase 5.
+- Setelah migration PK-03 diterapkan ke `Etoong Dev`, `employees` hanya membuka kolom aman untuk SELECT dan `name`/`is_active` untuk UPDATE; `pin_hash` tidak memiliki grant klien. `attendance_records` read-only bagi klien dan hanya ditulis lewat RPC. `employee_branch_assignments` tetap mengikuti grant Phase 5.
 - `create_employee`, `set_employee_pin`, dan `verify_employee_pin` tetap memakai bcrypt server-side.
 - Feature flag Absensi sudah `true` per 2026-11-11; rute `/absensi` dijaga `attendance.view` di `permissionForLocation`. Gate yang belum lulus hanya real-device smoke dan UAT.
 
@@ -98,9 +98,9 @@ Paket bukti: `docs/PK01_M2D_DB_PUSH_REVIEW.md`.
 
 ## Hardening data PK-03
 
-`20261115000000_phase2_11_data_hardening.sql` aktif secara lokal dan sudah
-`implemented` serta `verified locally`. Migration ini **belum diterapkan** ke
-hosted; Fase B menunggu approval eksplisit. Paket review:
+`20261115000000_phase2_11_data_hardening.sql` sudah diterapkan ke hosted
+`Etoong Dev` pada 15 November 2026 setelah Gate 0 sampai Gate 3 dan approval
+push terpisah. Paket bukti:
 `docs/PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`.
 
 - Tepat satu migration forward-only dan replay-safe. Policy lama pada delapan
@@ -122,6 +122,11 @@ hosted; Fase B menunggu approval eksplisit. Paket review:
   `reports.view` atau `shift.manage` melihat semua dalam cabang.
 - `service_role` sengaja tidak diubah. Grant `PUBLIC`, `anon`, dan
   `authenticated` direset lalu `authenticated` hanya mendapat hak minimum.
+- Verifikasi pasca-push dilakukan read-only: history 24/24 tanpa mismatch,
+  sembilan policy PK-03 tanpa policy lama, hak tabel dan kolom `anon` 0/0,
+  `pin_hash` tertutup, fungsi definer sesuai ACL, dan row count 33/33 tidak
+  berubah. Smoke tulis serta uji JWT/RLS hosted dengan sesi pengguna belum
+  dijalankan.
 
 ## Fresh database
 
@@ -152,10 +157,9 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 ## Status hosted
 
 - Project linked: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), region ap-southeast-1, PostgreSQL 17.11. Database production tidak tersambung.
-- Migration history hosted terakhir yang diverifikasi: **23 versi**, latest
-  `20261114000000` (`phase2_10_shift_correction_and_expense_source`, M2D).
-  Lokal memiliki satu migration PK-03 tambahan (`20261115000000`) yang belum
-  di-push. Tidak ada query atau mutasi hosted dalam Fase A PK-03.
+- Migration history hosted terakhir yang diverifikasi: **24 versi**, latest
+  `20261115000000` (`phase2_11_data_hardening`, PK-03), cocok dengan 24
+  migration lokal tanpa mismatch.
 - `db push` M2C/M3 selesai 2026-11-12 setelah Gate 0–3 lulus. Verifikasi pasca-push: ledger 4 baris dari 2 transaksi, seluruh selisih rekonsiliasi 0, RLS aktif dengan grant SELECT saja, 7 trigger ledger enabled, dan row count 32 tabel lain tidak berubah. Smoke tulis kemudian menambah 6 entri ledger (total 10). Detail: `docs/M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
 - Backup (tidak disimpan di repository):
   - `D:\Etoong-db-backups\20261111_184742` — pra-Phase 4/5 (30 tabel).
@@ -164,6 +168,9 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
   - `D:\Etoong-db-backups\20261112_135415_pra_M2C_M3` — pra-M2C/M3 (32 tabel, 192 file, checksum valid).
   - `D:\Etoong-db-backups\20261114_002908_pra_M2D` — pra-M2D (33 tabel,
     212 file, checksum 212/212 valid, row count 33/33 cocok).
+  - `D:\Etoong-db-backups\20261115_152401` — pra-PK-03 (33 tabel, 221 file,
+    checksum 221/221 valid, row count 33/33 cocok), termasuk snapshot ACL
+    `catalog\relacl_before.csv`.
 - Verifikasi schema hosted pasca-push: `product_categories` 12 baris (3/org × 4 org), `products.category_id` 0 NULL, 12 policy, RLS aktif pada 4 tabel, 6 trigger, `idx_attendance_one_per_day` ada, default `attendance_records.date` = `((now() AT TIME ZONE 'Asia/Jakarta'::text))::date`, grant DELETE dicabut, 10 fungsi Phase 4/5 ada.
 - Hosted write tests:
   - `supabase/tests/hosted_v2_register_test.mjs` — 20/20 lulus (dua tenant, tiga register, dua shift, checkout, Saved Order, kas, RLS, idempotency, concurrency).
@@ -175,6 +182,13 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
   RLS, empat policy, dan grant tabel `daily_expenses` tidak berubah; helper
   internal tidak executable oleh `anon` atau `authenticated`; seluruh row
   count 33 tabel tidak berubah dari baseline.
+- Verifikasi pasca-push PK-03 dilakukan read-only: sembilan policy `PK03 ...`
+  terpasang dan policy lama pada delapan tabel tidak tersisa; hak efektif
+  tabel/kolom `anon` 0/0; `authenticated` tidak dapat SELECT atau UPDATE
+  `employees.pin_hash`; `get_daily_summaries(integer)` adalah
+  `SECURITY DEFINER` dengan EXECUTE bagi `authenticated` dan `service_role`
+  sebagai grantee non-owner; row count 33 tabel tidak berubah. Smoke tulis dan
+  uji JWT/RLS hosted dengan sesi pengguna belum dijalankan.
 - Status Enforce hosted: `all_require_shift=true`, `enforce_trigger=true`, `compat_trigger=false`, `compat_fns=0`.
 - Baseline hosted sebelum smoke M2C/M3: 4 organization, 4 store, 4 profile, 4 auth user, 7 produk, 12 kategori, 0 karyawan, 0 attendance, 0 assignment, 2 transaksi, 4 register. Setelah smoke M2C/M3: 3 transaksi, 1 shift, 1 movement, 1 pengeluaran, 10 entri ledger.
 - Cleanup: `supabase/tests/hosted_qa_cleanup.mjs` melaporkan "Tidak ada fixture QA tertinggal." Semua fixture pengujian ini sudah dihapus dan row count kembali ke baseline.

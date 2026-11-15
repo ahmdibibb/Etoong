@@ -1,9 +1,7 @@
 # Paket Review `db push` — PK-03 Hardening Data H1
 
-Status: **implemented** dan **verified locally** pada 15 November 2026.
-Migration belum diterapkan ke hosted. Fase B hanya boleh dimulai setelah PO
-menulis **"approve Fase B"**; push membutuhkan approval terpisah
-**"approve push"**.
+Status: **deployed ke hosted `Etoong Dev` dan terverifikasi read-only** pada
+15 November 2026. Smoke tulis tidak dijalankan.
 
 ## 1. Berkas migration
 
@@ -189,9 +187,67 @@ Verifikasi pasca-push wajib membuktikan:
 - hak kolom aman `employees` tersedia sesuai bagian 3;
 - tujuh tabel read-only tidak memiliki grant mutasi untuk `PUBLIC`, `anon`,
   atau `authenticated`;
+- `anon` tidak memiliki hak tabel maupun kolom apa pun pada seluruh delapan
+  tabel, dibuktikan dengan `has_table_privilege` dan `has_column_privilege`;
 - `get_daily_summaries(INTEGER)` adalah `SECURITY DEFINER`, hanya executable
   oleh `authenticated`, dan role lain tidak mendapat EXECUTE;
 - row count sama dengan baseline.
+
+Pemeriksaan `anon` wajib memakai daftar privilege lengkap dan menghasilkan
+jumlah grant `0` pada kedua query berikut:
+
+```sql
+WITH target_tables(table_name) AS (
+  VALUES
+    ('employees'),
+    ('stock_opname_sessions'),
+    ('stock_opname_items'),
+    ('attendance_records'),
+    ('transactions'),
+    ('transaction_items'),
+    ('cash_shifts'),
+    ('cash_shift_movements')
+),
+table_privileges(privilege_type) AS (
+  VALUES
+    ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'),
+    ('TRUNCATE'), ('REFERENCES'), ('TRIGGER'), ('MAINTAIN')
+)
+SELECT count(*) AS anon_table_grants
+FROM target_tables t
+CROSS JOIN table_privileges p
+WHERE has_table_privilege(
+  'anon',
+  format('public.%I', t.table_name),
+  p.privilege_type
+);
+
+WITH target_tables(table_name) AS (
+  VALUES
+    ('employees'),
+    ('stock_opname_sessions'),
+    ('stock_opname_items'),
+    ('attendance_records'),
+    ('transactions'),
+    ('transaction_items'),
+    ('cash_shifts'),
+    ('cash_shift_movements')
+),
+column_privileges(privilege_type) AS (
+  VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')
+)
+SELECT count(*) AS anon_column_grants
+FROM information_schema.columns c
+JOIN target_tables t USING (table_name)
+CROSS JOIN column_privileges p
+WHERE c.table_schema = 'public'
+  AND has_column_privilege(
+    'anon',
+    format('public.%I', c.table_name),
+    c.column_name,
+    p.privilege_type
+  );
+```
 
 Migration berjalan sebagai satu berkas transaksional. Bila push gagal, jangan
 memakai `db reset`, mengedit migration historis, atau menjalankan `migration
@@ -214,5 +270,118 @@ pemulihan yang disetujui.
 | `tool/verify.sh` | lulus; redaction guard OK |
 | `git diff --check` | lulus |
 
-Status maksimal sebelum Fase B tetap `implemented` dan `verified locally`.
-Tidak ada command hosted, commit, atau push yang dijalankan.
+## 10. Hasil Gate Fase B 0–3, 15 November 2026
+
+Target: `Etoong Dev`, ref `yxqfxlcduvbfbfyrpvbg`, region
+`ap-southeast-1`, PostgreSQL 17.11. Project dilaporkan
+`ACTIVE_HEALTHY`.
+
+| Gate | Status | Bukti |
+|---|---|---|
+| Gate 0, lokal | PASS | SHA-256 migration `d819f9bc9d5e3a1725cda221b49ac57cb87931628dbb98c6d03fa4f2bb4bb5a0`; 24 migration lokal dan latest `20261115000000`; analyze 0 isu; Flutter 500/500; PGlite 210/210; fresh 39 sumber, 33 tabel, 132 fungsi; fresh smoke lulus; `tool/verify.sh` lulus melalui Git Bash; `git diff --check` lulus. |
+| Gate 1, target dan state | PASS | Hosted 23 migration dengan latest `20261114000000`; lokal 24; satu-satunya selisih `20261115000000`. Preflight menemukan 17 policy lama yang akan diganti. `get_daily_summaries(integer)` masih `SECURITY INVOKER` dengan EXECUTE untuk `authenticated` dan `service_role`. Baseline delapan tabel tercatat di bawah. |
+| Gate 2, backup | PASS untuk integritas backup | Backup baru `D:\Etoong-db-backups\20261115_152401`; 174 file schema dan data 33 tabel; setelah snapshot ACL ditambahkan, manifest 221 file dan checksum 221/221 cocok; validasi encoding, row count, dan JSON masing-masing 0 masalah; history backup 23 versi dan latest `20261114000000`. Rehearsal restore tambahan gagal karena urutan eksekusi alat, dicatat pada bagian 12. |
+| Gate 3, dry-run | PASS | `supabase db push --dry-run --remote` melaporkan tepat satu migration: `20261115000000_phase2_11_data_hardening.sql`; tidak ada seed atau role yang akan diterapkan. |
+
+Baseline row count sebelum push:
+
+| Tabel | Baris |
+|---|---:|
+| `employees` | 0 |
+| `stock_opname_sessions` | 1 |
+| `stock_opname_items` | 0 |
+| `attendance_records` | 0 |
+| `transactions` | 3 |
+| `transaction_items` | 8 |
+| `cash_shifts` | 1 |
+| `cash_shift_movements` | 1 |
+
+Query `has_table_privilege` dan `has_column_privilege` pada state sebelum push
+juga berhasil dijalankan. Baseline masih menunjukkan 26 kombinasi hak tabel
+dan 246 kombinasi hak kolom efektif untuk `anon`; kedua angka wajib menjadi
+`0` setelah push.
+
+Saat Gate 0–3 dijalankan, tidak ada DDL atau DML pada hosted. Query katalog
+dan data memakai transaksi read-only. Dry-run tidak menerapkan migration.
+
+## 11. Test lama yang diubah
+
+Test atau harness verifikasi yang sudah ada sebelum PK-03 dan diubah:
+
+- `supabase/tests/phase2_opname.test.mjs`: fixture mutasi langsung diganti
+  memakai `record_opname_count`.
+- `supabase/tests/phase5_employees_attendance.test.mjs`: assertion grant lama
+  diselaraskan dengan kontrak RPC-only dan grant minimum PK-03.
+- `supabase/tests/migration_integrity.test.mjs`: urutan migration resmi
+  ditambah PK-03.
+- `supabase/tests/build_fresh_setup.mjs`: assertion fresh untuk policy, grant,
+  `pin_hash`, direct-write, dan fungsi definer ditambah.
+- `test/features/cash_shift/cash_shift_screen_test.dart`: coverage riwayat
+  Kasir pendek/kosong dan layout diperluas.
+
+Wiring suite lama yang diubah:
+
+- `supabase/tests/package.json`: `phase2_data_hardening.test.mjs` ditambahkan
+  ke `test:phase2` dan `test:pglite`.
+
+Test baru:
+
+- `supabase/tests/phase2_data_hardening.test.mjs`.
+- `test/screens/all_transactions_screen_test.dart`.
+
+## 12. Temuan di luar lingkup
+
+1. **Restore rehearsal gagal karena alat, bukan karena checksum atau row
+   count backup.** `restore_rehearsal.mjs` mengelompokkan seluruh `CREATE
+   TABLE` sebelum index. Akibatnya `cash_shifts` dibuat sebelum unique index
+   `registers(store_id, id)` yang dibutuhkan foreign key, lalu enam tabel
+   dependen ikut gagal. Export schema memuat index dan foreign key yang benar.
+   Integritas berkas backup kini 221/221 dan row count 33/33, tetapi jalur
+   restore PGlite perlu diperbaiki dan diuji ulang pada paket terpisah.
+2. **`information_schema.role_table_grants` dan
+   `role_column_grants` kosong untuk login read-only CLI.** Baseline ACL tetap
+   berhasil dibaca langsung dari `pg_class.relacl` dengan `aclexplode`.
+   Hasil itu mengonfirmasi grant lama yang akan dicabut, termasuk hak `anon`
+   pada tabel opname dan shift.
+3. **Resolusi shell Windows.** `bash` pada PATH menunjuk launcher WSL dan gagal
+   membaca SDK Flutter Windows berformat CRLF. Gate `tool/verify.sh` lulus
+   setelah dijalankan dengan `C:\Program Files\Git\bin\bash.exe`, sesuai
+   lingkungan yang memang dituju script.
+4. **State Git saat Gate B dimulai berbeda dari catatan handoff.** `HEAD`
+   sudah berada pada commit `8458e78` (`pk3-faseA`) dan sama dengan
+   `origin/master`; working tree bersih. Sesi Gate B ini tidak membuat commit
+   atau push Git.
+
+## 13. Hasil push dan verifikasi pasca-push
+
+Sebelum push, ACL efektif pra-PK-03 disimpan melalui `pg_class.relacl` dan
+`aclexplode`:
+
+- berkas:
+  `D:\Etoong-db-backups\20261115_152401\catalog\relacl_before.csv`;
+- 188 baris;
+- SHA-256:
+  `182d43de0ddb33068d69a7d618f6ce2c1db626c9144bbc807a1ab6d2584fbc01`;
+- manifest dan checksum backup diperbarui menjadi 221/221 dan diverifikasi
+  tanpa mismatch.
+
+`supabase db push --remote --yes` menerapkan tepat satu migration:
+`20261115000000_phase2_11_data_hardening.sql`.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| History migration | PASS: lokal 24, remote 24, cocok 24, mismatch 0, latest `20261115000000`. |
+| Policy | PASS: total 9, seluruhnya bernama `PK03 ...`, policy lama 0. |
+| Hak tabel `anon` | PASS: `has_table_privilege` menemukan 0 grant efektif pada delapan tabel. |
+| Hak kolom `anon` | PASS: `has_column_privilege` menemukan 0 grant efektif pada seluruh kolom delapan tabel. |
+| `employees.pin_hash` | PASS: SELECT `false`, UPDATE `false` bagi `authenticated`; delapan grant kolom efektif sama persis dengan delapan grant yang diharapkan, tanpa grant hilang atau berlebih. INSERT, DELETE, dan TRUNCATE tabel juga `false`. |
+| Tujuh tabel RPC/read-only | PASS: grant mutasi efektif `authenticated` 0; grant mutasi langsung `PUBLIC` 0. |
+| `get_daily_summaries(integer)` | PASS: `SECURITY DEFINER`; `anon` tidak dapat EXECUTE; grantee non-owner hanya `authenticated` dan `service_role`. `postgres` tetap memiliki EXECUTE sebagai owner database. |
+| Integritas data | PASS: 33 tabel sebelum dan sesudah push, mismatch row count 0. Delapan tabel PK-03 tetap pada baseline bagian 10. |
+
+Seluruh verifikasi pasca-push memakai query read-only. Tidak ada data bisnis
+yang ditulis dan smoke tulis tidak dijalankan karena memerlukan approval
+terpisah.
+
+Status kini `deployed ke Etoong Dev`, tetapi belum `device tested`, belum
+`UAT passed`, dan belum `production ready`.
