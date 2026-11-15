@@ -20,8 +20,10 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [plan_n_tasks.md](plan_n_tasks.md) | Master plan paket, task, gate, status, dan format laporan ke PO |
 | [PK01_M2D_DB_PUSH_REVIEW.md](PK01_M2D_DB_PUSH_REVIEW.md) | Bukti deployment PK-01 (M2D): SQL, backup, dry-run, push, dan verifikasi hosted |
 | [PK03_DATA_HARDENING_DB_PUSH_REVIEW.md](PK03_DATA_HARDENING_DB_PUSH_REVIEW.md) | Bukti deployment PK-03: hardening, backup, push, dan verifikasi hosted read-only |
+| [PK06S_SPIKE_REPORT.md](PK06S_SPIKE_REPORT.md) | Laporan spike akun internal dan sesi server: hasil lokal serta hosted S1-S4, data permanen, rekomendasi GO bersyarat, dan batas keputusan |
+| [PK06A_PIN_SERVER_DB_PUSH_REVIEW.md](PK06A_PIN_SERVER_DB_PUSH_REVIEW.md) | Paket review PK-06a: objek PIN server, kontrak akses, dampak, bukti Fase A, dan rencana Fase B `db push` |
 
-## Status per 15 November 2026
+## Status per 16 November 2026
 
 - Phase 0, Phase 1A, Phase 1B, dan Phase 2 telah diimplementasikan.
 - Phase 2 telah melewati integrasi dan verifikasi hosted yang terdokumentasi.
@@ -31,6 +33,8 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 - M2C financial ledger dan M3 laporan/Excel terverifikasi lokal (PGlite 180/180, Flutter 434/434), sudah di-push ke hosted, dan smoke jalur tulis hosted sudah dijalankan; lihat `M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
 - PK-01 (M2D) sudah diterapkan ke hosted `Etoong Dev`; gate hosted dan row count 33/33 lulus. Smoke tulis M2D tidak dijalankan.
 - PK-03 hardening data sudah diterapkan ke hosted `Etoong Dev`; history 24/24, policy/grant/fungsi dan row count terverifikasi read-only. Smoke tulis serta uji JWT/RLS hosted dengan sesi pengguna belum dijalankan.
+- PK-06s selesai (S1-S4). Rekomendasi akhir GO bersyarat untuk PK-06b/PK-06c; app metadata untuk state keamanan NO-GO. Fungsi spike sudah dihapus dan `functions list` kosong. `OPS-ROLLOUT.T1` belum dikerjakan.
+- PK-06a Fase A selesai dan terverifikasi lokal: PIN akun dan PIN karyawan di-hash dan diverifikasi server, hitungan gagal dan kunci 15 menit, bukti PIN sekali pakai, absensi 2-arg. `db push` Fase B belum dijalankan dan menunggu approval PO.
 - `deferred_migrations/` kosong.
 - Absensi dan Rekap Kas kini aktif (`isAbsensiEnabled` dan `isRekapKasEnabled` bernilai `true`) dengan overflow UI yang sudah diperbaiki.
 - Offline Saved Order sudah tersedia. Offline cash sale belum tersedia.

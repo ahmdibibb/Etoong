@@ -10,6 +10,7 @@ import '../../models/profile.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../features/pin/widgets/pin_settings_sheets.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/app_drawer.dart';
@@ -494,6 +495,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: 'Ketuk untuk melihat detail akun',
             onTap: () => _showAccountDetailsSheet(context, null),
           ),
+        ),
+        SettingItemTile(
+          icon: Icons.lock_outline_rounded,
+          title: 'Ganti PIN',
+          subtitle: 'Ganti PIN 6 digit akun ini',
+          onTap: () => showChangePinSheet(context),
+        ),
+        SettingItemTile(
+          icon: Icons.help_outline_rounded,
+          title: 'Lupa PIN',
+          subtitle: 'Pulihkan PIN dengan kata sandi akun',
+          onTap: () => showForgotPinSheet(context),
         ),
         SettingItemTile(
           icon: Icons.logout_rounded,

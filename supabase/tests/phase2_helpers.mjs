@@ -30,6 +30,8 @@ export async function createPhase2Database(options = {}) {
       LANGUAGE sql AS 'SELECT $1';
     CREATE OR REPLACE FUNCTION extensions.gen_salt(text) RETURNS text
       LANGUAGE sql AS 'SELECT ''shim''';
+    CREATE OR REPLACE FUNCTION extensions.gen_salt(text, integer) RETURNS text
+      LANGUAGE sql AS 'SELECT ''shim''';
   `);
 
   if (options.beforeMigrations) {

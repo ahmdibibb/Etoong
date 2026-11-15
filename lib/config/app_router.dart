@@ -9,6 +9,7 @@ import '../features/business_onboarding/providers/business_onboarding_provider.d
 import '../features/branches/screens/branch_management_screen.dart';
 import '../features/cash_shift/screens/cash_shift_screen.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
+import '../features/pin/screens/set_pin_screen.dart';
 import '../features/purchasing/screens/purchase_detail_screen.dart';
 import '../features/purchasing/screens/purchase_form_screen.dart';
 import '../features/purchasing/screens/purchase_list_screen.dart';
@@ -144,6 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             VerifyEmailScreen(email: state.uri.queryParameters['email'] ?? ''),
       ),
+      GoRoute(path: '/set-pin', builder: (_, _) => const SetPinScreen()),
       GoRoute(
         path: '/business-type',
         builder: (_, _) => const BusinessTypeScreen(),

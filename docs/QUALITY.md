@@ -148,6 +148,50 @@ Belum: perangkat nyata dan UAT. Status bukan `device tested`, `UAT passed`,
 atau `production ready`. Paket review:
 `PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`.
 
+### PK-06a PIN per akun di server - Fase A (16 November 2026)
+
+Status: **Fase A selesai dan terverifikasi lokal**. `db push` Fase B belum
+dijalankan dan menunggu approval PO.
+
+- Bukti merah: dengan migration baru disembunyikan, 23 test
+  `phase2_pin_server.test.mjs` gagal semua (**pass 0, fail 23**). Setelah
+  migration ada, **23/23 lulus**.
+- Test baru mencakup: 5 PIN salah mengunci 15 menit, percobaan saat terkunci
+  tidak menambah hitungan, kunci lewat memulai dari nol, PIN benar mereset
+  hitungan, 10 percobaan salah paralel berhenti di 5, format PIN 6 digit di
+  semua RPC, status/buat/ganti PIN akun, `verify_my_pin` tanpa purpose tidak
+  menerbitkan bukti, purpose di luar daftar putih ditolak, bukti sekali pakai,
+  bukti kedaluwarsa, tujuan dan pemilik bukti yang salah, pemulihan dengan klaim
+  `amr`, batas peran reset, isolasi tenant, grant tabel/kolom, dan replay
+  migration.
+- Test lama yang diubah: `phase5_employees_attendance.test.mjs` (11/11) ke PIN 6
+  digit dan signature 2-arg; `phase2_data_hardening.test.mjs` (PIN 6 digit,
+  `set_employee_pin` tanpa bukti ditolak, `verify_employee_pin` hilang,
+  clock-in/out 2-arg, shim `gen_salt(text, integer)`);
+  `migration_integrity.test.mjs` dan `build_fresh_setup.mjs` memuat objek baru.
+- `flutter analyze`: **0 isu**.
+- `flutter test`: **511/511 lulus** (baseline PK-03 500/500), termasuk
+  `test/features/pin/pin_flow_test.dart` (10 test) dengan loop layout HP/tablet,
+  portrait/landscape, text scale 1.0/1.5/2.0 untuk PIN pad, layar Buat PIN, dan
+  lembar ganti/lupa PIN, serta `test/config/app_access_test.dart` untuk
+  redirect `needsPin`.
+- `test:pglite`: **233/233 lulus** (baseline PK-03 210/210).
+- `build:fresh`: **40 sumber, 35 tabel, 139 fungsi**; assertion PK-06a
+  (`user_pins`/`pin_proofs` tertutup, kolom PIN karyawan tertutup,
+  `verify_employee_pin` hilang) lulus.
+- `smoke:fresh`: lulus untuk register, shift, penjualan, Saved Order, stok, dan
+  ledger.
+- `tool/verify.sh` melalui Git Bash: lulus; analyze, redaction guard, dan 511
+  test Flutter hijau.
+- `git diff --check`: lulus.
+- Keterbatasan: PGlite memakai shim `crypt(text, text)` yang mengembalikan input
+  dan `gen_salt` yang mengembalikan `'shim'`, sehingga test membuktikan logika
+  hitungan/kunci/bukti, bukan kekuatan bcrypt atau konkurensi koneksi nyata.
+  Sepuluh percobaan paralel di PGlite diserialisasi. `must_change` belum
+  menggerbang router; karyawan lama belum dimigrasi; bukti PIN pada void, tutup
+  kasir, dan tutup paksa belum dipasang.
+- Paket review: `docs/PK06A_PIN_SERVER_DB_PUSH_REVIEW.md`.
+
 ### Perbaikan overflow Rekap Kas dan Absensi
 
 Test layout sebelumnya memakai `_drainOverflowExceptions` yang membuang exception overflow, sehingga diagnostic muncul tetapi test tetap hijau. Itu dihapus dan diganti `_expectNoOverflow` yang menggagalkan test.

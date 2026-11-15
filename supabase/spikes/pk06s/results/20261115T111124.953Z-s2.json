@@ -1,0 +1,19 @@
+{
+  "stage": "s2",
+  "target": {
+    "ref": "yxqfxlcduvbfbfyrpvbg",
+    "name": "Etoong Dev"
+  },
+  "source_s1_started_at": "2026-11-15T11:10:37.631Z",
+  "ledger_present": true,
+  "deleted_users": [],
+  "retained_users": [
+    "58c3489d-7f9e-4884-8088-0956beddb8ce",
+    "b375ca09-6520-405a-9a6b-0485738b6e29",
+    "b4be826d-75fe-4372-864b-e2065d2d1bd4"
+  ],
+  "retained_store_id": "58c3489d-7f9e-4884-8088-0956beddb8ce",
+  "actions_hosted": [
+    "membership dicabut, toko dinonaktifkan, tiga akun diban"
+  ]
+}

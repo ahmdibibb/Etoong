@@ -44,8 +44,43 @@ Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, st
 - Satu clock-in per karyawan per hari Jakarta lewat unique index; `employee_clock_in` idempoten dan mengembalikan record yang sama.
 - Permission baru: `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. Owner dan manager mendapat keempatnya; cashier, warehouse, dan staff mendapat `view` dan `clock`.
 - Setelah migration PK-03 diterapkan ke `Etoong Dev`, `employees` hanya membuka kolom aman untuk SELECT dan `name`/`is_active` untuk UPDATE; `pin_hash` tidak memiliki grant klien. `attendance_records` read-only bagi klien dan hanya ditulis lewat RPC. `employee_branch_assignments` tetap mengikuti grant Phase 5.
-- `create_employee`, `set_employee_pin`, dan `verify_employee_pin` tetap memakai bcrypt server-side.
+- Sejak PK-06a Fase A, `create_employee` dan `set_employee_pin` memakai bcrypt server-side dengan PIN baru 6 digit; `verify_employee_pin` sudah dihapus dan digantikan `employee_clock_in/out(p_employee_id, p_pin)`.
 - Feature flag Absensi sudah `true` per 2026-11-11; rute `/absensi` dijaga `attendance.view` di `permissionForLocation`. Gate yang belum lulus hanya real-device smoke dan UAT.
+
+### PIN server-side (PK-06a Fase A, 16 November 2026)
+
+`20261116000000_phase2_12_pin_server_side.sql` menambahkan objek berikut. Fase A
+hanya lokal; `db push` menunggu approval PO.
+
+- `user_pins`: PIN akun email. PK `user_id` → `auth.users`, `pin_hash` bcrypt,
+  `must_change`, `failed_count`, `locked_until`, `updated_at`. RLS aktif, tanpa
+  grant apa pun untuk `anon`/`authenticated`.
+- `pin_proofs`: bukti PIN sekali pakai. Kolom `user_id`, `purpose`, `expires_at`,
+  `consumed_at`; indeks `(user_id, purpose, expires_at)`. Tujuan dibatasi
+  `reset_pin`, `close_shift`, `force_close_shift`, `void_transaction`; umur 60
+  detik. Tanpa grant klien.
+- `employees.pin_failed_count`, `employees.pin_locked_until`,
+  `employees.pin_must_change`: hitungan dan kunci PIN karyawan tanpa akun.
+  Kolom ini dicabut dari `anon`/`authenticated`; `pin_hash` tetap tertutup.
+- Baris karyawan yang sudah punya `pin_hash` ditandai `pin_must_change = TRUE`
+  agar PIN lama 4-6 digit wajib diganti.
+- `private_check_pin(kind, subject_id, pin)` dan
+  `private_consume_pin_proof(user_id, purpose)` adalah helper internal
+  `SECURITY DEFINER` tanpa EXECUTE untuk klien. Pemeriksaan mengunci baris
+  `FOR UPDATE`, sehingga hitungan gagal naik dalam statement yang sama.
+- RPC untuk klien: `get_my_pin_status`, `set_my_pin`, `change_my_pin`,
+  `verify_my_pin`, `recover_my_pin`, `reset_user_pin`, `set_employee_pin`,
+  `employee_clock_in`, `employee_clock_out`.
+- Semua verifikasi PIN mengembalikan
+  `jsonb {ok, reason, remaining_attempts, locked_until}`. Exception hanya untuk
+  otorisasi (`42501`), validasi (`23514`), dan data tidak ditemukan (`P0002`).
+- `employee_clock_in(uuid)`, `employee_clock_out(uuid)`, dan
+  `verify_employee_pin(uuid, text)` dihapus. Penggantinya wajib
+  `(p_employee_id, p_pin)`.
+- `set_employee_pin` wajib bukti `reset_pin` milik pelaku; `reset_user_pin`
+  mewajibkan bukti yang sama dan mencatat `store_activity_log` tanpa PIN.
+- `recover_my_pin` hanya berjalan bila klaim `amr` memuat metode `password`
+  berumur maksimal 15 menit; selain itu `42501` "Masuk ulang dengan kata sandi".
 
 Nama migration memakai timestamp 14 digit dan tidak boleh diubah setelah digunakan. Menyatukan atau mengganti nama migration akan merusak perbandingan dengan `supabase_migrations.schema_migrations` pada hosted project.
 

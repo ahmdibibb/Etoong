@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../features/business_onboarding/models/business_onboarding.dart';
 import '../features/business_onboarding/providers/bootstrap_provider.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
+import '../features/pin/providers/pin_providers.dart';
 import '../providers/auth_epoch_provider.dart';
 import '../providers/auth_provider.dart';
 
@@ -14,6 +15,7 @@ enum AppAccessState {
   needsBusinessType,
   needsBusinessProfile,
   needsInitialSync,
+  needsPin,
   ready,
 }
 
@@ -42,9 +44,12 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
       final deviceReady = await ref
           .read(bootstrapServiceProvider)
           .isReady(user.id, onboarding.storeId);
-      return deviceReady
+      if (!deviceReady) return AppAccessState.needsInitialSync;
+      // Akun email wajib punya PIN 6 digit sebelum memakai aplikasi.
+      final pinStatus = await ref.watch(myPinStatusProvider.future);
+      return pinStatus.hasPin
           ? AppAccessState.ready
-          : AppAccessState.needsInitialSync;
+          : AppAccessState.needsPin;
   }
 });
 
@@ -79,8 +84,11 @@ String? redirectForAccess({
       location == '/business-profile' ? null : '/business-profile',
     AppAccessState.needsInitialSync =>
       location == '/initial-setup' ? null : '/initial-setup',
+    AppAccessState.needsPin =>
+      location == '/set-pin' ? null : '/set-pin',
     AppAccessState.ready =>
-      public || transient || (setup && location != '/setup-complete')
+      public || transient || location == '/set-pin' ||
+              (setup && location != '/setup-complete')
           ? '/dashboard'
           : null,
   };

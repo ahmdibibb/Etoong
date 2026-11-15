@@ -1,6 +1,6 @@
 # Etoong Product Blueprint
 
-**Status:** DRAFT v0.9. PK-03 (`S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`) sudah ditutup dan deployed ke `Etoong Dev` pada 15 November 2026. Verifikasi PIN dan batas percobaan server pada `S-03` tetap pekerjaan `PK-06a`. `D-17` (karyawan tanpa email, perangkat terdaftar) sudah disetujui PO dan wajib dibuktikan dengan spike (`PK-06s`) sebelum PK-06b dimulai. Yang masih terbuka: isi Atur Toko 2/2 dan "Lama Beroperasi" (butir 3), serta referensi Hak Akses per role dan layar input modal awal (butir 10).
+**Status:** DRAFT v0.12. PK-03 (`S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`) sudah ditutup dan deployed ke `Etoong Dev` pada 15 November 2026. PK-06a (PIN per akun di server) sudah **selesai Fase A dan terverifikasi lokal** pada 16 November 2026: migration `20261116000000_phase2_12_pin_server_side.sql` ada, test PGlite 233/233, Flutter 511/511, dan snapshot fresh lulus. `db push` Fase B belum dijalankan. Spike `D-17` (`PK-06s`) sudah selesai sampai S4: sembilan kriteria dilaporkan, fungsi spike sudah dihapus, dan rekomendasinya GO bersyarat untuk PK-06b dan PK-06c. Yang masih terbuka: isi Atur Toko 2/2 dan "Lama Beroperasi" (butir 3), serta referensi Hak Akses per role dan layar input modal awal (butir 10).
 **Tanggal:** 15 November 2026
 **Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
 **Sumber bukti:** pembacaan source client Flutter dan migration Supabase, test lokal, verifikasi katalog dan integritas data hosted PK-03 secara read-only, dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
@@ -137,8 +137,8 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 32 | Angka penjualan di Dashboard | ✔ | ✔ | ◐ transaksi sendiri hari ini | ◐ stok rendah | — | S | `get_daily_summaries` deployed sebagai `SECURITY DEFINER`: `reports.view` mendapat angka cabang; `pos.sell` tanpa izin laporan hanya transaksi sendiri hari ini dan pengeluaran 0; role lain ditolak `42501`. |
 | **Tim dan absensi** | | | | | | | | |
 | 33 | Kelola karyawan: tambah (tanpa email), ubah role dan cabang, set PIN awal, nonaktifkan (`staff.manage`) | ✔ semua | ◐ hanya Kasir, Gudang, Staf | — | — | — | S,U | Keputusan PO 13 November (`D-08`, opsi b dipersempit): Manager boleh menambah dan mengubah Kasir, Gudang, dan Staf; Manager **tidak** boleh menambah, mengubah, atau menonaktifkan Manager lain maupun Owner, dan tidak boleh menetapkan role Manager atau Owner. Penegakan di server dikerjakan di PK-04 dan PK-06b. Satu layar "Karyawan" menggantikan Kelola Akses dan Kelola Karyawan (`D-17`). Kasir hanya boleh satu cabang. Izin `staff.manage` ditambahkan ke seed Manager di PK-04. |
-| 34 | Kelola absensi dan reset PIN Kasir, Gudang, Staf (`attendance.manage`) | ✔ | ✔ | — | — | — | S,U | PIN Owner hanya dapat direset Owner sendiri (`D-13`). PIN Manager lain hanya dapat direset Owner. |
-| 35 | Absen masuk dan pulang (`attendance.clock`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | PIN diverifikasi dan dikunci di server (`S-03`). Layar: Pilih Karyawan, PIN pad, Clock In/Clock Out [ref]. Wajib di perangkat yang sama untuk masuk dan pulang = kelas 2. |
+| 34 | Kelola absensi dan reset PIN Kasir, Gudang, Staf (`attendance.manage`) | ✔ | ✔ | — | — | — | S,U | PIN Owner hanya dapat direset Owner sendiri (`D-13`). PIN Manager lain hanya dapat direset Owner. Fase A PK-06a: `set_employee_pin` wajib bukti `reset_pin` milik pelaku; `reset_user_pin` mencatat `store_activity_log` tanpa PIN. |
+| 35 | Absen masuk dan pulang (`attendance.clock`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | PIN diverifikasi dan dikunci di server (`S-03`). Layar: Pilih Karyawan, PIN pad, Clock In/Clock Out [ref]. Wajib di perangkat yang sama untuk masuk dan pulang = kelas 2. Fase A PK-06a: `employee_clock_in/out(p_employee_id, p_pin)` mengembalikan hasil server; kunci 30 detik klien dihapus. |
 | 36 | Rekap absensi (`attendance.report`) | ✔ | ✔ | — | — | — | U | Tegakkan di server. |
 | **Pengaturan** | | | | | | | | |
 | 37 | Profil toko, jenis usaha | ✔ | — | — | — | — | S (RLS) | UI saat ini bisa dibuka semua peran, simpan ditolak server. |
@@ -150,7 +150,7 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 43 | Keluar | ✔ | ✔ | ✔ | ✔ | ✔ | U | Tersedia di drawer dan Pengaturan; belum di rail tablet. Di perangkat terdaftar, "Keluar" mengakhiri sesi karyawan dan kembali ke daftar nama; perangkat tetap terdaftar sampai dicabut Owner. |
 | 44 | Daftarkan dan cabut perangkat | ✔ | — | — | — | — | - | Baru (`D-17`). Hanya Owner (meminta kata sandi akun). Karena Manager kini memegang `staff.manage` (baris 33), izin ini memakai cek role Owner di server, bukan `staff.manage`. Jumlah perangkat tidak dibatasi; token berlaku sampai dicabut. [PO] |
 | 45 | Atur durasi kunci otomatis | ✔ | — | — | — | — | - | Baru (PK-06c). Per toko, default 5 menit. Memakai `store.settings`. [PO] |
-| 46 | Ganti PIN sendiri; wajib ganti PIN awal saat pertama masuk | ✔ | ✔ | ✔ | ✔ | ✔ | - | Baru (PK-06a). |
+| 46 | Ganti PIN sendiri; wajib ganti PIN awal saat pertama masuk | ✔ | ✔ | ✔ | ✔ | ✔ | - | Baru (PK-06a). Fase A PK-06a: `change_my_pin` dan `recover_my_pin` (klaim `amr` password 15 menit) tersedia; `must_change` tersimpan tetapi belum menggerbang router, dan karyawan lama belum dimigrasi. |
 
 ## 4. Alur target
 
@@ -212,7 +212,7 @@ Setiap alur menyebut kondisi **Sekarang** (dari kode), **Referensi** (Majoo, dar
 ### A-03. Masuk di perangkat bersama: perangkat terdaftar, nama + PIN, kunci otomatis
 
 **Referensi** [ref]: layar masuk PIN dengan dropdown nama pengguna dan PIN pad 6 digit; tutup kasir meminta PIN; setelah tutup tampil "Halo {nama}, sudah siap menerima pesanan?" dengan tombol Buka Kasir; layar Absensi memakai pilihan karyawan + PIN pad yang sama.
-**Sekarang** [kode]: satu akun email per orang. PIN hanya untuk absensi (4 sampai 6 digit di tabel `employees`), diverifikasi di client tanpa pembatasan percobaan di server (`S-03`). Tidak ada kunci layar.
+**Sekarang** [kode]: satu akun email per orang. PIN akun dan PIN karyawan sudah di-hash dan diverifikasi di server (PK-06a Fase A, terverifikasi lokal): 6 digit untuk PIN baru, PIN lama 4-6 digit masih dapat diverifikasi dengan penanda wajib ganti, 5 salah mengunci 15 menit, dan `verify_my_pin` menerbitkan bukti sekali pakai 60 detik. Perangkat terdaftar, masuk dengan nama + PIN, dan kunci otomatis belum ada.
 
 **Target** [PO: 13 November; mekanisme teknis di `D-17`]
 
@@ -304,7 +304,7 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | F-17 | Shift kasir | `/cash-shift` | SEBAGIAN | `shift.*` | sesuai | Angka nol (`P-08`); tanpa PIN; tanpa laporan tutup (`P-09`) |
 | F-18 | Rekap Kas, pengeluaran, kategori pengeluaran | `/rekap-kas*` | LENGKAP (fungsional) | hanya feature flag | RLS hanya cek toko (`S-06`) | Tanpa sumber dana (PK-01) |
 | F-19 | Laporan, PDF, Excel | `/reports` | LENGKAP | tidak ada | `reports.view` di RPC | Tanpa laba rugi |
-| F-20 | Absensi dan karyawan | `/absensi*` | LENGKAP | sebagian | kolom aman + mutasi absensi hanya RPC pada PK-03 (deployed); verifikasi PIN masih `S-03` | Tile Pengaturan terkunci (`P-13`) |
+| F-20 | Absensi dan karyawan | `/absensi*` | LENGKAP | sebagian | kolom aman + mutasi absensi hanya RPC pada PK-03 (deployed); PIN absensi diverifikasi server pada PK-06a Fase A (lokal) | Tile Pengaturan terkunci (`P-13`) |
 | F-21 | Kelola akses dan anggota | `/access` | SEBAGIAN | `staff.manage` | `staff.manage` | Harus karyawan berakun email (`P-04`); nama anggota kosong (`P-05`). Akan digantikan layar Karyawan (`D-17`) |
 | F-22 | Cabang | `/branches` | LENGKAP | rute tanpa guard | RPC org owner/admin | `P-22`, `P-03` |
 | F-23 | Pengaturan toko | `/settings*` | SEBAGIAN | hampir tanpa gate | `stores` UPDATE butuh `store.settings` | Banyak yang dekoratif (`P-11`) |
@@ -321,7 +321,7 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 |---|---|---|---|---|---|
 | S-01 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** `authenticated` hanya SELECT kolom aman dan UPDATE `name`/`is_active`; `pin_hash` tanpa SELECT/UPDATE grant. | Test PGlite PK-03; hosted read-only membuktikan grant kolom tepat dan `pin_hash` tertutup | Selesai di PK-03; pertahankan regression test grant | PK-03 |
 | S-02 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** tabel opname read-only bagi klien; alur mutasi dan fixture test memakai RPC. | Test penolakan DML dan alur RPC penuh; hosted grant mutasi `authenticated` 0 | Selesai di PK-03; seluruh mutasi tetap melalui RPC | PK-03 |
-| S-03 | **Tinggi** | **Tulis langsung ditutup dan deployed ke `Etoong Dev` (15 November 2026):** `attendance_records` read-only bagi klien. Verifikasi PIN dan batas percobaan server belum selesai. | Test penolakan DML dan clock-in/out RPC; hosted grant mutasi `authenticated` 0 | PK-06a menyelesaikan verifikasi dan penguncian PIN | PK-03, PK-06a |
+| S-03 | **Tinggi** | **Tutup tulis langsung dan PIN server selesai di Fase A PK-06a (terverifikasi lokal, 16 November 2026):** `attendance_records` read-only bagi klien; PIN di-hash di server dengan hitungan dan kunci 15 menit; verifikasi mengembalikan hasil biasa, bukan exception. | Test penolakan DML, 23 test PIN PGlite, dan clock-in/out 2-arg; hosted grant mutasi `authenticated` 0 | Fase B `db push` menunggu approval PO; setelah itu verifikasi hosted | PK-03, PK-06a |
 | S-04 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** transaksi untuk `reports.view` atau Kasir sendiri hari ini; `get_daily_summaries` memeriksa izin eksplisit. | Test role, tenant, tanggal Jakarta, item transaksi, dan RPC; hosted policy/fungsi diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
 | S-05 | Sedang-Tinggi | `profiles.email` bisa diubah pengguna sendiri, tidak unik; `upsert_store_member` mencari email di sana dengan `LIMIT 1` tanpa urutan. Penyerang bisa mengisi email korban. | `phase0` grant, `organization_multibranch` | Cabut UPDATE `email`; pensiunkan pencarian email di `upsert_store_member` (karyawan dibuat tanpa email, `D-17`) | PK-06b |
 | S-06 | Sedang | Pengeluaran dan kategori pengeluaran bisa ditulis semua anggota; `created_by` bisa dipalsukan. Baris masuk ke ledger yang tidak bisa diubah. | policy legacy `daily_expenses` | Izin `expenses.record` dan `expenses.manage`; `WITH CHECK created_by = auth.uid()` | PK-04 |
@@ -358,7 +358,7 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | P-18 | Tombol "Simpan PDF" memanggil printer sistem; `shareReceiptPdf` tidak terhubung. | `receipt_preview.dart` | kelas 2 |
 | P-19 | Nama pesanan default "Dine In" di struk walau Dine In dimatikan di Pengaturan. | `cart_screen.dart` | PK-07 |
 | P-20 | Pesan error mentah (`'Gagal ...: $e'`) di Rekap Kas, void, laporan; tidak ada util pemetaan terpusat. | beberapa layar | PK-07 |
-| P-21 | Batas percobaan PIN absensi dihitung di client. | `attendance_screen.dart` | PK-06a |
+| P-21 | Batas percobaan PIN absensi dihitung di client. Fase A PK-06a selesai: `attendance_screen.dart` memakai PIN pad + hasil server dan kunci 30 detik klien dihapus. | `attendance_screen.dart` | PK-06a |
 | P-22 | Ganti cabang dibatasi `branch.canManage`, sehingga non-manajer multi-cabang tidak bisa berganti. [inferensi] | `branch_management_screen.dart` | PK-04 |
 | P-23 | Tidak ada layar kelola kategori produk (ubah nama, nonaktifkan). | — | PK-08 |
 | P-24 | Tidak ada ubah nama, email, atau sandi saat sudah login. | `Detail Akun` read-only | kelas 2 |
@@ -490,6 +490,7 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 - **Owner masuk lewat nama + PIN** setelah perangkat terdaftar; email dan sandi hanya untuk mendaftarkan perangkat dan pemulihan. [PO] Aksi Owner yang paling sensitif (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Owner) meminta **kata sandi akun**, bukan PIN. [PO, 13 November, bagian 11 butir 16]
 - **Kunci otomatis saat offline:** hitung waktu diam berhenti saat offline (A-03 butir 11). [PO]
 - Akun email yang sudah ada wajib membuat PIN pada masuk berikutnya setelah `PK-06a` dirilis.
+- **Pelaksanaan Fase A PK-06a (16 November 2026, terverifikasi lokal):** PIN akun disimpan di `user_pins` (PK `user_id`, bcrypt, `must_change`, `failed_count`, `locked_until`, `updated_at`); PIN karyawan tanpa akun memakai kolom baru `employees.pin_failed_count`, `pin_locked_until`, `pin_must_change`. Keduanya tanpa grant klien. PIN baru wajib `^[0-9]{6}$`; PIN karyawan lama 4-6 digit tetap dapat diverifikasi dan ditandai wajib ganti. Setiap verifikasi PIN mengembalikan `jsonb {ok, reason, remaining_attempts, locked_until}`; exception hanya untuk otorisasi (`42501`), validasi (`23514`), dan data tidak ditemukan (`P0002`). Step-up memakai `verify_my_pin(p_pin, p_purpose)` dengan bukti `pin_proofs` sekali pakai 60 detik dan tujuan terbatas (`reset_pin`, `close_shift`, `force_close_shift`, `void_transaction`). Pemulihan sendiri lewat `recover_my_pin` hanya bila klaim `amr` metode `password` berumur maksimal 15 menit. `must_change` belum menggerbang router; itu keputusan PK-06b/PK-06c.
 
 ### D-14. Kelas prioritas dan batas fitur
 
@@ -521,7 +522,8 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 
 **Maksud PO.** Hanya Owner yang mendaftar dan login dengan email dan sandi, sekali saja. Owner menambah karyawan di Pengaturan dengan nama, role, dan PIN. Karyawan masuk lewat nama + PIN dan sistem langsung tahu rolenya. Absensi memakai daftar dan PIN yang sama (`D-05`). Owner sendiri juga masuk lewat nama + PIN setelah perangkat terdaftar. [PO]
 
-**Mekanisme** (kelayakan teknis dinilai dari dokumentasi dan diskusi publik Supabase; **belum dijalankan di project ini**)
+**Mekanisme** (bagian trigger dan desain penghitung diuji lokal; pembentukan
+sesi diuji di hosted melalui spike sekali pakai)
 
 1. **Pendaftaran perangkat.** Owner login dengan email dan sandi, lalu memilih "Daftarkan perangkat ini". Server membuat **token perangkat**: rahasia acak, hanya hash-nya yang disimpan, terikat pada satu toko, bernama, mencatat terakhir dipakai, dan dapat dicabut Owner. Token disimpan di penyimpanan aman perangkat. Token ini **hanya** berhak meminta sesi karyawan; ia tidak punya hak lain.
 2. **Tambah karyawan.** Edge Function (butuh sesi Owner dengan `staff.manage`) membuat akun internal lewat `auth.admin.createUser` dengan email sintetis yang tidak bisa dikirimi surat, `email_confirm: true`, sandi acak yang dibuang, dan metadata penanda akun internal. Lalu membuat profil, keanggotaan toko dengan role, baris karyawan, dan hash PIN awal.
@@ -556,6 +558,42 @@ Kriteria lulus (dilaporkan satu per satu, lulus atau gagal beserta buktinya):
 
 Keluaran: laporan singkat berisi hasil tiap kriteria dan rekomendasi go atau no-go. Kode spike dilabeli sekali pakai; mengubahnya menjadi kode produk adalah permintaan baru. Spike memerlukan deploy ke hosted dev, jadi butuh **approval eksplisit** (bagian 10, butir 3). Bila kriteria 3 atau 6 gagal, pakai pendekatan A dan revisi blueprint ini.
 
+**Hasil akhir PK-06s setelah S1-S4, 15 November 2026:**
+
+| Kriteria | Status | Bukti runtime, kecuali dinyatakan dokumentasi |
+|---|---|---|
+| 1 | LULUS | Fungsi version 1 deployed ke `Etoong Dev` melalui CLI 3.0.0 dengan `--remote`, `--use-api`, tanpa Docker. Secret service role tersedia; hanya boolean dan panjang 41 yang dicatat. |
+| 2 | GAGAL | Masing-masing akun internal memicu 1 profil, 1 toko, 1 organisasi, 1 register, dan 3 kategori. Toko placeholder kemudian dibersihkan. Bukti lokal 3/3 menunjukkan SQL usulan mempertahankan bootstrap akun biasa dan melewati bootstrap toko untuk akun internal. |
+| 3 | LULUS | JWT subject cocok dengan akun internal. Kasir boleh `pos.sell`, ditolak `pos.void`; Manajer boleh `pos.void`. Shift dibuka Kasir, satu penjualan dibuat Kasir dan di-void Manajer. Panggilan kirim surel 0. |
+| 4 | GAGAL | Lima PIN salah mengunci lintas dua perangkat, tetapi 10 percobaan paralel hanya menyimpan counter 1. Setelah waktu kunci lewat, PIN salah menaikkan counter 5 menjadi 6 dan mengunci lagi; PIN benar mereset ke 0. Postgres lokal atomik menghasilkan 1 sampai 10. |
+| 5 | SEBAGIAN | Pencabutan biasa langsung 401, login setelah membership nonaktif 401, izin token lama langsung `false`, dan refresh setelah ban 400. JWT lama masih memiliki sekitar 3591 detik. Balapan revoke-vs-login menghidupkan token perangkat kembali 2/10 kali. |
+| 6 | LULUS | Enam pergantian realistis dari satu IP berhasil. Total 30 verifikasi berhasil dan permintaan ke-31 mendapat 429; 24 refresh berhasil sebelum burst dihentikan. Satu verifikasi diterima lagi setelah 10,2 detik. PIN RPC berhasil 60/60 sebelum dan 10/10 saat Auth dibatasi. Anggaran aman yang disarankan 300 pergantian/jam, maksimal 25 per 5 menit. |
+| 7 | SEBAGIAN | `expires_in=3600`; refresh 200 dan berotasi. Reuse refresh token lama langsung 200. Dokumentasi Supabase menjelaskan reuse interval default 10 detik dan refresh token pada dasarnya sekali pakai. Idle lama tidak ditunggu. |
+| 8 | LULUS | `mailer_autoconfirm=false`, penyedia email aktif, akun internal sudah terkonfirmasi, dan alur sesi berhasil dengan panggilan kirim surel 0. |
+| 9 | LULUS | 20 pengukuran dari mesin pelaksana ke `ap-southeast-1`: dingin 592,37 ms; hangat p50 379,14 ms, p95/maks 704,92 ms. Rincian p50/p95: `listUsers` 33,93/51,21 ms, bcrypt 84,95/93,30 ms, `generateLink` 27,26/64,89 ms, `verifyOtp` 46,31/118,01 ms. Bukan pengujian jaringan seluler atau perangkat nyata. |
+
+Kesimpulan desain: `generateLink` + `verifyOtp` layak diteruskan,
+tetapi state perangkat, hash PIN, status aktif, counter gagal, dan waktu kunci
+harus berada di Postgres dengan operasi atomik. Fungsi publik tanpa JWT wajib
+memiliki perlindungan brute force dan batas laju sendiri. Operasi `enroll`
+hanya setup fixture; produk menetapkan PIN awal melalui Pemilik atau Manajer
+yang memiliki sesi dan izin.
+
+Rekomendasi akhir adalah **GO bersyarat** untuk PK-06b dan PK-06c. Syaratnya:
+state keamanan pindah ke Postgres atomik, trigger akun internal diperbaiki,
+perangkat memakai tabel berindeks dan revoke atomik, serta fungsi publik
+memiliki batas laju sendiri. App metadata untuk state keamanan adalah NO-GO.
+Pendekatan A tidak dipicu karena kriteria 3 dan 6 lulus. PO tetap menentukan
+dimulainya paket. Laporan lengkap:
+`docs/PK06S_SPIKE_REPORT.md`.
+
+**Penutupan S4.** Fungsi `spike-pk06s-session` dihapus dari `Etoong Dev` pada
+15 November 2026; `functions list` mengembalikan `[]`. Source fungsi dipindah
+ke `supabase/spikes/pk06s/function/index.ts` dan folder `supabase/functions`
+dihapus agar deploy massal tidak menghidupkannya lagi. Data fixture berledger
+tetap disimpan: toko nonaktif, tiga akun diban, satu shift, satu transaksi
+void, empat baris financial ledger, dan dua baris idempotency.
+
 **Risiko dan penangkalnya**
 
 | Risiko | Penangkal |
@@ -569,6 +607,8 @@ Keluaran: laporan singkat berisi hasil tiap kriteria dan rekomendasi go atau no-
 | Pembersih akun (`D-02`) menghapus akun internal | Pembersih mengecualikan akun bertanda internal |
 | Email sintetis tampil di layar | Layar tidak pernah menampilkan email akun internal |
 | Batas laju Auth per IP | Kriteria spike 6 |
+| Counter gagal dan daftar perangkat di app metadata mengalami lost update | Pindahkan ke tabel Postgres dan mutasikan secara atomik; jangan gunakan pola baca-ubah-tulis metadata untuk state keamanan |
+| Fungsi login publik tanpa JWT menjadi sasaran brute force terdistribusi | Error seragam, batas laju per akun/perangkat/IP, audit, dan pemantauan server |
 
 **Dampak ke paket**
 
@@ -608,7 +648,7 @@ PK-06s (spike) dikerjakan segera setelah PK-03 dan wajib lulus sebelum PK-06b di
 |---|---|---|---|---|
 | **PK-01** | M2D: koreksi pasca-tutup, sumber dana pengeluaran, perbaikan layar shift | `P-08`; sebagian `S-06` | — | Besar; rencana pengerjaan di Lampiran G |
 | **PK-03** | Hardening data (H1) | `S-01`, `S-02`, `S-03` (tulis langsung), `S-04`, `S-11` | PK-01 (migration berurutan) | Sedang, hampir seluruhnya database |
-| **PK-06s** | Spike akun internal dan sesi dari server (`D-17`): 9 kriteria lulus di `D-17` | keputusan go atau no-go untuk PK-06b dan PK-06c | PK-03; approval deploy ke `Etoong Dev` | Kecil-sedang |
+| **PK-06s** | Spike akun internal dan sesi dari server (`D-17`): 9 kriteria dilaporkan satu per satu | keputusan GO bersyarat untuk PK-06b dan PK-06c | PK-03; approval deploy ke `Etoong Dev` | Selesai 15 November 2026 |
 | **PK-06a** | PIN per akun: hash dan verifikasi di server, kunci percobaan, ganti PIN sendiri, step-up, absensi memverifikasi PIN di server | `S-03` sisa, `P-21`, `D-13` | PK-03 | Sedang |
 | **PK-02** | M2E: Laporan Tutup Kasir, PIN tutup kasir, cetak (struk dan produk terjual), gate "Buka Kasir" | `P-09` | PK-01, PK-06a | Besar |
 | **PK-04** | Penegakan role (R1): izin `expenses.*`, izin mati dijadikan nyata, `staff.manage` untuk Manager dengan batas role target di server (`D-08`), gate rute dan menu sesuai bagian 3.4, drawer dan rail konsisten, audit, ganti cabang | `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, `P-15`, `P-22` | PK-03 | Besar |
@@ -697,7 +737,7 @@ Bagian ini diadopsi dari PRD v1.0 (`D-16`) dan disesuaikan dengan kondisi projec
 | Layout | Ponsel dan tablet, portrait dan landscape, text scale | Ada |
 | Hosted | Uji tulis terbatas di toko uji, dengan approval | Ada, dijalankan per paket |
 | Perangkat keras | Printer thermal 58 mm dan 80 mm pada daftar HP dan tablet yang ditetapkan PO; PIN pad dan kunci otomatis | Belum, bagian dari paket UAT |
-| Identitas | Spike D-17 (9 kriteria); kunci percobaan; pencabutan perangkat dan karyawan; akun internal tidak membuat toko placeholder; batas laju Auth dari satu IP | Belum (PK-06s dan PK-06b/c) |
+| Identitas | Spike D-17 (9 kriteria); kunci percobaan; pencabutan perangkat dan karyawan; akun internal tidak membuat toko placeholder; batas laju Auth dari satu IP | PK-06s selesai (S1-S4); GO bersyarat PK-06b/c; fungsi spike dihapus |
 | Sinkronisasi offline | Transaksi saat offline lalu kirim otomatis saat online | Menunggu PK-09 (M4) |
 | UAT per role | Pemilik, Manajer, Kasir, Gudang menjalankan alur A-01 sampai A-07 | Belum |
 
@@ -806,7 +846,13 @@ Catatan: pencocokan awalan rute menyebabkan `startsWith('/absensi')` dan `starts
 
 **Dibaca:** `app_router.dart`, `app_access.dart`, layar dan provider auth, onboarding, rekap kas, shift, laporan, pengaturan, absensi, akses, cabang; `permissions.dart`; migration `phase1_business_onboarding`, `rbac`, `organization_multibranch`, `security_forward_fix`, `phase3_*`, `phase5_employees_attendance`, `financial_ledger`, `financial_reports`; docs aktif; 33 tangkapan layar Majoo.
 
-**Kelayakan `D-17`** (membuat pengguna lewat `admin.createUser` dan membuka sesi lewat `generateLink` + `verifyOtp`) dinilai dari dokumentasi dan diskusi publik Supabase. Tidak ada yang dijalankan di project ini; spike `PK-06s` yang membuktikannya.
+**Kelayakan `D-17`** diuji melalui spike `PK-06s`. Runtime hosted membuktikan
+`admin.createUser` serta `generateLink` + `verifyOtp` dapat membuat sesi akun
+internal tanpa pengiriman surel. Dokumentasi Supabase dipakai hanya untuk
+menjelaskan sesi, refresh reuse, batas laju default, dan kontrak
+`generateLink`; bukti runtime dan dokumentasi dipisahkan di laporan spike.
+S4 menghapus fungsi spike dan memindahkan source ke
+`supabase/spikes/pk06s/function/`; data fixture berledger tetap disimpan.
 
 **Tidak dilakukan:** menjalankan aplikasi di perangkat, smoke tulis PK-03, uji JWT/RLS hosted dengan sesi pengguna, dan membaca Moka POS. PK-03 diuji lokal dengan PGlite dan widget test, lalu policy, grant, fungsi, history, dan row count hosted diverifikasi read-only. Hasil gate rinci dicatat di `QUALITY.md` dan `PK03_DATA_HARDENING_DB_PUSH_REVIEW.md`. Temuan lain bertanda [inferensi] tetap perlu dibuktikan dengan test sebelum dijadikan dasar perbaikan.
 
@@ -823,6 +869,9 @@ Catatan: pencocokan awalan rute menyebabkan `startsWith('/absensi')` dan `starts
 | 0.7 | 13 November 2026 | Menambahkan `D-18`: Rekap Kas khusus pengeluaran, ringkasan keuangan berada di Laporan, semua pengeluaran wajib shift terbuka, aturan sumber dana dan pemilihan shift, serta otorisasi pengembalian kas saat hapus. Matriks 3.4 baris 14 dan 17 serta status Lampiran G diselaraskan. |
 | 0.8 | 15 November 2026 | PK-03 diimplementasikan dan diverifikasi lokal untuk `S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`, dan `D-11`. Matriks, inventaris fitur, daftar celah, dan batas verifikasi diperbarui. Status hosted tetap belum berubah sampai approval Fase B dan push terpisah. |
 | 0.9 | 15 November 2026 | PK-03 deployed ke `Etoong Dev`. `S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`, dan `D-11` diselaraskan dengan verifikasi hosted read-only. Smoke tulis dan uji JWT/RLS hosted dengan sesi pengguna belum dijalankan; status tetap bukan `device tested`, `UAT passed`, atau `production ready`. |
+| 0.10 | 15 November 2026 | PK-06s lokal L1-L2 serta hosted S1-S3 selesai. Hasil kriteria: 1 lulus, 2 gagal, 3 lulus, 4 gagal, 5 sebagian, 6 lulus, 7 sebagian, 8 lulus, 9 lulus. Rekomendasi akhir GO bersyarat untuk PK-06b/PK-06c; app metadata untuk state keamanan NO-GO. S4 belum dan fungsi spike masih aktif. |
+| 0.11 | 15 November 2026 | PK-06s S4 selesai: fungsi spike dihapus, `functions list` kosong, source dipindah ke `supabase/spikes/pk06s/function/`, folder `supabase/functions` dihapus. D-17 ditutup dengan GO bersyarat PK-06b/PK-06c dan syarat teknisnya; data fixture berledger dipertahankan. |
+| 0.12 | 16 November 2026 | PK-06a Fase A selesai dan terverifikasi lokal: migration `20261116000000_phase2_12_pin_server_side.sql`, `user_pins`/`pin_proofs`, PIN karyawan di server, bukti PIN sekali pakai, reset/ganti/pulihkan PIN, absensi 2-arg. Matriks 34, 35, 46, `S-03`, `P-21`, `F-20`, A-03, dan D-13 diselaraskan. `must_change` belum menggerbang router dan migrasi karyawan lama belum dikerjakan. Fase B `db push` belum dijalankan. |
 
 ## Lampiran F. Keputusan yang sudah disepakati untuk PK-01 (M2D) dan PK-02 (M2E)
 

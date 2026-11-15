@@ -135,11 +135,11 @@ const expectTables = [
   'saved_order_sync_operations','organizations','organization_members',
   'organization_backfill_issues','registers',
   'product_categories','employee_branch_assignments',
-  'financial_ledger_entries',
+  'financial_ledger_entries','user_pins','pin_proofs',
 ];
 const expectFns = [
   'create_transaction_with_items','void_transaction','get_daily_summaries',
-  'current_store_id','current_store_role','handle_new_user','verify_employee_pin',
+  'current_store_id','current_store_role','handle_new_user',
   'create_employee','employee_clock_in','employee_clock_out',
   'start_stock_opname_session','create_stock_opname_session','finalize_stock_opname',
   'record_opname_count','submit_opname_for_approval','approve_opname','reject_opname',
@@ -172,6 +172,9 @@ const expectFns = [
   'cash_shift_summary_payload',
   'cash_shift_post_close_corrections','guard_closed_cash_shift',
   'guard_expense_fund_source','guard_expense_drawer_refund',
+  'private_check_pin','private_consume_pin_proof','get_my_pin_status',
+  'set_my_pin','change_my_pin','verify_my_pin','recover_my_pin',
+  'reset_user_pin','set_employee_pin',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);
@@ -288,7 +291,27 @@ const dataHardening = (
         WHERE n.nspname = 'public'
           AND p.proname = 'get_daily_summaries'
           AND pg_get_function_identity_arguments(p.oid) = 'p_days integer'
-      ) AS daily_summaries_definer;
+      ) AS daily_summaries_definer,
+      NOT has_table_privilege('authenticated', 'public.user_pins', 'SELECT')
+        AS user_pins_closed,
+      NOT has_table_privilege('anon', 'public.user_pins', 'SELECT')
+        AS user_pins_anon_closed,
+      NOT has_table_privilege('authenticated', 'public.pin_proofs', 'SELECT')
+        AS pin_proofs_closed,
+      NOT has_column_privilege(
+        'authenticated', 'public.employees', 'pin_failed_count', 'SELECT'
+      ) AS pin_failed_closed,
+      NOT has_column_privilege(
+        'authenticated', 'public.employees', 'pin_locked_until', 'SELECT'
+      ) AS pin_locked_closed,
+      NOT has_column_privilege(
+        'authenticated', 'public.employees', 'pin_must_change', 'SELECT'
+      ) AS pin_must_change_closed,
+      NOT EXISTS (
+        SELECT 1 FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'verify_employee_pin'
+      ) AS legacy_verify_gone;
   `)
 ).rows[0];
 const dataHardeningOk = Object.values(dataHardening).every(Boolean);

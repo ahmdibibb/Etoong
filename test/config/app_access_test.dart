@@ -64,6 +64,25 @@ void main() {
       }
     });
 
+    test('account without PIN is held at set PIN', () {
+      expect(
+        redirectForAccess(access: AppAccessState.needsPin, location: '/dashboard'),
+        '/set-pin',
+      );
+      expect(
+        redirectForAccess(access: AppAccessState.needsPin, location: '/pos'),
+        '/set-pin',
+      );
+      expect(
+        redirectForAccess(access: AppAccessState.needsPin, location: '/set-pin'),
+        isNull,
+      );
+      expect(
+        redirectForAccess(access: AppAccessState.ready, location: '/set-pin'),
+        '/dashboard',
+      );
+    });
+
     test('ready account leaves transient auth loading route', () {
       expect(
         redirectForAccess(

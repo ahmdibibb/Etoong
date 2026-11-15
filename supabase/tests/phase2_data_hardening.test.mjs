@@ -93,6 +93,8 @@ async function createHostedDriftDatabase({ applyHardening = true } = {}) {
       LANGUAGE sql AS 'SELECT $1';
     CREATE OR REPLACE FUNCTION extensions.gen_salt(text) RETURNS text
       LANGUAGE sql AS 'SELECT ''shim''';
+    CREATE OR REPLACE FUNCTION extensions.gen_salt(text, integer) RETURNS text
+      LANGUAGE sql AS 'SELECT ''shim''';
   `);
 
   const files = (await readdir(migrationsUrl))
@@ -191,7 +193,7 @@ async function directWritesDenied(db, userId, statements) {
 test('PK-03 S-01: pin_hash tertutup dan RPC karyawan tetap bekerja', async () => {
   const db = await createHostedDriftDatabase();
   const ids = await seedStore(db, { suffix: '71' });
-  const employee = await createEmployee(db, ids.owner, 'Budi 71', '1234');
+  const employee = await createEmployee(db, ids.owner, 'Budi 71', '123471');
 
   for (const role of roles) {
     const userId = ids[role];
@@ -244,25 +246,48 @@ test('PK-03 S-01: pin_hash tertutup dan RPC karyawan tetap bekerja', async () =>
       is_active: false,
     });
 
-    await db.query(`SELECT public.set_employee_pin($1, '5678');`, [employee.id]);
-    const verified = await db.query(
-      `SELECT public.verify_employee_pin($1, '5678') AS valid;`,
-      [employee.id],
+    await expectError(
+      () =>
+        db.query(`SELECT public.employee_clock_in($1, $2);`, [
+          employee.id,
+          '123471',
+        ]),
+      /nonaktif/,
     );
-    assert.equal(verified.rows[0].valid, false, 'karyawan nonaktif tidak lolos verifikasi');
+
+    await expectError(
+      () =>
+        db.query(`SELECT public.set_employee_pin($1, $2);`, [
+          employee.id,
+          '567871',
+        ]),
+      /Verifikasi PIN diperlukan/,
+    );
+    await expectError(
+      () =>
+        db.query(`SELECT public.verify_employee_pin($1, $2);`, [
+          employee.id,
+          '567871',
+        ]),
+      /does not exist|permission denied/i,
+    );
 
     await db.query(
       `UPDATE public.employees SET is_active = TRUE WHERE id = $1;`,
       [employee.id],
     );
-    const activeVerified = await db.query(
-      `SELECT public.verify_employee_pin($1, '5678') AS valid;`,
-      [employee.id],
-    );
-    assert.equal(activeVerified.rows[0].valid, true);
   });
 
-  const second = await createEmployee(db, ids.manager, 'Sari 71', '2468');
+  await asAuthenticated(db, ids.cashier, async () => {
+    const clocked = await db.query(
+      `SELECT public.employee_clock_in($1, $2) AS payload;`,
+      [employee.id, '123471'],
+    );
+    assert.equal(clocked.rows[0].payload.ok, true);
+    assert.equal(clocked.rows[0].payload.employee_id, employee.id);
+  });
+
+  const second = await createEmployee(db, ids.manager, 'Sari 71', '246871');
   assert.equal(second.name, 'Sari 71');
 
   for (const role of ['anon', 'authenticated']) {
@@ -406,13 +431,13 @@ test('PK-03 S-02: opname read-only dari klien dan alur RPC penuh tetap bekerja',
 test('PK-03 S-03: attendance_records hanya ditulis lewat RPC', async () => {
   const db = await createHostedDriftDatabase();
   const ids = await seedStore(db, { suffix: '74' });
-  const employee = await createEmployee(db, ids.owner, 'Rina 74', '1234');
-  const bypassEmployee = await createEmployee(db, ids.owner, 'Dodi 74', '5678');
+  const employee = await createEmployee(db, ids.owner, 'Rina 74', '123474');
+  const bypassEmployee = await createEmployee(db, ids.owner, 'Dodi 74', '567874');
 
   const record = await asAuthenticated(db, ids.cashier, async () => {
     const result = await db.query(
-      `SELECT public.employee_clock_in($1) AS payload;`,
-      [employee.id],
+      `SELECT public.employee_clock_in($1, $2) AS payload;`,
+      [employee.id, '123474'],
     );
     return result.rows[0].payload;
   });
@@ -447,8 +472,8 @@ test('PK-03 S-03: attendance_records hanya ditulis lewat RPC', async () => {
 
   await asAuthenticated(db, ids.cashier, async () => {
     const closed = await db.query(
-      `SELECT public.employee_clock_out($1) AS payload;`,
-      [record.id],
+      `SELECT public.employee_clock_out($1, $2) AS payload;`,
+      [employee.id, '123474'],
     );
     assert.ok(closed.rows[0].payload.clock_out);
   });

@@ -5,6 +5,8 @@ import '../../../utils/date_range.dart';
 import '../models/employee.dart';
 import '../models/employee_branch.dart';
 import '../models/attendance_record.dart';
+import '../models/clock_result.dart';
+import '../../pin/models/pin_models.dart';
 
 /// Explicit column list for employee queries.
 /// Never select pin_hash or *.
@@ -65,33 +67,6 @@ class AttendanceRepository {
   }
 
   // ============================================
-  // PIN VERIFICATION (via RPC)
-  // ============================================
-
-  /// Verifikasi PIN karyawan via server-side bcrypt
-  Future<bool> verifyPin(String employeeId, String inputPin) async {
-    try {
-      final result = await _supabase.rpc(
-        'verify_employee_pin',
-        params: {
-          'p_employee_id': employeeId,
-          'p_pin': inputPin,
-        },
-      );
-
-      return result as bool? ?? false;
-    } catch (e, stackTrace) {
-      AppLogger.error(
-        'Error verifying PIN for employee $employeeId',
-        tag: 'AttendanceRepository',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  }
-
-  // ============================================
   // ATTENDANCE RECORDS
   // ============================================
 
@@ -126,20 +101,29 @@ class AttendanceRepository {
     }
   }
 
-  /// Clock in via server RPC (uses server now(), idempotent)
-  Future<AttendanceRecord> clockIn(String employeeId) async {
+  /// Clock in via server RPC. PIN diverifikasi dan dihitung server.
+  Future<ClockResult> clockIn(String employeeId, String pin) async {
     try {
       final result = await _supabase.rpc(
         'employee_clock_in',
-        params: {'p_employee_id': employeeId},
+        params: {'p_employee_id': employeeId, 'p_pin': pin},
       );
+
+      final json = Map<String, dynamic>.from(result as Map);
+      final check = PinCheckResult.fromJson(json);
+      if (!check.ok) {
+        return ClockResult(check: check);
+      }
 
       AppLogger.info(
         'Employee $employeeId clocked in',
         tag: 'AttendanceRepository',
       );
 
-      return AttendanceRecord.fromJson(result as Map<String, dynamic>);
+      return ClockResult(
+        check: check,
+        record: AttendanceRecord.fromJson(json),
+      );
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error clocking in employee $employeeId',
@@ -151,23 +135,32 @@ class AttendanceRepository {
     }
   }
 
-  /// Clock out via server RPC (uses server now())
-  Future<AttendanceRecord> clockOut(String recordId) async {
+  /// Clock out via server RPC. PIN diverifikasi dan dihitung server.
+  Future<ClockResult> clockOut(String employeeId, String pin) async {
     try {
       final result = await _supabase.rpc(
         'employee_clock_out',
-        params: {'p_record_id': recordId},
+        params: {'p_employee_id': employeeId, 'p_pin': pin},
       );
 
+      final json = Map<String, dynamic>.from(result as Map);
+      final check = PinCheckResult.fromJson(json);
+      if (!check.ok) {
+        return ClockResult(check: check);
+      }
+
       AppLogger.info(
-        'Record $recordId clocked out',
+        'Employee $employeeId clocked out',
         tag: 'AttendanceRepository',
       );
 
-      return AttendanceRecord.fromJson(result as Map<String, dynamic>);
+      return ClockResult(
+        check: check,
+        record: AttendanceRecord.fromJson(json),
+      );
     } catch (e, stackTrace) {
       AppLogger.error(
-        'Error clocking out record $recordId',
+        'Error clocking out employee $employeeId',
         tag: 'AttendanceRepository',
         error: e,
         stackTrace: stackTrace,
@@ -276,9 +269,27 @@ class AttendanceRepository {
     }
   }
 
-  /// Set/reset PIN karyawan via RPC (hashed server-side)
-  Future<void> setPin(String employeeId, String newPin) async {
+  /// Set/reset PIN karyawan via RPC (hashed server-side).
+  ///
+  /// [actorPin] diverifikasi lebih dulu dengan tujuan 'reset_pin'; bukti
+  /// sekali pakai 60 detik dikonsumsi server.
+  Future<void> setPin(
+    String employeeId,
+    String newPin, {
+    required String actorPin,
+  }) async {
     try {
+      final proofResult = await _supabase.rpc(
+        'verify_my_pin',
+        params: {'p_pin': actorPin, 'p_purpose': 'reset_pin'},
+      );
+      final check = PinCheckResult.fromJson(
+        Map<String, dynamic>.from(proofResult as Map),
+      );
+      if (!check.ok) {
+        throw PinVerificationException(check);
+      }
+
       await _supabase.rpc(
         'set_employee_pin',
         params: {

@@ -234,7 +234,7 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
                     TextFormField(
                       controller: pinController,
                       decoration: const InputDecoration(
-                        labelText: 'PIN (4-6 digit)',
+                        labelText: 'PIN (6 digit)',
                         hintText: 'Masukkan PIN',
                         prefixIcon: Icon(Icons.lock_outline),
                       ),
@@ -248,8 +248,8 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
                         if (value == null || value.isEmpty) {
                           return 'PIN tidak boleh kosong';
                         }
-                        if (value.length < 4) {
-                          return 'PIN minimal 4 digit';
+                        if (value.length != 6) {
+                          return 'PIN harus 6 digit';
                         }
                         return null;
                       },

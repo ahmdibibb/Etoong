@@ -3,51 +3,31 @@ import 'package:flutter/material.dart';
 
 import '../../../config/app_theme.dart';
 
-/// Widget keypad angka custom untuk input PIN karyawan.
-/// Lebih cepat dari keyboard sistem — tap langsung.
-///
-/// Layout:
-/// ```
-/// [1] [2] [3]
-/// [4] [5] [6]
-/// [7] [8] [9]
-/// [X] [0] [✓]
-/// ```
-class PinKeypad extends StatefulWidget {
-  /// Callback saat PIN dikonfirmasi (tekan ✓)
+/// PIN pad angka 6 digit yang dipakai ulang: buat PIN, ganti PIN, lupa PIN,
+/// dan absensi. Menampilkan titik, tombol angka, hapus, dan pesan status.
+class PinPad extends StatefulWidget {
   final ValueChanged<String> onPinSubmitted;
-
-  /// Panjang maksimal PIN (default 6 digit)
   final int maxLength;
-
-  /// Panjang minimal PIN (default 4 digit)
   final int minLength;
-
-  /// Apakah sedang loading (disable keypad)
   final bool isLoading;
+  final String? statusMessage;
+  final VoidCallback? onStatusShown;
 
-  /// Pesan error — jika tidak null, tampilkan dan trigger shake
-  final String? errorMessage;
-
-  /// Callback saat error sudah ditampilkan (untuk reset error di parent)
-  final VoidCallback? onErrorShown;
-
-  const PinKeypad({
+  const PinPad({
     super.key,
     required this.onPinSubmitted,
     this.maxLength = 6,
-    this.minLength = 4,
+    this.minLength = 6,
     this.isLoading = false,
-    this.errorMessage,
-    this.onErrorShown,
+    this.statusMessage,
+    this.onStatusShown,
   });
 
   @override
-  State<PinKeypad> createState() => _PinKeypadState();
+  State<PinPad> createState() => _PinPadState();
 }
 
-class _PinKeypadState extends State<PinKeypad>
-    with SingleTickerProviderStateMixin {
+class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   String _pin = '';
 
   late final AnimationController _shakeController;
@@ -66,10 +46,9 @@ class _PinKeypadState extends State<PinKeypad>
   }
 
   @override
-  void didUpdateWidget(covariant PinKeypad oldWidget) {
+  void didUpdateWidget(covariant PinPad oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Trigger shake dan reset saat errorMessage berubah dari null ke sesuatu
-    if (widget.errorMessage != null && oldWidget.errorMessage == null) {
+    if (widget.statusMessage != null && oldWidget.statusMessage == null) {
       _triggerShake();
     }
   }
@@ -77,8 +56,6 @@ class _PinKeypadState extends State<PinKeypad>
   void _triggerShake() {
     _shakeController.forward().then((_) {
       _shakeController.reset();
-      setState(() => _pin = '');
-      widget.onErrorShown?.call();
     });
   }
 
@@ -91,6 +68,8 @@ class _PinKeypadState extends State<PinKeypad>
   void _onDigitPressed(String digit) {
     if (widget.isLoading) return;
     if (_pin.length >= widget.maxLength) return;
+    // Pesan lama hilang begitu pengguna mulai mengetik lagi.
+    if (widget.statusMessage != null) widget.onStatusShown?.call();
     setState(() => _pin += digit);
   }
 
@@ -103,35 +82,35 @@ class _PinKeypadState extends State<PinKeypad>
   void _onSubmitPressed() {
     if (widget.isLoading) return;
     if (_pin.length < widget.minLength) return;
-    widget.onPinSubmitted(_pin);
+    final pin = _pin;
+    setState(() => _pin = '');
+    widget.onPinSubmitted(pin);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // ─── PIN Dots Display ───
-        _buildPinDots(),
-
-        const SizedBox(height: 8),
-
-        // ─── Error Message ───
-        _buildErrorMessage(),
-
-        const SizedBox(height: 16),
-
-        // ─── Keypad Grid ───
-        _buildKeypad(),
-      ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildPinDots(),
+            const SizedBox(height: 8),
+            _buildStatus(),
+            const SizedBox(height: 16),
+            _buildKeypad(),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildPinDots() {
+    final hasError = widget.statusMessage != null;
     return AnimatedBuilder(
       animation: _shakeAnimation,
       builder: (context, child) {
-        // Shake horizontal effect
         final shakeOffset = sin(_shakeAnimation.value * pi * 4) * 8;
         return Transform.translate(
           offset: Offset(shakeOffset, 0),
@@ -147,9 +126,7 @@ class _PinKeypadState extends State<PinKeypad>
           color: AppColors.surfaceLight,
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: Border.all(
-            color: widget.errorMessage != null
-                ? AppColors.error
-                : AppColors.border,
+            color: hasError ? AppColors.error : AppColors.border,
           ),
         ),
         child: Row(
@@ -165,15 +142,11 @@ class _PinKeypadState extends State<PinKeypad>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isFilled
-                      ? (widget.errorMessage != null
-                            ? AppColors.error
-                            : AppColors.goldBase)
+                      ? (hasError ? AppColors.error : AppColors.goldBase)
                       : Colors.transparent,
                   border: Border.all(
                     color: isFilled
-                        ? (widget.errorMessage != null
-                              ? AppColors.error
-                              : AppColors.goldBase)
+                        ? (hasError ? AppColors.error : AppColors.goldBase)
                         : AppColors.textMuted,
                     width: 2,
                   ),
@@ -186,12 +159,14 @@ class _PinKeypadState extends State<PinKeypad>
     );
   }
 
-  Widget _buildErrorMessage() {
+  Widget _buildStatus() {
+    final message = widget.statusMessage;
     return SizedBox(
       height: 20,
-      child: widget.errorMessage != null
+      child: message != null
           ? Text(
-              widget.errorMessage!,
+              message,
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
@@ -221,7 +196,6 @@ class _PinKeypadState extends State<PinKeypad>
         const SizedBox(height: 10),
         _buildKeypadRow(['7', '8', '9']),
         const SizedBox(height: 10),
-        // Baris terakhir: [X] [0] [✓]
         Row(
           children: [
             Expanded(

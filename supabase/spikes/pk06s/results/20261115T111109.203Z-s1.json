@@ -1,0 +1,233 @@
+{
+  "stage": "s1",
+  "started_at": "2026-11-15T11:10:37.631Z",
+  "target": {
+    "ref": "yxqfxlcduvbfbfyrpvbg",
+    "name": "Etoong Dev"
+  },
+  "allow_permanent_sales": true,
+  "actions_hosted": [
+    "deploy spike-pk06s-session dengan verify_jwt=false",
+    "buat satu akun Pemilik fixture",
+    "buat dua akun internal dan bersihkan toko placeholder yang aman",
+    "simpan dua hash token perangkat di app_metadata Pemilik",
+    "buka satu shift fixture dengan opening 0",
+    "buat satu penjualan dan satu void fixture"
+  ],
+  "criteria": {
+    "1": {
+      "status": "LULUS",
+      "deployed_without_docker": true,
+      "service_role_available": true,
+      "service_role_length": 41
+    },
+    "2": {
+      "status": "GAGAL",
+      "old_trigger_artifacts": [
+        {
+          "role": "cashier",
+          "stores": 1,
+          "organizations": 1,
+          "registers": 1,
+          "product_categories": 3,
+          "profiles": 1,
+          "store_ids": [
+            "b375ca09-6520-405a-9a6b-0485738b6e29"
+          ],
+          "organization_ids": [
+            "b375ca09-6520-405a-9a6b-0485738b6e29"
+          ]
+        },
+        {
+          "role": "manager",
+          "stores": 1,
+          "organizations": 1,
+          "registers": 1,
+          "product_categories": 3,
+          "profiles": 1,
+          "store_ids": [
+            "b4be826d-75fe-4372-864b-e2065d2d1bd4"
+          ],
+          "organization_ids": [
+            "b4be826d-75fe-4372-864b-e2065d2d1bd4"
+          ]
+        }
+      ],
+      "local_proposed_trigger": "LULUS"
+    },
+    "3": {
+      "status": "LULUS",
+      "jwt_subject_matches_employee": true,
+      "permissions": {
+        "cashier_pos_sell": true,
+        "cashier_pos_void": false,
+        "manager_pos_void": true
+      },
+      "shift_opened_by_employee": true,
+      "transaction_id": "b90b9162-c981-49ee-b724-18c49f4581cc",
+      "email_send_calls": 0,
+      "old_cashier_token_after_device_user_switch": true
+    },
+    "4": {
+      "status": "GAGAL",
+      "sequential_wrong_statuses": [
+        401,
+        401,
+        401,
+        401,
+        401
+      ],
+      "locked_until_set": true,
+      "other_device_after_lock_status": 401,
+      "parallel_attempts": 10,
+      "parallel_failed_counter": 1,
+      "metadata_atomic": false,
+      "after_expiry_wrong_status": 401,
+      "after_expiry_wrong_counter": 6,
+      "after_expiry_wrong_relocked": true,
+      "after_expiry_correct_status": 200,
+      "after_expiry_correct_counter": 0,
+      "expiry_behavior": "Tidak reset saat waktu kunci lewat; PIN salah berikutnya menaikkan counter dan mengunci lagi. PIN benar mereset counter."
+    },
+    "5": {
+      "status": "SEBAGIAN",
+      "revoked_device_status": 401,
+      "inactive_login_status": 401,
+      "active_token_permission_after_inactive": false,
+      "access_token_seconds_remaining_after_inactive": 3591,
+      "refresh_after_ban_status": 400,
+      "revocation_login_race_attempts": 10,
+      "revocation_token_resurrections": 2,
+      "revocation_race": [
+        {
+          "login_status": 200,
+          "revoke_status": 200,
+          "token_resurrected": true
+        },
+        {
+          "login_status": 200,
+          "revoke_status": 200,
+          "token_resurrected": true
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        },
+        {
+          "login_status": 401,
+          "revoke_status": 200,
+          "token_resurrected": false
+        }
+      ]
+    },
+    "6": {
+      "status": "BELUM",
+      "note": "Menunggu approval burst test terpisah"
+    },
+    "7": {
+      "status": "SEBAGIAN",
+      "expires_in": 3600,
+      "refresh_status": 200,
+      "refresh_rotated": true,
+      "old_refresh_reuse_status": 200,
+      "settings_external_evidence": true
+    },
+    "8": {
+      "status": "LULUS",
+      "mailer_autoconfirm": false,
+      "external_email_enabled": true,
+      "email_send_calls": 0,
+      "internal_users_confirmed_at_create": true
+    },
+    "9": {
+      "status": "LULUS",
+      "measurements": 20,
+      "cold_ms": 592.37,
+      "warm_p50_ms": 379.14,
+      "warm_p95_ms": 704.92,
+      "warm_max_ms": 704.92,
+      "list_users_p50_ms": 33.93,
+      "list_users_p95_ms": 51.21,
+      "list_users_pages_max": 1,
+      "bcrypt_p50_ms": 84.95,
+      "bcrypt_p95_ms": 93.3,
+      "generate_link_p50_ms": 27.26,
+      "generate_link_p95_ms": 64.89,
+      "verify_otp_p50_ms": 46.31,
+      "verify_otp_p95_ms": 118.01,
+      "function_p50_ms": 278.47,
+      "function_p95_ms": 358.27,
+      "measured_from": "mesin pelaksana ke ap-southeast-1"
+    }
+  },
+  "fixture": {
+    "labels": [
+      "zz-spike-1794741043276",
+      "ZZ SPIKE PK-06S"
+    ],
+    "owner_user_id": "58c3489d-7f9e-4884-8088-0956beddb8ce",
+    "internal_users": [
+      {
+        "id": "b375ca09-6520-405a-9a6b-0485738b6e29",
+        "role": "cashier"
+      },
+      {
+        "id": "b4be826d-75fe-4372-864b-e2065d2d1bd4",
+        "role": "manager"
+      }
+    ],
+    "store_id": "58c3489d-7f9e-4884-8088-0956beddb8ce",
+    "shift_id": "2c969903-a908-4b96-8c1b-74476905354c",
+    "transaction_id": "b90b9162-c981-49ee-b724-18c49f4581cc",
+    "known_permanent_data": {
+      "stores": 1,
+      "auth_users": 3,
+      "cash_shifts": 1,
+      "sales": 1
+    }
+  },
+  "enrollment_bcrypt": [
+    {
+      "role": "cashier",
+      "bcrypt_ms": 114.14,
+      "function_ms": 558.53
+    },
+    {
+      "role": "manager",
+      "bcrypt_ms": 91.64,
+      "function_ms": 385.69
+    }
+  ],
+  "finished_at": "2026-11-15T11:11:09.203Z"
+}

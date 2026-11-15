@@ -70,7 +70,7 @@ Semua dari PO, 12 sampai 13 November 2026. Rinciannya di Blueprint bagian 8 dan 
 - Aksi Pemilik paling sensitif (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Pemilik) meminta kata sandi akun.
 - Kasir hanya melihat transaksi miliknya (hari berjalan).
 - Absensi disatukan dengan daftar karyawan dan satu PIN (`D-05`).
-- Spike `PK-06s` wajib lulus sebelum `PK-06b`. Cadangan bila gagal: karyawan dengan email (pendekatan A).
+- Spike `PK-06s` sudah selesai dengan rekomendasi GO bersyarat untuk PK-06b dan PK-06c. Cadangan pendekatan A (karyawan dengan email) tidak dipicu karena kriteria 3 dan 6 lulus.
 
 **Kas dan shift** (Blueprint Lampiran F)
 - P1: snapshot shift yang sudah tutup tidak pernah berubah.
@@ -98,7 +98,7 @@ Alasan urutan: keamanan data sebelum ada karyawan nyata; spike sebelum PK-06b ka
 | Fase 0 | Dokumen sesuai keputusan PO | `DOC-01` sampai `DOC-04` | — | Selesai |
 | **PK-01** | M2D: koreksi pasca-tutup, sumber dana pengeluaran, perbaikan layar shift | `P-08`; sebagian `S-06` | — | Besar |
 | **PK-03** | Hardening data (H1) | `S-01`, `S-02`, `S-03` (tulis langsung), `S-04`, `S-11` | PK-01 | Sedang |
-| **PK-06s** | Spike akun internal dan sesi dari server | keputusan go atau no-go | PK-03; approval deploy ke `Etoong Dev` | Kecil-sedang |
+| **PK-06s** | Spike akun internal dan sesi dari server | keputusan GO bersyarat PK-06b/PK-06c | PK-03; approval deploy ke `Etoong Dev` | Selesai |
 | **PK-06a** | PIN per akun di server | `S-03` sisa, `P-21`, `D-13` | PK-03 | Sedang |
 | **PK-02** | M2E: Laporan Tutup Kasir, PIN tutup kasir, cetak, gate Buka Kasir | `P-09` | PK-01, PK-06a | Besar |
 | **PK-04** | Penegakan role (R1) | `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, `P-15`, `P-22` | PK-03 | Besar (dipecah) |
@@ -121,7 +121,9 @@ Paket berukuran Besar dipecah menjadi sub-paket sebelum dikerjakan, dengan satu 
 | Fase 0 (docs) | Selesai | Blueprint v0.8, PRD 1.1.2, `PRODUCT.md` jadi penunjuk, `README.md` memuat PRD dan Blueprint. |
 | PK-01 | **Deployed ke Etoong Dev** | T1 sampai T10 selesai. Gate lokal dan hosted lulus; smoke tulis M2D dilewati. Bukan device tested, UAT passed, atau production ready. |
 | PK-03 | **Deployed ke Etoong Dev** | T1 sampai T8 dan Fase B selesai. History 24/24, policy/grant/fungsi serta row count terverifikasi read-only. Smoke tulis tidak dijalankan. |
-| PK-06s dan seterusnya | Belum dimulai | |
+| PK-06s | **Selesai (S1-S4)** | T1-T3 selesai. Rekomendasi GO bersyarat PK-06b/PK-06c. Fungsi spike sudah dihapus; `functions list` kosong. |
+| PK-06a | **Fase A selesai, terverifikasi lokal** | T1-T6 selesai untuk Fase A: migration `20261116000000_phase2_12_pin_server_side.sql`, 23 test PIN, Flutter 511/511, PGlite 233/233, fresh build 40 sumber/35 tabel/139 fungsi, smoke lulus. Fase B `db push` menunggu approval PO. |
+| PK-02 dan seterusnya | Belum dimulai | `OPS-ROLLOUT.T1` belum dikerjakan. |
 
 **Hasil terverifikasi untuk PK-01 (lokal, 14 November 2026):**
 - `flutter analyze`: 0 isu.
@@ -224,8 +226,8 @@ dijalankan. Paket bukti:
 
 Kode spike bersifat sekali pakai dan dilabeli jelas. Mengubahnya menjadi kode produk adalah permintaan baru.
 
-- [ ] **PK-06s.T1** Rancang percobaan dan minta approval PO (daftar yang akan di-deploy, secret yang dibaca, data uji, rencana pembersihan).
-- [ ] **PK-06s.T2** Jalankan 9 kriteria di Blueprint `D-17`, dilaporkan satu per satu (lulus atau gagal beserta bukti):
+- [x] **PK-06s.T1** Rancang percobaan dan minta approval PO (daftar yang akan di-deploy, secret yang dibaca, data uji, rencana pembersihan).
+- [x] **PK-06s.T2** Jalankan 9 kriteria di Blueprint `D-17`, dilaporkan satu per satu (lulus atau gagal beserta bukti):
   1. Edge Function dapat di-deploy ke `Etoong Dev` dan membaca secret service role.
   2. `createUser` untuk akun internal berhasil; trigger `handle_new_user` tidak membuat toko, organisasi, register, atau kategori placeholder untuk akun itu.
   3. Sesi karyawan terbentuk dari token perangkat + PIN tanpa ada surel terkirim; RPC yang ada bekerja sebagai karyawan itu (buka shift `opened_by`, checkout `cashier_id = auth.uid()`, izin diterima atau ditolak sesuai role).
@@ -235,9 +237,59 @@ Kode spike bersifat sekali pakai dan dilabeli jelas. Mengubahnya menjadi kode pr
   7. Masa berlaku sesi dan perilaku refresh bagi karyawan yang idle lama.
   8. Pengaturan "Confirm email" dan penyedia email project tidak mengubah hasil.
   9. Waktu masuk (pilih nama + PIN sampai sesi siap) di jaringan seluler biasa; target di bawah 2 detik [usul].
-- [ ] **PK-06s.T3** Laporan singkat: hasil tiap kriteria dan rekomendasi go atau no-go. Bersihkan data uji dan fungsi spike sesuai rencana yang disetujui.
+- [x] **PK-06s.T3** Laporan singkat: hasil tiap kriteria dan rekomendasi go atau no-go. Bersihkan data uji dan fungsi spike sesuai rencana yang disetujui.
 
 **Aturan keputusan:** bila kriteria 3 atau 6 gagal, pakai pendekatan A (karyawan dengan email) dan Blueprint direvisi. PO memutuskan.
+
+**Status akhir setelah S4, 15 November 2026:** L1 dan L2 lulus 3/3 di PGlite.
+SQL usulan `handle_new_user` mempertahankan bootstrap akun biasa, sedangkan
+akun bertanda internal hanya membuat profil; setelah assignment oleh service,
+izin role berfungsi. Sepuluh increment paralel dengan
+`UPDATE ... failed = failed + 1 RETURNING` menghasilkan 1 sampai 10 tanpa
+kehilangan, sedangkan simulasi metadata read-modify-write kehilangan satu
+increment. Baseline sebelum spike: analyze 0 isu, Flutter 500/500, PGlite
+210/210, fresh 39 sumber/33 tabel/132 fungsi, smoke lulus.
+
+S1 deployed dengan CLI 3.0.0 memakai `--remote=yxqfxlcduvbfbfyrpvbg`,
+`--use-api`, dan `--yes`. Status kriteria setelah S3: 1 lulus, 2 gagal,
+3 lulus, 4 gagal, 5 sebagian, 6 lulus, 7 sebagian, 8 lulus, 9 lulus. State app metadata tidak
+atomik: 10 percobaan paralel menyimpan counter 1 dan balapan pencabutan
+menghidupkan token lagi 2/10. S2 mencabut membership, menonaktifkan toko, dan
+memban tiga akun; ledger tidak dihapus. S3 membuktikan 6/6 pergantian
+realistis, burst 30 verifikasi, 429 pada permintaan ke-31, dan pemulihan satu
+request setelah 10,2 detik. PIN RPC berhasil 60/60 sebelum dan 10/10 saat Auth
+dibatasi. Rekomendasi akhir: GO bersyarat PK-06b/PK-06c; app metadata untuk
+state keamanan NO-GO. S4 menghapus fungsi `spike-pk06s-session`; `functions
+list` mengembalikan `[]`. Source dipindah ke
+`supabase/spikes/pk06s/function/index.ts`, folder `supabase/functions` dihapus.
+Data fixture berledger tetap disimpan.
+Laporan: `docs/PK06S_SPIKE_REPORT.md`.
+
+**Syarat GO yang mengikat paket berikutnya:**
+
+- `PK-06a`: hash PIN, counter gagal, dan `locked_until` di Postgres dengan
+  operasi atomik; verifikasi PIN lewat RPC tanpa memakai kuota Auth.
+- `PK-06b`: `handle_new_user` mengenali akun internal; PIN awal ditetapkan
+  Pemilik atau Manajer bersesi, bukan operasi `enroll`.
+- `PK-06c`: tabel perangkat Postgres berindeks, revoke atomik, status aktif
+  diperiksa server-side, dan batas laju sendiri. App metadata dan `listUsers`
+  dilarang untuk state keamanan.
+- `OPS-ROLLOUT.T1`: rencana rollout per client wajib ada sebelum client
+  pertama; lihat task di bawah.
+
+---
+
+### OPS-ROLLOUT: rollout per client
+
+**Tujuan:** setiap client baru mendapat urutan deploy yang sama dan tidak
+melewatkan pengaturan Auth yang menjadi syarat keamanan.
+
+- [ ] **OPS-ROLLOUT.T1** Rencana rollout per client: urutan migration, deploy
+  Edge Function, dan pengaturan Auth. Belum dikerjakan.
+
+**Syarat selesai:** rencana memuat urutan migration, daftar Edge Function yang
+di-deploy, pengaturan Auth yang wajib (konfirmasi email, penyedia email, batas
+laju), dan langkah verifikasi setelah rollout.
 
 ---
 
@@ -245,15 +297,18 @@ Kode spike bersifat sekali pakai dan dilabeli jelas. Mengubahnya menjadi kode pr
 
 **Tujuan:** PIN di-hash dan diverifikasi di server, dengan kunci percobaan, ganti PIN sendiri, step-up, dan absensi yang memverifikasi PIN di server. **Menutup:** `S-03` sisa, `P-21`, `D-13`. **Bergantung pada:** PK-03.
 
-- [ ] **PK-06a.T1** Rancang penyimpanan PIN per akun (hash bcrypt, tidak terbaca klien), kunci percobaan (5 salah berturut-turut mengunci 15 menit, dihitung server), dan kontrak RPC. Laporkan rancangan ke penyusun sebelum menulis migration.
-- [ ] **PK-06a.T2** Test merah: PIN salah 5 kali mengunci akun; kunci tidak bisa dilewati; PIN tidak pernah terbaca klien.
-- [ ] **PK-06a.T3** Migration dan RPC: buat PIN, ganti PIN sendiri (butuh PIN lama), verifikasi PIN untuk step-up (mengembalikan bukti singkat yang dipakai RPC sensitif), reset PIN (Pemilik; Manajer hanya untuk Kasir, Gudang, Staf).
-- [ ] **PK-06a.T4** Absensi: clock-in dan clock-out memverifikasi PIN di server dan memakai batas percobaan server. Hapus batas percobaan di klien (`attendance_screen.dart`).
-- [ ] **PK-06a.T5** Flutter: komponen PIN pad 6 digit, layar ganti PIN, wajib membuat PIN pada masuk berikutnya untuk akun email yang sudah ada. Layout HP dan tablet.
-- [ ] **PK-06a.T6** Dokumen, gate, paket review `db push`.
+- [x] **PK-06a.T1** Rancang penyimpanan PIN per akun (hash bcrypt, tidak terbaca klien), kunci percobaan (5 salah berturut-turut mengunci 15 menit, dihitung server), dan kontrak RPC. Laporkan rancangan ke penyusun sebelum menulis migration.
+- [x] **PK-06a.T2** Test merah: PIN salah 5 kali mengunci akun; kunci tidak bisa dilewati; PIN tidak pernah terbaca klien. Bukti: dengan migration disembunyikan, 23/23 test baru gagal (pass 0, fail 23).
+- [x] **PK-06a.T3** Migration dan RPC: buat PIN, ganti PIN sendiri (butuh PIN lama), verifikasi PIN untuk step-up (mengembalikan bukti singkat yang dipakai RPC sensitif), reset PIN (Pemilik; Manajer hanya untuk Kasir, Gudang, Staf).
+- [x] **PK-06a.T4** Absensi: clock-in dan clock-out memverifikasi PIN di server dan memakai batas percobaan server. Hapus batas percobaan di klien (`attendance_screen.dart`).
+- [x] **PK-06a.T5** Flutter: komponen PIN pad 6 digit, layar ganti PIN, wajib membuat PIN pada masuk berikutnya untuk akun email yang sudah ada. Layout HP dan tablet.
+- [x] **PK-06a.T6** Dokumen, gate, paket review `db push`. Fase B belum dijalankan.
 
 **Syarat selesai:** tidak ada jalur klien yang membaca atau membandingkan hash PIN; batas percobaan terbukti di test.
-**Di luar lingkup:** karyawan tanpa email, perangkat terdaftar, kunci otomatis (PK-06b dan PK-06c).
+**Syarat dari PK-06s:** hash, counter gagal, dan waktu kunci berada di Postgres dengan satu operasi atomik; verifikasi PIN lewat RPC dan tidak mengonsumsi kuota `verifyOtp`.
+**Di luar lingkup:** karyawan tanpa email, perangkat terdaftar, kunci otomatis (PK-06b dan PK-06c); bukti PIN pada void, tutup kasir, dan tutup paksa; migrasi karyawan lama; akun internal; izin baru.
+
+**Hasil Fase A (16 November 2026):** `docs/PK06A_PIN_SERVER_DB_PUSH_REVIEW.md`. Test merah 0/23 lalu hijau 23/23; Flutter 511/511; PGlite 233/233; fresh build 40 sumber, 35 tabel, 139 fungsi; smoke lulus. Keterbatasan: PGlite memakai shim `crypt`/`gen_salt` sehingga tidak menguji kekuatan bcrypt maupun konkurensi koneksi nyata; `must_change` belum menggerbang router; karyawan lama belum dimigrasi.
 
 ---
 
@@ -301,6 +356,8 @@ Kode spike bersifat sekali pakai dan dilabeli jelas. Mengubahnya menjadi kode pr
 
 **Tujuan:** Pemilik (dan Manajer dalam batasnya) menambah karyawan tanpa email; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan. **Menutup:** `P-05`, `P-06`, `S-05`, `S-13`, `D-05`. **Bergantung pada:** PK-06a, PK-04, PK-06s lulus. **Dipecah** menjadi tiga sub-paket.
 
+**Syarat GO dari PK-06s:** `handle_new_user` mengenali akun internal dan tidak membuat placeholder; PIN awal ditetapkan Pemilik atau Manajer yang memiliki sesi, bukan operasi `enroll`.
+
 **PK-06b-1 (server)**
 - [ ] **T1** Edge Function tambah karyawan: pemanggil Pemilik atau Manajer (Manajer hanya target Kasir, Gudang, Staf); `auth.admin.createUser` dengan email sintetis, `email_confirm: true`, sandi acak dibuang, penanda di metadata. Membuat profil, keanggotaan toko, baris karyawan (`employees.user_id`), hash PIN awal.
 - [ ] **T2** `handle_new_user` mengenali akun internal (tidak membuat toko, organisasi, register, atau kategori placeholder).
@@ -321,6 +378,8 @@ Kode spike bersifat sekali pakai dan dilabeli jelas. Mengubahnya menjadi kode pr
 ### PK-06c: perangkat terdaftar, nama + PIN, kunci otomatis
 
 **Tujuan:** pengalaman perangkat bersama: masuk lewat nama + PIN, ganti pengguna, kunci otomatis. **Bergantung pada:** PK-06b; review keamanan. **Dipecah** menjadi sub-paket.
+
+**Syarat GO dari PK-06s:** tabel perangkat Postgres berindeks dan revoke atomik; status aktif dan membership diperiksa server pada setiap RPC sensitif; fungsi publik punya batas laju sendiri. App metadata dan `listUsers` dilarang untuk menyimpan atau mencari state keamanan.
 
 **PK-06c-1 (server dan perangkat)**
 - [ ] **T1** Tabel dan pendaftaran perangkat (token acak, hanya hash disimpan, terikat satu toko, bernama, "terakhir dipakai", dapat dicabut). Jumlah tidak dibatasi; token berlaku sampai dicabut. Daftar dan cabut hanya Pemilik, dengan kata sandi akun.
@@ -432,7 +491,7 @@ Satu laporan per paket (atau per sub-paket). Singkat dan polos.
 | 1 | Isi Atur Toko langkah 2/2 dan apakah "Lama Beroperasi" dipakai (Blueprint bagian 11 butir 3) | PK-05 |
 | 2 | Hak Akses per role dan layar input modal awal belum punya gambar acuan (butir 10) | PK-02 (layar modal awal) dan PK-04 (opsional) |
 | 3 | Daftar final jenis usaha (Lampiran D) dan sumber data provinsi dan kota | PK-05 |
-| 4 | Approval deploy Edge Function ke `Etoong Dev` untuk spike | PK-06s |
+| 4 | Rencana rollout per client (migration, Edge Function, pengaturan Auth) `OPS-ROLLOUT.T1` | client pertama |
 | 5 | Persetujuan paket review `db push` PK-01 (dan paket-paket berikutnya) | setiap push ke hosted |
 | 6 | Daftar HP, tablet, dan printer acuan; perangkat acuan untuk ukur kinerja | UAT |
 | 7 | Persetujuan metrik keberhasilan PRD 3.2 (M1 sampai M7, berlabel [usul]) | UAT |
@@ -448,8 +507,8 @@ Perbarui tabel ini setiap kali laporan lulus review. Isi kolom hanya dengan bukt
 | Fase 0 | Selesai | — | — | 13 Nov 2026 | |
 | PK-01 | Deployed ke Etoong Dev (T1-T10) | Lokal: analyze 0 isu, Flutter 484/484, PGlite 203/203, fresh/smoke/verify lulus. Hosted: Gate 0-3, objek, trigger, RLS/grant, history 23/23, row count 33/33 lulus | Sudah, `20261114000000` | 15 Nov 2026 | Backup `20261114_002908_pra_M2D`; smoke tulis dilewati; bukan device tested/UAT/production ready |
 | PK-03 | Belum | | Belum | | |
-| PK-06s | Belum | | n/a (butuh approval deploy) | | |
-| PK-06a | Belum | | Belum | | |
+| PK-06s | Selesai (S1-S4) | Lokal 3/3 dan gate tetap; hosted 1 L, 2 G, 3 L, 4 G, 5 S, 6 L, 7 S, 8 L, 9 L | n/a, hanya Edge Function; sudah dihapus, `functions list` kosong | 15 Nov 2026 | GO bersyarat PK-06b/c; data fixture berledger dipertahankan; `OPS-ROLLOUT.T1` belum |
+| PK-06a | Fase A selesai, terverifikasi lokal | Lokal: analyze 0 isu, Flutter 511/511, PGlite 233/233, fresh 40 sumber/35 tabel/139 fungsi, smoke lulus, `tool/verify.sh` lulus, `git diff --check` lulus | Belum (menunggu approval Fase B) | 16 Nov 2026 | 23 test PIN merah 0/23 lalu hijau 23/23; PGlite memakai shim bcrypt; `must_change` belum menggerbang router |
 | PK-02 | Belum | | Belum | | |
 | PK-04 | Belum | | Belum | | |
 | PK-06b | Belum | | Belum | | |

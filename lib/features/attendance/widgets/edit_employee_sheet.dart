@@ -295,6 +295,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
   void _showResetPinDialog() {
     final pinController = TextEditingController();
     final confirmController = TextEditingController();
+    final actorPinController = TextEditingController();
     final formKey = GlobalKey<FormState>();
     bool isResetting = false;
 
@@ -332,9 +333,29 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
+                      controller: actorPinController,
+                      decoration: const InputDecoration(
+                        labelText: 'PIN Anda (6 digit)',
+                        prefixIcon: Icon(Icons.verified_user_outlined),
+                      ),
+                      keyboardType: TextInputType.number,
+                      obscureText: true,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(6),
+                      ],
+                      validator: (v) {
+                        if (v == null || v.length != 6) {
+                          return 'PIN Anda harus 6 digit';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
                       controller: pinController,
                       decoration: const InputDecoration(
-                        labelText: 'PIN Baru (4-6 digit)',
+                        labelText: 'PIN Baru (6 digit)',
                         prefixIcon: Icon(Icons.lock_outline),
                       ),
                       keyboardType: TextInputType.number,
@@ -347,8 +368,8 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                         if (v == null || v.isEmpty) {
                           return 'PIN tidak boleh kosong';
                         }
-                        if (v.length < 4) {
-                          return 'PIN minimal 4 digit';
+                        if (v.length != 6) {
+                          return 'PIN harus 6 digit';
                         }
                         return null;
                       },
@@ -399,6 +420,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                             await repository.setPin(
                               widget.employee.id,
                               pinController.text,
+                              actorPin: actorPinController.text,
                             );
 
                             if (context.mounted) {

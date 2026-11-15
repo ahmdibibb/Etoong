@@ -36,18 +36,18 @@ async function createEmployee(db, name, pin) {
   return result.rows[0].employee;
 }
 
-async function clockIn(db, employeeId) {
+async function clockIn(db, employeeId, pin) {
   const result = await db.query(
-    `SELECT public.employee_clock_in($1) AS record;`,
-    [employeeId],
+    `SELECT public.employee_clock_in($1, $2) AS record;`,
+    [employeeId, pin],
   );
   return result.rows[0].record;
 }
 
-async function clockOut(db, recordId) {
+async function clockOut(db, employeeId, pin) {
   const result = await db.query(
-    `SELECT public.employee_clock_out($1) AS record;`,
-    [recordId],
+    `SELECT public.employee_clock_out($1, $2) AS record;`,
+    [employeeId, pin],
   );
   return result.rows[0].record;
 }
@@ -111,7 +111,7 @@ test('Phase 5 absensi: create_employee mengisi organization dan home branch', as
   const org = await orgOf(db, a.store);
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Budi', '1234');
+  const employee = await createEmployee(db, 'Budi', '123451');
 
   assert.equal(employee.organization_id, org);
   assert.equal(employee.store_id, a.store);
@@ -131,15 +131,15 @@ test('Phase 5 absensi: cashier boleh clock, tidak boleh kelola karyawan', async 
   const a = await seedStore(db, { suffix: '52' });
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Sari', '4321');
+  const employee = await createEmployee(db, 'Sari', '432152');
 
   await actAs(db, a.cashier);
   await expectError(
-    () => createEmployee(db, 'Tidak Boleh', '9999'),
+    () => createEmployee(db, 'Tidak Boleh', '999952'),
     /Akses|ditolak/,
   );
 
-  const record = await clockIn(db, employee.id);
+  const record = await clockIn(db, employee.id, '432152');
   assert.equal(record.employee_id, employee.id);
   assert.equal(record.employees.name, 'Sari');
 });
@@ -149,10 +149,10 @@ test('Phase 5 absensi: clock-in idempoten per hari dengan tanggal Jakarta', asyn
   const a = await seedStore(db, { suffix: '53' });
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Andi', '1111');
+  const employee = await createEmployee(db, 'Andi', '111153');
 
-  const first = await clockIn(db, employee.id);
-  const second = await clockIn(db, employee.id);
+  const first = await clockIn(db, employee.id, '111153');
+  const second = await clockIn(db, employee.id, '111153');
   assert.equal(second.id, first.id);
 
   const stored = await db.query(
@@ -180,13 +180,13 @@ test('Phase 5 absensi: clock-out hanya sekali', async () => {
   const a = await seedStore(db, { suffix: '54' });
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Rina', '2222');
-  const record = await clockIn(db, employee.id);
+  const employee = await createEmployee(db, 'Rina', '222254');
+  await clockIn(db, employee.id, '222254');
 
-  const closed = await clockOut(db, record.id);
+  const closed = await clockOut(db, employee.id, '222254');
   assert.ok(closed.clock_out);
 
-  await expectError(() => clockOut(db, record.id), /sudah clock out/);
+  await expectError(() => clockOut(db, employee.id, '222254'), /sudah clock out/);
 });
 
 test('Phase 5 absensi: karyawan nonaktif tidak bisa clock-in', async () => {
@@ -194,13 +194,13 @@ test('Phase 5 absensi: karyawan nonaktif tidak bisa clock-in', async () => {
   const a = await seedStore(db, { suffix: '55' });
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Joko', '3333');
+  const employee = await createEmployee(db, 'Joko', '333355');
   await db.query(
     `UPDATE public.employees SET is_active = FALSE WHERE id = $1;`,
     [employee.id],
   );
 
-  await expectError(() => clockIn(db, employee.id), /nonaktif/);
+  await expectError(() => clockIn(db, employee.id, '333355'), /nonaktif/);
 });
 
 test('Phase 5 absensi: assignment cabang kedua dalam organisasi yang sama', async () => {
@@ -216,7 +216,7 @@ test('Phase 5 absensi: assignment cabang kedua dalam organisasi yang sama', asyn
   });
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Maya', '4444');
+  const employee = await createEmployee(db, 'Maya', '444456');
 
   const assigned = await db.query(
     `SELECT public.assign_employee_branch($1, $2, TRUE) AS result;`,
@@ -235,14 +235,14 @@ test('Phase 5 absensi: assignment cabang kedua dalam organisasi yang sama', asyn
     branch2,
     a.owner,
   ]);
-  const record = await clockIn(db, employee.id);
+  const record = await clockIn(db, employee.id, '444456');
   assert.equal(record.employee_id, employee.id);
 
   await db.query(
     `SELECT public.assign_employee_branch($1, $2, FALSE);`,
     [employee.id, branch2],
   );
-  await expectError(() => clockIn(db, employee.id), /assignment aktif|ditemukan/);
+  await expectError(() => clockIn(db, employee.id, '444456'), /assignment aktif|ditemukan/);
 });
 
 test('Phase 5 absensi: assignment lintas organisasi ditolak', async () => {
@@ -251,7 +251,7 @@ test('Phase 5 absensi: assignment lintas organisasi ditolak', async () => {
   const b = await seedStore(db, { suffix: '58' });
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Dewi', '5555');
+  const employee = await createEmployee(db, 'Dewi', '555557');
 
   await expectError(
     () =>
@@ -268,7 +268,7 @@ test('Phase 5 absensi: cabang utama tidak boleh dinonaktifkan', async () => {
   const a = await seedStore(db, { suffix: '59' });
 
   await actAs(db, a.owner);
-  const employee = await createEmployee(db, 'Eko', '6666');
+  const employee = await createEmployee(db, 'Eko', '666659');
 
   await expectError(
     () =>
@@ -286,10 +286,10 @@ test('Phase 5 absensi: isolasi tenant pada RPC dan RLS', async () => {
   const b = await seedStore(db, { suffix: '5b' });
 
   await actAs(db, a.owner);
-  const employeeA = await createEmployee(db, 'Fajar', '7777');
+  const employeeA = await createEmployee(db, 'Fajar', '777765');
 
   await actAs(db, b.owner);
-  await expectError(() => clockIn(db, employeeA.id), /ditemukan|nonaktif/);
+  await expectError(() => clockIn(db, employeeA.id, '777765'), /ditemukan|nonaktif/);
   await expectError(
     () =>
       db.query(`SELECT public.list_employee_branches($1);`, [employeeA.id]),

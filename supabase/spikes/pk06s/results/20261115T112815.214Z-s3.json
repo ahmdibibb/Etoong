@@ -1,0 +1,192 @@
+{
+  "stage": "s3",
+  "target": {
+    "ref": "yxqfxlcduvbfbfyrpvbg",
+    "name": "Etoong Dev"
+  },
+  "warning_acknowledged": true,
+  "realistic_switches": [
+    {
+      "index": 1,
+      "status": 400,
+      "step": "verifyOtp"
+    },
+    {
+      "index": 2,
+      "status": 400,
+      "step": "verifyOtp"
+    },
+    {
+      "index": 3,
+      "status": 400,
+      "step": "verifyOtp"
+    },
+    {
+      "index": 4,
+      "status": 400,
+      "step": "verifyOtp"
+    },
+    {
+      "index": 5,
+      "status": 400,
+      "step": "verifyOtp"
+    },
+    {
+      "index": 6,
+      "status": 400,
+      "step": "verifyOtp"
+    }
+  ],
+  "realistic_pattern_duration_seconds": 0.64,
+  "burst": [
+    {
+      "index": 1,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 2,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 3,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 4,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 5,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 6,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 7,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 8,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 9,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 10,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 11,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 12,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 13,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 14,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 15,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 16,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 17,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 18,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 19,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 20,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 21,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 22,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 23,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 24,
+      "verify_status": 400,
+      "refresh_status": null
+    },
+    {
+      "index": 25,
+      "verify_status": 429,
+      "refresh_status": null
+    }
+  ],
+  "first_429_at": 25,
+  "first_429_endpoint": "verifyOtp",
+  "recovery_seconds": 10.2,
+  "recovery_probes": [
+    {
+      "elapsed_seconds": 10.2,
+      "status": 400
+    }
+  ],
+  "rpc_pin_before_burst": null,
+  "rpc_pin_during_auth_429": null,
+  "documentation": {
+    "read_at": "2026-11-15",
+    "rate_limits_url": "https://supabase.com/docs/guides/auth/rate-limits",
+    "verify_default": "30 permintaan per 5 menit, burst sampai 30",
+    "token_default": "150 permintaan per 5 menit, burst sampai 30"
+  },
+  "recovered": true,
+  "observed_verify_successes_before_429": 0,
+  "observed_projected_switches_per_hour": 0,
+  "documented_switches_per_hour_ceiling": 360,
+  "documented_conservative_switches_per_hour": 348,
+  "calculation_note": "Satu pergantian memakai satu verifyOtp. Batas dokumen 30/5 menit = 360/jam; 29/5 menit = 348/jam dengan cadangan satu request. Proyeksi teramati bukan jaminan karena rolling window dapat memuat trafik sebelum S3.",
+  "criteria_6_status": "GAGAL"
+}

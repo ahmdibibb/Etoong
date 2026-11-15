@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +16,7 @@ import '../models/attendance_record.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
 import '../widgets/employee_grid_item.dart';
-import '../widgets/pin_keypad.dart';
+import '../../pin/widgets/pin_pad.dart';
 import '../../../utils/date_format.dart';
 
 enum AttendanceFilterTab { all, notCheckedIn, working, checkedOut }
@@ -809,23 +808,7 @@ class _AttendanceBottomSheetState
     extends ConsumerState<_AttendanceBottomSheet> {
   bool _isLoading = false;
   String? _errorMessage;
-
-  int _failedAttempts = 0;
-  DateTime? _lockoutUntil;
-  Timer? _lockoutTimer;
-
-  bool get _isLockedOut =>
-      _lockoutUntil != null && DateTime.now().isBefore(_lockoutUntil!);
-
-  int get _lockoutSecondsLeft => _isLockedOut
-      ? _lockoutUntil!.difference(DateTime.now()).inSeconds + 1
-      : 0;
-
-  @override
-  void dispose() {
-    _lockoutTimer?.cancel();
-    super.dispose();
-  }
+  String? _statusMessage;
 
   bool get _isCompleted =>
       widget.todayRecord != null && widget.todayRecord!.isCheckedOut;
@@ -968,47 +951,13 @@ class _AttendanceBottomSheetState
   }
 
   Widget _buildPinSection() {
-    if (_isLockedOut) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFFECACA)),
-        ),
-        child: Column(
-          children: [
-            const Icon(Icons.lock_clock, color: Color(0xFFEF4444), size: 38),
-            const SizedBox(height: 10),
-            Text(
-              'Terlalu Banyak Percobaan',
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFFEF4444),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Mohon tunggu $_lockoutSecondsLeft detik sebelum mencoba lagi.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: const Color(0xFF64748B),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return PinKeypad(
+    return PinPad(
       onPinSubmitted: _handlePinSubmit,
       isLoading: _isLoading,
-      errorMessage: _errorMessage,
-      onErrorShown: () {
+      statusMessage: _statusMessage ?? _errorMessage,
+      onStatusShown: () {
         if (mounted) {
-          setState(() => _errorMessage = null);
+          setState(() => _statusMessage = null);
         }
       },
     );
@@ -1124,57 +1073,33 @@ class _AttendanceBottomSheetState
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _statusMessage = null;
     });
 
     try {
       final repository = ref.read(attendanceRepositoryProvider);
-      final isValid = await repository.verifyPin(widget.employee.id, pin);
+      final isClockingOut = _isClockedIn;
+      final result = isClockingOut
+          ? await repository.clockOut(widget.employee.id, pin)
+          : await repository.clockIn(widget.employee.id, pin);
 
-      if (!isValid) {
-        _failedAttempts++;
-        if (_failedAttempts >= 5) {
-          _lockoutUntil = DateTime.now().add(const Duration(seconds: 30));
-          _lockoutTimer?.cancel();
-          _lockoutTimer = Timer.periodic(
-            const Duration(seconds: 1),
-            (_) {
-              if (mounted) {
-                if (!_isLockedOut) {
-                  _lockoutTimer?.cancel();
-                  _failedAttempts = 0;
-                  _lockoutUntil = null;
-                }
-                setState(() {});
-              }
-            },
-          );
-        }
+      if (!result.ok) {
         setState(() {
           _isLoading = false;
-          _errorMessage = _isLockedOut
-              ? 'Terkunci selama 30 detik'
-              : 'PIN salah ($_failedAttempts/5)';
+          _statusMessage = result.message;
         });
         return;
       }
 
-      _failedAttempts = 0;
-
-      AttendanceRecord result;
-      String successMsg;
-
-      if (_isClockedIn) {
-        result = await repository.clockOut(widget.todayRecord!.id);
-        successMsg = '${widget.employee.name} berhasil absen pulang';
-      } else {
-        result = await repository.clockIn(widget.employee.id);
-        successMsg = '${widget.employee.name} berhasil absen masuk';
-      }
+      final record = result.record!;
+      final successMsg =
+          '${widget.employee.name} berhasil absen '
+          '${isClockingOut ? 'pulang' : 'masuk'}';
 
       AppLogger.info(successMsg, tag: 'AttendanceScreen');
 
       if (mounted) {
-        widget.onSuccess(result);
+        widget.onSuccess(record);
         Navigator.of(context).pop();
 
         ScaffoldMessenger.of(context).showSnackBar(
