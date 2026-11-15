@@ -55,6 +55,16 @@ async function request(path, { method = 'GET', jwt, key, body, prefer } = {}) {
 const rpc = (jwt, anon, fn, body) =>
   request(`/rest/v1/rpc/${fn}`, { method: 'POST', jwt, key: anon, body });
 
+/**
+ * Ringkasan hasil yang aman dicetak. `proof_id` adalah bukti sekali pakai yang
+ * setara kredensial, jadi tidak pernah dimasukkan ke pesan assertion atau log.
+ */
+function safeResult(data) {
+  if (!data || typeof data !== 'object') return data;
+  const { proof_id: _ignored, ...rest } = data;
+  return rest;
+}
+
 async function expectRpcError(jwt, anon, fn, body, pattern) {
   const res = await rpc(jwt, anon, fn, body);
   assert.equal(res.ok, false, `${fn} seharusnya ditolak`);
@@ -266,6 +276,82 @@ async function main() {
     const jwtB = await signIn(emailB, password, anon);
     const jwtCashier = await signIn(emailCashier, password, anon);
 
+    // ── PK-06a: objek PIN server ─────────────────────────────────────────
+    await check('PK-06a: signature RPC PIN dan absensi sesuai kontrak baru', async () => {
+      const rows = readOnlySql(`
+        SELECT p.proname,
+               pg_get_function_identity_arguments(p.oid) AS args,
+               has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname IN (
+            'employee_clock_in', 'employee_clock_out', 'set_employee_pin',
+            'verify_employee_pin', 'get_my_pin_status', 'set_my_pin',
+            'change_my_pin', 'verify_my_pin', 'recover_my_pin',
+            'reset_user_pin', 'private_check_pin', 'private_consume_pin_proof'
+          )
+        ORDER BY p.proname;
+      `);
+      const byName = {};
+      for (const row of rows) (byName[row.proname] ??= []).push(row);
+
+      assert.equal(byName.verify_employee_pin, undefined, 'RPC lama harus hilang');
+      assert.deepEqual(
+        byName.employee_clock_in.map((r) => r.args),
+        ['p_employee_id uuid, p_pin text'],
+      );
+      assert.deepEqual(
+        byName.employee_clock_out.map((r) => r.args),
+        ['p_employee_id uuid, p_pin text'],
+      );
+      assert.deepEqual(
+        byName.set_employee_pin.map((r) => r.args),
+        ['p_employee_id uuid, p_pin text'],
+      );
+      for (const fn of [
+        'get_my_pin_status',
+        'set_my_pin',
+        'change_my_pin',
+        'verify_my_pin',
+        'recover_my_pin',
+        'reset_user_pin',
+        'employee_clock_in',
+        'employee_clock_out',
+        'set_employee_pin',
+      ]) {
+        assert.equal(byName[fn][0].auth_exec, true, `${fn} harus dapat dipanggil authenticated`);
+      }
+      for (const fn of ['private_check_pin', 'private_consume_pin_proof']) {
+        assert.equal(byName[fn][0].auth_exec, false, `${fn} harus tertutup dari klien`);
+      }
+    });
+
+    await check('PK-06a: tabel PIN dan kolom PIN karyawan tertutup dari klien', async () => {
+      const rows = readOnlySql(`
+        SELECT
+          has_table_privilege('anon', 'public.user_pins', 'SELECT') AS anon_user_pins,
+          has_table_privilege('authenticated', 'public.user_pins', 'SELECT') AS auth_user_pins,
+          has_table_privilege('authenticated', 'public.pin_proofs', 'SELECT') AS auth_pin_proofs,
+          has_column_privilege('authenticated', 'public.employees', 'pin_failed_count', 'SELECT') AS failed_select,
+          has_column_privilege('authenticated', 'public.employees', 'pin_locked_until', 'SELECT') AS locked_select,
+          has_column_privilege('authenticated', 'public.employees', 'pin_must_change', 'SELECT') AS must_change_select,
+          has_column_privilege('authenticated', 'public.employees', 'pin_hash', 'SELECT') AS hash_select,
+          (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.user_pins'::regclass) AS rls_user_pins,
+          (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.pin_proofs'::regclass) AS rls_pin_proofs;
+      `);
+      const row = rows[0];
+      assert.equal(row.anon_user_pins, false);
+      assert.equal(row.auth_user_pins, false);
+      assert.equal(row.auth_pin_proofs, false);
+      assert.equal(row.failed_select, false);
+      assert.equal(row.locked_select, false);
+      assert.equal(row.must_change_select, false);
+      assert.equal(row.hash_select, false);
+      assert.equal(row.rls_user_pins, true);
+      assert.equal(row.rls_pin_proofs, true);
+    });
+
     // ── Phase 4: kategori produk ─────────────────────────────────────────
     await check('kategori: organization baru mendapat tiga kategori awal', async () => {
       const rows = readOnlySql(
@@ -342,16 +428,18 @@ async function main() {
     });
 
     // ── Phase 5: karyawan ────────────────────────────────────────────────
+    // PK-06a: PIN baru wajib 6 digit; verifikasi PIN tidak lagi punya RPC
+    // sendiri, sehingga PIN dibuktikan lewat RPC absensi.
     const employee1 = await rpc(jwtA, anon, 'create_employee', {
       p_name: `Budi QA ${runId}`,
-      p_pin: '1234',
+      p_pin: '123451',
     });
     assert.equal(employee1.ok, true, JSON.stringify(employee1.data));
     const employeeId1 = employee1.data.id;
 
     const employee2 = await rpc(jwtA, anon, 'create_employee', {
       p_name: `Sari QA ${runId}`,
-      p_pin: '5678',
+      p_pin: '567891',
     });
     assert.equal(employee2.ok, true, JSON.stringify(employee2.data));
     const employeeId2 = employee2.data.id;
@@ -373,53 +461,91 @@ async function main() {
         jwtCashier,
         anon,
         'create_employee',
-        { p_name: `Tidak Boleh ${runId}`, p_pin: '9999' },
+        { p_name: `Tidak Boleh ${runId}`, p_pin: '999999' },
         /Akses|ditolak/,
       );
     });
 
-    await check('karyawan: PIN dapat diverifikasi dan PIN salah ditolak', async () => {
-      const ok = await rpc(jwtA, anon, 'verify_employee_pin', {
+    await check('karyawan: PIN benar diterima, PIN salah ditolak dengan sisa percobaan', async () => {
+      // `verify_employee_pin` dihapus pada PK-06a. Verifikasi PIN karyawan
+      // dibuktikan lewat clock-in: PIN benar membuat catatan absensi, PIN
+      // salah mengembalikan hasil biasa tanpa mencatat absensi.
+      const ok = await rpc(jwtA, anon, 'employee_clock_in', {
         p_employee_id: employeeId1,
-        p_pin: '1234',
+        p_pin: '123451',
       });
       assert.equal(ok.ok, true, JSON.stringify(ok.data));
-      assert.equal(ok.data, true);
-      const bad = await rpc(jwtA, anon, 'verify_employee_pin', {
-        p_employee_id: employeeId1,
-        p_pin: '0000',
+      assert.equal(ok.data.ok, true, JSON.stringify(ok.data));
+      assert.equal(ok.data.employee_id, employeeId1);
+
+      const bad = await rpc(jwtA, anon, 'employee_clock_in', {
+        p_employee_id: employeeId2,
+        p_pin: '000000',
       });
       assert.equal(bad.ok, true, JSON.stringify(bad.data));
-      assert.equal(bad.data, false);
+      assert.equal(bad.data.ok, false, JSON.stringify(bad.data));
+      assert.equal(bad.data.reason, 'wrong_pin');
+      assert.equal(bad.data.remaining_attempts, 4);
     });
 
-    await check('karyawan: set_employee_pin mengganti PIN lama', async () => {
+    await check('karyawan: set_employee_pin butuh bukti reset_pin milik pelaku', async () => {
+      // Tanpa bukti, server menolak.
+      await expectRpcError(
+        jwtA,
+        anon,
+        'set_employee_pin',
+        { p_employee_id: employeeId2, p_pin: '876543' },
+        /Verifikasi PIN diperlukan/,
+      );
+
+      // PIN akun Owner belum dibuat, jadi buat dulu lalu terbitkan bukti.
+      const setOwnerPin = await rpc(jwtA, anon, 'set_my_pin', {
+        p_new_pin: '246810',
+      });
+      assert.equal(setOwnerPin.ok, true, JSON.stringify(setOwnerPin.data));
+
+      const proof = await rpc(jwtA, anon, 'verify_my_pin', {
+        p_pin: '246810',
+        p_purpose: 'reset_pin',
+      });
+      assert.equal(proof.ok, true, JSON.stringify(safeResult(proof.data)));
+      assert.equal(proof.data.ok, true, JSON.stringify(safeResult(proof.data)));
+      assert.ok(proof.data.proof_id, 'bukti reset_pin seharusnya diterbitkan');
+
       const set = await rpc(jwtA, anon, 'set_employee_pin', {
         p_employee_id: employeeId2,
-        p_pin: '8765',
+        p_pin: '876543',
       });
       assert.equal(set.ok, true, JSON.stringify(set.data));
-      const oldPin = await rpc(jwtA, anon, 'verify_employee_pin', {
+      assert.equal(set.data.must_change, true);
+
+      // PIN lama sudah tidak berlaku; PIN baru berlaku. Dibuktikan lewat
+      // clock-in karena `verify_employee_pin` sudah dihapus.
+      const oldPin = await rpc(jwtA, anon, 'employee_clock_in', {
         p_employee_id: employeeId2,
-        p_pin: '5678',
+        p_pin: '567891',
       });
-      assert.equal(oldPin.data, false);
-      const newPin = await rpc(jwtA, anon, 'verify_employee_pin', {
+      assert.equal(oldPin.data.ok, false, JSON.stringify(oldPin.data));
+      assert.equal(oldPin.data.reason, 'wrong_pin');
+
+      const newPin = await rpc(jwtA, anon, 'employee_clock_in', {
         p_employee_id: employeeId2,
-        p_pin: '8765',
+        p_pin: '876543',
       });
-      assert.equal(newPin.data, true);
+      assert.equal(newPin.data.ok, true, JSON.stringify(newPin.data));
     });
 
     // ── Phase 5: absensi ─────────────────────────────────────────────────
     const clock1 = await rpc(jwtA, anon, 'employee_clock_in', {
       p_employee_id: employeeId1,
+      p_pin: '123451',
     });
     assert.equal(clock1.ok, true, JSON.stringify(clock1.data));
 
     await check('absensi: clock-in idempoten per hari Jakarta', async () => {
       const replay = await rpc(jwtA, anon, 'employee_clock_in', {
         p_employee_id: employeeId1,
+        p_pin: '123451',
       });
       assert.equal(replay.ok, true, JSON.stringify(replay.data));
       assert.equal(replay.data.id, clock1.data.id);
@@ -444,6 +570,7 @@ async function main() {
     await check('absensi: cashier dengan attendance.clock dapat clock-in', async () => {
       const res = await rpc(jwtCashier, anon, 'employee_clock_in', {
         p_employee_id: employeeId2,
+        p_pin: '876543',
       });
       assert.equal(res.ok, true, JSON.stringify(res.data));
       assert.equal(res.data.employee_id, employeeId2);
@@ -455,7 +582,8 @@ async function main() {
 
     await check('absensi: clock-out hanya sekali', async () => {
       const closed = await rpc(jwtA, anon, 'employee_clock_out', {
-        p_record_id: clock1.data.id,
+        p_employee_id: employeeId1,
+        p_pin: '123451',
       });
       assert.equal(closed.ok, true, JSON.stringify(closed.data));
       assert.ok(closed.data.clock_out);
@@ -463,7 +591,7 @@ async function main() {
         jwtA,
         anon,
         'employee_clock_out',
-        { p_record_id: clock1.data.id },
+        { p_employee_id: employeeId1, p_pin: '123451' },
         /sudah clock out|tidak ditemukan/,
       );
     });
@@ -478,7 +606,7 @@ async function main() {
         jwtA,
         anon,
         'employee_clock_in',
-        { p_employee_id: employeeId1 },
+        { p_employee_id: employeeId1, p_pin: '123451' },
         /nonaktif|ditemukan/,
       );
     });
@@ -537,6 +665,7 @@ async function main() {
         assert.equal(rows.length, 0);
         const replay = await rpc(jwtA, anon, 'employee_clock_in', {
           p_employee_id: employeeId2,
+          p_pin: '876543',
         });
         assert.equal(replay.ok, true, JSON.stringify(replay.data));
         const sameDay = readOnlySql(
@@ -568,7 +697,7 @@ async function main() {
         jwtB,
         anon,
         'employee_clock_in',
-        { p_employee_id: employeeId2 },
+        { p_employee_id: employeeId2, p_pin: '876543' },
         /nonaktif|ditemukan/,
       );
     });

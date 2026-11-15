@@ -192,6 +192,33 @@ dijalankan dan menunggu approval PO.
   kasir, dan tutup paksa belum dipasang.
 - Paket review: `docs/PK06A_PIN_SERVER_DB_PUSH_REVIEW.md`.
 
+### PK-06a Fase B Gate 0–3 (16 November 2026)
+
+Status: **Gate 0–3 lulus, `db push` belum dijalankan**, smoke tulis hosted belum
+dijalankan.
+
+- Gate 0 (lokal ulang): SHA-256 migration
+  `560cbb4d3214169d0f31c34ec98811c3f863b30f846cb699c3de8c35a2ef0fbd` cocok;
+  `flutter analyze` **0 isu**; `flutter test` **511/511**; `test:pglite`
+  **233/233**; `build:fresh` **40 sumber, 35 tabel, 139 fungsi**;
+  `smoke:fresh` lulus; `tool/verify.sh` lulus; `git diff --check` lulus.
+- Gate 1 (read-only): target `Etoong Dev`; hosted **24** migration latest
+  `20261115000000`; lokal **25**; selisih hanya `20261116000000`.
+  `user_pins`/`pin_proofs` belum ada; `verify_employee_pin`,
+  `employee_clock_in(uuid)`, dan `employee_clock_out(uuid)` masih ada;
+  ACL kolom `employees` masih sesuai kontrak PK-03.
+- Gate 2: backup `D:\Etoong-db-backups\20261115_221352`, **221/221** checksum
+  cocok, row count **33/33**, snapshot ACL `catalog\relacl_before.csv` 724 baris.
+- Gate 3: `db push --dry-run --remote` melaporkan tepat satu migration,
+  `seeds: []`, `roles: []`.
+- Skrip hosted disiapkan dan **belum dijalankan**:
+  `hosted_phase45_attendance_test.mjs` (diperbarui ke signature 2-arg dan alur
+  bukti `reset_pin`) serta `hosted_pk06a_concurrency_test.mjs` (baru, interlock
+  `APPROVE_SMOKE_TULIS=1`). Keduanya lulus `node --check`.
+- Urutan pemasangan: **database dulu, build aplikasi baru sesudahnya**. Replay
+  migration menandai `pin_must_change = TRUE` pada karyawan yang sudah punya
+  hash.
+
 ### Perbaikan overflow Rekap Kas dan Absensi
 
 Test layout sebelumnya memakai `_drainOverflowExceptions` yang membuang exception overflow, sehingga diagnostic muncul tetapi test tetap hijau. Itu dihapus dan diganti `_expectNoOverflow` yang menggagalkan test.

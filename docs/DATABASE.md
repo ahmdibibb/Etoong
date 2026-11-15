@@ -194,7 +194,14 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 - Project linked: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), region ap-southeast-1, PostgreSQL 17.11. Database production tidak tersambung.
 - Migration history hosted terakhir yang diverifikasi: **24 versi**, latest
   `20261115000000` (`phase2_11_data_hardening`, PK-03), cocok dengan 24
-  migration lokal tanpa mismatch.
+  migration lokal tanpa mismatch. Lokal kini 25 migration; selisih satu,
+  `20261116000000_phase2_12_pin_server_side.sql` (PK-06a), sudah lulus Gate 0–3
+  tetapi **belum** di-push.
+- Gate 0–3 PK-06a (16 November 2026) lulus dengan backup
+  `D:\Etoong-db-backups\20261115_221352` dan dry-run tepat satu migration.
+  Urutan pemasangan yang wajib: database lebih dulu, build aplikasi baru
+  sesudahnya, karena migration menghapus `verify_employee_pin` dan signature
+  clock-in/out lama. Detail: `docs/PK06A_PIN_SERVER_DB_PUSH_REVIEW.md`.
 - `db push` M2C/M3 selesai 2026-11-12 setelah Gate 0–3 lulus. Verifikasi pasca-push: ledger 4 baris dari 2 transaksi, seluruh selisih rekonsiliasi 0, RLS aktif dengan grant SELECT saja, 7 trigger ledger enabled, dan row count 32 tabel lain tidak berubah. Smoke tulis kemudian menambah 6 entri ledger (total 10). Detail: `docs/M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
 - Backup (tidak disimpan di repository):
   - `D:\Etoong-db-backups\20261111_184742` — pra-Phase 4/5 (30 tabel).
@@ -206,6 +213,9 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
   - `D:\Etoong-db-backups\20261115_152401` — pra-PK-03 (33 tabel, 221 file,
     checksum 221/221 valid, row count 33/33 cocok), termasuk snapshot ACL
     `catalog\relacl_before.csv`.
+  - `D:\Etoong-db-backups\20261115_221352` — pra-PK-06a Fase B (33 tabel,
+    221 file, checksum 221/221 valid, row count 33/33 cocok), termasuk snapshot
+    ACL efektif `catalog\relacl_before.csv` (724 baris).
 - Verifikasi schema hosted pasca-push: `product_categories` 12 baris (3/org × 4 org), `products.category_id` 0 NULL, 12 policy, RLS aktif pada 4 tabel, 6 trigger, `idx_attendance_one_per_day` ada, default `attendance_records.date` = `((now() AT TIME ZONE 'Asia/Jakarta'::text))::date`, grant DELETE dicabut, 10 fungsi Phase 4/5 ada.
 - Hosted write tests:
   - `supabase/tests/hosted_v2_register_test.mjs` — 20/20 lulus (dua tenant, tiga register, dua shift, checkout, Saved Order, kas, RLS, idempotency, concurrency).

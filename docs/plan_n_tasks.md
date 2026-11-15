@@ -122,7 +122,7 @@ Paket berukuran Besar dipecah menjadi sub-paket sebelum dikerjakan, dengan satu 
 | PK-01 | **Deployed ke Etoong Dev** | T1 sampai T10 selesai. Gate lokal dan hosted lulus; smoke tulis M2D dilewati. Bukan device tested, UAT passed, atau production ready. |
 | PK-03 | **Deployed ke Etoong Dev** | T1 sampai T8 dan Fase B selesai. History 24/24, policy/grant/fungsi serta row count terverifikasi read-only. Smoke tulis tidak dijalankan. |
 | PK-06s | **Selesai (S1-S4)** | T1-T3 selesai. Rekomendasi GO bersyarat PK-06b/PK-06c. Fungsi spike sudah dihapus; `functions list` kosong. |
-| PK-06a | **Fase A selesai, terverifikasi lokal** | T1-T6 selesai untuk Fase A: migration `20261116000000_phase2_12_pin_server_side.sql`, 23 test PIN, Flutter 511/511, PGlite 233/233, fresh build 40 sumber/35 tabel/139 fungsi, smoke lulus. Fase B `db push` menunggu approval PO. |
+| PK-06a | **Fase A selesai, terverifikasi lokal; Gate B 0–3 lulus** | T1-T6 selesai untuk Fase A: migration `20261116000000_phase2_12_pin_server_side.sql`, 23 test PIN, Flutter 511/511, PGlite 233/233, fresh build 40 sumber/35 tabel/139 fungsi, smoke lulus. Gate B 0–3 lulus 16 Nov 2026 (lokal ulang, preflight read-only, backup `20261115_221352`, dry-run satu migration). `db push` belum dijalankan. |
 | PK-02 dan seterusnya | Belum dimulai | `OPS-ROLLOUT.T1` belum dikerjakan. |
 
 **Hasil terverifikasi untuk PK-01 (lokal, 14 November 2026):**
@@ -302,7 +302,7 @@ laju), dan langkah verifikasi setelah rollout.
 - [x] **PK-06a.T3** Migration dan RPC: buat PIN, ganti PIN sendiri (butuh PIN lama), verifikasi PIN untuk step-up (mengembalikan bukti singkat yang dipakai RPC sensitif), reset PIN (Pemilik; Manajer hanya untuk Kasir, Gudang, Staf).
 - [x] **PK-06a.T4** Absensi: clock-in dan clock-out memverifikasi PIN di server dan memakai batas percobaan server. Hapus batas percobaan di klien (`attendance_screen.dart`).
 - [x] **PK-06a.T5** Flutter: komponen PIN pad 6 digit, layar ganti PIN, wajib membuat PIN pada masuk berikutnya untuk akun email yang sudah ada. Layout HP dan tablet.
-- [x] **PK-06a.T6** Dokumen, gate, paket review `db push`. Fase B belum dijalankan.
+- [x] **PK-06a.T6** Dokumen, gate, paket review `db push`. Fase B Gate 0–3 lulus 16 November 2026 (lokal ulang, preflight read-only, backup `20261115_221352`, dry-run satu migration). `db push` belum dijalankan dan menunggu approval PO. Urutan pemasangan wajib database dulu, build aplikasi baru sesudahnya; replay migration menandai `pin_must_change` pada karyawan yang sudah ada.
 
 **Syarat selesai:** tidak ada jalur klien yang membaca atau membandingkan hash PIN; batas percobaan terbukti di test.
 **Syarat dari PK-06s:** hash, counter gagal, dan waktu kunci berada di Postgres dengan satu operasi atomik; verifikasi PIN lewat RPC dan tidak mengonsumsi kuota `verifyOtp`.
@@ -508,7 +508,7 @@ Perbarui tabel ini setiap kali laporan lulus review. Isi kolom hanya dengan bukt
 | PK-01 | Deployed ke Etoong Dev (T1-T10) | Lokal: analyze 0 isu, Flutter 484/484, PGlite 203/203, fresh/smoke/verify lulus. Hosted: Gate 0-3, objek, trigger, RLS/grant, history 23/23, row count 33/33 lulus | Sudah, `20261114000000` | 15 Nov 2026 | Backup `20261114_002908_pra_M2D`; smoke tulis dilewati; bukan device tested/UAT/production ready |
 | PK-03 | Belum | | Belum | | |
 | PK-06s | Selesai (S1-S4) | Lokal 3/3 dan gate tetap; hosted 1 L, 2 G, 3 L, 4 G, 5 S, 6 L, 7 S, 8 L, 9 L | n/a, hanya Edge Function; sudah dihapus, `functions list` kosong | 15 Nov 2026 | GO bersyarat PK-06b/c; data fixture berledger dipertahankan; `OPS-ROLLOUT.T1` belum |
-| PK-06a | Fase A selesai, terverifikasi lokal | Lokal: analyze 0 isu, Flutter 511/511, PGlite 233/233, fresh 40 sumber/35 tabel/139 fungsi, smoke lulus, `tool/verify.sh` lulus, `git diff --check` lulus | Belum (menunggu approval Fase B) | 16 Nov 2026 | 23 test PIN merah 0/23 lalu hijau 23/23; PGlite memakai shim bcrypt; `must_change` belum menggerbang router |
+| PK-06a | Fase A selesai, terverifikasi lokal; Gate B 0–3 lulus | Lokal: analyze 0 isu, Flutter 511/511, PGlite 233/233, fresh 40 sumber/35 tabel/139 fungsi, smoke lulus, `tool/verify.sh` lulus, `git diff --check` lulus. Gate B 0–3: hosted 24 migration latest `20261115000000`, backup 221/221 checksum, dry-run tepat satu migration | Belum (Gate 0–3 lulus, menunggu approval push) | 16 Nov 2026 | 23 test PIN merah 0/23 lalu hijau 23/23; PGlite memakai shim bcrypt; `must_change` belum menggerbang router; urutan wajib DB dulu baru build aplikasi; replay menandai `pin_must_change` |
 | PK-02 | Belum | | Belum | | |
 | PK-04 | Belum | | Belum | | |
 | PK-06b | Belum | | Belum | | |

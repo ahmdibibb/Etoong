@@ -34,7 +34,7 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 - PK-01 (M2D) sudah diterapkan ke hosted `Etoong Dev`; gate hosted dan row count 33/33 lulus. Smoke tulis M2D tidak dijalankan.
 - PK-03 hardening data sudah diterapkan ke hosted `Etoong Dev`; history 24/24, policy/grant/fungsi dan row count terverifikasi read-only. Smoke tulis serta uji JWT/RLS hosted dengan sesi pengguna belum dijalankan.
 - PK-06s selesai (S1-S4). Rekomendasi akhir GO bersyarat untuk PK-06b/PK-06c; app metadata untuk state keamanan NO-GO. Fungsi spike sudah dihapus dan `functions list` kosong. `OPS-ROLLOUT.T1` belum dikerjakan.
-- PK-06a Fase A selesai dan terverifikasi lokal: PIN akun dan PIN karyawan di-hash dan diverifikasi server, hitungan gagal dan kunci 15 menit, bukti PIN sekali pakai, absensi 2-arg. `db push` Fase B belum dijalankan dan menunggu approval PO.
+- PK-06a Fase A selesai dan terverifikasi lokal: PIN akun dan PIN karyawan di-hash dan diverifikasi server, hitungan gagal dan kunci 15 menit, bukti PIN sekali pakai, absensi 2-arg. Gate B 0–3 lulus 16 November 2026 (lokal ulang, preflight read-only, backup `20261115_221352`, dry-run tepat satu migration); `db push` belum dijalankan dan menunggu approval PO. Urutan pemasangan wajib database dulu, build aplikasi baru sesudahnya.
 - `deferred_migrations/` kosong.
 - Absensi dan Rekap Kas kini aktif (`isAbsensiEnabled` dan `isRekapKasEnabled` bernilai `true`) dengan overflow UI yang sudah diperbaiki.
 - Offline Saved Order sudah tersedia. Offline cash sale belum tersedia.
