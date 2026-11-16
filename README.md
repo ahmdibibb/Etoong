@@ -11,6 +11,15 @@ Etoong adalah aplikasi POS dan manajemen operasional UMKM berbasis Flutter, Rive
 - [Database dan operasi](docs/DATABASE.md)
 - [Quality gates](docs/QUALITY.md)
 
+## Status singkat
+
+Database `Etoong Dev` sudah memuat 26 migration, terakhir
+`20261117000000_phase2_13_shift_close_report.sql` (PK-02: laporan tutup kasir
+beku, PIN step-up tutup kasir, gate Buka Kasir). Smoke tulis hosted lulus
+18/18 dengan sisa fixture berledger yang dilaporkan jujur di
+`docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md`. Status bukan `device tested`,
+`UAT passed`, atau `production ready`; build aplikasi baru belum dirilis.
+
 ## Menjalankan aplikasi
 
 ```powershell

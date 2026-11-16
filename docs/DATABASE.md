@@ -144,9 +144,12 @@ Paket bukti: `docs/PK01_M2D_DB_PUSH_REVIEW.md`.
 
 ## Laporan tutup kasir PK-02
 
-`20261117000000_phase2_13_shift_close_report.sql` (Fase A, 17 November 2026;
-**belum di-push ke hosted**). 906 baris. SHA-256:
+`20261117000000_phase2_13_shift_close_report.sql` (Fase A dan Fase B,
+17 November 2026; **sudah di-push ke hosted `Etoong Dev`**). 906 baris. SHA-256:
 `80ecf555fa0625debd8307ba1a8097a69a0a3a96388d43017251afb748844bc9`.
+Push hosted: history **26/26** tanpa mismatch, 2 baris `cash_shifts` lama tetap
+`close_report = NULL`, ACL tabel tidak berubah (756 vs 756), row count 35 tabel
+identik baseline. Smoke tulis hosted **18/18** lulus.
 
 - `cash_shifts.close_report` (jsonb, `NULL` untuk shift yang ditutup sebelum
   PK-02) dan `cash_shifts.close_report_version` (int, `CHECK >= 1`, mulai 1).
@@ -256,12 +259,27 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 ## Status hosted
 
 - Project linked: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), region ap-southeast-1, PostgreSQL 17.11. Database production tidak tersambung.
-- Migration history hosted terakhir yang diverifikasi: **25 versi**, latest
-  `20261116000000` (`phase2_12_pin_server_side`, PK-06a), cocok dengan 25
-  migration lokal tanpa mismatch. Tabel publik 35, fungsi publik 139.
-- Lokal sudah memuat **26 migration** (PK-02 Fase A menambah
-  `20261117000000_phase2_13_shift_close_report.sql`, 35 tabel, 144 fungsi).
-  Migration itu **belum** di-push; Fase B menunggu approval PO.
+- Migration history hosted terakhir yang diverifikasi: **26 versi**, latest
+  `20261117000000` (`phase2_13_shift_close_report`, PK-02), cocok dengan 26
+  migration lokal tanpa mismatch. Tabel publik 35, fungsi publik 144.
+- Lokal dan hosted sama-sama memuat **26 migration**. PK-02
+  (`20261117000000_phase2_13_shift_close_report.sql`, 35 tabel, 144 fungsi)
+  sudah **di-push** ke `Etoong Dev` pada 17 November 2026 setelah Gate 0–3 dan
+  tiga approval PO. Backup pra-push
+  `D:\Etoong-db-backups\20261116_151208_pra_PK02`. Detail:
+  `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md` bagian 12–18.
+- `db push` PK-02 selesai 17 November 2026: tepat satu migration diterapkan.
+  Verifikasi pasca-push read-only: history 26/26 tanpa mismatch; kolom
+  `close_report` (jsonb) dan `close_report_version` (integer) ada dengan 2 baris
+  lama tetap `NULL`; `close_cash_shift_v3`, `preview_shift_close`,
+  `get_shift_close_report`, `private_build_shift_close_report`, dan
+  `private_consume_pin_proof` ada; `close_cash_shift_v2` dan wrapper 5-arg
+  memuat `0A000`; `trg_guard_shift_close_rpc` terpasang; ACL tabel tidak berubah
+  (756 vs 756); TTL bukti 10 menit/60 detik; row count 35 tabel identik
+  baseline. Smoke tulis hosted **18/18** lulus; regresi Phase 4/5 29/29,
+  enforce 9/9, v2 register 21/21, PK-06a 8/9 (kegagalan `amr` murni skew jam).
+  Sisa fixture yang ditahan ledger append-only dilaporkan persis di bagian 17.2
+  dokumen PK-02.
 - `db push` PK-06a selesai 16 November 2026 setelah Gate 0–3 lulus dan approval
   PO. Tepat satu migration diterapkan. Verifikasi pasca-push read-only: history
   25/25 tanpa mismatch; `user_pins` dan `pin_proofs` ada dengan RLS aktif dan 0
@@ -290,6 +308,9 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
   - `D:\Etoong-db-backups\20261115_221352` — pra-PK-06a Fase B (33 tabel,
     221 file, checksum 221/221 valid, row count 33/33 cocok), termasuk snapshot
     ACL efektif `catalog\relacl_before.csv` (724 baris).
+  - `D:\Etoong-db-backups\20261116_151208_pra_PK02` — pra-PK-02 Fase B (35
+    tabel, 232 file, checksum 0 salah/0 hilang, row count 35/35 cocok),
+    termasuk snapshot ACL efektif `catalog\relacl_before.csv` (756 baris).
 - Verifikasi schema hosted pasca-push: `product_categories` 12 baris (3/org × 4 org), `products.category_id` 0 NULL, 12 policy, RLS aktif pada 4 tabel, 6 trigger, `idx_attendance_one_per_day` ada, default `attendance_records.date` = `((now() AT TIME ZONE 'Asia/Jakarta'::text))::date`, grant DELETE dicabut, 10 fungsi Phase 4/5 ada.
 - Hosted write tests:
   - `supabase/tests/hosted_v2_register_test.mjs` — 20/20 lulus (dua tenant, tiga register, dua shift, checkout, Saved Order, kas, RLS, idempotency, concurrency).
@@ -297,6 +318,8 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
   - `supabase/tests/hosted_pk06a_concurrency_test.mjs` — 9/9 lulus pada 16 November 2026: hitungan PIN berhenti di 5 pada 10 permintaan paralel (karyawan non-akun dan akun email), PIN benar saat terkunci ditolak, bukti sekali pakai pada dua pemanggil paralel, clock-in tepat satu catatan, dan klaim `amr` password terbaca dari JWT (`npm run test:hosted:pk06a` dengan `APPROVE_SMOKE_TULIS=1`).
   - `supabase/tests/hosted_phase3_enforce_test.mjs` — 9/9 lulus: `open_cash_shift`, `create_transaction_with_items`, `convert_held_order_to_sale` ditolak `0A000`; jalur v2 (checkout, replay idempoten, close shift) tetap berfungsi; insert `completed` tanpa register/shift ditolak trigger.
   - `supabase/tests/hosted_pk06a_cleanup_ids.mjs` — pembersih fixture per ID untuk sisa run yang cleanup-nya gagal; hanya menyentuh ID yang diberikan.
+  - `supabase/tests/hosted_pk02_shift_close_test.mjs` — 18/18 lulus pada 17 November 2026 (PK-02 Fase B): PIN salah/tanpa bukti/tujuan salah, alasan selisih `23514` dengan bukti tetap hidup, snapshot = `close_report.cash`, cetak ulang identik + koreksi pasca-tutup terpisah, replay idempoten + payload beda `23505`, dua tutup paralel, dua pemakai bukti paralel, tutup paksa + penolakan kasir, stub `0A000` + UPDATE langsung ditolak, TTL 10 menit/60 detik, dan penjualan bersamaan tutup.
+  - `supabase/tests/hosted_pk02_cleanup_ids.mjs` — pembersih fixture per ID untuk sisa run PK-02 (urutan FK benar; tidak memaksa baris ledger append-only).
 - Verifikasi pasca-push M2D: 8 kolom dan 2 indeks baru ada; 18 fungsi
   baru/terganti terdeteksi; trigger `trg_guard_closed_cash_shift`,
   `guard_expense_fund_source`, dan `guard_expense_drawer_refund` enabled;

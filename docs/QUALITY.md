@@ -327,12 +327,13 @@ atau `production ready`.
   ledger.
 - `tool/verify.sh` melalui Git Bash: **exit 0**; analyze 0 isu, redaction guard
   `OK: no redacted source lines`, 533 test Flutter hijau.
-- **Keterbatasan:** PGlite memakai shim `extensions.crypt(text,text) → $1`
-  sehingga bcrypt tidak benar-benar diuji, dan hanya satu koneksi sehingga
-  konkurensi nyata (dua penutupan paralel, dua pemakaian bukti PIN paralel,
-  trigger guard terhadap `service_role` nyata) hanya dapat dibuktikan di
-  hosted. Skrip hosted yang diubah (5 panggilan → uji v2 `0A000`) **belum
-  dijalankan**.
+- **Keterbatasan Fase A (sudah terjawab di Fase B):** PGlite memakai shim
+  `extensions.crypt(text,text) → $1` sehingga bcrypt tidak benar-benar diuji,
+  dan hanya satu koneksi sehingga konkurensi nyata (dua penutupan paralel, dua
+  pemakaian bukti PIN paralel, trigger guard terhadap `service_role` nyata)
+  hanya dapat dibuktikan di hosted. Skrip hosted yang diubah (5 panggilan → uji
+  v2 `0A000`) **belum dijalankan** di Fase A; keduanya dijalankan dan lulus di
+  Fase B (lihat di bawah).
 - **Temuan di luar lingkup:** `must_change` belum menggerbang router; bukti PIN
   belum diwajibkan di `void_transaction`; karyawan lama belum dimigrasi;
   `reset_user_pin` masih memakai `attendance.manage`; item Perangkat belum ada;
@@ -340,6 +341,76 @@ atau `production ready`.
   dijalankan; build aplikasi baru belum dirilis; hapus pengeluaran masih DELETE
   langsung dari klien.
 - Paket review: `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md`.
+
+### PK-02 Fase B — `db push` + smoke tulis hosted (17 November 2026)
+
+Status: **Deployed ke Etoong Dev**, `implemented` + `verified locally` +
+hosted smoke. Bukan `device tested`, `UAT passed`, atau `production ready`.
+Tiga approval PO sekaligus: "approve Fase B PK-02", "approve push", "approve
+smoke tulis".
+
+- **Gate 0 lokal ulang:** SHA-256 migration
+  `80ecf555fa0625debd8307ba1a8097a69a0a3a96388d43017251afb748844bc9` cocok;
+  26 migration; analyze 0 isu; Flutter **533/533**; PGlite **275/275**;
+  `build:fresh` **41 sumber/35 tabel/144 fungsi**; `smoke:fresh` PASS;
+  `tool/verify.sh` exit 0.
+- **Gate 1 read-only:** history hosted **25 terapan + 1 pending**, 35 tabel,
+  row count baseline cocok, 139 fungsi publik, `close_report` belum ada, trigger
+  guard RPC belum ada, 1 shift `open` lama `2c969903-…` (bukan fixture, tidak
+  ditutup dalam paket ini).
+- **Gate 2 backup:** `D:\Etoong-db-backups\20261116_151208_pra_PK02` — 232
+  berkas, 35 tabel, validasi 0 masalah, checksum **0 salah/0 hilang**,
+  `catalog/relacl_before.csv` 756 baris.
+- **Gate 3 dry-run:** tepat satu migration
+  `20261117000000_phase2_13_shift_close_report.sql`, `seeds: []`, `roles: []`.
+- **Push:** `Applying migration 20261117000000_phase2_13_shift_close_report.sql...`
+  tanpa error. Verifikasi pasca-push: history **26/26** tanpa mismatch; kolom
+  `close_report` (jsonb) + `close_report_version` (integer) ada dan **2 baris
+  lama tetap NULL**; `close_cash_shift_v3`, `preview_shift_close`,
+  `get_shift_close_report`, `private_build_shift_close_report`,
+  `private_consume_pin_proof` ada; v2 dan wrapper 5-arg memuat `0A000`;
+  `trg_guard_shift_close_rpc` + `trg_guard_closed_cash_shift` terpasang; ACL
+  fungsi baru auth=true/anon=false dan internal semua false; ACL tabel **756 vs
+  756** (`Compare-Object` kosong); TTL `INTERVAL '10 minutes'` /
+  `ELSE INTERVAL '60 seconds'`; row count **35 tabel identik** baseline.
+- **Smoke tulis hosted baru** `supabase/tests/hosted_pk02_shift_close_test.mjs`
+  (1083 baris, SHA-256 `eb8e2358…1da6`): **18/18 lulus** pada tiga run
+  (termasuk run terakhir dengan PIN acak runtime). Bukti angka: PIN salah
+  `failed_count=1 proof_baru=0`; tujuan tak dikenal `23514`; tanpa bukti
+  `42501`; bukti tujuan lain ditolak; alasan selisih `23514` dengan bukti hidup
+  `1 → 1`; snapshot `cash_sales=40000 expected=140000 closing=140000 diff=0
+  tx=1` dengan 10 pasangan kolom identik; cetak ulang `deepEqual` + koreksi
+  `count=1 cash_effect=-40000`; replay `idempotent_replay=true`, receipt 1,
+  stored flag `false`, payload beda `23505`; tutup paralel `sukses=1 gagal=1
+  receipts=1`; bukti paralel `sukses=1 gagal=1 receipts=1 alive=0`; kasir
+  ditolak `42501`; `pin_purpose=force_close_shift`; stub v2 & 5-arg `0A000`;
+  UPDATE `close_report` `0A000`; UPDATE status `42501`; TTL `599s/599s/59s`;
+  jual-vs-tutup penjualan menang (`tx=1 cash_sales=40000`). Interlock
+  `APPROVE_SMOKE_TULIS=1` terbukti menolak dengan exit 2.
+- **Regresi hosted (interlock sama):** `hosted_phase45_attendance_test.mjs`
+  **29/29**; `hosted_phase3_enforce_test.mjs` **9/9**;
+  `hosted_v2_register_test.mjs` **21/21**;
+  `hosted_pk06a_concurrency_test.mjs` **8/9** — satu-satunya kegagalan adalah
+  check `amr` (`timestamp amr di masa depan: -2s`) akibat skew jam server
+  +1–2 detik terhadap jam lokal, **bukan** regresi PK-02 (8 check
+  `verify_my_pin`/bukti PIN lulus).
+- **Cleanup dan sisa fixture:** seluruh baris non-finansial 5 store fixture
+  dihapus; `user_pins` dan `pin_proofs` kembali **0**; shift `open` akhir tetap
+  **1** (shift lama, bukan fixture). Residu yang ditahan trigger
+  `trg_financial_ledger_immutable` (`0A000`) dan `organizations.created_by`
+  (RESTRICT): **5 store/organisasi + 8 profile/auth user + 35 entri ledger**.
+  Identitas baris per tabel ada di
+  `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md` bagian 17.2. Tidak ada upaya
+  mematikan trigger atau mengubah `session_replication_role`.
+- **Row count akhir vs baseline Gate 1:** `financial_ledger_entries` 14 → 49,
+  `stores` 5 → 10, `organizations` 5 → 10, `profiles` 7 → 15, `auth.users` 7 →
+  15; 31 tabel publik lain identik (termasuk `product_categories` 15,
+  `cash_shifts` 2, `transactions` 4, `user_pins` 0, `pin_proofs` 0).
+- **Urutan pemasangan:** database dulu, build aplikasi baru sesudahnya. Build
+  aplikasi baru **belum dirilis**; klien lama menerima `0A000` "Upgrade
+  aplikasi diperlukan" saat menutup shift.
+- Paket review lengkap: `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md`
+  bagian 12–18.
 
 ### Perbaikan overflow Rekap Kas dan Absensi
 
