@@ -134,7 +134,80 @@ export async function checkoutV2(
   );
 }
 
-export async function closeShiftV2(
+/**
+ * Jalankan operasi fixture sebagai pemilik database (superuser PGlite).
+ *
+ * Beberapa test membungkus aksinya dengan `SET ROLE authenticated` untuk
+ * membuktikan grant/RLS. Fixture `user_pins`/`pin_proofs` sengaja tidak punya
+ * grant klien, jadi penyiapan bukti PIN harus dilakukan di luar role itu.
+ * Ini HANYA alat test; aplikasi selalu lewat `verify_my_pin`.
+ */
+async function asFixtureOwner(db, fn) {
+  const before = await db.query(`SELECT current_setting('role') AS role;`);
+  const role = before.rows[0].role;
+  if (role !== 'none') {
+    await db.exec('RESET ROLE;');
+  }
+  try {
+    return await fn();
+  } finally {
+    if (role !== 'none') {
+      await db.exec(`SET ROLE ${role};`);
+    }
+  }
+}
+
+/**
+ * Menyiapkan bukti PIN untuk pengguna aktif tanpa melewati PIN asli.
+ *
+ * Dipakai test yang fokus pada angka/izin shift, bukan pada kontrak PIN.
+ * Kontrak PIN (verify_my_pin, TTL per tujuan, satu bukti hidup) diuji di
+ * `phase2_shift_close_report.test.mjs` lewat jalur RPC yang sebenarnya.
+ * Mengikuti aturan server: bukti lama yang belum terpakai untuk pengguna dan
+ * tujuan yang sama dibatalkan lebih dulu.
+ */
+export async function grantPinProof(db, userId, purpose) {
+  return asFixtureOwner(db, async () => {
+    await db.query(
+      `UPDATE public.pin_proofs SET consumed_at = now()
+       WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL;`,
+      [userId, purpose],
+    );
+    const result = await db.query(
+      `INSERT INTO public.pin_proofs (user_id, purpose, expires_at)
+       VALUES ($1, $2, now() + INTERVAL '10 minutes')
+       RETURNING id;`,
+      [userId, purpose],
+    );
+    return result.rows[0].id;
+  });
+}
+
+/** Seed PIN akun (hash bcrypt di hosted, shim di PGlite). */
+export async function seedPin(db, userId, pin = '246810') {
+  await asFixtureOwner(db, () =>
+    db.query(
+      `INSERT INTO public.user_pins (user_id, pin_hash)
+       VALUES ($1, extensions.crypt($2, extensions.gen_salt('bf', 10)))
+       ON CONFLICT (user_id) DO UPDATE
+       SET pin_hash = EXCLUDED.pin_hash, failed_count = 0,
+           locked_until = NULL, updated_at = now();`,
+      [userId, pin],
+    ),
+  );
+  return userId;
+}
+
+/**
+ * Tutup shift lewat kontrak final `close_cash_shift_v3`.
+ *
+ * Bukti PIN disiapkan otomatis untuk pelaku aktif (lihat `grantPinProof`)
+ * supaya test lama yang menguji angka/izin shift tidak perlu tahu detail PIN.
+ * `pinPurpose: null` (default) memilih tujuan sesuai pemilik shift:
+ * `close_shift` bila shift milik pelaku, `force_close_shift` bila bukan.
+ * Test kontrak PIN memakai `db.query` langsung agar tidak dibantu helper ini.
+ */
+export async function closeShiftV3(
   db,
   shiftId,
   {
@@ -143,10 +216,26 @@ export async function closeShiftV2(
     closingNotes = null,
     key = `close-${crypto.randomUUID()}`,
     managerOverrideReason = null,
-  },
+    pinPurpose = 'auto',
+  } = {},
 ) {
+  let purpose = pinPurpose;
+  await asFixtureOwner(db, async () => {
+    if (purpose === 'auto') {
+      const row = await db.query(
+        `SELECT cs.opened_by = auth.uid() AS mine
+         FROM public.cash_shifts cs WHERE cs.id = $1;`,
+        [shiftId],
+      );
+      purpose = row.rows[0]?.mine ? 'close_shift' : 'force_close_shift';
+    }
+    if (purpose) {
+      const actor = await db.query(`SELECT auth.uid() AS uid;`);
+      await grantPinProof(db, actor.rows[0].uid, purpose);
+    }
+  });
   return db.query(
-    `SELECT public.close_cash_shift_v2($1, $2, $3, $4, $5, $6) AS payload;`,
+    `SELECT public.close_cash_shift_v3($1, $2, $3, $4, $5, $6) AS payload;`,
     [
       shiftId,
       closingCash,
@@ -155,6 +244,22 @@ export async function closeShiftV2(
       key,
       managerOverrideReason,
     ],
+  );
+}
+
+/** Pratinjau tutup shift (read-only, tanpa PIN). */
+export async function previewClose(db, shiftId, closingCash) {
+  return db.query(
+    `SELECT public.preview_shift_close($1, $2) AS payload;`,
+    [shiftId, closingCash],
+  );
+}
+
+/** Cetak ulang laporan tutup shift dari laporan beku. */
+export async function getCloseReport(db, shiftId) {
+  return db.query(
+    `SELECT public.get_shift_close_report($1) AS payload;`,
+    [shiftId],
   );
 }
 

@@ -355,6 +355,15 @@ const dataReport = [];
 // FK stores<->profiles bersiklus sehingga urutan baris tidak dijamin. FK sudah
 // dibuat; constraint trigger RI dinonaktifkan sementara, lalu integritas
 // diperiksa ulang secara eksplisit setelah semua data masuk.
+//
+// Catatan PK-02: `session_replication_role = replica` mematikan trigger biasa,
+// tetapi jalur pemulihan TIDAK boleh bergantung pada itu. `cash_shifts` yang
+// dipulihkan dengan `status='closed'` dijaga `trg_guard_shift_close_rpc`, dan
+// guard itu juga berlaku untuk `service_role`/`postgres`. Karena itu setiap
+// INSERT baris `cash_shifts` dijalankan dalam transaksi eksplisit dengan GUC
+// `etoong.shift_close_rpc=on` — jalur resmi yang sama seperti RPC v3. Dengan
+// begitu rehearsal ini tetap benar bila `replica` tidak dipakai (mis. restore
+// manual lewat SQL editor yang hanya punya `postgres`).
 await db.exec('SET session_replication_role = replica;');
 try {
   for (const table of tables) {
@@ -365,10 +374,19 @@ try {
     for (const row of rows) {
       if (row.__parse_error) { rowErrors.push(`JSON parse error: ${row.__parse_error}`); continue; }
       try {
-        await db.query(
-          `INSERT INTO public."${table}" SELECT * FROM jsonb_populate_record(null::public."${table}", $1::jsonb)`,
-          [JSON.stringify(row)],
-        );
+        const insert = (tx) =>
+          tx.query(
+            `INSERT INTO public."${table}" SELECT * FROM jsonb_populate_record(null::public."${table}", $1::jsonb)`,
+            [JSON.stringify(row)],
+          );
+        if (table === 'cash_shifts') {
+          await db.transaction(async (tx) => {
+            await tx.query(`SELECT set_config('etoong.shift_close_rpc', 'on', TRUE);`);
+            await insert(tx);
+          });
+        } else {
+          await insert(db);
+        }
         inserted += 1;
       } catch (error) {
         rowErrors.push(error.message.split('\n')[0]);

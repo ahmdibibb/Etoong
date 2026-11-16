@@ -139,7 +139,7 @@ Laporan tutup kasir yang dicetak, PIN khusus tutup kasir, dan gate "Buka Kasir" 
 - Cetak/berbagi laporan setelah tutup, lalu gate "Buka Kasir".
 - Void, close, dan expense harus tetap konsisten saat laporan dibuka.
 
-**Status: belum dimulai (PK-02).** Bergantung pada PK-01 (angka shift dari server) dan PK-06a (PIN server).
+**Status 2026-11-17: Fase A PK-02 selesai, `implemented` dan `verified locally`; migration belum di-push.** Migration `20261117000000_phase2_13_shift_close_report.sql` menambah laporan tutup kasir beku (`close_report` + `close_report_version`), PIN step-up dengan TTL per tujuan dan satu bukti hidup per pengguna+tujuan, `close_cash_shift_v3`/`preview_shift_close`/`get_shift_close_report` dengan satu penyusun bersama, trigger guard yang tetap berlaku untuk `service_role`/`postgres`, dan penutupan jalur tutup lama (`0A000`). Flutter: alur tutup 4 langkah (PIN → hitung uang → konfirmasi → pratinjau) dengan cetak dari respons final, gate "Buka Kasir" di POS yang hanya mengunci peran ber-`shift.open`, cetak thermal 58/80 mm dan PDF. `flutter analyze` 0 isu, `flutter test` 533/533, PGlite 275/275, build/smoke fresh dan `tool/verify.sh` lulus. Hosted `Etoong Dev` tidak disentuh di Fase A; status bukan `device tested`, `UAT passed`, atau `production ready`. Bergantung pada PK-01 (angka shift dari server) dan PK-06a (PIN server), keduanya sudah deployed.
 
 ## M3. Dashboard, laporan, dan Excel
 

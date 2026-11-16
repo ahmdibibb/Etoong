@@ -511,6 +511,10 @@ async function main() {
     });
 
     // ── Close shifts ─────────────────────────────────────────────────────
+    // PK-02: `close_cash_shift_v2` sudah menjadi stub `0A000`. Skrip ini dulu
+    // menguji perilaku v2; sekarang yang diuji adalah penolakannya, lalu
+    // penutupan resmi lewat `close_cash_shift_v3` dengan PIN fixture yang
+    // diset lebih dulu lewat RPC (tidak ada hash/PIN yang ditulis ke log).
     const expectedCash1 = 100000 + 40000 + 20000 + 20000 + 50000;
     const closeBody = {
       p_shift_id: shiftId1,
@@ -520,28 +524,84 @@ async function main() {
       p_idempotency_key: `close-1-${runId}`,
       p_manager_override_reason: null,
     };
-    const closed1 = await rpc(jwtA, anon, 'close_cash_shift_v2', closeBody);
-    assert.equal(closed1.ok, true, JSON.stringify(closed1.data));
-    assert.equal(closed1.data.cash_difference, 0);
-    assert.equal(closed1.data.transaction_count, 3);
 
-    await check('close shift: replay idempoten', async () => {
-      const replay = await rpc(jwtA, anon, 'close_cash_shift_v2', closeBody);
-      assert.equal(replay.ok, true, JSON.stringify(replay.data));
-      assert.equal(replay.data.expected_cash, expectedCash1);
-    });
-
-    await check('close shift: key baru untuk shift tertutup ditolak', async () => {
-      await expectRpcError(
+    await check('close v2: ditolak dengan SQLSTATE 0A000', async () => {
+      const res = await expectRpcError(
         jwtA,
         anon,
         'close_cash_shift_v2',
+        closeBody,
+        /close_cash_shift_v3|Upgrade aplikasi diperlukan/,
+      );
+      assert.match(JSON.stringify(res.data), /0A000/);
+    });
+
+    const pinA = '246810';
+    const pinCashier = '135791';
+    const setPinA = await rpc(jwtA, anon, 'set_my_pin', { p_new_pin: pinA });
+    assert.equal(setPinA.ok, true, JSON.stringify(setPinA.data));
+    const setPinCashier = await rpc(jwtCashier, anon, 'set_my_pin', {
+      p_new_pin: pinCashier,
+    });
+    assert.equal(setPinCashier.ok, true, JSON.stringify(setPinCashier.data));
+
+    const verifyA = await rpc(jwtA, anon, 'verify_my_pin', {
+      p_pin: pinA,
+      p_purpose: 'close_shift',
+    });
+    assert.equal(verifyA.ok, true, JSON.stringify(verifyA.data));
+    assert.equal(verifyA.data.ok, true, 'PIN fixture owner A harus valid');
+    assert.ok(verifyA.data.proof_id, 'bukti close_shift harus diterbitkan');
+
+    const closed1 = await rpc(jwtA, anon, 'close_cash_shift_v3', {
+      p_shift_id: shiftId1,
+      p_closing_cash: expectedCash1,
+      p_difference_reason: null,
+      p_closing_notes: 'QA tutup shift 1',
+      p_idempotency_key: `close-1-${runId}`,
+      p_manager_override_reason: null,
+    });
+    assert.equal(closed1.ok, true, JSON.stringify(closed1.data));
+    assert.equal(closed1.data.cash_difference, 0);
+    assert.equal(closed1.data.transaction_count, 3);
+    assert.equal(closed1.data.close_report_version, 1);
+    assert.equal(closed1.data.close_report.cash.expected_cash, expectedCash1);
+
+    await check('close v3: replay idempoten tanpa mengubah respons tersimpan', async () => {
+      const replay = await rpc(jwtA, anon, 'close_cash_shift_v3', {
+        p_shift_id: shiftId1,
+        p_closing_cash: expectedCash1,
+        p_difference_reason: null,
+        p_closing_notes: 'QA tutup shift 1',
+        p_idempotency_key: `close-1-${runId}`,
+        p_manager_override_reason: null,
+      });
+      assert.equal(replay.ok, true, JSON.stringify(replay.data));
+      assert.equal(replay.data.idempotent_replay, true);
+      assert.equal(replay.data.expected_cash, expectedCash1);
+    });
+
+    await check('close v3: key baru untuk shift tertutup ditolak', async () => {
+      const verifyAgain = await rpc(jwtA, anon, 'verify_my_pin', {
+        p_pin: pinA,
+        p_purpose: 'close_shift',
+      });
+      assert.equal(verifyAgain.data.ok, true, JSON.stringify(verifyAgain.data));
+      await expectRpcError(
+        jwtA,
+        anon,
+        'close_cash_shift_v3',
         { ...closeBody, p_idempotency_key: `close-again-${runId}` },
         /sudah ditutup/,
       );
     });
 
-    const closed2 = await rpc(jwtCashier, anon, 'close_cash_shift_v2', {
+    const verifyCashier = await rpc(jwtCashier, anon, 'verify_my_pin', {
+      p_pin: pinCashier,
+      p_purpose: 'close_shift',
+    });
+    assert.equal(verifyCashier.data.ok, true, JSON.stringify(verifyCashier.data));
+    const closed2 = await rpc(jwtCashier, anon, 'close_cash_shift_v3', {
       p_shift_id: shiftId2,
       p_closing_cash: 0,
       p_difference_reason: null,

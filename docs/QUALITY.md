@@ -80,6 +80,27 @@ Verifikasi tulis pada `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`) tanggal 2026-11-11:
 - Fixture dibersihkan; baseline hosted final 4 organization, 4 store, 4 profile, 4 auth user, 7 produk, 12 kategori, 0 karyawan, 0 attendance, 0 assignment, 2 transaksi, 4 register.
 - `supabase/tests/hosted_qa_cleanup.mjs` melaporkan "Tidak ada fixture QA tertinggal."
 
+### Evidence hosted 16 November 2026 (PK-06a)
+
+Verifikasi tulis pada `Etoong Dev` setelah `db push` migration
+`20261116000000_phase2_12_pin_server_side.sql`:
+
+- `hosted_phase45_attendance_test.mjs` — **29/29** lulus: cakupan Phase 4/5
+  ditambah dua check PK-06a (signature RPC PIN/absensi sesuai kontrak baru, dan
+  tabel PIN serta kolom PIN karyawan tertutup dari klien), alur bukti
+  `reset_pin`, clock-in/out 2-arg, isolasi tenant, dan RLS.
+- `hosted_pk06a_concurrency_test.mjs` — **9/9** lulus pada dua run terakhir:
+  `amr` metode `password` terbaca dari JWT hasil login sandi, `recover_my_pin`
+  diterima server, clock-in paralel tepat satu catatan, 10 PIN salah paralel
+  berhenti di 5 lalu terkunci (karyawan non-akun dan akun email), PIN benar saat
+  terkunci ditolak, bukti PIN sekali pakai pada dua pemanggil paralel, dan
+  pemakaian ulang bukti ditolak `42501`.
+- Baseline sebelum/sesudah identik dan tidak ada sisa fixture: organizations 5,
+  stores 5, profiles 7, auth users 7, products 8, categories 15, employees 0,
+  attendance 0, assignments 0, transactions 4, `user_pins` 0, `pin_proofs` 0.
+- Keterbatasan: ini test SQL/HTTP langsung, bukan klik nyata pada perangkat;
+  build aplikasi baru belum dirilis; `must_change` belum menggerbang router.
+
 ## Evidence lokal terbaru
 
 Verifikasi dari source terkini pada 2026-11-12 (setelah M2C financial ledger dan M3 laporan/Excel):
@@ -150,8 +171,9 @@ atau `production ready`. Paket review:
 
 ### PK-06a PIN per akun di server - Fase A (16 November 2026)
 
-Status: **Fase A selesai dan terverifikasi lokal**. `db push` Fase B belum
-dijalankan dan menunggu approval PO.
+Status: **Fase A selesai dan terverifikasi lokal**. Fase B `db push` sudah
+dijalankan 16 November 2026 dengan approval PO; rincian di bagian Gate B
+di bawah.
 
 - Bukti merah: dengan migration baru disembunyikan, 23 test
   `phase2_pin_server.test.mjs` gagal semua (**pass 0, fail 23**). Setelah
@@ -194,8 +216,8 @@ dijalankan dan menunggu approval PO.
 
 ### PK-06a Fase B Gate 0–3 (16 November 2026)
 
-Status: **Gate 0–3 lulus, `db push` belum dijalankan**, smoke tulis hosted belum
-dijalankan.
+Status: **Gate 0–3 lulus, `db push` dijalankan, verifikasi pasca-push lulus,
+smoke tulis hosted lulus.**
 
 - Gate 0 (lokal ulang): SHA-256 migration
   `560cbb4d3214169d0f31c34ec98811c3f863b30f846cb699c3de8c35a2ef0fbd` cocok;
@@ -211,13 +233,113 @@ dijalankan.
   cocok, row count **33/33**, snapshot ACL `catalog\relacl_before.csv` 724 baris.
 - Gate 3: `db push --dry-run --remote` melaporkan tepat satu migration,
   `seeds: []`, `roles: []`.
-- Skrip hosted disiapkan dan **belum dijalankan**:
-  `hosted_phase45_attendance_test.mjs` (diperbarui ke signature 2-arg dan alur
-  bukti `reset_pin`) serta `hosted_pk06a_concurrency_test.mjs` (baru, interlock
-  `APPROVE_SMOKE_TULIS=1`). Keduanya lulus `node --check`.
+- Push: `supabase db push --remote --yes` menerapkan tepat satu migration
+  `20261116000000_phase2_12_pin_server_side.sql`. Verifikasi pasca-push
+  read-only lulus: history hosted **25/25** tanpa `missingRemote`/`extraRemote`/
+  `nameMismatch`; `user_pins`/`pin_proofs` ada dengan RLS aktif dan 0 hak tabel
+  serta 0 hak kolom untuk `anon`/`authenticated`; `pin_failed_count`,
+  `pin_locked_until`, `pin_must_change` tertutup dari `authenticated` dan
+  `pin_hash` tetap tertutup; `verify_employee_pin` 0 baris,
+  `employee_clock_in(uuid)` 0, `employee_clock_out(uuid)` 0; signature 2-arg
+  ada; 10 RPC PIN/absensi `anon` false, `authenticated` true, `service_role`
+  true, semua `SECURITY DEFINER`; `private_check_pin` dan
+  `private_consume_pin_proof` tanpa EXECUTE klien; 33 tabel lama row count
+  identik baseline; 35 tabel, 139 fungsi, 45 policy, 35/35 RLS aktif.
+- Smoke tulis hosted (approval terpisah): `hosted_phase45_attendance_test.mjs`
+  **29/29** dan `hosted_pk06a_concurrency_test.mjs` **9/9** lulus. Bukti
+  konkurensi nyata: 10 PIN salah paralel berhenti di 5 lalu terkunci (karyawan
+  non-akun dan akun email), PIN benar saat terkunci ditolak, satu bukti PIN
+  hanya terpakai satu kali pada dua pemanggil paralel, clock-in paralel
+  menghasilkan satu catatan, dan klaim `amr` metode `password` terbaca dari JWT
+  hasil login sandi.
+- Fixture dibersihkan sampai baseline (organizations 5, stores 5, profiles 7,
+  auth users 7, `user_pins` 0, `pin_proofs` 0, employees 0, attendance 0,
+  assignments 0). Satu run pertama sempat meninggalkan fixture karena
+  `registers` default belum dihapus; cleanup skrip diperbaiki dan sisa
+  dibersihkan, lalu run ulang membuktikan cleanup mandiri.
+- Keterbatasan yang tetap terbuka: build aplikasi baru belum dirilis, jadi
+  jendela antara push dan rilis harus diminimalkan karena RPC lama sudah hilang;
+  `must_change` belum menggerbang router; bukti PIN belum dipasang di void,
+  tutup kasir, dan tutup paksa; karyawan lama belum dimigrasi; rehearsal restore
+  backup baru belum dijalankan.
 - Urutan pemasangan: **database dulu, build aplikasi baru sesudahnya**. Replay
   migration menandai `pin_must_change = TRUE` pada karyawan yang sudah punya
   hash.
+
+### PK-02 Fase A — Laporan tutup kasir, PIN step-up, gate Buka Kasir (17 November 2026)
+
+Status: **Fase A selesai, `implemented` + `verified locally`. Hosted `Etoong Dev`
+tidak disentuh sama sekali di Fase A.** Bukan `device tested`, `UAT passed`,
+atau `production ready`.
+
+- **Bukti merah (T2):** dengan migration baru disembunyikan,
+  `phase2_shift_close_report.test.mjs` menghasilkan **37 gagal, 2 lulus**.
+  Dua yang lulus menguji perilaku yang sudah ada (E23 GUC transaksi-lokal,
+  E25b guard lama). Setelah migration ada: **40/40 lulus** (grup A–G), lalu
+  **42/42** setelah paket perbaikan pra-Fase B.
+- **Test baru (42):** laporan beku tersimpan dan identik saat dibaca ulang;
+  **setiap kolom snapshot `cash_shifts` identik dengan `close_report.cash`**
+  (B8b); **bukti PIN tetap utuh saat validasi selisih gagal lalu terpakai tepat
+  sekali** (B8c); cetak ulang memakai `close_report` tersimpan; koreksi setelah
+  tutup muncul terpisah; PIN wajib (`42501` tanpa bukti); PIN salah tidak
+  menghabiskan bukti; TTL 10 menit vs 60 detik; **satu bukti hidup per
+  pengguna+tujuan**; pratinjau read-only tanpa PIN; validasi yang bisa gagal
+  mendahului konsumsi
+  bukti; lima jalur tutup lama `0A000`; trigger guard tetap menolak
+  `service_role`/`postgres`; replay idempotency `idempotent_replay=true` dengan
+  respons tersimpan tidak berubah (C12); isolasi tenant; grant/revoke.
+- **Test lama yang diubah:** 10 titik `closeShiftV2` → `closeShiftV3`
+  (`phase2_cash_shift` 6, `phase2_financial_ledger` 2,
+  `phase2_data_hardening` 2, helper `phase2_shift_correction` 1) dan 4 SQL
+  langsung `close_cash_shift_v2` di `phase3_multi_register`. Hasil:
+  `phase2_cash_shift` + `phase2_financial_ledger` + `phase2_data_hardening` +
+  `phase2_shift_correction` **74/74**, `phase3_multi_register` **21/21**.
+- **Audit tulis langsung `cash_shifts`:** `phase3_multi_register.test.mjs:193`
+  INSERT `status='open'` (aman, bukan penutupan);
+  `phase2_shift_correction.test.mjs:200-205` UPDATE snapshot shift tertutup
+  (uji guard, tetap `0A000`); `restore_rehearsal.mjs` INSERT generik
+  `jsonb_populate_record` kini di dalam `db.transaction` +
+  `set_config('etoong.shift_close_rpc','on',TRUE)`; tidak ada skrip hosted yang
+  menulis `cash_shifts` langsung.
+- **Test Flutter baru:** `test/features/cash_shift/shift_close_flow_test.dart`
+  **10/10** (syarat PO 3: cetak dari respons final; final ≠ pratinjau →
+  pemberitahuan; `23514` → kembali ke hitung uang; `42501` → kembali ke PIN
+  tanpa menghapus isian; offline tidak mengubah langkah) dan
+  `test/screens/pos/pos_open_shift_gate_test.dart` **12/12** (peran tanpa
+  `shift.open` tidak terkunci; shift orang lain → `otherCashier` dengan
+  `canForceClose` hanya untuk `shift.manage`).
+- **Regresi layout yang ditemukan dan diperbaiki di kode produksi:**
+  `ShiftCloseFlowSheet` semula memakai `Flexible(child: ListView)` di dalam
+  `Column`; pada viewport 390 px + skala teks 2.0 sisa tinggi menjadi ~0
+  sehingga `PinPad` tidak pernah dibangun, dan label "Langkah x dari 4" tidak
+  fleksibel sehingga judul terjepit (overflow 6 px). Perbaikan: satu
+  `SingleChildScrollView` untuk seluruh sheet, tiap langkah menjadi `Column`
+  `mainAxisSize.min`, dan label langkah dibungkus `Flexible`. Hasil:
+  `test/features/cash_shift/cash_shift_screen_test.dart` **19/19**.
+- `flutter analyze`: **0 isu**.
+- `flutter test`: **533/533 lulus** (baseline PK-06a 511/511).
+- `test:pglite`: **275/275 lulus** (baseline PK-06a 233/233).
+- `build:fresh`: **41 sumber, 35 tabel, 144 fungsi**; assertion PK-02 (kolom
+  `close_report`/`close_report_version`, `close_cash_shift_v3`,
+  `preview_shift_close`, `get_shift_close_report`,
+  `private_build_shift_close_report`, `guard_shift_close_rpc`) lulus.
+- `smoke:fresh`: PASS untuk register, shift, penjualan, Saved Order, stok, dan
+  ledger.
+- `tool/verify.sh` melalui Git Bash: **exit 0**; analyze 0 isu, redaction guard
+  `OK: no redacted source lines`, 533 test Flutter hijau.
+- **Keterbatasan:** PGlite memakai shim `extensions.crypt(text,text) → $1`
+  sehingga bcrypt tidak benar-benar diuji, dan hanya satu koneksi sehingga
+  konkurensi nyata (dua penutupan paralel, dua pemakaian bukti PIN paralel,
+  trigger guard terhadap `service_role` nyata) hanya dapat dibuktikan di
+  hosted. Skrip hosted yang diubah (5 panggilan → uji v2 `0A000`) **belum
+  dijalankan**.
+- **Temuan di luar lingkup:** `must_change` belum menggerbang router; bukti PIN
+  belum diwajibkan di `void_transaction`; karyawan lama belum dimigrasi;
+  `reset_user_pin` masih memakai `attendance.manage`; item Perangkat belum ada;
+  `docs/SESSION_MEMORY.md` belum diperbarui; rehearsal restore backup belum
+  dijalankan; build aplikasi baru belum dirilis; hapus pengeluaran masih DELETE
+  langsung dari klien.
+- Paket review: `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md`.
 
 ### Perbaikan overflow Rekap Kas dan Absensi
 

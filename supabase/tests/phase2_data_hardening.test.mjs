@@ -5,7 +5,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
 import {
-  closeShiftV2,
+  closeShiftV3,
   expectError,
   openDefaultRegisterShift,
   recordCashMovementV2,
@@ -667,7 +667,7 @@ test('PK-03 S-11: kasir hanya membaca shift dan movement miliknya', async () => 
       [shiftA.id],
     );
     assert.equal(summary.rows[0].payload.cash_in_total, 100);
-    await closeShiftV2(db, shiftA.id, {
+    await closeShiftV3(db, shiftA.id, {
       closingCash: 1100,
       key: 'pk03-close-a-77',
     });
@@ -722,7 +722,7 @@ test('PK-03 S-11: kasir hanya membaca shift dan movement miliknya', async () => 
       [shiftA.id],
     );
     assert.equal(otherShift.rows.length, 0);
-    await closeShiftV2(db, shiftB.id, {
+    await closeShiftV3(db, shiftB.id, {
       closingCash: 1800,
       key: 'pk03-close-b-77',
     });

@@ -44,13 +44,14 @@ Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, st
 - Satu clock-in per karyawan per hari Jakarta lewat unique index; `employee_clock_in` idempoten dan mengembalikan record yang sama.
 - Permission baru: `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. Owner dan manager mendapat keempatnya; cashier, warehouse, dan staff mendapat `view` dan `clock`.
 - Setelah migration PK-03 diterapkan ke `Etoong Dev`, `employees` hanya membuka kolom aman untuk SELECT dan `name`/`is_active` untuk UPDATE; `pin_hash` tidak memiliki grant klien. `attendance_records` read-only bagi klien dan hanya ditulis lewat RPC. `employee_branch_assignments` tetap mengikuti grant Phase 5.
-- Sejak PK-06a Fase A, `create_employee` dan `set_employee_pin` memakai bcrypt server-side dengan PIN baru 6 digit; `verify_employee_pin` sudah dihapus dan digantikan `employee_clock_in/out(p_employee_id, p_pin)`.
+- Sejak PK-06a (deployed 16 November 2026), `create_employee` dan `set_employee_pin` memakai bcrypt server-side dengan PIN baru 6 digit; `verify_employee_pin` sudah dihapus dan digantikan `employee_clock_in/out(p_employee_id, p_pin)`.
 - Feature flag Absensi sudah `true` per 2026-11-11; rute `/absensi` dijaga `attendance.view` di `permissionForLocation`. Gate yang belum lulus hanya real-device smoke dan UAT.
 
-### PIN server-side (PK-06a Fase A, 16 November 2026)
+### PIN server-side (PK-06a, 16 November 2026)
 
 `20261116000000_phase2_12_pin_server_side.sql` menambahkan objek berikut. Fase A
-hanya lokal; `db push` menunggu approval PO.
+terverifikasi lokal; **sudah diterapkan ke hosted `Etoong Dev`** pada
+16 November 2026 setelah Gate 0–3 dan approval PO.
 
 - `user_pins`: PIN akun email. PK `user_id` → `auth.users`, `pin_hash` bcrypt,
   `must_change`, `failed_count`, `locked_until`, `updated_at`. RLS aktif, tanpa
@@ -81,6 +82,16 @@ hanya lokal; `db push` menunggu approval PO.
   mewajibkan bukti yang sama dan mencatat `store_activity_log` tanpa PIN.
 - `recover_my_pin` hanya berjalan bila klaim `amr` memuat metode `password`
   berumur maksimal 15 menit; selain itu `42501` "Masuk ulang dengan kata sandi".
+  Klaim ini terbukti ada pada JWT hosted hasil login sandi (smoke konkurensi).
+
+Verifikasi hosted pasca-push (read-only): 25/25 migration tanpa mismatch;
+`user_pins`/`pin_proofs` ada dengan RLS aktif dan 0 hak tabel serta 0 hak kolom
+untuk `anon`/`authenticated`; tiga kolom PIN baru `employees` tertutup;
+`verify_employee_pin`, `employee_clock_in(uuid)`, dan `employee_clock_out(uuid)`
+tidak ada; signature 2-arg ada; `private_check_pin` dan
+`private_consume_pin_proof` tanpa EXECUTE klien; 33 tabel lama pada row count
+baseline. Smoke tulis hosted: Phase 4/5 29/29, konkurensi PK-06a 9/9, fixture
+dibersihkan sampai baseline.
 
 Nama migration memakai timestamp 14 digit dan tidak boleh diubah setelah digunakan. Menyatukan atau mengganti nama migration akan merusak perbandingan dengan `supabase_migrations.schema_migrations` pada hosted project.
 
@@ -130,6 +141,59 @@ Paket bukti: `docs/PK01_M2D_DB_PUSH_REVIEW.md`.
 - `daily_expenses.fund_source` (`drawer`/`non_drawer`, default `non_drawer` untuk baris lama), `shift_id`, `register_id`, `cash_movement_id`; `cash_shift_movements.expense_id` + unique parsial.
 - `record_expense_v1` membuat kas keluar otomatis untuk `drawer`, mengembalikan kas saat pengeluaran dihapus (`guard_expense_drawer_refund`), dan idempoten per `(store_id, idempotency_key)` dengan hash payload. `guard_expense_fund_source` menolak insert langsung `drawer` di luar RPC (GUC `etoong.expense_rpc`).
 - `get_financial_report` dan `get_financial_day_summary` menambah `drawer_expenses`, `non_drawer_expenses`, dan `cash_remaining`; pembatalan menempel ke shift tempat dibukukan.
+
+## Laporan tutup kasir PK-02
+
+`20261117000000_phase2_13_shift_close_report.sql` (Fase A, 17 November 2026;
+**belum di-push ke hosted**). 906 baris. SHA-256:
+`80ecf555fa0625debd8307ba1a8097a69a0a3a96388d43017251afb748844bc9`.
+
+- `cash_shifts.close_report` (jsonb, `NULL` untuk shift yang ditutup sebelum
+  PK-02) dan `cash_shifts.close_report_version` (int, `CHECK >= 1`, mulai 1).
+  Laporan dibekukan saat tutup; koreksi setelah tutup **tidak** mengubahnya.
+- `private_build_shift_close_report(uuid, integer, text, text, uuid, timestamptz)`
+  adalah satu-satunya penyusun isi laporan. Dipakai `close_cash_shift_v3`
+  (menyimpan), `preview_shift_close` (read-only, tanpa PIN), dan
+  `get_shift_close_report` (cetak ulang). Tidak ada EXECUTE untuk klien.
+- `close_cash_shift_v3(uuid, integer, text, text, text, text)` adalah
+  **satu-satunya** jalur penutupan: `shift.close`, bukti PIN
+  `close_shift`/`force_close_shift` dikonsumsi lewat `private_consume_pin_proof`,
+  validasi yang bisa gagal (alasan selisih wajib, override) dijalankan
+  **sebelum** bukti PIN dikonsumsi, dan laporan ditulis dalam transaksi yang sama
+  dengan `status='closed'`. Angka kas dihitung **sekali** oleh
+  `private_build_shift_close_report`; semua kolom snapshot
+  (`cash_sales`, `non_cash_sales`, `voided_cash_total`,
+  `prior_shift_void_cash`, `cash_in_total`, `cash_out_total`,
+  `transaction_count`, `expected_cash`, `cash_difference`) diambil dari
+  `v_report->'cash'`, sehingga snapshot dan `close_report.cash` mustahil berbeda.
+- `preview_shift_close(uuid, integer)` read-only: hanya untuk pemilik shift
+  (`shift.close`) atau `shift.manage`, tanpa PIN, tanpa menulis apa pun.
+- `get_shift_close_report(uuid)` mengembalikan laporan beku + blok
+  `post_close_corrections` terpisah (`report_available=false` bila shift lama).
+- `verify_my_pin(text, text)` menerbitkan bukti dengan TTL per tujuan: 10 menit
+  untuk `close_shift`/`force_close_shift`, 60 detik untuk
+  `reset_pin`/`void_transaction`. Saat bukti baru terbit, **bukti lama yang belum
+  terpakai untuk pengguna+tujuan yang sama dimatikan** (`consumed_at`), sehingga
+  hanya ada satu bukti hidup per pengguna+tujuan.
+- Trigger `guard_shift_close_rpc` (BEFORE INSERT OR UPDATE pada `cash_shifts`)
+  menolak INSERT `status='closed'` dan UPDATE penutupan di luar RPC, kecuali
+  `current_setting('etoong.shift_close_rpc', true) = 'on'`. **Trigger ini tetap
+  berlaku untuk `service_role` dan `postgres`**; yang dilewati hanya RLS dan
+  grant. `guard_closed_cash_shift` (BEFORE UPDATE) diperluas agar
+  `close_report`/`close_report_version` ikut beku.
+- Jalur lama ditutup: `close_cash_shift_v2` menjadi stub `0A000` (grant
+  dipertahankan agar pesannya jelas), wrapper 5-argumen `0A000`,
+  `close_cash_shift_legacy_internal` tetap tanpa grant.
+- Idempotency: scope `rpc_idempotency` = `close_cash_shift_v3`. Replay dengan
+  kunci dan hash payload sama mengembalikan respons tersimpan apa adanya dan
+  menambahkan `idempotent_replay=true` lewat `jsonb_set` pada **salinan**;
+  respons tersimpan tidak pernah ditulis ulang.
+- `report_phase3_client_capability` daftar putih kini 5 nama, termasuk
+  `close_cash_shift_v3`.
+- Bukti: `supabase/tests/phase2_shift_close_report.test.mjs` 42/42 (grup A–G,
+  termasuk B8b yang membandingkan setiap kolom snapshot dengan `close_report` dan
+  B8c yang membuktikan bukti PIN utuh saat validasi gagal) dan
+  `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md`.
 
 ## Hardening data PK-03
 
@@ -192,16 +256,26 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 ## Status hosted
 
 - Project linked: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), region ap-southeast-1, PostgreSQL 17.11. Database production tidak tersambung.
-- Migration history hosted terakhir yang diverifikasi: **24 versi**, latest
-  `20261115000000` (`phase2_11_data_hardening`, PK-03), cocok dengan 24
-  migration lokal tanpa mismatch. Lokal kini 25 migration; selisih satu,
-  `20261116000000_phase2_12_pin_server_side.sql` (PK-06a), sudah lulus Gate 0–3
-  tetapi **belum** di-push.
-- Gate 0–3 PK-06a (16 November 2026) lulus dengan backup
-  `D:\Etoong-db-backups\20261115_221352` dan dry-run tepat satu migration.
-  Urutan pemasangan yang wajib: database lebih dulu, build aplikasi baru
+- Migration history hosted terakhir yang diverifikasi: **25 versi**, latest
+  `20261116000000` (`phase2_12_pin_server_side`, PK-06a), cocok dengan 25
+  migration lokal tanpa mismatch. Tabel publik 35, fungsi publik 139.
+- Lokal sudah memuat **26 migration** (PK-02 Fase A menambah
+  `20261117000000_phase2_13_shift_close_report.sql`, 35 tabel, 144 fungsi).
+  Migration itu **belum** di-push; Fase B menunggu approval PO.
+- `db push` PK-06a selesai 16 November 2026 setelah Gate 0–3 lulus dan approval
+  PO. Tepat satu migration diterapkan. Verifikasi pasca-push read-only: history
+  25/25 tanpa mismatch; `user_pins` dan `pin_proofs` ada dengan RLS aktif dan 0
+  hak tabel maupun kolom untuk `anon`/`authenticated`; kolom PIN baru
+  `employees` tertutup; `verify_employee_pin`, `employee_clock_in(uuid)`, dan
+  `employee_clock_out(uuid)` hilang; signature 2-arg ada; `private_*` tanpa
+  EXECUTE klien; row count 33 tabel lama tidak berubah. Smoke tulis hosted
+  dijalankan dengan approval terpisah: Phase 4/5 29/29 dan konkurensi PK-06a
+  9/9 lulus, fixture dibersihkan. Detail:
+  `docs/PK06A_PIN_SERVER_DB_PUSH_REVIEW.md` bagian 13–14.
+- Urutan pemasangan yang wajib: database lebih dulu, build aplikasi baru
   sesudahnya, karena migration menghapus `verify_employee_pin` dan signature
-  clock-in/out lama. Detail: `docs/PK06A_PIN_SERVER_DB_PUSH_REVIEW.md`.
+  clock-in/out lama. Replay migration menandai `pin_must_change = TRUE` pada
+  karyawan yang sudah punya hash.
 - `db push` M2C/M3 selesai 2026-11-12 setelah Gate 0–3 lulus. Verifikasi pasca-push: ledger 4 baris dari 2 transaksi, seluruh selisih rekonsiliasi 0, RLS aktif dengan grant SELECT saja, 7 trigger ledger enabled, dan row count 32 tabel lain tidak berubah. Smoke tulis kemudian menambah 6 entri ledger (total 10). Detail: `docs/M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
 - Backup (tidak disimpan di repository):
   - `D:\Etoong-db-backups\20261111_184742` — pra-Phase 4/5 (30 tabel).
@@ -219,8 +293,10 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 - Verifikasi schema hosted pasca-push: `product_categories` 12 baris (3/org × 4 org), `products.category_id` 0 NULL, 12 policy, RLS aktif pada 4 tabel, 6 trigger, `idx_attendance_one_per_day` ada, default `attendance_records.date` = `((now() AT TIME ZONE 'Asia/Jakarta'::text))::date`, grant DELETE dicabut, 10 fungsi Phase 4/5 ada.
 - Hosted write tests:
   - `supabase/tests/hosted_v2_register_test.mjs` — 20/20 lulus (dua tenant, tiga register, dua shift, checkout, Saved Order, kas, RLS, idempotency, concurrency).
-  - `supabase/tests/hosted_phase45_attendance_test.mjs` — 27/27 lulus (`npm run test:hosted:phase45`).
+  - `supabase/tests/hosted_phase45_attendance_test.mjs` — 29/29 lulus pada 16 November 2026 dengan kontrak PIN baru (`npm run test:hosted:phase45`).
+  - `supabase/tests/hosted_pk06a_concurrency_test.mjs` — 9/9 lulus pada 16 November 2026: hitungan PIN berhenti di 5 pada 10 permintaan paralel (karyawan non-akun dan akun email), PIN benar saat terkunci ditolak, bukti sekali pakai pada dua pemanggil paralel, clock-in tepat satu catatan, dan klaim `amr` password terbaca dari JWT (`npm run test:hosted:pk06a` dengan `APPROVE_SMOKE_TULIS=1`).
   - `supabase/tests/hosted_phase3_enforce_test.mjs` — 9/9 lulus: `open_cash_shift`, `create_transaction_with_items`, `convert_held_order_to_sale` ditolak `0A000`; jalur v2 (checkout, replay idempoten, close shift) tetap berfungsi; insert `completed` tanpa register/shift ditolak trigger.
+  - `supabase/tests/hosted_pk06a_cleanup_ids.mjs` — pembersih fixture per ID untuk sisa run yang cleanup-nya gagal; hanya menyentuh ID yang diberikan.
 - Verifikasi pasca-push M2D: 8 kolom dan 2 indeks baru ada; 18 fungsi
   baru/terganti terdeteksi; trigger `trg_guard_closed_cash_shift`,
   `guard_expense_fund_source`, dan `guard_expense_drawer_refund` enabled;

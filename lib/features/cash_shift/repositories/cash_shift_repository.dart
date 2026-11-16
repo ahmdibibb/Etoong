@@ -5,6 +5,7 @@ import '../../../config/supabase_tables.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/idempotency.dart';
 import '../models/cash_shift.dart';
+import '../models/shift_close_report.dart';
 
 /// Akses shift kasir. Semua aksi lewat RPC agar:
 /// - hanya satu shift terbuka per register dan per kasir,
@@ -95,7 +96,10 @@ class CashShiftRepository {
     return Map<String, dynamic>.from(response as Map);
   }
 
-  /// Tutup shift: server menghitung expected dari transaksi, menyimpan selisih.
+  /// Tutup shift (kontrak v3): server menghitung expected dari transaksi,
+  /// menyimpan laporan beku, dan mengembalikan `close_report` yang dipakai UI
+  /// untuk pratinjau akhir + cetak. PIN wajib sudah diverifikasi lebih dulu
+  /// (`verify_my_pin` dengan tujuan `close_shift`/`force_close_shift`).
   Future<Map<String, dynamic>> closeShift({
     required String shiftId,
     required int closingCash,
@@ -105,7 +109,7 @@ class CashShiftRepository {
     String? managerOverrideReason,
   }) async {
     final response = await _client.rpc(
-      'close_cash_shift_v2',
+      'close_cash_shift_v3',
       params: {
         'p_shift_id': shiftId,
         'p_closing_cash': closingCash,
@@ -116,6 +120,29 @@ class CashShiftRepository {
       },
     );
     return Map<String, dynamic>.from(response as Map);
+  }
+
+  /// Pratinjau laporan tutup shift: read-only, tanpa PIN, tanpa menulis apa pun.
+  Future<ShiftClosePreview> previewClose({
+    required String shiftId,
+    required int closingCash,
+  }) async {
+    final response = await _client.rpc(
+      'preview_shift_close',
+      params: {'p_shift_id': shiftId, 'p_closing_cash': closingCash},
+    );
+    return ShiftClosePreview.fromJson(Map<String, dynamic>.from(response as Map));
+  }
+
+  /// Cetak ulang: baca laporan beku yang tersimpan saat shift ditutup.
+  Future<ShiftCloseReportEnvelope> fetchCloseReport(String shiftId) async {
+    final response = await _client.rpc(
+      'get_shift_close_report',
+      params: {'p_shift_id': shiftId},
+    );
+    return ShiftCloseReportEnvelope.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   /// Riwayat shift (RLS membatasi ke toko aktif).

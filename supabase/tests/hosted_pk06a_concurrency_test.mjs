@@ -168,8 +168,22 @@ async function cleanupFixture(adminCall, service, storeIds, orgIds, userIds) {
       if (!res.ok) console.log(`  cleanup ${table} ${storeId}: ${JSON.stringify(safeResult(res.data))}`);
     }
   }
+  // `handle_new_user` membuat store, organization, profile, member, dan register
+  // default. Semua tabel yang mereferensikan store harus dihapus lebih dulu.
+  const storeScoped = [
+    'stock_movements',
+    'rpc_idempotency',
+    'saved_orders',
+    'transactions',
+    'cash_shift_movements',
+    'cash_shifts',
+    'registers',
+    'products',
+    'store_activity_log',
+    'store_members',
+  ];
   for (const storeId of storeIds) {
-    for (const table of ['store_activity_log', 'store_members']) {
+    for (const table of storeScoped) {
       const res = await adminCall(`/rest/v1/${table}?store_id=eq.${storeId}`, {
         method: 'DELETE',
       });

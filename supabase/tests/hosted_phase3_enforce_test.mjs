@@ -361,18 +361,46 @@ async function main() {
       assert.equal(Number(rows[0].total), 1);
     });
 
-    await check('v2: tutup shift tetap berfungsi dan kas sesuai', async () => {
-      const closed = await rpc(jwt, anon, 'close_cash_shift_v2', {
+    await check('v2: tutup shift v2 ditolak 0A000, v3 menutup dengan laporan beku', async () => {
+      const rejected = await expectRpcError(
+        jwt,
+        anon,
+        'close_cash_shift_v2',
+        {
+          p_shift_id: shiftId,
+          p_closing_cash: 120000,
+          p_difference_reason: null,
+          p_closing_notes: 'QA enforce close',
+          p_idempotency_key: `v2-close-${runId}`,
+          p_manager_override_reason: null,
+        },
+        /close_cash_shift_v3|Upgrade aplikasi diperlukan/,
+      );
+      assert.match(JSON.stringify(rejected.data), /0A000/);
+
+      // PIN fixture diset lewat RPC resmi (tidak ada hash/PIN di log).
+      const pin = '246810';
+      const setPin = await rpc(jwt, anon, 'set_my_pin', { p_new_pin: pin });
+      assert.equal(setPin.ok, true, JSON.stringify(setPin.data));
+      const proof = await rpc(jwt, anon, 'verify_my_pin', {
+        p_pin: pin,
+        p_purpose: 'close_shift',
+      });
+      assert.equal(proof.data.ok, true, JSON.stringify(proof.data));
+
+      const closed = await rpc(jwt, anon, 'close_cash_shift_v3', {
         p_shift_id: shiftId,
         p_closing_cash: 120000,
         p_difference_reason: null,
         p_closing_notes: 'QA enforce close',
-        p_idempotency_key: `v2-close-${runId}`,
+        p_idempotency_key: `v3-close-${runId}`,
         p_manager_override_reason: null,
       });
       assert.equal(closed.ok, true, JSON.stringify(closed.data));
       assert.equal(closed.data.cash_difference, 0);
       assert.equal(closed.data.transaction_count, 1);
+      assert.equal(closed.data.close_report_version, 1);
+      assert.equal(closed.data.close_report.cash.expected_cash, 120000);
     });
 
     await check('enforce: insert completed tanpa register/shift ditolak trigger', async () => {

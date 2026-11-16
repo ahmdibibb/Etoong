@@ -7,7 +7,7 @@ import test from 'node:test';
 import {
   actAs,
   checkoutV2,
-  closeShiftV2,
+  closeShiftV3,
   createPhase2Database,
   expectError,
   openDefaultRegisterShift,
@@ -77,7 +77,7 @@ async function voidTx(db, userId, transactionId, reason = 'Salah input') {
 
 async function closeShift(db, userId, shiftId, closingCash, key) {
   await actAs(db, userId);
-  const result = await closeShiftV2(db, shiftId, { closingCash, key });
+  const result = await closeShiftV3(db, shiftId, { closingCash, key });
   return result.rows[0].payload;
 }
 

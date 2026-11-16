@@ -21,20 +21,23 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [PK01_M2D_DB_PUSH_REVIEW.md](PK01_M2D_DB_PUSH_REVIEW.md) | Bukti deployment PK-01 (M2D): SQL, backup, dry-run, push, dan verifikasi hosted |
 | [PK03_DATA_HARDENING_DB_PUSH_REVIEW.md](PK03_DATA_HARDENING_DB_PUSH_REVIEW.md) | Bukti deployment PK-03: hardening, backup, push, dan verifikasi hosted read-only |
 | [PK06S_SPIKE_REPORT.md](PK06S_SPIKE_REPORT.md) | Laporan spike akun internal dan sesi server: hasil lokal serta hosted S1-S4, data permanen, rekomendasi GO bersyarat, dan batas keputusan |
-| [PK06A_PIN_SERVER_DB_PUSH_REVIEW.md](PK06A_PIN_SERVER_DB_PUSH_REVIEW.md) | Paket review PK-06a: objek PIN server, kontrak akses, dampak, bukti Fase A, dan rencana Fase B `db push` |
+| [PK06A_PIN_SERVER_DB_PUSH_REVIEW.md](PK06A_PIN_SERVER_DB_PUSH_REVIEW.md) | Paket review PK-06a: objek PIN server, kontrak akses, dampak, bukti Fase A, serta hasil `db push`, verifikasi pasca-push, dan smoke tulis hosted |
+| [PK02_DESIGN.md](PK02_DESIGN.md) | Rancangan A0 PK-02 (M2E) yang disetujui PO: laporan tutup kasir beku, PIN step-up, jalur penutupan, dan rencana Flutter |
+| [PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md](PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md) | Paket review PK-02 Fase A: objek migration, kontrak v3, penutupan jalur lama, audit tulis langsung, bukti test merah, gate lokal, dan rencana Fase B |
 
-## Status per 16 November 2026
+## Status per 17 November 2026
 
 - Phase 0, Phase 1A, Phase 1B, dan Phase 2 telah diimplementasikan.
 - Phase 2 telah melewati integrasi dan verifikasi hosted yang terdokumentasi.
 - Phase 3 Foundation, Expand, dan **Enforce** sudah diterapkan ke hosted `Etoong Dev`; hosted Enforce test 9/9 lulus.
 - Phase 3 belum `production ready` karena real-device smoke dan Product Owner UAT belum dilakukan.
-- Phase 4 (kategori produk) dan Phase 5 (karyawan/absensi) sudah diterapkan ke hosted; hosted Phase 4/5 test 27/27 lulus.
+- Phase 4 (kategori produk) dan Phase 5 (karyawan/absensi) sudah diterapkan ke hosted; hosted Phase 4/5 test kini 29/29 lulus (naik dari 27/27 setelah cakupan PK-06a ditambahkan).
 - M2C financial ledger dan M3 laporan/Excel terverifikasi lokal (PGlite 180/180, Flutter 434/434), sudah di-push ke hosted, dan smoke jalur tulis hosted sudah dijalankan; lihat `M2C_M3_DB_PUSH_REVIEW.md` bagian 9/9a.
 - PK-01 (M2D) sudah diterapkan ke hosted `Etoong Dev`; gate hosted dan row count 33/33 lulus. Smoke tulis M2D tidak dijalankan.
-- PK-03 hardening data sudah diterapkan ke hosted `Etoong Dev`; history 24/24, policy/grant/fungsi dan row count terverifikasi read-only. Smoke tulis serta uji JWT/RLS hosted dengan sesi pengguna belum dijalankan.
+- PK-03 hardening data sudah diterapkan ke hosted `Etoong Dev`; saat PK-03 history 24/24, kini 25/25 setelah PK-06a. Policy/grant/fungsi dan row count terverifikasi read-only. Smoke tulis serta uji JWT/RLS hosted dengan sesi pengguna untuk PK-03 belum dijalankan.
 - PK-06s selesai (S1-S4). Rekomendasi akhir GO bersyarat untuk PK-06b/PK-06c; app metadata untuk state keamanan NO-GO. Fungsi spike sudah dihapus dan `functions list` kosong. `OPS-ROLLOUT.T1` belum dikerjakan.
-- PK-06a Fase A selesai dan terverifikasi lokal: PIN akun dan PIN karyawan di-hash dan diverifikasi server, hitungan gagal dan kunci 15 menit, bukti PIN sekali pakai, absensi 2-arg. Gate B 0–3 lulus 16 November 2026 (lokal ulang, preflight read-only, backup `20261115_221352`, dry-run tepat satu migration); `db push` belum dijalankan dan menunggu approval PO. Urutan pemasangan wajib database dulu, build aplikasi baru sesudahnya.
+- PK-06a Fase A selesai dan terverifikasi lokal: PIN akun dan PIN karyawan di-hash dan diverifikasi server, hitungan gagal dan kunci 15 menit, bukti PIN sekali pakai, absensi 2-arg. Fase B: Gate 0–3 lulus, `db push` satu migration `20261116000000` selesai 16 November 2026, verifikasi pasca-push read-only lulus, dan smoke tulis hosted lulus (Phase 4/5 29/29, konkurensi PK-06a 9/9) dengan fixture dibersihkan. Urutan pemasangan wajib database dulu, build aplikasi baru sesudahnya; build baru belum dirilis.
+- PK-02 (M2E) Fase A selesai dan terverifikasi lokal: laporan tutup kasir beku (`close_report` + `close_report_version`), PIN step-up dengan TTL per tujuan dan satu bukti hidup per pengguna+tujuan, satu jalur penutupan `close_cash_shift_v3` (jalur lama `0A000`, trigger guard tetap berlaku untuk `service_role`/`postgres`), alur tutup 4 langkah dengan cetak dari respons final, serta gate "Buka Kasir" yang hanya mengunci peran ber-`shift.open`. Gate lokal: analyze 0 isu, Flutter 533/533, PGlite 275/275, build/smoke fresh dan `tool/verify.sh` lulus. **Hosted `Etoong Dev` tidak disentuh di Fase A**; Fase B menunggu approval PO.
 - `deferred_migrations/` kosong.
 - Absensi dan Rekap Kas kini aktif (`isAbsensiEnabled` dan `isRekapKasEnabled` bernilai `true`) dengan overflow UI yang sudah diperbaiki.
 - Offline Saved Order sudah tersedia. Offline cash sale belum tersedia.

@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   actAs,
   checkoutV2,
-  closeShiftV2,
+  closeShiftV3,
   createPhase2Database,
   expectError,
   openDefaultRegisterShift,
@@ -115,7 +115,7 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   });
 
   await t.test('tutup shift menghitung selisih terhadap kas fisik', async () => {
-    const closed = await closeShiftV2(db, shiftId, {
+    const closed = await closeShiftV3(db, shiftId, {
       closingCash: 225000,
       differenceReason: 'Kurang 1000',
       closingNotes: 'Serah terima',
@@ -136,7 +136,7 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   });
 
   await t.test('retry tutup dengan key sama idempotent, key lain ditolak (T15)', async () => {
-    const retry = await closeShiftV2(db, shiftId, {
+    const retry = await closeShiftV3(db, shiftId, {
       closingCash: 225000,
       differenceReason: 'Kurang 1000',
       closingNotes: 'Serah terima',
@@ -146,7 +146,7 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
 
     await expectError(
       () =>
-        closeShiftV2(db, shiftId, {
+        closeShiftV3(db, shiftId, {
           closingCash: 220000,
           differenceReason: 'X',
           key: 'close-2',
@@ -196,7 +196,7 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
     await actAs(db, ids.staff);
     await expectError(
       () =>
-        closeShiftV2(db, shift.rows[0].payload.id, {
+        closeShiftV3(db, shift.rows[0].payload.id, {
           closingCash: 50000,
           key: 'staff-close-62',
         }),
@@ -210,7 +210,7 @@ test('P2-10 shift: otorisasi dan isolasi', async (t) => {
       `SELECT id FROM public.cash_shifts WHERE store_id = $1 AND status = 'open';`,
       [ids.store],
     );
-    const closed = await closeShiftV2(db, shiftRow.rows[0].id, {
+    const closed = await closeShiftV3(db, shiftRow.rows[0].id, {
       closingCash: 50000,
       closingNotes: 'Tutup oleh manager',
       key: 'manager-close-62',

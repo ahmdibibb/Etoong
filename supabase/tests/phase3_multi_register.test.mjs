@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 import {
   actAs,
+  closeShiftV3,
   createPhase2Database,
   expectError,
   seedStore,
@@ -370,10 +371,10 @@ test('B2 checkout v2: mandatory shift, actor guard, dan payload replay', async (
     /cashier_id.*tidak sesuai/i,
   );
 
-  await db.query(
-    `SELECT public.close_cash_shift_v2($1, 118000, NULL, NULL, $2, NULL);`,
-    [shift.id, 'close-75'],
-  );
+  await closeShiftV3(db, shift.id, {
+    closingCash: 118000,
+    key: 'close-75',
+  });
   const replayAfterClose = await saleV2(db, ids, ids.store, 'sale-75');
   assert.equal(replayAfterClose.id, first.id);
   await expectError(
@@ -879,10 +880,7 @@ test('P0-03 dan FIN-01 replay setelah shift tutup tidak menggandakan financial w
     ).rows[0];
 
   const beforeClose = await counts();
-  await db.query(
-    `SELECT public.close_cash_shift_v2($1, 28000, NULL, NULL, 'close-82', NULL);`,
-    [shift.id],
-  );
+  await closeShiftV3(db, shift.id, { closingCash: 28000, key: 'close-82' });
   const replay = await saleV2(db, ids, ids.store, 'sale-82');
   assert.equal(replay.id, first.id);
   assert.deepEqual(await counts(), beforeClose);
@@ -1037,16 +1035,18 @@ test('B3 reconciliation: kas per register terisolasi, movement idempotent, force
 
   await expectError(
     () =>
-      db.query(
-        `SELECT public.close_cash_shift_v2($1, 123000, NULL, NULL, $2, NULL);`,
-        [shiftA.id, 'forced-close-77'],
-      ),
+      closeShiftV3(db, shiftA.id, {
+        closingCash: 123000,
+        key: 'forced-close-77',
+      }),
     /alasan.*override|forced close/i,
   );
-  await db.query(
-    `SELECT public.close_cash_shift_v2($1, 123000, NULL, 'Dihitung manager', $2, $3);`,
-    [shiftA.id, 'forced-close-77', 'Kasir berhalangan'],
-  );
+  await closeShiftV3(db, shiftA.id, {
+    closingCash: 123000,
+    closingNotes: 'Dihitung manager',
+    key: 'forced-close-77',
+    managerOverrideReason: 'Kasir berhalangan',
+  });
 
   const audit = await db.query(
     `SELECT detail FROM public.store_activity_log

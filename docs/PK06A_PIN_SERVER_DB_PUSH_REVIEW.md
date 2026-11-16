@@ -1,10 +1,9 @@
 # Paket Review `db push` — PK-06a PIN per Akun di Server
 
-Status: **Fase A selesai dan terverifikasi lokal** pada 16 November 2026.
-**Gate 0–3 Fase B sudah dijalankan** dan lulus; `db push` **belum dijalankan**
-dan menunggu approval PO. Status yang boleh diklaim: `implemented` dan
-`verified locally`. Bukan `deployed`, `device tested`, `UAT passed`, atau
-`production ready`.
+Status: **deployed ke hosted `Etoong Dev` dan terverifikasi read-only** pada
+16 November 2026, lalu **smoke tulis hosted dijalankan dengan approval PO** dan
+lulus. Status yang boleh diklaim: `implemented`, `verified locally`, dan
+`deployed`. Bukan `device tested`, `UAT passed`, atau `production ready`.
 
 ## 1. Berkas migration
 
@@ -231,9 +230,11 @@ dijalankan dua kali tanpa error.
   logika hitungan, kunci, bukti, dan kontrak grant, **bukan** kekuatan bcrypt.
 - PGlite menyerialisasi statement dalam satu koneksi. Test 10 percobaan paralel
   membuktikan batas akhir 5, bukan perilaku dua koneksi nyata. Uji konkurensi
-  sesungguhnya baru dilakukan di Fase B (smoke tulis hosted).
+  sesungguhnya sudah dijalankan pada Fase B (smoke tulis hosted, bagian 14.2):
+  bcrypt asli dan dua koneksi nyata.
 - `recover_my_pin` diuji dengan klaim `request.jwt.claims` buatan, bukan token
-  Auth nyata.
+  Auth nyata. Pada Fase B, smoke hosted memakai JWT hasil login sandi nyata dan
+  membuktikan klaim `amr` metode `password` ada (bagian 14.2).
 - `must_change` tersimpan dan dikembalikan `get_my_pin_status`, tetapi router
   hanya menggerbang `!hasPin`. Karyawan lama belum dimigrasi ke akun.
 - Bukti PIN belum dipasang pada void, tutup kasir, dan tutup paksa (paket
@@ -242,8 +243,8 @@ dijalankan dua kali tanpa error.
 ## 6. Rencana Fase B
 
 Fase B hanya dijalankan setelah approval PO berurutan. Setiap gate berhenti dan
-melapor. Status per 16 November 2026: **Gate 0–3 lulus, langkah 5 dan
-seterusnya belum dijalankan.**
+melapor. Status per 16 November 2026: **Gate 0–3 lulus, push dijalankan,
+verifikasi pasca-push lulus, dan smoke tulis hosted lulus.**
 
 1. **Gate 0 — lokal:** ✅ lulus. SHA-256 cocok; 25 migration lokal, latest
    `20261116000000`; `flutter analyze` 0 isu, `flutter test` 511/511,
@@ -259,20 +260,16 @@ seterusnya belum dijalankan.**
    `catalog\relacl_before.csv` 724 baris. Backup lama tidak ditimpa.
 4. **Gate 3 — dry-run, read-only:** ✅ lulus. Tepat satu migration
    `20261116000000_phase2_12_pin_server_side.sql`, `seeds: []`, `roles: []`.
-5. **Berhenti dan tunggu approval push dari PO.** ← posisi sekarang.
-6. **Push:** `supabase db push --remote --yes`, tepat satu migration. Wajib
-   database dulu, build aplikasi baru sesudahnya (bagian 11).
-7. **Verifikasi pasca-push, read-only:** history 25/25 tanpa mismatch;
-   `user_pins` dan `pin_proofs` ada dengan RLS aktif dan grant klien 0; kolom
-   PIN karyawan tertutup; `verify_employee_pin` serta signature lama
-   `employee_clock_in(uuid)`/`employee_clock_out(uuid)` tidak ada; signature
-   2-arg ada; `private_*` tanpa `EXECUTE` klien; row count tabel lama tidak
-   berubah.
-8. **Smoke hosted:** `hosted_phase45_attendance_test.mjs` dan
-   `hosted_pk06a_concurrency_test.mjs` (bagian 12). Hanya setelah PO menulis
-   `approve smoke tulis`. Skrip konkurensi memeriksa klaim `amr` dari JWT nyata;
-   itu satu-satunya cara memverifikasi `recover_my_pin` di hosted karena Gate 1
-   read-only tidak dapat menerbitkan token Auth.
+5. **Berhenti dan tunggu approval push dari PO.** ✅ approval diterima, push
+   dilanjutkan.
+6. **Push:** ✅ dijalankan `supabase db push --remote --yes`, tepat satu
+   migration `20261116000000_phase2_12_pin_server_side.sql`. Database dulu,
+   build aplikasi baru sesudahnya (bagian 11).
+7. **Verifikasi pasca-push, read-only:** ✅ lulus; rincian di bagian 13.
+8. **Smoke hosted:** ✅ dijalankan dengan approval PO; rincian di bagian 14.
+   Skrip konkurensi memeriksa klaim `amr` dari JWT nyata; itu satu-satunya cara
+   memverifikasi `recover_my_pin` di hosted karena query read-only tidak dapat
+   menerbitkan token Auth.
 
 ## 7. Risiko dan mitigasi
 
@@ -281,7 +278,7 @@ seterusnya belum dijalankan.**
 | `verify_employee_pin` dan signature lama dihapus | Klien lama gagal | Flutter sudah memakai signature baru; `build:fresh` memverifikasi semua RPC di `lib/` ada; push hanya setelah dry-run menunjukkan satu migration |
 | Hitungan gagal hilang bila memakai exception | Kunci bisa dilewati | Verifikasi mengembalikan `jsonb`; `FOR UPDATE` membuat hitungan atomik |
 | Bukti PIN bocor atau dipakai ulang | Step-up bisa dipalsukan | Bukti 60 detik, sekali pakai, `purpose` terbatas, tanpa grant klien |
-| `amr` tidak tersedia di JWT hosted | `recover_my_pin` selalu menolak | Gate 1 memeriksa klaim `amr` pada token uji sebelum push; bila tidak ada, pemulihan ditunda dan dilaporkan |
+| `amr` tidak tersedia di JWT hosted | `recover_my_pin` selalu menolak | Terbukti ada: smoke hosted membaca `amr` metode `password` dari JWT nyata dan `recover_my_pin` diterima server |
 | Kolom baru tanpa grant | Data hitungan bocor | Grant dicabut eksplisit; assertion `has_column_privilege` di test dan fresh build |
 | `must_change` tidak menggerbang router | PIN lama tetap dipakai | Dicatat sebagai keterbatasan; dikerjakan PK-06b/PK-06c |
 | Karyawan lama belum dimigrasi | PIN lama 4-6 digit tetap ada | Ditandai `pin_must_change`; migrasi di PK-06b |
@@ -295,14 +292,15 @@ seterusnya belum dijalankan.**
 3. Karyawan lama tanpa akun belum dimigrasi; `pin_must_change` baru penanda.
 4. `reset_user_pin` memakai `attendance.manage`; pemisahan izin reset khusus
    menunggu PK-04.
-5. Shim bcrypt PGlite membuat kekuatan hashing dan konkurensi koneksi nyata
-   belum terbukti sampai Fase B.
+5. ~~Shim bcrypt PGlite membuat kekuatan hashing dan konkurensi koneksi nyata
+   belum terbukti sampai Fase B.~~ **Sudah dibuktikan pada smoke hosted Fase B**
+   (bagian 14.2): dua koneksi nyata, bcrypt asli, hitungan berhenti di 5 dan
+   bukti PIN sekali pakai.
 6. Layar Pengaturan → Akun menampilkan Ganti PIN dan Lupa PIN; item "Perangkat"
    belum ada (PK-06c).
-7. `supabase/tests/hosted_phase45_attendance_test.mjs` masih memanggil
-   `verify_employee_pin` dan `employee_clock_in/out` signature lama. Script
-   hosted itu tidak termasuk gate Fase A; wajib diperbarui sebelum dijalankan
-   setelah Fase B.
+7. ~~`supabase/tests/hosted_phase45_attendance_test.mjs` masih memanggil
+   `verify_employee_pin` dan signature lama.~~ **Sudah diperbarui** ke signature
+   baru dan lulus 29/29 pada smoke hosted (bagian 14.1).
 
 ## 9. Hasil gate Fase A
 
@@ -322,7 +320,8 @@ seterusnya belum dijalankan.**
 ## 10. Hasil Gate Fase B 0–3, 16 November 2026
 
 Target: `Etoong Dev`, ref `yxqfxlcduvbfbfyrpvbg`, region `ap-southeast-1`,
-PostgreSQL 17.11, status `ACTIVE_HEALTHY`. `db push` **belum dijalankan**.
+PostgreSQL 17.11, status `ACTIVE_HEALTHY`. Gate 0–3 dijalankan sebelum push;
+`db push` kemudian dijalankan dengan approval PO (bagian 13).
 
 | Gate | Status | Bukti |
 |---|---|---|
@@ -350,8 +349,8 @@ Baseline row count sebelum push:
 | `registers` | 5 |
 | `store_activity_log` | 11 |
 
-`user_pins` dan `pin_proofs` belum ada, sehingga baseline-nya 0 baris secara
-definisi. Sesudah push keduanya harus ada dengan 0 baris.
+`user_pins` dan `pin_proofs` belum ada saat Gate 1, sehingga baseline-nya 0
+baris secara definisi. Sesudah push keduanya ada dengan 0 baris.
 
 Saat Gate 0–3 dijalankan tidak ada DDL atau DML pada hosted. Seluruh query
 katalog dan data memakai transaksi read-only; dry-run tidak menerapkan
@@ -361,9 +360,11 @@ migration. Tidak ada commit atau push Git pada sesi ini.
 
 **Urutan pemasangan wajib: database dulu, baru build aplikasi baru.**
 
-1. `db push` migration `20261116000000` lebih dulu.
+1. `db push` migration `20261116000000` lebih dulu. ✅ Sudah dilakukan
+   16 November 2026.
 2. Baru setelah verifikasi pasca-push lulus, build/release aplikasi Flutter yang
    memakai `employee_clock_in/out(p_employee_id, p_pin)` dan alur PIN baru.
+   ← **belum dilakukan**.
 3. Alasannya: migration menghapus `verify_employee_pin`,
    `employee_clock_in(uuid)`, dan `employee_clock_out(uuid)`. Build lama yang
    masih memanggil signature lama akan gagal setelah push. Sebaliknya, build
@@ -398,15 +399,16 @@ Konsekuensi yang harus dicatat:
 - Karyawan lama tanpa akun belum dimigrasi; `pin_must_change` hanya penanda,
   belum menggerbang router.
 
-## 12. Skrip hosted yang disiapkan (belum dijalankan)
+## 12. Skrip hosted yang diperbarui dan dijalankan
 
-Dua skrip disiapkan pada sesi Gate 0–3 dan **tidak dijalankan** terhadap
-hosted.
+Kedua skrip disiapkan pada sesi Gate 0–3 dan **dijalankan** pada sesi push ini
+setelah verifikasi pasca-push lulus.
 
 | Berkas | Baris | SHA-256 | Isi |
 |---|---:|---|---|
 | `supabase/tests/hosted_phase45_attendance_test.mjs` | 828 | `f3c288de585dfdd1dd9ea6e1895cc1cbaf4a7c17955d0163f6ca561280835a52` | Diperbarui ke signature baru |
-| `supabase/tests/hosted_pk06a_concurrency_test.mjs` | 523 | `c81a978d1942585180f33ae31dc030547e934c77969a478e7b9bb851bb713beb` | Smoke konkurensi baru |
+| `supabase/tests/hosted_pk06a_concurrency_test.mjs` | 537 | `111f1ff764439b153360ad2bce4251a2013d7c3310a093a580010c29b6dd7c5a` | Smoke konkurensi baru |
+| `supabase/tests/hosted_pk06a_cleanup_ids.mjs` | 91 | `ab7e8ad03f959ebcccae4d583c418f0d6fce5a2aa8267effbad6fceb54a2da8d` | Pembersih fixture per ID |
 
 ### 12.1 `hosted_phase45_attendance_test.mjs`
 
@@ -457,10 +459,98 @@ Aturan bukti pada kedua skrip: PIN, hash, `proof_id`, dan token tidak masuk log
 atau pesan assertion. Fixture memakai `runId` unik dan dibersihkan di akhir
 kecuali `KEEP_FIXTURE=1`, lalu baseline row count dibandingkan.
 
-## 13. Yang belum dijalankan
+### 12.3 `hosted_pk06a_cleanup_ids.mjs`
 
-- `supabase db push --remote --yes` belum dijalankan.
-- `hosted_phase45_attendance_test.mjs` belum dijalankan pada hosted.
-- `hosted_pk06a_concurrency_test.mjs` belum dijalankan pada hosted.
-- Smoke tulis hosted menunggu tulisan PO `approve smoke tulis`.
+Skrip bantu baru (91 baris) untuk membersihkan fixture berdasarkan ID. Dibuat
+karena cleanup pertama kali gagal: trigger `handle_new_user` membuat
+`registers` default yang mereferensikan store, sehingga `DELETE stores` ditolak
+`23503`. Cleanup di skrip konkurensi sudah diperbaiki (menghapus `registers`,
+`store_members`, dan tabel store-scoped lebih dulu); skrip bantu ini hanya untuk
+sisa fixture yang sudah terlanjur tertinggal.
+
+## 13. Push dan verifikasi pasca-push
+
+`supabase db push --remote --yes` menerapkan tepat satu migration:
+`20261116000000_phase2_12_pin_server_side.sql`. `seeds: []`, `roles: []`.
+Tidak ada DDL/DML lain pada hosted dalam sesi ini.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| History migration | PASS: remote **25**, lokal **25**, latest `20261116000000` di keduanya, `missingRemote` 0, `extraRemote` 0, `nameMismatch` 0. |
+| `user_pins` / `pin_proofs` ada | PASS: keduanya ada; `public` 35 tabel (naik dari 33). |
+| RLS tabel PIN | PASS: `relrowsecurity = true` untuk keduanya. |
+| Hak tabel PIN | PASS: `anon` dan `authenticated` `SELECT`/`INSERT`/`UPDATE`/`DELETE` semuanya `false` untuk kedua tabel. |
+| Hak kolom tabel PIN | PASS: 0 hak kolom untuk `anon` dan 0 untuk `authenticated` (`user_pins` 6 kolom, `pin_proofs` 5 kolom). |
+| Kolom baru `employees` | PASS: `pin_failed_count`, `pin_locked_until`, `pin_must_change` → SELECT `false` dan UPDATE `false` untuk `authenticated`; `anon` SELECT `false`. `pin_hash` tetap tertutup. Grant lama PK-03 tidak berubah. |
+| Signature lama | PASS: `verify_employee_pin` **0 baris**; `employee_clock_in(p_employee_id uuid)` **0**; `employee_clock_out(p_record_id uuid)` **0**. |
+| Signature baru | PASS: `employee_clock_in(p_employee_id uuid, p_pin text)` 1 baris; `employee_clock_out(p_employee_id uuid, p_pin text)` 1 baris. |
+| EXECUTE RPC baru | PASS: `get_my_pin_status`, `set_my_pin`, `change_my_pin`, `verify_my_pin`, `recover_my_pin`, `reset_user_pin`, `set_employee_pin`, `employee_clock_in`, `employee_clock_out`, `create_employee` → `anon` `false`, `authenticated` `true`, `service_role` `true`. Semua `SECURITY DEFINER`. |
+| `private_*` | PASS: `private_check_pin` dan `private_consume_pin_proof` → `authenticated` `false`, `anon` `false`; ACL hanya `postgres` dan `service_role`. |
+| Row count tabel lama | PASS: 33 tabel lama identik dengan baseline backup Gate 2, mismatch 0. Dua tabel baru (`user_pins`, `pin_proofs`) 0 baris. |
+| Objek lain | PASS: 139 fungsi publik (sama dengan `build:fresh`), 45 policy, 35/35 tabel RLS aktif, `idx_attendance_one_per_day` masih ada. |
+
+## 14. Smoke tulis hosted
+
+Dijalankan setelah verifikasi pasca-push lulus dan setelah PO menulis
+`approve smoke tulis`. Fixture memakai `runId` unik dan dibersihkan sendiri.
+
+### 14.1 `hosted_phase45_attendance_test.mjs` — 29/29 lulus
+
+Check PK-06a yang relevan:
+
+- `PK-06a: signature RPC PIN dan absensi sesuai kontrak baru` — PASS.
+- `PK-06a: tabel PIN dan kolom PIN karyawan tertutup dari klien` — PASS.
+- `karyawan: PIN benar diterima, PIN salah ditolak dengan sisa percobaan` —
+  PASS (`remaining_attempts` 4 setelah satu PIN salah).
+- `karyawan: set_employee_pin butuh bukti reset_pin milik pelaku` — PASS
+  (tanpa bukti `42501`; dengan bukti berhasil, `must_change` TRUE, PIN lama
+  ditolak, PIN baru diterima).
+- `absensi: clock-in idempoten per hari Jakarta` — PASS (satu catatan).
+- `absensi: clock-out hanya sekali` — PASS.
+- `absensi: karyawan nonaktif tidak bisa clock-in` — PASS.
+- `assignment: clock-in di cabang kedua memakai store cabang itu` — PASS.
+- Isolasi tenant, RLS, grant DELETE, matriks izin, dan invariant fixture — PASS.
+
+Baseline sebelum dan sesudah identik:
+`{assignments:0, attendance:0, categories:15, employees:0, organizations:5, products:8, profiles:7, registers:5, stores:5, transactions:4}`.
+
+### 14.2 `hosted_pk06a_concurrency_test.mjs` — 9/9 lulus
+
+| Check | Hasil | Bukti |
+|---|---|---|
+| `amr` dari JWT setelah login sandi | PASS | `amr methods=password umur=0s`; payload JWT di-decode lokal, token tidak dicetak |
+| `recover_my_pin` diterima server | PASS | `ok: true`; `get_my_pin_status` → `has_pin: true`, `must_change: false` |
+| Clock-in paralel tepat satu catatan | PASS | dua pemanggil, satu baris `attendance_records` |
+| 10 PIN salah paralel, karyawan non-akun | PASS | `{wrong_pin:5, locked:5, no_pin:0, ok:0, other:0}`; `pin_failed_count` = 5, `pin_locked_until` terisi |
+| PIN benar saat terkunci, karyawan non-akun | PASS | `reason = locked`, 0 catatan absensi |
+| 10 PIN salah paralel, akun email | PASS | `{wrong_pin:5, locked:5, no_pin:0, ok:0, other:0}`; `user_pins.failed_count` = 5 |
+| PIN benar saat terkunci, akun email | PASS | `reason = locked`; status melaporkan `locked_until` |
+| Bukti PIN sekali pakai, dua pemanggil paralel | PASS | tepat satu `set_employee_pin` berhasil, satu `42501`; hanya satu karyawan `pin_must_change` |
+| Pemakaian ulang bukti setelah habis | PASS | `42501` "Verifikasi PIN diperlukan" |
+
+Hasil ini membuktikan perilaku **dua koneksi nyata** yang tidak dapat dibuktikan
+PGlite: hitungan berhenti tepat di 5 walau 10 permintaan dikirim bersamaan, dan
+satu bukti hanya dapat dipakai satu kali.
+
+### 14.3 Sisa data fixture
+
+- Run pertama: 9/9 check lulus, tetapi cleanup gagal karena `registers` default
+  belum dihapus. Sisa: 2 organization, 2 store, 2 profile, 2 auth user,
+  2 `user_pins`, 1 `pin_proof`.
+- Sisa itu dibersihkan memakai `hosted_pk06a_cleanup_ids.mjs`.
+- Cleanup di skrip konkurensi diperbaiki, lalu skrip dijalankan ulang: 9/9 lulus
+  dengan `Sesudah` identik dengan `Sebelum`.
+- Baseline hosted final (read-only): organizations 5, stores 5, profiles 7,
+  auth users 7, products 8, product_categories 15, employees 0,
+  attendance_records 0, employee_branch_assignments 0, transactions 4,
+  transaction_items 9, cash_shifts 2, registers 5, store_activity_log 11,
+  `user_pins` 0, `pin_proofs` 0, store_members 7, organization_members 5.
+  **Tidak ada sisa data fixture.**
+
+## 15. Yang belum dijalankan
+
 - Tidak ada commit atau push Git pada sesi ini.
+- Belum: build aplikasi baru dirilis ke perangkat nyata, real-device smoke, UAT,
+  printer.
+- Belum: pemasangan bukti PIN pada void, tutup kasir, dan tutup paksa (PK-02/PK-04).
+- Belum: migrasi karyawan lama tanpa akun ke akun (PK-06b).

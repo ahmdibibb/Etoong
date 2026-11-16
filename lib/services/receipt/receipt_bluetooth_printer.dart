@@ -6,6 +6,7 @@ import '../../providers/settings_provider.dart';
 import '../../utils/app_logger.dart';
 import '../../config/app_constants.dart';
 import '../../utils/date_format.dart';
+import 'thermal_text_utils.dart';
 
 class ReceiptBluetoothPrinter {
   /// Prints receipt via Bluetooth thermal printer.
@@ -325,29 +326,12 @@ class ReceiptBluetoothPrinter {
     return cashierId.trim();
   }
 
-  static String _divider(int maxCols) => '-' * maxCols;
+  // Helper teks tinggal di `thermal_text_utils.dart` agar laporan tutup kasir
+  // memakai pembungkus baris yang identik dengan struk.
+  static String _divider(int maxCols) => ThermalText.divider(maxCols);
 
-  static List<String> _wrapText(String text, int maxCols) {
-    if (text.trim().isEmpty) return [];
-    final words = text.trim().split(RegExp(r'\s+'));
-    final lines = <String>[];
-    String currentLine = '';
-
-    for (var word in words) {
-      if (currentLine.isEmpty) {
-        currentLine = word;
-      } else if (currentLine.length + 1 + word.length <= maxCols) {
-        currentLine += ' $word';
-      } else {
-        lines.add(currentLine);
-        currentLine = word;
-      }
-    }
-    if (currentLine.isNotEmpty) {
-      lines.add(currentLine);
-    }
-    return lines;
-  }
+  static List<String> _wrapText(String text, int maxCols) =>
+      ThermalText.wrap(text, maxCols);
 
   static void _printCenteredWrapped(
     BlueThermalPrinter bluetooth,
@@ -361,17 +345,11 @@ class ReceiptBluetoothPrinter {
     }
   }
 
-  static String _pad(String left, String right, int maxCols) {
-    int space = maxCols - left.length - right.length;
-    if (space > 0) return left + (' ' * space) + right;
-    return '$left $right';
-  }
+  static String _pad(String left, String right, int maxCols) =>
+      ThermalText.pad(left, right, maxCols);
 
-  static String _padRight(String text, int maxCols) {
-    int space = maxCols - text.length;
-    if (space > 0) return (' ' * space) + text;
-    return text;
-  }
+  static String _padRight(String text, int maxCols) =>
+      ThermalText.padRight(text, maxCols);
 
   static void _printRow(
     BlueThermalPrinter bluetooth,

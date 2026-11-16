@@ -7,8 +7,13 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
+import 'package:etoong/features/cash_shift/models/shift_close_report.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
 import 'package:etoong/features/cash_shift/screens/cash_shift_screen.dart';
+import 'package:etoong/features/pin/models/pin_models.dart';
+import 'package:etoong/features/pin/providers/pin_providers.dart';
+import 'package:etoong/features/pin/repositories/pin_repository.dart';
+import 'package:etoong/features/pin/widgets/pin_pad.dart';
 import 'package:etoong/models/register.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
@@ -127,6 +132,51 @@ class _EmptyShiftHistory extends ShiftHistoryNotifier {
   Future<List<CashShift>> build() async => [];
 }
 
+/// PIN selalu benar pada test layout: yang diuji tata letak, bukan PIN.
+class _FakePinRepository implements PinRepository {
+  String? lastPurpose;
+  int verifyCalls = 0;
+
+  @override
+  Future<PinCheckResult> verify(String pin, {String? purpose}) async {
+    verifyCalls += 1;
+    lastPurpose = purpose;
+    return const PinCheckResult(ok: true);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Laporan beku minimal untuk blok "Cetak ulang laporan".
+ShiftCloseReportEnvelope _closedEnvelope() => ShiftCloseReportEnvelope(
+  shiftId: 'sh-closed',
+  status: 'closed',
+  reportAvailable: true,
+  closeReportVersion: 1,
+  closedAt: DateTime(2026, 11, 12, 20),
+  report: ShiftCloseReport.fromJson({
+    'schema_version': 1,
+    'shift': {
+      'id': 'sh-closed',
+      'shift_number': 'SHIFT-CLOSED',
+      'store_id': 'st1',
+      'opened_at': '2026-11-12T08:00:00Z',
+      'closed_at': '2026-11-12T20:00:00Z',
+    },
+    'cash': {
+      'opening_cash': 50000,
+      'cash_sales': 220000,
+      'cash_in_total': 10000,
+      'cash_out_total': 30000,
+      'expected_cash': 250000,
+      'closing_cash': 245000,
+      'cash_difference': -5000,
+      'transaction_count': 14,
+    },
+  }),
+);
+
 const _viewports = <Size>[
   Size(390, 844), // ponsel portrait
   Size(844, 390), // ponsel landscape
@@ -162,6 +212,10 @@ Future<void> _pump(
           emptyHistory ? _EmptyShiftHistory.new : _FakeShiftHistory.new,
         ),
         currentUserIdProvider.overrideWithValue('user-1'),
+        pinRepositoryProvider.overrideWithValue(_FakePinRepository()),
+        shiftCloseReportProvider.overrideWith(
+          (ref, shiftId) async => _closedEnvelope(),
+        ),
         ...extra,
       ],
       child: MaterialApp(
@@ -196,12 +250,29 @@ Future<void> _openCloseSheet(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openDetailSheet(WidgetTester tester) async {
-  final tile = find.text('SHIFT-CLOSED');
-  await tester.ensureVisible(tile);
+/// Lewati langkah PIN pada [ShiftCloseFlowSheet] (PIN palsu selalu benar).
+/// Setelah ini sheet berada di langkah "Hitung uang laci".
+Future<void> _passPinStep(WidgetTester tester) async {
+  expect(find.byType(PinPad), findsOneWidget);
+  for (final digit in ['1', '2', '3', '4', '5', '6']) {
+    final key = find.descendant(
+      of: find.byType(PinPad),
+      matching: find.widgetWithText(InkWell, digit),
+    );
+    await tester.ensureVisible(key);
+    await tester.pumpAndSettle();
+    await tester.tap(key);
+    await tester.pump();
+  }
+  final submit = find.descendant(
+    of: find.byType(PinPad),
+    matching: find.byIcon(Icons.check_rounded),
+  );
+  await tester.ensureVisible(submit);
   await tester.pumpAndSettle();
-  await tester.tap(tile);
+  await tester.tap(submit);
   await tester.pumpAndSettle();
+  expect(find.text('Hitung uang laci'), findsOneWidget);
 }
 
 /// Sheet detail bisa lebih tinggi dari layar landscape; gulir dulu sebelum
@@ -217,6 +288,14 @@ Future<void> _scrollSheetTo(WidgetTester tester, Finder target) async {
         )
         .first,
   );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openDetailSheet(WidgetTester tester) async {
+  final tile = find.text('SHIFT-CLOSED');
+  await tester.ensureVisible(tile);
+  await tester.pumpAndSettle();
+  await tester.tap(tile);
   await tester.pumpAndSettle();
 }
 
@@ -271,7 +350,7 @@ void main() {
   });
 
   group('Sheet tutup memakai ringkasan server', () {
-    testWidgets('rincian dan uang seharusnya dari shiftSummaryProvider', (
+    testWidgets('rincian dan kas seharusnya dari shiftSummaryProvider', (
       tester,
     ) async {
       await _pump(
@@ -284,9 +363,11 @@ void main() {
       );
 
       await _openCloseSheet(tester);
-      _expectNoException(tester, 'sheet tutup');
+      _expectNoException(tester, 'sheet tutup (langkah PIN)');
+      await _passPinStep(tester);
+      _expectNoException(tester, 'sheet tutup (langkah hitung)');
 
-      expect(find.text('Uang seharusnya'), findsOneWidget);
+      expect(find.text('Kas seharusnya'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(BottomSheet),
@@ -371,13 +452,15 @@ void main() {
           _expectNoException(tester, 'kartu aktif');
 
           await _openCloseSheet(tester);
-          _expectNoException(tester, 'sheet tutup');
+          _expectNoException(tester, 'sheet tutup (PIN)');
+          await _passPinStep(tester);
+          _expectNoException(tester, 'sheet tutup (hitung)');
           // Di landscape + skala besar isi sheet perlu digulir.
-          await _scrollSheetTo(tester, find.text('Uang seharusnya'));
+          await _scrollSheetTo(tester, find.text('Kas seharusnya'));
           _expectNoException(tester, 'sheet tutup (gulir)');
-          expect(find.text('Uang seharusnya'), findsOneWidget);
+          expect(find.text('Kas seharusnya'), findsOneWidget);
 
-          Navigator.of(tester.element(find.text('Uang seharusnya'))).pop();
+          Navigator.of(tester.element(find.text('Kas seharusnya'))).pop();
           await tester.pumpAndSettle();
 
           await _openDetailSheet(tester);

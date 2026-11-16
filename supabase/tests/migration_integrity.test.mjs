@@ -73,6 +73,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261114000000_phase2_10_shift_correction_and_expense_source.sql',
     '20261115000000_phase2_11_data_hardening.sql',
     '20261116000000_phase2_12_pin_server_side.sql',
+    '20261117000000_phase2_13_shift_close_report.sql',
   ];
   assert.deepEqual(files, expected);
 

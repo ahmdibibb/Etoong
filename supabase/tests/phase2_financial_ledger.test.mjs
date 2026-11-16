@@ -9,7 +9,7 @@ import test from 'node:test';
 import {
   actAs,
   checkoutV2,
-  closeShiftV2,
+  closeShiftV3,
   createPhase2Database,
   expectError,
   openDefaultRegisterShift,
@@ -322,7 +322,7 @@ test('M2C pengeluaran: mengurangi hasil operasional, tidak menggeser kas laci', 
     'expected_cash tidak dikurangi pengeluaran',
   );
 
-  const closed = await closeShiftV2(db, shiftId, {
+  const closed = await closeShiftV3(db, shiftId, {
     closingCash: 236000,
     key: 'fin-close-83',
   });
@@ -389,7 +389,7 @@ test('M2C rekonsiliasi: ledger = sumber, selisih shift tercatat eksplisit', asyn
   });
 
   await t.test('selisih kas tutup shift dicatat sebagai cash_variance', async () => {
-    await closeShiftV2(db, shiftId, {
+    await closeShiftV3(db, shiftId, {
       closingCash: 157000,
       differenceReason: 'Kurang 1000',
       key: 'fin-close-84',
