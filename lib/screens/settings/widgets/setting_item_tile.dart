@@ -89,21 +89,25 @@ class SettingItemTile extends StatelessWidget {
                   ),
 
                   // Trailing section (badge + chevron) with clean horizontal alignment
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (trailingBadge != null) ...[
+                  Flexible(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (trailingBadge != null) ...[
+                          const SizedBox(width: 8),
+                          // Badge boleh menyusut: pada text scale 2.0 label
+                          // panjang tidak mendorong chevron keluar baris.
+                          Flexible(child: trailingBadge!),
+                        ],
                         const SizedBox(width: 8),
-                        trailingBadge!,
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Color(0xFF94A3B8),
+                          size: 20,
+                        ),
                       ],
-                      const SizedBox(width: 8),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: Color(0xFF94A3B8),
-                        size: 20,
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -122,5 +126,3 @@ class SettingItemTile extends StatelessWidget {
     );
   }
 }
-
-

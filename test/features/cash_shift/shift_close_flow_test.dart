@@ -19,7 +19,7 @@ import 'package:etoong/providers/rbac_provider.dart';
 
 const _expectedCash = 300000;
 
-CashShift _shift() => CashShift(
+CashShift _shift({String? openedBy = 'user-1'}) => CashShift(
   id: 'sh-1',
   storeId: 'st1',
   registerId: 'reg-1',
@@ -30,7 +30,7 @@ CashShift _shift() => CashShift(
   cashSales: 200000,
   transactionCount: 4,
   openedAt: DateTime(2026, 11, 17, 8),
-  openedBy: 'user-1',
+  openedBy: openedBy,
 );
 
 ShiftCloseReport _report({
@@ -123,28 +123,38 @@ class _OwnerAccess extends StoreAccessNotifier {
   );
 }
 
+/// Kasir: boleh menutup shift sendiri, tidak boleh menutup paksa.
+class _CashierAccess extends StoreAccessNotifier {
+  @override
+  Future<StoreAccess> build() async => const StoreAccess(
+    role: StoreRole.cashier,
+    permissions: {Perm.shiftOpen, Perm.shiftClose},
+  );
+}
+
 Future<_FakeActions> _pump(
   WidgetTester tester, {
   _FakePinRepository? pin,
   _FakeActions? actions,
   String userId = 'user-1',
+  CashShift? shift,
+  StoreAccessNotifier Function()? access,
 }) async {
   tester.view.physicalSize = const Size(430, 1200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
   final fakeActions = actions ?? _FakeActions();
+  final sheetShift = shift ?? _shift();
 
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        storeAccessProvider.overrideWith(_OwnerAccess.new),
+        storeAccessProvider.overrideWith(access ?? _OwnerAccess.new),
         currentUserIdProvider.overrideWithValue(userId),
         pinRepositoryProvider.overrideWithValue(pin ?? _FakePinRepository()),
-        shiftSummaryProvider(
-          'sh-1',
-        ).overrideWith((ref) async => _shift()),
+        shiftSummaryProvider('sh-1').overrideWith((ref) async => _shift()),
         cashShiftActionsProvider.overrideWith(() => fakeActions),
       ],
       child: MaterialApp(
@@ -155,7 +165,7 @@ Future<_FakeActions> _pump(
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
-                  builder: (_) => ShiftCloseFlowSheet(shift: _shift()),
+                  builder: (_) => ShiftCloseFlowSheet(shift: sheetShift),
                 ),
                 child: const Text('buka'),
               ),
@@ -260,6 +270,40 @@ void main() {
       await _enterPin(tester);
 
       expect(pin.lastPurpose, 'force_close_shift');
+    });
+
+    testWidgets(
+      'shift tanpa pemilik tercatat memakai tujuan force_close_shift',
+      (tester) async {
+        // Server memakai `opened_by IS NOT DISTINCT FROM actor`; NULL berarti
+        // bukan milik sendiri, jadi PIN harus bertujuan `force_close_shift`.
+        final pin = _FakePinRepository();
+        await _pump(tester, pin: pin, shift: _shift(openedBy: null));
+
+        expect(find.textContaining('Penutupan paksa'), findsOneWidget);
+        await _enterPin(tester);
+
+        expect(pin.lastPurpose, 'force_close_shift');
+      },
+    );
+
+    testWidgets('kasir tanpa shift.manage tidak bisa menutup paksa', (
+      tester,
+    ) async {
+      final pin = _FakePinRepository();
+      await _pump(
+        tester,
+        pin: pin,
+        userId: 'user-2',
+        access: _CashierAccess.new,
+      );
+
+      expect(find.byType(PinPad), findsNothing);
+      expect(
+        find.textContaining('memerlukan izin mengelola semua shift'),
+        findsOneWidget,
+      );
+      expect(pin.verifyCalls, 0);
     });
 
     testWidgets('PIN salah tetap di langkah PIN dan menampilkan pesan', (
@@ -394,8 +438,10 @@ void main() {
 
       expect(find.text('Cetak thermal'), findsNothing);
       expect(find.text('PDF'), findsNothing);
-      expect(find.textContaining('Server tidak mengembalikan laporan'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Server tidak mengembalikan laporan'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -431,8 +477,10 @@ void main() {
       // Kembali ke langkah hitung uang; angka tidak dihapus.
       expect(find.text('Hitung uang laci'), findsOneWidget);
       expect(find.text('290000'), findsWidgets);
-      expect(find.textContaining('Server meminta alasan selisih'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Server meminta alasan selisih'),
+        findsOneWidget,
+      );
       // Alasan yang sudah diketik tetap ada.
       final reasonField = tester.widget<TextFormField>(
         find.widgetWithText(TextFormField, 'Alasan selisih'),
@@ -510,7 +558,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pratinjau laporan'), findsOneWidget);
-      expect(find.textContaining('membutuhkan koneksi internet'), findsOneWidget);
+      expect(
+        find.textContaining('membutuhkan koneksi internet'),
+        findsOneWidget,
+      );
     });
   });
 }

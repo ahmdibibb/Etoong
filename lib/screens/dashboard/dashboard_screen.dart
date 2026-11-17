@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../config/app_navigation.dart';
 import '../../config/app_theme.dart';
+import '../../config/permissions.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/product_provider.dart';
+import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../utils/date_range.dart';
@@ -59,7 +62,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(productsProvider);
     if (products.hasValue && products.requireValue.isEmpty) {
-      return _buildEmptyDashboard(context);
+      return _buildEmptyDashboard(context, ref);
     }
     if (context.isTablet) {
       return _buildTabletScreen(context, ref);
@@ -67,7 +70,8 @@ class DashboardScreen extends ConsumerWidget {
     return _buildMobileScreen(context, ref);
   }
 
-  Widget _buildEmptyDashboard(BuildContext context) {
+  Widget _buildEmptyDashboard(BuildContext context, WidgetRef ref) {
+    final canCreateProduct = canWidget(ref, Perm.productsManage);
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
       body: SafeArea(
@@ -98,16 +102,18 @@ class DashboardScreen extends ConsumerWidget {
                         'menerima transaksi di POS.',
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton.icon(
-                          onPressed: () => context.push('/products/create'),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Tambah produk'),
+                      if (canCreateProduct) ...[
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton.icon(
+                            onPressed: () => context.push('/products/create'),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Tambah produk'),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -400,7 +406,7 @@ class DashboardScreen extends ConsumerWidget {
                       const SizedBox(height: 20),
 
                       // ─── Quick Actions Row ───
-                      _buildQuickActions(context),
+                      _buildQuickActions(context, ref),
 
                       const SizedBox(height: 22),
 
@@ -424,42 +430,25 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildQuickActions(BuildContext context) {
+  Widget _buildQuickActions(BuildContext context, WidgetRef ref) {
+    final accessAsync = ref.watch(storeAccessProvider);
+    final shortcuts = accessAsync.hasError
+        ? const <DashboardShortcut>[]
+        : dashboardShortcutsFor(accessAsync.value);
+    if (shortcuts.isEmpty) return const SizedBox.shrink();
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Expanded(
-          child: _quickActionItem(
-            context: context,
-            icon: Icons.point_of_sale_rounded,
-            label: 'Kasir POS',
-            onTap: () => context.push('/pos'),
+        for (final shortcut in shortcuts)
+          Expanded(
+            child: _quickActionItem(
+              context: context,
+              icon: shortcut.icon,
+              label: shortcut.label,
+              onTap: () => context.push(shortcut.route),
+            ),
           ),
-        ),
-        Expanded(
-          child: _quickActionItem(
-            context: context,
-            icon: Icons.inventory_2_rounded,
-            label: 'Katalog',
-            onTap: () => context.push('/products'),
-          ),
-        ),
-        Expanded(
-          child: _quickActionItem(
-            context: context,
-            icon: Icons.lock_clock_rounded,
-            label: 'Shift Kasir',
-            onTap: () => context.push('/cash-shift'),
-          ),
-        ),
-        Expanded(
-          child: _quickActionItem(
-            context: context,
-            icon: Icons.receipt_long_rounded,
-            label: 'Riwayat',
-            onTap: () => context.push('/all-transactions'),
-          ),
-        ),
       ],
     );
   }

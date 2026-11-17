@@ -22,13 +22,19 @@ class SettingGroupCard extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF475569),
-                  letterSpacing: 0.3,
+              // Flexible + ellipsis: judul bagian tidak mendorong badge keluar
+              // layar pada text scale 2.0.
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF475569),
+                    letterSpacing: 0.3,
+                  ),
                 ),
               ),
               ?trailing,
@@ -55,4 +61,3 @@ class SettingGroupCard extends StatelessWidget {
     );
   }
 }
-

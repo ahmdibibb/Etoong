@@ -1,13 +1,14 @@
-# PK-04a Fase A: Paket Review Penegakan Role
+# PK-04a: Penegakan Role — Fase A dan Fase B
 
 ## Status
 
-Fase A selesai lokal. Hosted `Etoong Dev` belum disentuh. Dokumen ini bukan
-approval `db push`; Fase B hanya boleh dimulai setelah approval tertulis
-terpisah dari PO.
+Fase A dan Fase B selesai. PO memberi approval tertulis untuk Fase B, push,
+dan smoke tulis. Migration diterapkan ke hosted `Etoong Dev` pada
+17 November 2026.
 
-Status klaim: `implemented` dan `verified locally`. Bukan `deployed`,
-`device tested`, `UAT passed`, atau `production ready`.
+Status klaim: `implemented`, `verified locally`, dan
+`deployed to Etoong Dev`. Bukan `device tested`, `UAT passed`, atau
+`production ready`.
 
 ## Migration yang diusulkan
 
@@ -64,21 +65,51 @@ rail tablet, dan ganti cabang.
   lulus, dan 538 test Flutter hijau.
 - `git diff --check`: exit 0; hanya peringatan normalisasi LF ke CRLF.
 
-## Batas Fase A
+## Hasil Fase B
 
-- Tidak ada `supabase db push`, dry-run remote, backup hosted, atau smoke hosted.
+- Target: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`).
+- Preflight: 26 migration, 70 pasangan role-izin, 26 izin, 35 tabel,
+  144 fungsi; RLS pengeluaran/kategori/absensi aktif.
+- Backup pra-push:
+  `D:\Etoong-db-backups\20261117_132808`.
+  Backup berisi 236 berkas; validasi encoding, row count, dan JSON masing-masing
+  0 masalah.
+- Dry-run merencanakan tepat satu migration, tanpa seed atau roles.
+- Push menerapkan
+  `20261118000000_phase2_14_role_enforcement.sql` tanpa error.
+- Postflight: history 27/27, 28 izin, 76 pasangan role-izin, 35 tabel,
+  152 fungsi.
+- `authenticated` tidak memiliki `INSERT`, `UPDATE`, atau `DELETE` langsung
+  pada `daily_expenses` dan `expense_categories`.
+- Empat trigger harga/pajak/audit aktif; policy pengeluaran dan absensi sesuai
+  kontrak.
+- Dry-run ulang setelah push menyatakan remote up to date.
+- Shift `2c969903-a908-4b96-8c1b-74476905354c` tetap `open`.
+
+## Smoke hosted
+
+- PK-04a: **10/10**. Mencakup JWT/PostgREST nyata untuk harga Gudang, pajak
+  Manajer, eskalasi role, pengeluaran Kasir, stub void `0A000`, policy absensi,
+  RPC kategori, pencabutan DML langsung, dan audit harga/pajak.
+- PK-02: **18/18**. Membuktikan bcrypt dan bukti PIN nyata, void v2,
+  penutupan shift, idempotensi, dan konkurensi.
+- Phase 4/5: **29/29**.
+- Phase 3 Enforce: **9/9**.
+- PK-06a: **9/9**; skew `amr` terukur `-3s` dan diterima batas `>= -5`.
+- Register v2: **21/21**.
+
+Smoke PK-04a bersih: 0 profile, produk, atau karyawan fixture tersisa. Smoke
+finansial mempertahankan fixture yang tidak dapat dihapus karena ledger
+append-only. Dibanding baseline sebelum smoke, hosted bertambah 3 store,
+3 organization, 4 profile, dan 19 entri ledger; transaksi kembali ke jumlah
+baseline. Identitas run yang baru:
+
+- PK-02: `pk02-smoke-20261117063531-24f661`
+- Enforce: `mwkbkkqwec5e4e`
+- Register v2: `mwkblg7qfc7686`
+
+## Batas klaim
+
 - Tidak ada perubahan pada 26 migration yang sudah ter-push.
-- Shift open lama `2c969903-a908-4b96-8c1b-74476905354c` tidak disentuh.
 - Tidak ada commit atau push git.
-
-## Rencana Fase B setelah approval
-
-1. Ulangi gate lokal dan cocokkan SHA-256 migration.
-2. Jalankan preflight read-only terhadap `Etoong Dev`.
-3. Ambil backup sesuai prosedur aktif.
-4. Jalankan `supabase db push --dry-run --remote`.
-5. Tunjukkan rencana tepat satu migration kepada PO.
-6. Hanya setelah approval push, jalankan `supabase db push --remote --yes`.
-7. Verifikasi history, objek, ACL, policy, trigger, dan row count secara
-   read-only.
-8. Smoke tulis hosted memerlukan approval terpisah bila belum tercakup.
+- Build aplikasi baru belum dirilis.

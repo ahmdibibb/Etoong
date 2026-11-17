@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
+import '../../../models/store_member.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
+import '../../../screens/access/permission_gate_screen.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
@@ -76,10 +80,42 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final accessAsync = ref.watch(storeAccessProvider);
+
+    // Loading/error izin bukan penolakan: tampilkan status yang dapat
+    // dipulihkan supaya pengguna tahu harus menunggu atau mencoba lagi.
+    if (accessAsync.hasError) {
+      return PermissionGateScreen.error(
+        onRetry: () => ref.read(storeAccessProvider.notifier).refresh(),
+      );
+    }
+    if (accessAsync.isLoading && !accessAsync.hasValue) {
+      return const PermissionGateScreen.loading();
+    }
+
+    final access = accessAsync.value;
+    if (access == null) {
+      return PermissionGateScreen.error(
+        onRetry: () => ref.read(storeAccessProvider.notifier).refresh(),
+      );
+    }
+
+    final canViewReports = access.can(Perm.reportsView);
+    final canRecord = access.can(Perm.expensesRecord);
+
+    if (!canViewReports) {
+      return canRecord ? _buildCompactScaffold() : _buildNoAccessScaffold();
+    }
+    return _buildFullScaffold(access);
+  }
+
+  Widget _buildFullScaffold(StoreAccess access) {
     final selectedDate = ref.watch(selectedDateProvider);
     final normalizedDate = _normalizeDate(selectedDate);
     final isToday = _isToday(selectedDate);
     final summaryAsync = ref.watch(dailySummaryProvider(normalizedDate));
+    final canManage = access.can(Perm.expensesManage);
+    final canRecord = access.can(Perm.expensesRecord);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -89,7 +125,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         child: Column(
           children: [
             // ─── Header Top Bar ───
-            _buildTopBar(selectedDate, isToday),
+            _buildTopBar(
+              selectedDate,
+              showManageCategory: canManage,
+              showHistory: access.can(Perm.reportsView),
+            ),
 
             // ─── Date Navigator Strip ───
             Padding(
@@ -100,8 +140,13 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             // ─── Main Content ───
             Expanded(
               child: summaryAsync.when(
-                data: (summary) =>
-                    _buildContent(summary, normalizedDate, isToday),
+                data: (summary) => _buildContent(
+                  summary,
+                  normalizedDate,
+                  isToday,
+                  canDelete: canManage,
+                  canRecord: canRecord,
+                ),
                 loading: () => const Center(
                   child: CircularProgressIndicator(color: Color(0xFF0F172A)),
                 ),
@@ -114,8 +159,177 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
+  /// Mode ringkas untuk pemegang `expenses.record` tanpa `reports.view`.
+  ///
+  /// Tidak mengamati `dailySummaryProvider`; RPC ringkasan menolak Kasir
+  /// dengan `42501` sehingga provider itu tidak boleh disentuh sama sekali.
+  Widget _buildCompactScaffold() {
+    final today = DateRange.nowJakarta();
+    final expensesAsync = ref.watch(todayExpensesProvider);
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      drawer: context.isTablet ? null : const AppDrawer(),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildTopBar(
+              today,
+              title: 'Pengeluaran Saya Hari Ini',
+              showManageCategory: false,
+              showHistory: false,
+            ),
+            Expanded(
+              child: expensesAsync.when(
+                data: (expenses) => _buildCompactContent(expenses, today),
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF0F172A)),
+                ),
+                error: (err, _) => _buildCompactError(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactContent(List<DailyExpense> expenses, DateTime today) {
+    return RefreshIndicator(
+      color: const Color(0xFF0F172A),
+      backgroundColor: Colors.white,
+      onRefresh: () async => ref.invalidate(todayExpensesProvider),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          SizedBox(
+            height: 48,
+            child: FilledButton.icon(
+              onPressed: () => _openAddExpense(today, compact: true),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(
+                'Catat Pengeluaran',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            '${expenses.length} pengeluaran hari ini',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF64748B),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (expenses.isEmpty)
+            _buildCompactEmptyState()
+          else
+            ...expenses.map((e) => _buildExpenseItem(e, true, today)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactEmptyState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      alignment: Alignment.center,
+      child: Column(
+        children: [
+          const Icon(
+            Icons.receipt_long_outlined,
+            size: 32,
+            color: Color(0xFF64748B),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Belum ada pengeluaran hari ini',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 44,
+              color: AppColors.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Gagal Memuat Pengeluaran',
+              style: GoogleFonts.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => ref.invalidate(todayExpensesProvider),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(
+                'Coba Lagi',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoAccessScaffold() {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: const Center(child: Text('Anda tidak memiliki akses Rekap Kas.')),
+    );
+  }
+
   // ─── Header Top Bar ───
-  Widget _buildTopBar(DateTime selectedDate, bool isToday) {
+  Widget _buildTopBar(
+    DateTime selectedDate, {
+    String title = 'Rekap Kas',
+    bool showManageCategory = true,
+    bool showHistory = true,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Row(
@@ -142,7 +356,9 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Rekap Kas',
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -162,38 +378,41 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
           ),
           // Kelola Kategori Button
-          IconButton(
-            onPressed: () => context.push('/rekap-kas/kategori'),
-            icon: const Icon(Icons.category_outlined, size: 21),
-            tooltip: 'Kelola Kategori',
-            color: const Color(0xFF334155),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+          if (showManageCategory) ...[
+            IconButton(
+              onPressed: () => context.push('/rekap-kas/kategori'),
+              icon: const Icon(Icons.category_outlined, size: 21),
+              tooltip: 'Kelola Kategori',
+              color: const Color(0xFF334155),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.all(8),
+                minimumSize: const Size(38, 38),
               ),
-              padding: const EdgeInsets.all(8),
-              minimumSize: const Size(38, 38),
             ),
-          ),
-          const SizedBox(width: 6),
+            const SizedBox(width: 6),
+          ],
           // Riwayat Button
-          IconButton(
-            onPressed: () => context.push('/rekap-kas/riwayat'),
-            icon: const Icon(Icons.history_rounded, size: 21),
-            tooltip: 'Riwayat Harian',
-            color: const Color(0xFF334155),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+          if (showHistory)
+            IconButton(
+              onPressed: () => context.push('/rekap-kas/riwayat'),
+              icon: const Icon(Icons.history_rounded, size: 21),
+              tooltip: 'Riwayat Harian',
+              color: const Color(0xFF334155),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.all(8),
+                minimumSize: const Size(38, 38),
               ),
-              padding: const EdgeInsets.all(8),
-              minimumSize: const Size(38, 38),
             ),
-          ),
         ],
       ),
     );
@@ -323,8 +542,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
   Widget _buildContent(
     DailySummary summary,
     DateTime normalizedDate,
-    bool isToday,
-  ) {
+    bool isToday, {
+    required bool canDelete,
+    required bool canRecord,
+  }) {
     // Tablet: ringkasan dan daftar pengeluaran berdampingan supaya kasir tidak
     // perlu menggulir untuk melihat keduanya.
     if (context.isTablet) {
@@ -335,14 +556,25 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             flex: 5,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 10, 20),
-              child: _buildSummaryPanel(summary, normalizedDate, isToday),
+              child: _buildSummaryPanel(
+                summary,
+                normalizedDate,
+                isToday,
+                canRecord: canRecord,
+              ),
             ),
           ),
           Expanded(
             flex: 5,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 20, 20),
-              child: _buildExpensePanel(summary, normalizedDate, isToday),
+              child: _buildExpensePanel(
+                summary,
+                normalizedDate,
+                isToday,
+                canDelete: canDelete,
+                canRecord: canRecord,
+              ),
             ),
           ),
         ],
@@ -374,37 +606,45 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             summary,
             normalizedDate,
             isToday,
-            showAddButton: true,
+            showAddButton: canRecord,
           ),
 
           const SizedBox(height: 10),
 
           // ── List Pengeluaran ──
           if (summary.expenses.isEmpty)
-            _buildEmptyExpensesState(isToday, normalizedDate)
+            _buildEmptyExpensesState(isToday, normalizedDate, canRecord)
           else
             ...summary.expenses.map(
-              (e) => _buildExpenseItem(e, summary.isLocked, normalizedDate),
+              (e) => _buildExpenseItem(
+                e,
+                summary.isLocked || !canDelete,
+                normalizedDate,
+              ),
             ),
         ],
       ),
     );
   }
 
-  void _openAddExpense(DateTime normalizedDate) async {
+  void _openAddExpense(DateTime normalizedDate, {bool compact = false}) async {
     final result = await context.push<bool>('/rekap-kas/tambah');
-    if (result == true) {
+    if (result != true) return;
+    if (compact) {
+      ref.invalidate(todayExpensesProvider);
+    } else {
       ref.invalidate(dailySummaryProvider(normalizedDate));
-      ref.invalidate(reportDataProvider);
     }
+    ref.invalidate(reportDataProvider);
   }
 
   // ─── Panel kiri tablet: ringkasan kas + tombol catat ───
   Widget _buildSummaryPanel(
     DailySummary summary,
     DateTime normalizedDate,
-    bool isToday,
-  ) {
+    bool isToday, {
+    required bool canRecord,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -420,7 +660,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ],
           ),
         ),
-        if (isToday) ...[
+        if (isToday && canRecord) ...[
           const SizedBox(height: 12),
           SizedBox(
             height: 48,
@@ -452,8 +692,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
   Widget _buildExpensePanel(
     DailySummary summary,
     DateTime normalizedDate,
-    bool isToday,
-  ) {
+    bool isToday, {
+    required bool canDelete,
+    required bool canRecord,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -469,7 +711,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               summary,
               normalizedDate,
               isToday,
-              showAddButton: false,
+              showAddButton: canRecord,
             ),
           ),
           const Divider(height: 1, color: Color(0xFFE2E8F0)),
@@ -477,12 +719,18 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: summary.expenses.isEmpty
-                  ? [_buildEmptyExpensesState(isToday, normalizedDate)]
+                  ? [
+                      _buildEmptyExpensesState(
+                        isToday,
+                        normalizedDate,
+                        canRecord,
+                      ),
+                    ]
                   : summary.expenses
                         .map(
                           (e) => _buildExpenseItem(
                             e,
-                            summary.isLocked,
+                            summary.isLocked || !canDelete,
                             normalizedDate,
                           ),
                         )
@@ -971,8 +1219,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                 RekapKasRepository.serverMessage(
                   e,
                   permissionDenied:
-                      'Hanya Pemilik atau Manajer yang dapat menghapus '
-                      'pengeluaran.',
+                      'Anda tidak memiliki izin menghapus pengeluaran.',
                   notFound: 'Pengeluaran tidak ditemukan.',
                 ),
               ),
@@ -987,7 +1234,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
   }
 
   // ─── Empty Expenses State ───
-  Widget _buildEmptyExpensesState(bool isToday, DateTime normalizedDate) {
+  Widget _buildEmptyExpensesState(
+    bool isToday,
+    DateTime normalizedDate,
+    bool canRecord,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
       decoration: BoxDecoration(
@@ -1032,7 +1283,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               height: 1.4,
             ),
           ),
-          if (isToday) ...[
+          if (isToday && canRecord) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: () async {

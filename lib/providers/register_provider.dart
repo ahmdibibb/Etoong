@@ -157,9 +157,10 @@ class RegisterManagementNotifier extends AsyncNotifier<List<Register>> {
   }
 
   Future<String?> _mutate(Future<Object?> Function() mutation) async {
-    final access = ref.read(storeAccessProvider).value;
-    if (access?.role != StoreRole.owner) {
-      return 'Hanya pemilik usaha yang dapat mengubah register.';
+    final accessState = ref.read(storeAccessProvider);
+    final access = accessState.hasError ? null : accessState.value;
+    if (access == null || !access.can(Perm.storeSettings)) {
+      return 'Perubahan register memerlukan izin pengaturan toko.';
     }
 
     try {

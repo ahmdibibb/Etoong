@@ -414,7 +414,8 @@ smoke tulis".
 
 ### PK-04a Fase A: penegakan role server
 
-Status: **implemented** dan **verified locally**. Hosted belum disentuh.
+Status: **implemented**, **verified locally**, dan
+**deployed to Etoong Dev** pada 17 November 2026.
 
 - Bukti merah awal: test penegakan role 66 test, 13 lulus, 53 gagal; paritas
   izin gagal karena klien masih memuat 26 izin.
@@ -435,6 +436,61 @@ Status: **implemented** dan **verified locally**. Hosted belum disentuh.
   lulus, dan 538 test Flutter hijau.
 - `git diff --check`: **exit 0**; hanya peringatan normalisasi LF ke CRLF.
 - Paket review: `docs/PK04A_ROLE_ENFORCEMENT_DB_PUSH_REVIEW.md`.
+- Fase B: backup 236 berkas dengan 0 masalah validasi; dry-run tepat satu
+  migration; history akhir 27/27; postflight 28 izin, 76 pasangan, 35 tabel,
+  152 fungsi.
+- Smoke hosted: PK-04a 10/10, PK-02 18/18, Phase 4/5 29/29, Enforce 9/9,
+  PK-06a 9/9, dan register v2 21/21.
+
+### PK-04b Fase A: gate rute, menu, dan tombol Flutter
+
+Status: **implemented** dan **verified locally** pada 17 November 2026. Hanya
+Flutter dan dokumentasi; tidak ada migration, perubahan server, akses hosted,
+commit, atau push. Server tetap penentu akhir.
+
+- Bukti merah per task dicatat di
+  `.superpowers/sdd/2026-11-17-pk04b-flutter-access-gates/progress.md`.
+- Test khusus PK-04b (18 berkas: kebijakan rute, router, katalog navigasi,
+  refresh izin, pintasan/tombol per domain, dan layout): **299/299 lulus**.
+  Ditambah 8 berkas regresi tindak lanjut review: **357/357 lulus** pada 25
+  berkas.
+- `flutter test` penuh: **846/846 lulus** (baseline PK-04a: 538/538; 812/812
+  sebelum tindak lanjut review, +34 test baru).
+- `test/layout/pk04b_permission_layout_test.dart`: **29/29 lulus** pada
+  360×800 dan 1280×800 untuk text scale 1.0 dan 2.0.
+- Tindak lanjut review fresh-context menutup 3 major + 5 minor. Semua
+  dibuktikan merah dulu dengan mutasi balik sementara pada kode produksi, lalu
+  dipulihkan: urutan `hasError` → `isLoading && !hasValue` di
+  `resolveRoutePermission`; gate `hasError` eksplisit di `canProvider`,
+  `canWidget`, `PermissionGate`, `currentRoleProvider`, drawer, rail, pintasan
+  Dashboard, diskon POS, form produk, dan mutasi register; coordinator refresh
+  dipindah ke `PermissionRefreshHost` di atas `MaterialApp.router` sehingga
+  rute di luar `ShellRoute` ikut ter-refresh dan polling tidak berganda; Rekap
+  Kas memakai layar loading/error dengan retry; `BranchesNotifier.refresh()`
+  memakai in-flight guard; shift `opened_by` NULL dianggap penutupan paksa
+  sesuai `close_cash_shift_v3`.
+- Catatan Riverpod 3.2.1: `state = AsyncValue.loading()` dan
+  `state = AsyncValue.error(...)` pada `AsyncNotifier` mempertahankan
+  `hasValue`/`value`. Karena itu `isLoading` saja tidak cukup untuk
+  fail-closed, dan `copyWithPrevious` tidak boleh dipakai (ber-`@internal`).
+- Perbaikan layout produksi yang terbukti dari test merah: footer "Keluar Akun"
+  di `app_drawer.dart`, `_RailLogout` di `app_nav_rail.dart`,
+  `setting_group_card.dart`, `setting_item_tile.dart`, header serta badge
+  printer di `settings_screen.dart`, dan `_buildNoAccessScaffold` laporan yang
+  kini scrollable.
+- `flutter analyze`: **0 isu**.
+- `test:pglite`: **358/358 lulus** pada 22 berkas test (tidak berubah).
+- `build:fresh`: **42 sumber, 35 tabel, 152 fungsi**; snapshot berjalan pada
+  database kosong dan Phase 3 Enforce aktif.
+- `smoke:fresh`: PASS untuk register, shift, penjualan, Saved Order, stok, dan
+  ledger.
+- `flutter build apk --debug`: **exit 0** (`app-debug.apk`).
+- `git diff --check`: **exit 0**; hanya peringatan normalisasi LF ke CRLF.
+- Tidak ada perubahan pada `supabase/migrations/`, `graphify-out/`, atau
+  `.agents/`.
+- Keterbatasan: widget test, bukan perangkat nyata; tidak ada JWT/RLS hosted
+  nyata, uji perangkat, atau UAT per peran. Status bukan `device tested`,
+  `UAT passed`, atau `production ready`.
 
 ### Perbaikan overflow Rekap Kas dan Absensi
 

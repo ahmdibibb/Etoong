@@ -37,7 +37,9 @@ class CashShiftScreen extends ConsumerWidget {
     final selectedRegister = selectedAsync.asData?.value;
     final canOpen = canWidget(ref, Perm.shiftOpen);
     final canClose = canWidget(ref, Perm.shiftClose);
+    final canManageShifts = canWidget(ref, Perm.shiftManage);
     final canMovement = canWidget(ref, Perm.shiftCashMovement);
+    final currentUserId = ref.watch(currentUserIdProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -86,7 +88,9 @@ class CashShiftScreen extends ConsumerWidget {
                       : _ActiveShiftCard(
                           shift: shift,
                           canClose: canClose,
+                          canForceClose: canManageShifts,
                           canMovement: canMovement,
+                          currentUserId: currentUserId,
                         ),
                 ),
                 const SizedBox(height: 24),
@@ -322,12 +326,30 @@ class _ActiveShiftCard extends ConsumerWidget {
   const _ActiveShiftCard({
     required this.shift,
     required this.canClose,
+    required this.canForceClose,
     required this.canMovement,
+    required this.currentUserId,
   });
 
   final CashShift shift;
   final bool canClose;
+  final bool canForceClose;
   final bool canMovement;
+  final String? currentUserId;
+
+  /// Menutup shift orang lain adalah penutupan paksa: butuh `shift.manage`.
+  ///
+  /// Server (`close_cash_shift_v3`) memakai `opened_by IS NOT DISTINCT FROM
+  /// actor`; shift tanpa pemilik (`opened_by` NULL) karena itu bukan "milik
+  /// sendiri" dan wajib `shift.manage`.
+  bool get _canCloseThisShift => _isForcedClose ? canForceClose : canClose;
+
+  /// `true` bila shift ini bukan milik pengguna aktif, termasuk shift lama yang
+  /// `opened_by`-nya kosong.
+  bool get _isForcedClose {
+    final openedBy = shift.openedBy;
+    return openedBy == null || openedBy != currentUserId;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -431,14 +453,15 @@ class _ActiveShiftCard extends ConsumerWidget {
                 ],
               );
               final closeButton = _closeButton(context);
+              final showClose = _canCloseThisShift;
 
               if (constraints.maxWidth < 440) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (canMovement) movementRow,
-                    if (canMovement && canClose) const SizedBox(height: 8),
-                    if (canClose) closeButton,
+                    if (canMovement && showClose) const SizedBox(height: 8),
+                    if (showClose) closeButton,
                   ],
                 );
               }
@@ -446,8 +469,8 @@ class _ActiveShiftCard extends ConsumerWidget {
               return Row(
                 children: [
                   if (canMovement) Expanded(flex: 2, child: movementRow),
-                  if (canMovement && canClose) const SizedBox(width: 8),
-                  if (canClose) Expanded(child: closeButton),
+                  if (canMovement && showClose) const SizedBox(width: 8),
+                  if (showClose) Expanded(child: closeButton),
                 ],
               );
             },
@@ -501,7 +524,7 @@ class _ActiveShiftCard extends ConsumerWidget {
       ),
       onPressed: () => _openCloseSheet(context, shift),
       icon: const Icon(Icons.lock_outline, size: 16),
-      label: const Text('Tutup shift'),
+      label: Text(_isForcedClose ? 'Tutup paksa' : 'Tutup shift'),
     );
   }
 

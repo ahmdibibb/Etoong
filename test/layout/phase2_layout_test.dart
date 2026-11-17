@@ -10,6 +10,7 @@ import 'package:etoong/features/rbac/screens/manage_access_screen.dart';
 import 'package:etoong/models/product.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/models/stock_movement.dart';
+import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/inventory_provider.dart';
 import 'package:etoong/providers/product_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
@@ -170,6 +171,10 @@ Future<void> _pumpAt(WidgetTester tester, Size size, Widget screen) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // Layar yang membaca identitas pengguna tidak boleh menyentuh
+        // Supabase.instance di test widget.
+        currentUserProvider.overrideWithValue(null),
+        currentUserIdProvider.overrideWithValue(null),
         storeAccessProvider.overrideWith(_FakeAccess.new),
         activeShiftProvider.overrideWith(_FakeActiveShift.new),
         shiftHistoryProvider.overrideWith(_FakeShiftHistory.new),

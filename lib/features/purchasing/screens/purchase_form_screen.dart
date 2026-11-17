@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
 import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
@@ -98,6 +100,10 @@ class _PurchaseFormScreenState extends ConsumerState<PurchaseFormScreen> {
   Widget build(BuildContext context) {
     final suppliersAsync = ref.watch(suppliersProvider);
     final products = ref.watch(productsProvider).value ?? const <Product>[];
+    // Pemasok hanya boleh ditambah/diubah pemegang `purchasing.manage`;
+    // server menolak juga, tombolnya disembunyikan agar tidak menawarkan
+    // tindakan yang pasti gagal.
+    final canManage = canWidget(ref, Perm.purchasingManage);
 
     if (isEditing) {
       final invoiceAsync = ref.watch(
@@ -151,12 +157,14 @@ class _PurchaseFormScreenState extends ConsumerState<PurchaseFormScreen> {
                                 value == null ? 'Pilih pemasok' : null,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        IconButton.filledTonal(
-                          tooltip: 'Tambah pemasok',
-                          onPressed: () => showSupplierForm(context, ref),
-                          icon: const Icon(Icons.add),
-                        ),
+                        if (canManage) ...[
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            tooltip: 'Tambah pemasok',
+                            onPressed: () => showSupplierForm(context, ref),
+                            icon: const Icon(Icons.add),
+                          ),
+                        ],
                       ],
                     ),
                     loading: () => const LinearProgressIndicator(),

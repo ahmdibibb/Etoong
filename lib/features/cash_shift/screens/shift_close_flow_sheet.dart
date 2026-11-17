@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/idempotency.dart';
@@ -35,7 +37,8 @@ class ShiftCloseFlowSheet extends ConsumerStatefulWidget {
   final CashShift shift;
 
   @override
-  ConsumerState<ShiftCloseFlowSheet> createState() => _ShiftCloseFlowSheetState();
+  ConsumerState<ShiftCloseFlowSheet> createState() =>
+      _ShiftCloseFlowSheetState();
 }
 
 enum _Step { pin, count, confirm, preview }
@@ -69,10 +72,12 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
     super.dispose();
   }
 
+  /// Shift tanpa pemilik tercatat juga penutupan paksa: server memakai
+  /// `opened_by IS NOT DISTINCT FROM actor`, sehingga `NULL` tidak pernah
+  /// dianggap milik sendiri dan wajib `shift.manage`.
   bool get _isForcedClose {
     final openedBy = widget.shift.openedBy;
-    final userId = ref.read(currentUserIdProvider);
-    return openedBy != null && openedBy != userId;
+    return openedBy == null || openedBy != ref.read(currentUserIdProvider);
   }
 
   String get _pinPurpose =>
@@ -94,6 +99,11 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    // Penutupan paksa shift orang lain hanya untuk `shift.manage`. Layar
+    // pemanggil sudah menyembunyikan tombolnya; guard ini menjaga sheet agar
+    // tidak bisa dibuka lewat jalur lain.
+    final forceCloseDenied =
+        _isForcedClose && !canWidget(ref, Perm.shiftManage);
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
       child: ConstrainedBox(
@@ -108,11 +118,18 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
             children: [
               _header(),
               const SizedBox(height: 8),
-              if (_banner != null) ...[
-                _bannerBox(_banner!),
-                const SizedBox(height: 8),
+              if (forceCloseDenied)
+                _bannerBox(
+                  'Menutup shift milik kasir lain memerlukan izin mengelola '
+                  'semua shift. Minta manajer menutup shift ini.',
+                )
+              else ...[
+                if (_banner != null) ...[
+                  _bannerBox(_banner!),
+                  const SizedBox(height: 8),
+                ],
+                _body(),
               ],
-              _body(),
             ],
           ),
         ),
@@ -149,7 +166,10 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
               child: Text(
                 'Langkah $stepIndex dari 4',
                 textAlign: TextAlign.end,
-                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                ),
               ),
             ),
           ],
@@ -326,8 +346,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
                   labelText: 'Alasan selisih',
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) =>
-                    (value == null || value.trim().length < 3)
+                validator: (value) => (value == null || value.trim().length < 3)
                     ? 'Alasan selisih wajib diisi'
                     : null,
               ),
@@ -711,7 +730,10 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(fontSize: 11, color: AppColors.textPrimary),
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ],
@@ -719,12 +741,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
     );
   }
 
-  Widget _row(
-    String label,
-    int value, {
-    bool bold = false,
-    Color? color,
-  }) {
+  Widget _row(String label, int value, {bool bold = false, Color? color}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -850,15 +867,13 @@ class _ShiftClosedDialog extends ConsumerWidget {
             child: const Text('Cetak thermal'),
           ),
           TextButton(
-            onPressed: () =>
-                ShiftCloseReportPdfService.export(report!),
+            onPressed: () => ShiftCloseReportPdfService.export(report!),
             child: const Text('PDF'),
           ),
           if (printItems)
             TextButton(
-              onPressed: () => ShiftCloseReportPdfService.exportItemsSold(
-                report!,
-              ),
+              onPressed: () =>
+                  ShiftCloseReportPdfService.exportItemsSold(report!),
               child: const Text('PDF barang terjual'),
             ),
         ],

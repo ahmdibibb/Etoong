@@ -249,13 +249,20 @@ class _FakeAccessNotifier extends StoreAccessNotifier {
   Future<StoreAccess> build() async => const StoreAccess(
     role: StoreRole.owner,
     permissions: {
+      Perm.storeSettings,
+      Perm.storeTax,
       Perm.posSell,
       Perm.inventoryView,
       Perm.staffManage,
       Perm.shiftOpen,
       Perm.shiftClose,
       Perm.shiftCashMovement,
+      Perm.shiftManage,
       Perm.reportsView,
+      Perm.attendanceView,
+      Perm.attendanceManage,
+      Perm.attendanceClock,
+      Perm.attendanceReport,
     },
   );
 }

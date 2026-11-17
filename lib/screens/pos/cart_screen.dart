@@ -13,6 +13,8 @@ import '../../providers/transaction_provider.dart';
 import '../../providers/report_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ticket_provider.dart';
+import '../../providers/rbac_provider.dart';
+import '../../config/permissions.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
 import '../../features/rekap_kas/providers/rekap_kas_providers.dart';
@@ -170,6 +172,28 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     setState(() {
       _receivedAmount = amount;
       _amountController.text = _currencyFormatter.format(amount);
+    });
+  }
+
+  /// Diskon dan bebas pajak hanya milik pemegang `pos.discount`. Saat izin
+  /// hilang (refresh izin, ganti cabang, atau akses gagal dimuat), nilai tiket
+  /// dikembalikan netral sebelum checkout supaya server tidak menolak.
+  void _resetDiscountIfForbidden(bool canDiscount) {
+    if (canDiscount) return;
+    final discount = ref.read(ticketDiscountProvider);
+    final hasValue =
+        discount.amount != 0 ||
+        discount.isTaxExempt ||
+        discount.taxExemptReason.isNotEmpty ||
+        _discountController.text.isNotEmpty ||
+        _taxExemptReasonController.text.isNotEmpty;
+    if (!hasValue) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(ticketDiscountProvider.notifier).reset();
+      _discountController.clear();
+      _taxExemptReasonController.clear();
     });
   }
 
@@ -347,6 +371,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cartTotal = ref.watch(cartTotalProvider);
     final settings = ref.watch(settingsProvider);
     final totals = ref.watch(ticketTotalsProvider);
+    final canDiscount = canWidget(ref, Perm.posDiscount);
+    _resetDiscountIfForbidden(canDiscount);
 
     // Satu sumber hitungan dengan panel tiket tablet.
     final taxAmount = totals.tax;
@@ -755,96 +781,102 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       ],
 
                       // 3. DISCOUNT FIELD (Clean Row)
-                      SizedBox(
-                        height: 40,
-                        child: TextField(
-                          controller: _discountController,
-                          keyboardType: TextInputType.number,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: _textPrimary,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Diskon nominal (opsional)',
-                            hintStyle: const TextStyle(
+                      if (canDiscount) ...[
+                        SizedBox(
+                          height: 40,
+                          child: TextField(
+                            controller: _discountController,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 12.5,
-                              color: _textSecondary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: _textPrimary,
                             ),
-                            prefixIcon: const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 10),
-                              child: Icon(
-                                Icons.discount_outlined,
-                                size: 18,
+                            decoration: InputDecoration(
+                              hintText: 'Diskon nominal (opsional)',
+                              hintStyle: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12.5,
                                 color: _textSecondary,
                               ),
-                            ),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 0,
-                              minHeight: 0,
-                            ),
-                            suffixIcon: _discountAmount > 0
-                                ? IconButton(
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      size: 16,
-                                      color: _textSecondary,
-                                    ),
-                                    onPressed: () {
-                                      ref
-                                          .read(ticketDiscountProvider.notifier)
-                                          .setAmount(0);
-                                      _discountController.clear();
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: _border),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: _border),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
-                                color: _navyPrimary,
-                                width: 1.5,
+                              prefixIcon: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Icon(
+                                  Icons.discount_outlined,
+                                  size: 18,
+                                  color: _textSecondary,
+                                ),
+                              ),
+                              prefixIconConstraints: const BoxConstraints(
+                                minWidth: 0,
+                                minHeight: 0,
+                              ),
+                              suffixIcon: _discountAmount > 0
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                        color: _textSecondary,
+                                      ),
+                                      onPressed: () {
+                                        ref
+                                            .read(
+                                              ticketDiscountProvider.notifier,
+                                            )
+                                            .setAmount(0);
+                                        _discountController.clear();
+                                      },
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: const Color(0xFFF8FAFC),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: _border),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: _border),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: _navyPrimary,
+                                  width: 1.5,
+                                ),
                               ),
                             ),
+                            onChanged: (val) {
+                              final rawString = val.replaceAll(
+                                RegExp(r'[^0-9]'),
+                                '',
+                              );
+                              final rawInt = int.tryParse(rawString) ?? 0;
+                              ref
+                                  .read(ticketDiscountProvider.notifier)
+                                  .setAmount(rawInt);
+                              final formatted = _currencyFormatter.format(
+                                rawInt,
+                              );
+                              _discountController.value = TextEditingValue(
+                                text: formatted,
+                                selection: TextSelection.collapsed(
+                                  offset: formatted.length,
+                                ),
+                              );
+                            },
                           ),
-                          onChanged: (val) {
-                            final rawString = val.replaceAll(
-                              RegExp(r'[^0-9]'),
-                              '',
-                            );
-                            final rawInt = int.tryParse(rawString) ?? 0;
-                            ref
-                                .read(ticketDiscountProvider.notifier)
-                                .setAmount(rawInt);
-                            final formatted = _currencyFormatter.format(rawInt);
-                            _discountController.value = TextEditingValue(
-                              text: formatted,
-                              selection: TextSelection.collapsed(
-                                offset: formatted.length,
-                              ),
-                            );
-                          },
                         ),
-                      ),
-                      const SizedBox(height: 10),
+                        const SizedBox(height: 10),
+                      ],
 
                       // 4. TAX EXEMPT SWITCH & REASON (if tax enabled)
-                      if (settings.taxEnabled) ...[
+                      if (canDiscount && settings.taxEnabled) ...[
                         Container(
                           decoration: BoxDecoration(
                             color: _isTaxExempt

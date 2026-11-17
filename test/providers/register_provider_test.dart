@@ -361,4 +361,77 @@ void main() {
       'REG-03 · Kasir Teras',
     );
   });
+
+  test('manager tanpa store.settings tidak dapat membuat register', () async {
+    final service = FakeRegisterService()..snapshot = [register('register-a')];
+    final container = containerFor(
+      service: service,
+      userId: 'user-a',
+      storeId: 'store-a',
+      role: StoreRole.manager,
+    );
+    addTearDown(container.dispose);
+    await container.read(registerManagementProvider.future);
+
+    final error = await container
+        .read(registerManagementProvider.notifier)
+        .create(code: 'reg-03', name: 'Kasir Teras');
+
+    expect(error, 'Perubahan register memerlukan izin pengaturan toko.');
+    expect(service.createCount, 0);
+  });
+
+  test(
+    'manager tanpa store.settings tidak dapat menonaktifkan register',
+    () async {
+      final selected = register('register-a');
+      final service = FakeRegisterService()..snapshot = [selected];
+      final container = containerFor(
+        service: service,
+        userId: 'user-a',
+        storeId: 'store-a',
+        role: StoreRole.manager,
+      );
+      addTearDown(container.dispose);
+      await container.read(registerManagementProvider.future);
+
+      final error = await container
+          .read(registerManagementProvider.notifier)
+          .setActive(
+            register: selected,
+            isActive: false,
+            reason: 'Perawatan perangkat',
+          );
+
+      expect(error, 'Perubahan register memerlukan izin pengaturan toko.');
+      expect(service.deactivatedIds, isEmpty);
+    },
+  );
+
+  test('izin gagal dibaca memblokir mutasi register', () async {
+    final service = FakeRegisterService()..snapshot = [register('register-a')];
+    final container = containerFor(
+      service: service,
+      userId: 'user-a',
+      storeId: 'store-a',
+    );
+    addTearDown(container.dispose);
+    await container.read(registerManagementProvider.future);
+    await container.read(storeAccessProvider.future);
+
+    // Fail-closed: nilai izin lama tidak dipakai saat refresh gagal.
+    container.read(storeAccessProvider.notifier).state = AsyncValue.error(
+      Exception('permission unavailable'),
+      StackTrace.empty,
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final error = await container
+        .read(registerManagementProvider.notifier)
+        .create(code: 'reg-03', name: 'Kasir Teras');
+
+    expect(container.read(storeAccessProvider).hasValue, isTrue);
+    expect(error, 'Perubahan register memerlukan izin pengaturan toko.');
+    expect(service.createCount, 0);
+  });
 }

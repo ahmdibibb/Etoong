@@ -10,6 +10,7 @@ final branchServiceProvider = Provider<BranchService>((ref) => BranchService());
 
 class BranchesNotifier extends AsyncNotifier<List<Branch>> {
   bool _switchInProgress = false;
+  bool _refreshInProgress = false;
 
   @override
   Future<List<Branch>> build() async {
@@ -19,10 +20,16 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
   }
 
   Future<void> refresh() async {
+    if (_refreshInProgress) return;
+    _refreshInProgress = true;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
-      () => ref.read(branchServiceProvider).fetchBranches(),
-    );
+    try {
+      state = await AsyncValue.guard(
+        () => ref.read(branchServiceProvider).fetchBranches(),
+      );
+    } finally {
+      _refreshInProgress = false;
+    }
   }
 
   Future<String?> switchBranch(String branchId) async {

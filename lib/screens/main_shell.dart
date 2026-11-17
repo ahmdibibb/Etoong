@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/app_theme.dart';
 import '../utils/responsive.dart';
@@ -10,7 +9,11 @@ import '../widgets/app_nav_rail.dart';
 ///
 /// Ponsel memakai drawer seperti sebelumnya. Tablet memakai rail permanen di
 /// kiri supaya layar kasir tidak tertutup panel navigasi.
-class MainShell extends ConsumerStatefulWidget {
+///
+/// Siklus refresh izin bukan milik shell: `PermissionRefreshHost` di atas
+/// `MaterialApp.router` yang memilikinya, karena banyak rute berizin berada di
+/// luar `ShellRoute`.
+class MainShell extends StatelessWidget {
   final Widget child;
 
   const MainShell({super.key, required this.child});
@@ -30,11 +33,6 @@ class MainShell extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends ConsumerState<MainShell> {
-  @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
 
@@ -49,7 +47,7 @@ class _MainShellState extends ConsumerState<MainShell> {
               thickness: 1,
               color: AppColors.border,
             ),
-            Expanded(child: widget.child),
+            Expanded(child: child),
           ],
         ),
       );
@@ -60,7 +58,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       backgroundColor: AppColors.bg,
       drawer: AppDrawer(currentRoute: location),
       drawerEdgeDragWidth: 40.0,
-      body: widget.child,
+      body: child,
     );
   }
 }

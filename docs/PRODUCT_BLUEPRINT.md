@@ -1,6 +1,6 @@
 # Etoong Product Blueprint
 
-**Status:** DRAFT v0.16. PK-03 (`S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`) sudah ditutup dan deployed ke `Etoong Dev` pada 15 November 2026. PK-06a (PIN per akun di server) sudah **selesai Fase A dan Fase B** pada 16 November 2026. PK-02 (M2E) sudah **selesai Fase A dan Fase B** pada 17 November 2026; hosted kini memuat **26/26** migration sampai `20261117000000_phase2_13_shift_close_report.sql`. PK-04a Fase A sudah diimplementasikan dan diverifikasi lokal: 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, serta void dengan PIN. Migration `20261118000000_phase2_14_role_enforcement.sql` **belum diterapkan ke hosted** dan Fase B menunggu approval tertulis terpisah. Build aplikasi baru belum dirilis. Status tetap bukan `device tested`, `UAT passed`, atau `production ready`.
+**Status:** DRAFT v0.17. PK-03, PK-06a, PK-02, dan PK-04a sudah selesai Fase A dan Fase B pada `Etoong Dev`. Hosted memuat **27/27** migration sampai `20261118000000_phase2_14_role_enforcement.sql`. PK-04a menghasilkan 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, serta void dengan PIN. Postflight dan smoke hosted selesai pada 17 November 2026. **PK-04b (Flutter) Fase A selesai diimplementasikan dan terverifikasi lokal** pada 17 November 2026, termasuk tindak lanjut review fresh-context (3 major + 5 minor): gate rute, drawer/rail, pintasan, dan tombol mengikuti matriks izin; `flutter test` 846/846 dan PGlite tetap 358/358. Build aplikasi baru belum dirilis. Status tetap bukan `device tested`, `UAT passed`, atau `production ready`.
 **Tanggal:** 15 November 2026
 **Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
 **Sumber bukti:** pembacaan source client Flutter dan migration Supabase, test lokal, verifikasi katalog dan integritas data hosted PK-03 secara read-only, dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
@@ -113,10 +113,10 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 12 | Lihat laporan tutup kasir | ✔ semua | ✔ semua | ◐ shift sendiri | — | — | - | PK-02 selesai dan deployed (17 Nov 2026): `get_shift_close_report` mengembalikan laporan beku + koreksi pasca-tutup terpisah. |
 | 13 | Kelola register (buat, ubah, nonaktif) | ✔ | ◐ lihat | — | — | — | S,U | Mutasi memakai `store.settings`; melihat memakai `shift.manage`. |
 | **Pengeluaran dan Rekap Kas** | | | | | | | | |
-| 14 | Catat pengeluaran lewat Rekap Kas (`expenses.record`) | ✔ | ✔ | ✔ | — | — | S | `record_expense_v1`; semua pengeluaran wajib shift terbuka. Kasir hanya melihat pengeluaran yang ia catat. |
+| 14 | Catat pengeluaran lewat Rekap Kas (`expenses.record`) | ✔ | ✔ | ✔ | — | — | S | `record_expense_v1`; semua pengeluaran wajib shift terbuka. Pada `/rekap-kas`, Kasir mendapat mode ringkas berisi tombol catat dan daftar pengeluaran miliknya hari ini dari `daily_expenses`. |
 | 15 | Hapus pengeluaran hari ini (`expenses.manage`) | ✔ | ✔ | — | — | — | S | `delete_expense_v1`; hanya hari berjalan. |
 | 16 | Kelola kategori pengeluaran | ✔ | ✔ | — | — | — | S | `create_expense_category_v1` dan `delete_expense_category_v1` memakai `expenses.manage`. |
-| 17 | Lihat Rekap Kas dan riwayat pengeluaran | ✔ | ✔ | — | — | — | S | Pemilik dan Manajer melihat pengeluaran toko. Gate rute tetap bagian PK-04b. |
+| 17 | Lihat Rekap Kas dan riwayat pengeluaran | ✔ | ✔ | ◐ | — | — | S | Pemilik dan Manajer dengan `reports.view` mendapat layar penuh dan riwayat. Kasir hanya melihat mode ringkas pengeluaran miliknya hari ini, tanpa agregat, pemilih tanggal, riwayat, kategori, atau hapus. |
 | **Produk dan stok** | | | | | | | | |
 | 18 | Lihat katalog | ✔ | ✔ | ✔ | ✔ | ✔ | S | — |
 | 19 | Tambah dan ubah produk (`products.manage`) | ✔ | ✔ | — | ✔ | — | S | Tambah gate UI. |
@@ -310,7 +310,7 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | F-24 | Audit log | DB saja | SEBAGIAN | tidak ada layar | baca butuh `reports.view` | Banyak aksi tidak dicatat (`S-14`) |
 | F-25 | Offline | Saved Order saja | SEBAGIAN | — | — | Checkout dan shift tetap online |
 
-**Navigasi saat ini.** Drawer ponsel: Beranda, Kasir, Katalog Produk, Stok Opname, Pembelian, Mutasi Stok, Shift Kasir, Rekap Kas, Absensi, Laporan, Pengaturan Toko, Kelola Cabang, Kelola Akses, Riwayat Transaksi, Keluar Akun. Rail tablet: Beranda, Kasir, Produk, Pembelian, Opname, Mutasi, Shift, Rekap Kas, Absensi, Laporan, Pengaturan, Cabang. Perbedaan keduanya adalah `P-15`. Rincian rute di Lampiran B.
+**Navigasi saat ini.** Drawer (ponsel) dan rail (tablet) kini memakai satu katalog bersama (`lib/config/app_navigation.dart`) sehingga daftar tujuannya sama dan hanya berbeda bentuk tampilan; `P-15` ditutup di sisi Flutter pada PK-04b. Katalog memuat Beranda, Kasir, Katalog Produk, Stok Opname, Pembelian, Mutasi Stok, Shift Kasir, Rekap Kas, Absensi, Laporan, Pengaturan Toko, Kelola Cabang, Kelola Akses, Riwayat Transaksi, dan Keluar Akun, dengan visibilitas mengikuti izin efektif dan feature flag. Rincian rute di Lampiran B.
 
 ## 6. Daftar celah, bug, dan dokumen usang
 
@@ -324,9 +324,9 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | S-04 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** transaksi untuk `reports.view` atau Kasir sendiri hari ini; `get_daily_summaries` memeriksa izin eksplisit. | Test role, tenant, tanggal Jakarta, item transaksi, dan RPC; hosted policy/fungsi diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
 | S-05 | Sedang-Tinggi | `profiles.email` bisa diubah pengguna sendiri, tidak unik; `upsert_store_member` mencari email di sana dengan `LIMIT 1` tanpa urutan. Penyerang bisa mengisi email korban. | `phase0` grant, `organization_multibranch` | Cabut UPDATE `email`; pensiunkan pencarian email di `upsert_store_member` (karyawan dibuat tanpa email, `D-17`) | PK-06b |
 | S-06 | Sedang | Pengeluaran dan kategori pengeluaran bisa ditulis semua anggota; `created_by` bisa dipalsukan. Baris masuk ke ledger yang tidak bisa diubah. | policy legacy `daily_expenses` | Izin `expenses.record` dan `expenses.manage`; `WITH CHECK created_by = auth.uid()` | PK-04 |
-| S-07 | Sedang | Izin tidak ditegakkan: `pos.discount`, `products.price.edit`, `store.tax`, `attendance.report`. Gudang bisa mengubah harga jual. | hanya ada di seed | Tegakkan di server dan UI | PK-04 |
+| S-07 | Sedang | **Ditutup (server PK-04a, UI PK-04b):** `pos.discount`, `products.price.edit`, `store.tax`, dan `attendance.report` kini ditegakkan di server dan dikunci di UI. Gudang tidak lagi bisa mengubah harga jual produk existing; harga hanya read-only dengan alasan. | Test PGlite PK-04a; `cart_permission_test.dart`, `product_permission_test.dart`, `settings_permission_test.dart` | Selesai; belum diuji perangkat/UAT | PK-04 |
 | S-08 | Sedang | Admin organisasi setara owner di semua cabang; aksi organisasi dan cabang tidak diaudit. | `private_store_role_of` | Putuskan `D-09`; catat audit | PK-04 |
-| S-09 | Sedang | Kelola register memakai cek **role** `owner`, bukan permission. | `register_expand` | Pakai permission yang tercatat di matriks | PK-04 |
+| S-09 | Sedang | **Ditutup (server PK-04a, UI PK-04b):** mutasi register memakai `store.settings`, melihat memakai `shift.manage`; layar dan provider tidak lagi membandingkan `role == owner`. Manajer mendapat tampilan read-only dengan copy berbasis kemampuan. | `register_provider_test.dart`, `register_management_screen_test.dart`, `settings_permission_test.dart` | Selesai; belum diuji perangkat/UAT | PK-04 |
 | S-10 | Rendah-Sedang | `post_stock_opname` dapat menyetujui sendiri bila status bukan `awaiting_approval`. | `stock_opname` | Pisahkan pembuat dan penyetuju | kelas 2 |
 | S-11 | Rendah-Sedang | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** Kasir hanya membaca shift dan movement miliknya; `shift.manage`/`reports.view` melihat semua dalam toko. | Test dua Kasir + Owner/Manager; hosted policy dan grant diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
 | S-12 | Rendah | `assign_employee_branch` bisa menugaskan ke cabang mana pun dalam organisasi tanpa cek akses; tidak diaudit. | `phase5` | Cek akses cabang tujuan; audit | kelas 2 |
@@ -351,14 +351,14 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | P-12 | Chip filter Stok Opname memakai status lama (`in_progress`, `completed`), tidak cocok dengan status server (`counting`, `review`, `awaiting_approval`, `posted`). | `stock_opname_list_screen.dart` | PK-07 |
 | P-13 | Tile "Presensi Karyawan" di Pengaturan terkunci permanen walau modul aktif. | `settings_screen.dart` | PK-07 |
 | P-14 | Lima layar di ponsel tanpa tombol menu atau kembali: Pembelian, Opname, Mutasi, Shift, Kelola Akses. | `AppBar` tanpa `leading` | PK-07 |
-| P-15 | Drawer dan rail tidak konsisten (Opname, Kelola Akses, Riwayat Transaksi, Keluar Akun, cabang aktif). | `app_drawer.dart`, `app_nav_rail.dart` | PK-04 |
+| P-15 | **Ditutup di sisi Flutter (PK-04b, 17 November 2026):** drawer dan rail memakai satu katalog `app_navigation.dart`, jadi tujuan, urutan, dan gate izinnya sama. | `app_navigation.dart`, `app_drawer.dart`, `app_nav_rail.dart`, `app_navigation_catalog_test.dart` | Selesai untuk Flutter; belum diuji perangkat | PK-04 |
 | P-16 | Hapus produk adalah hard delete tanpa gate dan tanpa penanganan khusus bila sudah dipakai. | `product_service.dart` | PK-08 (`D-12`) |
 | P-17 | Transaksi void tidak bisa dilihat lagi dari UI (filter `completed`), tidak ada jejak visual. | `transaction_service.dart` | PK-07 |
 | P-18 | Tombol "Simpan PDF" memanggil printer sistem; `shareReceiptPdf` tidak terhubung. | `receipt_preview.dart` | kelas 2 |
 | P-19 | Nama pesanan default "Dine In" di struk walau Dine In dimatikan di Pengaturan. | `cart_screen.dart` | PK-07 |
 | P-20 | Pesan error mentah (`'Gagal ...: $e'`) di Rekap Kas, void, laporan; tidak ada util pemetaan terpusat. | beberapa layar | PK-07 |
 | P-21 | Batas percobaan PIN absensi dihitung di client. Fase A PK-06a selesai: `attendance_screen.dart` memakai PIN pad + hasil server dan kunci 30 detik klien dihapus. | `attendance_screen.dart` | PK-06a |
-| P-22 | Ganti cabang dibatasi `branch.canManage`, sehingga non-manajer multi-cabang tidak bisa berganti. [inferensi] | `branch_management_screen.dart` | PK-04 |
+| P-22 | **Ditutup di sisi Flutter (PK-04b, 17 November 2026):** menu Cabang tampil bila `canManage` atau pengguna memiliki lebih dari satu cabang, dan ganti cabang memakai keanggotaan server, bukan `canManage`. | `app_navigation.dart`, `branch_management_screen.dart`, `branch_provider_test.dart` | Selesai untuk Flutter; model otorisasi server tidak diubah | PK-04 |
 | P-23 | Tidak ada layar kelola kategori produk (ubah nama, nonaktifkan). | — | PK-08 |
 | P-24 | Tidak ada ubah nama, email, atau sandi saat sudah login. | `Detail Akun` read-only | kelas 2 |
 | P-25 | Versi aplikasi di drawer di-hard-code; tidak ada indikator status online seperti di aplikasi referensi [ref]. | `app_drawer.dart` | kelas 2 |
@@ -803,27 +803,47 @@ Semua gambar berasal dari **Majoo** di tablet Android landscape. Tidak ada Moka.
 
 ## Lampiran B. Peta rute dan guard saat ini
 
+Diperbarui setelah PK-04b Fase A (17 November 2026). Sumber kebenaran ada di
+`lib/config/route_access_policy.dart`; tabel ini ringkasannya. Semua guard
+memakai `anyOf` atas `StoreAccess` hasil server, dan akses yang belum dimuat
+atau gagal dimuat selalu ditolak lebih dahulu (`/permission-loading`,
+`/permission-error`).
+
 | Rute | Layar | Guard rute |
 |---|---|---|
 | `/onboarding`, `/login`, `/register`, `/verify-email`, `/reset-password` | Auth | status akses |
 | `/business-type`, `/business-profile`, `/initial-setup`, `/setup-complete` | Onboarding usaha | status akses |
 | `/dashboard` | Dashboard | tidak ada |
-| `/pos`, `/cart` | Kasir, keranjang | **tidak ada** |
-| `/products`, `/products/create`, `/products/edit/:id` | Produk | **tidak ada** |
-| `/all-transactions` | Riwayat transaksi | **tidak ada** |
-| `/rekap-kas`, `/rekap-kas/tambah`, `/rekap-kas/riwayat`, `/rekap-kas/kategori` | Rekap Kas | feature flag saja |
-| `/absensi`, `/absensi/rekap`, `/absensi/karyawan` | Absensi | flag + `attendance.view` (gate `manage` dan `report` hanya pada tombol) |
-| `/stock-opname`, `/stock-opname/:id`, `/stock-opname/:id/review` | Opname | **tidak ada** |
-| `/purchasing*` | Pembelian | `purchasing.manage` atau `purchasing.receive` |
+| `/pos`, `/cart` | Kasir, keranjang | `pos.sell` |
+| `/products` | Produk | tidak ada (katalog dapat dibaca) |
+| `/products/create`, `/products/edit/:id` | Form produk | `products.manage` |
+| `/all-transactions` | Riwayat transaksi | `reports.view` atau `pos.sell` |
+| `/rekap-kas` | Rekap Kas | flag + `reports.view` atau `expenses.record` (dua mode tampilan) |
+| `/rekap-kas/tambah` | Tambah pengeluaran | flag + `expenses.record` |
+| `/rekap-kas/riwayat` | Riwayat harian | flag + `reports.view` |
+| `/rekap-kas/kategori` | Kategori pengeluaran | flag + `expenses.manage` |
+| `/absensi` | Absensi | flag + `attendance.view` |
+| `/absensi/rekap` | Rekap absensi | flag + `attendance.report` |
+| `/absensi/karyawan` | Kelola karyawan | flag + `staff.manage` atau `attendance.manage` |
+| `/stock-opname`, `/stock-opname/:id` | Opname | `opname.count` |
+| `/stock-opname/:id/review` | Review opname | `opname.review` |
+| `/purchasing`, `/purchasing/:id` | Pembelian | `purchasing.manage` atau `purchasing.receive` |
+| `/purchasing/create`, `/purchasing/:id/edit` | Form faktur | `purchasing.manage` |
 | `/inventory` | Mutasi stok | `inventory.view` |
-| `/cash-shift` | Shift | `shift.open` |
+| `/cash-shift` | Shift | `shift.open`, `shift.close`, `shift.manage`, atau `shift.cash_movement` |
 | `/access` | Kelola akses | `staff.manage` |
-| `/branches` | Cabang | **tidak ada** |
-| `/reports` | Laporan | **tidak ada** |
-| `/settings`, `/settings/tax`, `/settings/receipt` | Pengaturan | **tidak ada** |
+| `/branches` | Cabang | konteks cabang tersedia |
+| `/reports` | Laporan | `reports.view` |
+| `/settings` | Pengaturan | tidak ada (bagian tanpa hak disembunyikan) |
+| `/settings/tax` | Pajak | `store.tax` |
+| `/settings/receipt` | Struk/printer | `pos.sell` |
 | `/settings/registers` | Register | `shift.manage` |
 
-Catatan: pencocokan awalan rute menyebabkan `startsWith('/absensi')` dan `startsWith('/access')` (juga mengenai `/access-error`); praktis tidak berdampak, tetapi perlu diperhatikan saat menambah rute baru. Navigasi memakai drawer (ponsel) dan rail (tablet) lewat `MainShell`; tidak ada bottom nav.
+Catatan: pencocokan rute memakai segmen (`RoutePattern`), bukan `startsWith`,
+sehingga `/access-error` tidak lagi ikut tertangkap aturan `/access`. Navigasi
+memakai satu katalog (`lib/config/app_navigation.dart`) untuk drawer (ponsel)
+dan rail (tablet) lewat `MainShell`; tidak ada bottom nav. Tombol di dalam layar
+tetap digate terpisah sesuai `docs/PK04B_DESIGN.md` §1.3.
 
 ## Lampiran C. Koreksi dokumen usang
 
@@ -911,6 +931,8 @@ S4 menghapus fungsi spike dan memindahkan source ke
 | 0.13 | 16 November 2026 | PK-06a Fase B selesai: Gate 0–3 lulus, `db push` menerapkan tepat satu migration `20261116000000_phase2_12_pin_server_side.sql`, verifikasi pasca-push read-only lulus (history 25/25 tanpa mismatch, objek PIN/grant, signature lama hilang, row count 33 tabel lama tidak berubah), dan smoke tulis hosted lulus (Phase 4/5 29/29, konkurensi PK-06a 9/9, fixture dibersihkan ke baseline). Urutan pemasangan wajib database dulu, build aplikasi baru sesudahnya; replay migration menandai `pin_must_change` pada karyawan yang sudah ada. Build aplikasi baru belum dirilis; status bukan `device tested`, `UAT passed`, atau `production ready`. |
 | 0.14 | 17 November 2026 | Menambahkan `D-19`: laporan tutup kasir dibekukan (`close_report` + `close_report_version`, satu penyusun bersama), PIN step-up dengan TTL per tujuan dan satu bukti hidup per pengguna+tujuan, satu jalur penutupan (`close_cash_shift_v3`; jalur lama `0A000`; trigger guard tetap berlaku untuk `service_role` dan `postgres`), replay idempotency `idempotent_replay=true` tanpa mengubah respons tersimpan, urutan tutup 4 langkah dengan cetak dari respons final, dan gate "Buka Kasir" hanya untuk peran ber-`shift.open`. A-04 (langkah 1, 6, 7), F-17, dan `P-09` diselaraskan dengan status Fase A: `implemented` + `verified locally`, hosted belum disentuh. |
 | 0.15 | 17 November 2026 | PK-02 Fase B selesai dan **deployed ke `Etoong Dev`**: backup `20261116_151208_pra_PK02` (232 berkas, checksum valid), dry-run tepat satu migration, `db push` `20261117000000_phase2_13_shift_close_report.sql`, history hosted **26/26** tanpa mismatch, verifikasi pasca-push read-only lulus (kolom `close_report`/`close_report_version` dengan 2 baris lama tetap NULL, 5 fungsi baru, v2 + wrapper 5-arg `0A000`, `trg_guard_shift_close_rpc`, ACL tabel 756 vs 756, row count 35 tabel identik baseline), smoke tulis PK-02 **18/18**, regresi Phase 4/5 29/29, enforce 9/9, v2 register 21/21, PK-06a 8/9 (kegagalan `amr` murni skew jam). Residu 5 store/8 profile/35 entri ledger ditahan ledger append-only dan dilaporkan persis. Build aplikasi baru belum dirilis; status bukan `device tested`, `UAT passed`, atau `production ready`. |
+| 0.16 | 17 November 2026 | PK-04a Fase A dan Fase B selesai serta **deployed ke `Etoong Dev`** (migration ke-27, `20261118000000_phase2_14_role_enforcement.sql`): 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, dan void dengan PIN. `S-06`, `S-07`, `S-08`, `S-09`, dan `S-14` ditutup di server. Gate rute, menu, dan tombol Flutter tetap menjadi PK-04b. Build aplikasi baru belum dirilis; status bukan `device tested`, `UAT passed`, atau `production ready`. |
+| 0.17 | 17 November 2026 | PK-04b Fase A selesai diimplementasikan dan terverifikasi lokal (Flutter saja, tanpa migration): kebijakan 30 rute × 5 peran dengan pencocokan segmen, layar loading/error izin, katalog navigasi tunggal untuk drawer dan rail (`P-15`), refresh izin pada resume/polling, gate tombol per domain, Rekap Kas dua mode, dan Settings tanpa bagian terlarang. Tindak lanjut review fresh-context menutup 3 major + 5 minor: urutan gate `hasError` → cold start, gate `hasError` eksplisit di seluruh helper izin, coordinator refresh dipindah ke `PermissionRefreshHost` di atas router (rute di luar `ShellRoute` ikut ter-refresh, polling tidak berganda), Rekap Kas loading/error dengan retry, in-flight guard cabang, dan shift `opened_by` NULL sebagai penutupan paksa. `flutter analyze` 0 isu, `flutter test` **846/846**, test khusus PK-04b **357/357** pada 25 berkas, PGlite tetap **358/358**, `build:fresh` dan `smoke:fresh` PASS, `flutter build apk --debug` exit 0. `P-15`, `P-22`, `S-07`, dan `S-09` ditandai selesai untuk sisi Flutter. Keterbatasan: widget test, bukan perangkat nyata; tidak ada JWT/RLS hosted nyata, uji perangkat, atau UAT per peran. |
 
 ## Lampiran F. Keputusan yang sudah disepakati untuk PK-01 (M2D) dan PK-02 (M2E)
 

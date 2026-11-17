@@ -260,20 +260,20 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Pantau'), findsOneWidget);
-    expect(find.textContaining('Hanya pemilik'), findsOneWidget);
+    expect(
+      find.textContaining('Perubahan memerlukan izin pengaturan toko'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('settings cashier menandai entry register terkunci', (
+  testWidgets('settings cashier tidak menawarkan entry register', (
     tester,
   ) async {
     await pumpSettings(tester, role: StoreRole.cashier);
 
-    await tester.scrollUntilVisible(
-      find.text('Register kasir'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Terkunci'), findsWidgets);
-    expect(find.textContaining('izin kelola shift'), findsOneWidget);
+    // Tanpa `shift.manage`, bagian register disembunyikan sepenuhnya alih-alih
+    // menampilkan gembok yang tidak dapat dibuka.
+    expect(find.text('Register kasir'), findsNothing);
+    expect(find.textContaining('izin kelola shift'), findsNothing);
   });
 }

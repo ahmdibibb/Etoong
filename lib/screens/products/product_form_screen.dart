@@ -10,7 +10,41 @@ import '../../providers/inventory_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../models/product.dart';
+import '../../models/store_member.dart';
 import '../../config/app_constants.dart';
+
+/// Payload update produk dari field yang berubah saja.
+///
+/// `price` yang tidak berubah sengaja tidak dikirim supaya trigger server tidak
+/// membaca update atribut biasa sebagai percobaan perubahan harga.
+@visibleForTesting
+Map<String, dynamic> buildProductUpdatePayload(
+  Product existing,
+  Map<String, dynamic> candidate,
+) {
+  final current = <String, dynamic>{
+    'name': existing.name,
+    'category': existing.category,
+    'price': existing.price,
+    'description': existing.description,
+    'track_stock': existing.trackStock,
+    'sku': existing.sku,
+    'barcode': existing.barcode,
+    'unit': existing.unit,
+    'purchase_price': existing.purchasePrice,
+    'is_service': existing.isService,
+    'min_stock': existing.minStock,
+    'is_active': existing.isActive,
+  };
+
+  return {
+    for (final entry in candidate.entries)
+      if (entry.key != 'created_by' &&
+          (!current.containsKey(entry.key) ||
+              current[entry.key] != entry.value))
+        entry.key: entry.value,
+  };
+}
 
 class ProductFormScreen extends ConsumerStatefulWidget {
   final String? productId;
@@ -42,6 +76,25 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   Product? _existingProduct;
 
   bool get isEditing => widget.productId != null;
+
+  /// `null` saat izin gagal dibaca: seluruh aksi kelola ikut terkunci.
+  /// Saat refresh berjalan nilai terakhir tetap dipakai supaya formulir tidak
+  /// berubah bentuk di tengah pengisian.
+  StoreAccess? get _access {
+    final access = ref.watch(storeAccessProvider);
+    return access.hasError ? null : access.value;
+  }
+
+  bool get _canManage => _access?.can(Perm.productsManage) ?? false;
+
+  /// Produk baru: harga boleh diisi O/M/G. Produk lama: hanya pemegang
+  /// `products.price.edit`.
+  bool get _canEditPrice =>
+      !isEditing || (_access?.can(Perm.productsPriceEdit) ?? false);
+
+  /// Belum ada izin `products.delete`; cerminkan batas role O/M dari matriks.
+  bool get _canDelete =>
+      const {StoreRole.owner, StoreRole.manager}.contains(_access?.role);
 
   /// Saran kategori dari organization; fallback ke seed lama bila belum termuat.
   List<String> get _categoryNames {
@@ -132,7 +185,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     setState(() => _isLoading = true);
 
     final userId = ref.read(currentUserProvider)?.id;
-    final data = <String, dynamic>{
+    var data = <String, dynamic>{
       'name': _nameController.text.trim(),
       'category': _categoryController.text.trim(),
       'price': int.parse(_priceController.text.trim()),
@@ -166,9 +219,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
     String? errorMessage;
     if (isEditing) {
-      errorMessage = await ref
-          .read(productsProvider.notifier)
-          .updateProduct(widget.productId!, data);
+      data = buildProductUpdatePayload(_existingProduct!, data);
+      if (data.isNotEmpty) {
+        errorMessage = await ref
+            .read(productsProvider.notifier)
+            .updateProduct(widget.productId!, data);
+      }
     } else {
       errorMessage = await ref
           .read(productsProvider.notifier)
@@ -381,8 +437,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                           Icons.keyboard_arrow_down,
                           color: AppColors.goldBase,
                         ),
-                        onSelected: (value) =>
-                            _categoryController.text = value,
+                        onSelected: (value) => _categoryController.text = value,
                         itemBuilder: (context) => _categoryNames
                             .map(
                               (name) => PopupMenuItem<String>(
@@ -610,6 +665,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   const SizedBox(height: 4),
                   TextFormField(
                     controller: _priceController,
+                    readOnly: !_canEditPrice,
                     keyboardType: TextInputType.number,
                     style: const TextStyle(
                       fontFamily: 'Inter',
@@ -643,6 +699,19 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       return null;
                     },
                   ),
+                  if (isEditing && !_canEditPrice)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Perubahan harga jual memerlukan izin khusus. '
+                        'Anda tetap dapat mengubah data produk lainnya.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 32),
 
                   // PENGELOLAAN STOK
@@ -869,7 +938,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (isEditing) ...[
+            if (isEditing && _canDelete) ...[
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
@@ -894,38 +963,45 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _handleSave,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.goldBase,
-                  foregroundColor: AppColors.bgDark,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(4),
+            if (_canManage)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _handleSave,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.goldBase,
+                    foregroundColor: AppColors.bgDark,
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    elevation: 1,
                   ),
-                  elevation: 1,
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            color: AppColors.bgDark,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Text(
+                          isEditing ? 'SIMPAN PERUBAHAN' : 'TAMBAH PRODUK',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
                 ),
-                child: _isLoading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: AppColors.bgDark,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : Text(
-                        isEditing ? 'SIMPAN PERUBAHAN' : 'TAMBAH PRODUK',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
+              )
+            else
+              const Text(
+                'Anda tidak memiliki izin mengubah produk.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textSecondary),
               ),
-            ),
           ],
         ),
       ),

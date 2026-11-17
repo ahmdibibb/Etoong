@@ -303,6 +303,7 @@ class _SupplierSheet extends ConsumerWidget {
                       ),
                       trailing: canManage
                           ? IconButton(
+                              tooltip: 'Ubah pemasok',
                               icon: const Icon(Icons.edit_outlined),
                               onPressed: () => showSupplierForm(
                                 context,

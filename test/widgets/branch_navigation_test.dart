@@ -109,11 +109,11 @@ void main() {
     expect(find.text('Cabang aktif'), findsOneWidget);
     expect(find.text('Cabang Utama'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Kelola Cabang'),
+      find.text('Cabang'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Kelola Cabang'), findsOneWidget);
+    expect(find.text('Cabang'), findsOneWidget);
   });
 
   testWidgets('rail tablet menyediakan destinasi cabang yang aktif', (
@@ -128,6 +128,26 @@ void main() {
     expect(find.text('Cabang'), findsOneWidget);
     final semantics = tester.getSemantics(find.text('Cabang'));
     expect(semantics.flagsCollection.isSelected.name, 'isTrue');
+  });
+
+  testWidgets('drawer dan rail memakai katalog tujuan yang sama', (
+    tester,
+  ) async {
+    await pumpNavigationWidget(
+      tester,
+      const AppDrawer(currentRoute: '/dashboard'),
+    );
+    expect(find.text('Kasir'), findsOneWidget);
+    expect(find.text('Produk'), findsOneWidget);
+
+    await pumpNavigationWidget(
+      tester,
+      const AppNavRail(currentRoute: '/dashboard'),
+      size: const Size(800, 1280),
+    );
+    expect(find.text('Kelola Akses'), findsOneWidget);
+    expect(find.text('Riwayat Transaksi'), findsOneWidget);
+    expect(find.text('Keluar Akun'), findsOneWidget);
   });
 
   testWidgets('route /branches membuka layar pengelolaan branch', (
@@ -159,4 +179,69 @@ void main() {
     expect(find.text('Cabang'), findsOneWidget);
     expect(find.text('Cabang aktif'), findsOneWidget);
   });
+
+  testWidgets('drawer menyembunyikan menu berizin saat izin gagal dibaca', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = ProviderContainer(overrides: navigationOverrides());
+    addTearDown(container.dispose);
+    await container.read(storeAccessProvider.future);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: AppDrawer(currentRoute: '/dashboard')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Kasir'), findsOneWidget);
+
+    // Fail-closed: nilai izin lama tidak boleh dipakai saat refresh gagal.
+    container.read(storeAccessProvider.notifier).state = AsyncValue.error(
+      Exception('permission unavailable'),
+      StackTrace.empty,
+    );
+    await tester.pumpAndSettle();
+
+    expect(container.read(storeAccessProvider).hasValue, isTrue);
+    expect(find.text('Kasir'), findsNothing);
+    expect(find.text('Produk'), findsNothing);
+  });
+
+  testWidgets(
+    'rail tablet menyembunyikan menu berizin saat izin gagal dibaca',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1280);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final container = ProviderContainer(overrides: navigationOverrides());
+      addTearDown(container.dispose);
+      await container.read(storeAccessProvider.future);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(body: AppNavRail(currentRoute: '/dashboard')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kasir'), findsOneWidget);
+
+      container.read(storeAccessProvider.notifier).state = AsyncValue.error(
+        Exception('permission unavailable'),
+        StackTrace.empty,
+      );
+      await tester.pumpAndSettle();
+
+      expect(container.read(storeAccessProvider).hasValue, isTrue);
+      expect(find.text('Kasir'), findsNothing);
+    },
+  );
 }

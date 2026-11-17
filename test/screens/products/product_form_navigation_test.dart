@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:etoong/models/product.dart';
+import 'package:etoong/models/store_member.dart';
+import 'package:etoong/config/permissions.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/product_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
 import 'package:etoong/screens/products/product_form_screen.dart';
@@ -22,6 +25,14 @@ class _SuccessfulProductsNotifier extends ProductsNotifier {
 class _TestSettingsNotifier extends SettingsNotifier {
   @override
   SettingsState build() => SettingsState.initial();
+}
+
+class _OwnerAccessNotifier extends StoreAccessNotifier {
+  @override
+  Future<StoreAccess> build() async => StoreAccess(
+    role: StoreRole.owner,
+    permissions: Perm.rolePermissions[StoreRole.owner]!.toSet(),
+  );
 }
 
 void main() {
@@ -50,6 +61,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           productsProvider.overrideWith(_SuccessfulProductsNotifier.new),
+          storeAccessProvider.overrideWith(_OwnerAccessNotifier.new),
         ],
       );
       addTearDown(container.dispose);
@@ -93,13 +105,21 @@ void main() {
       );
       addTearDown(router.dispose);
 
+      final container = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWithValue(null),
+          productsProvider.overrideWith(_SuccessfulProductsNotifier.new),
+          settingsProvider.overrideWith(_TestSettingsNotifier.new),
+          storeAccessProvider.overrideWith(_OwnerAccessNotifier.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(productsProvider.future);
+      await container.read(storeAccessProvider.future);
+
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            currentUserProvider.overrideWithValue(null),
-            productsProvider.overrideWith(_SuccessfulProductsNotifier.new),
-            settingsProvider.overrideWith(_TestSettingsNotifier.new),
-          ],
+        UncontrolledProviderScope(
+          container: container,
           child: MaterialApp.router(routerConfig: router),
         ),
       );

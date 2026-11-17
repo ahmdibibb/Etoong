@@ -101,7 +101,7 @@ class _StockOpnameDetailScreenState
                         ),
                       ),
                     ),
-                  if (session.canCount) ...[
+                  if (session.canCount && canCount) ...[
                     _buildSearchAndFilter(),
                     Expanded(
                       child: itemsAsync.when(
@@ -122,14 +122,18 @@ class _StockOpnameDetailScreenState
                               ),
                         loading: () =>
                             const Center(child: CircularProgressIndicator()),
-                        error: (error, _) => Center(
-                          child: Text('Gagal memuat item: $error'),
-                        ),
+                        error: (error, _) =>
+                            Center(child: Text('Gagal memuat item: $error')),
                       ),
                     ),
                     if (canReview) _buildSubmitBar(session, summaryAsync),
                   ] else
-                    Expanded(child: _buildReadOnlyState(session)),
+                    Expanded(
+                      child: _buildReadOnlyState(
+                        session,
+                        deniedCounting: session.canCount,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -457,8 +461,14 @@ class _StockOpnameDetailScreenState
     );
   }
 
-  Widget _buildReadOnlyState(StockOpnameSession session) {
-    final message = session.isFinal
+  Widget _buildReadOnlyState(
+    StockOpnameSession session, {
+    bool deniedCounting = false,
+  }) {
+    final message = deniedCounting
+        ? 'Anda tidak memiliki izin menghitung stok opname. Minta pengguna '
+              'berizin opname.count melanjutkan hitungan.'
+        : session.isFinal
         ? 'Sesi sudah diposting. Stok telah disesuaikan lewat ledger.'
         : session.isCancelled
         ? 'Sesi dibatalkan'

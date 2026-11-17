@@ -5,12 +5,15 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 
+import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/financial_report.dart';
+import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/report_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
@@ -171,6 +174,14 @@ class _EmptyShiftHistory extends ShiftHistoryNotifier {
   Future<List<CashShift>> build() async => const [];
 }
 
+class _ReportsAccess extends StoreAccessNotifier {
+  @override
+  Future<StoreAccess> build() async => const StoreAccess(
+    role: StoreRole.owner,
+    permissions: {Perm.reportsView, Perm.posSell},
+  );
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   required Size size,
@@ -190,6 +201,7 @@ Future<void> _pump(
           (ref) => const Stream<AuthState>.empty(),
         ),
         settingsProvider.overrideWith(_FakeSettings.new),
+        storeAccessProvider.overrideWith(_ReportsAccess.new),
         activeShiftProvider.overrideWith(_EmptyActiveShift.new),
         branchesProvider.overrideWith(_EmptyBranches.new),
         authorizedRegistersProvider.overrideWith((ref) async => const []),

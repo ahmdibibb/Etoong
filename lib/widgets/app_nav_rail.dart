@@ -3,44 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../config/app_navigation.dart';
 import '../config/app_theme.dart';
 import '../config/feature_flags.dart';
 import '../providers/auth_provider.dart';
+import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/rbac_provider.dart';
-import '../config/permissions.dart';
-
-/// Satu destinasi pada rail navigasi tablet.
-class NavRailDestination {
-  const NavRailDestination({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.route,
-    this.matchPrefix,
-    this.isLocked = false,
-    this.permission,
-  });
-
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final String route;
-
-  /// Awalan path yang dianggap milik destinasi ini. Default: [route].
-  final String? matchPrefix;
-
-  /// Destinasi yang fiturnya sedang dikunci tetap tampil, tapi ditandai gembok.
-  final bool isLocked;
-
-  /// Izin server yang diperlukan agar destinasi tampil (null = semua peran).
-  final String? permission;
-
-  bool matches(String location) =>
-      location.startsWith(matchPrefix ?? route) ||
-      (route == '/dashboard' && location == '/');
-}
 
 /// Rail navigasi vertikal yang selalu tampil di tablet.
 ///
@@ -51,90 +21,19 @@ class AppNavRail extends ConsumerWidget {
 
   final String currentRoute;
 
-  static final List<NavRailDestination> _destinations = [
-    const NavRailDestination(
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-      label: 'Beranda',
-      route: '/dashboard',
-    ),
-    const NavRailDestination(
-      icon: Icons.point_of_sale_outlined,
-      activeIcon: Icons.point_of_sale_rounded,
-      label: 'Kasir',
-      route: '/pos',
-    ),
-    const NavRailDestination(
-      icon: Icons.inventory_2_outlined,
-      activeIcon: Icons.inventory_2_rounded,
-      label: 'Produk',
-      route: '/products',
-    ),
-    const NavRailDestination(
-      icon: Icons.local_shipping_outlined,
-      activeIcon: Icons.local_shipping_rounded,
-      label: 'Pembelian',
-      route: '/purchasing',
-      permission: Perm.purchasingManage,
-    ),
-    const NavRailDestination(
-      icon: Icons.fact_check_outlined,
-      activeIcon: Icons.fact_check_rounded,
-      label: 'Opname',
-      route: '/stock-opname',
-      permission: Perm.opnameCount,
-    ),
-    const NavRailDestination(
-      icon: Icons.swap_vert_circle_outlined,
-      activeIcon: Icons.swap_vert_circle_rounded,
-      label: 'Mutasi',
-      route: '/inventory',
-      permission: Perm.inventoryView,
-    ),
-    const NavRailDestination(
-      icon: Icons.lock_clock_outlined,
-      activeIcon: Icons.lock_clock_rounded,
-      label: 'Shift',
-      route: '/cash-shift',
-      permission: Perm.shiftOpen,
-    ),
-    const NavRailDestination(
-      icon: Icons.account_balance_wallet_outlined,
-      activeIcon: Icons.account_balance_wallet_rounded,
-      label: 'Rekap Kas',
-      route: '/rekap-kas',
-      isLocked: !FeatureFlags.isRekapKasEnabled,
-    ),
-    const NavRailDestination(
-      icon: Icons.badge_outlined,
-      activeIcon: Icons.badge_rounded,
-      label: 'Absensi',
-      route: '/absensi',
-      isLocked: !FeatureFlags.isAbsensiEnabled,
-    ),
-    const NavRailDestination(
-      icon: Icons.analytics_outlined,
-      activeIcon: Icons.analytics_rounded,
-      label: 'Laporan',
-      route: '/reports',
-    ),
-    const NavRailDestination(
-      icon: Icons.settings_outlined,
-      activeIcon: Icons.settings_rounded,
-      label: 'Pengaturan',
-      route: '/settings',
-    ),
-    const NavRailDestination(
-      icon: Icons.store_mall_directory_outlined,
-      activeIcon: Icons.store_mall_directory_rounded,
-      label: 'Cabang',
-      route: '/branches',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cartCount = ref.watch(cartProvider).length;
+    final accessAsync = ref.watch(storeAccessProvider);
+    final destinations = visibleDestinations(
+      NavigationContext(
+        access: accessAsync.hasError ? null : accessAsync.value,
+        branches: ref.watch(branchesProvider).value,
+        isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
+        isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
+      ),
+    );
+    final activeUri = Uri.parse(currentRoute);
 
     return Container(
       width: AppTheme.kNavRailWidth,
@@ -151,34 +50,40 @@ class AppNavRail extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
-                  for (final d in _destinations.where(
-                    (d) =>
-                        d.permission == null || canWidget(ref, d.permission!),
+                  for (final item in destinations.where(
+                    (item) =>
+                        item.destination.action ==
+                        AppDestinationAction.navigate,
                   ))
                     _RailItem(
-                      destination: d,
-                      isActive: d.matches(currentRoute),
-                      badgeCount: d.route == '/pos' ? cartCount : 0,
-                      onTap: () => _onTap(context, d),
+                      destination: item.destination,
+                      isLocked: item.isLocked,
+                      isActive: item.destination.matches(activeUri),
+                      badgeCount: item.destination.route == '/pos'
+                          ? cartCount
+                          : 0,
+                      onTap: () => _onTap(context, item),
                     ),
                 ],
               ),
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.border),
             _RailProfile(ref: ref),
+            _RailLogout(onTap: () => _confirmLogout(context, ref)),
           ],
         ),
       ),
     );
   }
 
-  void _onTap(BuildContext context, NavRailDestination d) {
-    if (d.isLocked) {
+  void _onTap(BuildContext context, VisibleAppDestination item) {
+    final destination = item.destination;
+    if (item.isLocked) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('${d.label} sedang disiapkan'),
+            content: Text('${destination.label} sedang disiapkan'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: AppColors.textPrimary,
             shape: RoundedRectangleBorder(
@@ -188,8 +93,31 @@ class AppNavRail extends ConsumerWidget {
         );
       return;
     }
-    if (d.matches(currentRoute)) return;
-    context.go(d.route);
+    if (destination.matches(Uri.parse(currentRoute))) return;
+    context.go(destination.route!);
+  }
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar Akun'),
+        content: const Text('Apakah Anda yakin ingin keluar dari Etoong?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ya, Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      ref.read(authNotifierProvider.notifier).signOut();
+    }
   }
 }
 
@@ -235,19 +163,20 @@ class _RailBrand extends StatelessWidget {
 class _RailItem extends StatelessWidget {
   const _RailItem({
     required this.destination,
+    required this.isLocked,
     required this.isActive,
     required this.badgeCount,
     required this.onTap,
   });
 
-  final NavRailDestination destination;
+  final AppDestination destination;
+  final bool isLocked;
   final bool isActive;
   final int badgeCount;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isLocked = destination.isLocked;
     final iconColor = isLocked
         ? AppColors.textMuted
         : (isActive ? Colors.white : AppColors.textSecondary);
@@ -339,6 +268,61 @@ class _RailItem extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailLogout extends StatelessWidget {
+  const _RailLogout({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Keluar Akun',
+      child: Semantics(
+        button: true,
+        label: 'Keluar Akun',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.logout_rounded,
+                      size: 20,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(height: 2),
+                    // maxLines + ellipsis: pada text scale 2.0 label tidak
+                    // menambah tinggi rail di luar layar.
+                    Text(
+                      'Keluar Akun',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                        height: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

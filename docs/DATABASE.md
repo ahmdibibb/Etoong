@@ -232,8 +232,8 @@ push terpisah. Paket bukti:
 
 ## Penegakan role PK-04a
 
-`20261118000000_phase2_14_role_enforcement.sql` adalah migration lokal ke-27.
-Migration ini belum diterapkan ke hosted.
+`20261118000000_phase2_14_role_enforcement.sql` adalah migration ke-27 dan
+sudah diterapkan ke hosted `Etoong Dev` pada 17 November 2026.
 
 - Matriks akhir memuat 28 izin dan 76 pasangan role-izin. Izin baru:
   `expenses.record` dan `expenses.manage`.

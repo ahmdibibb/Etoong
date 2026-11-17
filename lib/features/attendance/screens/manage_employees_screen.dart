@@ -56,7 +56,7 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => _buildError(err),
       ),
-      floatingActionButton: canWidget(ref, Perm.attendanceManage)
+      floatingActionButton: canWidget(ref, Perm.staffManage)
           ? FloatingActionButton.extended(
               onPressed: () => _showAddEmployeeDialog(),
               icon: const Icon(Icons.person_add),
@@ -340,9 +340,7 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
                             if (!mounted) return;
                             ScaffoldMessenger.of(this.context).showSnackBar(
                               SnackBar(
-                                content: Text(
-                                  'Gagal menambahkan karyawan: $e',
-                                ),
+                                content: Text('Gagal menambahkan karyawan: $e'),
                                 backgroundColor: AppColors.error,
                               ),
                             );
@@ -486,4 +484,3 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
     return name.substring(0, name.length >= 2 ? 2 : 1).toUpperCase();
   }
 }
-

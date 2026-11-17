@@ -148,11 +148,31 @@ menegakkan izin pengeluaran, diskon, harga jual, pajak, rekap absensi,
 pengelolaan register, dan batas target Manajer saat mengelola staf. Void
 transaksi memerlukan bukti PIN sekali pakai.
 
-**Status 2026-11-17: Fase A selesai dan terverifikasi lokal.** Migration
-`20261118000000_phase2_14_role_enforcement.sql` replay-safe dan menghasilkan
-28 izin serta 76 pasangan role-izin. Flutter minimum sudah memakai empat RPC
-baru dan PIN untuk void. Hosted belum disentuh; Fase B menunggu approval
-tertulis terpisah. PK-04b tetap menangani gate rute, drawer, dan ganti cabang.
+**Status 2026-11-17: Fase A dan Fase B selesai; deployed ke Etoong Dev.**
+Migration `20261118000000_phase2_14_role_enforcement.sql` menghasilkan
+28 izin serta 76 pasangan role-izin; history hosted 27/27. Flutter minimum
+sudah memakai empat RPC baru dan PIN untuk void. Postflight dan seluruh smoke
+hosted lulus; rincian ada di paket review PK-04a.
+
+## M2G. Gate rute, menu, dan tombol Flutter PK-04b
+
+**Status 2026-11-17: Fase A selesai dan terverifikasi lokal (Flutter saja).**
+Kebijakan 30 rute × 5 peran memakai pencocokan segmen dan menolak lebih dahulu
+saat izin belum dimuat atau gagal dimuat. Drawer dan rail memakai satu katalog
+(`P-15`), ganti cabang memakai keanggotaan server (`P-22`), izin disegarkan saat
+resume dan berkala, tombol per domain mengikuti matriks izin, Rekap Kas punya
+mode penuh dan mode ringkas, serta Settings menyembunyikan bagian tanpa hak.
+Tindak lanjut review fresh-context menutup 3 major + 5 minor: urutan gate
+`hasError` → cold start, gate `hasError` eksplisit di seluruh helper izin,
+coordinator refresh dipindah ke `PermissionRefreshHost` di atas router, Rekap
+Kas loading/error dengan retry, in-flight guard cabang, dan shift `opened_by`
+NULL sebagai penutupan paksa.
+
+Bukti: `flutter analyze` 0 isu, `flutter test` 846/846, test khusus PK-04b
+357/357 pada 25 berkas, PGlite tetap 358/358, `build:fresh` dan `smoke:fresh`
+PASS, `flutter build apk --debug` exit 0. Tidak ada migration atau perubahan
+server. Keterbatasan: widget test, bukan perangkat nyata; belum ada JWT/RLS
+hosted nyata, uji perangkat, atau UAT per peran.
 
 ## M3. Dashboard, laporan, dan Excel
 

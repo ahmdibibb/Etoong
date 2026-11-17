@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../models/store_member.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/responsive.dart';
 
@@ -11,6 +12,55 @@ import '../../../utils/responsive.dart';
 ///
 /// Tombol di layar ini hanya tampil bila pengguna memegang `staff.manage`.
 /// Server tetap menolak perubahan dari peran lain (termasuk manajer).
+/// Peran yang boleh ditawarkan aktor. Manajer tidak dapat menetapkan Manajer.
+List<String> _assignableRoles(String actorRole) {
+  if (actorRole == StoreRole.owner) return StoreRole.assignable;
+  if (actorRole == StoreRole.manager) {
+    return StoreRole.assignable
+        .where((role) => role != StoreRole.manager)
+        .toList();
+  }
+  return const [];
+}
+
+/// D-08: target baris yang boleh diubah aktor.
+bool _canEditMember({
+  required String actorRole,
+  required String actorUserId,
+  required StoreMember member,
+}) {
+  if (member.role == StoreRole.owner) return false;
+  if (member.userId == actorUserId) return false;
+  if (!member.isActive) return false;
+  if (actorRole == StoreRole.owner) return true;
+  if (actorRole == StoreRole.manager) {
+    return member.role == StoreRole.cashier ||
+        member.role == StoreRole.warehouse ||
+        member.role == StoreRole.staff;
+  }
+  return false;
+}
+
+String? _lockedReason({
+  required bool canManage,
+  required String actorRole,
+  required String actorUserId,
+  required StoreMember member,
+}) {
+  if (!canManage) return 'Anda tidak memiliki izin mengelola akses.';
+  if (member.userId == actorUserId) {
+    return 'Anda tidak dapat mengubah akses sendiri.';
+  }
+  if (member.role == StoreRole.owner) {
+    return 'Akun Pemilik tidak dapat diubah dari layar ini.';
+  }
+  if (!member.isActive) return 'Akses anggota ini sudah nonaktif.';
+  if (actorRole == StoreRole.manager && member.role == StoreRole.manager) {
+    return 'Hanya Pemilik yang dapat mengubah Manajer.';
+  }
+  return null;
+}
+
 class ManageAccessScreen extends ConsumerWidget {
   const ManageAccessScreen({super.key});
 
@@ -19,6 +69,7 @@ class ManageAccessScreen extends ConsumerWidget {
     final membersAsync = ref.watch(storeMembersProvider);
     final canManage = canWidget(ref, Perm.staffManage);
     final myRole = ref.watch(currentRoleProvider);
+    final myUserId = ref.watch(currentUserIdProvider) ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -35,7 +86,7 @@ class ManageAccessScreen extends ConsumerWidget {
           ? FloatingActionButton.extended(
               onPressed: () => showDialog<void>(
                 context: context,
-                builder: (context) => const _MemberDialog(),
+                builder: (context) => _MemberDialog(actorRole: myRole),
               ),
               icon: const Icon(Icons.person_add_alt),
               label: const Text('Tambah Anggota'),
@@ -70,7 +121,7 @@ class ManageAccessScreen extends ConsumerWidget {
                           canManage
                               ? 'Peran Anda: ${StoreRole.labelOf(myRole)}. '
                                     'Perubahan peran berlaku seketika di server.'
-                              : 'Hanya pemilik toko yang dapat mengubah akses staf.',
+                              : 'Anda tidak memiliki izin mengelola akses staf.',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -103,6 +154,8 @@ class ManageAccessScreen extends ConsumerWidget {
                         itemBuilder: (context, index) => _MemberTile(
                           member: members[index],
                           canManage: canManage,
+                          actorRole: myRole,
+                          actorUserId: myUserId,
                         ),
                       );
                     },
@@ -118,15 +171,33 @@ class ManageAccessScreen extends ConsumerWidget {
 }
 
 class _MemberTile extends ConsumerWidget {
-  const _MemberTile({required this.member, required this.canManage});
+  const _MemberTile({
+    required this.member,
+    required this.canManage,
+    required this.actorRole,
+    required this.actorUserId,
+  });
 
   final StoreMember member;
   final bool canManage;
+  final String actorRole;
+  final String actorUserId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isOwner = member.role == StoreRole.owner;
-    final editable = canManage && !isOwner && member.isActive;
+    final editable = _canEditMember(
+      actorRole: actorRole,
+      actorUserId: actorUserId,
+      member: member,
+    );
+    final lockedReason = _lockedReason(
+      canManage: canManage,
+      actorRole: actorRole,
+      actorUserId: actorUserId,
+      member: member,
+    );
+    final assignableRoles = _assignableRoles(actorRole);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -171,11 +242,22 @@ class _MemberTile extends ConsumerWidget {
                     color: AppColors.textMuted,
                   ),
                 ),
+                if (lockedReason != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    lockedReason,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
           if (editable)
             PopupMenuButton<String>(
+              key: ValueKey('member-menu-${member.userId}'),
               tooltip: 'Ubah peran',
               onSelected: (role) async {
                 if (role == member.role) return;
@@ -197,12 +279,12 @@ class _MemberTile extends ConsumerWidget {
                 }
               },
               itemBuilder: (context) => [
-                for (final role in StoreRole.assignable)
+                for (final role in assignableRoles)
                   PopupMenuItem(
                     value: role,
                     child: Text(StoreRole.labelOf(role)),
                   ),
-                const PopupMenuDivider(),
+                if (assignableRoles.isNotEmpty) const PopupMenuDivider(),
                 PopupMenuItem(
                   value: '__deactivate__',
                   child: Text(
@@ -245,7 +327,9 @@ class _MemberTile extends ConsumerWidget {
 }
 
 class _MemberDialog extends ConsumerStatefulWidget {
-  const _MemberDialog();
+  const _MemberDialog({required this.actorRole});
+
+  final String actorRole;
 
   @override
   ConsumerState<_MemberDialog> createState() => _MemberDialogState();
@@ -295,7 +379,7 @@ class _MemberDialogState extends ConsumerState<_MemberDialog> {
                 border: OutlineInputBorder(),
               ),
               items: [
-                for (final role in StoreRole.assignable)
+                for (final role in _assignableRoles(widget.actorRole))
                   DropdownMenuItem(
                     value: role,
                     child: Text(StoreRole.labelOf(role)),

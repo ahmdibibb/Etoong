@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../config/app_navigation.dart';
 import '../config/feature_flags.dart';
 import '../providers/auth_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/rbac_provider.dart';
-import '../config/permissions.dart';
 
 class AppDrawer extends ConsumerWidget {
   final String? currentRoute;
@@ -119,7 +119,8 @@ class AppDrawer extends ConsumerWidget {
     final profileAsync = ref.watch(profileProvider);
     final settings = ref.watch(settingsProvider);
     final cartCount = ref.watch(cartProvider).length;
-    final activeBranchName = ref.watch(branchesProvider).maybeWhen(
+    final branchesAsync = ref.watch(branchesProvider);
+    final activeBranchName = branchesAsync.maybeWhen(
       data: (branches) {
         for (final branch in branches) {
           if (branch.isCurrent) return branch.name;
@@ -144,6 +145,16 @@ class AppDrawer extends ConsumerWidget {
         }
       }
     }
+    final accessAsync = ref.watch(storeAccessProvider);
+    final destinations = visibleDestinations(
+      NavigationContext(
+        access: accessAsync.hasError ? null : accessAsync.value,
+        branches: branchesAsync.value,
+        isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
+        isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
+      ),
+    );
+    final activeUri = Uri.parse(activeRoute);
 
     return Drawer(
       backgroundColor: Colors.white,
@@ -172,130 +183,39 @@ class AppDrawer extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
-                  _buildSectionHeader('MENU UTAMA'),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.dashboard_outlined,
-                    activeIcon: Icons.dashboard_rounded,
-                    title: 'Beranda',
-                    route: '/dashboard',
-                    isActive: activeRoute == '/dashboard' || activeRoute == '/',
-                  ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.point_of_sale_outlined,
-                    activeIcon: Icons.point_of_sale_rounded,
-                    title: 'Kasir (POS)',
-                    route: '/pos',
-                    isActive: activeRoute.startsWith('/pos'),
-                    badgeText: cartCount > 0 ? '$cartCount' : null,
-                  ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.inventory_2_outlined,
-                    activeIcon: Icons.inventory_2_rounded,
-                    title: 'Katalog Produk',
-                    route: '/products',
-                    isActive: activeRoute.startsWith('/products'),
-                  ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.fact_check_outlined,
-                    activeIcon: Icons.fact_check_rounded,
-                    title: 'Stok Opname',
-                    route: '/stock-opname',
-                    isActive: activeRoute.startsWith('/stock-opname'),
-                  ),
-                  if (canWidget(ref, Perm.purchasingManage))
-                    _buildMenuItem(
-                      context: context,
-                      icon: Icons.local_shipping_outlined,
-                      activeIcon: Icons.local_shipping_rounded,
-                      title: 'Pembelian',
-                      route: '/purchasing',
-                      isActive: activeRoute.startsWith('/purchasing'),
-                    ),
-                  if (canWidget(ref, Perm.inventoryView))
-                    _buildMenuItem(
-                      context: context,
-                      icon: Icons.swap_vert_circle_outlined,
-                      activeIcon: Icons.swap_vert_circle_rounded,
-                      title: 'Mutasi Stok',
-                      route: '/inventory',
-                      isActive: activeRoute.startsWith('/inventory'),
-                    ),
-                  if (canWidget(ref, Perm.shiftOpen))
-                    _buildMenuItem(
-                      context: context,
-                      icon: Icons.lock_clock_outlined,
-                      activeIcon: Icons.lock_clock_rounded,
-                      title: 'Shift Kasir',
-                      route: '/cash-shift',
-                      isActive: activeRoute.startsWith('/cash-shift'),
-                    ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.account_balance_wallet_outlined,
-                    activeIcon: Icons.account_balance_wallet_rounded,
-                    title: 'Rekap Kas',
-                    route: '/rekap-kas',
-                    isActive: activeRoute.startsWith('/rekap-kas'),
-                    isLocked: !FeatureFlags.isRekapKasEnabled,
-                  ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.badge_outlined,
-                    activeIcon: Icons.badge_rounded,
-                    title: 'Absensi',
-                    route: '/absensi',
-                    isActive: activeRoute.startsWith('/absensi'),
-                    isLocked: !FeatureFlags.isAbsensiEnabled,
-                  ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.insights_outlined,
-                    activeIcon: Icons.insights_rounded,
-                    title: 'Laporan',
-                    route: '/reports',
-                    isActive: activeRoute.startsWith('/reports'),
-                  ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.settings_outlined,
-                    activeIcon: Icons.settings_suggest_rounded,
-                    title: 'Pengaturan Toko',
-                    route: '/settings',
-                    isActive: activeRoute.startsWith('/settings'),
-                  ),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.store_mall_directory_outlined,
-                    activeIcon: Icons.store_mall_directory_rounded,
-                    title: 'Kelola Cabang',
-                    route: '/branches',
-                    isActive: activeRoute.startsWith('/branches'),
-                  ),
-                  if (canWidget(ref, Perm.staffManage))
-                    _buildMenuItem(
-                      context: context,
-                      icon: Icons.shield_outlined,
-                      activeIcon: Icons.shield_rounded,
-                      title: 'Kelola Akses',
-                      route: '/access',
-                      isActive: activeRoute.startsWith('/access'),
-                    ),
-
-                  const SizedBox(height: 12),
-                  _buildSectionHeader('AKSES CEPAT'),
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.receipt_long_outlined,
-                    activeIcon: Icons.receipt_long_rounded,
-                    title: 'Riwayat Transaksi',
-                    route: '/all-transactions',
-                    isActive: activeRoute == '/all-transactions',
-                    isPush: true,
-                  ),
+                  for (final group in [
+                    AppDestinationGroup.main,
+                    AppDestinationGroup.management,
+                    AppDestinationGroup.quick,
+                  ]) ...[
+                    if (destinations.any(
+                      (item) => item.destination.group == group,
+                    ))
+                      _buildSectionHeader(
+                        group == AppDestinationGroup.quick
+                            ? 'AKSES CEPAT'
+                            : group == AppDestinationGroup.management
+                            ? 'PENGELOLAAN'
+                            : 'MENU UTAMA',
+                      ),
+                    for (final item in destinations.where(
+                      (item) => item.destination.group == group,
+                    ))
+                      _buildMenuItem(
+                        context: context,
+                        icon: item.destination.icon,
+                        activeIcon: item.destination.activeIcon,
+                        title: item.destination.label,
+                        route: item.destination.route!,
+                        isActive: item.destination.matches(activeUri),
+                        isPush: item.destination.isPush,
+                        isLocked: item.isLocked,
+                        badgeText:
+                            item.destination.route == '/pos' && cartCount > 0
+                            ? '$cartCount'
+                            : null,
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -759,12 +679,18 @@ class AppDrawer extends ConsumerWidget {
                       size: 18,
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      'Keluar Akun',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFFE11D48),
+                    // Expanded + ellipsis: pada text scale 2.0 label tidak
+                    // memotong drawer, dan tetap terbaca utuh bila muat.
+                    Flexible(
+                      child: Text(
+                        'Keluar Akun',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFFE11D48),
+                        ),
                       ),
                     ),
                   ],

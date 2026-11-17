@@ -17,7 +17,8 @@ class RegisterManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final registersAsync = ref.watch(registerManagementProvider);
     final selectedId = ref.watch(selectedRegisterProvider).value?.id;
-    final owner = ref.watch(currentRoleProvider) == StoreRole.owner;
+    // Mutasi register memakai `store.settings`; peran hanya label.
+    final canMutate = canWidget(ref, Perm.storeSettings);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -38,11 +39,11 @@ class RegisterManagementScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _ScreenHeader(
-                      owner: owner,
+                      canMutate: canMutate,
                       onCreate: () => _showRegisterForm(context, ref),
                     ),
                     const SizedBox(height: 20),
-                    if (!owner) ...[
+                    if (!canMutate) ...[
                       const _ReadOnlyNotice(),
                       const SizedBox(height: 16),
                     ],
@@ -55,12 +56,12 @@ class RegisterManagementScreen extends ConsumerWidget {
                       ),
                       data: (registers) {
                         if (registers.isEmpty) {
-                          return _EmptyState(owner: owner);
+                          return _EmptyState(canMutate: canMutate);
                         }
                         return _RegisterContent(
                           registers: registers,
                           selectedId: selectedId,
-                          owner: owner,
+                          canMutate: canMutate,
                           onEdit: (register) => _showRegisterForm(
                             context,
                             ref,
@@ -123,9 +124,9 @@ class RegisterManagementScreen extends ConsumerWidget {
 }
 
 class _ScreenHeader extends StatelessWidget {
-  const _ScreenHeader({required this.owner, required this.onCreate});
+  const _ScreenHeader({required this.canMutate, required this.onCreate});
 
-  final bool owner;
+  final bool canMutate;
   final VoidCallback onCreate;
 
   @override
@@ -172,7 +173,7 @@ class _ScreenHeader extends StatelessWidget {
                 ],
               )
             : titleRow;
-        if (!owner) return compactTitle;
+        if (!canMutate) return compactTitle;
 
         final action = FilledButton.icon(
           onPressed: onCreate,
@@ -218,8 +219,8 @@ class _ReadOnlyNotice extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: Text(
-        'Hanya pemilik yang dapat menambah, mengubah, atau menonaktifkan '
-        'register. Anda tetap dapat memantau status register dan shift.',
+        'Anda dapat memantau register; perubahan memerlukan izin pengaturan '
+        'toko.',
         style: Theme.of(
           context,
         ).textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
@@ -232,14 +233,14 @@ class _RegisterContent extends StatelessWidget {
   const _RegisterContent({
     required this.registers,
     required this.selectedId,
-    required this.owner,
+    required this.canMutate,
     required this.onEdit,
     required this.onSetActive,
   });
 
   final List<Register> registers;
   final String? selectedId;
-  final bool owner;
+  final bool canMutate;
   final ValueChanged<Register> onEdit;
   final ValueChanged<Register> onSetActive;
 
@@ -273,7 +274,7 @@ class _RegisterContent extends StatelessWidget {
                       key: ValueKey('register-row-${registers[index].id}'),
                       register: registers[index],
                       selected: registers[index].id == selectedId,
-                      owner: owner,
+                      canMutate: canMutate,
                       wide: wide,
                       onEdit: () => onEdit(registers[index]),
                       onSetActive: () => onSetActive(registers[index]),
@@ -296,7 +297,7 @@ class _RegisterRow extends StatelessWidget {
     super.key,
     required this.register,
     required this.selected,
-    required this.owner,
+    required this.canMutate,
     required this.wide,
     required this.onEdit,
     required this.onSetActive,
@@ -304,7 +305,7 @@ class _RegisterRow extends StatelessWidget {
 
   final Register register;
   final bool selected;
-  final bool owner;
+  final bool canMutate;
   final bool wide;
   final VoidCallback onEdit;
   final VoidCallback onSetActive;
@@ -338,7 +339,7 @@ class _RegisterRow extends StatelessWidget {
           const _StatusLabel(text: 'Perangkat ini', tone: _StatusTone.accent),
       ],
     );
-    final actions = owner
+    final actions = canMutate
         ? Wrap(
             spacing: 4,
             runSpacing: 4,
@@ -522,9 +523,9 @@ class _ErrorState extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.owner});
+  const _EmptyState({required this.canMutate});
 
-  final bool owner;
+  final bool canMutate;
 
   @override
   Widget build(BuildContext context) {
@@ -550,10 +551,10 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              owner
+              canMutate
                   ? 'Tambahkan register pertama sebelum perangkat kasir '
                         'membuka shift.'
-                  : 'Minta pemilik menambahkan register untuk cabang ini.',
+                  : 'Perubahan register memerlukan izin pengaturan toko.',
             ),
           ],
         ),

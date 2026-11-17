@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_session.dart';
 import '../../../utils/date_format.dart';
@@ -20,6 +22,7 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
   @override
   Widget build(BuildContext context) {
     final sessionsAsync = ref.watch(stockOpnameSessionsProvider);
+    final canCount = canWidget(ref, Perm.opnameCount);
 
     return Scaffold(
       appBar: AppBar(
@@ -97,11 +100,13 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _createNewSession,
-        icon: const Icon(Icons.add),
-        label: const Text('Sesi Baru'),
-      ),
+      floatingActionButton: canCount
+          ? FloatingActionButton.extended(
+              onPressed: _createNewSession,
+              icon: const Icon(Icons.add),
+              label: const Text('Sesi Baru'),
+            )
+          : null,
     );
   }
 

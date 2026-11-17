@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_logger.dart';
 import '../models/employee.dart';
@@ -41,6 +43,9 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final canEditAttendance = canWidget(ref, Perm.attendanceManage);
+    final canManageStaff = canWidget(ref, Perm.staffManage);
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -87,85 +92,95 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
 
             const SizedBox(height: 24),
 
-            // ── Ganti Nama ──
-            const Text(
-              'Nama Karyawan',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
+            if (canEditAttendance) ...[
+              // ── Ganti Nama ──
+              const Text(
+                'Nama Karyawan',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _nameController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      hintText: 'Nama karyawan',
-                      prefixIcon: Icon(Icons.person_outline),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _nameController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        hintText: 'Nama karyawan',
+                        prefixIcon: Icon(Icons.person_outline),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: _isSubmitting ? null : _updateName,
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Simpan'),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _isSubmitting ? null : _updateName,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Simpan'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+            ],
 
-            const SizedBox(height: 24),
+            if (canManageStaff) ...[
+              // ── Kelola Cabang ──
+              _buildActionTile(
+                icon: Icons.store_mall_directory_outlined,
+                iconColor: AppColors.goldBase,
+                title: 'Cabang Absensi',
+                subtitle: 'Atur cabang tempat karyawan boleh absen',
+                onTap: _showBranchSheet,
+              ),
 
-            // ── Kelola Cabang ──
-            _buildActionTile(
-              icon: Icons.store_mall_directory_outlined,
-              iconColor: AppColors.goldBase,
-              title: 'Cabang Absensi',
-              subtitle: 'Atur cabang tempat karyawan boleh absen',
-              onTap: _showBranchSheet,
-            ),
+              const SizedBox(height: 10),
 
-            const SizedBox(height: 10),
+              // ── Reset PIN ──
+              _buildActionTile(
+                icon: Icons.lock_reset,
+                iconColor: AppColors.warning,
+                title: 'Reset PIN',
+                subtitle: 'Atur ulang PIN karyawan ini',
+                onTap: () => _showResetPinDialog(),
+              ),
 
-            // ── Reset PIN ──
-            _buildActionTile(
-              icon: Icons.lock_reset,
-              iconColor: AppColors.warning,
-              title: 'Reset PIN',
-              subtitle: 'Atur ulang PIN karyawan ini',
-              onTap: () => _showResetPinDialog(),
-            ),
+              const SizedBox(height: 10),
+            ],
 
-            const SizedBox(height: 10),
+            if (canEditAttendance)
+              // ── Aktifkan / Nonaktifkan ──
+              _buildActionTile(
+                icon: widget.employee.isActive
+                    ? Icons.person_off_outlined
+                    : Icons.person_outlined,
+                iconColor: widget.employee.isActive
+                    ? AppColors.error
+                    : AppColors.success,
+                title: widget.employee.isActive
+                    ? 'Nonaktifkan'
+                    : 'Aktifkan Kembali',
+                subtitle: widget.employee.isActive
+                    ? 'Karyawan tidak akan bisa absen lagi'
+                    : 'Karyawan bisa kembali absen',
+                onTap: () => _confirmToggleActive(),
+              ),
 
-            // ── Aktifkan / Nonaktifkan ──
-            _buildActionTile(
-              icon: widget.employee.isActive
-                  ? Icons.person_off_outlined
-                  : Icons.person_outlined,
-              iconColor: widget.employee.isActive
-                  ? AppColors.error
-                  : AppColors.success,
-              title: widget.employee.isActive
-                  ? 'Nonaktifkan'
-                  : 'Aktifkan Kembali',
-              subtitle: widget.employee.isActive
-                  ? 'Karyawan tidak akan bisa absen lagi'
-                  : 'Karyawan bisa kembali absen',
-              onTap: () => _confirmToggleActive(),
-            ),
+            if (!canEditAttendance && !canManageStaff)
+              const Text(
+                'Anda tidak memiliki izin mengubah karyawan ini.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
 
             const SizedBox(height: 8),
           ],

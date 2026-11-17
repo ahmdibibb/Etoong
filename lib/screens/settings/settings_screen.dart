@@ -274,9 +274,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         : 'Koneksi thermal Bluetooth';
 
     // ─── SECTION 1: Operasional Toko ───
-    final sectionOperasionalToko = SettingGroupCard(
-      title: 'OPERASIONAL TOKO',
-      children: [
+    final canStoreSettings = canWidget(ref, Perm.storeSettings);
+    final canStoreTax = canWidget(ref, Perm.storeTax);
+    final canDeviceSettings = canWidget(ref, Perm.posSell);
+
+    final operationalChildren = <Widget>[
+      if (canStoreSettings) ...[
         SettingItemTile(
           icon: Icons.storefront_rounded,
           title: 'Profil Toko',
@@ -302,6 +305,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           subtitle: paymentSubtitle,
           onTap: () => PaymentMethodsSheet.show(context),
         ),
+      ],
+      if (canStoreTax)
         SettingItemTile(
           icon: Icons.receipt_long_rounded,
           title: 'Pajak & Biaya',
@@ -319,12 +324,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           onTap: () => context.push('/settings/tax'),
         ),
+      if (canDeviceSettings)
         SettingItemTile(
           icon: Icons.description_outlined,
           title: 'Format Struk',
           subtitle: receiptSubtitle,
           onTap: () => context.push('/settings/receipt'),
         ),
+      if (canStoreSettings)
         SettingItemTile(
           icon: Icons.local_shipping_outlined,
           title: 'Metode Pengiriman',
@@ -332,50 +339,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           showDivider: false,
           onTap: () => ShippingMethodsSheet.show(context),
         ),
-      ],
-    );
+    ];
+
+    final sectionOperasionalToko = operationalChildren.isEmpty
+        ? null
+        : SettingGroupCard(
+            title: 'OPERASIONAL TOKO',
+            children: operationalChildren,
+          );
 
     // ─── SECTION 2: Perangkat Kasir ───
     final canViewRegisters = canWidget(ref, Perm.shiftManage);
-    final canManageRegisters =
-        ref.watch(currentRoleProvider) == StoreRole.owner;
+    final canManageRegisters = canStoreSettings;
 
-    final sectionPerangkat = SettingGroupCard(
-      title: 'PERANGKAT & HARDWARE',
-      children: [
+    final deviceChildren = <Widget>[
+      if (canViewRegisters)
         SettingItemTile(
           icon: Icons.point_of_sale_outlined,
           title: 'Register kasir',
           subtitle: canManageRegisters
               ? 'Tambah, ubah, aktifkan, atau nonaktifkan titik kasir cabang'
-              : canViewRegisters
-              ? 'Pantau status register. Hanya pemilik yang dapat mengubahnya'
-              : 'Perlu izin kelola shift untuk melihat daftar register',
+              : 'Pantau status register. Perubahan memerlukan izin pengaturan '
+                    'toko',
           trailingBadge: _buildBadge(
-            text: canManageRegisters
-                ? 'Kelola'
-                : canViewRegisters
-                ? 'Pantau'
-                : 'Terkunci',
-            textColor: canViewRegisters
-                ? const Color(0xFF1D4ED8)
-                : const Color(0xFF64748B),
-            bgColor: canViewRegisters
-                ? const Color(0xFFDBEAFE)
-                : const Color(0xFFF1F5F9),
+            text: canManageRegisters ? 'Kelola' : 'Pantau',
+            textColor: const Color(0xFF1D4ED8),
+            bgColor: const Color(0xFFDBEAFE),
           ),
-          onTap: canViewRegisters
-              ? () => context.push('/settings/registers')
-              : () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Anda tidak memiliki izin kelola shift untuk melihat register.',
-                      ),
-                    ),
-                  );
-                },
+          onTap: () => context.push('/settings/registers'),
         ),
+      if (canDeviceSettings)
         SettingItemTile(
           icon: Icons.print_outlined,
           title: 'Printer Thermal',
@@ -384,66 +377,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           showDivider: false,
           onTap: () => PrinterSettingsSheet.show(context),
         ),
-      ],
-    );
+    ];
+
+    final sectionPerangkat = deviceChildren.isEmpty
+        ? null
+        : SettingGroupCard(
+            title: 'PERANGKAT & HARDWARE',
+            children: deviceChildren,
+          );
 
     // ─── SECTION 3: Tim & Karyawan ───
     final canManageTeam = canWidget(ref, Perm.staffManage);
 
-    final sectionTim = SettingGroupCard(
-      title: 'TIM & HAK AKSES',
-      children: [
-        SettingItemTile(
-          icon: Icons.admin_panel_settings_outlined,
-          title: 'Hak Akses & Anggota Tim',
-          subtitle: canManageTeam
-              ? 'Kelola staf, kasir, manajer, dan peran RBAC toko'
-              : 'Perlu izin kelola tim toko',
-          trailingBadge: canManageTeam
-              ? _buildBadge(
+    final sectionTim = !canManageTeam
+        ? null
+        : SettingGroupCard(
+            title: 'TIM & HAK AKSES',
+            children: [
+              SettingItemTile(
+                icon: Icons.admin_panel_settings_outlined,
+                title: 'Hak Akses & Anggota Tim',
+                subtitle: 'Kelola staf, kasir, manajer, dan peran RBAC toko',
+                trailingBadge: _buildBadge(
                   text: 'RBAC',
                   textColor: const Color(0xFF1D4ED8),
                   bgColor: const Color(0xFFDBEAFE),
-                )
-              : _buildBadge(
+                ),
+                onTap: () => context.push('/access'),
+              ),
+              SettingItemTile(
+                icon: Icons.badge_outlined,
+                title: 'Presensi Karyawan',
+                subtitle: 'Pencatatan absensi & shift (Dalam Pemeliharaan)',
+                trailingBadge: _buildBadge(
                   text: 'Terkunci',
                   textColor: const Color(0xFF64748B),
                   bgColor: const Color(0xFFF1F5F9),
                 ),
-          onTap: canManageTeam
-              ? () => context.push('/access')
-              : () {
+                showDivider: false,
+                onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text(
-                        'Anda tidak memiliki izin mengelola anggota tim toko.',
+                        'Modul Presensi Karyawan sedang dalam pemeliharaan '
+                        'berkala.',
                       ),
                     ),
                   );
                 },
-        ),
-        SettingItemTile(
-          icon: Icons.badge_outlined,
-          title: 'Presensi Karyawan',
-          subtitle: 'Pencatatan absensi & shift (Dalam Pemeliharaan)',
-          trailingBadge: _buildBadge(
-            text: 'Terkunci',
-            textColor: const Color(0xFF64748B),
-            bgColor: const Color(0xFFF1F5F9),
-          ),
-          showDivider: false,
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Modul Presensi Karyawan sedang dalam pemeliharaan berkala.',
-                ),
               ),
-            );
-          },
-        ),
-      ],
-    );
+            ],
+          );
 
     // ─── SECTION 4: Akun & Sesi ───
     final sectionAkun = SettingGroupCard(
@@ -548,13 +532,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       children: [
                         const AppHamburgerButton(),
                         const SizedBox(width: 14),
-                        Text(
-                          'Pengaturan',
-                          style: GoogleFonts.inter(
-                            fontSize: isTablet ? 26 : 24,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
-                            letterSpacing: -0.5,
+                        Expanded(
+                          child: Text(
+                            'Pengaturan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: isTablet ? 26 : 24,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF0F172A),
+                              letterSpacing: -0.5,
+                            ),
                           ),
                         ),
                       ],
@@ -564,43 +552,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     // Content Layout: Adaptive 2-Columns on Wide Tablet, 1 Column on Mobile / Narrow Tablet
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        if (isTablet && constraints.maxWidth >= 720) {
+                        final leftSections = [sectionOperasionalToko];
+                        final rightSections = [
+                          sectionPerangkat,
+                          sectionTim,
+                          sectionAkun,
+                        ];
+                        final canUseTwoColumns =
+                            isTablet &&
+                            constraints.maxWidth >= 720 &&
+                            leftSections.any((section) => section != null);
+
+                        if (canUseTwoColumns) {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               // Left Column: Operasional Toko
-                              Expanded(flex: 11, child: sectionOperasionalToko),
+                              Expanded(
+                                flex: 11,
+                                child: _stackSections(leftSections),
+                              ),
                               const SizedBox(width: 24),
                               // Right Column: Hardware, Tim, Akun
                               Expanded(
                                 flex: 10,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    sectionPerangkat,
-                                    const SizedBox(height: 20),
-                                    sectionTim,
-                                    const SizedBox(height: 20),
-                                    sectionAkun,
-                                  ],
-                                ),
+                                child: _stackSections(rightSections),
                               ),
                             ],
                           );
                         }
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            sectionOperasionalToko,
-                            const SizedBox(height: 20),
-                            sectionPerangkat,
-                            const SizedBox(height: 20),
-                            sectionTim,
-                            const SizedBox(height: 20),
-                            sectionAkun,
-                          ],
-                        );
+                        return _stackSections([
+                          ...leftSections,
+                          ...rightSections,
+                        ]);
                       },
                     ),
 
@@ -612,6 +597,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _stackSections(List<Widget?> sections) {
+    final visible = sections.whereType<Widget>().toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < visible.length; i++) ...[
+          if (i > 0) const SizedBox(height: 20),
+          visible[i],
+        ],
+      ],
     );
   }
 
@@ -664,14 +662,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(width: 5),
-          Text(
-            hasConfiguration ? 'Tersimpan' : 'Belum Diatur',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: hasConfiguration
-                  ? const Color(0xFF1D4ED8)
-                  : const Color(0xFF64748B),
+          // Flexible: label status tidak boleh melebarkan badge melewati
+          // batas tile pada text scale 2.0.
+          Flexible(
+            child: Text(
+              hasConfiguration ? 'Tersimpan' : 'Belum Diatur',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: hasConfiguration
+                    ? const Color(0xFF1D4ED8)
+                    : const Color(0xFF64748B),
+              ),
             ),
           ),
         ],

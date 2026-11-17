@@ -92,6 +92,15 @@ class AccessForTest extends StoreAccessNotifier {
       StoreAccess(role: role, permissions: Perm.rolePermissions[role]!.toSet());
 }
 
+class FixedAccessForTest extends StoreAccessNotifier {
+  FixedAccessForTest(this.access);
+
+  final StoreAccess access;
+
+  @override
+  Future<StoreAccess> build() async => access;
+}
+
 class EmptyCartForTest extends CartNotifier {
   @override
   List<CartItem> build() => const [];
@@ -102,6 +111,7 @@ Future<void> pumpScreen(
   RegisterManagementNotifier Function() management =
       DataRegisterManagementNotifier.new,
   String role = StoreRole.owner,
+  StoreAccess? access,
   Size size = const Size(393, 852),
   double textScale = 1,
   bool settle = true,
@@ -116,7 +126,11 @@ Future<void> pumpScreen(
       overrides: [
         registerManagementProvider.overrideWith(management),
         selectedRegisterProvider.overrideWith(SelectedRegisterForTest.new),
-        storeAccessProvider.overrideWith(() => AccessForTest(role)),
+        storeAccessProvider.overrideWith(
+          access == null
+              ? () => AccessForTest(role)
+              : () => FixedAccessForTest(access),
+        ),
         cartProvider.overrideWith(EmptyCartForTest.new),
       ],
       child: MaterialApp(
@@ -200,11 +214,31 @@ void main() {
   testWidgets('manager mendapat daftar read-only yang jujur', (tester) async {
     await pumpScreen(tester, role: StoreRole.manager);
 
-    expect(find.textContaining('Hanya pemilik'), findsOneWidget);
+    expect(
+      find.textContaining('perubahan memerlukan izin pengaturan toko'),
+      findsOneWidget,
+    );
     expect(find.text('Tambah register'), findsNothing);
     expect(find.text('Ubah'), findsNothing);
     expect(find.text('Aktifkan'), findsNothing);
     expect(find.text('Tutup shift dahulu'), findsNothing);
+  });
+
+  testWidgets('owner tanpa store.settings juga read-only', (tester) async {
+    await pumpScreen(
+      tester,
+      access: const StoreAccess(
+        role: StoreRole.owner,
+        permissions: {Perm.shiftManage},
+      ),
+    );
+
+    expect(
+      find.textContaining('perubahan memerlukan izin pengaturan toko'),
+      findsOneWidget,
+    );
+    expect(find.text('Tambah register'), findsNothing);
+    expect(find.text('Ubah'), findsNothing);
   });
 
   for (final size in requiredViewports) {

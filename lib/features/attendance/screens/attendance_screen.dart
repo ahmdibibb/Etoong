@@ -184,7 +184,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             ),
           const SizedBox(width: 6),
           // Tombol Kelola Karyawan
-          if (canWidget(ref, Perm.attendanceManage))
+          if (canWidget(ref, Perm.attendanceManage) ||
+              canWidget(ref, Perm.staffManage))
             IconButton(
               onPressed: () async {
                 await context.push('/absensi/karyawan');
@@ -697,32 +698,33 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: () async {
-                  await context.push('/absensi/karyawan');
-                  _refreshAll();
-                },
-                icon: const Icon(Icons.person_add_rounded, size: 18),
-                label: Text(
-                  'Tambah Karyawan Baru',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+              if (canWidget(ref, Perm.staffManage))
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    await context.push('/absensi/karyawan');
+                    _refreshAll();
+                  },
+                  icon: const Icon(Icons.person_add_rounded, size: 18),
+                  label: Text(
+                    'Tambah Karyawan Baru',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F172A),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -826,12 +828,11 @@ class _AttendanceBottomSheetState
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(20),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom +
+        bottom:
+            MediaQuery.of(context).viewInsets.bottom +
             MediaQuery.of(context).padding.bottom +
             16,
       ),
@@ -916,8 +917,8 @@ class _AttendanceBottomSheetState
                 _isCompleted
                     ? 'Absensi hari ini sudah selesai'
                     : (_isClockedIn
-                        ? 'Ketik PIN untuk konfirmasi jam pulang'
-                        : 'Ketik PIN untuk konfirmasi jam masuk'),
+                          ? 'Ketik PIN untuk konfirmasi jam pulang'
+                          : 'Ketik PIN untuk konfirmasi jam masuk'),
                 style: GoogleFonts.inter(
                   fontSize: 12.5,
                   color: const Color(0xFF64748B),
@@ -932,9 +933,7 @@ class _AttendanceBottomSheetState
             decoration: BoxDecoration(
               color: _actionColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: _actionColor.withValues(alpha: 0.25),
-              ),
+              border: Border.all(color: _actionColor.withValues(alpha: 0.25)),
             ),
             child: Text(
               _actionLabel.toUpperCase(),

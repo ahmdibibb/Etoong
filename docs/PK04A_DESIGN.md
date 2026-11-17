@@ -3,8 +3,9 @@
 Penegakan role di server: `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, plus bukti PIN
 untuk void transaksi (tugas baru T8) dan Flutter minimum (T9).
 
-Status dokumen: **rancangan Fase A0 yang disetujui dan diterapkan lokal pada
-Fase A**. Hosted belum disentuh; Fase B memerlukan approval tertulis terpisah.
+Status dokumen: **rancangan Fase A0 yang disetujui dan telah diterapkan pada
+Fase A dan Fase B**. Migration dipasang ke `Etoong Dev` pada 17 November 2026
+setelah approval tertulis untuk push dan smoke tulis.
 
 Rujukan: `docs/plan_n_tasks.md` PK-04 (baris 364–384),
 `docs/PRODUCT_BLUEPRINT.md` 3.3/3.4, `D-08`, `D-09`, `D-13`, `S-06`…`S-14`,

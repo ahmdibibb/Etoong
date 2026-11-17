@@ -3,6 +3,7 @@ import '../../../utils/app_logger.dart';
 
 import '../../../utils/date_range.dart';
 
+import '../models/daily_expense.dart';
 import '../models/expense_category.dart';
 import '../models/daily_summary.dart';
 import '../repositories/rekap_kas_repository.dart';
@@ -15,7 +16,6 @@ import '../../../providers/auth_epoch_provider.dart';
 final rekapKasRepositoryProvider = Provider<RekapKasRepository>((ref) {
   return RekapKasRepository();
 });
-
 
 // ============================================
 // SELECTED DATE PROVIDER (Notifier-based for Riverpod 3.x)
@@ -96,6 +96,22 @@ final dailySummaryProvider = FutureProvider.family<DailySummary, DateTime>((
     );
     rethrow;
   }
+});
+
+// ============================================
+// TODAY EXPENSES PROVIDER (mode ringkas Kasir)
+// ============================================
+
+/// Pengeluaran hari ini tanpa agregat toko.
+///
+/// Dipakai mode ringkas `/rekap-kas`: RLS `daily_expenses` sudah membatasi
+/// hasil ke pengeluaran milik Kasir, jadi layar tidak perlu memanggil RPC
+/// ringkasan yang mensyaratkan `reports.view`.
+final todayExpensesProvider = FutureProvider<List<DailyExpense>>((ref) async {
+  ref.watch(authEpochProvider);
+  return ref
+      .read(rekapKasRepositoryProvider)
+      .getExpensesByDate(DateRange.nowJakarta());
 });
 
 // ============================================

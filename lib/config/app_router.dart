@@ -15,6 +15,7 @@ import '../features/purchasing/screens/purchase_form_screen.dart';
 import '../features/purchasing/screens/purchase_list_screen.dart';
 import '../features/rbac/screens/manage_access_screen.dart';
 import '../features/registers/screens/register_management_screen.dart';
+import '../providers/branch_provider.dart';
 import '../providers/rbac_provider.dart';
 import '../features/business_onboarding/screens/business_profile_screen.dart';
 import '../features/business_onboarding/screens/business_type_screen.dart';
@@ -27,6 +28,8 @@ import '../features/rekap_kas/screens/riwayat_screen.dart';
 import '../features/stock_opname/screens/stock_opname_detail_screen.dart';
 import '../features/stock_opname/screens/stock_opname_list_screen.dart';
 import '../features/stock_opname/screens/stock_opname_review_screen.dart';
+import '../models/branch.dart';
+import '../models/store_member.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/onboarding_screen.dart';
@@ -41,12 +44,13 @@ import '../screens/pos/pos_screen.dart';
 import '../screens/products/product_form_screen.dart';
 import '../screens/products/product_list_screen.dart';
 import '../screens/reports/report_screen.dart';
+import '../screens/access/permission_gate_screen.dart';
 import '../screens/settings/receipt_display_settings_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/tax_settings_screen.dart';
 import 'app_access.dart';
 import 'feature_flags.dart';
-import 'permissions.dart';
+import 'route_access_policy.dart';
 
 class RouterRefreshNotifier extends ChangeNotifier {
   void refresh() => notifyListeners();
@@ -57,6 +61,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
   ref.listen(appAccessProvider, (_, _) => refresh.refresh());
   ref.listen(storeAccessProvider, (_, _) => refresh.refresh());
+  ref.listen(branchesProvider, (_, _) => refresh.refresh());
 
   return GoRouter(
     initialLocation: '/dashboard',
@@ -78,51 +83,58 @@ final routerProvider = Provider<GoRouter>((ref) {
       );
       if (redirect != null) return redirect;
 
-      if (!FeatureFlags.isRekapKasEnabled &&
-          location.startsWith('/rekap-kas')) {
-        return '/dashboard';
-      }
-      if (!FeatureFlags.isAbsensiEnabled && location.startsWith('/absensi')) {
-        return '/dashboard';
-      }
-
-      if (state.uri.path == '/permission-loading') {
+      if (state.uri.path == '/permission-loading' ||
+          state.uri.path == '/permission-error') {
         final target = state.uri.queryParameters['continue'];
-        if (target == null || permissionForLocation(target) == null) {
-          return '/dashboard';
-        }
-        final storeAccess = ref.read(storeAccessProvider);
-        if (storeAccess.isLoading) return null;
-        final resolved = storeAccess.value;
-        if (resolved == null) return '/dashboard';
-        return permissionForLocation(target)!.any(resolved.can)
-            ? target
-            : '/dashboard';
+        if (target == null) return '/dashboard';
+        final resolution = _resolveRoutePermissionFromRef(
+          ref,
+          Uri.parse(target),
+        );
+        return switch (resolution) {
+          RoutePermissionResolution.loading =>
+            state.uri.path == '/permission-loading'
+                ? null
+                : _permissionGateLocation('/permission-loading', target),
+          RoutePermissionResolution.error =>
+            state.uri.path == '/permission-error'
+                ? null
+                : _permissionGateLocation('/permission-error', target),
+          RoutePermissionResolution.allowed ||
+          RoutePermissionResolution.notManaged => target,
+          RoutePermissionResolution.denied => '/dashboard',
+        };
       }
 
-      // Gerbang izin Phase 2: halaman operasi hanya untuk peran berizin.
-      // Server tetap penentu akhir; ini mencegah layar kosong karena RLS.
-      final routePermission = permissionForLocation(location);
-      if (routePermission != null) {
-        final storeAccess = ref.read(storeAccessProvider);
-        if (storeAccess.isLoading) {
-          return Uri(
-            path: '/permission-loading',
-            queryParameters: {'continue': location},
-          ).toString();
-        }
-        final resolved = storeAccess.value;
-        if (resolved == null || !routePermission.any(resolved.can)) {
-          return '/dashboard';
-        }
-      }
-      return null;
+      final resolution = _resolveRoutePermissionFromRef(ref, state.uri);
+      return switch (resolution) {
+        RoutePermissionResolution.loading => _permissionGateLocation(
+          '/permission-loading',
+          location,
+        ),
+        RoutePermissionResolution.error => _permissionGateLocation(
+          '/permission-error',
+          location,
+        ),
+        RoutePermissionResolution.denied => '/dashboard',
+        RoutePermissionResolution.allowed ||
+        RoutePermissionResolution.notManaged => null,
+      };
     },
     routes: [
       GoRoute(path: '/auth-loading', builder: (_, _) => const _LoadingScreen()),
       GoRoute(
         path: '/permission-loading',
-        builder: (_, _) => const _LoadingScreen(),
+        builder: (_, _) => const PermissionGateScreen.loading(),
+      ),
+      GoRoute(
+        path: '/permission-error',
+        builder: (_, _) => PermissionGateScreen.error(
+          onRetry: () {
+            ref.read(storeAccessProvider.notifier).refresh();
+            ref.read(branchesProvider.notifier).refresh();
+          },
+        ),
       ),
       GoRoute(
         path: '/access-error',
@@ -347,18 +359,71 @@ class _AccessErrorScreen extends StatelessWidget {
   );
 }
 
-/// Izin yang boleh membuka sebuah lokasi (cukup salah satu).
+enum RoutePermissionResolution { allowed, denied, loading, error, notManaged }
+
+String _permissionGateLocation(String path, String target) {
+  return Uri(path: path, queryParameters: {'continue': target}).toString();
+}
+
+RoutePermissionResolution _resolveRoutePermissionFromRef(Ref ref, Uri uri) {
+  return resolveRoutePermission(
+    uri: uri,
+    access: ref.read(storeAccessProvider),
+    branches: ref.read(branchesProvider),
+    isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
+    isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
+  );
+}
+
 @visibleForTesting
-List<String>? permissionForLocation(String location) {
-  if (location.startsWith('/purchasing')) {
-    return [Perm.purchasingManage, Perm.purchasingReceive];
+RoutePermissionResolution resolveRoutePermission({
+  required Uri uri,
+  required AsyncValue<StoreAccess> access,
+  required AsyncValue<List<Branch>> branches,
+  bool isRekapKasEnabled = true,
+  bool isAttendanceEnabled = true,
+}) {
+  final rule = defaultRouteAccessPolicy.ruleFor(uri);
+  if (rule == null) return RoutePermissionResolution.notManaged;
+
+  // `AsyncValue.loading()` mempertahankan nilai lama di Riverpod 3, jadi
+  // `isLoading` saja akan meng-unmount layar pada setiap refresh periodik dan
+  // membuang isian formulir. Layar hanya dikunci saat nilai belum pernah ada
+  // (cold start). Error tetap menang atas nilai lama: izin basi tidak dipakai.
+  if (access.hasError) return RoutePermissionResolution.error;
+  if (access.isLoading && !access.hasValue) {
+    return RoutePermissionResolution.loading;
   }
-  if (location.startsWith('/inventory')) return [Perm.inventoryView];
-  if (location.startsWith('/cash-shift')) return [Perm.shiftOpen];
-  if (location.startsWith('/absensi')) return [Perm.attendanceView];
-  if (location.startsWith('/settings/registers')) {
-    return [Perm.shiftManage];
+  final resolvedAccess = access.value;
+  if (resolvedAccess == null) return RoutePermissionResolution.error;
+
+  bool? canAccessBranches;
+  if (rule.requiresBranchContext) {
+    if (branches.hasError) return RoutePermissionResolution.error;
+    if (branches.isLoading && !branches.hasValue) {
+      return RoutePermissionResolution.loading;
+    }
+    final resolvedBranches = branches.value;
+    if (resolvedBranches == null) return RoutePermissionResolution.error;
+    canAccessBranches =
+        resolvedBranches.length > 1 ||
+        resolvedBranches.any((branch) => branch.canManage);
   }
-  if (location.startsWith('/access')) return [Perm.staffManage];
-  return null;
+
+  final decision = defaultRouteAccessPolicy.evaluate(
+    uri: uri,
+    permissions: resolvedAccess.permissions,
+    isRekapKasEnabled: isRekapKasEnabled,
+    isAttendanceEnabled: isAttendanceEnabled,
+    canAccessBranches: canAccessBranches,
+  );
+
+  return switch (decision) {
+    RouteAccessDecision.allowed => RoutePermissionResolution.allowed,
+    RouteAccessDecision.denied ||
+    RouteAccessDecision.featureDisabled => RoutePermissionResolution.denied,
+    RouteAccessDecision.branchContextRequired =>
+      RoutePermissionResolution.loading,
+    RouteAccessDecision.notManaged => RoutePermissionResolution.notManaged,
+  };
 }

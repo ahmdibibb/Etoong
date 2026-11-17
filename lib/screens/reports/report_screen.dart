@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../config/app_theme.dart';
+import '../../config/permissions.dart';
 import '../../models/financial_report.dart';
 import '../../models/transaction.dart';
 import '../../providers/report_provider.dart';
+import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/report_excel_service.dart';
 import '../../services/report_pdf_service.dart';
@@ -44,6 +46,16 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Fail-closed: saat izin masih dimuat atau gagal dibaca, `canWidget`
+    // mengembalikan false sehingga layar menolak lebih dulu.
+    final canView = canWidget(ref, Perm.reportsView);
+    if (!canView) {
+      // Rute sudah dijaga `defaultRouteAccessPolicy`; layar tetap menolak
+      // sendiri agar data laporan tidak pernah diminta saat izin belum
+      // diketahui/gagal.
+      return _buildNoAccessScaffold();
+    }
+
     final reportAsync = ref.watch(reportDataProvider);
 
     return Scaffold(
@@ -150,6 +162,59 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             onTap: _exportingPdf ? null : _exportPdf,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNoAccessScaffold() {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      drawer: context.isTablet ? null : const AppDrawer(),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.sizeOf(context).height * 0.5,
+            ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 44,
+                      color: Color(0xFF64748B),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Anda tidak memiliki izin melihat laporan.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Laporan penjualan, pengeluaran, dan rekonsiliasi '
+                      'memerlukan izin reports.view. Minta pemilik toko '
+                      'memberikannya bila Anda perlu memantau angka ini.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: const Color(0xFF64748B),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -613,9 +678,7 @@ class _HeaderAction extends StatelessWidget {
           backgroundColor: onTap == null
               ? const Color(0xFF475569)
               : const Color(0xFF0F172A),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
         icon: busy
             ? const SizedBox(

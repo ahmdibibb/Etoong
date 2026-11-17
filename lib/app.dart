@@ -6,6 +6,7 @@ import 'config/app_theme.dart';
 import 'config/app_router.dart';
 import 'providers/saved_order_provider.dart';
 import 'services/saved_order_sync_lifecycle.dart';
+import 'widgets/permission_refresh_host.dart';
 
 class App extends ConsumerStatefulWidget {
   const App({super.key});
@@ -39,18 +40,20 @@ class _AppState extends ConsumerState<App> {
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
 
-    return MaterialApp.router(
-      title: 'Etoong',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      routerConfig: router,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
-      locale: const Locale('id', 'ID'),
+    return PermissionRefreshHost(
+      child: MaterialApp.router(
+        title: 'Etoong',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        routerConfig: router,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+        locale: const Locale('id', 'ID'),
+      ),
     );
   }
 }

@@ -10,11 +10,7 @@ import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/services/branch_service.dart';
 
-Branch branch(
-  String id, {
-  bool isCurrent = false,
-  bool canManage = false,
-}) {
+Branch branch(String id, {bool isCurrent = false, bool canManage = false}) {
   return Branch(
     id: id,
     organizationId: 'organization-a',
@@ -35,10 +31,16 @@ class FakeBranchService extends BranchService {
   String activeStoreId;
   Object? switchError;
   Completer<void>? switchGate;
+  Completer<void>? fetchGate;
+  int fetchCount = 0;
   List<Branch> snapshot = [];
 
   @override
-  Future<List<Branch>> fetchBranches() async => snapshot;
+  Future<List<Branch>> fetchBranches() async {
+    fetchCount += 1;
+    if (fetchGate case final gate?) await gate.future;
+    return snapshot;
+  }
 
   @override
   Future<Branch> switchActiveBranch(String branchId) async {
@@ -228,7 +230,10 @@ void main() {
 
       expect(error, isNull);
       expect(container.read(authEpochProvider), 1);
-      expect((await container.read(profileProvider.future))?.storeId, 'store-b');
+      expect(
+        (await container.read(profileProvider.future))?.storeId,
+        'store-b',
+      );
       expect(
         container
             .read(branchesProvider)
@@ -324,6 +329,23 @@ void main() {
     expect(events, isEmpty);
   });
 
+  test('refresh paralel tidak menumpuk permintaan daftar branch', () async {
+    final service = FakeBranchService(activeStoreId: 'store-a')
+      ..snapshot = [branch('store-a', isCurrent: true, canManage: true)];
+    final container = createContainer(service: service);
+    addTearDown(container.dispose);
+    await container.read(branchesProvider.future);
+
+    service.fetchGate = Completer<void>();
+    final first = container.read(branchesProvider.notifier).refresh();
+    final second = container.read(branchesProvider.notifier).refresh();
+    service.fetchGate!.complete();
+    await Future.wait([first, second]);
+
+    expect(container.read(branchesProvider).requireValue, hasLength(1));
+    expect(service.fetchCount, 2, reason: 'satu build awal + satu refresh');
+  });
+
   test('create branch memuat ulang daftar server', () async {
     final service = FakeBranchService(activeStoreId: 'store-a')
       ..snapshot = [branch('store-a', isCurrent: true, canManage: true)];
@@ -331,13 +353,15 @@ void main() {
     addTearDown(container.dispose);
     await container.read(branchesProvider.future);
 
-    final error = await container.read(branchesProvider.notifier).createBranch(
-      name: 'Cabang Selatan',
-      address: 'Jl. Selatan 2',
-      phone: '021-777',
-      businessType: 'services',
-      inventoryEnabled: false,
-    );
+    final error = await container
+        .read(branchesProvider.notifier)
+        .createBranch(
+          name: 'Cabang Selatan',
+          address: 'Jl. Selatan 2',
+          phone: '021-777',
+          businessType: 'services',
+          inventoryEnabled: false,
+        );
 
     expect(error, isNull);
     final created = container
@@ -355,14 +379,16 @@ void main() {
     addTearDown(container.dispose);
     await container.read(branchesProvider.future);
 
-    final error = await container.read(branchesProvider.notifier).updateBranch(
-      branchId: 'store-a',
-      name: 'Cabang Pusat',
-      address: 'Jl. Pusat 3',
-      phone: '021-888',
-      businessType: 'minimarket',
-      inventoryEnabled: true,
-    );
+    final error = await container
+        .read(branchesProvider.notifier)
+        .updateBranch(
+          branchId: 'store-a',
+          name: 'Cabang Pusat',
+          address: 'Jl. Pusat 3',
+          phone: '021-888',
+          businessType: 'minimarket',
+          inventoryEnabled: true,
+        );
 
     expect(error, isNull);
     final updated = container.read(branchesProvider).requireValue.single;

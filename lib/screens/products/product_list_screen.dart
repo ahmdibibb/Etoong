@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../utils/currency_formatter.dart';
 import '../../config/app_theme.dart';
+import '../../config/permissions.dart';
 import '../../config/app_constants.dart';
 import '../../models/product.dart';
 import '../../providers/product_provider.dart';
+import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/hamburger_button.dart';
@@ -83,21 +85,22 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       ],
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => context.push('/products/create'),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: const BoxDecoration(
-                        color: AppColors.goldBase,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: Colors.white,
-                        size: 22,
+                  if (canWidget(ref, Perm.productsManage))
+                    GestureDetector(
+                      onTap: () => context.push('/products/create'),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: const BoxDecoration(
+                          color: AppColors.goldBase,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.add,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -173,9 +176,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                   _categoryTab(
                     'Semua',
                     selectedCategory == null,
-                    () => ref
-                        .read(catalogCategoryProvider.notifier)
-                        .select(null),
+                    () =>
+                        ref.read(catalogCategoryProvider.notifier).select(null),
                   ),
                   for (final name in categoryNames)
                     Padding(
@@ -230,7 +232,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                               color: AppColors.textSecondary,
                             ),
                           ),
-                          if (searchQuery.isEmpty) ...[
+                          if (searchQuery.isEmpty &&
+                              canWidget(ref, Perm.productsManage)) ...[
                             const SizedBox(height: 16),
                             ElevatedButton.icon(
                               onPressed: () => context.push('/products/create'),
@@ -398,7 +401,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
     );
   }
 
-  Widget _categoryTab(String label, bool isSelected, VoidCallback onTap) {    return GestureDetector(
+  Widget _categoryTab(String label, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(

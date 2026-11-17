@@ -33,7 +33,7 @@ const _register = Register(
 /// server, bukan rumus.
 const _serverExpectedCash = 280000;
 
-CashShift _openShift() => CashShift(
+CashShift _openShift({String openedBy = 'user-1'}) => CashShift(
   id: 'sh-open',
   storeId: 'st1',
   registerId: 'reg-1',
@@ -48,7 +48,7 @@ CashShift _openShift() => CashShift(
   cashOutTotal: 15000,
   transactionCount: 9,
   openedAt: DateTime(2026, 11, 13, 8),
-  openedBy: 'user-1',
+  openedBy: openedBy,
 );
 
 CashShift _closedShift() => CashShift(
@@ -112,6 +112,15 @@ class _CashierAccess extends StoreAccessNotifier {
   );
 }
 
+/// Manajer yang hanya boleh mengelola shift (bukan kasir di register ini).
+class _ShiftManagerAccess extends StoreAccessNotifier {
+  @override
+  Future<StoreAccess> build() async => const StoreAccess(
+    role: StoreRole.manager,
+    permissions: {Perm.shiftManage, Perm.shiftCashMovement},
+  );
+}
+
 class _FakeSelectedRegister extends SelectedRegisterNotifier {
   @override
   Future<Register?> build() async => _register;
@@ -120,6 +129,15 @@ class _FakeSelectedRegister extends SelectedRegisterNotifier {
 class _FakeActiveShift extends ActiveShiftNotifier {
   @override
   Future<CashShift?> build() async => _openShift();
+}
+
+class _FixedActiveShift extends ActiveShiftNotifier {
+  _FixedActiveShift(this.shift);
+
+  final CashShift shift;
+
+  @override
+  Future<CashShift?> build() async => shift;
 }
 
 class _FakeShiftHistory extends ShiftHistoryNotifier {
@@ -192,6 +210,8 @@ Future<void> _pump(
   double textScale = 1.0,
   bool cashierAccess = false,
   bool emptyHistory = false,
+  CashShift? activeShift,
+  StoreAccessNotifier Function()? access,
   List<Override> extra = const [],
 }) async {
   tester.view.physicalSize = size;
@@ -203,11 +223,15 @@ Future<void> _pump(
       retry: (_, _) => null,
       overrides: [
         storeAccessProvider.overrideWith(
-          cashierAccess ? _CashierAccess.new : _FakeAccess.new,
+          access ?? (cashierAccess ? _CashierAccess.new : _FakeAccess.new),
         ),
         selectedRegisterProvider.overrideWith(_FakeSelectedRegister.new),
         authorizedRegistersProvider.overrideWith((ref) async => [_register]),
-        activeShiftProvider.overrideWith(_FakeActiveShift.new),
+        activeShiftProvider.overrideWith(
+          activeShift == null
+              ? _FakeActiveShift.new
+              : () => _FixedActiveShift(activeShift),
+        ),
         shiftHistoryProvider.overrideWith(
           emptyHistory ? _EmptyShiftHistory.new : _FakeShiftHistory.new,
         ),
@@ -324,6 +348,89 @@ void main() {
 
       expect(find.text('Pembatalan dari shift lain'), findsOneWidget);
       expect(find.text(CurrencyFormatter.format(20000)), findsOneWidget);
+    });
+  });
+
+  group('Tutup paksa shift orang lain', () {
+    testWidgets('kasir tidak ditawari menutup shift milik kasir lain', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        cashierAccess: true,
+        activeShift: _openShift(openedBy: 'user-2'),
+      );
+
+      expect(find.text('Tutup shift'), findsNothing);
+      expect(find.text('Tutup paksa'), findsNothing);
+      // Kas masuk/keluar tetap boleh karena izinnya terpisah.
+      expect(find.text('Kas masuk'), findsWidgets);
+    });
+
+    testWidgets('shift.manage melihat tombol Tutup paksa', (tester) async {
+      await _pump(
+        tester,
+        access: _ShiftManagerAccess.new,
+        activeShift: _openShift(openedBy: 'user-2'),
+      );
+
+      expect(find.text('Tutup paksa'), findsOneWidget);
+      expect(find.text('Tutup shift'), findsNothing);
+    });
+
+    testWidgets('shift sendiri tetap memakai tombol Tutup shift', (
+      tester,
+    ) async {
+      await _pump(tester, activeShift: _openShift());
+
+      expect(find.text('Tutup shift'), findsOneWidget);
+      expect(find.text('Tutup paksa'), findsNothing);
+    });
+
+    testWidgets('kasir tidak ditawari menutup shift tanpa pemilik tercatat', (
+      tester,
+    ) async {
+      // Server: `opened_by IS NOT DISTINCT FROM actor` gagal untuk NULL, jadi
+      // shift tanpa pemilik wajib `shift.manage` (close_cash_shift_v3).
+      await _pump(
+        tester,
+        cashierAccess: true,
+        activeShift: CashShift(
+          id: 'sh-open',
+          storeId: 'st1',
+          registerId: 'reg-1',
+          shiftNumber: 'SHIFT-OPEN',
+          status: 'open',
+          openingCash: 100000,
+          expectedCash: _serverExpectedCash,
+          openedAt: DateTime(2026, 11, 13, 8),
+        ),
+      );
+
+      expect(find.text('Tutup shift'), findsNothing);
+      expect(find.text('Tutup paksa'), findsNothing);
+    });
+
+    testWidgets('shift.manage dapat menutup paksa shift tanpa pemilik', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        access: _ShiftManagerAccess.new,
+        activeShift: CashShift(
+          id: 'sh-open',
+          storeId: 'st1',
+          registerId: 'reg-1',
+          shiftNumber: 'SHIFT-OPEN',
+          status: 'open',
+          openingCash: 100000,
+          expectedCash: _serverExpectedCash,
+          openedAt: DateTime(2026, 11, 13, 8),
+        ),
+      );
+
+      expect(find.text('Tutup paksa'), findsOneWidget);
+      expect(find.text('Tutup shift'), findsNothing);
     });
   });
 

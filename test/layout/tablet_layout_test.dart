@@ -9,6 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 import 'package:etoong/features/attendance/models/attendance_record.dart';
 import 'package:etoong/features/attendance/models/employee.dart';
 import 'package:etoong/models/cart_item.dart';
+import 'package:etoong/models/store_member.dart';
+import 'package:etoong/config/permissions.dart';
+import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/features/attendance/providers/attendance_providers.dart';
 import 'package:etoong/features/attendance/repositories/attendance_repository.dart';
 import 'package:etoong/features/attendance/screens/attendance_screen.dart';
@@ -119,6 +122,26 @@ class FakeCartNotifier extends CartNotifier {
   List<CartItem> build() => const [];
 }
 
+class _AccessNotifier extends StoreAccessNotifier {
+  _AccessNotifier(this.role, this.permissions);
+
+  final String role;
+  final Set<String> permissions;
+
+  @override
+  Future<StoreAccess> build() async =>
+      StoreAccess(role: role, permissions: permissions);
+}
+
+List<Override> _ownerAccess() => [
+  storeAccessProvider.overrideWith(
+    () => _AccessNotifier(
+      StoreRole.owner,
+      Perm.rolePermissions[StoreRole.owner]!.toSet(),
+    ),
+  ),
+];
+
 /// Layar membaca status auth dan profil dari Supabase saat dibuka.
 List<Override> _authOverrides() => [
   authStateProvider.overrideWith((ref) => const Stream<AuthState>.empty()),
@@ -196,13 +219,19 @@ void main() {
   group('RekapKasScreen', () {
     final overrides = [
       ..._authOverrides(),
+      ..._ownerAccess(),
       rekapKasRepositoryProvider.overrideWithValue(_FakeRekapRepository()),
     ];
 
     testWidgets('tablet memakai dua panel berdampingan tanpa drawer', (
       tester,
     ) async {
-      await _pump(tester, const RekapKasScreen(), _tablet, overrides: overrides);
+      await _pump(
+        tester,
+        const RekapKasScreen(),
+        _tablet,
+        overrides: overrides,
+      );
       await tester.pumpAndSettle();
       _expectNoOverflow(tester, 'RekapKasScreen tablet');
 
@@ -335,7 +364,12 @@ void main() {
     ];
 
     testWidgets('tablet memakai grid tiga kolom atau lebih', (tester) async {
-      await _pump(tester, const AttendanceScreen(), _tablet, overrides: overrides);
+      await _pump(
+        tester,
+        const AttendanceScreen(),
+        _tablet,
+        overrides: overrides,
+      );
       await tester.pumpAndSettle();
       _expectNoOverflow(tester, 'AttendanceScreen tablet');
 
@@ -348,7 +382,12 @@ void main() {
     });
 
     testWidgets('ponsel memakai daftar biasa', (tester) async {
-      await _pump(tester, const AttendanceScreen(), _phone, overrides: overrides);
+      await _pump(
+        tester,
+        const AttendanceScreen(),
+        _phone,
+        overrides: overrides,
+      );
       await tester.pumpAndSettle();
       _expectNoOverflow(tester, 'AttendanceScreen ponsel');
 
@@ -387,7 +426,12 @@ void main() {
     testWidgets('sel grid ikut meninggi saat text scale diperbesar', (
       tester,
     ) async {
-      await _pump(tester, const AttendanceScreen(), _tablet, overrides: overrides);
+      await _pump(
+        tester,
+        const AttendanceScreen(),
+        _tablet,
+        overrides: overrides,
+      );
       await tester.pumpAndSettle();
       final normal = _gridDelegate(tester)!.mainAxisExtent!;
 

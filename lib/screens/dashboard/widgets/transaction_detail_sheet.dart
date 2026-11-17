@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
 import '../../../models/transaction.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../config/app_constants.dart';
@@ -98,6 +100,7 @@ class TransactionDetailSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final canVoid = ref.watch(canProvider(Perm.posVoid));
     final dateFormat = AppDateFormat.dateTimeShort;
     final isCash = PaymentMethods.isCash(transaction.paymentMethod);
     final isTransfer = PaymentMethods.isTransfer(transaction.paymentMethod);
@@ -589,7 +592,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (!transaction.isVoided) ...[
+                  if (!transaction.isVoided && canVoid) ...[
                     const SizedBox(width: 12),
                     OutlinedButton.icon(
                       onPressed: () => _confirmVoid(context, ref),
@@ -701,68 +704,12 @@ class TransactionDetailSheet extends ConsumerWidget {
   }
 
   /// Dialog alasan pembatalan. Mengembalikan `null` bila pengguna menolak.
-  Future<String?> _askVoidReason(BuildContext context) async {
-    final controller = TextEditingController();
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (dialogContext) {
-          return StatefulBuilder(
-            builder: (dialogContext, setDialogState) {
-              final canSubmit = controller.text.trim().isNotEmpty;
-              return AlertDialog(
-                title: const Text('Batalkan transaksi?'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Transaksi ${transaction.invoiceNumber} akan ditandai '
-                      'batal dan tidak dihitung di ringkasan maupun laporan. '
-                      'Stok yang terpakai dikembalikan bila inventaris aktif.',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF6B7280),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: controller,
-                      autofocus: true,
-                      maxLines: 2,
-                      onChanged: (_) => setDialogState(() {}),
-                      decoration: const InputDecoration(
-                        hintText: 'Alasan pembatalan (wajib diisi)',
-                      ),
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('Tidak'),
-                  ),
-                  TextButton(
-                    onPressed: canSubmit
-                        ? () => Navigator.pop(
-                            dialogContext,
-                            controller.text.trim(),
-                          )
-                        : null,
-                    child: const Text(
-                      'Ya, batalkan',
-                      style: TextStyle(color: AppColors.error),
-                    ),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-    } finally {
-      controller.dispose();
-    }
+  Future<String?> _askVoidReason(BuildContext context) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _VoidReasonDialog(invoiceNumber: transaction.invoiceNumber),
+    );
   }
 
   Widget _summaryRow(String label, int value) {
@@ -783,6 +730,70 @@ class TransactionDetailSheet extends ConsumerWidget {
             fontSize: 14,
             fontWeight: FontWeight.w600,
             color: Color(0xFF111827),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VoidReasonDialog extends StatefulWidget {
+  const _VoidReasonDialog({required this.invoiceNumber});
+
+  final String invoiceNumber;
+
+  @override
+  State<_VoidReasonDialog> createState() => _VoidReasonDialogState();
+}
+
+class _VoidReasonDialogState extends State<_VoidReasonDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSubmit = _controller.text.trim().isNotEmpty;
+    return AlertDialog(
+      title: const Text('Batalkan transaksi?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Transaksi ${widget.invoiceNumber} akan ditandai '
+            'batal dan tidak dihitung di ringkasan maupun laporan. '
+            'Stok yang terpakai dikembalikan bila inventaris aktif.',
+            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLines: 2,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              hintText: 'Alasan pembatalan (wajib diisi)',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Tidak'),
+        ),
+        TextButton(
+          onPressed: canSubmit
+              ? () => Navigator.pop(context, _controller.text.trim())
+              : null,
+          child: const Text(
+            'Ya, batalkan',
+            style: TextStyle(color: AppColors.error),
           ),
         ),
       ],

@@ -376,16 +376,24 @@ Rancangan A0 disetujui PO (`docs/PK02_DESIGN.md`); Fase A selesai sampai T7 dan 
 - [x] **PK-04a.T8** Void transaksi memakai `void_transaction_v2` dengan bukti PIN sekali pakai. Transaksi divalidasi sebelum bukti dikonsumsi; kontrak lama menjadi stub `0A000`.
 - [x] **PK-04a.T9** Flutter minimum memakai empat RPC baru, meminta PIN saat void, dan memetakan error `42501`, `0A000`, `P0002`, serta `23514`. Gate rute dan drawer tetap PK-04b.
 
-**Status 17 November 2026:** Fase A diimplementasikan dan diverifikasi lokal.
-Migration baru belum diterapkan ke hosted. Fase B menunggu approval tertulis
-terpisah; build aplikasi baru dirilis setelah Fase B.
+**Status 17 November 2026:** Fase A dan Fase B selesai. Migration ke-27 sudah
+diterapkan ke `Etoong Dev`; postflight dan smoke hosted lulus. Build aplikasi
+baru belum dirilis.
 
 **PK-04b (Flutter)**
-- [ ] **PK-04b.T1** Gate rute dan menu sesuai Blueprint 3.4 dan Lampiran B (rute yang saat ini tanpa guard: `/pos`, `/cart`, `/products*`, `/all-transactions`, `/rekap-kas*`, `/stock-opname*`, `/branches`, `/reports`, `/settings*`).
-- [ ] **PK-04b.T2** Drawer dan rail tablet konsisten (`P-15`): Opname, Kelola Akses/Karyawan, Riwayat Transaksi, Keluar Akun, cabang aktif.
-- [ ] **PK-04b.T3** Ganti cabang untuk pengguna multi-cabang yang tidak `canManage` (`P-22`).
-- [ ] **PK-04b.T4** Sembunyikan tombol (mis. Batalkan) untuk yang tidak berhak. Test layout dan test gate per peran.
-- [ ] **PK-04.T-end** Dokumen, gate, paket review `db push`.
+- [x] **PK-04b.T1** Gate rute dan menu sesuai Blueprint 3.4 dan Lampiran B (rute yang saat ini tanpa guard: `/pos`, `/cart`, `/products*`, `/all-transactions`, `/rekap-kas*`, `/stock-opname*`, `/branches`, `/reports`, `/settings*`).
+- [x] **PK-04b.T2** Drawer dan rail tablet konsisten (`P-15`): Opname, Kelola Akses/Karyawan, Riwayat Transaksi, Keluar Akun, cabang aktif.
+- [x] **PK-04b.T3** Ganti cabang untuk pengguna multi-cabang yang tidak `canManage` (`P-22`).
+- [x] **PK-04b.T4** Sembunyikan tombol (mis. Batalkan) untuk yang tidak berhak. Test layout dan test gate per peran.
+- [ ] **PK-04.T-end** Dokumen, gate, paket review `db push`. (Milik PK-04a/server; PK-04b hanya Flutter dan tidak menjalankan `db push`.)
+
+**Status 17 November 2026:** PK-04b Fase A selesai diimplementasikan dan
+terverifikasi lokal, termasuk tindak lanjut review fresh-context (3 major + 5
+minor): `flutter analyze` 0 isu, `flutter test` 846/846, test khusus PK-04b
+357/357 pada 25 berkas, PGlite tetap 358/358, `build:fresh` dan `smoke:fresh`
+PASS, serta `flutter build apk --debug` exit 0. Tidak ada migration atau
+perubahan server. Keterbatasan: belum ada uji perangkat, JWT/RLS hosted nyata,
+atau UAT per peran.
 
 **Di luar lingkup:** layar Karyawan baru, karyawan tanpa email (PK-06b).
 
