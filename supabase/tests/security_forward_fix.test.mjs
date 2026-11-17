@@ -558,10 +558,7 @@ test('security forward-fix: tanggal pengeluaran ditetapkan server dan update dit
   await actAs(db, ids.owner);
 
   const category = await db.query(
-    `INSERT INTO public.expense_categories (name, store_id)
-     VALUES ('Operasional', $1)
-     RETURNING id;`,
-    [ids.store],
+    `SELECT public.create_expense_category_v1('Operasional', NULL) AS payload;`,
   );
   // Test ini sengaja menguji trigger tanggal/update tingkat rendah, bukan
   // pintu input produk. Guard RPC dibuka lokal hanya untuk INSERT fixture.
@@ -572,7 +569,7 @@ test('security forward-fix: tanggal pengeluaran ditetapkan server dan update dit
      VALUES ('2000-01-01', $1, 1000, $2, $3)
      RETURNING expense_date,
        (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE AS jakarta_today;`,
-    [category.rows[0].id, ids.owner, ids.store],
+    [category.rows[0].payload.id, ids.owner, ids.store],
   );
   await db.query(`SELECT set_config('etoong.expense_rpc', 'off', false);`);
   assert.deepEqual(
@@ -583,9 +580,9 @@ test('security forward-fix: tanggal pengeluaran ditetapkan server dan update dit
   await expectError(
     () =>
       db.query(
-        `UPDATE public.daily_expenses SET amount = 2000
-         WHERE category_id = $1;`,
-        [category.rows[0].id],
+         `UPDATE public.daily_expenses SET amount = 2000
+          WHERE category_id = $1;`,
+        [category.rows[0].payload.id],
       ),
     /Pengeluaran tidak bisa diubah/,
   );

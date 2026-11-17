@@ -40,7 +40,7 @@ test('P2-01 RBAC: matriks izin ditegakkan server', async (t) => {
     assert.equal(rows.rows[0].staff, false);
   });
 
-  await t.test('manager boleh operasi, tetapi tidak boleh ubah pajak/staf', async () => {
+  await t.test('manager boleh operasi dan kelola staf, tetapi tidak boleh ubah pajak', async () => {
     await actAs(db, a.manager);
     const rows = await db.query(
       `SELECT public.has_store_permission($1, 'purchasing.receive') AS receive,
@@ -52,7 +52,7 @@ test('P2-01 RBAC: matriks izin ditegakkan server', async (t) => {
     assert.equal(rows.rows[0].receive, true);
     assert.equal(rows.rows[0].post, true);
     assert.equal(rows.rows[0].tax, false);
-    assert.equal(rows.rows[0].staff, false);
+    assert.equal(rows.rows[0].staff, true);
   });
 
   await t.test('gudang boleh terima barang, tidak boleh jual/void', async () => {

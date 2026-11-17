@@ -1,6 +1,6 @@
 # Etoong Product Blueprint
 
-**Status:** DRAFT v0.15. PK-03 (`S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`) sudah ditutup dan deployed ke `Etoong Dev` pada 15 November 2026. PK-06a (PIN per akun di server) sudah **selesai Fase A dan Fase B** pada 16 November 2026: migration `20261116000000_phase2_12_pin_server_side.sql` diterapkan, history hosted 25/25 tanpa mismatch saat itu, smoke tulis Phase 4/5 29/29 dan konkurensi PK-06a 9/9 lulus. PK-02 (M2E: laporan tutup kasir, PIN tutup kasir, cetak, gate Buka Kasir) sudah **selesai Fase A dan Fase B** pada 17 November 2026: migration `20261117000000_phase2_13_shift_close_report.sql` diterapkan sebagai satu-satunya migration, history hosted kini **26/26** tanpa mismatch, verifikasi pasca-push read-only lulus (kolom/`close_report`, 5 fungsi baru, trigger guard, ACL 756 vs 756, row count 35 tabel identik baseline), dan smoke tulis hosted **18/18** lulus; regresi Phase 4/5 29/29, enforce 9/9, v2 register 21/21, PK-06a 8/9 (satu kegagalan `amr` murni skew jam server). Build aplikasi baru yang memakai `close_cash_shift_v3` **belum dirilis**, sehingga status tetap bukan `device tested`, `UAT passed`, atau `production ready`; klien lama menerima `0A000` "Upgrade aplikasi diperlukan" saat menutup shift. Spike `D-17` (`PK-06s`) sudah selesai sampai S4: sembilan kriteria dilaporkan, fungsi spike sudah dihapus, dan rekomendasinya GO bersyarat untuk PK-06b dan PK-06c. Yang masih terbuka: isi Atur Toko 2/2 dan "Lama Beroperasi" (butir 3), serta referensi Hak Akses per role dan layar input modal awal (butir 10).
+**Status:** DRAFT v0.16. PK-03 (`S-01`, `S-02`, bagian tulis langsung `S-03`, `S-04`, `S-11`) sudah ditutup dan deployed ke `Etoong Dev` pada 15 November 2026. PK-06a (PIN per akun di server) sudah **selesai Fase A dan Fase B** pada 16 November 2026. PK-02 (M2E) sudah **selesai Fase A dan Fase B** pada 17 November 2026; hosted kini memuat **26/26** migration sampai `20261117000000_phase2_13_shift_close_report.sql`. PK-04a Fase A sudah diimplementasikan dan diverifikasi lokal: 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, serta void dengan PIN. Migration `20261118000000_phase2_14_role_enforcement.sql` **belum diterapkan ke hosted** dan Fase B menunggu approval tertulis terpisah. Build aplikasi baru belum dirilis. Status tetap bukan `device tested`, `UAT passed`, atau `production ready`.
 **Tanggal:** 15 November 2026
 **Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
 **Sumber bukti:** pembacaan source client Flutter dan migration Supabase, test lokal, verifikasi katalog dan integritas data hosted PK-03 secara read-only, dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
@@ -68,7 +68,7 @@ Label di layar (sudah dipakai di `StoreRole.labels`): **Pemilik, Manajer, Kasir,
 | Role | Siapa | Tujuan role | Catatan |
 |---|---|---|---|
 | **Owner** | Pemilik usaha. Pembuat akun pertama. | Akses penuh: pengaturan, pajak, tim, cabang, register. | Diberikan otomatis lewat `stores.owner_id`. Tidak bisa ditetapkan dari UI. `has_store_permission` meloloskan owner untuk permission apa pun. [kode] **Satu-satunya yang memakai email dan sandi** (untuk mendaftar, mendaftarkan perangkat, dan pemulihan); sehari-hari Owner juga masuk lewat nama + PIN di perangkat terdaftar (`D-17`). [PO] |
-| **Manager** | Orang kepercayaan pemilik (setara Admin/Manager di Majoo [ref]). | Operasional harian cabang: kasir, produk, pembelian, opname, shift, laporan, absensi. | Tanpa `store.settings` dan `store.tax`. Saat ini juga tanpa `staff.manage` [kode]; target (PO 13 November, `D-08`): memegang `staff.manage` dengan batas di server, hanya boleh mengelola Kasir, Gudang, dan Staf. |
+| **Manager** | Orang kepercayaan pemilik (setara Admin/Manager di Majoo [ref]). | Operasional harian cabang: kasir, produk, pembelian, opname, shift, laporan, absensi. | Tanpa `store.settings` dan `store.tax`. Memegang `staff.manage` dengan batas di server, hanya boleh mengelola Kasir, Gudang, dan Staf. |
 | **Kasir** | Penjaga kasir. | Menjual, buka dan tutup shift sendiri, kas masuk dan keluar. | Tanpa `pos.void`, `reports.view`, `shift.manage`. [kode] |
 | **Gudang** | Petugas stok. | Produk, pembelian, penerimaan, koreksi stok, hitung opname. | Tanpa akses kasir. [kode] |
 | **Staf** | Pegawai umum. | Lihat stok, bantu hitung opname, absen. | Paling terbatas. [kode] |
@@ -85,12 +85,11 @@ Majoo membedakan 6 role bawaan: Manager, Admin, Waiters, Warehouse, Kasir, Staff
 4. **Menambah atau mengubah izin = migration baru**, bukan UI. Matriks bersifat global per role, bukan per toko, dan tidak ada role kustom. [kode]
 5. **Tindakan sensitif memakai PIN ulang** (step-up): tutup kasir, void, tutup paksa shift orang lain, reset PIN. PIN awal yang ditetapkan Owner wajib diganti karyawan saat pertama masuk. Lihat `D-13`. [PO untuk tutup kasir dan PIN awal; usul untuk sisanya]
 
-### 3.3 Katalog izin saat ini (26)
+### 3.3 Katalog izin saat ini (28)
 
-`store.settings`, `store.tax`, `staff.manage`, `pos.sell`, `pos.void`, `pos.discount`, `reports.view`, `products.manage`, `products.price.edit`, `purchasing.manage`, `purchasing.receive`, `inventory.view`, `inventory.adjust`, `opname.count`, `opname.review`, `opname.approve`, `opname.post`, `opname.exception`, `shift.open`, `shift.close`, `shift.manage`, `shift.cash_movement`, `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. [kode]
+`store.settings`, `store.tax`, `staff.manage`, `pos.sell`, `pos.void`, `pos.discount`, `reports.view`, `products.manage`, `products.price.edit`, `purchasing.manage`, `purchasing.receive`, `inventory.view`, `inventory.adjust`, `expenses.record`, `expenses.manage`, `opname.count`, `opname.review`, `opname.approve`, `opname.post`, `opname.exception`, `shift.open`, `shift.close`, `shift.manage`, `shift.cash_movement`, `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. [kode]
 
-**Tidak ditegakkan server:** `pos.discount`, `products.price.edit`, `store.tax` (pajak diubah lewat `store.settings`), `attendance.report`. Wajib dijadikan nyata (`S-07`).
-**Usulan izin baru (hanya dua):** `expenses.record` (Owner, Manager, Kasir) dan `expenses.manage` (Owner, Manager) untuk menutup `S-06`. Izin lain tidak ditambah: menambah karyawan memakai `staff.manage` (Owner semua role; Manager hanya Kasir, Gudang, Staf, dibatasi di server); mendaftarkan perangkat hanya Owner (cek role); durasi kunci otomatis memakai `store.settings`; reset PIN oleh Manager memakai `attendance.manage`.
+PK-04a menegakkan `pos.discount`, `products.price.edit`, `store.tax`, dan `attendance.report` di server. `expenses.record` dimiliki Owner, Manager, dan Kasir; `expenses.manage` dimiliki Owner dan Manager. Menambah karyawan memakai `staff.manage` dengan batas target di server. Mendaftarkan perangkat tetap khusus Owner, durasi kunci otomatis memakai `store.settings`, dan reset PIN oleh Manager memakai `attendance.manage`.
 
 ### 3.4 Matriks fitur x role (TARGET)
 
@@ -100,10 +99,10 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|---|
 | **Penjualan** | | | | | | | | |
 | 1 | Menjual di POS (`pos.sell`) | ✔ | ✔ | ✔ | — | — | S | Tambah gate UI rute `/pos`, `/cart`. |
-| 2 | Diskon (`pos.discount`) | ✔ | ✔ | ✔ | — | — | - | Tegakkan di server. Batas diskon per peran = kelas 2. |
-| 3 | Bebas pajak (alasan wajib) | ✔ | ✔ | ◐ | — | — | U | Sudah ada saklar bebas pajak dengan alasan wajib di client dan parameter di RPC checkout; penolakan tanpa alasan di server belum diverifikasi. Izin yang dipakai: `pos.discount`. |
+| 2 | Diskon (`pos.discount`) | ✔ | ✔ | ✔ | — | — | S | Checkout server mewajibkan izin bila diskon transaksi atau item lebih dari nol. Batas diskon per peran = kelas 2. |
+| 3 | Bebas pajak (alasan wajib) | ✔ | ✔ | ◐ | — | — | S,U | Server mewajibkan `pos.discount` dan alasan bebas pajak. |
 | 4 | Simpan pesanan (Saved Order) | ✔ | ✔ | ✔ | — | — | S | — |
-| 5 | Void transaksi (`pos.void`) + alasan + PIN | ✔ | ✔ | — | — | — | S | Sembunyikan tombol untuk non-pemegang. Tambah PIN. |
+| 5 | Void transaksi (`pos.void`) + alasan + PIN | ✔ | ✔ | — | — | — | S | `void_transaction_v2` mengonsumsi bukti PIN sekali pakai tepat sebelum mutasi. Sembunyikan tombol untuk non-pemegang. |
 | 6 | Riwayat transaksi | ✔ semua | ✔ semua | ◐ miliknya, hari ini | — | — | S,U | Migration PK-03 deployed: `reports.view` = semua; Kasir tanpa izin itu hanya `cashier_id = auth.uid()` pada hari berjalan (Asia/Jakarta). UI menjelaskan batas ini dan menyembunyikan filter tanggal. |
 | 7 | Cetak ulang struk | ✔ | ✔ | ◐ miliknya, hari ini | — | — | - | Ikut aturan #6. |
 | **Shift dan kas** | | | | | | | | |
@@ -112,16 +111,16 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 10 | Tutup paksa shift orang lain (`shift.manage`, alasan) | ✔ | ✔ | — | — | — | S | PIN wajib. |
 | 11 | Kas masuk dan keluar (`shift.cash_movement`) | ✔ | ✔ | ✔ | — | — | S,U | — |
 | 12 | Lihat laporan tutup kasir | ✔ semua | ✔ semua | ◐ shift sendiri | — | — | - | PK-02 selesai dan deployed (17 Nov 2026): `get_shift_close_report` mengembalikan laporan beku + koreksi pasca-tutup terpisah. |
-| 13 | Kelola register (buat, ubah, nonaktif) | ✔ | ◐ lihat | — | — | — | S (role), U | Server memakai cek role `owner`, bukan permission (`S-09`). Target: mutasi memakai `store.settings` (izin milik Owner), melihat memakai `shift.manage`. |
+| 13 | Kelola register (buat, ubah, nonaktif) | ✔ | ◐ lihat | — | — | — | S,U | Mutasi memakai `store.settings`; melihat memakai `shift.manage`. |
 | **Pengeluaran dan Rekap Kas** | | | | | | | | |
-| 14 | Catat pengeluaran lewat Rekap Kas (`expenses.record`) | ✔ | ✔ | ✔ | — | — | - | Input dan daftar pengeluaran shift sendiri, tanpa angka penjualan. Semua pengeluaran wajib shift terbuka. Penegakan role dan rute dikerjakan di PK-04. |
-| 15 | Hapus pengeluaran hari ini (`expenses.manage`) | ✔ | ✔ | — | — | — | - | Hanya hari berjalan (sudah ada). |
-| 16 | Kelola kategori pengeluaran | ✔ | ✔ | — | — | — | - | `expenses.manage`. |
-| 17 | Lihat Rekap Kas dan riwayat pengeluaran | ✔ | ✔ | — | — | — | - | Pemilik dan Manajer melihat pengeluaran dan riwayat walau shift tutup. `reports.view` untuk `/rekap-kas` dan `/rekap-kas/riwayat`; gate rute dikerjakan di PK-04. |
+| 14 | Catat pengeluaran lewat Rekap Kas (`expenses.record`) | ✔ | ✔ | ✔ | — | — | S | `record_expense_v1`; semua pengeluaran wajib shift terbuka. Kasir hanya melihat pengeluaran yang ia catat. |
+| 15 | Hapus pengeluaran hari ini (`expenses.manage`) | ✔ | ✔ | — | — | — | S | `delete_expense_v1`; hanya hari berjalan. |
+| 16 | Kelola kategori pengeluaran | ✔ | ✔ | — | — | — | S | `create_expense_category_v1` dan `delete_expense_category_v1` memakai `expenses.manage`. |
+| 17 | Lihat Rekap Kas dan riwayat pengeluaran | ✔ | ✔ | — | — | — | S | Pemilik dan Manajer melihat pengeluaran toko. Gate rute tetap bagian PK-04b. |
 | **Produk dan stok** | | | | | | | | |
 | 18 | Lihat katalog | ✔ | ✔ | ✔ | ✔ | ✔ | S | — |
 | 19 | Tambah dan ubah produk (`products.manage`) | ✔ | ✔ | — | ✔ | — | S | Tambah gate UI. |
-| 20 | Ubah harga jual (`products.price.edit`) | ✔ | ✔ | — | — | — | - | Gudang saat ini bisa mengubah harga (`S-07`). Gudang tetap boleh mengisi harga awal saat membuat produk; mengubah harga produk yang sudah ada butuh izin ini (dijaga trigger di server). |
+| 20 | Ubah harga jual (`products.price.edit`) | ✔ | ✔ | — | — | — | S | Gudang boleh mengisi harga awal saat membuat produk; perubahan harga produk yang ada dijaga trigger server. |
 | 21 | Hapus produk | ✔ | ✔ | — | — | — | - | Default nonaktifkan. Hard delete hanya bila belum pernah dipakai (`P-16`, `D-12`). |
 | 22 | Kelola kategori produk | ✔ | ✔ | — | ✔ | — | S (tanpa layar) | Layar belum ada (`P-23`). |
 | 23 | Lihat mutasi stok (`inventory.view`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | — |
@@ -136,13 +135,13 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 31 | Laporan semua cabang | ✔ | ◐ cabang yang diizinkan | — | — | — | S | — |
 | 32 | Angka penjualan di Dashboard | ✔ | ✔ | ◐ transaksi sendiri hari ini | ◐ stok rendah | — | S | `get_daily_summaries` deployed sebagai `SECURITY DEFINER`: `reports.view` mendapat angka cabang; `pos.sell` tanpa izin laporan hanya transaksi sendiri hari ini dan pengeluaran 0; role lain ditolak `42501`. |
 | **Tim dan absensi** | | | | | | | | |
-| 33 | Kelola karyawan: tambah (tanpa email), ubah role dan cabang, set PIN awal, nonaktifkan (`staff.manage`) | ✔ semua | ◐ hanya Kasir, Gudang, Staf | — | — | — | S,U | Keputusan PO 13 November (`D-08`, opsi b dipersempit): Manager boleh menambah dan mengubah Kasir, Gudang, dan Staf; Manager **tidak** boleh menambah, mengubah, atau menonaktifkan Manager lain maupun Owner, dan tidak boleh menetapkan role Manager atau Owner. Penegakan di server dikerjakan di PK-04 dan PK-06b. Satu layar "Karyawan" menggantikan Kelola Akses dan Kelola Karyawan (`D-17`). Kasir hanya boleh satu cabang. Izin `staff.manage` ditambahkan ke seed Manager di PK-04. |
+| 33 | Kelola karyawan: tambah (tanpa email), ubah role dan cabang, set PIN awal, nonaktifkan (`staff.manage`) | ✔ semua | ◐ hanya Kasir, Gudang, Staf | — | — | — | S,U | Manager ditolak bila target atau role baru adalah Manager atau Owner. Satu layar "Karyawan" tetap bagian `D-17`/PK-06b. Kasir hanya boleh satu cabang. |
 | 34 | Kelola absensi dan reset PIN Kasir, Gudang, Staf (`attendance.manage`) | ✔ | ✔ | — | — | — | S,U | PIN Owner hanya dapat direset Owner sendiri (`D-13`). PIN Manager lain hanya dapat direset Owner. Fase A PK-06a: `set_employee_pin` wajib bukti `reset_pin` milik pelaku; `reset_user_pin` mencatat `store_activity_log` tanpa PIN. |
 | 35 | Absen masuk dan pulang (`attendance.clock`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | PIN diverifikasi dan dikunci di server (`S-03`). Layar: Pilih Karyawan, PIN pad, Clock In/Clock Out [ref]. Wajib di perangkat yang sama untuk masuk dan pulang = kelas 2. Fase A PK-06a: `employee_clock_in/out(p_employee_id, p_pin)` mengembalikan hasil server; kunci 30 detik klien dihapus. |
-| 36 | Rekap absensi (`attendance.report`) | ✔ | ✔ | — | — | — | U | Tegakkan di server. |
+| 36 | Rekap absensi (`attendance.report`) | ✔ | ✔ | — | — | — | S,U | Policy memberi pemegang `attendance.report` akses semua tanggal; `attendance.view` hanya hari ini (Jakarta). |
 | **Pengaturan** | | | | | | | | |
 | 37 | Profil toko, jenis usaha | ✔ | — | — | — | — | S (RLS) | UI saat ini bisa dibuka semua peran, simpan ditolak server. |
-| 38 | Pajak | ✔ | — | — | — | — | S (`store.settings`) | Pakai `store.tax` yang nyata. |
+| 38 | Pajak | ✔ | — | — | — | — | S | Perubahan `tax_enabled` dan `tax_rate` dijaga `store.tax` lewat trigger server. |
 | 39 | Metode bayar dan info bank di struk | ✔ | — | — | — | — | - | Saat ini lokal dan terbuka untuk semua. |
 | 40 | Printer dan format struk (pengaturan **perangkat**) | ✔ | ✔ | ✔ | — | — | - | Disimpan lokal per perangkat. |
 | 41 | Buat, ubah, nonaktifkan cabang | ✔ | — | — | — | — | S | Org owner atau admin. |

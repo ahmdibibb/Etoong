@@ -13,6 +13,7 @@ import {
   openDefaultRegisterShift,
   recordCashMovementV2,
   seedStore,
+  voidTransactionV2,
 } from './phase2_helpers.mjs';
 
 const KOPI = 18000;
@@ -69,10 +70,7 @@ function check(payload, name) {
 
 async function voidTx(db, userId, transactionId, reason = 'Salah input') {
   await actAs(db, userId);
-  await db.query(`SELECT public.void_transaction($1, $2);`, [
-    transactionId,
-    reason,
-  ]);
+  await voidTransactionV2(db, transactionId, reason);
 }
 
 async function closeShift(db, userId, shiftId, closingCash, key) {
@@ -82,12 +80,12 @@ async function closeShift(db, userId, shiftId, closingCash, key) {
 }
 
 async function expenseCategory(db, ids, name = 'Operasional') {
+  await actAs(db, ids.owner);
   const rows = await db.query(
-    `INSERT INTO public.expense_categories (name, store_id)
-     VALUES ($1, $2) RETURNING id;`,
-    [name, ids.store],
+    `SELECT public.create_expense_category_v1($1, NULL) AS payload;`,
+    [name],
   );
-  return rows.rows[0].id;
+  return rows.rows[0].payload.id;
 }
 
 async function recordExpense(
@@ -396,8 +394,8 @@ test('M2D pengeluaran: menghapus pengeluaran drawer mengembalikan kas lewat kas 
   const expense = await recordExpense(db, ids.cashier, category, 15000, 'drawer', 'm2d-exp-98', 'Bensin');
   assert.equal((await summary(db, shift.id, ids.cashier)).expected_cash, 85000);
 
-  await actAs(db, ids.cashier);
-  await db.query(`DELETE FROM public.daily_expenses WHERE id = $1;`, [expense.id]);
+  await actAs(db, ids.owner);
+  await db.query(`SELECT public.delete_expense_v1($1);`, [expense.id]);
 
   const restored = await summary(db, shift.id, ids.cashier);
   assert.equal(restored.expected_cash, 100000);
@@ -445,8 +443,8 @@ test('M2D pengeluaran: pengembalian kas drawer memeriksa pemilik shift tujuan', 
 
   await actAs(db, cashierB);
   const denied = await expectError(
-    () => db.query(`DELETE FROM public.daily_expenses WHERE id = $1;`, [expenses[0].id]),
-    /Akses ditolak: kas pengeluaran laci dikembalikan ke shift milik pengguna lain/,
+    () => db.query(`SELECT public.delete_expense_v1($1);`, [expenses[0].id]),
+    /expenses\.manage/,
   );
   assert.equal(denied.code, '42501');
 
@@ -462,12 +460,12 @@ test('M2D pengeluaran: pengembalian kas drawer memeriksa pemilik shift tujuan', 
   assert.equal((await summary(db, shift.id, ids.cashier)).expected_cash, 94000);
 
   for (const [actor, expense, expectedCash] of [
-    [ids.cashier, expenses[0], 95000],
+    [ids.manager, expenses[0], 95000],
     [ids.owner, expenses[1], 97000],
     [ids.manager, expenses[2], 100000],
   ]) {
     await actAs(db, actor);
-    await db.query(`DELETE FROM public.daily_expenses WHERE id = $1;`, [expense.id]);
+    await db.query(`SELECT public.delete_expense_v1($1);`, [expense.id]);
     assert.equal((await summary(db, shift.id, ids.cashier)).expected_cash, expectedCash);
   }
 });
@@ -620,7 +618,7 @@ test('M2D pengeluaran: shift tertutup tidak menjadi fallback pencatatan atau pen
   await closeShift(db, ids.cashier, reopened.id, 50000, 'm2d-close-90-2');
   await actAs(db, ids.owner);
   await expectError(
-    () => db.query(`DELETE FROM public.daily_expenses WHERE id = $1;`, [expense.id]),
+    () => db.query(`SELECT public.delete_expense_v1($1);`, [expense.id]),
     /Buka kasir dulu/i,
   );
 });

@@ -967,8 +967,17 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(RekapKasRepository.serverMessage(e)),
+              content: Text(
+                RekapKasRepository.serverMessage(
+                  e,
+                  permissionDenied:
+                      'Hanya Pemilik atau Manajer yang dapat menghapus '
+                      'pengeluaran.',
+                  notFound: 'Pengeluaran tidak ditemukan.',
+                ),
+              ),
               behavior: SnackBarBehavior.floating,
+              backgroundColor: AppColors.error,
             ),
           );
         }

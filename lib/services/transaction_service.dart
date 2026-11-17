@@ -118,7 +118,7 @@ class TransactionService {
   /// dihitung dalam ringkasan harian.
   Future<void> voidTransaction(String transactionId, String reason) async {
     await _client.rpc(
-      'void_transaction',
+      'void_transaction_v2',
       params: {'p_transaction_id': transactionId, 'p_reason': reason},
     );
   }

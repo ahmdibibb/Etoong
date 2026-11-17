@@ -168,7 +168,9 @@ const expectFns = [
   'ledger_record_expense','ledger_record_cash_movement',
   'ledger_record_shift_open','ledger_record_shift_variance',
   'financial_scope_store_ids',
-  'record_expense_v1','resolve_correction_shift','resolve_expense_shift',
+  'record_expense_v1','delete_expense_v1',
+  'create_expense_category_v1','delete_expense_category_v1',
+  'resolve_correction_shift','resolve_expense_shift',
   'cash_shift_summary_payload',
   'cash_shift_post_close_corrections','guard_closed_cash_shift',
   'guard_expense_fund_source','guard_expense_drawer_refund',
@@ -177,6 +179,8 @@ const expectFns = [
   'reset_user_pin','set_employee_pin',
   'private_build_shift_close_report','close_cash_shift_v3',
   'preview_shift_close','get_shift_close_report','guard_shift_close_rpc',
+  'void_transaction_v2','guard_product_price_permission',
+  'guard_store_tax_permission','log_product_price_change',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);

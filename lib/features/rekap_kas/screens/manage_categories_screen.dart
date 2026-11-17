@@ -6,6 +6,7 @@ import '../../../config/app_theme.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../models/expense_category.dart';
 import '../providers/rekap_kas_providers.dart';
+import '../repositories/rekap_kas_repository.dart';
 
 /// Kelola kategori pengeluaran milik TOKO AKTIF.
 ///
@@ -163,7 +164,13 @@ class _ManageCategoriesScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal menambah kategori: $e'),
+            content: Text(
+              RekapKasRepository.serverMessage(
+                e,
+                permissionDenied:
+                    'Hanya Pemilik atau Manajer yang dapat menambah kategori.',
+              ),
+            ),
             backgroundColor: AppColors.error,
           ),
         );
@@ -202,16 +209,19 @@ class _ManageCategoriesScreenState
     if (confirmed != true || !mounted) return;
 
     try {
-      await ref
-          .read(rekapKasRepositoryProvider)
-          .deleteCategory(category.id);
+      await ref.read(rekapKasRepositoryProvider).deleteCategory(category.id);
       ref.invalidate(expenseCategoriesProvider);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Kategori tidak bisa dihapus karena masih dipakai pengeluaran.',
+              RekapKasRepository.serverMessage(
+                e,
+                permissionDenied:
+                    'Hanya Pemilik atau Manajer yang dapat menghapus kategori.',
+                notFound: 'Kategori pengeluaran tidak ditemukan.',
+              ),
             ),
             backgroundColor: AppColors.error,
           ),

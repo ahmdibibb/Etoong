@@ -23,6 +23,7 @@ import {
   recordCashMovementV2,
   seedPin,
   seedStore,
+  voidTransactionV2,
 } from './phase2_helpers.mjs';
 
 const PIN = '246810';
@@ -342,12 +343,8 @@ test('PK-02 B8b: setiap kolom snapshot sama dengan nilai di close_report', async
   await sale(db, ids, 'pk02-sale-15b-edc', { method: 'EDC' });
   const localVoid = await sale(db, ids, 'pk02-sale-15b-void', { method: 'Cash' });
   await actAs(db, ids.owner);
-  await db.query(`SELECT public.void_transaction($1, 'Salah input');`, [
-    localVoid.id,
-  ]);
-  await db.query(`SELECT public.void_transaction($1, 'Void dari shift lama');`, [
-    oldTx.id,
-  ]);
+  await voidTransactionV2(db, localVoid.id, 'Salah input');
+  await voidTransactionV2(db, oldTx.id, 'Void dari shift lama');
   await actAs(db, ids.cashier);
   await recordCashMovementV2(db, shift.id, 'cash_in', 5000, 'Modal', 'pk02-mv-15b');
   await recordCashMovementV2(db, shift.id, 'cash_out', 3000, 'Bensin', 'pk02-mv-15c');
@@ -495,9 +492,7 @@ test('PK-02 B10: cetak ulang setelah koreksi tidak mengubah laporan beku', async
 
   const before = (await getCloseReport(db, shift.id)).rows[0].payload;
   await actAs(db, ids.owner);
-  await db.query(`SELECT public.void_transaction($1, 'Refund setelah tutup');`, [
-    tx.id,
-  ]);
+  await voidTransactionV2(db, tx.id, 'Refund setelah tutup');
   const after = (await getCloseReport(db, shift.id)).rows[0].payload;
 
   assert.deepEqual(after.close_report, before.close_report);
@@ -959,13 +954,12 @@ test('PK-02 F28: expenses memisahkan dana laci dan non-laci', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '52' });
   const shift = await openShift(db, ids, ids.cashier, 100000, 'pk02-open-52');
+  await actAs(db, ids.owner);
   const category = (
     await db.query(
-      `INSERT INTO public.expense_categories (name, store_id)
-       VALUES ('Operasional', $1) RETURNING id;`,
-      [ids.store],
+      `SELECT public.create_expense_category_v1('Operasional', NULL) AS payload;`,
     )
-  ).rows[0].id;
+  ).rows[0].payload.id;
 
   await actAs(db, ids.cashier);
   await db.query(
@@ -1004,7 +998,7 @@ test('PK-02 F29: items_sold hanya transaksi completed dan digabung per nama', as
   await sale(db, ids, 'pk02-sale-53-a');
   const toVoid = await sale(db, ids, 'pk02-sale-53-b');
   await actAs(db, ids.owner);
-  await db.query(`SELECT public.void_transaction($1, 'Salah input');`, [toVoid.id]);
+  await voidTransactionV2(db, toVoid.id, 'Salah input');
   await actAs(db, ids.cashier);
 
   const closed = (
@@ -1031,8 +1025,8 @@ test('PK-02 F30: voids memisahkan void lokal dan void dari shift lain', async ()
   const second = await openShift(db, ids, ids.cashier, 0, 'pk02-open-54b');
   const txNew = await sale(db, ids, 'pk02-sale-54b');
   await actAs(db, ids.owner);
-  await db.query(`SELECT public.void_transaction($1, 'Void lokal');`, [txNew.id]);
-  await db.query(`SELECT public.void_transaction($1, 'Void lama');`, [txOld.id]);
+  await voidTransactionV2(db, txNew.id, 'Void lokal');
+  await voidTransactionV2(db, txOld.id, 'Void lama');
   await actAs(db, ids.cashier);
 
   const closed = (

@@ -24,13 +24,19 @@ import 'package:etoong/features/pin/widgets/pin_settings_sheets.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/screens/dashboard/widgets/transaction_detail_sheet.dart';
 import 'package:etoong/services/auth_service.dart';
 
 const _phonePortrait = Size(390, 844);
 const _phoneLandscape = Size(844, 390);
 const _tabletPortrait = Size(800, 1280);
 const _tabletLandscape = Size(1280, 800);
-const _sizes = [_phonePortrait, _phoneLandscape, _tabletPortrait, _tabletLandscape];
+const _sizes = [
+  _phonePortrait,
+  _phoneLandscape,
+  _tabletPortrait,
+  _tabletLandscape,
+];
 const _scales = [1.0, 1.5, 2.0];
 
 class _FakePinRepository implements PinRepository {
@@ -103,12 +109,7 @@ class _FakeAttendanceRepository implements AttendanceRepository {
 
   @override
   Future<List<Employee>> getActiveEmployees() async => [
-    Employee(
-      id: 'emp-1',
-      name: 'Budi',
-      isActive: true,
-      createdAt: _createdAt,
-    ),
+    Employee(id: 'emp-1', name: 'Budi', isActive: true, createdAt: _createdAt),
   ];
 
   @override
@@ -189,7 +190,11 @@ void _noOverflow(WidgetTester tester, String where) {
     if (error == null) break;
     errors.add(error);
   }
-  expect(errors, isEmpty, reason: '$where overflow:\n${errors.join('\n---\n')}');
+  expect(
+    errors,
+    isEmpty,
+    reason: '$where overflow:\n${errors.join('\n---\n')}',
+  );
 }
 
 Future<void> _tapDigits(WidgetTester tester, String pin) async {
@@ -207,21 +212,41 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  testWidgets('PIN pad tidak overflow di HP/tablet, portrait/landscape, skala 1-2', (
+  testWidgets(
+    'PIN pad tidak overflow di HP/tablet, portrait/landscape, skala 1-2',
+    (tester) async {
+      for (final size in _sizes) {
+        for (final scale in _scales) {
+          await _pump(
+            tester,
+            PinPad(onPinSubmitted: (_) {}),
+            size,
+            textScale: scale,
+          );
+          _noOverflow(tester, 'PinPad ${size.width}x${size.height} @$scale');
+          expect(find.byType(PinPad), findsOneWidget);
+        }
+      }
+    },
+  );
+
+  testWidgets('void memverifikasi PIN dengan purpose void_transaction', (
     tester,
   ) async {
-    for (final size in _sizes) {
-      for (final scale in _scales) {
-        await _pump(
-          tester,
-          PinPad(onPinSubmitted: (_) {}),
-          size,
-          textScale: scale,
-        );
-        _noOverflow(tester, 'PinPad ${size.width}x${size.height} @$scale');
-        expect(find.byType(PinPad), findsOneWidget);
-      }
-    }
+    final pinRepository = _FakePinRepository();
+    var verified = false;
+
+    await _pump(
+      tester,
+      VoidPinPrompt(onVerified: () => verified = true),
+      _phonePortrait,
+      overrides: [pinRepositoryProvider.overrideWithValue(pinRepository)],
+    );
+
+    await _tapDigits(tester, '123456');
+
+    expect(pinRepository.lastPurpose, 'void_transaction');
+    expect(verified, isTrue);
   });
 
   testWidgets('layar Buat PIN menyimpan PIN 6 digit lalu pindah ke dashboard', (
@@ -320,7 +345,9 @@ void main() {
     expect(pinRepository.lastPurpose, isNull);
   });
 
-  testWidgets('ganti PIN: lama benar, baru cocok, server sukses', (tester) async {
+  testWidgets('ganti PIN: lama benar, baru cocok, server sukses', (
+    tester,
+  ) async {
     final pinRepository = _FakePinRepository();
 
     await tester.pumpWidget(
@@ -428,7 +455,10 @@ void main() {
           );
           await tester.tap(find.text('buka'));
           await tester.pumpAndSettle();
-          _noOverflow(tester, 'lembar PIN ${size.width}x${size.height} @$scale');
+          _noOverflow(
+            tester,
+            'lembar PIN ${size.width}x${size.height} @$scale',
+          );
           await tester.tapAt(const Offset(10, 10));
           await tester.pumpAndSettle();
         }

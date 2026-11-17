@@ -15,6 +15,7 @@ import {
   openDefaultRegisterShift,
   recordCashMovementV2,
   seedStore,
+  voidTransactionV2,
 } from './phase2_helpers.mjs';
 
 const KOPI_HARGA = 18000;
@@ -60,15 +61,18 @@ async function report(db, start, end, extra = '') {
 
 async function addExpense(db, ids, amount, description = 'Beli galon') {
   const day = await jakartaToday(db);
+  // Kategori dibuat lewat RPC oleh pemilik (satu-satunya jalur tulis sejak
+  // PK-04a); pencatatan pengeluaran tetap oleh kasir.
+  const previous = await db.query(`SELECT auth.uid() AS uid;`);
+  await actAs(db, ids.owner);
   const category = await db.query(
-    `INSERT INTO public.expense_categories (name, store_id)
-     VALUES ('Operasional', $1) RETURNING id;`,
-    [ids.store],
+    `SELECT public.create_expense_category_v1('Operasional', NULL) AS payload;`,
   );
+  await actAs(db, previous.rows[0].uid);
   await db.query(
     `SELECT public.record_expense_v1($1, $2, $3, 'non_drawer', $4);`,
     [
-      category.rows[0].id,
+      category.rows[0].payload.id,
       amount,
       description,
       `fin-expense-${crypto.randomUUID()}`,
@@ -159,9 +163,7 @@ test('M2C ledger: penjualan menulis entri atomik dan void menulis pembalik', asy
     const before = await ledgerRows(db, ids.store);
 
     await actAs(db, ids.owner);
-    await db.query(`SELECT public.void_transaction($1, 'Salah tekan');`, [
-      transactionId,
-    ]);
+    await voidTransactionV2(db, transactionId, 'Salah tekan');
 
     const after = await ledgerRows(db, ids.store);
     assert.equal(after.length, before.length + 2);

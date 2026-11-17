@@ -6,8 +6,10 @@ import {
   checkoutV2,
   createPhase2Database,
   expectError,
+  grantPinProof,
   openDefaultRegisterShift,
   seedStore,
+  voidTransactionV2,
 } from './phase2_helpers.mjs';
 
 async function sell(db, ids, { qty = 2, key = null, method = 'Cash' } = {}) {
@@ -85,7 +87,7 @@ test('P2-03 ledger: setiap checkout/void menghasilkan tepat satu event', async (
     const txnId = sale.rows[0].payload.id;
     assert.equal(await balance(db, ids.productTracked), 4);
 
-    await db.query(`SELECT public.void_transaction($1, 'Salah input');`, [txnId]);
+    await voidTransactionV2(db, txnId, 'Salah input');
     assert.equal(await balance(db, ids.productTracked), 7);
 
     const rows = await movements(db, ids.productTracked);
@@ -93,8 +95,9 @@ test('P2-03 ledger: setiap checkout/void menghasilkan tepat satu event', async (
     assert.equal(voids.length, 1);
     assert.equal(voids[0].quantity_delta, 3);
 
+    await grantPinProof(db, ids.owner, 'void_transaction');
     await expectError(
-      () => db.query(`SELECT public.void_transaction($1, 'Ulangi');`, [txnId]),
+      () => db.query(`SELECT public.void_transaction_v2($1, 'Ulangi');`, [txnId]),
       /sudah dibatalkan/,
     );
   });
@@ -128,7 +131,7 @@ test('P2-03 ledger: otorisasi & penjagaan jalur tulis stok', async (t) => {
     const sale = await sell(db, ids, { qty: 1 });
     await expectError(
       () =>
-        db.query(`SELECT public.void_transaction($1, 'Coba kasir');`, [
+        db.query(`SELECT public.void_transaction_v2($1, 'Coba kasir');`, [
           sale.rows[0].payload.id,
         ]),
       /Akses ditolak/,

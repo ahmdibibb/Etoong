@@ -10,6 +10,7 @@ import {
   openDefaultRegisterShift,
   recordCashMovementV2,
   seedStore,
+  voidTransactionV2,
 } from './phase2_helpers.mjs';
 
 async function sell(db, ids, { qty = 1, method = 'Cash', key = null } = {}) {
@@ -89,9 +90,7 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
   await t.test('void tunai mengembalikan kas sesuai transaksi sah', async () => {
     const cashSale = await sell(db, ids, { qty: 1, method: 'Cash' });
     await actAs(db, ids.owner);
-    await db.query(`SELECT public.void_transaction($1, 'Salah tekan');`, [
-      cashSale.rows[0].payload.id,
-    ]);
+    await voidTransactionV2(db, cashSale.rows[0].payload.id, 'Salah tekan');
 
     // Transaksi tunai sah setelah void: total tunai sah menjadi 2 x 18.000.
     await actAs(db, ids.cashier);
@@ -164,7 +163,10 @@ test('P2-09/10 shift: rekonsiliasi tunai vs non-tunai (T12)', async (t) => {
     await actAs(db, ids.cashier);
     // Kasir tidak punya izin pos.void sama sekali.
     await expectError(
-      () => db.query(`SELECT public.void_transaction($1, 'Coba');`, [rows.rows[0].id]),
+      () =>
+        db.query(`SELECT public.void_transaction_v2($1, 'Coba');`, [
+          rows.rows[0].id,
+        ]),
       /Akses ditolak/,
     );
   });

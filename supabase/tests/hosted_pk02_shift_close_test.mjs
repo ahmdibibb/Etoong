@@ -588,7 +588,7 @@ async function main() {
     assert.equal(first.close_report_version, 1);
     assert.equal(first.post_close_corrections.count, 0);
 
-    const voided = await rpcOk(jwtOwner, 'void_transaction', {
+    const voided = await rpcOk(jwtOwner, 'void_transaction_v2', {
       p_transaction_id: sale.id,
       p_reason: 'Koreksi setelah tutup (PK02 smoke)',
     });

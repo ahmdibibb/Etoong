@@ -8,15 +8,18 @@ void main() {
       expect(owner, equals(Perm.labels.keys.toSet()));
     });
 
-    test('manajer tidak boleh mengubah pengaturan toko, pajak, atau staf', () {
-      final manager = Perm.rolePermissions[StoreRole.manager]!.toSet();
-      expect(manager.contains(Perm.staffManage), isFalse);
-      expect(manager.contains(Perm.storeTax), isFalse);
-      expect(manager.contains(Perm.storeSettings), isFalse);
-      // Tapi tetap boleh operasional.
-      expect(manager.contains(Perm.purchasingReceive), isTrue);
-      expect(manager.contains(Perm.opnameApprove), isTrue);
-    });
+    test(
+      'manajer mengelola staf terbatas tanpa pengaturan toko atau pajak',
+      () {
+        final manager = Perm.rolePermissions[StoreRole.manager]!.toSet();
+        expect(manager.contains(Perm.staffManage), isTrue);
+        expect(manager.contains(Perm.storeTax), isFalse);
+        expect(manager.contains(Perm.storeSettings), isFalse);
+        // Tapi tetap boleh operasional.
+        expect(manager.contains(Perm.purchasingReceive), isTrue);
+        expect(manager.contains(Perm.opnameApprove), isTrue);
+      },
+    );
 
     test('kasir hanya POS, lihat stok, dan shift miliknya', () {
       final cashier = Perm.rolePermissions[StoreRole.cashier]!.toSet();
@@ -25,6 +28,8 @@ void main() {
       expect(cashier.contains(Perm.inventoryAdjust), isFalse);
       expect(cashier.contains(Perm.opnamePost), isFalse);
       expect(cashier.contains(Perm.purchasingReceive), isFalse);
+      expect(cashier.contains(Perm.expensesRecord), isTrue);
+      expect(cashier.contains(Perm.expensesManage), isFalse);
       expect(cashier.contains(Perm.shiftOpen), isTrue);
       expect(cashier.contains(Perm.shiftManage), isFalse);
     });
@@ -55,6 +60,7 @@ void main() {
     });
 
     test('setiap kunci izin punya label dan setiap peran punya label', () {
+      expect(Perm.labels.length, 28);
       for (final key in Perm.rolePermissions.values.expand((e) => e)) {
         expect(Perm.labels.containsKey(key), isTrue, reason: key);
       }

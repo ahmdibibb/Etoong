@@ -10,6 +10,7 @@ import {
   createPhase2Database,
   expectError,
   seedStore,
+  voidTransactionV2,
 } from './phase2_helpers.mjs';
 
 const migrationsUrl = new URL('../migrations/', import.meta.url);
@@ -1057,9 +1058,7 @@ test('B3 reconciliation: kas per register terisolasi, movement idempotent, force
   assert.equal(audit.rows[0].detail.manager_override_reason, 'Kasir berhalangan');
 
   await actAs(db, ids.owner);
-  await db.query(`SELECT public.void_transaction($1, 'Refund setelah tutup');`, [
-    cashSaleA.id,
-  ]);
+  await voidTransactionV2(db, cashSaleA.id, 'Refund setelah tutup');
   const closedSummary = (
     await db.query(`SELECT public.get_cash_shift_summary_v2($1) AS payload;`, [
       shiftA.id,

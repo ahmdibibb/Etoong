@@ -22,7 +22,7 @@ supabase/
 
 ## Migration aktif
 
-Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, laporan keuangan M3, koreksi shift/sumber dana M2D, dan hardening data PK-03.
+Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, laporan keuangan M3, koreksi shift/sumber dana M2D, hardening data PK-03, PIN server PK-06a, laporan tutup kasir PK-02, dan penegakan role PK-04a.
 
 `deferred_migrations/` sekarang kosong. Enforce dipindahkan ke `migrations/20261112000100_phase3_register_enforce.sql` (setelah Phase 5) dan sudah diterapkan ke hosted `Etoong Dev`.
 
@@ -229,6 +229,28 @@ push terpisah. Paket bukti:
   `pin_hash` tertutup, fungsi definer sesuai ACL, dan row count 33/33 tidak
   berubah. Smoke tulis serta uji JWT/RLS hosted dengan sesi pengguna belum
   dijalankan.
+
+## Penegakan role PK-04a
+
+`20261118000000_phase2_14_role_enforcement.sql` adalah migration lokal ke-27.
+Migration ini belum diterapkan ke hosted.
+
+- Matriks akhir memuat 28 izin dan 76 pasangan role-izin. Izin baru:
+  `expenses.record` dan `expenses.manage`.
+- Mutasi pengeluaran dan kategori hanya lewat `record_expense_v1`,
+  `delete_expense_v1`, `create_expense_category_v1`, dan
+  `delete_expense_category_v1`. DML langsung dicabut dari role API.
+- `pos.discount`, `products.price.edit`, `store.tax`, dan
+  `attendance.report` ditegakkan di server.
+- Manajer memegang `staff.manage`, tetapi tidak dapat mengelola target
+  Manager atau Owner dan tidak dapat menetapkan role tersebut.
+- `void_transaction_v2` memeriksa transaksi sebelum mengonsumsi bukti PIN.
+  Fungsi lama `void_transaction` selalu mengembalikan `0A000`.
+- Preflight menerima 70 baris sebelum migration atau 76 baris setelahnya,
+  sehingga replay aman. Postflight mewajibkan 76 baris.
+
+SHA-256 migration:
+`d5f5758ab464c2ac21e3d9f42184c9e4129ac01d5e398f11f695bfbd94ffb662`.
 
 ## Fresh database
 

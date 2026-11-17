@@ -20,6 +20,11 @@ beku, PIN step-up tutup kasir, gate Buka Kasir). Smoke tulis hosted lulus
 `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md`. Status bukan `device tested`,
 `UAT passed`, atau `production ready`; build aplikasi baru belum dirilis.
 
+PK-04a Fase A sudah selesai lokal. Migration ke-27
+`20261118000000_phase2_14_role_enforcement.sql` dan klien Flutter kompatibel
+sudah disiapkan, tetapi hosted belum disentuh. Fase B memerlukan approval
+tertulis terpisah.
+
 ## Menjalankan aplikasi
 
 ```powershell

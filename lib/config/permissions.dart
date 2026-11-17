@@ -28,6 +28,9 @@ class Perm {
   static const String inventoryView = 'inventory.view';
   static const String inventoryAdjust = 'inventory.adjust';
 
+  static const String expensesRecord = 'expenses.record';
+  static const String expensesManage = 'expenses.manage';
+
   static const String opnameCount = 'opname.count';
   static const String opnameReview = 'opname.review';
   static const String opnameApprove = 'opname.approve';
@@ -59,6 +62,8 @@ class Perm {
     purchasingReceive: 'Menerima barang',
     inventoryView: 'Melihat stok & mutasi',
     inventoryAdjust: 'Menyesuaikan stok',
+    expensesRecord: 'Mencatat pengeluaran',
+    expensesManage: 'Mengelola & menghapus pengeluaran',
     opnameCount: 'Menghitung stok opname',
     opnameReview: 'Mereview stok opname',
     opnameApprove: 'Menyetujui stok opname',
@@ -91,6 +96,8 @@ class Perm {
       purchasingReceive,
       inventoryView,
       inventoryAdjust,
+      expensesRecord,
+      expensesManage,
       opnameCount,
       opnameReview,
       opnameApprove,
@@ -106,6 +113,7 @@ class Perm {
       attendanceReport,
     ],
     'manager': [
+      staffManage,
       posSell,
       posVoid,
       posDiscount,
@@ -116,6 +124,8 @@ class Perm {
       purchasingReceive,
       inventoryView,
       inventoryAdjust,
+      expensesRecord,
+      expensesManage,
       opnameCount,
       opnameReview,
       opnameApprove,
@@ -134,6 +144,7 @@ class Perm {
       posSell,
       posDiscount,
       inventoryView,
+      expensesRecord,
       shiftOpen,
       shiftClose,
       shiftCashMovement,
@@ -151,12 +162,7 @@ class Perm {
       attendanceView,
       attendanceClock,
     ],
-    'staff': [
-      inventoryView,
-      opnameCount,
-      attendanceView,
-      attendanceClock,
-    ],
+    'staff': [inventoryView, opnameCount, attendanceView, attendanceClock],
   };
 }
 

@@ -91,11 +91,16 @@ export async function expectError(fn, matcher) {
 export async function openDefaultRegisterShift(
   db,
   ids,
-  { openingCash = 0, notes = null, key = `open-${crypto.randomUUID()}` } = {},
+  {
+    registerId = ids.store,
+    openingCash = 0,
+    notes = null,
+    key = `open-${crypto.randomUUID()}`,
+  } = {},
 ) {
   return db.query(
     `SELECT public.open_cash_shift_v2($1, $2, $3, $4) AS payload;`,
-    [ids.store, openingCash, notes, key],
+    [registerId, openingCash, notes, key],
   );
 }
 
@@ -245,6 +250,31 @@ export async function closeShiftV3(
       managerOverrideReason,
     ],
   );
+}
+
+/**
+ * Batalkan transaksi lewat kontrak final `void_transaction_v2`.
+ *
+ * Bukti PIN disiapkan otomatis untuk pelaku aktif (lihat `grantPinProof`)
+ * supaya test lama yang menguji angka/izin/ledger tidak perlu tahu detail PIN.
+ * Test kontrak PIN memakai `db.query` langsung agar tidak dibantu helper ini.
+ */
+export async function voidTransactionV2(
+  db,
+  transactionId,
+  reason = 'Salah input',
+  { pinPurpose = 'void_transaction' } = {},
+) {
+  await asFixtureOwner(db, async () => {
+    const actor = await db.query(`SELECT auth.uid() AS uid;`);
+    if (actor.rows[0]?.uid && pinPurpose) {
+      await grantPinProof(db, actor.rows[0].uid, pinPurpose);
+    }
+  });
+  return db.query(`SELECT public.void_transaction_v2($1, $2) AS payload;`, [
+    transactionId,
+    reason,
+  ]);
 }
 
 /** Pratinjau tutup shift (read-only, tanpa PIN). */

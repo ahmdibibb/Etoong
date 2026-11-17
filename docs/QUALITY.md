@@ -412,6 +412,30 @@ smoke tulis".
 - Paket review lengkap: `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md`
   bagian 12–18.
 
+### PK-04a Fase A: penegakan role server
+
+Status: **implemented** dan **verified locally**. Hosted belum disentuh.
+
+- Bukti merah awal: test penegakan role 66 test, 13 lulus, 53 gagal; paritas
+  izin gagal karena klien masih memuat 26 izin.
+- Test khusus PK-04a: **82/82 lulus**. Paritas seed dan klien: **1/1 lulus**,
+  28 izin dan 76 pasangan role-izin.
+- `test:pglite`: **358/358 lulus** pada 22 berkas test.
+- `build:fresh`: **42 sumber, 35 tabel, 152 fungsi**.
+- `smoke:fresh`: PASS untuk register, shift, penjualan, Saved Order, stok, dan
+  ledger.
+- T9 Flutter memakai `void_transaction_v2` setelah verifikasi PIN, serta RPC
+  baru untuk hapus pengeluaran dan mutasi kategori. Test terarah Flutter
+  **22/22 lulus** dan analyze terarah 0 isu.
+- Toleransi skew `amr` pada skrip hosted menjadi `ageSeconds >= -5`.
+  Skrip hosted tidak dijalankan pada Fase A.
+- `flutter analyze`: **0 isu**.
+- `flutter test`: **538/538 lulus**.
+- `tool/verify.sh` melalui Git Bash: **exit 0**; analyze 0 isu, redaction guard
+  lulus, dan 538 test Flutter hijau.
+- `git diff --check`: **exit 0**; hanya peringatan normalisasi LF ke CRLF.
+- Paket review: `docs/PK04A_ROLE_ENFORCEMENT_DB_PUSH_REVIEW.md`.
+
 ### Perbaikan overflow Rekap Kas dan Absensi
 
 Test layout sebelumnya memakai `_drainOverflowExceptions` yang membuang exception overflow, sehingga diagnostic muncul tetapi test tetap hijau. Itu dihapus dan diganti `_expectNoOverflow` yang menggagalkan test.

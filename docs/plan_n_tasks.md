@@ -365,14 +365,20 @@ Rancangan A0 disetujui PO (`docs/PK02_DESIGN.md`); Fase A selesai sampai T7 dan 
 
 **Tujuan:** setiap hak di matriks Blueprint 3.4 ditegakkan di server dan UI. **Menutup:** `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, `P-15`, `P-22`. **Bergantung pada:** PK-03. **Dipecah** menjadi dua sub-paket.
 
-**PK-04a (database)**
-- [ ] **PK-04a.T1** Test merah per baris matriks yang berubah (yang tidak berhak ditolak server).
-- [ ] **PK-04a.T2** Izin baru `expenses.record` (Pemilik, Manajer, Kasir) dan `expenses.manage` (Pemilik, Manajer). `record_expense_v1` memakai `expenses.record`; hapus pengeluaran dan kelola kategori pengeluaran memakai `expenses.manage`. `WITH CHECK created_by = auth.uid()`. Menutup `S-06`.
-- [ ] **PK-04a.T3** Jadikan izin mati nyata di server: `pos.discount`, `products.price.edit` (Gudang mengisi harga awal saat membuat produk; mengubah harga produk yang ada butuh izin ini, dijaga trigger), `store.tax`, `attendance.report`. Menutup `S-07`.
-- [ ] **PK-04a.T4** `staff.manage` masuk seed Manajer dengan batas di server: Manajer ditolak bila target atau role baru adalah Manajer atau Pemilik (`D-08`). Reset PIN Manajer hanya oleh Pemilik.
-- [ ] **PK-04a.T5** Register: mutasi memakai `store.settings`, melihat memakai `shift.manage` (bukan cek role `owner`). Menutup `S-09`.
-- [ ] **PK-04a.T6** Audit: harga produk, pengaturan toko dan pajak, supplier, operasi karyawan, pengeluaran, aksi organisasi dan cabang (`S-14`, `S-08`, `D-09`).
-- [ ] **PK-04a.T7** Perbarui matriks Blueprint 3.4, seed, `lib/config/permissions.dart`, dan test sehingga empat tempat selaras.
+**PK-04a (database + kompatibilitas Flutter minimum)**
+- [x] **PK-04a.T1** Test merah per baris matriks yang berubah (yang tidak berhak ditolak server).
+- [x] **PK-04a.T2** Izin baru `expenses.record` (Pemilik, Manajer, Kasir) dan `expenses.manage` (Pemilik, Manajer). `record_expense_v1` memakai `expenses.record`; hapus pengeluaran dan kelola kategori pengeluaran memakai `expenses.manage`. `WITH CHECK created_by = auth.uid()`. Menutup `S-06`.
+- [x] **PK-04a.T3** Jadikan izin mati nyata di server: `pos.discount`, `products.price.edit` (Gudang mengisi harga awal saat membuat produk; mengubah harga produk yang ada butuh izin ini, dijaga trigger), `store.tax`, `attendance.report`. Menutup `S-07`.
+- [x] **PK-04a.T4** `staff.manage` masuk seed Manajer dengan batas di server: Manajer ditolak bila target atau role baru adalah Manajer atau Pemilik (`D-08`). Reset PIN Manajer hanya oleh Pemilik.
+- [x] **PK-04a.T5** Register: mutasi memakai `store.settings`, melihat memakai `shift.manage` (bukan cek role `owner`). Menutup `S-09`.
+- [x] **PK-04a.T6** Audit: harga produk, pengaturan toko dan pajak, supplier, operasi karyawan, pengeluaran, aksi organisasi dan cabang (`S-14`, `S-08`, `D-09`).
+- [x] **PK-04a.T7** Perbarui matriks Blueprint 3.4, seed, `lib/config/permissions.dart`, dan test sehingga empat tempat selaras.
+- [x] **PK-04a.T8** Void transaksi memakai `void_transaction_v2` dengan bukti PIN sekali pakai. Transaksi divalidasi sebelum bukti dikonsumsi; kontrak lama menjadi stub `0A000`.
+- [x] **PK-04a.T9** Flutter minimum memakai empat RPC baru, meminta PIN saat void, dan memetakan error `42501`, `0A000`, `P0002`, serta `23514`. Gate rute dan drawer tetap PK-04b.
+
+**Status 17 November 2026:** Fase A diimplementasikan dan diverifikasi lokal.
+Migration baru belum diterapkan ke hosted. Fase B menunggu approval tertulis
+terpisah; build aplikasi baru dirilis setelah Fase B.
 
 **PK-04b (Flutter)**
 - [ ] **PK-04b.T1** Gate rute dan menu sesuai Blueprint 3.4 dan Lampiran B (rute yang saat ini tanpa guard: `/pos`, `/cart`, `/products*`, `/all-transactions`, `/rekap-kas*`, `/stock-opname*`, `/branches`, `/reports`, `/settings*`).

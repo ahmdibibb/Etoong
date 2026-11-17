@@ -297,7 +297,7 @@ async function main() {
       const timestamp = Number(passwordEntry.timestamp);
       assert.ok(Number.isFinite(timestamp), 'amr password harus punya timestamp');
       const ageSeconds = Math.floor(Date.now() / 1000) - timestamp;
-      assert.ok(ageSeconds >= 0, `timestamp amr di masa depan: ${ageSeconds}s`);
+      assert.ok(ageSeconds >= -5, `timestamp amr terlalu jauh di masa depan: ${ageSeconds}s`);
       assert.ok(
         ageSeconds <= 15 * 60,
         `amr password lebih dari 15 menit: ${ageSeconds}s`,

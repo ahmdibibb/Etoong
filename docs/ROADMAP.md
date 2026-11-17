@@ -141,6 +141,19 @@ Laporan tutup kasir yang dicetak, PIN khusus tutup kasir, dan gate "Buka Kasir" 
 
 **Status 2026-11-17: Fase A dan Fase B PK-02 selesai; `Deployed ke Etoong Dev`.** Migration `20261117000000_phase2_13_shift_close_report.sql` (SHA-256 `80ecf555…44bc9`) menambah laporan tutup kasir beku (`close_report` + `close_report_version`), PIN step-up dengan TTL per tujuan dan satu bukti hidup per pengguna+tujuan, `close_cash_shift_v3`/`preview_shift_close`/`get_shift_close_report` dengan satu penyusun bersama, trigger guard yang tetap berlaku untuk `service_role`/`postgres`, dan penutupan jalur tutup lama (`0A000`). Flutter: alur tutup 4 langkah (PIN → hitung uang → konfirmasi → pratinjau) dengan cetak dari respons final, gate "Buka Kasir" di POS yang hanya mengunci peran ber-`shift.open`, cetak thermal 58/80 mm dan PDF. Gate lokal: `flutter analyze` 0 isu, `flutter test` 533/533, PGlite 275/275, build/smoke fresh dan `tool/verify.sh` lulus. Gate hosted 17 November 2026: backup `20261116_151208_pra_PK02`, dry-run tepat satu migration, `db push` tanpa error, history **26/26** tanpa mismatch, verifikasi pasca-push read-only lulus, smoke tulis PK-02 **18/18**, regresi Phase 4/5 29/29, enforce 9/9, v2 register 21/21, PK-06a 8/9 (kegagalan `amr` murni skew jam server). Sisa fixture yang ditahan ledger append-only dilaporkan persis di `docs/PK02_SHIFT_CLOSE_REPORT_DB_PUSH_REVIEW.md` bagian 17.2. Build aplikasi baru belum dirilis; status bukan `device tested`, `UAT passed`, atau `production ready`. Bergantung pada PK-01 (angka shift dari server) dan PK-06a (PIN server), keduanya sudah deployed.
 
+## M2F. Penegakan role server PK-04a
+
+PK-04a menutup jalur otorisasi yang sebelumnya hanya digate di UI. Server
+menegakkan izin pengeluaran, diskon, harga jual, pajak, rekap absensi,
+pengelolaan register, dan batas target Manajer saat mengelola staf. Void
+transaksi memerlukan bukti PIN sekali pakai.
+
+**Status 2026-11-17: Fase A selesai dan terverifikasi lokal.** Migration
+`20261118000000_phase2_14_role_enforcement.sql` replay-safe dan menghasilkan
+28 izin serta 76 pasangan role-izin. Flutter minimum sudah memakai empat RPC
+baru dan PIN untuk void. Hosted belum disentuh; Fase B menunggu approval
+tertulis terpisah. PK-04b tetap menangani gate rute, drawer, dan ganti cabang.
+
 ## M3. Dashboard, laporan, dan Excel
 
 - Pindahkan agregasi penting ke RPC server.

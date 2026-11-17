@@ -10,7 +10,70 @@ import '../../../providers/report_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../utils/date_format.dart';
+import '../../../features/pin/providers/pin_providers.dart';
+import '../../../features/pin/widgets/pin_pad.dart';
 import 'package:intl/intl.dart';
+
+class VoidPinPrompt extends ConsumerStatefulWidget {
+  final VoidCallback onVerified;
+
+  const VoidPinPrompt({super.key, required this.onVerified});
+
+  @override
+  ConsumerState<VoidPinPrompt> createState() => _VoidPinPromptState();
+}
+
+class _VoidPinPromptState extends ConsumerState<VoidPinPrompt> {
+  bool _isLoading = false;
+  String? _message;
+
+  Future<void> _verify(String pin) async {
+    setState(() {
+      _isLoading = true;
+      _message = null;
+    });
+
+    try {
+      final result = await ref
+          .read(pinRepositoryProvider)
+          .verify(pin, purpose: 'void_transaction');
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (result.ok) {
+        widget.onVerified();
+      } else {
+        setState(() => _message = result.message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _message = 'Gagal memverifikasi PIN. Periksa koneksi lalu coba lagi.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Masukkan PIN Anda untuk membatalkan transaksi.',
+          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 12),
+        PinPad(
+          isLoading: _isLoading,
+          statusMessage: _message,
+          onStatusShown: () => setState(() => _message = null),
+          onPinSubmitted: _verify,
+        ),
+      ],
+    );
+  }
+}
 
 /// Shows a detailed bottom sheet for a completed transaction,
 /// with full item breakdown and a reprint button.
@@ -51,9 +114,7 @@ class TransactionDetailSheet extends ConsumerWidget {
     final dotColor = isCash
         ? const Color(0xFF4ADE80)
         : (isTransfer ? const Color(0xFFA855F7) : const Color(0xFF3B82F6));
-    final statusLabel = PaymentMethods.toUiLabel(
-      transaction.paymentMethod,
-    );
+    final statusLabel = PaymentMethods.toUiLabel(transaction.paymentMethod);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.75,
@@ -564,7 +625,7 @@ class TransactionDetailSheet extends ConsumerWidget {
     );
   }
 
-  /// Minta alasan pembatalan, lalu panggil RPC `void_transaction`.
+  /// Minta alasan dan bukti PIN, lalu panggil RPC `void_transaction_v2`.
   ///
   /// RPC akan menandai transaksi `voided`, mencatat alasan + pelakunya, dan
   /// mengembalikan stok produk bila inventaris toko aktif. Karena semua
@@ -573,6 +634,8 @@ class TransactionDetailSheet extends ConsumerWidget {
   Future<void> _confirmVoid(BuildContext context, WidgetRef ref) async {
     final reason = await _askVoidReason(context);
     if (reason == null || !context.mounted) return;
+    final pinVerified = await _askVoidPin(context);
+    if (pinVerified != true || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -597,11 +660,44 @@ class TransactionDetailSheet extends ConsumerWidget {
     } catch (e) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Gagal membatalkan transaksi: $e'),
+          content: Text(_voidErrorMessage(e)),
           backgroundColor: AppColors.error,
         ),
       );
     }
+  }
+
+  Future<bool?> _askVoidPin(BuildContext context) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Konfirmasi PIN'),
+        content: VoidPinPrompt(
+          onVerified: () => Navigator.pop(dialogContext, true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _voidErrorMessage(Object error) {
+    final text = error.toString();
+    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
+    final serverMessage =
+        match?.group(1)?.trim() ?? text.replaceFirst('Exception: ', '');
+
+    if (text.contains('0A000')) {
+      return 'Perbarui aplikasi untuk membatalkan transaksi.';
+    }
+    if (text.contains('42501')) {
+      return 'PIN salah atau kedaluwarsa, atau Anda tidak memiliki izin.';
+    }
+    return serverMessage;
   }
 
   /// Dialog alasan pembatalan. Mengembalikan `null` bila pengguna menolak.

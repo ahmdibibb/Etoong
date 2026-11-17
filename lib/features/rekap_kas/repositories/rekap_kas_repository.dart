@@ -46,20 +46,20 @@ class RekapKasRepository {
     }
   }
 
-  /// Buat kategori pengeluaran baru untuk toko aktif.
-  /// `store_id` diisi otomatis oleh trigger DB.
+  /// Buat kategori pengeluaran baru untuk toko aktif lewat RPC berizin.
   Future<ExpenseCategory> createCategory({
     required String name,
     String? icon,
   }) async {
     try {
-      final response = await _supabase
-          .from(SupaTables.expenseCategories)
-          .insert({'name': name, 'icon': icon, 'is_default': false})
-          .select('id, name, icon, is_default, store_id')
-          .single();
+      final response = await _supabase.rpc(
+        'create_expense_category_v1',
+        params: {'p_name': name, 'p_icon': icon},
+      );
 
-      return ExpenseCategory.fromJson(response);
+      return ExpenseCategory.fromJson(
+        Map<String, dynamic>.from(response as Map),
+      );
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error creating category',
@@ -74,10 +74,10 @@ class RekapKasRepository {
   /// Hapus kategori. Gagal (FK RESTRICT) bila masih dipakai pengeluaran.
   Future<void> deleteCategory(String id) async {
     try {
-      await _supabase
-          .from(SupaTables.expenseCategories)
-          .delete()
-          .eq('id', id);
+      await _supabase.rpc(
+        'delete_expense_category_v1',
+        params: {'p_category_id': id},
+      );
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error deleting category',
@@ -202,7 +202,7 @@ class RekapKasRepository {
         throw Exception('Hanya pengeluaran hari ini yang bisa dihapus');
       }
 
-      await _supabase.from(SupaTables.dailyExpenses).delete().eq('id', id);
+      await _supabase.rpc('delete_expense_v1', params: {'p_expense_id': id});
 
       AppLogger.info('Expense deleted successfully', tag: 'RekapKasRepository');
     } catch (e, stackTrace) {
@@ -220,10 +220,26 @@ class RekapKasRepository {
   ///
   /// Pemetaan pesan terpusat menyusul di PK-07; untuk sekarang hanya membuang
   /// pembungkus `PostgrestException(...)` agar pesan penolakan server terbaca.
-  static String serverMessage(Object error) {
+  static String serverMessage(
+    Object error, {
+    String? permissionDenied,
+    String? notFound,
+  }) {
     final text = error.toString();
     final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-    return match?.group(1)?.trim() ?? text.replaceFirst('Exception: ', '');
+    final message =
+        match?.group(1)?.trim() ?? text.replaceFirst('Exception: ', '');
+
+    if (text.contains('0A000')) {
+      return 'Perbarui aplikasi untuk melanjutkan.';
+    }
+    if (text.contains('42501') && permissionDenied != null) {
+      return permissionDenied;
+    }
+    if (text.contains('P0002') && notFound != null) {
+      return notFound;
+    }
+    return message;
   }
 
   // ============================================
