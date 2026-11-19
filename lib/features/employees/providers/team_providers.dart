@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../config/permissions.dart';
 import '../../../providers/auth_epoch_provider.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../models/team_member.dart';
 import '../services/employee_service.dart';
@@ -24,6 +26,19 @@ enum TeamStatusFilter {
     TeamStatusFilter.locked => member.status == 'locked',
   };
 }
+
+final hasEmailMembersProvider = Provider<bool>((ref) {
+  if (!ref.watch(canProvider(Perm.staffManage))) return false;
+  final team = ref.watch(teamListProvider);
+  return !team.hasError &&
+      (team.value?.any(
+            (member) =>
+                member.hasAccount &&
+                !member.isInternal &&
+                member.role != StoreRole.owner,
+          ) ??
+          false);
+});
 
 class TeamStatusFilterNotifier extends Notifier<TeamStatusFilter> {
   @override

@@ -7,7 +7,7 @@ void main() {
     test('anonymous deep link cannot enter private route', () {
       expect(
         redirectForAccess(access: AppAccessState.anonymous, location: '/pos'),
-        '/onboarding',
+        '/login',
       );
     });
 
@@ -19,6 +19,50 @@ void main() {
           email: 'owner@example.com',
         ),
         '/verify-email?email=owner%40example.com',
+      );
+    });
+
+    test(
+      'registered device defaults to name login and allows email fallback',
+      () {
+        for (final (location, target) in [
+          ('/pos', '/device-login'),
+          ('/auth-loading', '/device-login'),
+          ('/device-login', null),
+          ('/login', null),
+        ]) {
+          expect(
+            redirectForAccess(
+              access: AppAccessState.needsDeviceLogin,
+              location: location,
+            ),
+            target,
+          );
+        }
+      },
+    );
+
+    test('temporary PIN blocks private routes until it is changed', () {
+      expect(
+        redirectForAccess(
+          access: AppAccessState.needsPinChange,
+          location: '/pos',
+        ),
+        '/change-pin',
+      );
+      expect(
+        redirectForAccess(
+          access: AppAccessState.needsPinChange,
+          location: '/change-pin',
+        ),
+        isNull,
+      );
+      expect(
+        redirectForAccess(
+          access: AppAccessState.ready,
+          location: '/change-pin',
+        ),
+        '/dashboard',
       );
     });
 
@@ -66,7 +110,10 @@ void main() {
 
     test('account without PIN is held at set PIN', () {
       expect(
-        redirectForAccess(access: AppAccessState.needsPin, location: '/dashboard'),
+        redirectForAccess(
+          access: AppAccessState.needsPin,
+          location: '/dashboard',
+        ),
         '/set-pin',
       );
       expect(
@@ -74,7 +121,10 @@ void main() {
         '/set-pin',
       );
       expect(
-        redirectForAccess(access: AppAccessState.needsPin, location: '/set-pin'),
+        redirectForAccess(
+          access: AppAccessState.needsPin,
+          location: '/set-pin',
+        ),
         isNull,
       );
       expect(

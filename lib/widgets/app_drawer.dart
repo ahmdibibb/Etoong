@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../config/app_navigation.dart';
 import '../config/feature_flags.dart';
+import '../features/employees/providers/team_providers.dart';
 import '../providers/auth_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
@@ -152,6 +153,7 @@ class AppDrawer extends ConsumerWidget {
         branches: branchesAsync.value,
         isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
         isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
+        hasEmailMembers: ref.watch(hasEmailMembersProvider),
       ),
     );
     final activeUri = Uri.parse(activeRoute);

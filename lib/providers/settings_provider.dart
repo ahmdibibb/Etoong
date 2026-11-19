@@ -19,6 +19,9 @@ class SettingsState {
   /// stores.inventory_enabled — fitur stok/inventaris per toko. Default OFF.
   final bool inventoryEnabled;
 
+  /// stores.auto_lock_minutes — gembok layar diam. 0 = mati.
+  final int autoLockMinutes;
+
   // ── Preferensi lokal (SharedPreferences, per toko) ──
   final String taxName;
   final String receiptType;
@@ -72,6 +75,7 @@ class SettingsState {
     this.printerName,
     this.isLoaded = false,
     this.inventoryEnabled = false,
+    this.autoLockMinutes = 5,
     this.dineInEnabled = true,
     this.takeAwayEnabled = true,
     this.deliveryEnabled = false,
@@ -121,6 +125,7 @@ class SettingsState {
     String? taxName,
     double? taxRate,
     bool? inventoryEnabled,
+    int? autoLockMinutes,
     String? receiptType,
     String? printerMacAddress,
     String? printerName,
@@ -158,6 +163,7 @@ class SettingsState {
       taxName: taxName ?? this.taxName,
       taxRate: taxRate ?? this.taxRate,
       inventoryEnabled: inventoryEnabled ?? this.inventoryEnabled,
+      autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
       receiptType: receiptType ?? this.receiptType,
       printerMacAddress: printerMacAddress ?? this.printerMacAddress,
       printerName: printerName ?? this.printerName,
@@ -295,6 +301,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
           doubleVal('taxRate', 11.0),
       inventoryEnabled:
           (store?['inventory_enabled'] as bool?) ?? boolean('inventoryEnabled', false),
+      autoLockMinutes: (store?['auto_lock_minutes'] as num?)?.toInt() ?? 5,
       taxName: str('taxName', 'PPN'),
       receiptType: str('receiptType', 'Pembayaran'),
       printerMacAddress: prefs.getString(_scoped(scope, 'printerMacAddress')),
@@ -562,6 +569,22 @@ class SettingsNotifier extends Notifier<SettingsState> {
   /// Toggle fitur manajemen stok/inventaris untuk toko aktif.
   Future<bool> updateInventoryEnabled(bool enabled) {
     return updateSettings(state.copyWith(inventoryEnabled: enabled));
+  }
+
+  Future<bool> updateAutoLockMinutes(int minutes) async {
+    final storeId = state.storeId;
+    if (storeId == null) return false;
+    try {
+      await _storeService.updateStore(storeId, {'auto_lock_minutes': minutes});
+      state = state.copyWith(autoLockMinutes: minutes);
+      return true;
+    } catch (e) {
+      AppLogger.error(
+        'Gagal menyimpan kunci otomatis: $e',
+        tag: 'SettingsNotifier',
+      );
+      return false;
+    }
   }
 
   void updatePrinter(String? mac, String? name) {

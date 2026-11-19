@@ -1,0 +1,302 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../providers/connectivity_provider.dart';
+import '../../../providers/rbac_provider.dart';
+import '../../../providers/settings_provider.dart';
+import '../../../utils/date_format.dart';
+import '../models/device_models.dart';
+import '../providers/device_providers.dart';
+
+const _autoLockOptions = [0, 1, 2, 5, 10, 15];
+
+/// Pengaturan perangkat terdaftar dan gembok otomatis. Hanya Pemilik.
+class DeviceSettingsScreen extends ConsumerWidget {
+  const DeviceSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(currentRoleProvider) != 'owner') {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Perangkat')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Hanya Pemilik yang dapat mengelola perangkat.'),
+          ),
+        ),
+      );
+    }
+
+    final devices = ref.watch(registeredDevicesProvider);
+    final offline = ref.watch(isOfflineProvider);
+    final minutes = ref.watch(
+      settingsProvider.select((settings) => settings.autoLockMinutes),
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Perangkat'),
+        actions: [
+          IconButton(
+            tooltip: 'Daftarkan perangkat ini',
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            onPressed: offline ? null : () => _register(context, ref),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (offline)
+            const Text('Sambungkan ke internet untuk mengubah perangkat.'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Kunci otomatis'),
+            subtitle: const Text('Layar terkunci setelah tidak ada interaksi.'),
+            trailing: DropdownButton<int>(
+              value: minutes,
+              items: [
+                for (final value in _autoLockOptions)
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text(value == 0 ? 'Mati' : '$value menit'),
+                  ),
+              ],
+              onChanged: offline
+                  ? null
+                  : (value) async {
+                      if (value == null) return;
+                      final ok = await ref
+                          .read(settingsProvider.notifier)
+                          .updateAutoLockMinutes(value);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Gagal menyimpan kunci otomatis.'),
+                          ),
+                        );
+                      }
+                    },
+            ),
+          ),
+          const Divider(height: 32),
+          const Text(
+            'Perangkat terdaftar',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          devices.when(
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(),
+              ),
+            ),
+            error: (_, _) => Column(
+              children: [
+                const Text('Daftar perangkat tidak dapat dimuat.'),
+                TextButton(
+                  onPressed: () => ref.invalidate(registeredDevicesProvider),
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
+            data: (list) => list.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text('Belum ada perangkat terdaftar.'),
+                  )
+                : Column(
+                    children: [
+                      for (final device in list)
+                        _DeviceTile(
+                          device: device,
+                          onRevoke: offline
+                              ? null
+                              : () => _revoke(context, ref, device),
+                          onUnlock: offline
+                              ? null
+                              : () => _unlock(context, ref, device),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _register(BuildContext context, WidgetRef ref) async {
+    final name = await _askInput(
+      context,
+      title: 'Nama perangkat',
+      action: 'Lanjut',
+    );
+    if (name == null || !context.mounted) return;
+    final password = await _askInput(
+      context,
+      title: 'Daftarkan $name',
+      action: 'Daftarkan',
+      password: true,
+    );
+    if (password == null || !context.mounted) return;
+
+    try {
+      await ref
+          .read(deviceServiceProvider)
+          .registerDevice(name: name.trim(), password: password);
+      if (context.mounted) {
+        ref.invalidate(registeredDevicesProvider);
+        ref.invalidate(deviceTokenProvider);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Perangkat terdaftar.')));
+      }
+    } catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _revoke(
+    BuildContext context,
+    WidgetRef ref,
+    RegisteredDevice device,
+  ) async {
+    final password = await _askInput(
+      context,
+      title: 'Cabut ${device.name}',
+      action: 'Cabut perangkat',
+      password: true,
+    );
+    if (password == null || !context.mounted) return;
+    try {
+      await ref
+          .read(deviceServiceProvider)
+          .revokeDevice(device.id, password: password);
+      if (context.mounted) {
+        ref.invalidate(registeredDevicesProvider);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${device.name} dicabut.')));
+      }
+    } catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _unlock(
+    BuildContext context,
+    WidgetRef ref,
+    RegisteredDevice device,
+  ) async {
+    final password = await _askInput(
+      context,
+      title: 'Buka blokir ${device.name}',
+      action: 'Buka blokir',
+      password: true,
+    );
+    if (password == null || !context.mounted) return;
+    try {
+      await ref
+          .read(deviceServiceProvider)
+          .unlockDevice(device.id, password: password);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${device.name} dibuka.')));
+      }
+    } catch (error) {
+      if (context.mounted) _showError(context, error);
+    }
+  }
+
+  void _showError(BuildContext context, Object error) {
+    final text = switch (error) {
+      PostgrestException(code: '23505') => 'Nama perangkat sudah dipakai.',
+      PostgrestException(code: '53400', details: final details) =>
+        DeviceApiException(429, retryAfter: int.tryParse('$details')).message,
+      _ => 'Aksi gagal. Periksa kata sandi dan koneksi.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+}
+
+class _DeviceTile extends StatelessWidget {
+  const _DeviceTile({
+    required this.device,
+    required this.onRevoke,
+    required this.onUnlock,
+  });
+
+  final RegisteredDevice device;
+  final VoidCallback? onRevoke;
+  final VoidCallback? onUnlock;
+
+  @override
+  Widget build(BuildContext context) {
+    final used = device.lastUsedAt == null
+        ? 'Belum pernah dipakai'
+        : 'Terakhir dipakai ${AppDateFormat.dateTimeShort.format(device.lastUsedAt!)}';
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.devices_other_rounded),
+      title: Text(device.name),
+      subtitle: Text(used),
+      trailing: PopupMenuButton<String>(
+        enabled: onRevoke != null && onUnlock != null,
+        onSelected: (value) {
+          if (value == 'revoke') onRevoke?.call();
+          if (value == 'unlock') onUnlock?.call();
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'unlock', child: Text('Buka blokir')),
+          PopupMenuItem(value: 'revoke', child: Text('Cabut perangkat')),
+        ],
+      ),
+    );
+  }
+}
+
+Future<String?> _askInput(
+  BuildContext context, {
+  required String title,
+  required String action,
+  bool password = false,
+}) {
+  var input = '';
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          autofocus: true,
+          obscureText: password,
+          autocorrect: !password,
+          enableSuggestions: !password,
+          maxLength: password ? null : 60,
+          decoration: InputDecoration(
+            labelText: password ? 'Kata sandi Pemilik' : 'Nama perangkat',
+          ),
+          onChanged: (value) =>
+              setState(() => input = password ? value : value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: input.isEmpty
+                ? null
+                : () => Navigator.of(dialogContext).pop(input),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ),
+  );
+}

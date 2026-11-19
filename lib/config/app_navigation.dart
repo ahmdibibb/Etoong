@@ -15,12 +15,14 @@ class NavigationContext {
     required this.branches,
     this.isRekapKasEnabled = true,
     this.isAttendanceEnabled = true,
+    this.hasEmailMembers = false,
   });
 
   final StoreAccess? access;
   final List<Branch>? branches;
   final bool isRekapKasEnabled;
   final bool isAttendanceEnabled;
+  final bool hasEmailMembers;
 }
 
 class AppDestination {
@@ -63,6 +65,7 @@ class AppDestination {
         anyOf.isEmpty || anyOf.any((permission) => access.can(permission));
     final hasAll = allOf.every(access.can);
     if (!hasAny || !hasAll) return false;
+    if (route == '/access' && !context.hasEmailMembers) return false;
 
     if (requiresBranchContext) {
       final branches = context.branches;
@@ -195,7 +198,6 @@ const appDestinations = <AppDestination>[
     patterns: [
       RoutePattern('/absensi'),
       RoutePattern('/absensi/rekap'),
-      RoutePattern('/absensi/karyawan'),
     ],
     anyOf: {Perm.attendanceView},
     feature: AppFeature.attendance,
@@ -221,6 +223,7 @@ const appDestinations = <AppDestination>[
       RoutePattern('/settings/receipt'),
       RoutePattern('/settings/registers'),
       RoutePattern('/settings/karyawan'),
+      RoutePattern('/settings/perangkat'),
     ],
     group: AppDestinationGroup.management,
   ),

@@ -16,6 +16,7 @@ class StoreService {
   static const String _columns =
       'id, name, address, phone, tax_enabled, tax_rate, '
       'inventory_enabled, owner_id, business_type, years_in_business, '
+      'auto_lock_minutes, '
       'onboarding_state, onboarding_completed_at, created_at, updated_at';
 
   /// Tolong baca toko dari `profiles.store_id` milik user yang login.

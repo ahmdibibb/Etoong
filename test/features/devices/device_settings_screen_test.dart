@@ -1,0 +1,151 @@
+import 'package:etoong/features/devices/models/device_models.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
+import 'package:etoong/features/devices/screens/device_settings_screen.dart';
+import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/providers/connectivity_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/providers/settings_provider.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Settings extends SettingsNotifier {
+  @override
+  SettingsState build() => SettingsState.initial();
+
+  @override
+  Future<bool> updateAutoLockMinutes(int minutes) async {
+    state = state.copyWith(autoLockMinutes: minutes);
+    return true;
+  }
+}
+
+class _Devices implements DeviceService {
+  final devices = [
+    RegisteredDevice(
+      id: 'existing',
+      name: 'Kasir Depan',
+      lastUsedAt: DateTime(2026, 11, 20, 10, 35),
+    ),
+  ];
+
+  @override
+  Future<List<RegisteredDevice>> listDevices() async => [...devices];
+
+  @override
+  Future<RegisteredDevice> registerDevice({
+    required String name,
+    required String password,
+  }) async {
+    final device = RegisteredDevice(id: 'new', name: name);
+    devices.add(device);
+    return device;
+  }
+
+  @override
+  Future<void> revokeDevice(String id, {required String password}) async {
+    devices.removeWhere((device) => device.id == id);
+  }
+
+  @override
+  Future<void> unlockDevice(String id, {required String password}) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _pump(
+  WidgetTester tester, {
+  String role = 'owner',
+  bool offline = false,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        currentRoleProvider.overrideWithValue(role),
+        settingsProvider.overrideWith(_Settings.new),
+        isOfflineProvider.overrideWithValue(offline),
+        deviceServiceProvider.overrideWithValue(_Devices()),
+      ],
+      child: const MaterialApp(home: DeviceSettingsScreen()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _fillDialog(
+  WidgetTester tester,
+  String text,
+  String action,
+) async {
+  await tester.enterText(find.byType(TextField), text);
+  await tester.pump();
+  await tester.tap(find.widgetWithText(FilledButton, action));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('Owner sees registered devices and last use', (tester) async {
+    await _pump(tester);
+    expect(find.text('Kasir Depan'), findsOneWidget);
+    expect(find.textContaining('10:35'), findsOneWidget);
+  });
+
+  testWidgets('registration asks for a password and refreshes the list', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.byTooltip('Daftarkan perangkat ini'));
+    await tester.pumpAndSettle();
+    await _fillDialog(tester, 'Kasir Belakang', 'Lanjut');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).obscureText,
+      isTrue,
+    );
+    await _fillDialog(tester, 'password', 'Daftarkan');
+    expect(find.text('Kasir Belakang'), findsOneWidget);
+  });
+
+  testWidgets('revoking a device removes it and shows the empty state', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cabut perangkat'));
+    await tester.pumpAndSettle();
+    await _fillDialog(tester, 'password', 'Cabut perangkat');
+    expect(find.text('Belum ada perangkat terdaftar.'), findsOneWidget);
+  });
+
+  testWidgets('Owner can update the idle interval', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 menit').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButton<int>>(find.byType(DropdownButton<int>))
+          .value,
+      15,
+    );
+  });
+
+  testWidgets('non-Owner does not see the device list or registration action', (
+    tester,
+  ) async {
+    await _pump(tester, role: 'manager');
+    expect(find.text('Kasir Depan'), findsNothing);
+    expect(find.byTooltip('Daftarkan perangkat ini'), findsNothing);
+  });
+
+  testWidgets('offline Owner cannot change registration', (tester) async {
+    await _pump(tester, offline: true);
+    final register = find.widgetWithIcon(
+      IconButton,
+      Icons.add_circle_outline_rounded,
+    );
+    expect(tester.widget<IconButton>(register).onPressed, isNull);
+  });
+}

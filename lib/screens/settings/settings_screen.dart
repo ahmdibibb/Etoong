@@ -10,6 +10,7 @@ import '../../models/profile.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../features/employees/providers/team_providers.dart';
 import '../../features/pin/widgets/pin_settings_sheets.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
@@ -227,6 +228,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = ref.watch(settingsProvider);
     final profileAsync = ref.watch(profileProvider);
     final isTablet = context.isTablet;
+    final showEmailAccess = ref.watch(hasEmailMembersProvider);
 
     const bgColor = Color(0xFFF7F9FB);
 
@@ -405,17 +407,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 onTap: () => context.push('/settings/karyawan'),
               ),
-              SettingItemTile(
-                icon: Icons.mail_outline_rounded,
-                title: 'Akun Email',
-                subtitle: 'Tambah akun email yang sudah terdaftar (jalur lama)',
-                trailingBadge: _buildBadge(
-                  text: 'Email',
-                  textColor: const Color(0xFF1D4ED8),
-                  bgColor: const Color(0xFFDBEAFE),
+              if (showEmailAccess)
+                SettingItemTile(
+                  icon: Icons.mail_outline_rounded,
+                  title: 'Akun Email',
+                  subtitle: 'Tambah akun email yang sudah terdaftar (jalur lama)',
+                  trailingBadge: _buildBadge(
+                    text: 'Email',
+                    textColor: const Color(0xFF1D4ED8),
+                    bgColor: const Color(0xFFDBEAFE),
+                  ),
+                  onTap: () => context.push('/access'),
                 ),
-                onTap: () => context.push('/access'),
-              ),
+              if (canWidget(ref, Perm.storeSettings))
+                SettingItemTile(
+                  icon: Icons.devices_other_rounded,
+                  title: 'Perangkat',
+                  subtitle: 'Daftar perangkat kasir dan kunci otomatis',
+                  onTap: () => context.push('/settings/perangkat'),
+                ),
               SettingItemTile(
                 icon: Icons.badge_outlined,
                 title: 'Presensi Karyawan',

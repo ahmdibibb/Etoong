@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../features/devices/providers/device_providers.dart';
 import '../../config/app_theme.dart';
 import '../../utils/responsive.dart';
 import 'widgets/auth_logo.dart';
@@ -236,9 +237,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ],
                     ),
-                    child: isTablet
-                        ? _buildTabletForm(isLoading)
-                        : _buildPhoneForm(isLoading),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        isTablet
+                            ? _buildTabletForm(isLoading)
+                            : _buildPhoneForm(isLoading),
+                        if (ref.watch(deviceTokenProvider).value != null)
+                          TextButton(
+                            onPressed: () => context.go('/device-login'),
+                            child: const Text('Masuk dengan nama'),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

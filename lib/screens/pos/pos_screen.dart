@@ -6,9 +6,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../config/app_constants.dart';
 import '../../config/permissions.dart';
 import '../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../features/lock/providers/lock_provider.dart';
 import '../../models/cart_item.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/register_provider.dart';
@@ -294,6 +296,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     ),
                   ),
                 ),
+              ),
+              const SizedBox(width: 10),
+              IconButton(
+                tooltip: 'Kunci layar',
+                onPressed: ref.watch(isOfflineProvider)
+                    ? null
+                    : () => ref.read(lockProvider.notifier).lock(),
+                icon: const Icon(Icons.lock_outline_rounded, size: 20),
               ),
             ],
           ),

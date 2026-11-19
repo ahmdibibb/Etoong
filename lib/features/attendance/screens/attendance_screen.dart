@@ -184,12 +184,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             ),
           const SizedBox(width: 6),
           // Tombol Kelola Karyawan
-          if (canWidget(ref, Perm.attendanceManage) ||
-              canWidget(ref, Perm.staffManage))
+          if (canWidget(ref, Perm.staffManage))
             IconButton(
               onPressed: () async {
-                await context.push('/absensi/karyawan');
-                _refreshAll();
+                await context.push('/settings/karyawan');
+                if (mounted) _refreshAll();
               },
               icon: const Icon(Icons.people_outline_rounded, size: 21),
               tooltip: 'Kelola Karyawan',
@@ -701,8 +700,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               if (canWidget(ref, Perm.staffManage))
                 ElevatedButton.icon(
                   onPressed: () async {
-                    await context.push('/absensi/karyawan');
-                    _refreshAll();
+                    await context.push('/settings/karyawan');
+                    if (mounted) _refreshAll();
                   },
                   icon: const Icon(Icons.person_add_rounded, size: 18),
                   label: Text(

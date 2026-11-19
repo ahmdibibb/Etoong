@@ -53,3 +53,40 @@ export function createEdge(config: EdgeConfig) {
     }
   };
 }
+
+export type PublicEdgeConfig = {
+  loadEnv: () => EdgeEnv;
+  handle: (input: {
+    body: Record<string, unknown>;
+    env: EdgeEnv;
+    request: Request;
+  }) => Promise<EdgeResponse>;
+};
+
+/** Untuk fungsi publik tanpa JWT (masuk perangkat). */
+export function createPublicEdge(config: PublicEdgeConfig) {
+  return async (request: Request): Promise<Response> => {
+    if (request.method === "OPTIONS") {
+      return new Response("ok", { headers: corsHeaders });
+    }
+    if (request.method !== "POST") return fail(405, "Metode tidak diizinkan");
+
+    try {
+      const env = config.loadEnv();
+      const body = await readBody(request);
+      const result = await config.handle({ body, env, request });
+      const response = toResponse(result);
+      response.headers.set("cache-control", "no-store");
+      if (result.status === 429 && typeof result.body.retry_after === "number") {
+        response.headers.set("retry-after", String(result.body.retry_after));
+      }
+      return response;
+    } catch (error) {
+      console.error(
+        "edge_unhandled",
+        error instanceof Error ? error.name : "unknown",
+      );
+      return fail(500, "Terjadi kesalahan server");
+    }
+  };
+}

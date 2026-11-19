@@ -2,8 +2,10 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'config/app_access.dart';
 import 'config/app_theme.dart';
 import 'config/app_router.dart';
+import 'features/lock/widgets/lock_host.dart';
 import 'providers/saved_order_provider.dart';
 import 'services/saved_order_sync_lifecycle.dart';
 import 'widgets/permission_refresh_host.dart';
@@ -46,6 +48,10 @@ class _AppState extends ConsumerState<App> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         routerConfig: router,
+        builder: (_, child) => LockHost(
+          enabled: ref.watch(appAccessProvider).value == AppAccessState.ready,
+          child: child!,
+        ),
         localizationsDelegates: const [
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,

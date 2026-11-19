@@ -49,6 +49,7 @@ List<String> labelsFor(
   List<Branch> branches = const [managedBranch],
   bool rekapEnabled = true,
   bool attendanceEnabled = true,
+  bool hasEmailMembers = true,
 }) {
   return visibleDestinations(
     NavigationContext(
@@ -56,11 +57,19 @@ List<String> labelsFor(
       branches: branches,
       isRekapKasEnabled: rekapEnabled,
       isAttendanceEnabled: attendanceEnabled,
+      hasEmailMembers: hasEmailMembers,
     ),
   ).map((item) => item.destination.label).toList();
 }
 
 void main() {
+  test('Akun Email is hidden when the store has no email members', () {
+    expect(
+      labelsFor(StoreRole.owner, hasEmailMembers: false),
+      isNot(contains('Akun Email')),
+    );
+  });
+
   test('owner destination order is complete', () {
     expect(labelsFor(StoreRole.owner), [
       'Beranda',
@@ -201,6 +210,7 @@ void main() {
       NavigationContext(
         access: accessFor(StoreRole.manager),
         branches: const [managedBranch],
+        hasEmailMembers: true,
       ),
     ).singleWhere((item) => item.destination.label == 'Akun Email');
 

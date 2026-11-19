@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:etoong/config/app_access.dart';
 import 'package:etoong/config/app_router.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/cart_item.dart';
 import 'package:etoong/models/profile.dart';
@@ -66,6 +67,7 @@ List<Override> navigationOverrides() => [
   cartProvider.overrideWith(NavigationCartNotifier.new),
   settingsProvider.overrideWith(NavigationSettingsNotifier.new),
   storeAccessProvider.overrideWith(NavigationAccessNotifier.new),
+  hasEmailMembersProvider.overrideWithValue(true),
   profileProvider.overrideWith(
     (ref) async => Profile(
       id: 'user-a',

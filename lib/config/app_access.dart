@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../features/business_onboarding/models/business_onboarding.dart';
 import '../features/business_onboarding/providers/bootstrap_provider.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
+import '../features/devices/providers/device_providers.dart';
 import '../features/pin/providers/pin_providers.dart';
 import '../providers/auth_epoch_provider.dart';
 import '../providers/auth_provider.dart';
@@ -15,18 +16,26 @@ enum AppAccessState {
   needsBusinessType,
   needsBusinessProfile,
   needsInitialSync,
+  needsDeviceLogin,
   needsPin,
+  needsPinChange,
   ready,
 }
 
 final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
   ref.watch(authEpochProvider);
+  if (ref.watch(deviceBindingProvider)) return AppAccessState.needsDeviceLogin;
   final authEvent = ref.watch(authStateProvider).value?.event;
   if (authEvent == AuthChangeEvent.passwordRecovery) {
     return AppAccessState.passwordRecovery;
   }
   final user = ref.watch(currentUserProvider);
-  if (user == null) return AppAccessState.anonymous;
+  if (user == null) {
+    final token = await ref.watch(deviceTokenProvider.future);
+    return token == null
+        ? AppAccessState.anonymous
+        : AppAccessState.needsDeviceLogin;
+  }
   if (user.emailConfirmedAt == null) return AppAccessState.emailUnverified;
 
   final onboarding = await ref.watch(businessOnboardingProvider.future);
@@ -47,9 +56,10 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
       if (!deviceReady) return AppAccessState.needsInitialSync;
       // Akun email wajib punya PIN 6 digit sebelum memakai aplikasi.
       final pinStatus = await ref.watch(myPinStatusProvider.future);
-      return pinStatus.hasPin
-          ? AppAccessState.ready
-          : AppAccessState.needsPin;
+      if (!pinStatus.hasPin) return AppAccessState.needsPin;
+      return pinStatus.mustChange
+          ? AppAccessState.needsPinChange
+          : AppAccessState.ready;
   }
 });
 
@@ -71,7 +81,7 @@ String? redirectForAccess({
   final transient = location == '/auth-loading' || location == '/access-error';
 
   return switch (access) {
-    AppAccessState.anonymous => public ? null : '/onboarding',
+    AppAccessState.anonymous => public ? null : '/login',
     AppAccessState.passwordRecovery =>
       location == '/reset-password' ? null : '/reset-password',
     AppAccessState.emailUnverified =>
@@ -84,10 +94,19 @@ String? redirectForAccess({
       location == '/business-profile' ? null : '/business-profile',
     AppAccessState.needsInitialSync =>
       location == '/initial-setup' ? null : '/initial-setup',
-    AppAccessState.needsPin =>
-      location == '/set-pin' ? null : '/set-pin',
+    AppAccessState.needsDeviceLogin =>
+      location == '/device-login' || location == '/login'
+          ? null
+          : '/device-login',
+    AppAccessState.needsPin => location == '/set-pin' ? null : '/set-pin',
+    AppAccessState.needsPinChange =>
+      location == '/change-pin' ? null : '/change-pin',
     AppAccessState.ready =>
-      public || transient || location == '/set-pin' ||
+      public ||
+              transient ||
+              location == '/set-pin' ||
+              location == '/change-pin' ||
+              location == '/device-login' ||
               (setup && location != '/setup-complete')
           ? '/dashboard'
           : null,

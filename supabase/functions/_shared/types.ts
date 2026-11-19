@@ -22,7 +22,13 @@ export interface AdminClient {
   createUser(input: CreateUserInput): Promise<CreateUserResult>;
   deleteUser(id: string): Promise<AuthMutationResult>;
   updateUserById(id: string, attrs: Record<string, unknown>): Promise<AuthMutationResult>;
+  generateLink(email: string): Promise<GenerateLinkResult>;
 }
+
+export type GenerateLinkResult = {
+  data: { properties: { hashed_token: string } | null } | null;
+  error: DbErrorLike;
+};
 
 export type HandlerDeps = {
   admin: AdminClient;

@@ -1,5 +1,7 @@
 import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/employees/models/team_member.dart';
+import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/cart_item.dart';
 import 'package:etoong/models/profile.dart';
@@ -64,7 +66,34 @@ class _RegistersNotifier extends RegisterManagementNotifier {
   Future<List<Register>> build() async => const [];
 }
 
-Future<void> _pump(WidgetTester tester, String role) async {
+class _TeamNotifier extends TeamListNotifier {
+  _TeamNotifier(this.members);
+
+  final List<TeamMember> members;
+
+  @override
+  Future<List<TeamMember>> build() async => members;
+}
+
+TeamMember _member(String role, {bool internal = false, bool account = true}) =>
+    TeamMember(
+      employeeId: internal || !account ? 'employee' : null,
+      userId: account ? 'user' : null,
+      name: 'Anggota',
+      role: role,
+      branchNames: const [],
+      branchIds: const [],
+      isActive: true,
+      status: 'active',
+      isInternal: internal,
+      hasAccount: account,
+    );
+
+Future<void> _pump(
+  WidgetTester tester,
+  String role, {
+  List<TeamMember> members = const [],
+}) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -77,6 +106,7 @@ Future<void> _pump(WidgetTester tester, String role) async {
         branchesProvider.overrideWith(_BranchesNotifier.new),
         cartProvider.overrideWith(_CartNotifier.new),
         settingsProvider.overrideWith(_SettingsNotifier.new),
+        teamListProvider.overrideWith(() => _TeamNotifier(members)),
         storeAccessProvider.overrideWith(() => _AccessNotifier(role)),
         registerManagementProvider.overrideWith(_RegistersNotifier.new),
         profileProvider.overrideWith(
@@ -105,7 +135,7 @@ void main() {
   });
 
   testWidgets('Owner melihat seluruh bagian yang dapat diubah', (tester) async {
-    await _pump(tester, StoreRole.owner);
+    await _pump(tester, StoreRole.owner, members: [_member(StoreRole.manager)]);
 
     for (final label in [
       'Profil Toko',
@@ -117,6 +147,7 @@ void main() {
       'Register kasir',
       'Printer Thermal',
       'Akun Email',
+      'Perangkat',
       'Ganti PIN',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
@@ -128,38 +159,48 @@ void main() {
     expect(find.text('Terkunci'), findsOneWidget);
   });
 
-  testWidgets('Manajer hanya melihat perangkat, register pantau, dan tim', (
-    tester,
-  ) async {
-    await _pump(tester, StoreRole.manager);
+  testWidgets(
+    'Manajer melihat register pantau dan tim, bukan pengaturan perangkat',
+    (tester) async {
+      await _pump(
+        tester,
+        StoreRole.manager,
+        members: [
+          _member(StoreRole.owner),
+          _member(StoreRole.cashier, internal: true),
+          _member('', account: false),
+        ],
+      );
 
-    for (final label in [
-      'Format Struk',
-      'Register kasir',
-      'Printer Thermal',
-      'Akun Email',
-      'Ganti PIN',
-    ]) {
-      expect(find.text(label), findsOneWidget, reason: label);
-    }
-    for (final hidden in [
-      'Profil Toko',
-      'Metode Transaksi',
-      'Metode Pembayaran',
-      'Pajak & Biaya',
-      'Metode Pengiriman',
-    ]) {
-      expect(find.text(hidden), findsNothing, reason: hidden);
-    }
-    expect(find.text('Pantau'), findsOneWidget);
-    expect(
-      find.textContaining('Perubahan memerlukan izin pengaturan toko'),
-      findsOneWidget,
-    );
-    // Badge "Terkunci" hanya milik modul Presensi Karyawan.
-    expect(find.text('Presensi Karyawan'), findsOneWidget);
-    expect(find.text('Terkunci'), findsOneWidget);
-  });
+      for (final label in [
+        'Format Struk',
+        'Register kasir',
+        'Printer Thermal',
+        'Ganti PIN',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      for (final hidden in [
+        'Profil Toko',
+        'Metode Transaksi',
+        'Metode Pembayaran',
+        'Pajak & Biaya',
+        'Metode Pengiriman',
+        'Akun Email',
+        'Perangkat',
+      ]) {
+        expect(find.text(hidden), findsNothing, reason: hidden);
+      }
+      expect(find.text('Pantau'), findsOneWidget);
+      expect(
+        find.textContaining('Perubahan memerlukan izin pengaturan toko'),
+        findsOneWidget,
+      );
+      // Badge "Terkunci" hanya milik modul Presensi Karyawan.
+      expect(find.text('Presensi Karyawan'), findsOneWidget);
+      expect(find.text('Terkunci'), findsOneWidget);
+    },
+  );
 
   testWidgets('Kasir hanya melihat format struk, printer, dan akun', (
     tester,

@@ -11,5 +11,7 @@ export function createAdmin(url: string, serviceRoleKey: string): AdminClient {
     createUser: (input) => client.auth.admin.createUser(input),
     deleteUser: (id) => client.auth.admin.deleteUser(id),
     updateUserById: (id, attrs) => client.auth.admin.updateUserById(id, attrs),
+    generateLink: (email) =>
+      client.auth.admin.generateLink({ type: "magiclink", email }),
   };
 }

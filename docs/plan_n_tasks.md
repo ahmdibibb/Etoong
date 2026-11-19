@@ -286,7 +286,9 @@ Laporan: `docs/PK06S_SPIKE_REPORT.md`.
 melewatkan pengaturan Auth yang menjadi syarat keamanan.
 
 - [ ] **OPS-ROLLOUT.T1** Rencana rollout per client: urutan migration, deploy
-  Edge Function, dan pengaturan Auth. Belum dikerjakan.
+  Edge Function, dan pengaturan Auth. PK-06c mewajibkan JWT expiry 900 detik;
+  ukur `expires_in`, refresh sesi aktif, dan penolakan JWT setelah kedaluwarsa.
+  Ubah pengaturan hosted hanya setelah persetujuan tertulis PO.
 
 **Syarat selesai:** rencana memuat urutan migration, daftar Edge Function yang
 di-deploy, pengaturan Auth yang wajib (konfirmasi email, penyedia email, batas
@@ -409,22 +411,26 @@ atau UAT per peran.
 - [x] **T1** Edge Function tambah karyawan: pemanggil Pemilik atau Manajer (Manajer hanya target Kasir, Gudang, Staf); `auth.admin.createUser` dengan email sintetis, `email_confirm: true`, sandi acak dibuang, penanda di metadata. Membuat profil, keanggotaan toko, baris karyawan (`employees.user_id`), hash PIN awal. (`supabase/functions/create-employee`; deactivate/activate/migrate juga ada.)
 - [x] **T2** `handle_new_user` mengenali akun internal (tidak membuat toko, organisasi, register, atau kategori placeholder).
 - [x] **T3** Edge Function nonaktifkan karyawan. Cabut `UPDATE (email)` pada `profiles` (`S-05`); samakan pesan kegagalan pencarian `upsert_store_member` (`S-13`).
-- [ ] **T4** Selesaikan cakupan test server dan Edge Function lokal. Deploy bukan bagian Fase A dan memerlukan approval PO.
+- [x] **T4** Cakupan test server dan Edge Function lokal selesai: `npm run test:pglite` 416/416 lulus (termasuk `phase2_15_employee_accounts.test.mjs`), `npm run test:functions` 32/32 lulus (handler create/deactivate/activate/migrate). Deploy bukan bagian Fase A.
 
 **PK-06b-2 (Flutter)**
 - [x] **T5** Layar Pengaturan, Karyawan: daftar dengan status (Aktif, Nonaktif, Belum ganti PIN, Terkunci); tambah, ubah role dan cabang, reset PIN, nonaktifkan. Email sintetis tidak pernah tampil. (`lib/features/employees`, rute `/settings/karyawan`.)
 - [x] **T6** Pertahankan `/access` sebagai **Akun Email** dan `/absensi/karyawan` sampai PK-06c. Tambahkan **Keluar** pada `/access-error` (`P-06`) dan tampilkan nama anggota lewat daftar baru (`P-05`).
 
 **PK-06b-3 (data dan absensi)**
-- [ ] **T7** Migrasi karyawan lama di `employees`: beri akun internal; wajib membuat PIN 6 digit baru saat pertama masuk. Akun email yang ada tetap bisa masuk dan wajib membuat PIN.
+- [ ] **T7** (sebagian) Migrasi karyawan lama di `employees`: beri akun internal; wajib membuat PIN 6 digit baru saat pertama masuk. Akun email yang ada tetap bisa masuk dan wajib membuat PIN.
+
+  Sudah: `migrate-employee` menautkan karyawan `user_id IS NULL` ke akun internal baru, mengosongkan `pin_hash` lama, dan menyalakan `must_change`; akun email lama tidak diubah dan tetap `must_change` lewat `user_pins`. Belum: bukti hosted untuk jalur "akun email lama masuk lalu wajib buat PIN" (menunggu Fase B).
 - [x] **T8** Absensi memakai daftar RPC; akun tertaut memakai PIN akun dan karyawan lama tetap memakai PIN legacy (`D-05`).
-- [ ] **T9** Dokumen, gate, paket review `db push`.
+- [x] **T9** Dokumen, gate, paket review `db push` selesai: [PK06B_DESIGN.md](PK06B_DESIGN.md) dan [review db push](PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md).
 
 ---
 
 ### PK-06c: perangkat terdaftar, nama + PIN, kunci otomatis
 
 **Tujuan:** pengalaman perangkat bersama: masuk lewat nama + PIN, ganti pengguna, kunci otomatis. **Bergantung pada:** PK-06b; review keamanan. **Dipecah** menjadi sub-paket.
+
+**Status Fase A:** implementasi lokal dan cakupan uji dicatat di [PK06C_DESIGN.md](PK06C_DESIGN.md). Pengikatan sesi yang masih bergantung klien dan fallback pencabutan belum ditutup. Checklist rollout tetap terbuka; tidak ada perubahan hosted.
 
 **Syarat GO dari PK-06s:** tabel perangkat Postgres berindeks dan revoke atomik; status aktif dan membership diperiksa server pada setiap RPC sensitif; fungsi publik punya batas laju sendiri. App metadata dan `listUsers` dilarang untuk menyimpan atau mencari state keamanan.
 

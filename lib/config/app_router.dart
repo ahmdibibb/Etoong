@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
-import '../features/attendance/screens/manage_employees_screen.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
 import '../features/branches/screens/branch_management_screen.dart';
 import '../features/cash_shift/screens/cash_shift_screen.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
+import '../features/devices/screens/device_login_screen.dart';
+import '../features/devices/providers/device_providers.dart';
+import '../features/devices/screens/device_settings_screen.dart';
+import '../features/pin/screens/change_pin_screen.dart';
 import '../features/pin/screens/set_pin_screen.dart';
 import '../features/purchasing/screens/purchase_detail_screen.dart';
 import '../features/purchasing/screens/purchase_form_screen.dart';
@@ -68,6 +71,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/dashboard',
     refreshListenable: refresh,
     redirect: (context, state) {
+      if (ref.read(deviceBindingProvider)) {
+        return state.uri.path == '/device-login' ? null : '/device-login';
+      }
       final access = ref.read(appAccessProvider);
       if (access.isLoading) {
         return state.uri.path == '/auth-loading' ? null : '/auth-loading';
@@ -159,6 +165,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             VerifyEmailScreen(email: state.uri.queryParameters['email'] ?? ''),
       ),
       GoRoute(path: '/set-pin', builder: (_, _) => const SetPinScreen()),
+      GoRoute(path: '/change-pin', builder: (_, _) => const ChangePinScreen()),
+      GoRoute(
+        path: '/device-login',
+        builder: (_, _) => const DeviceLoginScreen(),
+      ),
       GoRoute(
         path: '/business-type',
         builder: (_, _) => const BusinessTypeScreen(),
@@ -249,8 +260,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/settings/karyawan',
+            pageBuilder: (_, _) => const NoTransitionPage(child: TeamScreen()),
+          ),
+          GoRoute(
+            path: '/settings/perangkat',
             pageBuilder: (_, _) =>
-                const NoTransitionPage(child: TeamScreen()),
+                const NoTransitionPage(child: DeviceSettingsScreen()),
           ),
         ],
       ),
@@ -286,7 +301,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/absensi/karyawan',
-        builder: (_, _) => const ManageEmployeesScreen(),
+        redirect: (_, _) => '/settings/karyawan',
       ),
       GoRoute(
         path: '/stock-opname/:id',

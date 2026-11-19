@@ -172,11 +172,6 @@ final defaultRouteAccessPolicy = RouteAccessPolicy(const [
     feature: AppFeature.attendance,
   ),
   RouteAccessRule(
-    pattern: RoutePattern('/absensi/karyawan'),
-    anyOf: {Perm.staffManage, Perm.attendanceManage},
-    feature: AppFeature.attendance,
-  ),
-  RouteAccessRule(
     pattern: RoutePattern('/stock-opname'),
     anyOf: {Perm.opnameCount},
   ),
@@ -219,6 +214,10 @@ final defaultRouteAccessPolicy = RouteAccessPolicy(const [
   RouteAccessRule(
     pattern: RoutePattern('/settings/karyawan'),
     anyOf: {Perm.staffManage},
+  ),
+  RouteAccessRule(
+    pattern: RoutePattern('/settings/perangkat'),
+    anyOf: {Perm.storeSettings},
   ),
   RouteAccessRule(
     pattern: RoutePattern('/settings/tax'),

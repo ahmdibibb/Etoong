@@ -117,6 +117,14 @@ void main() {
       employees: [_employee],
     );
     expect(find.byTooltip('Rekap Absensi'), findsNothing);
+    expect(find.byTooltip('Kelola Karyawan'), findsNothing);
+
+    await _pump(
+      tester,
+      const AttendanceScreen(),
+      permissions: {Perm.attendanceClock, Perm.staffManage},
+      employees: [_employee],
+    );
     expect(find.byTooltip('Kelola Karyawan'), findsOneWidget);
   });
 

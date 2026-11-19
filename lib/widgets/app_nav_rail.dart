@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../config/app_navigation.dart';
 import '../config/app_theme.dart';
 import '../config/feature_flags.dart';
+import '../features/employees/providers/team_providers.dart';
 import '../providers/auth_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
@@ -31,6 +32,7 @@ class AppNavRail extends ConsumerWidget {
         branches: ref.watch(branchesProvider).value,
         isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
         isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
+        hasEmailMembers: ref.watch(hasEmailMembersProvider),
       ),
     );
     final activeUri = Uri.parse(currentRoute);

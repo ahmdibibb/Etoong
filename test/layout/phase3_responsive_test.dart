@@ -471,9 +471,8 @@ void main() {
 
             expect(tester.takeException(), isNull);
 
-            // P3-06: Karyawan dan Akun Email tersedia untuk pengelola tim.
             expect(find.text('Karyawan'), findsOneWidget);
-            expect(find.text('Akun Email'), findsOneWidget);
+            expect(find.text('Akun Email'), findsNothing);
             expect(find.text('Baru'), findsOneWidget);
 
             // P3-06: Presensi Karyawan locked honestly

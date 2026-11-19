@@ -161,16 +161,19 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
   Widget _buildStatus() {
     final message = widget.statusMessage;
-    return SizedBox(
-      height: 20,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 20),
       child: message != null
-          ? Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.error,
+          ? Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.error,
+                ),
               ),
             )
           : (_pin.isNotEmpty && _pin.length < widget.minLength
@@ -200,7 +203,10 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
           children: [
             Expanded(
               child: _buildKeypadButton(
-                onTap: _pin.isNotEmpty ? _onDeletePressed : null,
+                label: 'Hapus digit',
+                onTap: _pin.isNotEmpty && !widget.isLoading
+                    ? _onDeletePressed
+                    : null,
                 child: Icon(
                   Icons.backspace_outlined,
                   color: _pin.isNotEmpty
@@ -215,6 +221,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             const SizedBox(width: 10),
             Expanded(
               child: _buildKeypadButton(
+                label: 'Kirim PIN',
                 onTap: canSubmit ? _onSubmitPressed : null,
                 backgroundColor: canSubmit
                     ? AppColors.goldBase
@@ -272,8 +279,9 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
     required VoidCallback? onTap,
     required Widget child,
     Color? backgroundColor,
+    String? label,
   }) {
-    return Material(
+    final button = Material(
       color: backgroundColor ?? AppColors.surface,
       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: InkWell(
@@ -291,5 +299,6 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
         ),
       ),
     );
+    return label == null ? button : Tooltip(message: label, child: button);
   }
 }
