@@ -471,9 +471,10 @@ void main() {
 
             expect(tester.takeException(), isNull);
 
-            // P3-06: Hak Akses & Anggota Tim wired to RBAC
-            expect(find.text('Hak Akses & Anggota Tim'), findsOneWidget);
-            expect(find.text('RBAC'), findsOneWidget);
+            // P3-06: Karyawan dan Akun Email tersedia untuk pengelola tim.
+            expect(find.text('Karyawan'), findsOneWidget);
+            expect(find.text('Akun Email'), findsOneWidget);
+            expect(find.text('Baru'), findsOneWidget);
 
             // P3-06: Presensi Karyawan locked honestly
             expect(find.text('Presensi Karyawan'), findsOneWidget);

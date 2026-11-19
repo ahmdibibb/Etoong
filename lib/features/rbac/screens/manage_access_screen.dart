@@ -73,7 +73,7 @@ class ManageAccessScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kelola Akses'),
+        title: const Text('Akun Email'),
         actions: [
           IconButton(
             tooltip: 'Muat ulang',

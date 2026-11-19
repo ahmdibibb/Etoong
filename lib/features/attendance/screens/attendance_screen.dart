@@ -1091,9 +1091,11 @@ class _AttendanceBottomSheetState
       }
 
       final record = result.record!;
-      final successMsg =
-          '${widget.employee.name} berhasil absen '
-          '${isClockingOut ? 'pulang' : 'masuk'}';
+      final action = isClockingOut ? 'pulang' : 'masuk';
+      final successMsg = result.mustChangePin
+          ? '${widget.employee.name} berhasil absen $action. '
+                'Ganti PIN awal setelah ini.'
+          : '${widget.employee.name} berhasil absen $action';
 
       AppLogger.info(successMsg, tag: 'AttendanceScreen');
 

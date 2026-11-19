@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS auth.users (
   id UUID PRIMARY KEY,
   email TEXT,
   email_confirmed_at TIMESTAMPTZ,
-  raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB
+  raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB,
+  raw_app_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 
 CREATE TABLE IF NOT EXISTS public.profiles (
@@ -39,6 +40,13 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   store_id UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Mirror hosted schema (supabase/schema.sql): pemilik boleh membaca profilnya sendiri.
+-- Policy ini ada di hosted sebelum migration; baseline test harus sama agar RLS UPDATE
+-- (yang mensyaratkan baris terlihat) berperilaku identik. RLS diaktifkan oleh phase0.
+DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
+CREATE POLICY "Users can view own profile" ON public.profiles
+  FOR SELECT USING (auth.uid() = id);
 
 CREATE TABLE IF NOT EXISTS public.stores (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

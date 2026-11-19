@@ -196,7 +196,7 @@ void main() {
 
   final screens = <String, Widget>{
     'Shift Kasir': const CashShiftScreen(),
-    'Kelola Akses': const ManageAccessScreen(),
+    'Akun Email': const ManageAccessScreen(),
     'Mutasi Stok': const StockMovementScreen(),
     'Pembelian': const PurchaseListScreen(),
   };

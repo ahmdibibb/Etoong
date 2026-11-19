@@ -1,5 +1,10 @@
 # Database dan Operasi Supabase
 
+Migration lokal PK-06b `20261119000000_phase2_15_employee_accounts.sql` menambah tautan
+karyawan ke akun, RPC pengelolaan, dan daftar absensi. S-05 mencabut hanya
+`UPDATE (email)` dari `authenticated`; bukan hak tingkat tabel atau DDL pada
+`auth.users`. Lihat [review lokal](PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md).
+
 ## Prinsip
 
 Folder Supabase tidak dapat dijadikan satu SQL untuk seluruh kebutuhan. Database existing membutuhkan migration berurutan, sedangkan database kosong dapat memakai snapshot gabungan. Test dan script operasi juga harus terpisah dari SQL deployment.

@@ -1,5 +1,9 @@
 # Quality Gates Etoong
 
+Untuk PK-06b, jalankan juga `npm run test:functions` dari root dengan Node 24.15.
+Test memakai dependensi tiruan dan tidak melakukan panggilan hosted. Hasil ini
+tidak menggantikan uji GoTrue, perangkat, atau UAT.
+
 ## Arti status
 
 - `implemented`: kode tersedia.
@@ -504,6 +508,33 @@ Overflow hanya muncul dengan data realistis (nominal puluhan juta, nama karyawan
 - `employee_grid_item.dart`: tombol aksi, label tombol, dan baris status memakai `Flexible`.
 
 Keterbatasan: ini widget test. Klik nyata pada perangkat Android belum dijalankan, sehingga belum ada status `device tested` maupun `UAT passed` untuk kedua modul.
+
+### PK-06b Fase A & B — Karyawan tanpa email, RPC tim, Edge Function & Hosted Deploy (19 November 2026)
+
+Status: **Fase A dan Fase B selesai dan terverifikasi penuh (`Deployed ke Etoong Dev`)**. Working tree lokal tidak di-commit/push ke git (`uncommitted changes`). Status bukan `device tested`, `UAT passed`, atau `production ready`.
+
+- Migration: `20261119000000_phase2_15_employee_accounts.sql` (SHA-256: `A0A49E6DDA7284B4FF72CEBD8E904C78C2B8B36E8DEA00BB3812B429E64F575D`).
+- Preflight RPC `authorize_employee_creation` memvalidasi izin `staff.manage` dan batas peran D-08 aktor sebelum membaca replay atau menyentuh API Auth Supabase.
+- Penguncian baris `FOR UPDATE` didefinisikan pada `employees` dan `store_members` di fungsi `update_employee_access`, `deactivate_employee_account`, dan `activate_employee_account` untuk mencegah race condition; konsistensi hasil akhir tanpa deadlock terbukti pada hosted concurrency test Fase B.
+- Aturan Kasir satu cabang diuji pada seluruh jalur (`p_branch_ids` eksplisit maupun `NULL` dengan memeriksa penempatan cabang aktif dan keanggotaan toko lain).
+- Kebijakan cabang tujuan dan pencabutan (1c): aktor harus memegang izin `staff.manage` pada setiap cabang tujuan (`p_branch_ids`) dan setiap cabang yang dicabut penempatannya. Owner/admin organisasi berlaku untuk semua cabang organisasi; Manajer terbatas pada cabang tempat ia berizin.
+- Edge Function (`create-employee`, `deactivate-employee`, `activate-employee`, `migrate-employee`): arsitektur murni `handler.ts` terpisah dari runtime Deno/npm, kompensasi `deleteNewAuthUser` hanya menyasar akun yang dibuat pada panggilan itu, dideploy aktif ke Supabase hosted dengan verifikasi JWT mandiri via GoTrue.
+- Flutter: `TeamScreen` memakai `TeamListNotifier` (Riverpod), `PinPad` 6 digit, filter status, responsif bebas overflow skala teks 1.0–2.0 di HP dan tablet; absensi beralih ke `list_employees_for_attendance`.
+- `flutter analyze`: **0 isu**.
+- `flutter test`: **863/863 lulus** (15 test widget/screen tim hijau).
+- `test:pglite`: **416/416 lulus** (termasuk 58 test di `phase2_15_employee_accounts.test.mjs`).
+- `test:functions`: **32/32 lulus** pada `supabase/functions/tests/handlers.test.mjs`.
+- `build:fresh`: **43 berkas sumber, 35 tabel publik, 164 fungsi publik**.
+- `smoke:fresh`: PASS untuk shift, penjualan, saved order, stok, dan ledger pada database kosong.
+- `tool/verify.sh` (via Git Bash): **exit 0** (analyze, redaction guard, flutter test).
+- `git diff --check`: **exit 0** (tanpa error whitespace).
+- **Hasil Hosted Etoong Dev (Fase B):**
+  - Backup: `D:\Etoong-db-backups\20261119_230906` (196 berkas skema + CSV 35 tabel).
+  - Migration status: **28/28** matching lokal-remote.
+  - Edge Functions deployed: 4 functions status `ACTIVE`.
+  - Smoke test hosted PK-06b: **14/14 lulus** (`npm run test:hosted:pk06b`, SHA-256: `467D1F06CBB960F867336F072A532E584365578A4FC98DADBB47AEB0F7AEA758`), membuktikan preflight, pembuatan kasir tanpa email via GoTrue, penolakan UPDATE profiles.email (42501), proteksi metadata signup publik, absensi dengan penguncian 5x salah PIN, penanganan akun Auth yatim & kompensasi rollback, idempotensi, aturan kasir 1 cabang, penolakan izin cabut cabang, migrate karyawan lama, dampak deaktivasi pada JWT lama/refresh/login baru, dan konkurensi konsistensi keadaan akhir tanpa deadlock. Teardown otomatis membersihkan seluruh fixture (0 sisa baris/user).
+  - Regresi suite hosted: PK-06a 9/9 PASS, PK-04a PASS, Phase 4/5 PASS, Enforce PASS, Register v2 PASS, PK-02 PASS.
+- Keterbatasan: verifikasi perangkat Android fisik dan UAT belum dijalankan.
 
 ## Evidence historis
 

@@ -116,7 +116,7 @@ void main() {
       'Metode Pengiriman',
       'Register kasir',
       'Printer Thermal',
-      'Hak Akses & Anggota Tim',
+      'Akun Email',
       'Ganti PIN',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
@@ -137,7 +137,7 @@ void main() {
       'Format Struk',
       'Register kasir',
       'Printer Thermal',
-      'Hak Akses & Anggota Tim',
+      'Akun Email',
       'Ganti PIN',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
@@ -170,7 +170,7 @@ void main() {
     expect(find.text('Printer Thermal'), findsOneWidget);
     expect(find.text('Ganti PIN'), findsOneWidget);
     expect(find.text('Register kasir'), findsNothing);
-    expect(find.text('Hak Akses & Anggota Tim'), findsNothing);
+    expect(find.text('Akun Email'), findsNothing);
     expect(find.text('Profil Toko'), findsNothing);
     expect(find.text('Pajak & Biaya'), findsNothing);
     expect(find.text('Terkunci'), findsNothing);
@@ -186,7 +186,7 @@ void main() {
       expect(find.text('Format Struk'), findsNothing);
       expect(find.text('Printer Thermal'), findsNothing);
       expect(find.text('Register kasir'), findsNothing);
-      expect(find.text('Hak Akses & Anggota Tim'), findsNothing);
+      expect(find.text('Akun Email'), findsNothing);
       expect(find.text('Terkunci'), findsNothing);
     });
   }

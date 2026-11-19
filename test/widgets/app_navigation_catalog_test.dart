@@ -75,7 +75,7 @@ void main() {
       'Laporan',
       'Pengaturan',
       'Cabang',
-      'Kelola Akses',
+      'Akun Email',
       'Riwayat Transaksi',
       'Keluar Akun',
     ]);
@@ -95,7 +95,7 @@ void main() {
       'Laporan',
       'Pengaturan',
       'Cabang',
-      'Kelola Akses',
+      'Akun Email',
       'Riwayat Transaksi',
       'Keluar Akun',
     ]);
@@ -202,7 +202,7 @@ void main() {
         access: accessFor(StoreRole.manager),
         branches: const [managedBranch],
       ),
-    ).singleWhere((item) => item.destination.label == 'Kelola Akses');
+    ).singleWhere((item) => item.destination.label == 'Akun Email');
 
     expect(access.destination.matches(Uri.parse('/access')), isTrue);
     expect(access.destination.matches(Uri.parse('/access-error')), isFalse);

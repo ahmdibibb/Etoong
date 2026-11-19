@@ -101,7 +101,7 @@ final allEmployeesProvider =
 
 final dailyAttendanceProvider =
     FutureProvider.family<List<AttendanceRecord>, DateTime>((ref, date) async {
-  ref.watch(authEpochProvider);
+      ref.watch(authEpochProvider);
       ref.watch(currentUserIdProvider);
       try {
         final repository = ref.read(attendanceRepositoryProvider);

@@ -1,0 +1,42 @@
+import type { DbErrorLike } from "./errors.ts";
+
+export type RpcResult = { data: unknown; error: DbErrorLike };
+
+export type CreateUserResult = {
+  data: { user: { id: string } | null } | null;
+  error: DbErrorLike;
+};
+
+export type AuthMutationResult = { error: DbErrorLike };
+
+export type CreateUserInput = {
+  email: string;
+  password: string;
+  email_confirm: boolean;
+  user_metadata: Record<string, unknown>;
+};
+
+/** Permukaan admin Supabase yang dipakai handler; diuji dengan objek palsu. */
+export interface AdminClient {
+  rpc(name: string, params: Record<string, unknown>): Promise<RpcResult>;
+  createUser(input: CreateUserInput): Promise<CreateUserResult>;
+  deleteUser(id: string): Promise<AuthMutationResult>;
+  updateUserById(id: string, attrs: Record<string, unknown>): Promise<AuthMutationResult>;
+}
+
+export type HandlerDeps = {
+  admin: AdminClient;
+};
+
+export type HashingDeps = HandlerDeps & {
+  hashPin: (pin: string) => Promise<string>;
+};
+
+export type HandlerInput = {
+  actorId: string;
+  body: Record<string, unknown>;
+};
+
+export function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}

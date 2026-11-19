@@ -217,6 +217,10 @@ final defaultRouteAccessPolicy = RouteAccessPolicy(const [
   RouteAccessRule(pattern: RoutePattern('/reports'), anyOf: {Perm.reportsView}),
   RouteAccessRule(pattern: RoutePattern('/settings')),
   RouteAccessRule(
+    pattern: RoutePattern('/settings/karyawan'),
+    anyOf: {Perm.staffManage},
+  ),
+  RouteAccessRule(
     pattern: RoutePattern('/settings/tax'),
     anyOf: {Perm.storeTax},
   ),

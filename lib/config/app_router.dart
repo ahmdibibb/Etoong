@@ -21,6 +21,7 @@ import '../features/business_onboarding/screens/business_profile_screen.dart';
 import '../features/business_onboarding/screens/business_type_screen.dart';
 import '../features/business_onboarding/screens/initial_setup_screen.dart';
 import '../features/business_onboarding/screens/setup_complete_screen.dart';
+import '../features/employees/screens/team_screen.dart';
 import '../features/rekap_kas/screens/add_expense_screen.dart';
 import '../features/rekap_kas/screens/manage_categories_screen.dart';
 import '../features/rekap_kas/screens/rekap_kas_screen.dart';
@@ -246,6 +247,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: RegisterManagementScreen()),
           ),
+          GoRoute(
+            path: '/settings/karyawan',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: TeamScreen()),
+          ),
         ],
       ),
       GoRoute(path: '/cart', builder: (_, _) => const CartScreen()),
@@ -326,13 +332,13 @@ class _LoadingScreen extends StatelessWidget {
       const Scaffold(body: Center(child: CircularProgressIndicator()));
 }
 
-class _AccessErrorScreen extends StatelessWidget {
+class _AccessErrorScreen extends ConsumerWidget {
   const _AccessErrorScreen({required this.onRetry});
 
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     body: SafeArea(
       child: Center(
         child: Padding(
@@ -350,6 +356,13 @@ class _AccessErrorScreen extends StatelessWidget {
               ElevatedButton(
                 onPressed: onRetry,
                 child: const Text('Coba lagi'),
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Keluar akun'),
+                onPressed: () =>
+                    ref.read(authNotifierProvider.notifier).signOut(),
               ),
             ],
           ),

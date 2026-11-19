@@ -2,6 +2,7 @@
   "name": "etoong-flutter-checks",
   "private": true,
   "scripts": {
-    "test": "bash tool/verify.sh"
+    "test": "bash tool/verify.sh",
+    "test:functions": "node --test supabase/functions/tests/handlers.test.mjs"
   }
 }

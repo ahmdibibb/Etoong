@@ -379,7 +379,7 @@ void main() {
 
         _expectNoOverflow(tester);
         expect(find.text('Profil Toko'), findsNothing);
-        expect(find.text('Hak Akses & Anggota Tim'), findsNothing);
+        expect(find.text('Akun Email'), findsNothing);
         expect(find.text('Ganti PIN'), findsOneWidget);
       });
 
@@ -444,7 +444,7 @@ void main() {
       });
 
       testWidgets(
-        'Kelola Akses Manajer: alasan baris terkunci terbaca — $label',
+        'Akun Email Manajer: alasan baris terkunci terbaca — $label',
         (tester) async {
           await _pump(
             tester,

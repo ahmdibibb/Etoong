@@ -25,6 +25,7 @@ export async function createFreshSetupDatabase() {
       email TEXT,
       email_confirmed_at TIMESTAMPTZ,
       raw_user_meta_data JSONB DEFAULT '{}'::jsonb,
+      raw_app_meta_data JSONB DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE OR REPLACE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE

@@ -4,6 +4,8 @@ Etoong adalah aplikasi POS dan manajemen operasional UMKM berbasis Flutter, Rive
 
 ## Dokumentasi
 
+- [PK-06b: Karyawan tanpa email](docs/PK06B_DESIGN.md): Fase A lokal; Fase B hosted belum dijalankan.
+
 - [Indeks dokumentasi](docs/README.md)
 - [Visi produk](docs/PRODUCT.md)
 - [Arsitektur](docs/ARCHITECTURE.md)

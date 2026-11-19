@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+
+import '../../../config/app_theme.dart';
+import '../models/team_member.dart';
+
+const _teamRoleLabels = <String, String>{
+  'owner': 'Pemilik',
+  'manager': 'Manajer',
+  'cashier': 'Kasir',
+  'warehouse': 'Gudang',
+  'staff': 'Staf',
+};
+
+const teamStatusLabels = <String, String>{
+  'active': 'Aktif',
+  'inactive': 'Nonaktif',
+  'must_change_pin': 'Belum ganti PIN',
+  'locked': 'Terkunci',
+};
+
+IconData teamStatusIcon(String status) => switch (status) {
+  'active' => Icons.check_circle_outline,
+  'inactive' => Icons.pause_circle_outline,
+  'must_change_pin' => Icons.key_outlined,
+  'locked' => Icons.lock_outline,
+  _ => Icons.info_outline,
+};
+
+class TeamMemberTile extends StatelessWidget {
+  const TeamMemberTile({
+    super.key,
+    required this.member,
+    required this.canManage,
+    required this.onEditAccess,
+    required this.onResetPin,
+    required this.onToggleActive,
+    required this.onLink,
+  });
+
+  final TeamMember member;
+  final bool canManage;
+  final VoidCallback onEditAccess;
+  final VoidCallback onResetPin;
+  final VoidCallback onToggleActive;
+  final VoidCallback onLink;
+
+  @override
+  Widget build(BuildContext context) {
+    final role =
+        _teamRoleLabels[member.role] ??
+        (member.role.isEmpty ? 'Tanpa peran' : member.role);
+    final status = teamStatusLabels[member.status] ?? member.status;
+    final branches = member.branchNames.isEmpty
+        ? 'Tanpa cabang'
+        : member.branchNames.join(', ');
+    final initials = member.name
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+
+    return Semantics(
+      container: true,
+      label: '${member.name}, $role, $status, $branches',
+      child: Container(
+        padding: const EdgeInsets.all(AppTheme.spacingMd),
+        decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: member.isActive
+                      ? AppColors.goldBase.withValues(alpha: 0.15)
+                      : AppColors.surfaceLight,
+                  child: Text(
+                    initials,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: member.isActive
+                          ? AppColors.goldBase
+                          : AppColors.textMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        member.name,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$role · $branches',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppTheme.spacingSm),
+            Wrap(
+              spacing: AppTheme.spacingSm,
+              runSpacing: AppTheme.spacingSm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _StatusChip(status: member.status, label: status),
+                if (!member.hasAccount) const _Badge(text: 'Belum punya akun'),
+                if (canManage) _buildMenu(context),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMenu(BuildContext context) {
+    final employeeId = member.employeeId;
+    if (employeeId == null) return const SizedBox.shrink();
+    return PopupMenuButton<String>(
+      tooltip: 'Aksi ${member.name}',
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      icon: const Icon(Icons.more_vert, semanticLabel: 'Aksi karyawan'),
+      onSelected: (value) => switch (value) {
+        'link' => onLink(),
+        'access' => onEditAccess(),
+        'pin' => onResetPin(),
+        'toggle' => onToggleActive(),
+        _ => null,
+      },
+      itemBuilder: (context) => [
+        if (!member.hasAccount)
+          const PopupMenuItem(value: 'link', child: Text('Buat akun')),
+        if (member.hasAccount)
+          const PopupMenuItem(
+            value: 'access',
+            child: Text('Ubah peran & cabang'),
+          ),
+        const PopupMenuItem(value: 'pin', child: Text('Reset PIN')),
+        PopupMenuItem(
+          value: 'toggle',
+          child: Text(member.isActive ? 'Nonaktifkan' : 'Aktifkan'),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status, required this.label});
+
+  final String status;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final inactive = status == 'inactive';
+    final color = inactive ? AppColors.textMuted : AppColors.goldBase;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: inactive
+            ? AppColors.surfaceLight
+            : AppColors.goldBase.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(teamStatusIcon(status), size: 14, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLight,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+      ),
+    );
+  }
+}

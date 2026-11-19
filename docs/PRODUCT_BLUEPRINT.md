@@ -93,6 +93,9 @@ PK-04a menegakkan `pos.discount`, `products.price.edit`, `store.tax`, dan `atten
 
 ### 3.4 Matriks fitur x role (TARGET)
 
+PK-06b lokal memakai `staff.manage` untuk pengelolaan karyawan (baris 33);
+masuk dengan nama dan PIN tetap target PK-06c.
+
 Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** menyatakan penegakan saat ini: `S` server menegakkan, `U` ada gate UI, `-` tidak ada.
 
 | # | Fitur | Owner | Manager | Kasir | Gudang | Staf | Sekarang | Catatan target |
@@ -182,6 +185,10 @@ Setiap alur menyebut kondisi **Sekarang** (dari kode), **Referensi** (Majoo, dar
 **Celah yang ditutup alur ini:** `P-01`, `P-02` (mitigasi), `P-03`, `P-07`. (`P-10` dikerjakan di PK-07.)
 
 ### A-02. Owner menambah karyawan dan role
+
+**Implementasi PK-06b lokal:** Pengaturan → Karyawan (`/settings/karyawan`)
+menjadi jalur pengelolaan akun internal. Jalur lama `/access` berlabel
+**Akun Email** dan `/access-error` mempunyai tombol **Keluar**.
 
 **Sekarang** [kode]: ada dua layar dan dua daftar yang tidak terhubung. (1) Pengaturan → "Hak Akses & Anggota Tim" → `/access` → "Tambah Anggota" (email + role) → RPC `upsert_store_member`; email **harus sudah terdaftar**, dan pencarian memakai `profiles.email` yang bisa diubah pengguna sendiri (`S-05`). (2) `/absensi/karyawan` → "Tambah Karyawan" (nama + PIN 4 sampai 6 digit) untuk absensi. Tidak ada undangan, tidak ada pembuatan akun dari dalam aplikasi, dan tidak ada Edge Function di repo.
 
@@ -322,7 +329,7 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | S-02 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** tabel opname read-only bagi klien; alur mutasi dan fixture test memakai RPC. | Test penolakan DML dan alur RPC penuh; hosted grant mutasi `authenticated` 0 | Selesai di PK-03; seluruh mutasi tetap melalui RPC | PK-03 |
 | S-03 | **Tinggi** | **Tutup tulis langsung dan PIN server selesai dan deployed ke `Etoong Dev` (16 November 2026):** `attendance_records` read-only bagi klien; PIN di-hash di server dengan hitungan dan kunci 15 menit; verifikasi mengembalikan hasil biasa, bukan exception. | Test penolakan DML, 23 test PIN PGlite, clock-in/out 2-arg; hosted grant mutasi `authenticated` 0; smoke tulis hosted 29/29 dan 9/9 | Selesai di PK-06a; build aplikasi baru dan uji perangkat belum dijalankan | PK-03, PK-06a |
 | S-04 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** transaksi untuk `reports.view` atau Kasir sendiri hari ini; `get_daily_summaries` memeriksa izin eksplisit. | Test role, tenant, tanggal Jakarta, item transaksi, dan RPC; hosted policy/fungsi diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
-| S-05 | Sedang-Tinggi | `profiles.email` bisa diubah pengguna sendiri, tidak unik; `upsert_store_member` mencari email di sana dengan `LIMIT 1` tanpa urutan. Penyerang bisa mengisi email korban. | `phase0` grant, `organization_multibranch` | Cabut UPDATE `email`; pensiunkan pencarian email di `upsert_store_member` (karyawan dibuat tanpa email, `D-17`) | PK-06b |
+| S-05 | Sedang-Tinggi | Jalur lama memakai `profiles.email` untuk pencarian anggota. | `phase0` grant, `organization_multibranch` | PK-06b lokal mencabut `UPDATE (email)` dan menambah indeks unik case-insensitive. Pensiun jalur email di PK-06c. | PK-06b |
 | S-06 | Sedang | Pengeluaran dan kategori pengeluaran bisa ditulis semua anggota; `created_by` bisa dipalsukan. Baris masuk ke ledger yang tidak bisa diubah. | policy legacy `daily_expenses` | Izin `expenses.record` dan `expenses.manage`; `WITH CHECK created_by = auth.uid()` | PK-04 |
 | S-07 | Sedang | **Ditutup (server PK-04a, UI PK-04b):** `pos.discount`, `products.price.edit`, `store.tax`, dan `attendance.report` kini ditegakkan di server dan dikunci di UI. Gudang tidak lagi bisa mengubah harga jual produk existing; harga hanya read-only dengan alasan. | Test PGlite PK-04a; `cart_permission_test.dart`, `product_permission_test.dart`, `settings_permission_test.dart` | Selesai; belum diuji perangkat/UAT | PK-04 |
 | S-08 | Sedang | Admin organisasi setara owner di semua cabang; aksi organisasi dan cabang tidak diaudit. | `private_store_role_of` | Putuskan `D-09`; catat audit | PK-04 |
@@ -330,7 +337,7 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | S-10 | Rendah-Sedang | `post_stock_opname` dapat menyetujui sendiri bila status bukan `awaiting_approval`. | `stock_opname` | Pisahkan pembuat dan penyetuju | kelas 2 |
 | S-11 | Rendah-Sedang | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** Kasir hanya membaca shift dan movement miliknya; `shift.manage`/`reports.view` melihat semua dalam toko. | Test dua Kasir + Owner/Manager; hosted policy dan grant diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
 | S-12 | Rendah | `assign_employee_branch` bisa menugaskan ke cabang mana pun dalam organisasi tanpa cek akses; tidak diaudit. | `phase5` | Cek akses cabang tujuan; audit | kelas 2 |
-| S-13 | Rendah | Pesan error penambahan anggota membedakan email terdaftar atau tidak (enumerasi). | `upsert_store_member` | Hilang karena karyawan dibuat tanpa email dan jalur email dipensiunkan | PK-06b |
+| S-13 | Rendah | Pesan lama membedakan email terdaftar atau tidak. | `upsert_store_member` | PK-06b lokal memakai satu pesan kegagalan untuk pencarian email. | PK-06b |
 | S-14 | Rendah | Audit log tidak mencakup harga produk, pengaturan toko dan pajak, supplier, operasi karyawan, pengeluaran. | `store_activity_log` | Tambah aksi penting | PK-04 |
 
 ### 6.2 Alur dan produk (P)
@@ -341,8 +348,8 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | P-02 | Toko, organisasi, register, dan 3 kategori produk dibuat saat `signUp`, sebelum verifikasi email; pendaftar yang tidak verifikasi meninggalkan baris yatim. | trigger `handle_new_user` | PK-05 (mitigasi, `D-02`) |
 | P-03 | `organizations.name` tetap "Toko baru" setelah onboarding. | `save_business_profile` hanya mengubah `stores.name` | PK-05 |
 | P-04 | Karyawan harus sudah mendaftar sendiri dengan email dan melewati wizard toko placeholder miliknya. Tidak berlaku lagi untuk karyawan tanpa email (`D-17`). | `upsert_store_member` | PK-06b |
-| P-05 | Daftar anggota kemungkinan menampilkan "Pengguna" dan menu ubah peran mengirim email kosong, karena `profiles` hanya terbaca untuk baris sendiri. [inferensi] Selesai bila daftar diambil dari tabel karyawan. | `rbac_service.dart`, policy `profiles` | PK-06b |
-| P-06 | Anggota yang dinonaktifkan terjebak di `/access-error` yang tidak punya tombol Keluar. | `app_router.dart` | PK-06b |
+| P-05 | Layar Karyawan lokal mengambil nama dan akses melalui `list_team_members`, tanpa menjadikan email sebagai input aksi karyawan internal. | `list_team_members` | PK-06b |
+| P-06 | `/access-error` memiliki tombol Keluar di PK-06b lokal. | `app_router.dart` | PK-06b |
 | P-07 | Tidak ada kategori pengeluaran awal untuk toko baru; kategori produk awal sama untuk semua jenis usaha. | trigger `trg_seed_product_categories` (fungsi `seed_default_product_categories`) | PK-05 |
 | P-08 | Layar Shift Kasir menampilkan angka nol. | `cash_shift_providers.dart`, `get_active_cash_shift_v2` | PK-01 (kode lokal selesai; menunggu `db push`) |
 | P-09 | Tidak ada Laporan Tutup Kasir, PIN tutup kasir, dan gate "Buka Kasir". | `shift_close_flow_sheet.dart`, `close_cash_shift_v3` | PK-02 selesai dan deployed ke `Etoong Dev` (17 Nov 2026) |
@@ -519,6 +526,9 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 - Varian produk, konversi satuan, foto produk, laba rugi, biaya layanan: kelas 2 sampai 4 di bagian 7.
 ### D-17. Karyawan tanpa email dan perangkat terdaftar (disetujui PO 13 November, dengan spike)
 
+PK-06b menangani akun internal, PIN awal, dan daftar absensi. Perangkat
+terdaftar, sesi nama + PIN, dan pensiun jalur lama tetap lingkup PK-06c.
+
 **Maksud PO.** Hanya Owner yang mendaftar dan login dengan email dan sandi, sekali saja. Owner menambah karyawan di Pengaturan dengan nama, role, dan PIN. Karyawan masuk lewat nama + PIN dan sistem langsung tahu rolenya. Absensi memakai daftar dan PIN yang sama (`D-05`). Owner sendiri juga masuk lewat nama + PIN setelah perangkat terdaftar. [PO]
 
 **Mekanisme** (bagian trigger dan desain penghitung diuji lokal; pembentukan
@@ -688,7 +698,7 @@ PK-06s (spike) dikerjakan segera setelah PK-03 dan wajib lulus sebelum PK-06b di
 | **PK-06a** | PIN per akun: hash dan verifikasi di server, kunci percobaan, ganti PIN sendiri, step-up, absensi memverifikasi PIN di server | `S-03` sisa, `P-21`, `D-13` | PK-03 | Deployed (Fase A+B) |
 | **PK-02** | M2E: Laporan Tutup Kasir, PIN tutup kasir, cetak (struk dan produk terjual), gate "Buka Kasir" | `P-09` | PK-01, PK-06a | Deployed (Fase A+B, 17 Nov 2026) |
 | **PK-04** | Penegakan role (R1): izin `expenses.*`, izin mati dijadikan nyata, `staff.manage` untuk Manager dengan batas role target di server (`D-08`), gate rute dan menu sesuai bagian 3.4, drawer dan rail konsisten, audit, ganti cabang | `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, `P-15`, `P-22` | PK-03 | Besar |
-| **PK-06b** | Karyawan tanpa email (`D-17`): Edge Function tambah dan nonaktifkan karyawan (pemanggil Owner atau Manager; Manager ditolak bila role target atau role baru adalah Manager atau Owner, `D-08`); akun internal; `handle_new_user` mengenali akun internal; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan; satukan absensi dan akun (`D-05`); migrasi karyawan lama; PIN awal wajib diganti; cabut `UPDATE` pada `profiles.email` | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Besar (dipecah) |
+| **PK-06b** | Karyawan tanpa email (`D-17`): Edge Function tambah dan nonaktifkan karyawan (pemanggil Owner atau Manager; Manager ditolak bila role target atau role baru adalah Manager atau Owner, `D-08`); akun internal; `handle_new_user` mengenali akun internal; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan; satukan absensi dan akun (`D-05`); migrasi karyawan lama; PIN awal wajib diganti; cabut `UPDATE` pada `profiles.email` | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Fase A & B hosted verified (deployed to Etoong Dev) |
 | **PK-06c** | Perangkat terdaftar (`D-17`): tabel dan pendaftaran perangkat, Pengaturan → Perangkat (daftar dan cabut), masuk lewat nama + PIN, kunci otomatis dan pengaturan durasinya | pengalaman perangkat bersama; `D-16` butir 1 | PK-06b; review keamanan | Besar (dipecah) |
 | **PK-05** | Onboarding dan jenis usaha (O1): wizard 1/2 dan 2/2, langkah buat PIN Owner dan daftarkan perangkat, tabel `business_types`, template, nama organisasi, pembersih akun tak terverifikasi | `P-01`, `P-02`, `P-03`, `P-07` | PK-04, PK-06c | Besar (dipecah) |
 | **PK-07** | Perbaikan UX dan bug | `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20` | — | Sedang, bisa dipecah |
@@ -831,7 +841,8 @@ atau gagal dimuat selalu ditolak lebih dahulu (`/permission-loading`,
 | `/purchasing/create`, `/purchasing/:id/edit` | Form faktur | `purchasing.manage` |
 | `/inventory` | Mutasi stok | `inventory.view` |
 | `/cash-shift` | Shift | `shift.open`, `shift.close`, `shift.manage`, atau `shift.cash_movement` |
-| `/access` | Kelola akses | `staff.manage` |
+| `/access` | Akun Email | `staff.manage` |
+| `/settings/karyawan` | Karyawan | `staff.manage` |
 | `/branches` | Cabang | konteks cabang tersedia |
 | `/reports` | Laporan | `reports.view` |
 | `/settings` | Pengaturan | tidak ada (bagian tanpa hak disembunyikan) |

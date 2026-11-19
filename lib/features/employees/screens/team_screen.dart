@@ -1,0 +1,461 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
+import '../../../models/branch.dart';
+import '../../../providers/branch_provider.dart';
+import '../../../providers/rbac_provider.dart';
+import '../../../utils/adaptive_modal.dart';
+import '../models/team_member.dart';
+import '../providers/team_providers.dart';
+import '../widgets/pin_pad_sheet.dart';
+import '../widgets/team_member_form.dart';
+import '../widgets/team_member_tile.dart';
+
+class TeamScreen extends ConsumerWidget {
+  const TeamScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canManage = canWidget(ref, Perm.staffManage);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Karyawan',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+        ),
+      ),
+      body: canManage
+          ? const _TeamBody()
+          : const _Message(
+              icon: Icons.lock_outline,
+              text:
+                  'Akses ditolak. Hanya Owner atau Manajer yang dapat '
+                  'mengelola karyawan.',
+            ),
+      floatingActionButton: canManage
+          ? Builder(
+              builder: (context) => FloatingActionButton.extended(
+                key: const Key('team-add'),
+                onPressed: () => _openAdd(context, ref),
+                icon: const Icon(Icons.person_add),
+                label: const Text('Tambah Karyawan'),
+                backgroundColor: AppColors.goldBase,
+                foregroundColor: Colors.white,
+              ),
+            )
+          : null,
+    );
+  }
+
+  Future<void> _openAdd(BuildContext context, WidgetRef ref) async {
+    final branches = _branchMap(ref);
+    final values = await showAdaptiveSheet<TeamMemberFormValues>(
+      context: context,
+      builder: (_) => TeamMemberForm(
+        title: 'Tambah Karyawan',
+        submitLabel: 'Buat',
+        branches: branches,
+        actorRole: ref.read(currentRoleProvider),
+        onSubmit: (values) => ref
+            .read(teamListProvider.notifier)
+            .createEmployee(
+              employeeId: values.employeeId,
+              fullName: values.name,
+              role: values.role,
+              initialPin: values.initialPin,
+              actorPin: values.actorPin,
+              branchIds: values.branchIds,
+            ),
+      ),
+    );
+    if (values == null || !context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Karyawan ditambahkan')));
+  }
+
+  static Map<String, String> _branchMap(WidgetRef ref) {
+    final List<Branch> branches = ref.read(branchesProvider).value ?? const [];
+    return {
+      for (final branch in branches)
+        if (branch.isActive) branch.id: branch.name,
+    };
+  }
+}
+
+class _TeamBody extends ConsumerWidget {
+  const _TeamBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final members = ref.watch(filteredTeamProvider);
+    final filter = ref.watch(teamStatusFilterProvider);
+    final actorRole = ref.watch(currentRoleProvider);
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 64 + MediaQuery.textScalerOf(context).scale(14) - 14,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.spacingMd,
+              vertical: AppTheme.spacingSm,
+            ),
+            itemCount: TeamStatusFilter.values.length,
+            separatorBuilder: (_, _) =>
+                const SizedBox(width: AppTheme.spacingSm),
+            itemBuilder: (context, index) {
+              final item = TeamStatusFilter.values[index];
+              return ChoiceChip(
+                key: Key('team-filter-${item.name}'),
+                label: Text(item.label),
+                selected: filter == item,
+                onSelected: (_) =>
+                    ref.read(teamStatusFilterProvider.notifier).select(item),
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: members.when(
+            loading: () => const Center(
+              child: CircularProgressIndicator(
+                key: Key('team-loading'),
+                semanticsLabel: 'Memuat daftar karyawan',
+              ),
+            ),
+            error: (error, _) => _Message(
+              icon: Icons.error_outline,
+              text: _cleanError(error),
+              onRetry: () => ref.read(teamListProvider.notifier).refresh(),
+            ),
+            data: (list) {
+              if (list.isEmpty) {
+                return _Message(
+                  icon: Icons.people_outline,
+                  text: filter == TeamStatusFilter.all
+                      ? 'Belum ada karyawan di toko ini.'
+                      : 'Tidak ada karyawan dengan status ${filter.label}.',
+                  onRetry: () => ref.read(teamListProvider.notifier).refresh(),
+                );
+              }
+              return RefreshIndicator(
+                onRefresh: () => ref.read(teamListProvider.notifier).refresh(),
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(AppTheme.spacingMd),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppTheme.spacingSm),
+                  itemBuilder: (context, index) {
+                    final member = list[index];
+                    final canManageTarget =
+                        member.role != 'owner' &&
+                        (actorRole != 'manager' || member.role != 'manager');
+                    return TeamMemberTile(
+                      key: ValueKey(member.employeeId ?? member.name),
+                      member: member,
+                      canManage: canManageTarget,
+                      onLink: () => _openLink(context, ref, member),
+                      onEditAccess: () =>
+                          _editAccess(context, ref, member, actorRole),
+                      onResetPin: () => _resetPin(context, ref, member),
+                      onToggleActive: () => _toggleActive(context, ref, member),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openLink(
+    BuildContext context,
+    WidgetRef ref,
+    TeamMember member,
+  ) async {
+    final employeeId = member.employeeId;
+    if (employeeId == null) return;
+    final values = await showAdaptiveSheet<TeamMemberFormValues>(
+      context: context,
+      builder: (_) => TeamMemberForm(
+        title: 'Buat Akun untuk ${member.name}',
+        submitLabel: 'Buat Akun',
+        branches: const {},
+        actorRole: '',
+        lockedName: member.name,
+        withAccessFields: false,
+      ),
+    );
+    if (values == null || !context.mounted) return;
+    await _run(
+      context,
+      () => ref
+          .read(teamListProvider.notifier)
+          .linkEmployee(
+            employeeId: employeeId,
+            initialPin: values.initialPin,
+            actorPin: values.actorPin,
+          ),
+    );
+  }
+
+  Future<void> _resetPin(
+    BuildContext context,
+    WidgetRef ref,
+    TeamMember member,
+  ) async {
+    final employeeId = member.employeeId;
+    if (employeeId == null) return;
+    final newPin = await showPinPadSheet(
+      context: context,
+      title: 'PIN baru untuk ${member.name}',
+      subtitle: 'Karyawan wajib menggantinya saat masuk',
+    );
+    if (newPin == null || !context.mounted) return;
+    final actorPin = await showPinPadSheet(
+      context: context,
+      title: 'PIN Anda',
+      subtitle: 'Konfirmasi reset PIN',
+    );
+    if (actorPin == null || !context.mounted) return;
+    await _run(
+      context,
+      () => ref
+          .read(teamListProvider.notifier)
+          .resetPin(
+            employeeId: employeeId,
+            userId: member.userId,
+            newPin: newPin,
+            actorPin: actorPin,
+          ),
+    );
+  }
+
+  Future<void> _toggleActive(
+    BuildContext context,
+    WidgetRef ref,
+    TeamMember member,
+  ) async {
+    final employeeId = member.employeeId;
+    if (employeeId == null) return;
+    if (member.isActive) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Nonaktifkan karyawan?'),
+          content: Text(
+            '${member.name} tidak dapat absen atau masuk sampai diaktifkan lagi.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              key: const Key('confirm-deactivate'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Nonaktifkan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+    }
+    await _run(
+      context,
+      () => ref
+          .read(teamListProvider.notifier)
+          .setActive(employeeId: employeeId, active: !member.isActive),
+    );
+  }
+
+  Future<void> _editAccess(
+    BuildContext context,
+    WidgetRef ref,
+    TeamMember member,
+    String actorRole,
+  ) async {
+    final employeeId = member.employeeId;
+    if (employeeId == null) return;
+    final branches = TeamScreen._branchMap(ref);
+    final values = await showDialog<_AccessValues>(
+      context: context,
+      builder: (context) => _AccessDialog(
+        member: member,
+        branches: branches,
+        actorRole: actorRole,
+      ),
+    );
+    if (values == null || !context.mounted) return;
+    await _run(
+      context,
+      () => ref
+          .read(teamListProvider.notifier)
+          .updateAccess(
+            employeeId: employeeId,
+            role: values.role,
+            branchIds: values.branchIds,
+          ),
+    );
+  }
+}
+
+class _AccessValues {
+  const _AccessValues(this.role, this.branchIds);
+
+  final String role;
+  final List<String> branchIds;
+}
+
+class _AccessDialog extends StatefulWidget {
+  const _AccessDialog({
+    required this.member,
+    required this.branches,
+    required this.actorRole,
+  });
+
+  final TeamMember member;
+  final Map<String, String> branches;
+  final String actorRole;
+
+  @override
+  State<_AccessDialog> createState() => _AccessDialogState();
+}
+
+class _AccessDialogState extends State<_AccessDialog> {
+  late String _role = widget.member.role.isEmpty ? 'staff' : widget.member.role;
+  late final Set<String> _branchIds = {...widget.member.branchIds};
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = teamRoleLabels.entries
+        .where((entry) => entry.key != 'owner')
+        .where(
+          (entry) =>
+              widget.actorRole != 'manager' ||
+              (entry.key != 'manager' && widget.member.role != 'manager'),
+        )
+        .toList();
+    return AlertDialog(
+      title: Text('Peran & cabang ${widget.member.name}'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String>(
+              key: const Key('access-role'),
+              initialValue: _role,
+              decoration: const InputDecoration(labelText: 'Peran'),
+              items: roles
+                  .map(
+                    (entry) => DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _role = value ?? _role),
+            ),
+            const SizedBox(height: AppTheme.spacingMd),
+            Wrap(
+              spacing: AppTheme.spacingSm,
+              runSpacing: AppTheme.spacingSm,
+              children: widget.branches.entries
+                  .map(
+                    (entry) => FilterChip(
+                      key: Key('access-branch-${entry.key}'),
+                      label: Text(entry.value),
+                      selected: _branchIds.contains(entry.key),
+                      onSelected: (selected) => setState(() {
+                        if (selected) {
+                          _branchIds.add(entry.key);
+                        } else {
+                          _branchIds.remove(entry.key);
+                        }
+                      }),
+                    ),
+                  )
+                  .toList(),
+            ),
+            if (_role == 'cashier' && _branchIds.length > 1)
+              const Padding(
+                padding: EdgeInsets.only(top: AppTheme.spacingSm),
+                child: Text(
+                  'Kasir hanya boleh memiliki satu branch aktif',
+                  style: TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          key: const Key('access-submit'),
+          onPressed: _role == 'cashier' && _branchIds.length > 1
+              ? null
+              : () => Navigator.pop(
+                  context,
+                  _AccessValues(_role, _branchIds.toList()),
+                ),
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _run(BuildContext context, Future<void> Function() action) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await action();
+    messenger.showSnackBar(const SnackBar(content: Text('Berhasil disimpan')));
+  } catch (error) {
+    messenger.showSnackBar(SnackBar(content: Text(_cleanError(error))));
+  }
+}
+
+String _cleanError(Object error) =>
+    error.toString().replaceFirst('Exception: ', '');
+
+class _Message extends StatelessWidget {
+  const _Message({required this.icon, required this.text, this.onRetry});
+
+  final IconData icon;
+  final String text;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spacingLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: AppColors.textMuted),
+            const SizedBox(height: AppTheme.spacingSm),
+            Text(text, textAlign: TextAlign.center),
+            if (onRetry != null) ...[
+              const SizedBox(height: AppTheme.spacingMd),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('Muat ulang'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

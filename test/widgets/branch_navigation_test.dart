@@ -145,7 +145,7 @@ void main() {
       const AppNavRail(currentRoute: '/dashboard'),
       size: const Size(800, 1280),
     );
-    expect(find.text('Kelola Akses'), findsOneWidget);
+    expect(find.text('Akun Email'), findsOneWidget);
     expect(find.text('Riwayat Transaksi'), findsOneWidget);
     expect(find.text('Keluar Akun'), findsOneWidget);
   });

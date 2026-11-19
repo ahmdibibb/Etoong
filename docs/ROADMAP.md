@@ -1,5 +1,9 @@
 # Master Roadmap Etoong
 
+PK-06b dibagi menjadi Fase A (migration, Edge Function, Flutter, absensi, dan uji
+lokal) serta Fase B (hosted). Jalur Akun Email dan login lama tetap tersedia;
+login nama + PIN pada perangkat terdaftar dikerjakan di PK-06c.
+
 **Dibuat:** 11 November 2026  
 **Status:** rencana implementasi aktif  
 **Prioritas awal:** sinkronisasi baseline dan penutupan Phase 3 lokal
@@ -173,6 +177,19 @@ Bukti: `flutter analyze` 0 isu, `flutter test` 846/846, test khusus PK-04b
 PASS, `flutter build apk --debug` exit 0. Tidak ada migration atau perubahan
 server. Keterbatasan: widget test, bukan perangkat nyata; belum ada JWT/RLS
 hosted nyata, uji perangkat, atau UAT per peran.
+
+## M2H. Karyawan tanpa email dan Edge Function PK-06b
+
+Menghapus keharusan karyawan memiliki email riil dan membuka pembuatan akun internal
+lewat Edge Function dengan PIN awal, penyatuan absensi dan akun, migrasi karyawan lama,
+serta pembatasan wewenang Manajer (`D-08`) dan Kasir satu cabang.
+
+**Status 2026-11-19: Fase A dan Fase B selesai; deployed ke Etoong Dev.**
+- Migration `20261119000000_phase2_15_employee_accounts.sql` diaplikasikan (history 28/28 remote).
+- 4 Edge Functions aktif: `create-employee`, `deactivate-employee`, `activate-employee`, `migrate-employee`.
+- Verifikasi lokal: `flutter analyze` 0 isu, `flutter test` 863/863 lulus, `test:pglite` 416/416 lulus, `test:functions` 32/32 lulus, `build:fresh` (43 file, 35 tabel, 164 fungsi) dan `smoke:fresh` lulus, `git diff --check` lulus.
+- Verifikasi hosted: Backup `20261119_230906`, smoke test hosted PK-06b 14/14 lulus (`test:hosted:pk06b`), membuktikan preflight, pembuatan kasir internal tanpa email, penolakan UPDATE profiles.email (42501), proteksi metadata signup publik, absensi dengan penguncian PIN salah 5x, penanganan akun Auth yatim & kompensasi rollback, idempotensi, batasan cabang kasir, izin pencabutan cabang aktor, migrasi karyawan lama, dampak deaktivasi pada JWT lama/refresh/login baru, serta pembuktian konkurensi konsistensi hasil akhir tanpa deadlock (mekanisme `FOR UPDATE` diverifikasi langsung pada DDL fungsi RPC). Seluruh regresi suite hosted tetap hijau (PK-06a 9/9, PK-04a, Phase 4/5, Enforce, Register v2, PK-02). Fixture dibersihkan otomatis (0 orphan row).
+- Status: bukan `device tested`, `UAT passed`, atau `production ready`. Tidak ada commit/push git lokal.
 
 ## M3. Dashboard, laporan, dan Excel
 

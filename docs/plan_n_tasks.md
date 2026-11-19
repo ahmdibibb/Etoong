@@ -102,7 +102,7 @@ Alasan urutan: keamanan data sebelum ada karyawan nyata; spike sebelum PK-06b ka
 | **PK-06a** | PIN per akun di server | `S-03` sisa, `P-21`, `D-13` | PK-03 | Deployed (Fase A+B) |
 | **PK-02** | M2E: Laporan Tutup Kasir, PIN tutup kasir, cetak, gate Buka Kasir | `P-09` | PK-01, PK-06a | Besar |
 | **PK-04** | Penegakan role (R1) | `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, `P-15`, `P-22` | PK-03 | Besar (dipecah) |
-| **PK-06b** | Karyawan tanpa email | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Besar (dipecah) |
+| **PK-06b** | Karyawan tanpa email | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Fase A dalam verifikasi lokal; Fase B hosted belum dijalankan |
 | **PK-06c** | Perangkat terdaftar, nama + PIN, kunci otomatis | pengalaman perangkat bersama | PK-06b; review keamanan | Besar (dipecah) |
 | **PK-05** | Onboarding dan jenis usaha (O1) | `P-01`, `P-02`, `P-03`, `P-07` | PK-04, PK-06c | Besar (dipecah) |
 | **PK-07** | Perbaikan UX dan bug | `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20` | — | Sedang |
@@ -406,18 +406,18 @@ atau UAT per peran.
 **Syarat GO dari PK-06s:** `handle_new_user` mengenali akun internal dan tidak membuat placeholder; PIN awal ditetapkan Pemilik atau Manajer yang memiliki sesi, bukan operasi `enroll`.
 
 **PK-06b-1 (server)**
-- [ ] **T1** Edge Function tambah karyawan: pemanggil Pemilik atau Manajer (Manajer hanya target Kasir, Gudang, Staf); `auth.admin.createUser` dengan email sintetis, `email_confirm: true`, sandi acak dibuang, penanda di metadata. Membuat profil, keanggotaan toko, baris karyawan (`employees.user_id`), hash PIN awal.
-- [ ] **T2** `handle_new_user` mengenali akun internal (tidak membuat toko, organisasi, register, atau kategori placeholder).
-- [ ] **T3** Edge Function nonaktifkan karyawan (mencabut sesi aktif). Cabut `UPDATE` pada `profiles.email` (`S-05`); pensiunkan pencarian email di `upsert_store_member` (`S-13`).
-- [ ] **T4** Test server dan Edge Function; deploy ke hosted hanya dengan approval PO.
+- [x] **T1** Edge Function tambah karyawan: pemanggil Pemilik atau Manajer (Manajer hanya target Kasir, Gudang, Staf); `auth.admin.createUser` dengan email sintetis, `email_confirm: true`, sandi acak dibuang, penanda di metadata. Membuat profil, keanggotaan toko, baris karyawan (`employees.user_id`), hash PIN awal. (`supabase/functions/create-employee`; deactivate/activate/migrate juga ada.)
+- [x] **T2** `handle_new_user` mengenali akun internal (tidak membuat toko, organisasi, register, atau kategori placeholder).
+- [x] **T3** Edge Function nonaktifkan karyawan. Cabut `UPDATE (email)` pada `profiles` (`S-05`); samakan pesan kegagalan pencarian `upsert_store_member` (`S-13`).
+- [ ] **T4** Selesaikan cakupan test server dan Edge Function lokal. Deploy bukan bagian Fase A dan memerlukan approval PO.
 
 **PK-06b-2 (Flutter)**
-- [ ] **T5** Layar Pengaturan, Karyawan: daftar dengan status (Aktif, Nonaktif, Belum ganti PIN, Terkunci); tambah, ubah role dan cabang, reset PIN, nonaktifkan. Email sintetis tidak pernah tampil.
-- [ ] **T6** Pensiunkan rute `/access` dan `/absensi/karyawan`; perbaiki jalan buntu `/access-error` (`P-06`) dan nama anggota kosong (`P-05`).
+- [x] **T5** Layar Pengaturan, Karyawan: daftar dengan status (Aktif, Nonaktif, Belum ganti PIN, Terkunci); tambah, ubah role dan cabang, reset PIN, nonaktifkan. Email sintetis tidak pernah tampil. (`lib/features/employees`, rute `/settings/karyawan`.)
+- [x] **T6** Pertahankan `/access` sebagai **Akun Email** dan `/absensi/karyawan` sampai PK-06c. Tambahkan **Keluar** pada `/access-error` (`P-06`) dan tampilkan nama anggota lewat daftar baru (`P-05`).
 
 **PK-06b-3 (data dan absensi)**
 - [ ] **T7** Migrasi karyawan lama di `employees`: beri akun internal; wajib membuat PIN 6 digit baru saat pertama masuk. Akun email yang ada tetap bisa masuk dan wajib membuat PIN.
-- [ ] **T8** Satukan absensi dengan daftar karyawan dan satu PIN (`D-05`).
+- [x] **T8** Absensi memakai daftar RPC; akun tertaut memakai PIN akun dan karyawan lama tetap memakai PIN legacy (`D-05`).
 - [ ] **T9** Dokumen, gate, paket review `db push`.
 
 ---
@@ -558,7 +558,7 @@ Perbarui tabel ini setiap kali laporan lulus review. Isi kolom hanya dengan bukt
 | PK-06a | Deployed ke Etoong Dev (Fase A+B) | Lokal: analyze 0 isu, Flutter 511/511, PGlite 233/233, fresh 40 sumber/35 tabel/139 fungsi, smoke lulus, `tool/verify.sh` lulus, `git diff --check` lulus. Hosted: Gate 0–3, history 25/25 tanpa mismatch, verifikasi pasca-push read-only lulus, smoke tulis Phase 4/5 29/29 dan konkurensi 9/9 | Sudah, `20261116000000` | 16 Nov 2026 | Backup `20261115_221352`; 23 test PIN merah 0/23 lalu hijau 23/23; fixture dibersihkan ke baseline; build aplikasi baru belum dirilis; `must_change` belum menggerbang router; urutan wajib DB dulu baru build aplikasi; replay menandai `pin_must_change`; bukan device tested/UAT/production ready |
 | PK-02 | **Deployed ke Etoong Dev** (Fase A+B) | Lokal: analyze 0 isu, Flutter 533/533, PGlite 275/275, fresh 41 sumber/35 tabel/144 fungsi, smoke lulus, `tool/verify.sh` lulus, `git diff --check` lulus. Hosted: Gate 0–3, backup `20261116_151208_pra_PK02`, dry-run satu migration, history 26/26 tanpa mismatch, verifikasi pasca-push read-only lulus, smoke tulis PK-02 18/18, regresi Phase 4/5 29/29, enforce 9/9, v2 register 21/21, PK-06a 8/9 | Sudah, `20261117000000` | 17 Nov 2026 | Migration 906 baris SHA-256 `80ecf555fa0625debd8307ba1a8097a69a0a3a96388d43017251afb748844bc9`; T2 merah 37 gagal/2 lulus lalu 40/40 hijau, kini 42/42; angka kas dihitung sekali; smoke 18/18 tiga run dengan PIN runtime; residu 5 store/8 profile/35 entri ledger ditahan ledger append-only dan dilaporkan persis; kegagalan `amr` PK-06a murni skew jam; build aplikasi baru belum dirilis; bukan device tested/UAT/production ready |
 | PK-04 | Belum | | Belum | | |
-| PK-06b | Belum | | Belum | | |
+| PK-06b | Fase A masih diverifikasi | Migration `20261119000000`, empat Edge Function dengan test Node, layar `/settings/karyawan` dan integrasi absensi. | Belum | Belum deploy | Lihat [review lokal](PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md); Fase B menunggu approval PO. |
 | PK-06c | Belum | | Belum | | |
 | PK-05 | Belum | | Belum | | |
 | PK-07 | Belum | | n/a | | |

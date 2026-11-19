@@ -1,0 +1,426 @@
+import 'dart:async';
+
+import 'package:etoong/config/permissions.dart';
+import 'package:etoong/config/route_access_policy.dart';
+import 'package:etoong/features/employees/models/team_member.dart';
+import 'package:etoong/features/employees/providers/team_providers.dart';
+import 'package:etoong/features/employees/screens/team_screen.dart';
+import 'package:etoong/features/employees/widgets/team_member_form.dart';
+import 'package:etoong/features/employees/widgets/team_member_tile.dart';
+import 'package:etoong/features/pin/widgets/pin_pad.dart';
+import 'package:etoong/models/store_member.dart';
+import 'package:etoong/providers/rbac_provider.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+TeamMember _member({
+  String name = 'Budi',
+  String role = 'staff',
+  required bool active,
+  required String status,
+}) {
+  return TeamMember(
+    employeeId: '30000000-0000-0000-0000-000000000001',
+    userId: '31000000-0000-0000-0000-000000000001',
+    name: name,
+    role: role,
+    branchNames: const ['Pusat'],
+    branchIds: const ['10000000-0000-0000-0000-000000000001'],
+    isActive: active,
+    status: status,
+    isInternal: true,
+    hasAccount: true,
+  );
+}
+
+class _AccessNotifier extends StoreAccessNotifier {
+  _AccessNotifier(this.role);
+
+  final String role;
+
+  @override
+  Future<StoreAccess> build() async =>
+      StoreAccess(role: role, permissions: const {Perm.staffManage});
+}
+
+class _TeamNotifier extends TeamListNotifier {
+  _TeamNotifier(this.members);
+
+  final List<TeamMember> members;
+  bool? lastActive;
+
+  @override
+  Future<List<TeamMember>> build() async => members;
+
+  @override
+  Future<void> refresh() async {}
+
+  @override
+  Future<void> setActive({
+    required String employeeId,
+    required bool active,
+  }) async {
+    lastActive = active;
+  }
+}
+
+class _ErrorTeamNotifier extends TeamListNotifier {
+  @override
+  Future<List<TeamMember>> build() async => throw Exception('Gagal memuat tim');
+
+  @override
+  Future<void> refresh() async {}
+}
+
+class _LoadingTeamNotifier extends TeamListNotifier {
+  @override
+  Future<List<TeamMember>> build() => Completer<List<TeamMember>>().future;
+}
+
+Future<TeamListNotifier> _pumpNotifier(
+  WidgetTester tester, {
+  required String role,
+  required TeamListNotifier team,
+  bool settle = true,
+  double textScale = 1,
+}) async {
+  final container = ProviderContainer(
+    retry: (_, _) => null,
+    overrides: [
+      storeAccessProvider.overrideWith(() => _AccessNotifier(role)),
+      teamListProvider.overrideWith(() => team),
+    ],
+  );
+  addTearDown(container.dispose);
+  await container.read(storeAccessProvider.future);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const TeamScreen(),
+      ),
+    ),
+  );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+  return team;
+}
+
+Future<_TeamNotifier> _pumpScreen(
+  WidgetTester tester, {
+  required String role,
+  required List<TeamMember> members,
+  double textScale = 1,
+}) async {
+  final team = _TeamNotifier(members);
+  await _pumpNotifier(tester, role: role, team: team, textScale: textScale);
+  return team;
+}
+
+void main() {
+  test('rute Karyawan mengikuti izin efektif pengelolaan staf', () {
+    final uri = Uri.parse('/settings/karyawan');
+    for (final role in Perm.rolePermissions.keys) {
+      expect(
+        defaultRouteAccessPolicy.evaluate(
+          uri: uri,
+          permissions: Perm.rolePermissions[role]!.toSet(),
+        ),
+        role == 'owner' || role == 'manager'
+            ? RouteAccessDecision.allowed
+            : RouteAccessDecision.denied,
+        reason: role,
+      );
+    }
+  });
+
+  test(
+    'filter status membedakan aktif, nonaktif, wajib ganti PIN, dan terkunci',
+    () {
+      final active = _member(active: true, status: 'active');
+      final inactive = _member(active: false, status: 'inactive');
+      final mustChange = _member(active: true, status: 'must_change_pin');
+      final locked = _member(active: true, status: 'locked');
+
+      expect(TeamStatusFilter.active.matches(active), isTrue);
+      expect(TeamStatusFilter.inactive.matches(inactive), isTrue);
+      expect(TeamStatusFilter.mustChangePin.matches(mustChange), isTrue);
+      expect(TeamStatusFilter.locked.matches(locked), isTrue);
+      expect(TeamStatusFilter.active.matches(locked), isFalse);
+    },
+  );
+
+  testWidgets('Manajer tidak mendapat pilihan role Manajer', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: TeamMemberForm(
+            title: 'Tambah Karyawan',
+            submitLabel: 'Buat',
+            branches: {'10000000-0000-0000-0000-000000000001': 'Pusat'},
+            actorRole: 'manager',
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('team-form-role')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Manajer'), findsNothing);
+    expect(find.text('Kasir'), findsOneWidget);
+    expect(find.text('Gudang'), findsOneWidget);
+    expect(find.text('Staf'), findsWidgets);
+  });
+
+  testWidgets('Manajer tidak mendapat aksi untuk target Manajer', (
+    tester,
+  ) async {
+    await _pumpScreen(
+      tester,
+      role: 'manager',
+      members: [
+        _member(
+          name: 'Maya Manager',
+          role: 'manager',
+          active: true,
+          status: 'active',
+        ),
+        _member(
+          name: 'Sari Staff',
+          role: 'staff',
+          active: true,
+          status: 'active',
+        ),
+      ],
+    );
+
+    final managerTile = find.ancestor(
+      of: find.text('Maya Manager'),
+      matching: find.byType(TeamMemberTile),
+    );
+    final staffTile = find.ancestor(
+      of: find.text('Sari Staff'),
+      matching: find.byType(TeamMemberTile),
+    );
+
+    expect(
+      find.descendant(
+        of: managerTile,
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: staffTile,
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('filter layar hanya menampilkan status yang dipilih', (
+    tester,
+  ) async {
+    await _pumpScreen(
+      tester,
+      role: 'owner',
+      members: [
+        _member(name: 'A Aktif', active: true, status: 'active'),
+        _member(name: 'B Nonaktif', active: false, status: 'inactive'),
+        _member(name: 'C PIN', active: true, status: 'must_change_pin'),
+        _member(name: 'D Terkunci', active: true, status: 'locked'),
+      ],
+    );
+
+    expect(find.text('A Aktif'), findsOneWidget);
+    expect(find.text('D Terkunci'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('team-filter-locked')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('D Terkunci'), findsOneWidget);
+    expect(find.text('A Aktif'), findsNothing);
+    expect(find.text('B Nonaktif'), findsNothing);
+    expect(find.text('C PIN'), findsNothing);
+  });
+
+  testWidgets('empty, error, dan loading memiliki state yang terlihat', (
+    tester,
+  ) async {
+    await _pumpScreen(tester, role: 'owner', members: const []);
+    expect(find.text('Belum ada karyawan di toko ini.'), findsOneWidget);
+
+    await _pumpNotifier(tester, role: 'owner', team: _ErrorTeamNotifier());
+    expect(find.text('Gagal memuat tim'), findsOneWidget);
+    expect(find.text('Muat ulang'), findsOneWidget);
+
+    await _pumpNotifier(
+      tester,
+      role: 'owner',
+      team: _LoadingTeamNotifier(),
+      settle: false,
+    );
+    expect(find.byKey(const Key('team-loading')), findsOneWidget);
+  });
+
+  testWidgets('form menampilkan validasi dan memakai PinPad untuk PIN', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: TeamMemberForm(
+            title: 'Tambah Karyawan',
+            submitLabel: 'Buat',
+            branches: {},
+            actorRole: 'owner',
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('team-form-submit')));
+    await tester.pump();
+    expect(find.text('Nama karyawan wajib diisi'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('team-form-name')),
+      'Karyawan Baru',
+    );
+    await tester.tap(find.byKey(const Key('team-form-initial-pin')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PinPad), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PinPad),
+        matching: find.byType(TextField),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('nonaktifkan memakai konfirmasi tanpa meminta PIN aktor', (
+    tester,
+  ) async {
+    final team = await _pumpScreen(
+      tester,
+      role: 'owner',
+      members: [_member(active: true, status: 'active')],
+    );
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nonaktifkan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nonaktifkan karyawan?'), findsOneWidget);
+    expect(find.byType(PinPad), findsNothing);
+
+    await tester.tap(find.byKey(const Key('confirm-deactivate')));
+    await tester.pumpAndSettle();
+    expect(team.lastActive, isFalse);
+  });
+
+  testWidgets('form mempertahankan ID saat penyimpanan gagal dan dicoba lagi', (
+    tester,
+  ) async {
+    final submitted = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TeamMemberForm(
+            title: 'Tambah Karyawan',
+            submitLabel: 'Buat',
+            branches: const {},
+            actorRole: 'owner',
+            onSubmit: (values) async {
+              submitted.add(values.employeeId);
+              throw StateError('detail internal');
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byKey(const Key('team-form-name')), 'Budi');
+    for (final key in ['team-form-initial-pin', 'team-form-actor-pin']) {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      for (final digit in '123456'.split('')) {
+        await tester.tap(find.text(digit).last);
+        await tester.pump();
+      }
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PinPad),
+          matching: find.byIcon(Icons.check_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+    final submit = find.byKey(const Key('team-form-submit'));
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Karyawan belum dapat disimpan'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('detail internal'), findsNothing);
+    expect(find.text('Budi'), findsOneWidget);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(submitted, hasLength(2));
+    expect(submitted.last, submitted.first);
+  });
+
+  for (final size in [const Size(360, 800), const Size(800, 1280)]) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets(
+        'layout ${size.width}x${size.height} skala $scale tidak overflow',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final overflows = <FlutterErrorDetails>[];
+          final previous = FlutterError.onError;
+          FlutterError.onError = (details) {
+            if (details.exceptionAsString().contains('overflowed')) {
+              overflows.add(details);
+            } else {
+              previous?.call(details);
+            }
+          };
+          try {
+            await _pumpScreen(
+              tester,
+              role: 'owner',
+              members: [
+                _member(
+                  name: 'Karyawan dengan Nama Panjang',
+                  active: true,
+                  status: 'must_change_pin',
+                ),
+              ],
+              textScale: scale,
+            );
+          } finally {
+            FlutterError.onError = previous;
+          }
+
+          expect(overflows.map((detail) => detail.toString()), isEmpty);
+        },
+      );
+    }
+  }
+}

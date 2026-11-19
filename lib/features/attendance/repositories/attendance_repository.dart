@@ -7,6 +7,7 @@ import '../models/employee_branch.dart';
 import '../models/attendance_record.dart';
 import '../models/clock_result.dart';
 import '../../pin/models/pin_models.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Explicit column list for employee queries.
 /// Never select pin_hash or *.
@@ -14,23 +15,27 @@ const _employeeCols =
     'id, name, is_active, created_at, store_id, organization_id';
 
 class AttendanceRepository {
-  final _supabase = SupabaseConfig.client;
+  AttendanceRepository({SupabaseClient? client})
+    : _supabase = client ?? SupabaseConfig.client;
+
+  final SupabaseClient _supabase;
 
   // ============================================
   // EMPLOYEE QUERIES
   // ============================================
 
-  /// Ambil semua karyawan aktif
+  /// Ambil karyawan aktif yang dapat absen di cabang aktif.
   Future<List<Employee>> getActiveEmployees() async {
     try {
-      final response = await _supabase
-          .from(SupaTables.employees)
-          .select(_employeeCols)
-          .eq('is_active', true)
-          .order('name');
+      final response = await _supabase.rpc('list_employees_for_attendance');
 
       return (response as List)
-          .map((json) => Employee.fromJson(json))
+          .map(
+            (json) => Employee.fromJson({
+              ...Map<String, dynamic>.from(json as Map),
+              'id': json['employee_id'],
+            }),
+          )
           .toList();
     } catch (e, stackTrace) {
       AppLogger.error(
@@ -52,9 +57,7 @@ class AttendanceRepository {
           .order('is_active', ascending: false)
           .order('name');
 
-      return (response as List)
-          .map((json) => Employee.fromJson(json))
-          .toList();
+      return (response as List).map((json) => Employee.fromJson(json)).toList();
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error getting all employees',
@@ -123,6 +126,7 @@ class AttendanceRepository {
       return ClockResult(
         check: check,
         record: AttendanceRecord.fromJson(json),
+        mustChangePin: json['must_change_pin'] == true,
       );
     } catch (e, stackTrace) {
       AppLogger.error(
@@ -157,6 +161,7 @@ class AttendanceRepository {
       return ClockResult(
         check: check,
         record: AttendanceRecord.fromJson(json),
+        mustChangePin: json['must_change_pin'] == true,
       );
     } catch (e, stackTrace) {
       AppLogger.error(
@@ -206,16 +211,10 @@ class AttendanceRepository {
     try {
       final result = await _supabase.rpc(
         'create_employee',
-        params: {
-          'p_name': name,
-          'p_pin': pin,
-        },
+        params: {'p_name': name, 'p_pin': pin},
       );
 
-      AppLogger.info(
-        'Employee added: $name',
-        tag: 'AttendanceRepository',
-      );
+      AppLogger.info('Employee added: $name', tag: 'AttendanceRepository');
 
       return Employee.fromJson(result as Map<String, dynamic>);
     } catch (e, stackTrace) {
@@ -292,10 +291,7 @@ class AttendanceRepository {
 
       await _supabase.rpc(
         'set_employee_pin',
-        params: {
-          'p_employee_id': employeeId,
-          'p_pin': newPin,
-        },
+        params: {'p_employee_id': employeeId, 'p_pin': newPin},
       );
 
       AppLogger.info(

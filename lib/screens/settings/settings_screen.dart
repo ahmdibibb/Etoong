@@ -395,11 +395,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: 'TIM & HAK AKSES',
             children: [
               SettingItemTile(
-                icon: Icons.admin_panel_settings_outlined,
-                title: 'Hak Akses & Anggota Tim',
-                subtitle: 'Kelola staf, kasir, manajer, dan peran RBAC toko',
+                icon: Icons.people_outline_rounded,
+                title: 'Karyawan',
+                subtitle: 'Tambah karyawan tanpa email, atur peran dan cabang',
                 trailingBadge: _buildBadge(
-                  text: 'RBAC',
+                  text: 'Baru',
+                  textColor: const Color(0xFF047857),
+                  bgColor: const Color(0xFFD1FAE5),
+                ),
+                onTap: () => context.push('/settings/karyawan'),
+              ),
+              SettingItemTile(
+                icon: Icons.mail_outline_rounded,
+                title: 'Akun Email',
+                subtitle: 'Tambah akun email yang sudah terdaftar (jalur lama)',
+                trailingBadge: _buildBadge(
+                  text: 'Email',
                   textColor: const Color(0xFF1D4ED8),
                   bgColor: const Color(0xFFDBEAFE),
                 ),
