@@ -1,6 +1,6 @@
 # Quality Gates Etoong
 
-Untuk PK-06b, jalankan juga `npm run test:functions` dari root dengan Node 24.15.
+Untuk PK-06b dan PK-06c, jalankan juga `npm run test:functions` dari root dengan Node 24.15.
 Test memakai dependensi tiruan dan tidak melakukan panggilan hosted. Hasil ini
 tidak menggantikan uji GoTrue, perangkat, atau UAT.
 
@@ -535,6 +535,134 @@ Status: **Fase A dan Fase B selesai dan terverifikasi penuh (`Deployed ke Etoong
   - Smoke test hosted PK-06b: **14/14 lulus** (`npm run test:hosted:pk06b`, SHA-256: `467D1F06CBB960F867336F072A532E584365578A4FC98DADBB47AEB0F7AEA758`), membuktikan preflight, pembuatan kasir tanpa email via GoTrue, penolakan UPDATE profiles.email (42501), proteksi metadata signup publik, absensi dengan penguncian 5x salah PIN, penanganan akun Auth yatim & kompensasi rollback, idempotensi, aturan kasir 1 cabang, penolakan izin cabut cabang, migrate karyawan lama, dampak deaktivasi pada JWT lama/refresh/login baru, dan konkurensi konsistensi keadaan akhir tanpa deadlock. Teardown otomatis membersihkan seluruh fixture (0 sisa baris/user).
   - Regresi suite hosted: PK-06a 9/9 PASS, PK-04a PASS, Phase 4/5 PASS, Enforce PASS, Register v2 PASS, PK-02 PASS.
 - Keterbatasan: verifikasi perangkat Android fisik dan UAT belum dijalankan.
+
+### PK-06c Fase A: koreksi sebelum Fase B
+
+Sesi perangkat dicatat di server sebelum kredensial dikirim ke Flutter. PGlite
+menguji penolakan sesi internal yang tidak tercatat (`42501`) dan memastikan
+pencabutan perangkat maupun ganti pengguna tetap tersimpan meski
+`DELETE auth.sessions` ditolak, dengan tepat satu catatan aktif. Tes Edge
+memeriksa bahwa respons tidak pernah membawa hash verifikasi, gagal tanpa token
+bila pencatatan sesi baru ditolak, dan tetap `200` saat hanya hapus sesi lama
+yang ditolak. Tes Flutter mencakup adopsi sesi melalui refresh token dan
+peringatan ke Owner bila sesi Auth gagal dihapus.
+
+Analyze 0 isu; Flutter **892/892**, PGlite **452/452**, Edge **56/56**.
+Fresh build, fresh smoke, dan `tool/verify.sh` lulus. Perintah, keluaran
+type-check Deno, SHA-256 migration, dan rencana pengukuran Auth jalur server
+ada di [review PK-06c](PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md).
+
+### PK-06c Fase B: push hosted, deploy, dan smoke tulis (20 November 2026)
+
+Fase B disetujui PO dan dijalankan hanya pada project tertaut `Etoong Dev`
+(`yxqfxlcduvbfbfyrpvbg`). Backup read-only dulu:
+`D:\Etoong-db-backups\20261120_135011` (256 file, validasi 0 masalah). Satu
+migration di-push; history hosted **29/29** dan SHA-256 berkas hosted sama
+dengan lokal (`b06be09345770bed8e8ac4c291b8a092bd137fb1a80fb0425b110539b7ee6c11`).
+`device-login` dan `device-employees` **ACTIVE** dengan `verify_jwt = false`.
+
+Smoke tulis hosted (`supabase/tests/hosted_pk06c_smoke_test.mjs`, interlock
+`APPROVE_SMOKE_TULIS=1`): **9/9 lulus**. Yang terbukti di hosted, bukan tiruan:
+sesi dicatat server sebelum dikirim ke klien; respons tanpa `token_hash` dan
+tanpa `sessions_deleted`; `session_id` stabil setelah refresh; ganti pengguna
+mencabut catatan lama, menghapus baris `auth.sessions` lama, dan refresh lama
+ditolak GoTrue; penjagaan tulis memberi `42501` untuk sesi dicabut dan sesi
+internal tanpa catatan, sementara AMR sandi tanpa catatan lolos; `revoke_device`
+memberi `sessions_deleted: true` dan mematikan login/daftar nama; batas aplikasi
+menolak login **ke-26** (25 sukses, bucket `store` = 26); ambang GoTrue diukur
+terpisah lewat `/auth/v1/verify` langsung: 30 sukses lalu `429` pada permintaan
+ke-31.
+
+Regresi hosted yang sudah ada tetap lulus: v2 21/21, phase45 29/29, enforce
+9/9, pk04a 10/10, pk06a 9/9, pk02 18/18, pk06b **14/14** pada run ulang. Run
+pertama pk06b 13/14 karena `/auth/v1/signup` GoTrue sementara menolak domain
+fixture `@etoong.test` (`400 email_address_invalid`) sebelum ada penulisan DB;
+setelah jendela surel Auth reda, run ulang tanpa perubahan kode lulus penuh.
+
+Gate lokal diulang sesudah Fase B: analyze 0 isu, Flutter **892/892**, PGlite
+**452/452** (perangkat 36/36), Edge **56/56**, fresh build 44 sumber/38 tabel/183
+fungsi, fresh smoke lulus, `tool/verify.sh` exit 0, `deno check` 6 entrypoint
+exit 0, `git diff --check` exit 0. Belum dibuktikan: `OPS-ROLLOUT.T1`, jalur
+`sessions_deleted: false` di hosted (`postgres` punya `DELETE`, jadi jalur itu
+hanya terbukti di PGlite), device tested, dan UAT. Tidak ada klaim production
+ready.
+
+#### Lanjutan pasca-review PK-06c (20 November 2026)
+
+Skrip baru `supabase/tests/hosted_pk06c_extra_smoke_test.mjs` (SHA-256
+`390AE7C0AA555EFC2C802AD99355C4AF8B355B1F1BE5F73C51CEF71F9A4AE6DD`, 10
+`await check(`) dijalankan dengan interlock: **8/10 lulus**. Lulus: register_device
+(OTP/Manajer/nama ganda `42501`/`42501`/`23505`, `token_hash = SHA-256(token)`,
+kolom `token` tak ada); 6 galat seragam `401` + body identik; kunci 5 PIN →
+`locked_until` 15 menit, lintas perangkat, reset simulasi; 10 akun gagal → device
+`429`, Owner `unlock_device` sukses, non-Owner `42501`; 35 `verify_my_pin` tanpa
+429; karyawan dua cabang → `profiles.store_id` cabang B; konkurensi (1 aktif setelah
+2 login, 0 aktif setelah `revoke||login`, 10 PIN paralel berhenti di 5);
+`must_change_pin` `true`→`false`. Merah: (g) Owner tidak bisa mengubah
+`auto_lock_minutes`: `has_column_privilege(...)=false`, grant kolom belum ada di
+`20261106000200:912`; Manajer `42501`, nilai 7 `23514`, trigger log 1 tetap benar.
+(j) 25/25 login `200` tanpa `429` atau `over_email_send_rate_limit`. Runner lama
+keliru mengasersi bahwa `recovery_sent_at` harus tetap. Timestamp itu pembukuan
+GoTrue untuk `generateLink({type:'magiclink'})`, bukan bukti pengiriman surel.
+Runner yang dikoreksi hanya mengasersi 25 login `200` dan nol `429`; belum
+dijalankan di hosted. Butir 1c reset kedaluwarsa disimulasikan via service_role,
+bukan menunggu 15 menit.
+
+Backup script diperbaiki (diff +11/-2): `$catalogQueries` sejak awal tak punya
+entri `relacl`, jadi `20261120_135011` memang tak mungkin punya `relacl_before.csv`.
+Ditambah kunci `relacl_before` dan switch `-RelaclAfter`. Backup baru
+`D:\Etoong-db-backups\20261120_153122`: 283 file, 0 masalah validasi,
+`catalog/relacl_before.csv` dan `relacl_after.csv` masing-masing 68 baris, masuk
+manifest + checksum.
+
+`hosted_pk06b_smoke_test.mjs` (SHA-256
+`58556906B0543CBCFE13845B498BD5E96388ED22E10D1100348F4B0ABC74ECA7`): uji signUp
+publik dengan email `@etoong.test` biasa dan `etoong_internal='true'` dipertahankan;
+fallback admin dihapus; `429` kuota surel kini ditandai "dilewati". Hasil
+**13/13 lulus (1 dilewati)**, exit 0.
+
+Residue hosted persis dan count akhir (19/19/27/27/6/9/106/0) tercantum di
+[review PK-06c](PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md). Tidak ada regresi
+PK-02/enforce/v2 yang dijalankan ulang. Fixture PK-06c dan PK-06c-extra bersih;
+sisa +3 toko/+4 user/+19 ledger berasal dari putaran regresi 2026-11-20 07:30 UTC
+(ledger append-only `0A000`). Belum di-commit.
+
+#### PK-06c-grant Fase A (lokal)
+
+Migration `20261121000000_phase2_17_auto_lock_grant.sql` hanya menambah `UPDATE`
+untuk `stores.auto_lock_minutes`. Tes PGlite pada snapshot seluruh migration
+gagal sebelum grant (izin `false`, Owner `42501`) dan lulus sesudahnya. `tax_rate`
+tetap bisa diubah, kolom sensitif dan `UPDATE` tingkat tabel tetap tidak diizinkan.
+Owner berhasil mengubah nilai dan menghasilkan satu log; nilai 7 ditolak `23514`;
+RLS menahan perubahan Manajer (`UPDATE` nol baris). Tes lama tidak mendeteksi
+masalah karena fixture memberi `UPDATE` tingkat tabel dan perubahan Owner diuji
+sebagai pemilik database PGlite.
+
+#### PK-06c-grant Fase B (hosted, 20 November 2026)
+
+Disetujui PO (`approve Fase B PK-06c-grant`, `approve push`, `approve smoke tulis`).
+Backup read-only `D:\Etoong-db-backups\20261120_160131` (283 file, 0 masalah
+validasi) kini memuat `catalog/relacl_before.csv` dan `relacl_after.csv`, masing-masing
+68 baris. Dry-run `db push --dry-run --remote` menyebut tepat satu migration;
+push dengan `--yes` menerapkan `20261121000000_phase2_17_auto_lock_grant.sql`.
+History hosted **30/30**, versi maksimum `20261121000000`.
+
+Pasca-push: `has_column_privilege('authenticated','public.stores','auto_lock_minutes','UPDATE')`
+`= true`; `tax_rate` `= true`; `owner_id`, `organization_id`, `is_active`,
+`onboarding_state` tetap `false`; `UPDATE` tingkat tabel tetap `false`; daftar
+kolom tulis persis 8 kolom. ACL 67 objek `public`+`auth` **0 baris berbeda**
+dibanding `relacl_before.csv`; satu-satunya delta ACL kolom adalah
+`auto_lock_minutes` dari kosong menjadi `{authenticated=w/postgres}`.
+
+Smoke hanya butir g dan j (`ONLY_SCENARIOS=g,j`, skrip SHA-256
+`97e0230d1f858a056d8e00ac8e83ae6a3a1278f4dee2405f4b7c1111cfb6350a`):
+**2/2 lulus (8 dilewati)**, exit 0. g: Owner `200` `rows=1` nilai 10, Manajer
+`200` `rows=0` (RLS), nilai 7 `23514`, trigger log 1, nilai akhir 10. j: 25/25
+login `200`, `http_429=0`. Asersi lama "Manajer `42501`" diganti karena setelah
+grant penolakan RLS muncul sebagai `200` + array kosong. Row count pasca-smoke
+identik dengan backup (19/19/27/27/6/9/106/0, device 0, sesi 0, rate limit 0);
+user `qa_x%` dan `qa_pk06c%` 0. Tidak ada regresi PK-02/enforce/v2 dijalankan
+ulang; tidak ada deploy Edge Function; belum di-commit.
 
 ## Evidence historis
 

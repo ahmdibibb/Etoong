@@ -21,6 +21,10 @@ class _Settings extends SettingsNotifier {
 }
 
 class _Devices implements DeviceService {
+  _Devices({this.sessionsDeleted = true});
+
+  final bool sessionsDeleted;
+
   final devices = [
     RegisteredDevice(
       id: 'existing',
@@ -43,8 +47,9 @@ class _Devices implements DeviceService {
   }
 
   @override
-  Future<void> revokeDevice(String id, {required String password}) async {
+  Future<bool> revokeDevice(String id, {required String password}) async {
     devices.removeWhere((device) => device.id == id);
+    return sessionsDeleted;
   }
 
   @override
@@ -58,6 +63,7 @@ Future<void> _pump(
   WidgetTester tester, {
   String role = 'owner',
   bool offline = false,
+  bool sessionsDeleted = true,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -65,7 +71,9 @@ Future<void> _pump(
         currentRoleProvider.overrideWithValue(role),
         settingsProvider.overrideWith(_Settings.new),
         isOfflineProvider.overrideWithValue(offline),
-        deviceServiceProvider.overrideWithValue(_Devices()),
+        deviceServiceProvider.overrideWithValue(
+          _Devices(sessionsDeleted: sessionsDeleted),
+        ),
       ],
       child: const MaterialApp(home: DeviceSettingsScreen()),
     ),
@@ -116,6 +124,18 @@ void main() {
     await tester.pumpAndSettle();
     await _fillDialog(tester, 'password', 'Cabut perangkat');
     expect(find.text('Belum ada perangkat terdaftar.'), findsOneWidget);
+  });
+
+  testWidgets('failed Auth session delete warns the Owner on screen', (
+    tester,
+  ) async {
+    await _pump(tester, sessionsDeleted: false);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cabut perangkat'));
+    await tester.pumpAndSettle();
+    await _fillDialog(tester, 'password', 'Cabut perangkat');
+    expect(find.textContaining('masih berlaku'), findsOneWidget);
   });
 
   testWidgets('Owner can update the idle interval', (tester) async {

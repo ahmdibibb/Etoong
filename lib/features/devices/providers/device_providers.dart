@@ -39,23 +39,3 @@ final registeredDevicesProvider = FutureProvider<List<RegisteredDevice>>((
   ref.watch(settingsProvider.select((settings) => settings.storeId));
   return ref.watch(deviceServiceProvider).listDevices();
 });
-
-// GoTrue announces the session before the device binding RPC finishes.
-class DeviceBinding extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  Future<void> complete(String token, DeviceLoginResult result) async {
-    state = true;
-    try {
-      await ref.read(deviceServiceProvider).completeLogin(token, result);
-      ref.read(authEpochProvider.notifier).bump();
-    } finally {
-      state = false;
-    }
-  }
-}
-
-final deviceBindingProvider = NotifierProvider<DeviceBinding, bool>(
-  DeviceBinding.new,
-);

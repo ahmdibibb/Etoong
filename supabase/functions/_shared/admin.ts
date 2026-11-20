@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-import type { AdminClient } from "./types.ts";
+import type { AdminClient, AnonClient } from "./types.ts";
 
 export function createAdmin(url: string, serviceRoleKey: string): AdminClient {
   const client = createClient(url, serviceRoleKey, {
@@ -13,5 +13,16 @@ export function createAdmin(url: string, serviceRoleKey: string): AdminClient {
     updateUserById: (id, attrs) => client.auth.admin.updateUserById(id, attrs),
     generateLink: (email) =>
       client.auth.admin.generateLink({ type: "magiclink", email }),
+  };
+}
+
+/** Klien anon tanpa penyimpanan sesi; hanya untuk `verifyOtp` di server. */
+export function createAnon(url: string, anonKey: string): AnonClient {
+  const client = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  return {
+    verifyOtp: (tokenHash) =>
+      client.auth.verifyOtp({ type: "magiclink", token_hash: tokenHash }),
   };
 }

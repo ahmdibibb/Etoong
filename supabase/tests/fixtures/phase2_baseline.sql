@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS auth.users (
   raw_app_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 
+-- GoTrue menyimpan sesi di sini; migration perangkat menghapus baris saat cabut.
+CREATE TABLE IF NOT EXISTS auth.sessions (
+  id UUID PRIMARY KEY
+);
+
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL DEFAULT '',

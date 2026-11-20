@@ -32,6 +32,23 @@ export function isDeviceToken(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{32,128}$/.test(value);
 }
 
+// Read only from an access token returned directly by GoTrue, not from a request.
+export function jwtSessionId(accessToken: string): string | null {
+  const parts = accessToken.split(".");
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const payload = atob(
+      parts[1].replace(/-/g, "+").replace(/_/g, "/"),
+    );
+    const claims = JSON.parse(payload) as { session_id?: unknown };
+    return typeof claims.session_id === "string" && claims.session_id.length > 0
+      ? claims.session_id
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export const rejected = { error: "Permintaan masuk ditolak" };
 
 export function tooMany(retryAfter: number) {

@@ -1,18 +1,26 @@
 import {
   clientIp,
   isDeviceToken,
+  jwtSessionId,
   rejected,
   sha256Hex,
   timingSafeEqual,
   tooMany,
 } from "../_shared/device.ts";
 import { isPin, isUuid, type EdgeResponse } from "../_shared/http.ts";
-import { record, type HandlerDeps } from "../_shared/types.ts";
+import {
+  record,
+  type AnonClient,
+  type HandlerDeps,
+} from "../_shared/types.ts";
 
 const IP_WINDOW_SECONDS = 300;
 const IP_WINDOW_LIMIT = 25;
 const HOUR_SECONDS = 3600;
 const HOUR_LIMIT = 300;
+const AUTH_RETRY_SECONDS = 300;
+
+export type LoginDeps = HandlerDeps & { anon: AnonClient };
 
 type Limit = { allowed: boolean; retry_after: number };
 
@@ -37,14 +45,9 @@ async function hit(
   };
 }
 
-/**
- * Menukar token perangkat + nama + PIN menjadi `token_hash` GoTrue. Klien yang
- * memanggil `verifyOtp` supaya batas Auth tetap dihitung per IP toko.
- * Semua kegagalan identik: status 401 dan body yang sama.
- */
 export async function handler(
   { body, request }: { body: Record<string, unknown>; request: Request },
-  deps: HandlerDeps,
+  deps: LoginDeps,
 ): Promise<EdgeResponse> {
   const token = body.device_token;
   const employeeId = body.employee_id;
@@ -164,15 +167,51 @@ export async function handler(
   }
 
   const link = await deps.admin.generateLink(email);
+  if (link.error?.status === 429) {
+    return { status: 429, body: tooMany(AUTH_RETRY_SECONDS) };
+  }
   const hashed = link.data?.properties?.hashed_token;
   if (link.error || !hashed) {
     return { status: 500, body: { error: "Terjadi kesalahan server" } };
   }
 
+  const otp = await deps.anon.verifyOtp(hashed);
+  if (otp.error?.status === 429) {
+    return { status: 429, body: tooMany(AUTH_RETRY_SECONDS) };
+  }
+  const session = otp.data?.session;
+  if (
+    otp.error || !session?.access_token || !session.refresh_token ||
+    !Number.isFinite(session.expires_at)
+  ) {
+    return { status: 500, body: { error: "Terjadi kesalahan server" } };
+  }
+
+  const sessionId = jwtSessionId(session.access_token);
+  if (!isUuid(sessionId)) {
+    return { status: 500, body: { error: "Terjadi kesalahan server" } };
+  }
+
+  const bound = await deps.admin.rpc("private_device_bind_session", {
+    p_device_id: deviceId,
+    p_user_id: employeeId,
+    p_session_id: sessionId,
+  });
+  if (bound.error || record(bound.data).ok !== true) {
+    return { status: 500, body: { error: "Terjadi kesalahan server" } };
+  }
+  // Internal only: old Auth rows may survive a denied DELETE; the session record
+  // is still revoked. Never surfaced to the client.
+  if (record(bound.data).sessions_deleted === false) {
+    console.error("device_session_auth_delete_failed");
+  }
+
   return {
     status: 200,
     body: {
-      token_hash: hashed,
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+      expires_at: session.expires_at,
       store_id: storeId,
       must_change_pin: subjectData.must_change === true,
     },

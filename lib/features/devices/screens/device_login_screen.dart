@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
@@ -31,13 +31,14 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
       _status = null;
     });
     final service = ref.read(deviceServiceProvider);
+    final authEpoch = ref.read(authEpochProvider.notifier);
     try {
-      final result = await service.login(
+      await service.login(
         token: token,
         employeeId: employee.employeeId,
         pin: pin,
       );
-      await ref.read(deviceBindingProvider.notifier).complete(token, result);
+      authEpoch.bump();
     } on DeviceApiException catch (error) {
       if (!mounted) return;
       setState(
@@ -45,14 +46,6 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
             ? 'PIN atau akun tidak dapat diverifikasi.'
             : error.message,
       );
-    } on PostgrestException catch (error) {
-      if (mounted &&
-          error.code == '42501' &&
-          error.message == 'Token perangkat tidak valid') {
-        await _forgetDevice();
-      } else if (mounted) {
-        setState(() => _status = 'Sesi tidak dapat dibuka. Coba lagi.');
-      }
     } catch (_) {
       if (mounted) {
         setState(

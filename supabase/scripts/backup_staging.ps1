@@ -10,14 +10,15 @@
 #
 # Semua query berjalan dalam transaksi read-only. Tidak ada DDL/DML.
 # Jalankan:  powershell -NoProfile -ExecutionPolicy Bypass -File supabase\scripts\backup_staging.ps1
-# Opsional:  -ProjectRef <ref> -OutRoot <dir> -Schemas public,auth
+# Opsional:  -ProjectRef <ref> -OutRoot <dir> -Schemas public,auth -RelaclAfter
 
 [CmdletBinding()]
 param(
   [string]$ProjectRef = 'yxqfxlcduvbfbfyrpvbg',
   [string]$OutRoot = 'D:\Etoong-db-backups',
   [string[]]$Schemas = @('public', 'auth'),
-  [string]$SupabaseExe = "$env:USERPROFILE\scoop\shims\supabase.exe"
+  [string]$SupabaseExe = "$env:USERPROFILE\scoop\shims\supabase.exe",
+  [switch]$RelaclAfter
 )
 
 $ErrorActionPreference = 'Continue'
@@ -193,6 +194,7 @@ $catalogQueries = [ordered]@{
   tables = "select table_name, table_type from information_schema.tables where table_schema='public' order by 1;"
   columns = "select table_name, ordinal_position, column_name, data_type, is_nullable, coalesce(column_default,'') as column_default from information_schema.columns where table_schema='public' order by 1,2;"
   roles = "select rolname, rolcanlogin, rolsuper, rolbypassrls from pg_roles where rolname in ('anon','authenticated','service_role','supabase_read_only_user') order by 1;"
+  relacl_before = "select n.nspname as schema, c.relname as object, c.relkind as kind, pg_get_userbyid(c.relowner) as owner, coalesce(array_to_string(c.relacl,';'),'') as acl from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','auth') and c.relkind in ('r','v','m','S','p') order by 1,2;"
   row_counts_exact = "select c.relname as table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', 'public', c.relname), false, true, '')))[1]::text::int as exact_rows from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by 1;"
 }
 
@@ -200,6 +202,13 @@ foreach ($key in $catalogQueries.Keys) {
   $file = Join-Path $catalogDir "$key.csv"
   Invoke-Native -CapturePath $file -ArgList @('db','query',"--remote=$ProjectRef",'--read-only','-o','csv',$catalogQueries[$key]) | Out-Null
   Write-Log "  catalog $key"
+}
+# Snapshot ACL sesudah perubahan (opsional). Dipakai bersama relacl_before.csv
+# untuk membedakan hak akses sebelum/sesudah migrasi.
+if ($RelaclAfter) {
+  $file = Join-Path $catalogDir 'relacl_after.csv'
+  Invoke-Native -CapturePath $file -ArgList @('db','query',"--remote=$ProjectRef",'--read-only','-o','csv',$catalogQueries['relacl_before']) | Out-Null
+  Write-Log '  catalog relacl_after'
 }
 
 # ── 4b. Validasi backup: encoding + kecocokan row count + JSON valid ──

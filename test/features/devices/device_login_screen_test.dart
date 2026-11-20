@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _RejectedLogin implements DeviceService {
   @override
-  Future<DeviceLoginResult> login({
+  Future<void> login({
     required String token,
     required String employeeId,
     required String pin,

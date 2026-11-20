@@ -27,8 +27,26 @@ export interface AdminClient {
 
 export type GenerateLinkResult = {
   data: { properties: { hashed_token: string } | null } | null;
-  error: DbErrorLike;
+  error: AuthErrorLike;
 };
+
+type AuthErrorLike = { status?: number; code?: string; message?: string } | null;
+
+export type AuthSession = {
+  access_token: string;
+  refresh_token: string;
+  expires_at?: number;
+};
+
+export type VerifyOtpResult = {
+  data: { session: AuthSession | null } | null;
+  error: AuthErrorLike;
+};
+
+/** Klien anon internal untuk menukar token_hash menjadi sesi di server. */
+export interface AnonClient {
+  verifyOtp(tokenHash: string): Promise<VerifyOtpResult>;
+}
 
 export type HandlerDeps = {
   admin: AdminClient;

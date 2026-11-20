@@ -1,6 +1,6 @@
 # Etoong Product Blueprint
 
-**Status:** DRAFT v0.17. PK-03, PK-06a, PK-02, dan PK-04a sudah selesai Fase A dan Fase B pada `Etoong Dev`. Hosted memuat **27/27** migration sampai `20261118000000_phase2_14_role_enforcement.sql`. PK-04a menghasilkan 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, serta void dengan PIN. Postflight dan smoke hosted selesai pada 17 November 2026. **PK-04b (Flutter) Fase A selesai diimplementasikan dan terverifikasi lokal** pada 17 November 2026, termasuk tindak lanjut review fresh-context (3 major + 5 minor): gate rute, drawer/rail, pintasan, dan tombol mengikuti matriks izin; `flutter test` 846/846 dan PGlite tetap 358/358. Build aplikasi baru belum dirilis. Status tetap bukan `device tested`, `UAT passed`, atau `production ready`.
+**Status:** DRAFT v0.18. PK-03, PK-06a, PK-02, PK-04a, PK-06b, dan PK-06c sudah selesai Fase A dan Fase B pada `Etoong Dev`. Hosted memuat **29/29** migration sampai `20261120000000_phase2_16_registered_devices.sql`. PK-06c (20 November 2026): perangkat terdaftar, masuk nama + PIN lewat `device-login`/`device-employees` (ACTIVE), smoke tulis hosted 9/9 dengan dua lapisan 429 terukur (aplikasi pada login ke-26, GoTrue pada verifikasi ke-31). PK-04a menghasilkan 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, serta void dengan PIN. **PK-04b (Flutter) Fase A selesai diimplementasikan dan terverifikasi lokal** pada 17 November 2026, termasuk tindak lanjut review fresh-context (3 major + 5 minor): gate rute, drawer/rail, pintasan, dan tombol mengikuti matriks izin. Build aplikasi baru belum dirilis. Status tetap bukan `device tested`, `UAT passed`, atau `production ready`.
 **Tanggal:** 15 November 2026
 **Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
 **Sumber bukti:** pembacaan source client Flutter dan migration Supabase, test lokal, verifikasi katalog dan integritas data hosted PK-03 secara read-only, dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
@@ -93,8 +93,11 @@ PK-04a menegakkan `pos.discount`, `products.price.edit`, `store.tax`, dan `atten
 
 ### 3.4 Matriks fitur x role (TARGET)
 
-PK-06b lokal memakai `staff.manage` untuk pengelolaan karyawan (baris 33);
-masuk dengan nama dan PIN tetap target PK-06c.
+PK-06b memakai `staff.manage` untuk pengelolaan karyawan (baris 33). Masuk dengan
+nama dan PIN (PK-06c) sudah **dipasang di hosted** `Etoong Dev` pada 20 November
+2026: migration `20261120000000` (29/29), `device-login` dan `device-employees`
+aktif, smoke tulis hosted 9/9. Build aplikasi baru belum dirilis, jadi fitur ini
+belum dapat dipakai pengguna akhir.
 
 Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** menyatakan penegakan saat ini: `S` server menegakkan, `U` ada gate UI, `-` tidak ada.
 
@@ -329,7 +332,7 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | S-02 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** tabel opname read-only bagi klien; alur mutasi dan fixture test memakai RPC. | Test penolakan DML dan alur RPC penuh; hosted grant mutasi `authenticated` 0 | Selesai di PK-03; seluruh mutasi tetap melalui RPC | PK-03 |
 | S-03 | **Tinggi** | **Tutup tulis langsung dan PIN server selesai dan deployed ke `Etoong Dev` (16 November 2026):** `attendance_records` read-only bagi klien; PIN di-hash di server dengan hitungan dan kunci 15 menit; verifikasi mengembalikan hasil biasa, bukan exception. | Test penolakan DML, 23 test PIN PGlite, clock-in/out 2-arg; hosted grant mutasi `authenticated` 0; smoke tulis hosted 29/29 dan 9/9 | Selesai di PK-06a; build aplikasi baru dan uji perangkat belum dijalankan | PK-03, PK-06a |
 | S-04 | **Tinggi** | **Ditutup dan deployed ke `Etoong Dev` (15 November 2026):** transaksi untuk `reports.view` atau Kasir sendiri hari ini; `get_daily_summaries` memeriksa izin eksplisit. | Test role, tenant, tanggal Jakarta, item transaksi, dan RPC; hosted policy/fungsi diverifikasi read-only | Selesai di PK-03; uji JWT/RLS hosted dengan sesi pengguna belum dijalankan | PK-03 |
-| S-05 | Sedang-Tinggi | Jalur lama memakai `profiles.email` untuk pencarian anggota. | `phase0` grant, `organization_multibranch` | PK-06b lokal mencabut `UPDATE (email)` dan menambah indeks unik case-insensitive. Pensiun jalur email di PK-06c. | PK-06b |
+| S-05 | Sedang-Tinggi | Jalur lama memakai `profiles.email` untuk pencarian anggota. | `phase0` grant, `organization_multibranch` | PK-06b mencabut `UPDATE (email)` dan menambah indeks unik case-insensitive. PK-06c mempertahankan Akun Email untuk anggota yang masih membutuhkannya. | PK-06b |
 | S-06 | Sedang | Pengeluaran dan kategori pengeluaran bisa ditulis semua anggota; `created_by` bisa dipalsukan. Baris masuk ke ledger yang tidak bisa diubah. | policy legacy `daily_expenses` | Izin `expenses.record` dan `expenses.manage`; `WITH CHECK created_by = auth.uid()` | PK-04 |
 | S-07 | Sedang | **Ditutup (server PK-04a, UI PK-04b):** `pos.discount`, `products.price.edit`, `store.tax`, dan `attendance.report` kini ditegakkan di server dan dikunci di UI. Gudang tidak lagi bisa mengubah harga jual produk existing; harga hanya read-only dengan alasan. | Test PGlite PK-04a; `cart_permission_test.dart`, `product_permission_test.dart`, `settings_permission_test.dart` | Selesai; belum diuji perangkat/UAT | PK-04 |
 | S-08 | Sedang | Admin organisasi setara owner di semua cabang; aksi organisasi dan cabang tidak diaudit. | `private_store_role_of` | Putuskan `D-09`; catat audit | PK-04 |
@@ -615,7 +618,7 @@ void, empat baris financial ledger, dan dua baris idempotency.
 | `handle_new_user` membuat toko placeholder untuk setiap akun internal | Trigger mengenali metadata penanda (kriteria spike 2); jadi bagian `PK-06b` |
 | Pembersih akun (`D-02`) menghapus akun internal | Pembersih mengecualikan akun bertanda internal |
 | Email sintetis tampil di layar | Layar tidak pernah menampilkan email akun internal |
-| Batas laju Auth per IP | Kriteria spike 6 |
+| Kuota Auth jalur server | Kriteria spike 6 memberi baseline; ukur ulang sebelum Fase B dinyatakan lulus |
 | Counter gagal dan daftar perangkat di app metadata mengalami lost update | Pindahkan ke tabel Postgres dan mutasikan secara atomik; jangan gunakan pola baca-ubah-tulis metadata untuk state keamanan |
 | Fungsi login publik tanpa JWT menjadi sasaran brute force terdistribusi | Error seragam, batas laju per akun/perangkat/IP, audit, dan pemantauan server |
 
@@ -626,6 +629,14 @@ void, empat baris financial ledger, dan dua baris idempotency.
 - `PK-06b`: Edge Function tambah dan nonaktifkan karyawan; akun internal; `handle_new_user` mengenali akun internal; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan; penyatuan absensi dan migrasi karyawan lama; PIN awal wajib ganti; pencabutan `UPDATE` pada `profiles.email` (`S-05`).
 - `PK-06c`: tabel dan pendaftaran perangkat, Pengaturan → Perangkat, masuk lewat nama + PIN, kunci otomatis dan durasinya.
 - Undangan email untuk orang yang sudah punya akun sendiri: kelas 2.
+
+**Koreksi lokal PK-06c sebelum Fase B:** fungsi `device-login` menukar OTP di
+server, mencatat sesi baru, dan mencabut sesi perangkat yang lama sebelum
+mengirim sesi ke aplikasi. Penulisan terjaga menolak sesi internal yang tidak
+tercatat, dengan pengecualian AMR sandi. Owner tetap bisa mencabut perangkat
+jika penghapusan sesi Auth gagal dan mendapat peringatan di layar Perangkat.
+Kuota Auth jalur server dan efektivitas pencabutan refresh belum diuji di hosted.
+Lihat [review PK-06c](PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md).
 
 ### D-18. Batas Rekap Kas dan aturan pengeluaran (disetujui PO 13 November)
 
@@ -944,6 +955,7 @@ S4 menghapus fungsi spike dan memindahkan source ke
 | 0.15 | 17 November 2026 | PK-02 Fase B selesai dan **deployed ke `Etoong Dev`**: backup `20261116_151208_pra_PK02` (232 berkas, checksum valid), dry-run tepat satu migration, `db push` `20261117000000_phase2_13_shift_close_report.sql`, history hosted **26/26** tanpa mismatch, verifikasi pasca-push read-only lulus (kolom `close_report`/`close_report_version` dengan 2 baris lama tetap NULL, 5 fungsi baru, v2 + wrapper 5-arg `0A000`, `trg_guard_shift_close_rpc`, ACL tabel 756 vs 756, row count 35 tabel identik baseline), smoke tulis PK-02 **18/18**, regresi Phase 4/5 29/29, enforce 9/9, v2 register 21/21, PK-06a 8/9 (kegagalan `amr` murni skew jam). Residu 5 store/8 profile/35 entri ledger ditahan ledger append-only dan dilaporkan persis. Build aplikasi baru belum dirilis; status bukan `device tested`, `UAT passed`, atau `production ready`. |
 | 0.16 | 17 November 2026 | PK-04a Fase A dan Fase B selesai serta **deployed ke `Etoong Dev`** (migration ke-27, `20261118000000_phase2_14_role_enforcement.sql`): 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, dan void dengan PIN. `S-06`, `S-07`, `S-08`, `S-09`, dan `S-14` ditutup di server. Gate rute, menu, dan tombol Flutter tetap menjadi PK-04b. Build aplikasi baru belum dirilis; status bukan `device tested`, `UAT passed`, atau `production ready`. |
 | 0.17 | 17 November 2026 | PK-04b Fase A selesai diimplementasikan dan terverifikasi lokal (Flutter saja, tanpa migration): kebijakan 30 rute × 5 peran dengan pencocokan segmen, layar loading/error izin, katalog navigasi tunggal untuk drawer dan rail (`P-15`), refresh izin pada resume/polling, gate tombol per domain, Rekap Kas dua mode, dan Settings tanpa bagian terlarang. Tindak lanjut review fresh-context menutup 3 major + 5 minor: urutan gate `hasError` → cold start, gate `hasError` eksplisit di seluruh helper izin, coordinator refresh dipindah ke `PermissionRefreshHost` di atas router (rute di luar `ShellRoute` ikut ter-refresh, polling tidak berganda), Rekap Kas loading/error dengan retry, in-flight guard cabang, dan shift `opened_by` NULL sebagai penutupan paksa. `flutter analyze` 0 isu, `flutter test` **846/846**, test khusus PK-04b **357/357** pada 25 berkas, PGlite tetap **358/358**, `build:fresh` dan `smoke:fresh` PASS, `flutter build apk --debug` exit 0. `P-15`, `P-22`, `S-07`, dan `S-09` ditandai selesai untuk sisi Flutter. Keterbatasan: widget test, bukan perangkat nyata; tidak ada JWT/RLS hosted nyata, uji perangkat, atau UAT per peran. |
+| 0.18 | 20 November 2026 | PK-06b dan PK-06c Fase A+B selesai serta **deployed ke `Etoong Dev`**; hosted **29/29** migration sampai `20261120000000_phase2_16_registered_devices.sql`. PK-06b (19 November): karyawan tanpa email, RPC tim, Edge Function `create/activate/deactivate/migrate-employee`, smoke hosted 14/14. PK-06c (20 November): backup `20261120_135011` (256 berkas, validasi 0 masalah), push tepat satu migration (SHA-256 `b06be093…` sama dengan lokal), `device-login` + `device-employees` ACTIVE (`verify_jwt=false`), smoke tulis hosted **9/9**: sesi diikat server, ganti pengguna mencabut sesi lama dan menghapus baris `auth.sessions`, penjagaan tulis `42501` untuk sesi dicabut/internal tanpa catatan, batas aplikasi 429 pada login ke-26 dan ambang GoTrue 429 pada verifikasi ke-31 diukur terpisah. Regresi hosted v2 21/21, phase45 29/29, enforce 9/9, pk04a 10/10, pk06a 9/9, pk02 18/18. Gate lokal: analyze 0 isu, Flutter 892/892, PGlite 452/452, Edge 56/56. Build aplikasi baru belum dirilis; `OPS-ROLLOUT.T1`, device tested, dan UAT belum; status bukan `production ready`. |
 
 ## Lampiran F. Keputusan yang sudah disepakati untuk PK-01 (M2D) dan PK-02 (M2E)
 

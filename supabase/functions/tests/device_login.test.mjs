@@ -8,6 +8,13 @@ const DEVICE = "90000000-0000-0000-0000-000000000001";
 const STORE = "10000000-0000-0000-0000-000000000001";
 const EMP = "31000000-0000-0000-0000-000000000001";
 const TOKEN = "x".repeat(43);
+const SESSION_ID = "40000000-0000-0000-0000-000000000001";
+
+function fakeJwt(sessionId = SESSION_ID) {
+  const encode = (value) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  return `${encode({ alg: "HS256" })}.${encode({ session_id: sessionId })}.sig`;
+}
 
 function fakeAdmin(overrides = {}) {
   const calls = [];
@@ -35,8 +42,29 @@ function request(headers = {}) {
   });
 }
 
-function deps(admin) {
-  return { admin };
+function fakeAnon(overrides = {}) {
+  const calls = [];
+  const anon = {
+    calls,
+    async verifyOtp(tokenHash) {
+      calls.push({ name: "verifyOtp", params: tokenHash });
+      return overrides.verifyOtp?.(tokenHash) ?? {
+        data: {
+          session: {
+            access_token: fakeJwt(),
+            refresh_token: "refresh-token",
+            expires_at: 1766000000,
+          },
+        },
+        error: null,
+      };
+    },
+  };
+  return anon;
+}
+
+function deps(admin, anon = fakeAnon()) {
+  return { admin, anon };
 }
 
 function loginBody(extra = {}) {
@@ -74,6 +102,9 @@ function successRpc(name) {
   }
   if (name === "private_check_pin") return { data: { ok: true }, error: null };
   if (name === "private_device_align_store") return { data: null, error: null };
+  if (name === "private_device_bind_session") {
+    return { data: { ok: true }, error: null };
+  }
   if (name === "private_device_failure") {
     return { data: { blocked: false }, error: null };
   }
@@ -90,7 +121,7 @@ async function realHash() {
   ).join("");
 }
 
-test("sukses: token_hash + store + must_change, tanpa make session", async () => {
+test("sukses: sesi server + store + must_change, tanpa token_hash", async () => {
   const hash = await realHash();
   const admin = fakeAdmin({
     rpc: (name, params) =>
@@ -99,7 +130,146 @@ test("sukses: token_hash + store + must_change, tanpa make session", async () =>
           data: { id: DEVICE, store_id: STORE, token_hash: hash, revoked: false },
           error: null,
         }
-        : successRpc(name),
+        : successRpc(name, params),
+  });
+  const anon = fakeAnon();
+
+  const result = await login(
+    { body: loginBody(), request: request() },
+    deps(admin, anon),
+  );
+
+  assert.deepEqual(result, {
+    status: 200,
+    body: {
+      access_token: fakeJwt(),
+      refresh_token: "refresh-token",
+      expires_at: 1766000000,
+      store_id: STORE,
+      must_change_pin: false,
+    },
+  });
+  assert.ok(!("token_hash" in result.body));
+  assert.ok(!JSON.stringify(result.body).includes("hash-from-gotrue"));
+  assert.deepEqual(anon.calls, [
+    { name: "verifyOtp", params: "hash-from-gotrue" },
+  ]);
+  const bound = admin.calls.find((call) =>
+    call.name === "private_device_bind_session"
+  );
+  assert.deepEqual(bound.params, {
+    p_device_id: DEVICE,
+    p_user_id: EMP,
+    p_session_id: SESSION_ID,
+  });
+  assert.ok(!admin.calls.some((call) => call.name === "createUser"));
+  assert.ok(
+    !admin.calls.some((call) => call.name === "private_device_failure"),
+  );
+});
+
+test("verifyOtp gagal: 500 tanpa mencatat sesi", async () => {
+  const hash = await realHash();
+  const admin = fakeAdmin({
+    rpc: (name, params) =>
+      name === "private_device_lookup"
+        ? {
+          data: { id: DEVICE, store_id: STORE, token_hash: hash, revoked: false },
+          error: null,
+        }
+        : successRpc(name, params),
+  });
+  const anon = fakeAnon({
+    verifyOtp: () => ({ data: null, error: { message: "otp salah" } }),
+  });
+
+  const result = await login(
+    { body: loginBody(), request: request() },
+    deps(admin, anon),
+  );
+
+  assert.equal(result.status, 500);
+  assert.ok(!admin.calls.some((call) =>
+    call.name === "private_device_bind_session"
+  ));
+  assert.ok(!JSON.stringify(result.body).includes("refresh-token"));
+});
+
+test("GoTrue 429: fungsi mengembalikan 429 generik dengan retry_after", async () => {
+  const hash = await realHash();
+  const admin = fakeAdmin({
+    rpc: (name) => name === "private_device_lookup"
+      ? {
+        data: { id: DEVICE, store_id: STORE, token_hash: hash, revoked: false },
+        error: null,
+      }
+      : successRpc(name),
+  });
+  const anon = fakeAnon({
+    verifyOtp: () => ({
+      data: null,
+      error: { status: 429, message: "detail internal Auth" },
+    }),
+  });
+  const result = await login({ body: loginBody(), request: request() }, deps(admin, anon));
+
+  assert.deepEqual(result, {
+    status: 429,
+    body: { error: "Terlalu banyak percobaan", retry_after: 300 },
+  });
+  assert.ok(!admin.calls.some((call) => call.name === "private_device_bind_session"));
+});
+
+test("token akses tanpa session_id: 500 tanpa mencatat sesi", async () => {
+  const hash = await realHash();
+  const admin = fakeAdmin({
+    rpc: (name, params) =>
+      name === "private_device_lookup"
+        ? {
+          data: { id: DEVICE, store_id: STORE, token_hash: hash, revoked: false },
+          error: null,
+        }
+        : successRpc(name, params),
+  });
+  const anon = fakeAnon({
+    verifyOtp: () => ({
+      data: {
+        session: {
+          access_token: "bukan-jwt",
+          refresh_token: "refresh-token",
+          expires_at: 1,
+        },
+      },
+      error: null,
+    }),
+  });
+
+  const result = await login(
+    { body: loginBody(), request: request() },
+    deps(admin, anon),
+  );
+
+  assert.equal(result.status, 500);
+  assert.ok(!admin.calls.some((call) =>
+    call.name === "private_device_bind_session"
+  ));
+});
+
+test("gagal mencatat sesi: 500 tanpa token ke klien", async () => {
+  const hash = await realHash();
+  const admin = fakeAdmin({
+    rpc: (name, params) => {
+      if (name === "private_device_lookup") {
+        return {
+          data: { id: DEVICE, store_id: STORE, token_hash: hash, revoked: false },
+          error: null,
+        };
+      }
+      if (name === "private_device_bind_session") {
+        return { data: null, error: { code: "42501", message: "gagal" } };
+      }
+      return successRpc(name, params);
+    },
   });
 
   const result = await login(
@@ -107,18 +277,38 @@ test("sukses: token_hash + store + must_change, tanpa make session", async () =>
     deps(admin),
   );
 
-  assert.deepEqual(result, {
-    status: 200,
-    body: {
-      token_hash: "hash-from-gotrue",
-      store_id: STORE,
-      must_change_pin: false,
+  assert.equal(result.status, 500);
+  const text = JSON.stringify(result.body);
+  assert.ok(!text.includes("refresh-token"));
+  assert.ok(!text.includes(fakeJwt()));
+  assert.ok(!text.includes("token_hash"));
+});
+
+test("sessions_deleted false: 200 dan field internal tidak bocor ke klien", async () => {
+  const hash = await realHash();
+  const admin = fakeAdmin({
+    rpc: (name, params) => {
+      if (name === "private_device_lookup") {
+        return {
+          data: { id: DEVICE, store_id: STORE, token_hash: hash, revoked: false },
+          error: null,
+        };
+      }
+      if (name === "private_device_bind_session") {
+        return { data: { ok: true, sessions_deleted: false }, error: null };
+      }
+      return successRpc(name, params);
     },
   });
-  assert.ok(!admin.calls.some((call) => call.name === "createUser"));
-  assert.ok(
-    !admin.calls.some((call) => call.name === "private_device_failure"),
+
+  const result = await login(
+    { body: loginBody(), request: request() },
+    deps(admin),
   );
+
+  assert.equal(result.status, 200);
+  assert.ok(!("sessions_deleted" in result.body));
+  assert.equal(result.body.refresh_token, "refresh-token");
 });
 
 test("bentuk salah: token, uuid, PIN -> 401 seragam", async () => {

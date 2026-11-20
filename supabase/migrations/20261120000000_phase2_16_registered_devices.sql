@@ -138,7 +138,6 @@ BEGIN
 END;
 $$;
 
--- Sesi yang tidak tercatat di `registered_device_sessions` selalu lolos.
 CREATE OR REPLACE FUNCTION public.private_assert_session_active()
 RETURNS VOID
 LANGUAGE plpgsql
@@ -149,24 +148,31 @@ AS $$
 DECLARE
   v_claims JSONB;
   v_session UUID;
+  v_revoked_at TIMESTAMPTZ;
 BEGIN
   v_claims := NULLIF(current_setting('request.jwt.claims', TRUE), '')::JSONB;
-  IF v_claims IS NULL THEN
+  IF v_claims IS NULL OR auth.uid() IS NULL THEN
     RETURN;
   END IF;
 
   v_session := NULLIF(v_claims->>'session_id', '')::UUID;
-  IF v_session IS NULL THEN
+  SELECT rds.revoked_at INTO v_revoked_at
+  FROM public.registered_device_sessions rds
+  WHERE rds.session_id = v_session;
+  IF FOUND THEN
+    IF v_revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Sesi perangkat sudah dicabut' USING ERRCODE = '42501';
+    END IF;
     RETURN;
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-    FROM public.registered_device_sessions rds
-    WHERE rds.session_id = v_session
-      AND rds.revoked_at IS NOT NULL
-  ) THEN
-    RAISE EXCEPTION 'Sesi perangkat sudah dicabut' USING ERRCODE = '42501';
+  IF lower(v_claims->>'email') LIKE '%@etoong.internal'
+     AND NOT EXISTS (
+       SELECT 1
+       FROM jsonb_array_elements(COALESCE(v_claims->'amr', '[]'::JSONB)) amr
+       WHERE amr->>'method' = 'password'
+     ) THEN
+    RAISE EXCEPTION 'Sesi perangkat tidak aktif' USING ERRCODE = '42501';
   END IF;
 END;
 $$;
@@ -336,6 +342,45 @@ BEGIN
 END;
 $$;
 
+-- Mencabut sesi aktif perangkat. Kegagalan hapus `auth.sessions` (hak ditolak)
+-- tidak membatalkan pencabutan lokal; pemanggil melaporkannya.
+CREATE OR REPLACE FUNCTION public.private_revoke_device_sessions(
+  p_device_id UUID,
+  p_keep_session UUID DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_deleted BOOLEAN := TRUE;
+  v_session UUID;
+BEGIN
+  FOR v_session IN
+    SELECT rds.session_id
+    FROM public.registered_device_sessions rds
+    WHERE rds.device_id = p_device_id
+      AND rds.revoked_at IS NULL
+      AND rds.session_id IS DISTINCT FROM p_keep_session
+  LOOP
+    BEGIN
+      DELETE FROM auth.sessions s WHERE s.id = v_session;
+    EXCEPTION WHEN OTHERS THEN
+      v_deleted := FALSE;
+    END;
+  END LOOP;
+
+  UPDATE public.registered_device_sessions
+  SET revoked_at = now()
+  WHERE device_id = p_device_id
+    AND revoked_at IS NULL
+    AND session_id IS DISTINCT FROM p_keep_session;
+
+  RETURN v_deleted;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.revoke_device(p_device_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -344,7 +389,7 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_store UUID := public.current_store_id();
-  v_session UUID;
+  v_deleted BOOLEAN;
   v_limit JSONB;
 BEGIN
   PERFORM public.private_assert_session_active();
@@ -371,21 +416,9 @@ BEGIN
     RAISE EXCEPTION 'Perangkat tidak ditemukan' USING ERRCODE = 'P0002';
   END IF;
 
-  FOR v_session IN
-    SELECT rds.session_id
-    FROM public.registered_device_sessions rds
-    WHERE rds.device_id = p_device_id AND rds.revoked_at IS NULL
-  LOOP
-    IF to_regclass('auth.sessions') IS NOT NULL THEN
-      DELETE FROM auth.sessions s WHERE s.id = v_session;
-    END IF;
-  END LOOP;
+  v_deleted := public.private_revoke_device_sessions(p_device_id);
 
-  UPDATE public.registered_device_sessions
-  SET revoked_at = now()
-  WHERE device_id = p_device_id AND revoked_at IS NULL;
-
-  RETURN jsonb_build_object('ok', TRUE);
+  RETURN jsonb_build_object('ok', TRUE, 'sessions_deleted', v_deleted);
 END;
 $$;
 
@@ -425,84 +458,60 @@ BEGIN
 END;
 $$;
 
--- Klien memanggil setelah verifyOtp; `session_id` diambil dari JWT.
-CREATE OR REPLACE FUNCTION public.bind_device_session(p_token_hash TEXT)
+-- Edge Function memanggil setelah verifyOtp; sesi dicatat dan sesi lama perangkat
+-- dicabut dalam transaksi yang sama. Penghapusan `auth.sessions` yang ditolak tidak
+-- membatalkan login: catatan sesi lama tetap dicabut dan `sessions_deleted` dilaporkan.
+-- Hanya service_role yang boleh mengeksekusi.
+CREATE OR REPLACE FUNCTION public.private_device_bind_session(
+  p_device_id UUID,
+  p_user_id UUID,
+  p_session_id UUID
+)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
 DECLARE
-  v_user UUID := auth.uid();
-  v_store UUID := public.current_store_id();
-  v_claims JSONB;
-  v_session UUID;
-  v_device public.registered_devices%ROWTYPE;
-  v_old UUID;
+  v_deleted BOOLEAN;
 BEGIN
-  PERFORM public.private_assert_session_active();
-
-  IF v_user IS NULL OR v_store IS NULL THEN
-    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
-  END IF;
-  IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN
-    RAISE EXCEPTION 'Token perangkat tidak valid' USING ERRCODE = '42501';
+  IF p_device_id IS NULL OR p_user_id IS NULL OR p_session_id IS NULL THEN
+    RAISE EXCEPTION 'Parameter sesi tidak valid' USING ERRCODE = '23514';
   END IF;
 
-  SELECT * INTO v_device
-  FROM public.registered_devices d
-  WHERE d.token_hash = p_token_hash
-    AND d.store_id = v_store
-    AND d.revoked_at IS NULL
+  -- Serialize login with other logins and with revoke_device on this row.
+  PERFORM 1 FROM public.registered_devices d
+  WHERE d.id = p_device_id AND d.revoked_at IS NULL
   FOR UPDATE;
-
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Token perangkat tidak valid' USING ERRCODE = '42501';
+    RAISE EXCEPTION 'Perangkat tidak ditemukan' USING ERRCODE = 'P0002';
   END IF;
 
-  v_claims := NULLIF(current_setting('request.jwt.claims', TRUE), '')::JSONB;
-  v_session := NULLIF(v_claims->>'session_id', '')::UUID;
-  IF v_session IS NULL THEN
-    RAISE EXCEPTION 'Sesi tidak valid' USING ERRCODE = '42501';
+  IF NOT (public.private_device_login_subject(p_device_id, p_user_id)->>'eligible')::BOOLEAN THEN
+    RAISE EXCEPTION 'Akun tidak dapat masuk di perangkat ini' USING ERRCODE = '42501';
   END IF;
 
   INSERT INTO public.registered_device_sessions (device_id, user_id, session_id)
-  VALUES (v_device.id, v_user, v_session)
+  VALUES (p_device_id, p_user_id, p_session_id)
   ON CONFLICT (session_id) DO NOTHING;
 
   IF NOT EXISTS (
     SELECT 1 FROM public.registered_device_sessions rds
-    WHERE rds.session_id = v_session
-      AND rds.device_id = v_device.id
-      AND rds.user_id = v_user
+    WHERE rds.session_id = p_session_id
+      AND rds.device_id = p_device_id
+      AND rds.user_id = p_user_id
       AND rds.revoked_at IS NULL
   ) THEN
     RAISE EXCEPTION 'Sesi perangkat tidak valid' USING ERRCODE = '42501';
   END IF;
 
-  FOR v_old IN
-    SELECT rds.session_id
-    FROM public.registered_device_sessions rds
-    WHERE rds.device_id = v_device.id
-      AND rds.session_id <> v_session
-      AND rds.revoked_at IS NULL
-  LOOP
-    IF to_regclass('auth.sessions') IS NOT NULL THEN
-      DELETE FROM auth.sessions s WHERE s.id = v_old;
-    END IF;
-  END LOOP;
-
-  UPDATE public.registered_device_sessions
-  SET revoked_at = now()
-  WHERE device_id = v_device.id
-    AND session_id <> v_session
-    AND revoked_at IS NULL;
+  v_deleted := public.private_revoke_device_sessions(p_device_id, p_session_id);
 
   UPDATE public.registered_devices
   SET last_used_at = now()
-  WHERE id = v_device.id;
+  WHERE id = p_device_id;
 
-  RETURN jsonb_build_object('ok', TRUE, 'device_id', v_device.id);
+  RETURN jsonb_build_object('ok', TRUE, 'sessions_deleted', v_deleted);
 END;
 $$;
 
@@ -794,13 +803,17 @@ REVOKE ALL ON FUNCTION public.register_device(TEXT, TEXT)
 REVOKE ALL ON FUNCTION public.list_devices() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.revoke_device(UUID) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.unlock_device(UUID) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.bind_device_session(TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.private_revoke_device_sessions(UUID, UUID)
+  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.private_device_bind_session(UUID, UUID, UUID)
+  FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.register_device(TEXT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.list_devices() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_device(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.unlock_device(UUID) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.bind_device_session(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.private_device_bind_session(UUID, UUID, UUID)
+  TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.private_rate_limit_hit(TEXT, TEXT, INTEGER, INTEGER)
   TO service_role;

@@ -9,7 +9,6 @@ import '../features/branches/screens/branch_management_screen.dart';
 import '../features/cash_shift/screens/cash_shift_screen.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
 import '../features/devices/screens/device_login_screen.dart';
-import '../features/devices/providers/device_providers.dart';
 import '../features/devices/screens/device_settings_screen.dart';
 import '../features/pin/screens/change_pin_screen.dart';
 import '../features/pin/screens/set_pin_screen.dart';
@@ -71,9 +70,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/dashboard',
     refreshListenable: refresh,
     redirect: (context, state) {
-      if (ref.read(deviceBindingProvider)) {
-        return state.uri.path == '/device-login' ? null : '/device-login';
-      }
       final access = ref.read(appAccessProvider);
       if (access.isLoading) {
         return state.uri.path == '/auth-loading' ? null : '/auth-loading';

@@ -172,14 +172,18 @@ class DeviceSettingsScreen extends ConsumerWidget {
     );
     if (password == null || !context.mounted) return;
     try {
-      await ref
+      final sessionsDeleted = await ref
           .read(deviceServiceProvider)
           .revokeDevice(device.id, password: password);
       if (context.mounted) {
         ref.invalidate(registeredDevicesProvider);
+        final message = sessionsDeleted
+            ? '${device.name} dicabut.'
+            : '${device.name} dicabut. Sesi aktif mungkin masih berlaku '
+                  'sampai token kedaluwarsa atau lebih lama jika diperbarui.';
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('${device.name} dicabut.')));
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } catch (error) {
       if (context.mounted) _showError(context, error);

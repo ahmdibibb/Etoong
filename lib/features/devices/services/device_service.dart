@@ -25,8 +25,7 @@ class DeviceService {
         .toList();
   }
 
-  /// Menukar nama + PIN menjadi `token_hash` GoTrue. Fungsi tidak membuat sesi.
-  Future<DeviceLoginResult> login({
+  Future<void> login({
     required String token,
     required String employeeId,
     required String pin,
@@ -36,30 +35,8 @@ class DeviceService {
       'employee_id': employeeId,
       'pin': pin,
     });
-    final map = Map<String, dynamic>.from(data as Map);
-    return DeviceLoginResult(
-      tokenHash: map['token_hash'] as String,
-      storeId: map['store_id'] as String,
-      mustChangePin: map['must_change_pin'] == true,
-    );
-  }
-
-  /// `verifyOtp` dijalankan di perangkat ini supaya kuota Auth dihitung per IP
-  /// toko, lalu sesi diikat ke perangkat. Kegagalan ikat mencabut sesi baru.
-  Future<void> completeLogin(String token, DeviceLoginResult result) async {
-    await _client.auth.verifyOTP(
-      type: OtpType.magiclink,
-      tokenHash: result.tokenHash,
-    );
-    try {
-      await _client.rpc(
-        'bind_device_session',
-        params: {'p_token_hash': hashToken(token)},
-      );
-    } catch (_) {
-      await _client.auth.signOut(scope: SignOutScope.local);
-      rethrow;
-    }
+    final refreshToken = (data as Map)['refresh_token'] as String;
+    await _client.auth.setSession(refreshToken);
   }
 
   Future<List<RegisteredDevice>> listDevices() async {
@@ -85,9 +62,14 @@ class DeviceService {
     return RegisteredDevice(id: map['device_id'] as String, name: name);
   }
 
-  Future<void> revokeDevice(String id, {required String password}) async {
+  /// `false` berarti pencabutan tersimpan, tetapi penghapusan sesi Auth gagal.
+  Future<bool> revokeDevice(String id, {required String password}) async {
     await _refreshPasswordAmr(password);
-    await _client.rpc('revoke_device', params: {'p_device_id': id});
+    final response = await _client.rpc(
+      'revoke_device',
+      params: {'p_device_id': id},
+    );
+    return response is Map && response['sessions_deleted'] == true;
   }
 
   Future<void> unlockDevice(String id, {required String password}) async {

@@ -18,6 +18,7 @@ const HASH_C = 'c'.repeat(64);
 const SESSION_1 = '40000000-0000-0000-0000-000000000001';
 const SESSION_2 = '40000000-0000-0000-0000-000000000002';
 const SESSION_REVOKED_DEVICE = '40000000-0000-0000-0000-000000000003';
+const INTERNAL_EMAIL = 'kasir@etoong.internal';
 
 async function createDb() {
   const result = await createPhase2Database({
@@ -33,7 +34,6 @@ async function createDb() {
         GRANT USAGE ON SCHEMA extensions TO service_role;
         GRANT USAGE ON SCHEMA auth TO authenticated;
         GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
-        CREATE TABLE auth.sessions (id UUID PRIMARY KEY);
       `);
     },
   });
@@ -45,6 +45,10 @@ async function createDb() {
 
 const { db } = await createDb();
 const ids = await seedStore(db);
+await db.query('UPDATE auth.users SET email = $1 WHERE id = $2', [
+  INTERNAL_EMAIL,
+  ids.cashier,
+]);
 
 await db.query(
   `INSERT INTO auth.users (id, email, email_confirmed_at)
@@ -84,9 +88,14 @@ await seedPin(db, '50000000-0000-0000-0000-000000000001');
 await seedPin(db, '50000000-0000-0000-0000-000000000002');
 
 /** Set auth.uid() dan klaim JWT (termasuk amr/session bila diminta). */
-async function actAs(db, userId, { sessionId = null, amrAgeSeconds = null } = {}) {
+async function actAs(
+  db,
+  userId,
+  { sessionId = null, amrAgeSeconds = null, email = null } = {},
+) {
   const claims = { sub: userId };
   if (sessionId) claims.session_id = sessionId;
+  if (email) claims.email = email;
   if (amrAgeSeconds !== null) {
     claims.amr = [
       { method: 'password', timestamp: Date.now() / 1000 - amrAgeSeconds },
@@ -116,6 +125,27 @@ async function deviceId(hash = HASH_A) {
   return result.rows[0]?.id;
 }
 
+/** Simulasikan penolakan hak `DELETE auth.sessions` selama `fn` berjalan. */
+async function withDeniedSessionDelete(fn) {
+  await db.exec(`
+    CREATE FUNCTION public.reject_session_delete() RETURNS TRIGGER
+    LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'permission denied for table sessions' USING ERRCODE = '42501';
+    END;
+    $$;
+    CREATE TRIGGER reject_session_delete BEFORE DELETE ON auth.sessions
+      FOR EACH ROW EXECUTE FUNCTION public.reject_session_delete();
+  `);
+  try {
+    await fn();
+  } finally {
+    await db.exec(
+      'DROP TRIGGER reject_session_delete ON auth.sessions; DROP FUNCTION public.reject_session_delete();',
+    );
+  }
+}
+
 // ─── 1. Skema dan grant ─────────────────────────────────────────────────────
 
 test('skema: tabel ada, RLS aktif, tanpa grant klien', async () => {
@@ -138,6 +168,17 @@ test('skema: tabel ada, RLS aktif, tanpa grant klien', async () => {
     );
     assert.equal(grants.rows.length, 0, `${row.relname} tanpa grant klien`);
   }
+});
+
+test('ACL: pencatatan sesi hanya untuk service_role; RPC klien dihapus', async () => {
+  const { rows } = await db.query(`
+    SELECT to_regprocedure('public.bind_device_session(text)') IS NULL AS old_removed,
+      has_function_privilege('anon', rpc, 'EXECUTE') AS anon,
+      has_function_privilege('authenticated', rpc, 'EXECUTE') AS authenticated,
+      has_function_privilege('service_role', rpc, 'EXECUTE') AS service
+    FROM (VALUES ('public.private_device_bind_session(uuid,uuid,uuid)')) f(rpc);
+  `);
+  assert.deepEqual(rows, [{ old_removed: true, anon: false, authenticated: false, service: true }]);
 });
 
 test('skema: token_hash unik, nama aktif unik per toko, nama 1-60', async () => {
@@ -265,6 +306,7 @@ test('revoke_device: menandai perangkat dan sesi, pencabutan kedua P0002', async
     [id],
   );
   assert.equal(payload.rows[0].payload.ok, true);
+  assert.equal(payload.rows[0].payload.sessions_deleted, true);
 
   const rows = await db.query(
     `SELECT d.revoked_at, rds.revoked_at AS session_revoked_at
@@ -296,25 +338,111 @@ test('revoke_device: tanpa amr ditolak', async () => {
   );
 });
 
+test('revoke_device: hapus auth.sessions ditolak tetap mencabut lokal', async () => {
+  const SESSION_KEEP = '40000000-0000-0000-0000-000000000004';
+  const payload = await registerDevice(ids.owner, 'Kasir Tahan', '3'.repeat(64));
+  const id = payload.device_id;
+
+  await db.query(`INSERT INTO auth.sessions (id) VALUES ($1);`, [SESSION_KEEP]);
+  await db.query(
+    `INSERT INTO public.registered_device_sessions (device_id, user_id, session_id)
+     VALUES ($1, $2, $3);`,
+    [id, ids.cashier, SESSION_KEEP],
+  );
+
+  await db.exec(`
+    CREATE OR REPLACE FUNCTION public.deny_session_delete() RETURNS TRIGGER
+    LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'permission denied for table sessions'
+        USING ERRCODE = '42501';
+    END;
+    $$;
+    CREATE TRIGGER deny_session_delete
+      BEFORE DELETE ON auth.sessions
+      FOR EACH ROW EXECUTE FUNCTION public.deny_session_delete();
+  `);
+
+  try {
+    await actAs(db, ids.owner, { amrAgeSeconds: 10 });
+    const result = await db.query(
+      `SELECT public.revoke_device($1) AS payload;`,
+      [id],
+    );
+    assert.equal(result.rows[0].payload.ok, true);
+    assert.equal(result.rows[0].payload.sessions_deleted, false);
+
+    const device = await db.query(
+      `SELECT revoked_at FROM public.registered_devices WHERE id = $1;`,
+      [id],
+    );
+    assert.ok(device.rows[0].revoked_at);
+
+    const session = await db.query(
+      `SELECT revoked_at FROM public.registered_device_sessions
+       WHERE session_id = $1;`,
+      [SESSION_KEEP],
+    );
+    assert.ok(session.rows[0].revoked_at);
+
+    const still = await db.query(
+      `SELECT id FROM auth.sessions WHERE id = $1;`,
+      [SESSION_KEEP],
+    );
+    assert.equal(still.rows.length, 1);
+  } finally {
+    await db.exec(`
+      DROP TRIGGER IF EXISTS deny_session_delete ON auth.sessions;
+      DROP FUNCTION IF EXISTS public.deny_session_delete();
+    `);
+  }
+});
+
 // ─── 4. Sesi ────────────────────────────────────────────────────────────────
 
-test('bind_device_session: sesi tercatat, token salah 42501, sesi lama dicabut', async () => {
-  await actAs(db, ids.cashier, { sessionId: SESSION_1 });
+test('private_device_bind_session: login membuat tepat satu catatan aktif', async () => {
+  const id = await deviceId(HASH_A);
+  const before = await db.query(
+    `SELECT last_used_at FROM public.registered_devices WHERE id = $1;`,
+    [id],
+  );
+  assert.equal(before.rows[0].last_used_at, null);
+
   const bound = await db.query(
-    `SELECT public.bind_device_session($1) AS payload;`,
-    [HASH_A],
+    `SELECT public.private_device_bind_session($1, $2, $3) AS payload;`,
+    [id, ids.cashier, SESSION_1],
   );
   assert.equal(bound.rows[0].payload.ok, true);
 
-  const row = await db.query(
-    `SELECT device_id, user_id FROM public.registered_device_sessions
+  const rows = await db.query(
+    `SELECT device_id, user_id, revoked_at FROM public.registered_device_sessions
      WHERE session_id = $1;`,
     [SESSION_1],
   );
-  assert.equal(row.rows[0].user_id, ids.cashier);
+  assert.equal(rows.rows.length, 1);
+  assert.equal(rows.rows[0].device_id, id);
+  assert.equal(rows.rows[0].user_id, ids.cashier);
+  assert.equal(rows.rows[0].revoked_at, null);
 
-  await actAs(db, ids.cashier, { sessionId: SESSION_2 });
-  await db.query(`SELECT public.bind_device_session($1);`, [HASH_A]);
+  const used = await db.query(
+    `SELECT last_used_at FROM public.registered_devices WHERE id = $1;`,
+    [id],
+  );
+  assert.ok(used.rows[0].last_used_at);
+});
+
+test('private_device_bind_session: ganti pengguna mencabut sesi lama', async () => {
+  const id = await deviceId(HASH_A);
+  await db.query(`INSERT INTO auth.sessions (id) VALUES ($1), ($2);`, [
+    SESSION_1,
+    SESSION_2,
+  ]);
+
+  await db.query(
+    `SELECT public.private_device_bind_session($1, $2, $3);`,
+    [id, ids.owner, SESSION_2],
+  );
+
   const old = await db.query(
     `SELECT revoked_at FROM public.registered_device_sessions
      WHERE session_id = $1;`,
@@ -322,10 +450,34 @@ test('bind_device_session: sesi tercatat, token salah 42501, sesi lama dicabut',
   );
   assert.ok(old.rows[0].revoked_at);
 
+  const oldAuth = await db.query(
+    `SELECT id FROM auth.sessions WHERE id = $1;`,
+    [SESSION_1],
+  );
+  assert.equal(oldAuth.rows.length, 0);
+
+  const current = await db.query(
+    `SELECT revoked_at FROM public.registered_device_sessions
+     WHERE session_id = $1;`,
+    [SESSION_2],
+  );
+  assert.equal(current.rows[0].revoked_at, null);
+  const currentAuth = await db.query(
+    `SELECT id FROM auth.sessions WHERE id = $1;`,
+    [SESSION_2],
+  );
+  assert.equal(currentAuth.rows.length, 1);
+});
+
+test('private_device_bind_session: token perangkat dicabut ditolak', async () => {
+  const revokedId = await deviceId(HASH_B);
   await expectError(
     () =>
-      db.query(`SELECT public.bind_device_session($1);`, ['9'.repeat(64)]),
-    /Token perangkat tidak valid/,
+      db.query(
+        `SELECT public.private_device_bind_session($1, $2, $3);`,
+        [revokedId, ids.cashier, '40000000-0000-0000-0000-0000000000aa'],
+      ),
+    /Perangkat tidak ditemukan/,
   );
 });
 
@@ -346,6 +498,163 @@ test('assert_session_active: tak tercatat lolos, aktif lolos, dicabut 42501', as
   await db.query(`SELECT public.private_assert_session_active();`);
 });
 
+test('trigger sesi: tulis terjaga ditolak untuk sesi internal tanpa catatan', async () => {
+  for (const sessionId of ['40000000-0000-0000-0000-0000000000fe', null]) {
+    await actAs(db, ids.cashier, { sessionId, email: INTERNAL_EMAIL });
+    await assert.rejects(
+      db.query(`UPDATE public.stores SET auto_lock_minutes = 2 WHERE id = $1;`, [ids.store]),
+      { code: '42501', message: 'Sesi perangkat tidak aktif' },
+    );
+  }
+});
+
+test('assert_session_active: sesi internal tercatat aktif lolos', async () => {
+  await actAs(db, ids.owner, {
+    sessionId: SESSION_2,
+    email: 'owner-internal@etoong.internal',
+  });
+  await db.query(`SELECT public.private_assert_session_active();`);
+});
+
+test('assert_session_active: internal dengan amr password tanpa catatan lolos', async () => {
+  await actAs(db, ids.cashier, {
+    sessionId: '40000000-0000-0000-0000-0000000000fd',
+    email: 'kasir-internal@etoong.internal',
+    amrAgeSeconds: 10,
+  });
+  await db.query(`SELECT public.private_assert_session_active();`);
+});
+
+test('assert_session_active: akun email tanpa catatan lolos', async () => {
+  await actAs(db, ids.cashier, {
+    sessionId: '40000000-0000-0000-0000-0000000000fc',
+    email: 'kasir-01@example.com',
+  });
+  await db.query(`SELECT public.private_assert_session_active();`);
+});
+
+test('assert_session_active: internal tercatat dicabut tetap 42501', async () => {
+  await actAs(db, ids.cashier, {
+    sessionId: SESSION_1,
+    email: INTERNAL_EMAIL,
+    amrAgeSeconds: 10,
+  });
+  await expectError(
+    () => db.query(`SELECT public.private_assert_session_active();`),
+    /Sesi perangkat sudah dicabut/,
+  );
+});
+
+test('ganti pengguna: hapus sesi Auth ditolak, login tetap berhasil dan sesi lama dicabut', async () => {
+  const oldSession = '40000000-0000-0000-0000-0000000000e1';
+  const newSession = '40000000-0000-0000-0000-0000000000e2';
+  const payload = await registerDevice(ids.owner, 'Kasir Ganti', 'e'.repeat(64));
+  const id = payload.device_id;
+
+  await db.query(`INSERT INTO auth.sessions (id) VALUES ($1), ($2);`, [
+    oldSession,
+    newSession,
+  ]);
+  await db.query(
+    `SELECT public.private_device_bind_session($1, $2, $3);`,
+    [id, ids.cashier, oldSession],
+  );
+
+  await withDeniedSessionDelete(async () => {
+    const result = await db.query(
+      `SELECT public.private_device_bind_session($1, $2, $3) AS payload;`,
+      [id, ids.owner, newSession],
+    );
+    assert.equal(result.rows[0].payload.ok, true);
+    assert.equal(result.rows[0].payload.sessions_deleted, false);
+
+    const old = await db.query(
+      `SELECT revoked_at FROM public.registered_device_sessions
+       WHERE session_id = $1;`,
+      [oldSession],
+    );
+    assert.ok(old.rows[0].revoked_at);
+
+    const stillThere = await db.query(
+      `SELECT id FROM auth.sessions WHERE id = $1;`,
+      [oldSession],
+    );
+    assert.equal(stillThere.rows.length, 1);
+
+    await actAs(db, ids.cashier, {
+      sessionId: oldSession,
+      email: INTERNAL_EMAIL,
+    });
+    await expectError(
+      () => db.query(`SELECT public.private_assert_session_active();`),
+      /Sesi perangkat sudah dicabut/,
+    );
+
+    await actAs(db, ids.owner, { sessionId: newSession });
+    await db.query(`SELECT public.private_assert_session_active();`);
+  });
+});
+
+test('ganti pengguna berulang: hapus sesi Auth ditolak, hanya satu catatan aktif', async () => {
+  const first = '40000000-0000-0000-0000-0000000000f1';
+  const second = '40000000-0000-0000-0000-0000000000f2';
+  const third = '40000000-0000-0000-0000-0000000000f3';
+  const payload = await registerDevice(ids.owner, 'Kasir Berulang', 'f'.repeat(64));
+  const id = payload.device_id;
+
+  await db.query(`INSERT INTO auth.sessions (id) VALUES ($1), ($2), ($3);`, [
+    first,
+    second,
+    third,
+  ]);
+
+  const activeSession = async () => {
+    const { rows } = await db.query(
+      `SELECT session_id FROM public.registered_device_sessions
+       WHERE device_id = $1 AND revoked_at IS NULL;`,
+      [id],
+    );
+    assert.equal(rows.length, 1);
+    return rows[0].session_id;
+  };
+
+  await withDeniedSessionDelete(async () => {
+    const one = await db.query(
+      `SELECT public.private_device_bind_session($1, $2, $3) AS payload;`,
+      [id, ids.cashier, first],
+    );
+    assert.equal(one.rows[0].payload.sessions_deleted, true);
+    assert.equal(await activeSession(), first);
+
+    const two = await db.query(
+      `SELECT public.private_device_bind_session($1, $2, $3) AS payload;`,
+      [id, ids.owner, second],
+    );
+    assert.equal(two.rows[0].payload.ok, true);
+    assert.equal(two.rows[0].payload.sessions_deleted, false);
+    assert.equal(await activeSession(), second);
+
+    const three = await db.query(
+      `SELECT public.private_device_bind_session($1, $2, $3) AS payload;`,
+      [id, ids.cashier, third],
+    );
+    assert.equal(three.rows[0].payload.ok, true);
+    assert.equal(three.rows[0].payload.sessions_deleted, false);
+    assert.equal(await activeSession(), third);
+
+    const revoked = await db.query(
+      `SELECT session_id FROM public.registered_device_sessions
+       WHERE device_id = $1 AND revoked_at IS NOT NULL
+       ORDER BY session_id;`,
+      [id],
+    );
+    assert.deepEqual(
+      revoked.rows.map((row) => row.session_id),
+      [first, second],
+    );
+  });
+});
+
 test('trigger sesi: tulis tabel terjaga ditolak setelah sesi dicabut', async () => {
   await actAs(db, ids.cashier, { sessionId: SESSION_1 });
   await expectError(
@@ -358,14 +667,17 @@ test('trigger sesi: tulis tabel terjaga ditolak setelah sesi dicabut', async () 
   );
 });
 
-test('identitas ikatan sesi tidak berubah saat klien mengulang bind', async () => {
-  await actAs(db, ids.cashier, { sessionId: SESSION_2 });
+test('identitas ikatan sesi tidak berubah saat pencatatan diulang', async () => {
+  const id = await deviceId(HASH_A);
   const previous = await db.query(
     `SELECT id, device_id, user_id, created_at
      FROM public.registered_device_sessions WHERE session_id = $1;`,
     [SESSION_2],
   );
-  await db.query(`SELECT public.bind_device_session($1);`, [HASH_A]);
+  await db.query(
+    `SELECT public.private_device_bind_session($1, $2, $3);`,
+    [id, ids.owner, SESSION_2],
+  );
   const current = await db.query(
     `SELECT id, device_id, user_id, created_at
      FROM public.registered_device_sessions WHERE session_id = $1;`,

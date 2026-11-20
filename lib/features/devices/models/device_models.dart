@@ -45,18 +45,6 @@ class RegisteredDevice {
       );
 }
 
-class DeviceLoginResult {
-  const DeviceLoginResult({
-    required this.tokenHash,
-    required this.storeId,
-    required this.mustChangePin,
-  });
-
-  final String tokenHash;
-  final String storeId;
-  final bool mustChangePin;
-}
-
 /// Kegagalan Edge Function dengan status HTTP; `retryAfter` hanya untuk 429.
 class DeviceApiException implements Exception {
   const DeviceApiException(this.status, {this.retryAfter});

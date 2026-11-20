@@ -24,7 +24,6 @@ enum AppAccessState {
 
 final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
   ref.watch(authEpochProvider);
-  if (ref.watch(deviceBindingProvider)) return AppAccessState.needsDeviceLogin;
   final authEvent = ref.watch(authStateProvider).value?.event;
   if (authEvent == AuthChangeEvent.passwordRecovery) {
     return AppAccessState.passwordRecovery;

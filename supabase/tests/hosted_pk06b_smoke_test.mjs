@@ -118,12 +118,21 @@ async function getInternalSession(email, service, anon) {
 }
 
 const results = [];
+
+/** Skenario dilewati: batas kirim surel Auth tercapai, bukan kegagalan uji. */
+class SkipScenario extends Error {}
+
 async function check(name, fn) {
   try {
     await fn();
     results.push({ name, ok: true });
     console.log(`PASS  ${name}`);
   } catch (error) {
+    if (error instanceof SkipScenario) {
+      results.push({ name, skipped: true, reason: error.message });
+      console.log(`SKIP  ${name} (dilewati: ${error.message})`);
+      return;
+    }
     results.push({ name, ok: false, error });
     console.log(`FAIL  ${name}`);
     console.log(String(error?.stack ?? error));
@@ -305,6 +314,14 @@ async function main() {
       let spoofId = null;
       let normId = null;
 
+      // Inti uji dipertahankan: endpoint publik /auth/v1/signup, email biasa
+      // (@etoong.test), dan data.etoong_internal='true' pada spoof. Fallback
+      // admin.createUser dihapus karena mengabaikan jalur signup publik.
+      // Bila Auth menolak karena kuota kirim surel, scenario dilewati penuh
+      // agar run berulang tidak mengirim surel nyata.
+      const emailLimit = (res) => res.status === 429 &&
+        /email|rate/i.test(`${JSON.stringify(res.data)} ${res.retryAfter ?? ''}`);
+
       const spoofRes = await request('/auth/v1/signup', {
         method: 'POST',
         key: anon,
@@ -314,47 +331,28 @@ async function main() {
           data: { etoong_internal: 'true' },
         },
       });
-
-      if (spoofRes.status === 429) {
-        console.log('    (auth signup rate-limited, fallback to admin.createUser with user_metadata)');
-        const spoofAdmin = await adminCall('/auth/v1/admin/users', {
-          method: 'POST',
-          body: {
-            email: spoofEmail,
-            password,
-            email_confirm: true,
-            user_metadata: { etoong_internal: 'true' },
-          },
-        });
-        assert.equal(spoofAdmin.ok, true);
-        spoofId = spoofAdmin.data.id ?? spoofAdmin.data.user?.id;
-
-        const normAdmin = await adminCall('/auth/v1/admin/users', {
-          method: 'POST',
-          body: {
-            email: normalEmail,
-            password,
-            email_confirm: true,
-          },
-        });
-        assert.equal(normAdmin.ok, true);
-        normId = normAdmin.data.id ?? normAdmin.data.user?.id;
-      } else {
-        assert.equal(spoofRes.ok, true);
-        spoofId = spoofRes.data.user?.id ?? spoofRes.data.id;
-
-        const normRes = await request('/auth/v1/signup', {
-          method: 'POST',
-          key: anon,
-          body: { email: normalEmail, password },
-        });
-        assert.equal(normRes.ok, true);
-        normId = normRes.data.user?.id ?? normRes.data.id;
+      if (emailLimit(spoofRes)) {
+        throw new SkipScenario('Auth 429 batas kirim surel pada signup spoof');
       }
+      assert.equal(spoofRes.ok, true, `signup spoof gagal: status=${spoofRes.status}`);
+      spoofId = spoofRes.data.user?.id ?? spoofRes.data.id;
+      createdAuthUserIds.push(spoofId);
+      fixtureStores.push(spoofId);
+      fixtureOrgs.push(spoofId);
 
-      createdAuthUserIds.push(spoofId, normId);
-      fixtureStores.push(spoofId, normId);
-      fixtureOrgs.push(spoofId, normId);
+      const normRes = await request('/auth/v1/signup', {
+        method: 'POST',
+        key: anon,
+        body: { email: normalEmail, password },
+      });
+      if (emailLimit(normRes)) {
+        throw new SkipScenario('Auth 429 batas kirim surel pada signup normal');
+      }
+      assert.equal(normRes.ok, true, `signup normal gagal: status=${normRes.status}`);
+      normId = normRes.data.user?.id ?? normRes.data.id;
+      createdAuthUserIds.push(normId);
+      fixtureStores.push(normId);
+      fixtureOrgs.push(normId);
 
       // Verifikasi kedua user memiliki baris toko di public.stores (AND logic mencegah spoofing)
       const stores = readOnlySql(`
@@ -882,9 +880,14 @@ async function main() {
     }
   }
 
-  const passed = results.filter((r) => r.ok).length;
-  console.log(`\nHasil PK-06b hosted: ${passed}/${results.length} lulus`);
-  if (passed !== results.length) process.exit(1);
+  const active = results.filter((r) => !r.skipped);
+  const passed = active.filter((r) => r.ok).length;
+  const skipped = results.length - active.length;
+  console.log(
+    `\nHasil PK-06b hosted: ${passed}/${active.length} lulus` +
+      (skipped ? ` (${skipped} dilewati)` : ''),
+  );
+  if (passed !== active.length) process.exit(1);
 }
 
 main().catch((err) => {

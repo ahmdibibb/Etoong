@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile, readdir } from 'node:fs/promises';
+import { actAsAuthenticated, createFreshSetupDatabase, resetRole } from './fresh_setup_helpers.mjs';
+import { seedStore } from './phase2_helpers.mjs';
 
 const root = new URL('../', import.meta.url);
 const migrationsUrl = new URL('migrations/', root);
@@ -77,6 +79,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261118000000_phase2_14_role_enforcement.sql',
     '20261119000000_phase2_15_employee_accounts.sql',
     '20261120000000_phase2_16_registered_devices.sql',
+    '20261121000000_phase2_17_auto_lock_grant.sql',
   ];
   assert.deepEqual(files, expected);
 
@@ -190,4 +193,73 @@ test('build fresh mereferensikan seluruh migration dan legacy yang ada', async (
       `Generator tidak memverifikasi deferred migration ${file}`,
     );
   }
+});
+
+test('fresh migrations: grant kolom dan RLS untuk kunci otomatis', async (t) => {
+  const db = await createFreshSetupDatabase();
+  t.after(() => db.close());
+
+  await t.test('authenticated hanya dapat UPDATE kolom pengaturan yang diizinkan', async () => {
+    const { rows: [acl] } = await db.query(`
+      SELECT
+        has_table_privilege('authenticated', 'public.stores', 'UPDATE') AS table_update,
+        has_column_privilege('authenticated', 'public.stores', 'auto_lock_minutes', 'UPDATE') AS auto_lock_update,
+        has_column_privilege('authenticated', 'public.stores', 'tax_rate', 'UPDATE') AS tax_update,
+        ARRAY(
+          SELECT attname::text FROM pg_attribute
+          WHERE attrelid = 'public.stores'::regclass AND attnum > 0 AND NOT attisdropped
+            AND has_column_privilege('authenticated', attrelid, attnum, 'UPDATE')
+          ORDER BY attname
+        ) AS writable_columns;
+    `);
+    assert.equal(acl.table_update, false, 'UPDATE tingkat tabel tidak boleh diberikan');
+    assert.equal(acl.tax_update, true, 'grant tax_rate harus tetap ada');
+    assert.equal(acl.auto_lock_update, true, 'grant auto_lock_minutes belum ada');
+    assert.deepEqual(acl.writable_columns, [
+      'address', 'auto_lock_minutes', 'inventory_enabled', 'name', 'phone',
+      'tax_enabled', 'tax_rate', 'updated_at',
+    ]);
+  });
+
+  await t.test('Owner dapat mengubah, Manajer melihat tetapi tidak dapat mengubah', async () => {
+    const { owner, manager, store } = await seedStore(db);
+    // Supabase memberi SELECT pada stores; snapshot lokal tidak membawa grant platform itu.
+    await db.exec('GRANT SELECT ON public.stores TO authenticated;');
+    const update = (minutes) => db.query(`
+      UPDATE public.stores SET auto_lock_minutes = $1 WHERE id = $2
+      RETURNING auto_lock_minutes;
+    `, [minutes, store]);
+
+    await actAsAuthenticated(db, owner);
+    try {
+      assert.deepEqual((await update(10)).rows, [{ auto_lock_minutes: 10 }]);
+      await assert.rejects(() => update(7), {
+        code: '23514',
+        constraint: 'stores_auto_lock_minutes_check',
+      });
+    } finally {
+      await resetRole(db);
+    }
+
+    await actAsAuthenticated(db, manager);
+    try {
+      const { rows } = await db.query(`
+        SELECT auto_lock_minutes, public.has_store_permission(id, 'store.settings') AS allowed
+        FROM public.stores WHERE id = $1;
+      `, [store]);
+      assert.deepEqual(rows, [{ auto_lock_minutes: 10, allowed: false }]);
+      assert.deepEqual((await update(15)).rows, []);
+    } finally {
+      await resetRole(db);
+    }
+
+    const { rows } = await db.query(`
+      SELECT actor_id, detail->'old'->>'auto_lock_minutes' AS old_value,
+             detail->'new'->>'auto_lock_minutes' AS new_value
+      FROM public.store_activity_log
+      WHERE store_id = $1 AND action = 'store.settings_updated'
+        AND (detail->'changed') ? 'auto_lock_minutes';
+    `, [store]);
+    assert.deepEqual(rows, [{ actor_id: owner, old_value: '5', new_value: '10' }]);
+  });
 });
