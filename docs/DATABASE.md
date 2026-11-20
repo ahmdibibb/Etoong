@@ -27,7 +27,7 @@ supabase/
 
 ## Migration aktif
 
-Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, laporan keuangan M3, koreksi shift/sumber dana M2D, hardening data PK-03, PIN server PK-06a, laporan tutup kasir PK-02, dan penegakan role PK-04a.
+Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, stock ledger, purchasing, opname, cash shift, Saved Order, sync engine, multi-branch, security forward fix, Register Foundation, Register Expand, kategori produk Phase 4, karyawan/absensi Phase 5, Register Enforce Phase 3, financial ledger M2C, laporan keuangan M3, koreksi shift/sumber dana M2D, hardening data PK-03, PIN server PK-06a, laporan tutup kasir PK-02, penegakan role PK-04a, perangkat terdaftar PK-06c, dan jenis usaha PK-05 (`20261122000000_phase2_18_business_types.sql`, belum di-push).
 
 `deferred_migrations/` sekarang kosong. Enforce dipindahkan ke `migrations/20261112000100_phase3_register_enforce.sql` (setelah Phase 5) dan sudah diterapkan ke hosted `Etoong Dev`.
 
@@ -38,7 +38,7 @@ Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, st
 - Produk baru dengan nama kategori yang belum ada akan membuat kategori otomatis di organization toko tersebut.
 - Trigger menolak `category_id` milik organization lain.
 - Tidak ada grant DELETE untuk `authenticated`; nonaktifkan lewat `is_active`.
-- Tiga kategori awal (`Makanan`, `Minuman`, `Snack`) di-seed untuk setiap organization baru.
+- Tiga kategori awal (`Makanan`, `Minuman`, `Snack`) tidak lagi di-seed saat organisasi dibuat sejak PK-05. Trigger `trg_seed_product_categories` di-`DROP`; kategori awal datang dari `apply_business_template` sesuai kelompok jenis usaha, dipanggil saat langkah onboarding 1/2 disimpan atau lewat tombol "Terapkan template" di Profil Toko. Organisasi lama tidak diubah.
 
 ## Karyawan dan absensi
 
@@ -286,9 +286,12 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 ## Status hosted
 
 - Project linked: `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), region ap-southeast-1, PostgreSQL 17.11. Database production tidak tersambung.
-- Migration history hosted terakhir yang diverifikasi: **26 versi**, latest
-  `20261117000000` (`phase2_13_shift_close_report`, PK-02), cocok dengan 26
-  migration lokal tanpa mismatch. Tabel publik 35, fungsi publik 144.
+- Migration history hosted terakhir yang diverifikasi: **30 versi**, latest
+  `20261121000000` (`phase2_17_auto_lock_grant`, PK-06c-grant). Lokal memuat 31
+  berkas termasuk revisi `20261122000000_phase2_18_business_types.sql` (PK-05),
+  yang menunggu review ulang Fase A dan belum di-push. Snapshot lokal setelah
+  31 migration: 42 tabel publik dan 193 fungsi publik; angka hosted tetap
+  mengikuti 30 migration yang terpasang.
 - Lokal dan hosted sama-sama memuat **26 migration**. PK-02
   (`20261117000000_phase2_13_shift_close_report.sql`, 35 tabel, 144 fungsi)
   sudah **di-push** ke `Etoong Dev` pada 17 November 2026 setelah Gate 0–3 dan

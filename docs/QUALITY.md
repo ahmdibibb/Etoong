@@ -664,6 +664,49 @@ identik dengan backup (19/19/27/27/6/9/106/0, device 0, sesi 0, rate limit 0);
 user `qa_x%` dan `qa_pk06c%` 0. Tidak ada regresi PK-02/enforce/v2 dijalankan
 ulang; tidak ada deploy Edge Function; belum di-commit.
 
+## PK-05 Fase A (lokal, 20 November 2026)
+
+Revisi migration `20261122000000_phase2_18_business_types.sql` menunggu review
+ulang Fase A dan **belum di-push**. Enam gate berikut dijalankan ulang dari
+`D:\Etoong` pada working tree revisi:
+
+| Gate | Perintah | Hasil |
+|---|---|---|
+| Analisis | `flutter analyze` | `No issues found!` |
+| Flutter | `flutter test` | 1.024 lulus, 0 gagal |
+| PGlite | `npm --prefix supabase/tests run test:pglite` | 504 lulus, 0 gagal, 0 dilewati |
+| Edge Function | `npm run test:functions` | 56 lulus, 0 gagal |
+| Snapshot | `npm --prefix supabase/tests run build:fresh` | PASS, 46 sumber, 42 tabel publik, 193 fungsi publik |
+| Smoke snapshot | `npm --prefix supabase/tests run smoke:fresh` | PASS: shift, penjualan, saved order, stok, ledger |
+
+Enam uji regresi terarah (T01, T15, T19, T46–T48) gagal sebelum perbaikan
+dan lulus sesudahnya. Hasil T48 sebelumnya adalah FK `23503` pada
+`organizations_created_by_fkey`; uji sekarang menghapus kandidat hasil signup
+di fresh snapshot dan memeriksa bahwa profil, toko, organisasi, keanggotaan,
+dan register bawaan tidak tersisa. T49 menguji backfill kelima kode lama;
+T50 membuktikan register nonbawaan mengecualikan kandidat dan tetap utuh.
+
+Uji yang berubah dalam revisi ini:
+
+| Berkas / uji | Alasan |
+|---|---|
+| `phase2_18_business_types.test.mjs` T01, T15 | Ganti cek jumlah dengan pembandingan kode, label, kelompok, dan urutan dari Lampiran D terhadap hasil seed dan RPC. |
+| T10–T12, T14, T37 | Pertahankan 5 roundtrip dan pemetaan RPC lama; T14 kini memeriksa proyeksi yang tepat untuk semua 21 kode, termasuk `retail_grocery` → `minimarket`. |
+| T17, T24, T29, T36, T38, T41 dan uji yang memakai helper `saveInfo` | Gunakan kode Lampiran D untuk simpan profil, audit, default kelompok, kedua proyeksi, kompatibilitas RPC lama, dan template Kuliner. |
+| T19 | Ganti ekspektasi sukses setelah `ready` dengan `23514`; bandingkan data profil, toko, organisasi, kategori, dan audit sebelum/sesudah. |
+| `phase4_product_categories.test.mjs` | Fixture onboarding memakai `fnb_food_stall`; asersi kategori otomatis dan template tidak dikurangi. |
+| `pk05_fixtures.dart`, `business_types_catalog_test.dart`, `searchable_picker_sheet_test.dart` | Fixture mengikuti Lampiran D; uji memastikan label panjang, urutan pencarian Kuliner, hasil pilih `fnb_food_stall`, dan ikon keempat kelompok. |
+| `business_info_screen_test.dart`, `branch_form_dialog_test.dart` | Cocokkan teks katalog baru; wizard mengirim `service_automotive` dan dialog cabang memuat 21 pilihan berurutan. |
+
+Penyesuaian Fase A yang sudah ada sebelum revisi: `phase4_product_categories.test.mjs`
+(seed kategori pindah ke onboarding), `phase2_organization_branch.test.mjs`
+(replay tanpa migration baru dan asersi proyeksi kode), `app_access_test.dart`
+(rute 1/2 pindah ke `/business-profile`), `phase1_onboarding_layout_test.dart`
+(teks sukses dan timer 2,5 detik). Tidak ada uji yang dihapus.
+
+Belum dijalankan: `db push`, verifikasi hosted, smoke tulis hosted, uji perangkat,
+UAT per peran. Rencana Fase B ada di `docs/PK05_ONBOARDING_DB_PUSH_REVIEW.md`.
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.

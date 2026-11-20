@@ -51,9 +51,12 @@ export async function createPhase2Database(options = {}) {
     )
     .sort();
 
+  const skipped = new Set(options.skipFiles ?? []);
+
   const applied = [];
   for (const file of files) {
     if (file === PHASE3_ENFORCE_FILE && options.expandOnly) continue;
+    if (skipped.has(file)) continue;
     const sql = await readFile(new URL(file, migrationsUrl), 'utf8');
     try {
       await db.exec(sql);

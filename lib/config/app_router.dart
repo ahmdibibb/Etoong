@@ -19,10 +19,10 @@ import '../features/rbac/screens/manage_access_screen.dart';
 import '../features/registers/screens/register_management_screen.dart';
 import '../providers/branch_provider.dart';
 import '../providers/rbac_provider.dart';
-import '../features/business_onboarding/screens/business_profile_screen.dart';
-import '../features/business_onboarding/screens/business_type_screen.dart';
+import '../features/business_onboarding/screens/business_info_screen.dart';
 import '../features/business_onboarding/screens/initial_setup_screen.dart';
 import '../features/business_onboarding/screens/setup_complete_screen.dart';
+import '../features/business_onboarding/screens/system_preparation_screen.dart';
 import '../features/employees/screens/team_screen.dart';
 import '../features/rekap_kas/screens/add_expense_screen.dart';
 import '../features/rekap_kas/screens/manage_categories_screen.dart';
@@ -168,15 +168,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/business-type',
-        builder: (_, _) => const BusinessTypeScreen(),
+        redirect: (_, _) => '/business-profile',
       ),
       GoRoute(
         path: '/business-profile',
-        builder: (_, _) => const BusinessProfileScreen(),
+        builder: (_, _) => const BusinessInfoScreen(),
       ),
       GoRoute(
         path: '/initial-setup',
         builder: (_, _) => const InitialSetupScreen(),
+      ),
+      GoRoute(
+        path: '/setup-progress',
+        builder: (_, _) => const SystemPreparationScreen(),
       ),
       GoRoute(
         path: '/setup-complete',

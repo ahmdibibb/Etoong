@@ -15,12 +15,15 @@ Etoong adalah aplikasi POS dan manajemen operasional UMKM berbasis Flutter, Rive
 
 ## Status singkat
 
-Database `Etoong Dev` sudah memuat 27 migration, terakhir
-`20261118000000_phase2_14_role_enforcement.sql` (PK-04a: penegakan role,
-pengeluaran, pajak/harga, absensi, audit, dan void dengan PIN). Fase B,
-postflight, dan smoke hosted selesai pada 17 November 2026. Detail ada di
-`docs/PK04A_ROLE_ENFORCEMENT_DB_PUSH_REVIEW.md`. Status bukan `device tested`,
-`UAT passed`, atau `production ready`; build aplikasi baru belum dirilis.
+Database `Etoong Dev` sudah memuat 30 migration, terakhir
+`20261121000000_phase2_17_auto_lock_grant.sql` (PK-06c-grant). Migration
+PK-05 `20261122000000_phase2_18_business_types.sql` (jenis usaha, template
+kategori, wilayah usaha, pembersih akun mode kering) **belum di-push** ke hosted.
+
+Revisi PK-05 Fase A menyelaraskan 21 jenis usaha dan empat kelompok dengan
+Lampiran D. Katalog yang sama dipakai wizard onboarding, dialog cabang, dan
+Pengaturan. Fase A menunggu review ulang; Fase B belum dimulai. Hasil gate lokal
+ada di [PK05_DESIGN.md](docs/PK05_DESIGN.md#13-hasil-fase-a-lokal-20-november-2026).
 
 PK-04b (Flutter) Fase A selesai dan terverifikasi lokal pada 17 November 2026:
 gate rute, drawer/rail, pintasan, dan tombol mengikuti matriks izin. Rincian di

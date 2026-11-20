@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS auth.users (
   email TEXT,
   email_confirmed_at TIMESTAMPTZ,
   raw_user_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB,
-  raw_app_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB
+  raw_app_meta_data JSONB NOT NULL DEFAULT '{}'::JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- GoTrue menyimpan sesi di sini; migration perangkat menghapus baris saat cabut.
@@ -196,3 +197,50 @@ CREATE TABLE IF NOT EXISTS public.stock_opname_items (
   counted_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Objek Phase 1 yang dipakai RPC onboarding. Dulu tidak ada di baseline ini,
+-- sehingga jalur onboarding hanya terbukti di snapshot fresh. Definisi di
+-- bawah disalin dari supabase/migrations/20261102000000_phase1_business_onboarding.sql.
+CREATE TABLE IF NOT EXISTS public.legacy_account_repair_issues (
+  auth_user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  profile_store_id UUID,
+  candidate_store_ids UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
+  operational_store_ids UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
+  operational_row_count BIGINT NOT NULL DEFAULT 0,
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION public.assert_verified_owner()
+RETURNS UUID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_store UUID;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.users u
+    WHERE u.id = v_uid AND u.email_confirmed_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Email belum diverifikasi';
+  END IF;
+  SELECT p.store_id INTO v_store
+  FROM public.profiles p
+  WHERE p.id = v_uid;
+  IF v_store IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.stores s
+    WHERE s.id = v_store AND s.owner_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'Toko tidak ditemukan';
+  END IF;
+  RETURN v_store;
+END;
+$$;

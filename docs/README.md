@@ -27,6 +27,8 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [PK04A_DESIGN.md](PK04A_DESIGN.md) | Rancangan PK-04a yang disetujui: penegakan role server, RPC pengeluaran, audit, dan void dengan PIN |
 | [PK04A_ROLE_ENFORCEMENT_DB_PUSH_REVIEW.md](PK04A_ROLE_ENFORCEMENT_DB_PUSH_REVIEW.md) | Bukti Fase A dan Fase B PK-04a: backup, push, postflight, smoke hosted, dan fixture ledger yang dipertahankan |
 | [PK04B_DESIGN.md](PK04B_DESIGN.md) | Rancangan dan status implementasi PK-04b: gate rute, menu, dan tombol Flutter, matriks 30 rute × 5 peran, Rekap Kas dua mode, serta bukti gate lokal Fase A |
+| [PK05_DESIGN.md](PK05_DESIGN.md) | PK-05 (onboarding dan jenis usaha): audit, model data jenis usaha dan template, RPC, penghentian seed kategori, P-02/P-03, Flutter, rencana uji, tinjauan skill, dan hasil Fase A |
+| [PK05_ONBOARDING_DB_PUSH_REVIEW.md](PK05_ONBOARDING_DB_PUSH_REVIEW.md) | PK-05 Fase A: objek migration, dampak hosted, daftar periksa Fase B. Fase B belum dijalankan |
 
 ## Status per 17 November 2026
 

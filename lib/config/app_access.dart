@@ -76,6 +76,7 @@ String? redirectForAccess({
       location == '/business-type' ||
       location == '/business-profile' ||
       location == '/initial-setup' ||
+      location == '/setup-progress' ||
       location == '/setup-complete';
   final transient = location == '/auth-loading' || location == '/access-error';
 
@@ -88,11 +89,13 @@ String? redirectForAccess({
           ? null
           : '/verify-email?email=${Uri.encodeQueryComponent(email ?? '')}',
     AppAccessState.needsBusinessType =>
-      location == '/business-type' ? null : '/business-type',
+      location == '/business-profile' ? null : '/business-profile',
     AppAccessState.needsBusinessProfile =>
       location == '/business-profile' ? null : '/business-profile',
     AppAccessState.needsInitialSync =>
-      location == '/initial-setup' ? null : '/initial-setup',
+      location == '/initial-setup' || location == '/setup-progress'
+          ? null
+          : '/initial-setup',
     AppAccessState.needsDeviceLogin =>
       location == '/device-login' || location == '/login'
           ? null

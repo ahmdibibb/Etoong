@@ -185,7 +185,12 @@ test('Phase 2 security: profile pointer, revocation, dan RLS tetap default-deny'
 });
 
 test('Phase 2 membership: cashier kedua ditolak dan backfill replay tidak duplikat', async () => {
-  const { db } = await createPhase2Database();
+  // PK-05 mengubah tipe balikan list_authorized_branches, jadi pemutaran ulang
+  // migration lama sesudahnya memang ditolak PostgreSQL. Replay diuji pada
+  // database sebelum PK-05 supaya kontrak aslinya tetap terbukti.
+  const { db } = await createPhase2Database({
+    skipFiles: ['20261122000000_phase2_18_business_types.sql'],
+  });
   const a = await seedStore(db, { suffix: '51' });
   const b = await seedStore(db, { suffix: '52' });
 
@@ -236,7 +241,15 @@ test('Phase 2 management: hanya owner organisasi mengubah profil dan status bran
     [branchId],
   );
   assert.equal(updated.rows[0].branch.name, 'Cabang Baru');
-  assert.equal(updated.rows[0].branch.business_type, 'services');
+  // Kode lama diterima dan disimpan sebagai kode baru sejak PK-05.
+  assert.equal(updated.rows[0].branch.business_type, 'service_other');
+  const projected = await db.query(
+    `SELECT business_type, business_type_code
+     FROM public.list_authorized_branches() WHERE id = $1;`,
+    [branchId],
+  );
+  assert.equal(projected.rows[0].business_type, 'services');
+  assert.equal(projected.rows[0].business_type_code, 'service_other');
 
   const organization = await db.query(
     `SELECT public.update_organization_profile($1, 'Usaha Nusantara') AS organization

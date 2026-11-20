@@ -52,9 +52,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(_app(const SetupCompleteScreen(), size));
+      await tester.pumpWidget(
+        _app(SetupCompleteScreen(onNavigate: (_) {}), size),
+      );
       await tester.pump();
-      expect(find.text('Akun dan perangkat siap'), findsOneWidget);
+      expect(find.text('Sistem siap dipakai'), findsOneWidget);
+      await tester.pump(SetupCompleteScreen.autoRedirect);
       expect(tester.takeException(), isNull);
     });
   }

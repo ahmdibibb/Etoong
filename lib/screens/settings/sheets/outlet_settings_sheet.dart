@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../features/business_onboarding/models/business_type.dart';
+import '../../../features/business_onboarding/providers/business_types_provider.dart';
 
 class OutletSettingsSheet extends ConsumerStatefulWidget {
   const OutletSettingsSheet({super.key});
@@ -25,6 +27,7 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
   late final TextEditingController _addressController;
   late final TextEditingController _phoneController;
   bool _isSaving = false;
+  bool _applyingTemplate = false;
 
   @override
   void initState() {
@@ -280,6 +283,10 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+
+            // Terapkan template kategori kelompok usaha (tanpa backfill otomatis).
+            _buildTemplateTile(),
             const SizedBox(height: 24),
 
             // Save button
@@ -321,6 +328,138 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
         ),
       ),
     );
+  }
+
+  Widget _buildTemplateTile() {
+    final defaults = ref.watch(storeSetupDefaultsProvider).value;
+    final catalog = ref.watch(businessTypesProvider).value;
+    final groupCode = defaults?.businessGroup;
+    final template = catalog?.templateForGroup(groupCode);
+    final groupLabel = catalog?.groupLabel(groupCode) ?? 'usaha ini';
+    final subtitle = template == null
+        ? 'Daftar kategori kelompok belum termuat. Tutup lalu buka lagi '
+              'pengaturan untuk mencoba ulang.'
+        : 'Tambahkan ${template.productCategories.length} kategori produk dan '
+              '${template.expenseCategories.length} kategori pengeluaran untuk '
+              'kelompok $groupLabel. Kategori yang sudah ada tidak diubah.';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.auto_awesome_outlined,
+            size: 20,
+            color: Color(0xFF64748B),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Terapkan template kategori',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 48,
+            child: TextButton(
+              onPressed: template == null || _applyingTemplate
+                  ? null
+                  : () => _applyTemplate(template, groupLabel),
+              child: _applyingTemplate
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Terapkan'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _applyTemplate(
+    BusinessTemplate template,
+    String groupLabel,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Terapkan template kategori'),
+        content: Text(
+          'Tambahkan hingga ${template.productCategories.length} kategori produk '
+          'dan ${template.expenseCategories.length} kategori pengeluaran untuk '
+          'kelompok $groupLabel. Kategori yang sudah ada tidak diubah.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Terapkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _applyingTemplate = true);
+    try {
+      final result = await ref
+          .read(businessTypesRepositoryProvider)
+          .applyTemplate();
+      if (!mounted) return;
+      final addedProduct =
+          (result['product_categories_added'] as num?)?.toInt() ?? 0;
+      final addedExpense =
+          (result['expense_categories_added'] as num?)?.toInt() ?? 0;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            addedProduct + addedExpense == 0
+                ? 'Semua kategori template sudah ada.'
+                : 'Kategori ditambahkan: $addedProduct produk, '
+                      '$addedExpense pengeluaran.',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Template belum dapat diterapkan. Periksa koneksi lalu coba lagi.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _applyingTemplate = false);
+    }
   }
 
   Widget _buildField({

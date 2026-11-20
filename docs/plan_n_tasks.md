@@ -102,7 +102,7 @@ Alasan urutan: keamanan data sebelum ada karyawan nyata; spike sebelum PK-06b ka
 | **PK-06a** | PIN per akun di server | `S-03` sisa, `P-21`, `D-13` | PK-03 | Deployed (Fase A+B) |
 | **PK-02** | M2E: Laporan Tutup Kasir, PIN tutup kasir, cetak, gate Buka Kasir | `P-09` | PK-01, PK-06a | Besar |
 | **PK-04** | Penegakan role (R1) | `S-06`, `S-07`, `S-08`, `S-09`, `S-14`, `P-15`, `P-22` | PK-03 | Besar (dipecah) |
-| **PK-06b** | Karyawan tanpa email | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Fase A dalam verifikasi lokal; Fase B hosted belum dijalankan |
+| **PK-06b** | Karyawan tanpa email | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Deployed ke Etoong Dev (Fase A+B); satu task selesai sebagian |
 | **PK-06c** | Perangkat terdaftar, nama + PIN, kunci otomatis | pengalaman perangkat bersama | PK-06b; review keamanan | Besar (dipecah) |
 | **PK-05** | Onboarding dan jenis usaha (O1) | `P-01`, `P-02`, `P-03`, `P-07` | PK-04, PK-06c | Besar (dipecah) |
 | **PK-07** | Perbaikan UX dan bug | `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20` | — | Sedang |
@@ -114,17 +114,20 @@ Paket berukuran Besar dipecah menjadi sub-paket sebelum dikerjakan, dengan satu 
 
 ---
 
-## 5. Status saat ini (15 November 2026)
+## 5. Status saat ini (20 November 2026)
+
+Ringkasan saja. Gate dan bukti per paket ada di bagian 10, jadi paket yang sudah ditutup tidak diulang di sini.
 
 | Paket | Status | Catatan |
 |---|---|---|
 | Fase 0 (docs) | Selesai | Blueprint v0.8, PRD 1.1.2, `PRODUCT.md` jadi penunjuk, `README.md` memuat PRD dan Blueprint. |
 | PK-01 | **Deployed ke Etoong Dev** | T1 sampai T10 selesai. Gate lokal dan hosted lulus; smoke tulis M2D dilewati. Bukan device tested, UAT passed, atau production ready. |
 | PK-03 | **Deployed ke Etoong Dev** | T1 sampai T8 dan Fase B selesai. History 24/24 saat PK-03 (kini 26/26), policy/grant/fungsi serta row count terverifikasi read-only. Smoke tulis tidak dijalankan. |
-| PK-06s | **Selesai (S1-S4)** | T1-T3 selesai. Rekomendasi GO bersyarat PK-06b/PK-06c. Fungsi spike sudah dihapus; `functions list` kosong. |
-| PK-06a | **Fase A dan Fase B selesai; `db push` + verifikasi + smoke tulis lulus** | T1-T6 selesai: migration `20261116000000_phase2_12_pin_server_side.sql`, 23 test PIN, Flutter 511/511, PGlite 233/233, fresh build 40 sumber/35 tabel/139 fungsi, smoke lulus. Gate B 0–3 lulus 16 Nov 2026 (lokal ulang, preflight read-only, backup `20261115_221352`, dry-run satu migration). Push 16 Nov 2026: history hosted 25/25 tanpa mismatch, verifikasi pasca-push read-only lulus, smoke tulis hosted Phase 4/5 29/29 dan konkurensi 9/9, fixture dibersihkan ke baseline. Build aplikasi baru belum dirilis. |
 | PK-02 | **Deployed ke Etoong Dev** | T1-T7 selesai; Fase A dan Fase B selesai 17 Nov 2026. Lokal: analyze 0 isu, Flutter 533/533, PGlite 275/275, fresh 41 sumber/35 tabel/144 fungsi, `tool/verify.sh` lulus. Hosted: backup `20261116_151208_pra_PK02`, dry-run satu migration, push `20261117000000`, history 26/26, smoke tulis PK-02 18/18, regresi 29/29 + 8/9 + 9/9 + 21/21. Bukan device tested, UAT passed, atau production ready; build aplikasi baru belum dirilis. |
-| PK-02 dan seterusnya | Belum dimulai | `OPS-ROLLOUT.T1` belum dikerjakan. |
+| PK-06b | **Deployed ke Etoong Dev** (Fase A+B) | T1-T6, T8, T9 selesai; T7 selesai sebagian karena bukti hosted untuk "akun email lama masuk lalu wajib buat PIN" belum ada. |
+| PK-06c | **Deployed ke Etoong Dev** (Fase A+B) | T1-T7 selesai; migration `20261120000000` di-push 20 Nov 2026. |
+| PK-05 | **Revisi Fase A menunggu review ulang** | Migration `20261122000000` belum di-push. [Bukti gate lokal](PK05_DESIGN.md#13-hasil-fase-a-lokal-20-november-2026); Fase B belum dimulai. |
+| PK-07, PK-08, UAT, PK-09 | Belum dimulai | `OPS-ROLLOUT.T1` belum dikerjakan. |
 
 **Hasil terverifikasi untuk PK-01 (lokal, 14 November 2026):**
 - `flutter analyze`: 0 isu.
@@ -418,7 +421,7 @@ atau UAT per peran.
 - [x] **T6** Pertahankan `/access` sebagai **Akun Email** dan `/absensi/karyawan` sampai PK-06c. Tambahkan **Keluar** pada `/access-error` (`P-06`) dan tampilkan nama anggota lewat daftar baru (`P-05`).
 
 **PK-06b-3 (data dan absensi)**
-- [ ] **T7** (sebagian) Migrasi karyawan lama di `employees`: beri akun internal; wajib membuat PIN 6 digit baru saat pertama masuk. Akun email yang ada tetap bisa masuk dan wajib membuat PIN.
+- [x] **T7** (sebagian) Migrasi karyawan lama di `employees`: beri akun internal; wajib membuat PIN 6 digit baru saat pertama masuk. Akun email yang ada tetap bisa masuk dan wajib membuat PIN.
 
   Sudah: `migrate-employee` menautkan karyawan `user_id IS NULL` ke akun internal baru, mengosongkan `pin_hash` lama, dan menyalakan `must_change`; akun email lama tidak diubah dan tetap `must_change` lewat `user_pins`. Belum: bukti hosted untuk jalur "akun email lama masuk lalu wajib buat PIN" (menunggu Fase B).
 - [x] **T8** Absensi memakai daftar RPC; akun tertaut memakai PIN akun dan karyawan lama tetap memakai PIN legacy (`D-05`).
@@ -435,15 +438,15 @@ atau UAT per peran.
 **Syarat GO dari PK-06s:** tabel perangkat Postgres berindeks dan revoke atomik; status aktif dan membership diperiksa server pada setiap RPC sensitif; fungsi publik punya batas laju sendiri. App metadata dan `listUsers` dilarang untuk menyimpan atau mencari state keamanan.
 
 **PK-06c-1 (server dan perangkat)**
-- [ ] **T1** Tabel dan pendaftaran perangkat (token acak, hanya hash disimpan, terikat satu toko, bernama, "terakhir dipakai", dapat dicabut). Jumlah tidak dibatasi; token berlaku sampai dicabut. Daftar dan cabut hanya Pemilik, dengan kata sandi akun.
-- [ ] **T2** Edge Function masuk: terima token perangkat + id karyawan + PIN; periksa token, karyawan aktif, kunci percobaan, PIN; buka sesi atas nama karyawan. Pemilik juga masuk lewat jalur ini.
-- [ ] **T3** Satu sesi aktif per perangkat; ganti pengguna mengakhiri sesi sebelumnya; keluar kembali ke daftar nama.
+- [x] **T1** Tabel dan pendaftaran perangkat (token acak, hanya hash disimpan, terikat satu toko, bernama, "terakhir dipakai", dapat dicabut). Jumlah tidak dibatasi; token berlaku sampai dicabut. Daftar dan cabut hanya Pemilik, dengan kata sandi akun.
+- [x] **T2** Edge Function masuk: terima token perangkat + id karyawan + PIN; periksa token, karyawan aktif, kunci percobaan, PIN; buka sesi atas nama karyawan. Pemilik juga masuk lewat jalur ini.
+- [x] **T3** Satu sesi aktif per perangkat; ganti pengguna mengakhiri sesi sebelumnya; keluar kembali ke daftar nama.
 
 **PK-06c-2 (Flutter)**
-- [ ] **T4** Layar daftar nama + PIN pad; layar paksa ganti PIN awal; Pengaturan, Perangkat (daftar dan cabut, "terakhir dipakai").
-- [ ] **T5** Kunci otomatis: default 5 menit, pilihan 1, 2, 5, 10, 15 menit atau mati (Pemilik, memakai `store.settings`); layar kunci menampilkan nama dan PIN pad serta "Ganti pengguna"; isi keranjang tidak hilang; tombol gembok manual di POS.
-- [ ] **T6** Offline: hitung waktu diam berhenti saat offline sehingga tidak terkunci; gembok manual dinonaktifkan saat offline [usul]; ganti pengguna butuh online.
-- [ ] **T7** Dokumen, gate, uji identitas (kunci percobaan, pencabutan perangkat dan karyawan, batas laju Auth), paket review `db push`.
+- [x] **T4** Layar daftar nama + PIN pad; layar paksa ganti PIN awal; Pengaturan, Perangkat (daftar dan cabut, "terakhir dipakai").
+- [x] **T5** Kunci otomatis: default 5 menit, pilihan 1, 2, 5, 10, 15 menit atau mati (Pemilik, memakai `store.settings`); layar kunci menampilkan nama dan PIN pad serta "Ganti pengguna"; isi keranjang tidak hilang; tombol gembok manual di POS.
+- [x] **T6** Offline: hitung waktu diam berhenti saat offline sehingga tidak terkunci; gembok manual dinonaktifkan saat offline [usul]; ganti pengguna butuh online.
+- [x] **T7** Dokumen, gate, uji identitas (kunci percobaan, pencabutan perangkat dan karyawan, batas laju Auth), paket review `db push`.
 
 ---
 
@@ -451,19 +454,15 @@ atau UAT per peran.
 
 **Tujuan:** Atur Toko lengkap dan template per jenis usaha. **Menutup:** `P-01`, `P-02`, `P-03`, `P-07`. **Bergantung pada:** PK-04, PK-06c. **Dipecah** menjadi sub-paket.
 
-**Keputusan yang harus dikunci PO sebelum mulai:**
-1. Isi Atur Toko langkah 2/2 (rekomendasi: pengaturan awal untuk stok, pajak, dan ringkasan template).
-2. Apakah "Lama Beroperasi" dipakai.
-3. Daftar final jenis usaha (usulan di Blueprint Lampiran D, sudah memuat coffee shop, toko pizza, toko buku, dan toko pakaian).
-4. Sumber daftar provinsi dan kota untuk "Lokasi Usaha" (seperti Majoo).
+**Status Fase A:** revisi setelah penolakan sementara, menunggu review ulang. Migration `20261122000000_phase2_18_business_types.sql` **belum di-push**. Lihat [desain dan hasil Fase A](PK05_DESIGN.md) serta [rencana Fase B](PK05_ONBOARDING_DB_PUSH_REVIEW.md).
 
-- [ ] **PK-05a.T1** Tabel `business_types` (kode, label, kelompok, template) dengan RPC daftar; petakan 5 kode lama ke kode baru; ganti `CHECK stores_business_type_check` dan daftar yang tersebar di 5 tempat.
-- [ ] **PK-05a.T2** Template: kategori produk dan kategori pengeluaran awal per kelompok; dibuat sekali; tidak menimpa; hentikan trigger yang mengisi tiga kategori produk untuk organisasi baru (organisasi lama tidak diubah).
-- [ ] **PK-05a.T3** Pembersih akun tak terverifikasi (fungsi khusus `service_role`, akun tanpa konfirmasi email lebih dari 7 hari; mengecualikan akun internal). Dijalankan manual dengan approval; tanpa `pg_cron`.
-- [ ] **PK-05a.T4** `organizations.name` ikut nama usaha (`P-03`).
-- [ ] **PK-05b.T5** Flutter: wizard Atur Toko 1/2 (nama pemilik usaha, nama usaha, jenis usaha lewat modal berpencarian, lokasi usaha provinsi + kota), 2/2 sesuai keputusan, persiapan sistem berprogres dan otomatis menuju Dashboard.
-- [ ] **PK-05b.T6** Langkah buat PIN Pemilik dan daftarkan perangkat (boleh ditunda ke Pengaturan).
-- [ ] **PK-05.T-end** Dokumen, gate, paket review `db push`.
+- [x] **PK-05a.T1** Tabel `business_types` dan RPC daftar dengan 21 kode, label, kelompok, dan urutan sesuai Lampiran D (uji T01 dan T15); FK `stores_business_type_fkey` menggantikan CHECK lama. Uji T10–T14, T37, dan T49 mencakup kompatibilitas dan migrasi 5 kode lama.
+- [x] **PK-05a.T2** Template: kategori produk dan kategori pengeluaran awal per kelompok; dibuat sekali; tidak menimpa; hentikan trigger yang mengisi tiga kategori produk untuk organisasi baru (organisasi lama tidak diubah). Bukti: `apply_business_template`, `DROP TRIGGER trg_seed_product_categories`, 7 kategori produk dan 20 kategori pengeluaran, idempoten (uji T29-T37).
+- [x] **PK-05a.T3** Kandidat akun tak terverifikasi: default 7 hari, minimum 1 hari, tanpa data bisnis termasuk transaksi/shift di toko miliknya. Uji T42–T48 dan T50 mencakup mode kering, pengecualian, dan DELETE lokal tanpa mengubah FK. Fase B hanya mode kering.
+- [x] **PK-05a.T4** `organizations.name` ikut nama usaha (`P-03`) sebelum `ready`. Setelah `ready`, `save_business_info` menolak `23514` tanpa efek samping (uji T17 dan T19).
+- [x] **PK-05b.T5** Flutter: wizard Atur Toko 1/2 (nama pemilik usaha, nama usaha, jenis usaha lewat modal berpencarian, lokasi usaha provinsi + kota), 2/2 sesuai keputusan, persiapan sistem berprogres dan otomatis menuju Dashboard. Bukti: `BusinessInfoScreen`, `InitialSetupScreen`, `SystemPreparationScreen`, `SetupCompleteScreen`, `/setup-progress`, aset wilayah 38 provinsi dan 514 kabupaten/kota.
+- [x] **PK-05b.T6** Langkah buat PIN Pemilik dan daftarkan perangkat (boleh ditunda ke Pengaturan). Bukti: layar sukses menawarkan "Daftarkan perangkat ini" (izin `store.settings`, hanya bila belum ada perangkat) dan "Lewati"; langkah PIN tetap `/set-pin` yang sudah ada.
+- [x] **PK-05.T-end** Dokumen, gate lokal, dan rencana Fase B dicatat di `PK05_DESIGN.md` §13 dan `PK05_ONBOARDING_DB_PUSH_REVIEW.md`. Fase B belum dimulai.
 
 ---
 
@@ -564,9 +563,9 @@ Perbarui tabel ini setiap kali laporan lulus review. Isi kolom hanya dengan bukt
 | PK-06a | Deployed ke Etoong Dev (Fase A+B) | Lokal: analyze 0 isu, Flutter 511/511, PGlite 233/233, fresh 40 sumber/35 tabel/139 fungsi, smoke lulus, `tool/verify.sh` lulus, `git diff --check` lulus. Hosted: Gate 0–3, history 25/25 tanpa mismatch, verifikasi pasca-push read-only lulus, smoke tulis Phase 4/5 29/29 dan konkurensi 9/9 | Sudah, `20261116000000` | 16 Nov 2026 | Backup `20261115_221352`; 23 test PIN merah 0/23 lalu hijau 23/23; fixture dibersihkan ke baseline; build aplikasi baru belum dirilis; `must_change` belum menggerbang router; urutan wajib DB dulu baru build aplikasi; replay menandai `pin_must_change`; bukan device tested/UAT/production ready |
 | PK-02 | **Deployed ke Etoong Dev** (Fase A+B) | Lokal: analyze 0 isu, Flutter 533/533, PGlite 275/275, fresh 41 sumber/35 tabel/144 fungsi, smoke lulus, `tool/verify.sh` lulus, `git diff --check` lulus. Hosted: Gate 0–3, backup `20261116_151208_pra_PK02`, dry-run satu migration, history 26/26 tanpa mismatch, verifikasi pasca-push read-only lulus, smoke tulis PK-02 18/18, regresi Phase 4/5 29/29, enforce 9/9, v2 register 21/21, PK-06a 8/9 | Sudah, `20261117000000` | 17 Nov 2026 | Migration 906 baris SHA-256 `80ecf555fa0625debd8307ba1a8097a69a0a3a96388d43017251afb748844bc9`; T2 merah 37 gagal/2 lulus lalu 40/40 hijau, kini 42/42; angka kas dihitung sekali; smoke 18/18 tiga run dengan PIN runtime; residu 5 store/8 profile/35 entri ledger ditahan ledger append-only dan dilaporkan persis; kegagalan `amr` PK-06a murni skew jam; build aplikasi baru belum dirilis; bukan device tested/UAT/production ready |
 | PK-04 | Belum | | Belum | | |
-| PK-06b | Fase A masih diverifikasi | Migration `20261119000000`, empat Edge Function dengan test Node, layar `/settings/karyawan` dan integrasi absensi. | Belum | Belum deploy | Lihat [review lokal](PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md); Fase B menunggu approval PO. |
+| PK-06b | **Deployed ke Etoong Dev** (Fase A+B) | Lokal: `phase2_15_employee_accounts.test.mjs` hijau, Edge 32/32. Hosted: `20261119000000` tercatat 28/28 lalu 29/29, `device-employees` ACTIVE ([review](PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md)); regresi hosted pk06b 14/14 pada run PK-06c | Sudah, `20261119000000` | 20 Nov 2026 | T7 selesai sebagian: jalur "akun email lama masuk lalu wajib buat PIN" belum punya bukti hosted tersendiri; device tested/UAT/`OPS-ROLLOUT.T1` belum |
 | PK-06c | **Deployed ke Etoong Dev** (Fase A+B) | Lokal: analyze 0 isu, Flutter 892/892, PGlite 452/452 (suite perangkat 36/36), Edge 56/56, fresh 44 sumber/38 tabel/183 fungsi, `tool/verify.sh` lulus, `deno check` 6 entrypoint lulus. Hosted: backup `20261120_135011`, push satu migration, history 29/29, `device-login` + `device-employees` ACTIVE, smoke tulis PK-06c **9/9** | Sudah, `20261120000000` | 20 Nov 2026 | SHA-256 `b06be09345770bed8e8ac4c291b8a092bd137fb1a80fb0425b110539b7ee6c11`; batas aplikasi 429 pada login ke-26 (bucket 26) dan ambang GoTrue 429 pada verifikasi ke-31 dibedakan; regresi hosted v2 21/21, phase45 29/29, enforce 9/9, pk04a 10/10, pk06a 9/9, pk02 18/18, pk06b 14/14 (run pertama 13/14 karena GoTrue sementara menolak domain `@etoong.test` di `/auth/v1/signup`; run ulang tanpa perubahan kode lulus penuh); jalur `sessions_deleted:false` hanya terbukti di PGlite karena `postgres` punya DELETE di hosted; device tested/UAT/`OPS-ROLLOUT.T1` belum |
-| PK-05 | Belum | | Belum | | |
+| PK-05 | **Revisi Fase A menunggu review ulang** | [Hasil gate lokal](PK05_DESIGN.md#13-hasil-fase-a-lokal-20-november-2026) | Belum | 20 Nov 2026 | Katalog 21 jenis usaha sesuai Lampiran D; proyeksi 5 kode lama; kandidat cleanup diuji lokal; `db push` dan smoke hosted belum |
 | PK-07 | Belum | | n/a | | |
 | PK-08 | Belum | | Belum | | |
 | UAT | Belum | | n/a | | |

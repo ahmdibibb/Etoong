@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  actAs,
   createPhase2Database,
   expectError,
   seedStore,
@@ -17,10 +18,38 @@ async function orgOf(db, storeId) {
   return result.rows[0].organization_id;
 }
 
-test('Phase 4 kategori: setiap organization mendapat Makanan, Minuman, Snack', async () => {
+test('Phase 4 kategori: organization baru hanya berisi kategori dari produknya', async () => {
+  // Sejak PK-05 trigger trg_seed_product_categories dilepas; kategori awal
+  // berasal dari template saat onboarding, bukan dari pembuatan organization.
   const { db } = await createPhase2Database();
   const a = await seedStore(db, { suffix: '41' });
   const org = await orgOf(db, a.store);
+
+  const rows = await db.query(
+    `SELECT name FROM public.product_categories
+     WHERE organization_id = $1 ORDER BY name;`,
+    [org],
+  );
+  assert.deepEqual(rows.rows.map((row) => row.name), ['Umum']);
+});
+
+test('Phase 4 kategori: onboarding kelompok kuliner menambah tiga kategori template', async () => {
+  const { db } = await createPhase2Database();
+  const a = await seedStore(db, { suffix: '46' });
+  const org = await orgOf(db, a.store);
+  await db.query(
+    `UPDATE public.stores
+     SET onboarding_state = 'needs_business_type', business_type = NULL
+     WHERE id = $1;`,
+    [a.store],
+  );
+
+  await actAs(db, a.owner);
+  await db.query(
+    `SELECT public.save_business_info(
+       'Pemilik 46', 'Warung 46', 'fnb_food_stall', 'Bali', 'Kota Denpasar', NULL, NULL
+     );`,
+  );
 
   const rows = await db.query(
     `SELECT name FROM public.product_categories
@@ -65,7 +94,7 @@ test('Phase 4 kategori: nama unik per organization, case-insensitive', async () 
     () =>
       db.query(
         `INSERT INTO public.product_categories (organization_id, name)
-         VALUES ($1, 'MAKANAN');`,
+         VALUES ($1, 'UMUM');`,
         [org],
       ),
     /idx_product_categories_org_name_unique|duplicate key/,
@@ -79,7 +108,7 @@ test('Phase 4 kategori: produk menolak kategori milik organization lain', async 
 
   const foreign = await db.query(
     `SELECT c.id FROM public.product_categories c
-     WHERE c.organization_id = $1 AND c.name = 'Makanan';`,
+     WHERE c.organization_id = $1 AND c.name = 'Umum';`,
     [await orgOf(db, b.store)],
   );
 
@@ -87,7 +116,7 @@ test('Phase 4 kategori: produk menolak kategori milik organization lain', async 
     () =>
       db.query(
         `INSERT INTO public.products (name, category, category_id, price, store_id)
-         VALUES ('Produk Silang', 'Makanan', $1, 1000, $2);`,
+         VALUES ('Produk Silang', 'Umum', $1, 1000, $2);`,
         [foreign.rows[0].id, a.store],
       ),
     /bukan milik organisasi toko ini/,

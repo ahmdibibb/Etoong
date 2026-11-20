@@ -878,9 +878,9 @@ tetap digate terpisah sesuai `docs/PK04B_DESIGN.md` §1.3.
 | DOC-05 | `lib/features/stock_opname/README.md` | Alur `finalize_stock_opname` dengan override absolut | Alur sekarang: hitung → ajukan → review → setujui → posting |
 | DOC-06 | `M2C_M3_FINANCIAL_LEDGER_PLAN.md` | "Void setelah shift ditutup tetap ditolak"; D2 "pengeluaran tidak mengubah kas laci" | Void pasca-tutup diizinkan bagi `shift.manage`; D2 digantikan M2D/PK-01, deployed ke Etoong Dev 15 November 2026 |
 
-## Lampiran D. Jenis usaha dan template (usulan, `D-06`)
+## Lampiran D. Jenis usaha dan template (dikunci PK-05, `D-06`)
 
-**Daftar jenis usaha** (kode `business_types`, label, kelompok). Diisi lewat migration data, bukan `CHECK`. Jenis usaha khusus UMKM [PO, 13 November]; `fnb_pizza` dan `retail_books` ditambahkan karena disebut PO (toko pizza, toko buku). **Daftar ini masih usulan; daftar final dikunci di PK-05.**
+**Daftar jenis usaha** (kode `business_types`, label, kelompok). Diisi lewat migration data, bukan `CHECK`. Jenis usaha khusus UMKM [PO, 13 November]; `fnb_pizza` dan `retail_books` ditambahkan karena disebut PO (toko pizza, toko buku). **Daftar ini sudah final dan terpasang lewat `20261122000000_phase2_18_business_types.sql` (Fase A, 20 November 2026, belum di-push); daftar lima tempat yang lama sudah dihapus.**
 
 | Kelompok | Kode | Label |
 |---|---|---|

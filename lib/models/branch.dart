@@ -7,6 +7,7 @@ class Branch {
     this.address,
     this.phone,
     this.businessType,
+    this.businessTypeCode,
     required this.inventoryEnabled,
     required this.isActive,
     required this.role,
@@ -21,6 +22,9 @@ class Branch {
   final String? address;
   final String? phone;
   final String? businessType;
+
+  /// Kode baru dari tabel `business_types`; klien baru membaca kolom ini.
+  final String? businessTypeCode;
   final bool inventoryEnabled;
   final bool isActive;
   final String role;
@@ -36,6 +40,7 @@ class Branch {
       address: json['address'] as String?,
       phone: json['phone'] as String?,
       businessType: json['business_type'] as String?,
+      businessTypeCode: json['business_type_code'] as String?,
       inventoryEnabled: json['inventory_enabled'] as bool? ?? false,
       isActive: json['is_active'] as bool? ?? true,
       role: json['role'] as String? ?? '',
@@ -52,6 +57,7 @@ class Branch {
     String? address,
     String? phone,
     String? businessType,
+    String? businessTypeCode,
     bool? inventoryEnabled,
     String? role,
     bool? canManage,
@@ -64,6 +70,7 @@ class Branch {
       address: address ?? this.address,
       phone: phone ?? this.phone,
       businessType: businessType ?? this.businessType,
+      businessTypeCode: businessTypeCode ?? this.businessTypeCode,
       inventoryEnabled: inventoryEnabled ?? this.inventoryEnabled,
       isActive: isActive ?? this.isActive,
       role: role ?? this.role,

@@ -138,6 +138,8 @@ const expectTables = [
   'organization_backfill_issues','registers',
   'product_categories','employee_branch_assignments',
   'financial_ledger_entries','user_pins','pin_proofs',
+  'business_group_templates','business_types',
+  'business_template_product_categories','business_template_expense_categories',
 ];
 const expectFns = [
   'create_transaction_with_items','void_transaction','get_daily_summaries',
@@ -183,6 +185,10 @@ const expectFns = [
   'preview_shift_close','get_shift_close_report','guard_shift_close_rpc',
   'void_transaction_v2','guard_product_price_permission',
   'guard_store_tax_permission','log_product_price_change',
+  'list_business_types','save_business_info','save_initial_settings',
+  'apply_business_template','get_store_setup_defaults',
+  'list_stale_unverified_accounts','assert_business_owner',
+  'canonical_business_type_code','legacy_business_type_code',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);

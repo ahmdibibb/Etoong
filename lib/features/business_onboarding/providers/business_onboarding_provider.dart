@@ -19,34 +19,46 @@ class BusinessOnboardingNotifier extends AsyncNotifier<BusinessOnboarding?> {
     return ref.read(businessOnboardingRepositoryProvider).fetch();
   }
 
-  Future<bool> saveBusinessType(String value) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(
-      () => ref
-          .read(businessOnboardingRepositoryProvider)
-          .saveBusinessType(value),
-    );
-    return !state.hasError;
-  }
-
-  Future<bool> saveBusinessProfile({
-    required String name,
+  /// Melempar galat RPC apa adanya supaya layar dapat menampilkan pesan
+  /// tanpa mengosongkan isian; state hanya diganti setelah simpan berhasil.
+  Future<BusinessOnboarding> saveBusinessInfo({
+    required String ownerName,
+    required String businessName,
+    required String businessType,
+    String? province,
+    String? city,
     String? address,
     String? phone,
-    String? yearsInBusiness,
   }) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(
-      () => ref
-          .read(businessOnboardingRepositoryProvider)
-          .saveBusinessProfile(
-            name: name,
-            address: address,
-            phone: phone,
-            yearsInBusiness: yearsInBusiness,
-          ),
-    );
-    return !state.hasError;
+    final result = await ref
+        .read(businessOnboardingRepositoryProvider)
+        .saveBusinessInfo(
+          ownerName: ownerName,
+          businessName: businessName,
+          businessType: businessType,
+          province: province,
+          city: city,
+          address: address,
+          phone: phone,
+        );
+    state = AsyncData(result);
+    return result;
+  }
+
+  Future<BusinessOnboarding> saveInitialSettings({
+    required bool inventoryEnabled,
+    required bool taxEnabled,
+    double? taxRate,
+  }) async {
+    final result = await ref
+        .read(businessOnboardingRepositoryProvider)
+        .saveInitialSettings(
+          inventoryEnabled: inventoryEnabled,
+          taxEnabled: taxEnabled,
+          taxRate: taxRate,
+        );
+    state = AsyncData(result);
+    return result;
   }
 
   Future<bool> complete() async {

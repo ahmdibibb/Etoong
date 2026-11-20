@@ -14,6 +14,9 @@ class BusinessOnboarding {
     required this.storeName,
     required this.step,
     this.businessType,
+    this.businessTypeCode,
+    this.province,
+    this.city,
     this.address,
     this.phone,
     this.yearsInBusiness,
@@ -25,7 +28,14 @@ class BusinessOnboarding {
   final String email;
   final String storeId;
   final String storeName;
+
+  /// Proyeksi kode lama dari server, dipertahankan untuk build lama.
   final String? businessType;
+
+  /// Kode baru dari `business_types`; klien baru membaca kolom ini.
+  final String? businessTypeCode;
+  final String? province;
+  final String? city;
   final String? address;
   final String? phone;
   final String? yearsInBusiness;
@@ -40,6 +50,10 @@ class BusinessOnboarding {
       storeId: json['store_id'] as String,
       storeName: (json['store_name'] as String?) ?? '',
       businessType: json['business_type'] as String?,
+      businessTypeCode:
+          (json['business_type_code'] as String?) ?? json['business_type'] as String?,
+      province: json['province'] as String?,
+      city: json['city'] as String?,
       address: json['address'] as String?,
       phone: json['phone'] as String?,
       yearsInBusiness: json['years_in_business'] as String?,
@@ -59,43 +73,3 @@ class BusinessOnboarding {
     };
   }
 }
-
-class BusinessTypeOption {
-  const BusinessTypeOption({
-    required this.value,
-    required this.label,
-    required this.description,
-  });
-
-  final String value;
-  final String label;
-  final String description;
-}
-
-const businessTypeOptions = <BusinessTypeOption>[
-  BusinessTypeOption(
-    value: 'culinary_cafe',
-    label: 'Kuliner / Kafe',
-    description: 'Makanan, minuman, restoran, dan kedai kopi',
-  ),
-  BusinessTypeOption(
-    value: 'retail_store',
-    label: 'Retail / Toko',
-    description: 'Fashion, kebutuhan rumah, dan toko umum',
-  ),
-  BusinessTypeOption(
-    value: 'minimarket',
-    label: 'Minimarket',
-    description: 'Toko kelontong dan kebutuhan harian',
-  ),
-  BusinessTypeOption(
-    value: 'services',
-    label: 'Jasa',
-    description: 'Layanan profesional dan usaha berbasis jasa',
-  ),
-  BusinessTypeOption(
-    value: 'other',
-    label: 'Lainnya',
-    description: 'Jenis usaha lain yang belum tercantum',
-  ),
-];

@@ -191,6 +191,18 @@ serta pembatasan wewenang Manajer (`D-08`) dan Kasir satu cabang.
 - Verifikasi hosted: Backup `20261119_230906`, smoke test hosted PK-06b 14/14 lulus (`test:hosted:pk06b`), membuktikan preflight, pembuatan kasir internal tanpa email, penolakan UPDATE profiles.email (42501), proteksi metadata signup publik, absensi dengan penguncian PIN salah 5x, penanganan akun Auth yatim & kompensasi rollback, idempotensi, batasan cabang kasir, izin pencabutan cabang aktor, migrasi karyawan lama, dampak deaktivasi pada JWT lama/refresh/login baru, serta pembuktian konkurensi konsistensi hasil akhir tanpa deadlock (mekanisme `FOR UPDATE` diverifikasi langsung pada DDL fungsi RPC). Seluruh regresi suite hosted tetap hijau (PK-06a 9/9, PK-04a, Phase 4/5, Enforce, Register v2, PK-02). Fixture dibersihkan otomatis (0 orphan row).
 - Status: bukan `device tested`, `UAT passed`, atau `production ready`. Tidak ada commit/push git lokal.
 
+## M2I. Onboarding dan jenis usaha PK-05
+
+PK-05 menyatukan daftar jenis usaha yang sebelumnya tersebar di lima tempat menjadi
+tabel `business_types` (21 kode, 4 kelompok sesuai Lampiran D) yang dijaga FK, menambahkan template
+kategori per kelompok, lokasi usaha (provinsi dan kota), wizard onboarding 1/2 dan
+2/2, serta pembersih akun tak terverifikasi mode kering.
+
+**Status 2026-11-20: revisi Fase A menunggu review ulang; Fase B belum dimulai.**
+Hasil gate lokal ada di [PK05_DESIGN.md](PK05_DESIGN.md#13-hasil-fase-a-lokal-20-november-2026)
+dan rencana Fase B ada di [PK05_ONBOARDING_DB_PUSH_REVIEW.md](PK05_ONBOARDING_DB_PUSH_REVIEW.md).
+Bergantung pada PK-04 dan PK-06c yang sudah deployed.
+
 ## M3. Dashboard, laporan, dan Excel
 
 - Pindahkan agregasi penting ke RPC server.

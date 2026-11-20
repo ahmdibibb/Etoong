@@ -72,7 +72,14 @@ void main() {
           access: AppAccessState.needsBusinessType,
           location: '/dashboard',
         ),
-        '/business-type',
+        '/business-profile',
+      );
+      expect(
+        redirectForAccess(
+          access: AppAccessState.needsBusinessType,
+          location: '/business-type',
+        ),
+        '/business-profile',
       );
       expect(
         redirectForAccess(
@@ -88,6 +95,16 @@ void main() {
         ),
         '/initial-setup',
       );
+      for (final location in ['/initial-setup', '/setup-progress']) {
+        expect(
+          redirectForAccess(
+            access: AppAccessState.needsInitialSync,
+            location: location,
+          ),
+          isNull,
+          reason: location,
+        );
+      }
     });
 
     test('ready account can enter every private route', () {

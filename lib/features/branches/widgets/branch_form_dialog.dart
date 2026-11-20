@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../models/branch.dart';
+import '../../business_onboarding/providers/business_types_provider.dart';
 
-class BranchFormDialog extends StatefulWidget {
-  const BranchFormDialog({
-    super.key,
-    this.branch,
-    required this.onSubmit,
-  });
+class BranchFormDialog extends ConsumerStatefulWidget {
+  const BranchFormDialog({super.key, this.branch, required this.onSubmit});
 
   final Branch? branch;
   final Future<String?> Function({
@@ -21,25 +19,17 @@ class BranchFormDialog extends StatefulWidget {
   onSubmit;
 
   @override
-  State<BranchFormDialog> createState() => _BranchFormDialogState();
+  ConsumerState<BranchFormDialog> createState() => _BranchFormDialogState();
 }
 
-class _BranchFormDialogState extends State<BranchFormDialog> {
+class _BranchFormDialogState extends ConsumerState<BranchFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _addressController;
   late final TextEditingController _phoneController;
-  late String _businessType;
+  String? _businessTypeCode;
   late bool _inventoryEnabled;
   bool _saving = false;
-
-  static const _businessTypes = <String, String>{
-    'culinary_cafe': 'Kuliner atau kafe',
-    'retail_store': 'Toko retail',
-    'minimarket': 'Minimarket',
-    'services': 'Jasa',
-    'other': 'Lainnya',
-  };
 
   @override
   void initState() {
@@ -48,7 +38,7 @@ class _BranchFormDialogState extends State<BranchFormDialog> {
     _nameController = TextEditingController(text: branch?.name ?? '');
     _addressController = TextEditingController(text: branch?.address ?? '');
     _phoneController = TextEditingController(text: branch?.phone ?? '');
-    _businessType = branch?.businessType ?? 'other';
+    _businessTypeCode = branch?.businessTypeCode;
     _inventoryEnabled = branch?.inventoryEnabled ?? false;
   }
 
@@ -64,6 +54,11 @@ class _BranchFormDialogState extends State<BranchFormDialog> {
   Widget build(BuildContext context) {
     final editing = widget.branch != null;
     final compact = MediaQuery.sizeOf(context).width < 600;
+    final catalog = ref.watch(businessTypesProvider);
+    final types = catalog.value?.types ?? const [];
+    final current = types.any((type) => type.code == _businessTypeCode)
+        ? _businessTypeCode
+        : null;
 
     return AlertDialog(
       insetPadding: EdgeInsets.symmetric(
@@ -109,22 +104,39 @@ class _BranchFormDialogState extends State<BranchFormDialog> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  initialValue: _businessType,
+                  key: ValueKey(
+                    'branch-business-type-${types.length}-${current ?? 'kosong'}',
+                  ),
+                  initialValue: current,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Jenis usaha'),
+                  decoration: InputDecoration(
+                    labelText: 'Jenis usaha',
+                    helperText: catalog.hasError
+                        ? 'Daftar jenis usaha belum termuat'
+                        : null,
+                    helperMaxLines: 2,
+                  ),
                   items: [
-                    for (final entry in _businessTypes.entries)
+                    for (final type in types)
                       DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
+                        value: type.code,
+                        child: Text(type.label),
                       ),
                   ],
-                  onChanged: _saving
+                  onChanged: _saving || types.isEmpty
                       ? null
-                      : (value) => setState(
-                          () => _businessType = value ?? 'other',
-                        ),
+                      : (value) => setState(() => _businessTypeCode = value),
                 ),
+                if (catalog.hasError) ...[
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 48,
+                    child: TextButton(
+                      onPressed: () => ref.invalidate(businessTypesProvider),
+                      child: const Text('Muat ulang daftar jenis usaha'),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
@@ -135,9 +147,7 @@ class _BranchFormDialogState extends State<BranchFormDialog> {
                   value: _inventoryEnabled,
                   onChanged: _saving
                       ? null
-                      : (value) => setState(
-                          () => _inventoryEnabled = value,
-                        ),
+                      : (value) => setState(() => _inventoryEnabled = value),
                 ),
                 if (_saving) ...[
                   const SizedBox(height: 8),
@@ -170,7 +180,8 @@ class _BranchFormDialogState extends State<BranchFormDialog> {
       name: _nameController.text.trim(),
       address: _nullable(_addressController.text),
       phone: _nullable(_phoneController.text),
-      businessType: _businessType,
+      businessType:
+          _businessTypeCode ?? widget.branch?.businessTypeCode ?? 'other',
       inventoryEnabled: _inventoryEnabled,
     );
 

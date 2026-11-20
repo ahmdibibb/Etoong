@@ -93,7 +93,7 @@ Daftar lengkap fitur beserta kelas prioritas: Blueprint bagian 7.
 
 Sasaran: **Kuliner** (restoran, kafe, warung makan, warung minuman, toko kue, katering), **Retail** (toko kelontong, toko makanan kemasan, toko obat, kosmetik, pakaian, elektronik, lainnya), **Jasa** (bengkel dan otomotif, salon dan barbershop, laundry, lainnya), dan **Lainnya**. Daftar kode dan template awal per kelompok: Blueprint Lampiran D (`D-06`).
 
-Etoong menyasar UMKM, misalnya kedai kopi (coffee shop), warung makan, toko baju, toko buku, dan toko pizza. Swalayan, minimarket, dan supermarket bukan sasaran. [PO, 13 November] Daftar final jenis usaha dikunci di PK-05.
+Etoong menyasar UMKM, misalnya kedai kopi (coffee shop), warung makan, toko baju, toko buku, dan toko pizza. Swalayan, minimarket, dan supermarket bukan sasaran. [PO, 13 November] Daftar final jenis usaha sudah dikunci dan dipasang di PK-05: 21 kode dalam empat kelompok (`business_types`), terpasang lokal 20 November 2026 dan belum di-push ke hosted.
 
 Jenis usaha menentukan data awal (kategori produk dan kategori pengeluaran, default stok dan produk jasa), bukan percabangan fitur.
 

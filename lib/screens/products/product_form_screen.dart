@@ -12,6 +12,7 @@ import '../../config/permissions.dart';
 import '../../models/product.dart';
 import '../../models/store_member.dart';
 import '../../config/app_constants.dart';
+import '../../features/business_onboarding/providers/business_types_provider.dart';
 
 /// Payload update produk dari field yang berubah saja.
 ///
@@ -72,6 +73,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   bool _isLoading = false;
   bool _trackStock = false;
   bool _isService = false;
+  bool _serviceTouched = false;
   bool _isActive = true;
   Product? _existingProduct;
 
@@ -343,6 +345,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   @override
   Widget build(BuildContext context) {
     final storeInventoryEnabled = ref.watch(settingsProvider).inventoryEnabled;
+    final setupDefaults = ref.watch(storeSetupDefaultsProvider).value;
+    // Produk baru mengikuti kelompok tokonya; sentuhan pengguna tidak ditimpa.
+    if (!isEditing && !_serviceTouched && setupDefaults != null) {
+      _isService = setupDefaults.isServiceDefault;
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -631,6 +638,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         value: _isService,
                         activeThumbColor: AppColors.goldBase,
                         onChanged: (value) => setState(() {
+                          _serviceTouched = true;
                           _isService = value;
                           if (value) _trackStock = false;
                         }),

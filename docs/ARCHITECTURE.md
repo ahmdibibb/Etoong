@@ -131,6 +131,27 @@ Agregasi laporan kini server-authoritative. RPC `get_financial_report` (organiza
 
 Sumber angka: `financial_ledger_entries` append-only (M2C) yang diisi trigger dari transaksi, pengeluaran, dan movement kas dalam transaksi DB yang sama. Definisi: `penjualan_bersih = subtotal − diskon`, `pajak = total_amount − penjualan_bersih`, `penerimaan_bruto = total_amount`, `hasil_operasional = penjualan_bersih − pengeluaran`. Kas fisik hanya dari entri `cash_impact`; pengeluaran tidak mengurangi kas laci (D2).
 
+## Onboarding, jenis usaha, dan wilayah
+
+- Kebenaran daftar jenis usaha ada di tabel `business_types` dan dijaga FK
+  `stores_business_type_fkey`. Klien membacanya lewat RPC `list_business_types`
+  (tanpa grant tabel langsung) dan memakai satu penyedia, `businessTypesProvider`,
+  untuk wizard, dialog cabang, dan Pengaturan.
+- Dua RPC baca mengembalikan dua kunci: `business_type` berisi proyeksi kode lama
+  untuk build lama, `business_type_code` berisi kode baru. Klien baru membaca
+  kunci kedua.
+- Template kategori per kelompok diterapkan lewat `apply_business_template`:
+  hanya menambah, tidak menimpa, dan idempoten. Trigger seed kategori otomatis
+  sudah dilepas.
+- Wilayah berasal dari aset `assets/data/wilayah.json` (38 provinsi, 514
+  kabupaten/kota) yang dibaca lewat `regionCatalogProvider`; tidak ada API atau
+  tabel wilayah. Nilai tersimpan di `stores.province` dan `stores.city` sebagai
+  teks.
+- Onboarding berjalan dua langkah: `save_business_info` (langkah 1/2) lalu
+  `save_initial_settings` (langkah 2/2), kemudian persiapan sistem otomatis
+  memanggil `complete_business_onboarding`. Kedua RPC simpan menolak `23514`
+  setelah toko berstatus `ready`.
+
 ## Keputusan aktif
 
 1. Durable outbox dan server operation receipt untuk sinkronisasi.
