@@ -8,6 +8,7 @@ import '../reports/widgets/custom_date_picker.dart';
 import 'widgets/transaction_detail_sheet.dart';
 import 'widgets/transaction_tile.dart';
 import '../../config/app_constants.dart';
+import '../../utils/app_error_message.dart';
 import '../../utils/date_format.dart';
 
 class AllTransactionsScreen extends ConsumerStatefulWidget {
@@ -22,6 +23,10 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
   String? _paymentFilter;
+
+  /// Filter status hanya memilah daftar yang sudah dimuat. Tidak ada query
+  /// tambahan, jadi tidak ada angka total yang ikut berubah.
+  bool _onlyVoided = false;
 
   // Exact mockup colors
   static const Color _bg = Colors.white;
@@ -219,6 +224,26 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildPillFilter(
+                        'Semua',
+                        !_onlyVoided,
+                        () => setState(() => _onlyVoided = false),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildPillFilter(
+                        'Dibatalkan',
+                        _onlyVoided,
+                        () => setState(() => _onlyVoided = true),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -228,7 +253,10 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
           // ─── TRANSACTION LIST ───
           Expanded(
             child: transactionsAsync.when(
-              data: (transactions) {
+              data: (allTransactions) {
+                final transactions = _onlyVoided
+                    ? allTransactions.where((t) => t.isVoided).toList()
+                    : allTransactions;
                 if (transactions.isEmpty) {
                   return LayoutBuilder(
                     builder: (context, constraints) => SingleChildScrollView(
@@ -329,7 +357,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
               loading: () => const Center(
                 child: CircularProgressIndicator(color: _text900),
               ),
-              error: (e, _) => Center(child: Text('Error: $e')),
+              error: (e, _) => Center(child: Text(userMessage(e))),
             ),
           ),
         ],

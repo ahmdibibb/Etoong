@@ -4,6 +4,7 @@ import 'package:blue_thermal_printer/blue_thermal_printer.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
 
 class PrinterSettingsSheet extends ConsumerStatefulWidget {
@@ -72,7 +73,7 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memindai printer Bluetooth: $e')),
+          SnackBar(content: Text(userMessage(e))),
         );
       }
     } finally {

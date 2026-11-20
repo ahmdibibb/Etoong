@@ -8,6 +8,7 @@ import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_item.dart';
 import '../../../models/stock_opname_session.dart';
 import '../../../services/stock_opname_service.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
@@ -51,7 +52,7 @@ class _StockOpnameReviewScreenState
         child: sessionAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Center(
-            child: Text('Gagal memuat sesi: $error'),
+            child: Text(userMessage(error)),
           ),
           data: (session) => Center(
             child: ConstrainedBox(
@@ -102,7 +103,7 @@ class _StockOpnameReviewScreenState
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
                       error: (error, _) =>
-                          Center(child: Text('Gagal memuat item: $error')),
+                          Center(child: Text(userMessage(error))),
                       data: (items) {
                         var filtered = items.where((i) => i.isCounted).toList();
                         if (_showOnlyDiscrepancy) {

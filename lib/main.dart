@@ -37,7 +37,7 @@ void main() async {
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Text(
-                'Gagal memulai aplikasi:\n$e',
+                'Aplikasi gagal dimulai. Tutup lalu buka lagi.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.red, fontSize: 14),
               ),

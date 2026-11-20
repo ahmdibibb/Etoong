@@ -60,16 +60,23 @@ class ReceiptBluetoothPrinter {
         ? settings.storeName
         : 'ETOONG POS';
 
-    final resolvedCashier = _resolveCashierName(transaction.cashierId, cashierName);
-    final resolvedOrder = (orderName != null && orderName.trim().isNotEmpty)
-        ? orderName.trim()
-        : 'Dine In';
+    final resolvedCashier = _resolveCashierName(
+      transaction.cashierId,
+      cashierName,
+    );
+    // Tanpa nama pesanan, baris nama tidak dicetak. 'Dine In' bukan data
+    // yang dimiliki transaksi ini, jadi tidak boleh dipaksakan tampil.
+    final String? resolvedOrder = orderName?.trim().isNotEmpty == true
+        ? orderName!.trim()
+        : null;
 
     // ─── 1. STRUK DAPUR (KITCHEN TICKET) ───
     if (effectiveType == 'Dapur') {
       bluetooth.printCustom("PESANAN DAPUR", 1, 1);
       bluetooth.printCustom("( KITCHEN TICKET )", 0, 1);
-      bluetooth.printCustom("[ ${resolvedOrder.toUpperCase()} ]", 1, 1);
+      if (resolvedOrder != null) {
+        bluetooth.printCustom("[ ${resolvedOrder.toUpperCase()} ]", 1, 1);
+      }
       bluetooth.printCustom(_divider(maxCols), 0, 1);
 
       _printRow(bluetooth, 'No. Pesanan', transaction.invoiceNumber, maxCols);
@@ -117,14 +124,20 @@ class ReceiptBluetoothPrinter {
         _printCenteredWrapped(bluetooth, settings.storeAddress, maxCols);
       }
       if (settings.storePhone.isNotEmpty) {
-        _printCenteredWrapped(bluetooth, 'Telp: ${settings.storePhone}', maxCols);
+        _printCenteredWrapped(
+          bluetooth,
+          'Telp: ${settings.storePhone}',
+          maxCols,
+        );
       }
       bluetooth.printNewLine();
       bluetooth.printCustom(_divider(maxCols), 0, 1);
       bluetooth.printCustom('STRUK TAGIHAN (BILL)', 1, 1);
       bluetooth.printCustom(_divider(maxCols), 0, 1);
 
-      final inv = transaction.invoiceNumber.isNotEmpty && transaction.invoiceNumber != '-'
+      final inv =
+          transaction.invoiceNumber.isNotEmpty &&
+              transaction.invoiceNumber != '-'
           ? transaction.invoiceNumber
           : '-';
       _printRow(bluetooth, 'No. Tagihan', inv, maxCols);
@@ -134,8 +147,10 @@ class ReceiptBluetoothPrinter {
         AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
         maxCols,
       );
-      _printRow(bluetooth, 'Meja / Order', resolvedOrder, maxCols);
       _printRow(bluetooth, 'Kasir', resolvedCashier, maxCols);
+      if (resolvedOrder != null) {
+        _printRow(bluetooth, 'Meja / Order', resolvedOrder, maxCols);
+      }
       _printRow(bluetooth, 'Status', 'BELUM LUNAS', maxCols);
       bluetooth.printCustom(_divider(maxCols), 0, 1);
 
@@ -145,11 +160,16 @@ class ReceiptBluetoothPrinter {
         if (itemLine.length + price.length + 1 <= maxCols) {
           bluetooth.printCustom(_pad(itemLine, price, maxCols), 0, 0);
           if (item.quantity > 1) {
-            bluetooth.printCustom('   @ ${formatCurrency(item.productPrice)}', 0, 0);
+            bluetooth.printCustom(
+              '   @ ${formatCurrency(item.productPrice)}',
+              0,
+              0,
+            );
           }
         } else {
           bluetooth.printCustom(item.productName, 0, 0);
-          final qtyRate = '   ${item.quantity}x @ ${formatCurrency(item.productPrice)}';
+          final qtyRate =
+              '   ${item.quantity}x @ ${formatCurrency(item.productPrice)}';
           _printRow(bluetooth, qtyRate, price, maxCols);
         }
       }
@@ -165,7 +185,9 @@ class ReceiptBluetoothPrinter {
         );
       }
       if (taxAmount > 0 || settings.taxEnabled) {
-        final taxLabel = settings.taxName.isNotEmpty ? settings.taxName : 'Pajak';
+        final taxLabel = settings.taxName.isNotEmpty
+            ? settings.taxName
+            : 'Pajak';
         _printRow(
           bluetooth,
           '$taxLabel (${settings.taxRate.toStringAsFixed(0)}%)',
@@ -183,7 +205,11 @@ class ReceiptBluetoothPrinter {
       );
       bluetooth.printCustom(_divider(maxCols), 0, 1);
 
-      _printCenteredWrapped(bluetooth, 'Silakan bayar di kasir / transfer', maxCols);
+      _printCenteredWrapped(
+        bluetooth,
+        'Silakan bayar di kasir / transfer',
+        maxCols,
+      );
       if (settings.bankName.isNotEmpty && settings.bankAccount.isNotEmpty) {
         _printCenteredWrapped(
           bluetooth,
@@ -199,7 +225,11 @@ class ReceiptBluetoothPrinter {
         }
       }
       _printCenteredWrapped(bluetooth, '* Struk ini belum lunas', maxCols);
-      _printCenteredWrapped(bluetooth, 'Terima kasih atas pesanan Anda', maxCols);
+      _printCenteredWrapped(
+        bluetooth,
+        'Terima kasih atas pesanan Anda',
+        maxCols,
+      );
 
       bluetooth.printNewLine();
       bluetooth.printNewLine();
@@ -231,7 +261,9 @@ class ReceiptBluetoothPrinter {
       maxCols,
     );
     _printRow(bluetooth, 'Nama Kasir', resolvedCashier, maxCols);
-    _printRow(bluetooth, 'Order Mode', resolvedOrder, maxCols);
+    if (resolvedOrder != null) {
+      _printRow(bluetooth, 'Order Mode', resolvedOrder, maxCols);
+    }
     _printRow(bluetooth, 'Metode Bayar', method, maxCols);
     _printRow(bluetooth, 'Status', 'LUNAS', maxCols);
 
@@ -243,11 +275,16 @@ class ReceiptBluetoothPrinter {
       if (itemLine.length + price.length + 1 <= maxCols) {
         bluetooth.printCustom(_pad(itemLine, price, maxCols), 0, 0);
         if (item.quantity > 1) {
-          bluetooth.printCustom('   @ ${formatCurrency(item.productPrice)}', 0, 0);
+          bluetooth.printCustom(
+            '   @ ${formatCurrency(item.productPrice)}',
+            0,
+            0,
+          );
         }
       } else {
         bluetooth.printCustom(item.productName, 0, 0);
-        final qtyRate = '   ${item.quantity}x @ ${formatCurrency(item.productPrice)}';
+        final qtyRate =
+            '   ${item.quantity}x @ ${formatCurrency(item.productPrice)}';
         _printRow(bluetooth, qtyRate, price, maxCols);
       }
     }

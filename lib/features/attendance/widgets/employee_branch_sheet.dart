@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../../../providers/branch_provider.dart';
 import '../models/employee.dart';
@@ -90,7 +91,7 @@ class _EmployeeBranchSheetState extends ConsumerState<EmployeeBranchSheet> {
       if (!mounted) return;
       setState(() => _pendingStoreId = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengubah assignment: $error')),
+        SnackBar(content: Text(userMessage(error))),
       );
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/stock_movement.dart';
 import '../services/inventory_service.dart';
+import '../utils/app_error_message.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
 import 'product_provider.dart';
@@ -108,7 +109,7 @@ class StockAdjustmentNotifier extends AsyncNotifier<void> {
         stackTrace: stackTrace,
       );
       state = AsyncValue.error(e, stackTrace);
-      return e.toString().replaceFirst('Exception: ', '');
+      return userMessage(e);
     }
   }
 }

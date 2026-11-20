@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
+import '../../../widgets/app_bar_navigation_lead.dart';
 import '../models/purchase_invoice.dart';
 import '../providers/purchasing_providers.dart';
 import 'supplier_form_sheet.dart';
@@ -32,6 +34,8 @@ class PurchaseListScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
         title: const Text('Pembelian'),
         actions: [
           IconButton(
@@ -114,7 +118,7 @@ class PurchaseListScreen extends ConsumerWidget {
                     error: (error, _) => Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text('Gagal memuat pembelian: $error'),
+                        child: Text(userMessage(error)),
                       ),
                     ),
                   ),
@@ -317,7 +321,7 @@ class _SupplierSheet extends ConsumerWidget {
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Center(child: Text('Gagal memuat: $error')),
+              error: (error, _) => Center(child: Text(userMessage(error))),
             ),
           ),
         ],

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../utils/app_error_message.dart';
 import '../../../providers/auth_provider.dart';
 import 'business_onboarding_provider.dart';
 import '../services/bootstrap_service.dart';
@@ -165,10 +166,7 @@ class BootstrapNotifier extends Notifier<BootstrapState> {
     );
   }
 
-  String _safeMessage(Object error) {
-    final message = error.toString().replaceFirst('Exception: ', '');
-    return message.length > 180 ? '${message.substring(0, 180)}…' : message;
-  }
+  String _safeMessage(Object error) => userMessage(error);
 }
 
 final bootstrapProvider = NotifierProvider<BootstrapNotifier, BootstrapState>(

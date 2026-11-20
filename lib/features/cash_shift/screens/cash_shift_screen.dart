@@ -10,9 +10,11 @@ import '../../../providers/register_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt/shift_close_report_printer.dart';
 import '../../../services/shift_close_report_pdf_service.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/idempotency.dart';
+import '../../../widgets/app_bar_navigation_lead.dart';
 import '../../../utils/responsive.dart';
 import '../models/cash_shift.dart';
 import '../models/shift_close_report.dart';
@@ -43,6 +45,8 @@ class CashShiftScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
         title: const Text('Shift Kasir'),
         actions: [
           IconButton(
@@ -76,7 +80,7 @@ class CashShiftScreen extends ConsumerWidget {
                     child: Center(child: CircularProgressIndicator()),
                   ),
                   error: (error, _) => _ErrorBox(
-                    message: 'Gagal memuat shift: $error',
+                    message: userMessage(error),
                     onRetry: () =>
                         ref.read(activeShiftProvider.notifier).refresh(),
                   ),
@@ -101,7 +105,7 @@ class CashShiftScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 historyAsync.when(
                   loading: () => const LinearProgressIndicator(),
-                  error: (error, _) => Text('Gagal memuat riwayat: $error'),
+                  error: (error, _) => Text(userMessage(error)),
                   data: (shifts) {
                     if (shifts.isEmpty) {
                       return const Text(
@@ -802,9 +806,9 @@ class _ShiftDetailSheet extends ConsumerWidget {
                 error: (error, _) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
-                    error.toString().contains('42501')
+                    errorCode(error) == '42501'
                         ? 'Anda tidak punya izin melihat ringkasan shift ini'
-                        : 'Gagal memuat ringkasan shift: $error',
+                        : userMessage(error),
                     style: const TextStyle(color: AppColors.error),
                   ),
                 ),
@@ -846,9 +850,9 @@ class _ShiftDetailSheet extends ConsumerWidget {
             child: LinearProgressIndicator(),
           ),
           error: (error, _) => Text(
-            error.toString().contains('42501')
+            errorCode(error) == '42501'
                 ? 'Anda tidak punya izin mencetak laporan shift ini'
-                : 'Gagal memuat laporan: $error',
+                : userMessage(error),
             style: const TextStyle(fontSize: 11, color: AppColors.error),
           ),
           data: (envelope) {

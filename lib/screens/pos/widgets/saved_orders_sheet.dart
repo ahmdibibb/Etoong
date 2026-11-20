@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../providers/saved_order_provider.dart';
 import '../../../providers/cart_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../utils/date_format.dart';
@@ -365,7 +366,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                         context,
                                       ).showSnackBar(
                                         SnackBar(
-                                          content: Text(error.toString()),
+                                          content: Text(userMessage(error)),
                                           backgroundColor: AppColors.error,
                                         ),
                                       );

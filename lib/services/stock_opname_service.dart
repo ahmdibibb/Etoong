@@ -1,5 +1,6 @@
 import '../config/supabase_config.dart';
 import '../utils/idempotency.dart';
+import '../utils/app_error_message.dart';
 import '../utils/app_logger.dart';
 import '../models/stock_opname_session.dart';
 import '../models/stock_opname_item.dart';
@@ -230,17 +231,15 @@ class StockOpnameService {
   }
 
   /// Pesan error yang bisa ditampilkan ke pengguna.
-  static String errorText(Object error) {
-    final text = error.toString();
-    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-    if (match != null) return match.group(1)!.trim();
-    return text.replaceFirst('Exception: ', '');
-  }
+  static String errorText(Object error) => userMessage(error);
 
   /// Apakah error berasal dari konflik versi hitungan (kode 40001).
+  ///
+  /// Pemanggil menerima pesan yang sudah dipetakan, jadi penanda teks ikut
+  /// diperiksa. Tanpa itu konflik versi akan tampil sebagai galat biasa.
   static bool isVersionConflict(Object error) {
-    final text = error.toString();
-    return text.contains('40001') || text.contains('sudah diubah');
+    if (errorCode(error) == '40001') return true;
+    return error is String && error.contains('sudah diubah');
   }
 
   static String newPostKey() => Idempotency.newKey('opname-post');

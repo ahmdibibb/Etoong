@@ -41,49 +41,56 @@ class AppHamburgerButton extends ConsumerWidget {
 
     final cartCount = ref.watch(cartProvider).length;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed ?? () => openAppDrawer(context),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: backgroundColor ?? Colors.white,
+    return Tooltip(
+      message: 'Buka menu',
+      child: Semantics(
+        button: true,
+        label: 'Buka menu',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onPressed ?? () => openAppDrawer(context),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0A000000),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(
-                Icons.menu_rounded,
-                color: iconColor ?? AppColors.textPrimary,
-                size: size * 0.55,
-              ),
-              if (cartCount > 0)
-                Positioned(
-                  top: 7,
-                  right: 7,
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: AppColors.error,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
-                    ),
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: backgroundColor ?? Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
                   ),
-                ),
-            ],
+                ],
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(
+                    Icons.menu_rounded,
+                    color: iconColor ?? AppColors.textPrimary,
+                    size: size * 0.55,
+                  ),
+                  if (cartCount > 0)
+                    Positioned(
+                      top: 7,
+                      right: 7,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

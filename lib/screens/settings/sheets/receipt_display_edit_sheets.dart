@@ -4,9 +4,59 @@ import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../utils/adaptive_modal.dart';
 
-/// Modal sheets for customizing receipt display settings (paper size, footer message, etc.).
-/// Preserved for future updates as requested ("edit receipt untuk update kedepannya").
+/// Sheet untuk mengubah tampilan struk: ukuran kertas, pesan footer, dan jenis
+/// struk.
 class ReceiptDisplayEditSheets {
+  /// Simpan pengaturan struk, lalu tutup sheet hanya bila server menerima.
+  ///
+  /// Dipakai tiga sheet di berkas ini supaya ketiganya tidak lagi menampilkan
+  /// konfirmasi hijau sebelum penyimpanan selesai.
+  static Future<void> _saveAndClose({
+    required BuildContext sheetContext,
+    required WidgetRef ref,
+    required String? paperSize,
+    String? receiptFooter,
+    String? receiptType,
+    required String successMessage,
+  }) async {
+    final navigator = Navigator.of(sheetContext);
+    final messenger = ScaffoldMessenger.of(sheetContext);
+
+    bool saved;
+    try {
+      saved = await ref
+          .read(settingsProvider.notifier)
+          .updateReceiptSettings(
+            paperSize: paperSize,
+            receiptFooter: receiptFooter,
+            receiptType: receiptType,
+          );
+    } catch (_) {
+      saved = false;
+    }
+
+    if (saved) {
+      navigator.pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(successMessage),
+          backgroundColor: const Color(0xFF10B981),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Gagal menyimpan ke server. Periksa koneksi lalu coba lagi.',
+          ),
+          backgroundColor: Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   /// 1. Modal Struk Pembayaran
   static void showPembayaranSettings(BuildContext context, WidgetRef ref) {
     final settings = ref.read(settingsProvider);
@@ -202,25 +252,15 @@ class ReceiptDisplayEditSheets {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: () {
-                        ref
-                            .read(settingsProvider.notifier)
-                            .updateReceiptSettings(
-                              paperSize: selectedPaper,
-                              receiptFooter: footerController.text.trim(),
-                              receiptType: 'Pembayaran',
-                            );
-                        Navigator.pop(sheetContext);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Pengaturan struk pembayaran berhasil disimpan!',
-                            ),
-                            backgroundColor: Color(0xFF10B981),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
+                      onPressed: () => _saveAndClose(
+                        sheetContext: sheetContext,
+                        ref: ref,
+                        paperSize: selectedPaper,
+                        receiptFooter: footerController.text.trim(),
+                        receiptType: 'Pembayaran',
+                        successMessage:
+                            'Pengaturan struk pembayaran berhasil disimpan.',
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1A2B48),
                         foregroundColor: Colors.white,
@@ -428,21 +468,14 @@ class ReceiptDisplayEditSheets {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: () {
-                        ref
-                            .read(settingsProvider.notifier)
-                            .updateReceiptSettings(paperSize: selectedPaper);
-                        Navigator.pop(sheetContext);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Pengaturan struk tagihan berhasil disimpan!',
-                            ),
-                            backgroundColor: Color(0xFF10B981),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
+                      onPressed: () => _saveAndClose(
+                        sheetContext: sheetContext,
+                        ref: ref,
+                        paperSize: selectedPaper,
+                        receiptType: 'Tagihan',
+                        successMessage:
+                            'Pengaturan struk tagihan berhasil disimpan.',
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1A2B48),
                         foregroundColor: Colors.white,
@@ -650,21 +683,13 @@ class ReceiptDisplayEditSheets {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: () {
-                        ref
-                            .read(settingsProvider.notifier)
-                            .updateReceiptSettings(paperSize: selectedPaper);
-                        Navigator.pop(sheetContext);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Pengaturan struk dapur berhasil disimpan!',
-                            ),
-                            backgroundColor: Color(0xFF10B981),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
+                      onPressed: () => _saveAndClose(
+                        sheetContext: sheetContext,
+                        ref: ref,
+                        paperSize: selectedPaper,
+                        successMessage:
+                            'Pengaturan struk dapur berhasil disimpan.',
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF1A2B48),
                         foregroundColor: Colors.white,

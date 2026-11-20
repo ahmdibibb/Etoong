@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
+import '../utils/app_error_message.dart';
 import '../services/auth_service.dart';
 import '../models/profile.dart';
 import 'auth_epoch_provider.dart';
@@ -91,7 +92,7 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       if (e is AuthException) return e.message;
-      return e.toString();
+      return userMessage(e);
     }
   }
 

@@ -263,7 +263,8 @@ void main() {
     expect(find.text('Belum ada karyawan di toko ini.'), findsOneWidget);
 
     await _pumpNotifier(tester, role: 'owner', team: _ErrorTeamNotifier());
-    expect(find.text('Gagal memuat tim'), findsOneWidget);
+    expect(find.text('Terjadi kesalahan. Coba lagi.'), findsOneWidget);
+    expect(find.textContaining('Gagal memuat tim'), findsNothing);
     expect(find.text('Muat ulang'), findsOneWidget);
 
     await _pumpNotifier(

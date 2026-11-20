@@ -11,6 +11,7 @@ import 'package:etoong/features/attendance/repositories/attendance_repository.da
 import 'package:etoong/features/attendance/widgets/employee_branch_sheet.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/branch_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _phone = Size(390, 844);
 const _tablet = Size(1024, 1366);
@@ -59,7 +60,7 @@ class FakeAttendanceRepository implements AttendanceRepository {
 
   bool branchB;
   int toggleCount = 0;
-  String? lastError;
+  Object? lastError;
 
   @override
   Future<List<EmployeeBranch>> getEmployeeBranches(String employeeId) async => [
@@ -84,7 +85,7 @@ class FakeAttendanceRepository implements AttendanceRepository {
     required bool isActive,
   }) async {
     toggleCount += 1;
-    if (lastError != null) throw Exception(lastError);
+    if (lastError case final error?) throw error;
     if (storeId == 'store-a' && !isActive) {
       throw Exception('Cabang utama karyawan tidak boleh dinonaktifkan');
     }
@@ -190,7 +191,10 @@ void main() {
 
   testWidgets('error server ditampilkan sebagai snackbar', (tester) async {
     final repository = FakeAttendanceRepository()
-      ..lastError = 'Akses ditolak';
+      ..lastError = const PostgrestException(
+        message: 'Akses branch ditolak',
+        code: '42501',
+      );
     await _pump(tester, size: _phone, repository: repository);
 
     await tester.tap(
@@ -201,7 +205,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Gagal mengubah assignment'), findsOneWidget);
+    expect(find.text('Anda tidak berhak melakukan tindakan ini.'), findsOneWidget);
+    expect(find.textContaining('Akses branch ditolak'), findsNothing);
   });
 
   for (final size in [_phone, _tablet]) {

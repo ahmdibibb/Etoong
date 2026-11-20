@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/app_theme.dart';
 import '../../config/app_constants.dart';
+import '../../utils/app_error_message.dart';
 import '../../utils/currency_formatter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
@@ -1390,7 +1391,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(error.toString()),
+            content: Text(userMessage(error)),
             backgroundColor: AppTheme.error,
           ),
         );
@@ -1738,7 +1739,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(error.toString()),
+            content: Text(userMessage(error)),
             backgroundColor: AppTheme.error,
           ),
         );
@@ -1953,7 +1954,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       isBill: receiptType == 'Tagihan',
       receiptType: receiptType,
       cashierName: cashierName,
-      orderName: activeOrderName ?? 'Dine In',
+      orderName: activeOrderName,
     );
   }
 
@@ -2100,14 +2101,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           receivedAmount: receivedAmount,
           changeAmount: changeAmount,
           cashierName: cashierDisplayName,
-          orderName: activeOrderName ?? 'Dine In',
+          orderName: activeOrderName,
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text(userMessage(e)),
             backgroundColor: AppTheme.error,
             behavior: SnackBarBehavior.floating,
           ),

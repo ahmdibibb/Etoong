@@ -38,7 +38,9 @@ class TransactionTile extends StatelessWidget {
                     ? PaymentMethods.transferLabel
                     : (isEdc
                           ? PaymentMethods.edcLabel
-                          : PaymentMethods.toUiLabel(transaction.paymentMethod))));
+                          : PaymentMethods.toUiLabel(
+                              transaction.paymentMethod,
+                            ))));
 
     // Method Badge Colors
     final Color badgeBg = isCash
@@ -117,6 +119,28 @@ class TransactionTile extends StatelessWidget {
                         color: const Color(0xFF64748B),
                       ),
                     ),
+                    if (transaction.isVoided) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.cancel_outlined,
+                            size: 12,
+                            color: Color(0xFFB91C1C),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Dibatalkan',
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFB91C1C),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -134,7 +158,12 @@ class TransactionTile extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
+                color: transaction.isVoided
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF0F172A),
+                decoration: transaction.isVoided
+                    ? TextDecoration.lineThrough
+                    : null,
               ),
             ),
             const SizedBox(height: 3),
@@ -184,4 +213,3 @@ class TransactionTile extends StatelessWidget {
     );
   }
 }
-

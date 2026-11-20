@@ -6,6 +6,7 @@ import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
@@ -302,7 +303,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Gagal mengubah nama: $e')));
+        ).showSnackBar(SnackBar(content: Text(userMessage(e))));
       }
     }
   }
@@ -462,7 +463,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                             setDialogState(() => isResetting = false);
                             if (!mounted) return;
                             ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(content: Text('Gagal reset PIN: $e')),
+                              SnackBar(content: Text(userMessage(e))),
                             );
                           }
                         },
@@ -603,7 +604,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                             setDialogState(() => isProcessing = false);
                             if (!mounted) return;
                             ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(content: Text('Gagal: $e')),
+                              SnackBar(content: Text(userMessage(e))),
                             );
                           }
                         },

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../utils/app_error_message.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/date_range.dart';
 import '../models/employee.dart';
@@ -452,7 +453,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              '$error',
+              userMessage(error),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 13,

@@ -9,6 +9,7 @@ import 'package:etoong/providers/auth_epoch_provider.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/services/branch_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Branch branch(String id, {bool isCurrent = false, bool canManage = false}) {
   return Branch(
@@ -253,7 +254,10 @@ void main() {
         branch('store-a', isCurrent: true, canManage: true),
         branch('store-b', canManage: true),
       ]
-      ..switchError = Exception('Akses branch ditolak');
+      ..switchError = const PostgrestException(
+        message: 'Akses branch ditolak',
+        code: '42501',
+      );
     final container = createContainer(service: service, events: events);
     addTearDown(container.dispose);
     await container.read(profileProvider.future);
@@ -264,7 +268,8 @@ void main() {
         .read(branchesProvider.notifier)
         .switchBranch('store-b');
 
-    expect(error, contains('Akses branch ditolak'));
+    expect(error, 'Anda tidak berhak melakukan tindakan ini.');
+    expect(error, isNot(contains('Akses branch ditolak')));
     expect(container.read(authEpochProvider), 0);
     expect((await container.read(profileProvider.future))?.storeId, 'store-a');
     expect(

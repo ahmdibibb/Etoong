@@ -8,6 +8,7 @@ import '../../../config/permissions.dart';
 import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
@@ -168,7 +169,7 @@ class _PurchaseFormScreenState extends ConsumerState<PurchaseFormScreen> {
                       ],
                     ),
                     loading: () => const LinearProgressIndicator(),
-                    error: (error, _) => Text('Gagal memuat pemasok: $error'),
+                    error: (error, _) => Text(userMessage(error)),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(

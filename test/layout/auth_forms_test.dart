@@ -41,7 +41,8 @@ void main() {
       expect(find.text('Masuk ke Akun'), findsOneWidget);
       expect(find.text('Email'), findsOneWidget);
       expect(find.text('Kata Sandi'), findsOneWidget);
-      expect(find.text('Ingat Saya'), findsOneWidget);
+      expect(find.text('Ingat Saya'), findsNothing);
+      expect(find.text('Masuk dengan Biometrik'), findsNothing);
       expect(find.text('Lupa kata sandi?'), findsOneWidget);
       expect(find.text('Masuk'), findsOneWidget);
     });

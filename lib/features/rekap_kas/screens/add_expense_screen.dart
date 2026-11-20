@@ -9,6 +9,7 @@ import '../../../providers/report_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../config/permissions.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/idempotency.dart';
@@ -699,7 +700,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'Gagal memuat kategori: $err',
+              userMessage(err),
               style: GoogleFonts.inter(color: const Color(0xFFEF4444), fontSize: 12),
             ),
           ),

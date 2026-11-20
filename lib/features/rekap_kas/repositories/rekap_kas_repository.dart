@@ -1,4 +1,5 @@
 import '../../../utils/app_logger.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../config/supabase_config.dart';
 import '../../../config/supabase_tables.dart';
 import '../../../utils/date_range.dart';
@@ -218,28 +219,18 @@ class RekapKasRepository {
 
   /// Pesan server apa adanya untuk SnackBar.
   ///
-  /// Pemetaan pesan terpusat menyusul di PK-07; untuk sekarang hanya membuang
-  /// pembungkus `PostgrestException(...)` agar pesan penolakan server terbaca.
+  /// Pembungkus tipis `userMessage` supaya pemanggil Rekap Kas tetap punya satu
+  /// pintu masuk yang sama dengan layar lain.
   static String serverMessage(
     Object error, {
     String? permissionDenied,
     String? notFound,
   }) {
-    final text = error.toString();
-    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-    final message =
-        match?.group(1)?.trim() ?? text.replaceFirst('Exception: ', '');
-
-    if (text.contains('0A000')) {
-      return 'Perbarui aplikasi untuk melanjutkan.';
-    }
-    if (text.contains('42501') && permissionDenied != null) {
-      return permissionDenied;
-    }
-    if (text.contains('P0002') && notFound != null) {
-      return notFound;
-    }
-    return message;
+    return userMessage(
+      error,
+      permissionDenied: permissionDenied,
+      notFound: notFound,
+    );
   }
 
   // ============================================

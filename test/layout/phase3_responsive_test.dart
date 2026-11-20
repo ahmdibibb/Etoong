@@ -475,9 +475,13 @@ void main() {
             expect(find.text('Akun Email'), findsNothing);
             expect(find.text('Baru'), findsOneWidget);
 
-            // P3-06: Presensi Karyawan locked honestly
+            // Modul presensi aktif; tidak ada lagi badge "Terkunci".
             expect(find.text('Presensi Karyawan'), findsOneWidget);
-            expect(find.text('Terkunci'), findsOneWidget);
+            expect(find.text('Terkunci'), findsNothing);
+
+            // Tile pengaturan yang benar-benar berfungsi.
+            expect(find.text('Rekening Transfer'), findsOneWidget);
+            expect(find.text('Format Struk'), findsOneWidget);
 
             // Konfigurasi tersimpan bukan bukti koneksi Bluetooth aktif.
             expect(find.text('Tersimpan'), findsOneWidget);

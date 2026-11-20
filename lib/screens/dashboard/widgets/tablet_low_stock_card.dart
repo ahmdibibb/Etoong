@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../utils/app_error_message.dart';
 import '../../../config/app_theme.dart';
 import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
@@ -65,7 +66,7 @@ class TabletLowStockCard extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Center(
             child: Text(
-              'Gagal memuat status stok: $err',
+              userMessage(err),
               style: GoogleFonts.inter(
                 fontSize: 12.5,
                 color: AppColors.inkMuted,

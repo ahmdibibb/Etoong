@@ -17,6 +17,7 @@ import '../../providers/register_provider.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../utils/app_error_message.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/app_drawer.dart';
@@ -456,7 +457,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             ),
             error: (e, _) => Center(
               child: Text(
-                'Gagal memuat produk: $e',
+                userMessage(e),
                 style: GoogleFonts.inter(
                   color: const Color(0xFFDC2626),
                   fontSize: 13,

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
@@ -755,7 +756,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              '$error',
+              userMessage(error),
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 12.5,
@@ -1129,7 +1130,7 @@ class _AttendanceBottomSheetState
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Terjadi kesalahan: $e';
+          _errorMessage = userMessage(e);
         });
       }
     }

@@ -133,6 +133,7 @@ class TransactionService {
     DateTime? startDate,
     DateTime? endDate,
     String? paymentMethod,
+    bool includeVoided = false,
   }) async {
     try {
       final transactions = <Transaction>[];
@@ -141,8 +142,13 @@ class TransactionService {
       while (true) {
         var query = _client
             .from(SupaTables.transactions)
-            .select('$_transactionColumns, ${SupaTables.transactionItems}(*)')
-            .eq('status', 'completed');
+            .select('$_transactionColumns, ${SupaTables.transactionItems}(*)');
+
+        // Riwayat boleh memuat baris void; total laporan tidak berasal dari
+        // daftar ini, jadi memasukkan void tidak menggeser angka apa pun.
+        query = includeVoided
+            ? query.inFilter('status', ['completed', 'voided'])
+            : query.eq('status', 'completed');
 
         if (startDate != null) {
           query = query.gte(

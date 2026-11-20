@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../providers/register_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../models/cash_shift.dart';
 import '../models/shift_close_report.dart';
@@ -137,7 +138,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       return null;
     } catch (e) {
       AppLogger.error('Error opening shift: $e', tag: 'CashShiftProvider');
-      return _friendly(e);
+      return userMessage(e);
     }
   }
 
@@ -165,7 +166,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
         'Error recording cash movement: $e',
         tag: 'CashShiftProvider',
       );
-      return _friendly(e);
+      return userMessage(e);
     }
   }
 
@@ -235,7 +236,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       return (preview: preview, error: null);
     } catch (e) {
       AppLogger.error('Error previewing shift close: $e', tag: 'CashShiftProvider');
-      return (preview: null, error: _friendly(e));
+      return (preview: null, error: userMessage(e));
     }
   }
 
@@ -249,20 +250,10 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
 
   /// Pesan + jenis kegagalan dari exception Supabase.
   ///
-  /// Pesan yang ditampilkan selalu bahasa Indonesia; kode SQL tidak pernah
-  /// muncul di layar.
+  /// Jenis kegagalan diputuskan dari kode galat, bukan dari pencarian angka di
+  /// dalam teks. Pesan yang ditampilkan selalu bahasa Indonesia.
   ShiftCloseOutcome _failure(Object error) {
-    final text = error.toString();
-    final message = _friendly(error);
-    final isNetwork =
-        text.contains('SocketException') ||
-        text.contains('ClientException') ||
-        text.contains('Failed host lookup') ||
-        text.contains('Connection closed') ||
-        text.contains('TimeoutException') ||
-        text.contains('XMLHttpRequest');
-
-    if (isNetwork) {
+    if (isNetworkError(error)) {
       return const ShiftCloseOutcome(
         failure: ShiftCloseFailureKind.offline,
         message:
@@ -271,27 +262,26 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       );
     }
 
-    if (text.contains('42501')) {
-      if (message.toLowerCase().contains('pin')) {
-        return ShiftCloseOutcome(
-          failure: ShiftCloseFailureKind.pinRejected,
-          message: message,
-        );
-      }
+    final code = errorCode(error);
+    final message = userMessage(error);
+
+    if (code == '42501') {
       return ShiftCloseOutcome(
-        failure: ShiftCloseFailureKind.permissionDenied,
+        failure: message.toLowerCase().contains('pin')
+            ? ShiftCloseFailureKind.pinRejected
+            : ShiftCloseFailureKind.permissionDenied,
         message: message,
       );
     }
 
-    if (text.contains('alasan selisih') || text.contains('23514')) {
+    if (code == '23514') {
       return ShiftCloseOutcome(
         failure: ShiftCloseFailureKind.differenceReasonRequired,
         message: message,
       );
     }
 
-    if (text.contains('0A000') || text.contains('sudah ditutup')) {
+    if (code == '0A000') {
       return ShiftCloseOutcome(
         failure: ShiftCloseFailureKind.conflict,
         message: message,
@@ -302,13 +292,6 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       failure: ShiftCloseFailureKind.unknown,
       message: message,
     );
-  }
-
-  String _friendly(Object error) {
-    final text = error.toString();
-    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-    if (match != null) return match.group(1)!.trim();
-    return text.replaceFirst('Exception: ', '');
   }
 }
 

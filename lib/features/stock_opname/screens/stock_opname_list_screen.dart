@@ -6,7 +6,9 @@ import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_session.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/app_bar_navigation_lead.dart';
 
 class StockOpnameListScreen extends ConsumerStatefulWidget {
   const StockOpnameListScreen({super.key});
@@ -17,7 +19,23 @@ class StockOpnameListScreen extends ConsumerStatefulWidget {
 }
 
 class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
-  String _selectedStatus = 'all';
+  /// Satu chip mencakup satu atau beberapa status server.
+  ///
+  /// Server masih menulis `in_progress`/`completed` pada sesi lama, sedangkan
+  /// sesi baru memakai `counting`/`posted`. Keduanya harus tetap muncul di
+  /// chip yang sama supaya data historis tidak hilang dari daftar.
+  static const Map<String, Set<String>> _statusFilters = {
+    'Semua': <String>{},
+    'Draft': {'draft'},
+    'Menghitung': {'counting', 'in_progress'},
+    'Review': {'review'},
+    'Menunggu persetujuan': {'awaiting_approval'},
+    'Hitung ulang': {'recount'},
+    'Selesai': {'posted', 'completed'},
+    'Dibatalkan': {'cancelled'},
+  };
+
+  String _selectedFilter = 'Semua';
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +44,8 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
         title: const Text('Stok Opname'),
         actions: [
           IconButton(
@@ -45,11 +65,12 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
           Expanded(
             child: sessionsAsync.when(
               data: (sessions) {
-                // Filter berdasarkan status
+                // Filter berdasarkan kelompok status
                 var filtered = sessions;
-                if (_selectedStatus != 'all') {
+                final statuses = _statusFilters[_selectedFilter] ?? const {};
+                if (statuses.isNotEmpty) {
                   filtered = sessions
-                      .where((s) => s.status == _selectedStatus)
+                      .where((s) => statuses.contains(s.status))
                       .toList();
                 }
 
@@ -83,7 +104,7 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
                       color: Colors.red,
                     ),
                     const SizedBox(height: 16),
-                    Text('Terjadi kesalahan: $error'),
+                    Text(userMessage(error)),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () {
@@ -117,29 +138,25 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            _buildFilterChip('Semua', 'all'),
-            const SizedBox(width: 8),
-            _buildFilterChip('Draft', 'draft'),
-            const SizedBox(width: 8),
-            _buildFilterChip('Berlangsung', 'in_progress'),
-            const SizedBox(width: 8),
-            _buildFilterChip('Selesai', 'completed'),
-            const SizedBox(width: 8),
-            _buildFilterChip('Dibatalkan', 'cancelled'),
+            for (final entry in _statusFilters.entries) ...[
+              _buildFilterChip(entry.key),
+              if (entry.key != _statusFilters.keys.last)
+                const SizedBox(width: 8),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _buildFilterChip(String label, String value) {
-    final isSelected = _selectedStatus == value;
+  Widget _buildFilterChip(String label) {
+    final isSelected = _selectedFilter == label;
     return FilterChip(
       label: Text(label),
       selected: isSelected,
       onSelected: (selected) {
         setState(() {
-          _selectedStatus = value;
+          _selectedFilter = label;
         });
       },
     );
@@ -318,7 +335,7 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
       if (error != null && mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Gagal membuat sesi: $error')));
+        ).showSnackBar(SnackBar(content: Text(userMessage(error))));
       } else if (mounted) {
         ScaffoldMessenger.of(
           context,

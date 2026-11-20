@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../models/expense_category.dart';
 import '../providers/rekap_kas_providers.dart';
@@ -329,7 +330,7 @@ class _ManageCategoriesScreenState
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              'Gagal memuat kategori: $err',
+              userMessage(err),
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.error, fontSize: 13),
             ),

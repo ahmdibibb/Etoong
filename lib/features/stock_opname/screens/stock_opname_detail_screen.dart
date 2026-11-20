@@ -10,6 +10,7 @@ import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_session.dart';
 import '../../../models/stock_opname_item.dart';
 import '../../../services/stock_opname_service.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
@@ -76,7 +77,7 @@ class _StockOpnameDetailScreenState
           error: (error, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Gagal memuat sesi: $error'),
+              child: Text(userMessage(error)),
             ),
           ),
           data: (session) => Center(
@@ -123,7 +124,7 @@ class _StockOpnameDetailScreenState
                         loading: () =>
                             const Center(child: CircularProgressIndicator()),
                         error: (error, _) =>
-                            Center(child: Text('Gagal memuat item: $error')),
+                            Center(child: Text(userMessage(error))),
                       ),
                     ),
                     if (canReview) _buildSubmitBar(session, summaryAsync),

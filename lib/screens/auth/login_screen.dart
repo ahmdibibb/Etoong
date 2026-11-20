@@ -26,7 +26,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
-  bool _rememberMe = false;
 
   @override
   void dispose() {
@@ -380,44 +379,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ],
           ),
 
-          // Row: "Ingat Saya" on left, "Lupa kata sandi?" on right
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Tautan bantuan; satu baris yang membungkus saat teks diperbesar.
+          Wrap(
+            alignment: WrapAlignment.end,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: Checkbox(
-                      value: _rememberMe,
-                      onChanged: (val) =>
-                          setState(() => _rememberMe = val ?? false),
-                      activeColor: const Color(0xFF4D3CDD),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Ingat Saya',
-                    style: GoogleFonts.inter(
-                      color: const Color(0xFF475569),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
               TextButton(
                 onPressed: _showForgotPasswordDialog,
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 0),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
                 child: Text(
                   'Lupa kata sandi?',
                   style: GoogleFonts.inter(
@@ -563,47 +530,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             },
           ),
 
-          // Options Row: Ingat Saya & Lupa kata sandi
+          // Tautan bantuan; satu baris yang membungkus saat teks diperbesar.
           Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 6,
+            alignment: WrapAlignment.end,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: Checkbox(
-                      value: _rememberMe,
-                      onChanged: (val) =>
-                          setState(() => _rememberMe = val ?? false),
-                      activeColor: const Color(0xFF4D3CDD),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Ingat Saya',
-                    style: GoogleFonts.inter(
-                      color: const Color(0xFF475569),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
               TextButton(
                 onPressed: _showForgotPasswordDialog,
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 0),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
                 child: Text(
                   'Lupa kata sandi?',
                   style: GoogleFonts.inter(
@@ -624,56 +556,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             isLoading: isLoading,
           ),
           const SizedBox(height: 20),
-
-          // Biometrics Option (Node 11:250, 11:262)
-          Center(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Fitur biometrik dapat diaktifkan setelah Anda login.',
-                    ),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 6,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEEF2FF),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.fingerprint_rounded,
-                        color: Color(0xFF4D3CDD),
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Masuk dengan Biometrik',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
 
           // Footer: "Butuh bantuan? Hubungi Support"
           Wrap(

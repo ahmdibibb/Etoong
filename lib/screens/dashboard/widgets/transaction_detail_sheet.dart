@@ -11,6 +11,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/report_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../features/pin/providers/pin_providers.dart';
 import '../../../features/pin/widgets/pin_pad.dart';
@@ -294,6 +295,64 @@ class TransactionDetailSheet extends ConsumerWidget {
 
                     const SizedBox(height: 24),
 
+                    if (transaction.isVoided) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.cancel_outlined,
+                                  size: 18,
+                                  color: Color(0xFFB91C1C),
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Transaksi dibatalkan',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFB91C1C),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (transaction.voidReason?.isNotEmpty == true)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  'Alasan: ${transaction.voidReason}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF7F1D1D),
+                                  ),
+                                ),
+                              ),
+                            if (transaction.voidedAt != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'Waktu: ${AppDateFormat.dateShort.format(transaction.voidedAt!)} '
+                                  '${AppDateFormat.timeHm.format(transaction.voidedAt!)}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF7F1D1D),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+
                     // Items section
                     const Text(
                       'Detail Pesanan',
@@ -555,72 +614,80 @@ class TransactionDetailSheet extends ConsumerWidget {
                   ),
                 ),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        final profile = ref.read(profileProvider).asData?.value;
-                        final cashierDisplayName =
-                            profile?.fullName.isNotEmpty == true
-                            ? profile!.fullName
-                            : 'Kasir';
-                        ReceiptService.showReceiptDialog(
-                          context,
-                          transaction,
-                          statusLabel,
-                          settings,
-                          cashierName: cashierDisplayName,
-                        );
-                      },
-                      icon: const Icon(Icons.print_outlined, size: 20),
-                      label: const Text(
-                        'Cetak Ulang Struk',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+              child: transaction.isVoided
+                  ? const Text(
+                      'Struk transaksi yang dibatalkan tidak dapat dicetak ulang.',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                    )
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              final profile = ref
+                                  .read(profileProvider)
+                                  .asData
+                                  ?.value;
+                              final cashierDisplayName =
+                                  profile?.fullName.isNotEmpty == true
+                                  ? profile!.fullName
+                                  : 'Kasir';
+                              ReceiptService.showReceiptDialog(
+                                context,
+                                transaction,
+                                statusLabel,
+                                settings,
+                                cashierName: cashierDisplayName,
+                              );
+                            },
+                            icon: const Icon(Icons.print_outlined, size: 20),
+                            label: const Text(
+                              'Cetak Ulang Struk',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.accent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+                        if (canVoid) ...[
+                          const SizedBox(width: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => _confirmVoid(context, ref),
+                            icon: const Icon(Icons.undo_rounded, size: 20),
+                            label: const Text(
+                              'Batalkan',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              side: BorderSide(
+                                color: AppColors.error.withValues(alpha: 0.5),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 16,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  if (!transaction.isVoided && canVoid) ...[
-                    const SizedBox(width: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => _confirmVoid(context, ref),
-                      icon: const Icon(Icons.undo_rounded, size: 20),
-                      label: const Text(
-                        'Batalkan',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error,
-                        side: BorderSide(
-                          color: AppColors.error.withValues(alpha: 0.5),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
             ),
           ],
         ),
@@ -689,18 +756,14 @@ class TransactionDetailSheet extends ConsumerWidget {
   }
 
   String _voidErrorMessage(Object error) {
-    final text = error.toString();
-    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-    final serverMessage =
-        match?.group(1)?.trim() ?? text.replaceFirst('Exception: ', '');
-
-    if (text.contains('0A000')) {
-      return 'Perbarui aplikasi untuk membatalkan transaksi.';
+    switch (errorCode(error)) {
+      case '0A000':
+        return 'Perbarui aplikasi untuk membatalkan transaksi.';
+      case '42501':
+        return 'PIN salah atau kedaluwarsa, atau Anda tidak memiliki izin.';
+      default:
+        return userMessage(error);
     }
-    if (text.contains('42501')) {
-      return 'PIN salah atau kedaluwarsa, atau Anda tidak memiliki izin.';
-    }
-    return serverMessage;
   }
 
   /// Dialog alasan pembatalan. Mengembalikan `null` bila pengguna menolak.

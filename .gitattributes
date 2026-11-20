@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Shell scripts selalu LF supaya tidak gagal dibaca bash karena CRLF
+*.sh text eol=lf

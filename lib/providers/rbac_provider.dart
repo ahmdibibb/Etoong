@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/permissions.dart';
 import '../models/store_member.dart';
 import '../services/rbac_service.dart';
+import '../utils/app_error_message.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
 
@@ -189,14 +190,8 @@ class StoreMembersNotifier extends AsyncNotifier<List<StoreMember>> {
     );
   }
 
-  /// Pesan error dari PostgREST biasanya berbentuk
-  /// `PostgrestException(message: ..., code: ...)`. Ambil bagian pesannya saja.
-  String _friendly(Object error) {
-    final text = error.toString();
-    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-    if (match != null) return match.group(1)!.trim();
-    return text.replaceFirst('Exception: ', '');
-  }
+  /// Pesan galat yang bisa ditampilkan ke pengguna.
+  String _friendly(Object error) => userMessage(error);
 }
 
 final storeMembersProvider =

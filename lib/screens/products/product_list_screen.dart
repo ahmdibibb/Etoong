@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../utils/app_error_message.dart';
 import '../../utils/currency_formatter.dart';
 import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
@@ -356,7 +357,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 ),
                 error: (e, _) => Center(
                   child: Text(
-                    'Error: $e',
+                    userMessage(e),
                     style: const TextStyle(color: AppColors.error),
                   ),
                 ),

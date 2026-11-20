@@ -105,7 +105,7 @@ Alasan urutan: keamanan data sebelum ada karyawan nyata; spike sebelum PK-06b ka
 | **PK-06b** | Karyawan tanpa email | `P-05`, `P-06`, `S-05`, `S-13`, `D-05` | PK-06a, PK-04, PK-06s lulus | Deployed ke Etoong Dev (Fase A+B); satu task selesai sebagian |
 | **PK-06c** | Perangkat terdaftar, nama + PIN, kunci otomatis | pengalaman perangkat bersama | PK-06b; review keamanan | Besar (dipecah) |
 | **PK-05** | Onboarding dan jenis usaha (O1) | `P-01`, `P-02`, `P-03`, `P-07` | PK-04, PK-06c | Besar (dipecah) |
-| **PK-07** | Perbaikan UX dan bug | `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20` | — | Sedang |
+| **PK-07** | Perbaikan UX dan bug | `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20` | — | Selesai (lokal) |
 | **PK-08** | Layar kategori produk dan soft delete produk | `P-16`, `P-23` | PK-04 | Kecil-sedang |
 | **UAT** | Real-device smoke dan UAT per role | `device tested`, `UAT passed` | PK-01 sampai PK-08 | Manual |
 | **PK-09** | M4 offline cash POS | roadmap M4 | UAT lulus | Besar |
@@ -114,7 +114,7 @@ Paket berukuran Besar dipecah menjadi sub-paket sebelum dikerjakan, dengan satu 
 
 ---
 
-## 5. Status saat ini (20 November 2026)
+## 5. Status saat ini (21 November 2026)
 
 Ringkasan saja. Gate dan bukti per paket ada di bagian 10, jadi paket yang sudah ditutup tidak diulang di sini.
 
@@ -127,7 +127,8 @@ Ringkasan saja. Gate dan bukti per paket ada di bagian 10, jadi paket yang sudah
 | PK-06b | **Deployed ke Etoong Dev** (Fase A+B) | T1-T6, T8, T9 selesai; T7 selesai sebagian karena bukti hosted untuk "akun email lama masuk lalu wajib buat PIN" belum ada. |
 | PK-06c | **Deployed ke Etoong Dev** (Fase A+B) | T1-T7 selesai; migration `20261120000000` di-push 20 Nov 2026. |
 | PK-05 | **Deployed ke Etoong Dev** (Fase A+B) | Migration `20261122000000` di-push 20 Nov 2026; history 31/31, 42 tabel, 193 fungsi; smoke tulis 18/18 (percobaan pertama 8/18 karena skrip mengirim body RPC berupa array, bukan kode produksi; diperbaiki dan dijalankan ulang penuh); backup `20261120_205702_pra_pk05`; row count 38 tabel lama kembali ke baseline, fixture 0. [Bukti](PK05_ONBOARDING_DB_PUSH_REVIEW.md). Bukan device tested, UAT passed, atau production ready. |
-| PK-07, PK-08, UAT, PK-09 | Belum dimulai | `OPS-ROLLOUT.T1` belum dikerjakan. |
+| PK-07 | **Selesai (lokal)** | T1-T9 selesai, tanpa migration (tanpa Fase B). Lokal: analyze 0 isu, Flutter 1.132/1.132, PGlite 504/504, Edge 56/56, fresh 46 sumber/42 tabel/193 fungsi, `tool/verify.sh` lulus, `git diff --check` lulus. Belum diuji perangkat, belum UAT, belum production ready. |
+| PK-08, UAT, PK-09 | Belum dimulai | `OPS-ROLLOUT.T1` belum dikerjakan. |
 
 **Hasil terverifikasi untuk PK-01 (lokal, 14 November 2026):**
 - `flutter analyze`: 0 isu.
@@ -470,15 +471,17 @@ atau UAT per peran.
 
 **Tujuan:** menutup bug UX yang diketahui sebelum UAT. **Menutup:** `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20`. Bisa dikerjakan kapan saja; tidak ada migration.
 
-- [ ] **PK-07.T1** `P-10`: hapus "Ingat Saya" dan tombol biometrik yang tidak berfungsi.
-- [ ] **PK-07.T2** `P-11` dan `D-10`: sembunyikan pengaturan dekoratif (pajak inklusif, biaya layanan, biaya kemasan, biaya custom, Dine In/Take Away/Delivery, QRIS/Transfer, pengiriman, jam buka). Tetap tampil yang dipakai: nama bank dan rekening di struk, printer, lebar kertas, tarif pajak eksklusif. Perbaiki snackbar sukses yang muncul sebelum simpan selesai dan teks audit pajak yang ditulis "- Pemilik" untuk semua peran.
-- [ ] **PK-07.T3** `P-12`: filter Stok Opname memakai status server (`counting`, `review`, `awaiting_approval`, `posted`).
-- [ ] **PK-07.T4** `P-13`: tile "Presensi Karyawan" tidak terkunci permanen.
-- [ ] **PK-07.T5** `P-14`: tombol menu atau kembali di lima layar ponsel (Pembelian, Opname, Mutasi, Shift, Kelola Akses).
-- [ ] **PK-07.T6** `P-17`: transaksi void tetap terlihat dengan penanda visual.
-- [ ] **PK-07.T7** `P-19`: nama pesanan default di struk tidak "Dine In" bila Dine In dimatikan (atau hilang bersama pengaturan dekoratif).
-- [ ] **PK-07.T8** `P-20`: util pemetaan pesan error terpusat; ganti `'Gagal ...: $e'` di Rekap Kas, void, laporan.
-- [ ] **PK-07.T9** Test layout dan gate lokal.
+- [x] **PK-07.T1** `P-10`: hapus "Ingat Saya" dan tombol biometrik yang tidak berfungsi. Bukti: `test/layout/auth_forms_test.dart`.
+- [x] **PK-07.T2** `P-11` dan `D-10`: sembunyikan pengaturan dekoratif (pajak inklusif, biaya layanan, biaya kemasan, biaya custom, Dine In/Take Away/Delivery, QRIS/Transfer, pengiriman, jam buka). Tetap tampil yang dipakai: nama bank dan rekening di struk, printer, lebar kertas, tarif pajak eksklusif. Perbaiki snackbar sukses yang muncul sebelum simpan selesai dan teks audit pajak yang ditulis "- Pemilik" untuk semua peran. Bukti: `test/providers/settings_state_test.dart`, `test/screens/settings/bank_account_sheet_test.dart`, `test/screens/settings/tax_audit_test.dart`.
+- [x] **PK-07.T3** `P-12`: filter Stok Opname memakai status server (`counting`, `review`, `awaiting_approval`, `posted`). Bukti: `test/features/stock_opname/stock_opname_filter_test.dart`.
+- [x] **PK-07.T4** `P-13`: tile "Presensi Karyawan" tidak terkunci permanen. Bukti: `test/layout/phase3_responsive_test.dart`.
+- [x] **PK-07.T5** `P-14`: tombol menu atau kembali di lima layar ponsel (Pembelian, Opname, Mutasi, Shift, Kelola Akses). Bukti: `test/layout/pk07_layout_test.dart`.
+- [x] **PK-07.T6** `P-17`: transaksi void tetap terlihat dengan penanda visual. Bukti: `test/screens/transaction_tile_void_test.dart`, `test/services/transaction_service_filter_test.dart`, `test/screens/transaction_detail_permission_test.dart`.
+- [x] **PK-07.T7** `P-19`: nama pesanan default di struk tidak "Dine In" bila Dine In dimatikan (atau hilang bersama pengaturan dekoratif). Bukti: `test/services/receipt_order_name_test.dart`.
+- [x] **PK-07.T8** `P-20`: util pemetaan pesan error terpusat; ganti `'Gagal ...: $e'` di Rekap Kas, void, laporan. Bukti: `test/utils/app_error_message_test.dart`, `test/architecture/no_raw_error_text_test.dart`.
+- [x] **PK-07.T9** Test layout dan gate lokal. Bukti: `test/layout/pk07_layout_test.dart`; gate di `PK07_DESIGN.md` §9.
+
+**Hasil terverifikasi PK-07 (lokal, 21 November 2026):** `flutter analyze` 0 isu; `flutter test` **1.132 lulus, 0 gagal** (baseline sebelum PK-07: 1.024); `bash tool/verify.sh` lulus (analyze, redaction guard, test); `npm --prefix supabase/tests test` **504 lulus, 0 gagal**; `npm run test:functions` **56 lulus, 0 gagal**; `build:fresh` 46 sumber, 42 tabel, 193 fungsi; `git diff --check` exit 0; `graphify update .` sukses (7.337 node, 11.733 edge). Tidak ada migration, tidak ada Fase B, tidak ada perintah ke `Etoong Dev`. Bukan device tested, UAT passed, atau production ready. Rincian di `PK07_DESIGN.md` bagian 9.
 
 ---
 

@@ -139,11 +139,9 @@ void main() {
 
     for (final label in [
       'Profil Toko',
-      'Metode Transaksi',
-      'Metode Pembayaran',
+      'Rekening Transfer',
       'Pajak & Biaya',
       'Format Struk',
-      'Metode Pengiriman',
       'Register kasir',
       'Printer Thermal',
       'Akun Email',
@@ -153,10 +151,9 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(find.text('Kelola'), findsWidgets);
-    // Satu-satunya badge "Terkunci" yang sah adalah modul Presensi Karyawan
-    // yang sedang dalam pemeliharaan; tidak ada bagian yang digembok.
+    // Tidak ada lagi bagian yang digembok: modul Presensi Karyawan aktif.
     expect(find.text('Presensi Karyawan'), findsOneWidget);
-    expect(find.text('Terkunci'), findsOneWidget);
+    expect(find.text('Terkunci'), findsNothing);
   });
 
   testWidgets(
@@ -182,10 +179,8 @@ void main() {
       }
       for (final hidden in [
         'Profil Toko',
-        'Metode Transaksi',
-        'Metode Pembayaran',
+        'Rekening Transfer',
         'Pajak & Biaya',
-        'Metode Pengiriman',
         'Akun Email',
         'Perangkat',
       ]) {
@@ -196,9 +191,9 @@ void main() {
         find.textContaining('Perubahan memerlukan izin pengaturan toko'),
         findsOneWidget,
       );
-      // Badge "Terkunci" hanya milik modul Presensi Karyawan.
+      // Presensi Karyawan aktif, jadi tidak ada badge "Terkunci".
       expect(find.text('Presensi Karyawan'), findsOneWidget);
-      expect(find.text('Terkunci'), findsOneWidget);
+      expect(find.text('Terkunci'), findsNothing);
     },
   );
 

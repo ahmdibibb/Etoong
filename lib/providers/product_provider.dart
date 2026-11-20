@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product.dart';
 import '../models/product_category.dart';
 import '../services/product_service.dart';
+import '../utils/app_error_message.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
 
@@ -35,7 +36,7 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       return null;
     } catch (e) {
       AppLogger.error('Error creating product: $e', tag: 'ProductProvider');
-      return e.toString();
+      return userMessage(e);
     }
   }
 
@@ -47,7 +48,7 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       return null;
     } catch (e) {
       AppLogger.error('Error updating product: $e', tag: 'ProductProvider');
-      return e.toString();
+      return userMessage(e);
     }
   }
 

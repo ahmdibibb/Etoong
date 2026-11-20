@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
@@ -340,7 +341,7 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
                             if (!mounted) return;
                             ScaffoldMessenger.of(this.context).showSnackBar(
                               SnackBar(
-                                content: Text('Gagal menambahkan karyawan: $e'),
+                                content: Text(userMessage(e)),
                                 backgroundColor: AppColors.error,
                               ),
                             );
@@ -438,7 +439,7 @@ class _ManageEmployeesScreenState extends ConsumerState<ManageEmployeesScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              '$error',
+              userMessage(error),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 13,

@@ -7,6 +7,8 @@ import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
 import '../models/saved_order.dart';
 import '../models/saved_order_sync.dart';
+import '../utils/app_error_message.dart';
+import '../utils/app_logger.dart';
 
 abstract class SavedOrderRemoteDataSource {
   Future<List<SavedOrder>> fetchHeldOrders(String storeId);
@@ -82,14 +84,16 @@ class SupabaseSavedOrderRemoteDataSource
       );
       return SavedOrderSyncReceipt.fromJson(response as Map<String, dynamic>);
     } on TimeoutException catch (error) {
+      AppLogger.error('Sync timeout: $error', tag: 'SavedOrderSync');
       throw SavedOrderSyncRemoteException(
         SavedOrderSyncFailureKind.timeout,
-        error.toString(),
+        userMessage(error),
       );
     } on SocketException catch (error) {
+      AppLogger.error('Sync network error: $error', tag: 'SavedOrderSync');
       throw SavedOrderSyncRemoteException(
         SavedOrderSyncFailureKind.network,
-        error.toString(),
+        userMessage(error),
       );
     } on PostgrestException catch (error) {
       final message = error.message.toLowerCase();
@@ -103,11 +107,11 @@ class SupabaseSavedOrderRemoteDataSource
           SavedOrderSyncFailureKind.transientServer,
         _ => SavedOrderSyncFailureKind.unknown,
       };
-      throw SavedOrderSyncRemoteException(kind, error.message);
+      throw SavedOrderSyncRemoteException(kind, userMessage(error));
     } on FormatException catch (error) {
       throw SavedOrderSyncRemoteException(
         SavedOrderSyncFailureKind.invalidResponse,
-        error.message,
+        userMessage(error),
       );
     }
   }

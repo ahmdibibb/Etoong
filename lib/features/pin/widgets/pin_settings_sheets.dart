@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../providers/auth_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../providers/pin_providers.dart';
 import 'pin_pad.dart';
@@ -125,7 +126,7 @@ class _ChangePinSheetState extends ConsumerState<_ChangePinSheet> {
     if (mounted) {
       setState(() {
         _loading = false;
-        _status = e.toString();
+        _status = userMessage(e);
       });
     }
   }
@@ -225,7 +226,7 @@ class _ForgotPinSheetState extends ConsumerState<_ForgotPinSheet> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _status = e.toString();
+          _status = userMessage(e);
         });
       }
     }

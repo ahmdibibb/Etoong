@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/idempotency.dart';
@@ -50,7 +51,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
           error: (error, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Gagal memuat faktur: $error'),
+              child: Text(userMessage(error)),
             ),
           ),
           data: (invoice) => Center(
@@ -94,7 +95,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
                   receiptsAsync.when(
                     loading: () => const LinearProgressIndicator(),
                     error: (error, _) =>
-                        Text('Gagal memuat penerimaan: $error'),
+                        Text(userMessage(error)),
                     data: (receipts) {
                       if (receipts.isEmpty) {
                         return const Padding(

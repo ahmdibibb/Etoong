@@ -8,6 +8,7 @@ import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../models/store_member.dart';
 import '../../../providers/report_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
@@ -1343,7 +1344,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              '$error',
+              userMessage(error),
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 12.5,

@@ -6,6 +6,7 @@ import '../../../config/permissions.dart';
 import '../../../models/branch.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../models/team_member.dart';
 import '../providers/team_providers.dart';
@@ -425,8 +426,7 @@ Future<void> _run(BuildContext context, Future<void> Function() action) async {
   }
 }
 
-String _cleanError(Object error) =>
-    error.toString().replaceFirst('Exception: ', '');
+String _cleanError(Object error) => userMessage(error);
 
 class _Message extends StatelessWidget {
   const _Message({required this.icon, required this.text, this.onRetry});

@@ -4,6 +4,7 @@ Etoong adalah aplikasi POS dan manajemen operasional UMKM berbasis Flutter, Rive
 
 ## Dokumentasi
 
+- [PK-07: perbaikan UX dan bug](docs/PK07_DESIGN.md): Fase A selesai, terverifikasi lokal 21 November 2026, tanpa migration.
 - [PK-06b: Karyawan tanpa email](docs/PK06B_DESIGN.md): Fase A lokal; Fase B hosted belum dijalankan.
 
 - [Indeks dokumentasi](docs/README.md)
@@ -31,6 +32,14 @@ ke baseline, fixture 0. Hasil gate lokal ada di
 bukti Fase B di
 [PK05_ONBOARDING_DB_PUSH_REVIEW.md](docs/PK05_ONBOARDING_DB_PUSH_REVIEW.md).
 Belum diuji di perangkat nyata, UAT, atau production ready.
+
+PK-07 (perbaikan UX dan bug) selesai dan terverifikasi lokal pada 21 November
+2026: menutup `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20`
+tanpa migration. Gate lokal: `flutter analyze` 0 isu, `flutter test`
+1.132 lulus, `bash tool/verify.sh` lulus, PGlite 504/504, Edge 56/56,
+`build:fresh` 46 sumber/42 tabel/193 fungsi. Rincian di
+[PK07_DESIGN.md](docs/PK07_DESIGN.md#9-hasil-fase-a-lokal-21-november-2026) dan
+`docs/QUALITY.md`. Belum diuji perangkat, belum UAT, belum production ready.
 
 PK-04b (Flutter) Fase A selesai dan terverifikasi lokal pada 17 November 2026:
 gate rute, drawer/rail, pintasan, dan tombol mengikuti matriks izin. Rincian di

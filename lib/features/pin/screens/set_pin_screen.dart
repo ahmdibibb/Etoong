@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../providers/auth_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../../pin/providers/pin_providers.dart';
 import '../../pin/widgets/pin_pad.dart';
@@ -57,7 +58,7 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
         setState(() {
           _loading = false;
           _firstPin = null;
-          _status = e.toString();
+          _status = userMessage(e);
         });
       }
     }

@@ -99,5 +99,6 @@ final filteredTransactionsProvider = FutureProvider<List<Transaction>>((
     startDate: filter.startDate,
     endDate: filter.endDate,
     paymentMethod: filter.paymentMethod,
+    includeVoided: true,
   );
 });

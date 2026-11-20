@@ -20,10 +20,8 @@ import '../../widgets/hamburger_button.dart';
 import 'widgets/setting_group_card.dart';
 import 'widgets/setting_item_tile.dart';
 
+import 'sheets/bank_account_sheet.dart';
 import 'sheets/outlet_settings_sheet.dart';
-import 'sheets/order_methods_sheet.dart';
-import 'sheets/payment_methods_sheet.dart';
-import 'sheets/shipping_methods_sheet.dart';
 import 'sheets/printer_settings_sheet.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -214,6 +212,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// Nomor rekening ditampilkan bertopeng supaya layar pengaturan tidak
+  /// memajang nomor penuh.
+  String _maskAccount(String account) {
+    final digits = account.replaceAll(RegExp(r'\s+'), '');
+    if (digits.isEmpty) return '';
+    if (digits.length <= 4) return digits;
+    return '••••${digits.substring(digits.length - 4)}';
+  }
+
   String _getInitials(String name) {
     if (name.trim().isEmpty) return 'U';
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -232,31 +239,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     const bgColor = Color(0xFFF7F9FB);
 
-    final orderMethods = [
-      if (settings.dineInEnabled) 'Dine In',
-      if (settings.takeAwayEnabled) 'Take Away',
-      if (settings.deliveryEnabled) 'Delivery',
-    ];
-    final orderSubtitle = orderMethods.isNotEmpty
-        ? '${orderMethods.join(", ")} aktif'
-        : 'Atur metode pemesanan kasir';
-
-    final paymentMethods = [
-      if (settings.qrisEnabled) 'QRIS',
-      if (settings.transferEnabled) 'Transfer',
-    ];
-    final paymentSubtitle = paymentMethods.isNotEmpty
-        ? '${paymentMethods.join(", ")} aktif'
-        : 'Atur opsi pembayaran non-tunai';
-
-    final shippingMethods = [
-      if (settings.selfPickupEnabled) 'Ambil Sendiri',
-      if (settings.courierEnabled) 'Kurir',
-    ];
-    final shippingSubtitle = shippingMethods.isNotEmpty
-        ? shippingMethods.join(", ")
-        : 'Metode pengambilan & kurir';
-
     final outletSubtitle = settings.storeAddress.isNotEmpty
         ? settings.storeAddress
         : (settings.storePhone.isNotEmpty
@@ -264,8 +246,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               : 'Atur info outlet dan kontak');
 
     final taxSubtitle = settings.taxEnabled
-        ? '${settings.taxName} (${settings.taxInclusive ? "termasuk" : "tambahan"})'
+        ? '${settings.taxName} ${settings.taxRate.toStringAsFixed(0)}%'
         : 'Pajak penjualan nonaktif';
+
+    final bankSubtitle =
+        settings.bankName.isEmpty && settings.bankAccount.isEmpty
+        ? 'Atur rekening yang tercetak di struk'
+        : [
+            settings.bankName,
+            _maskAccount(settings.bankAccount),
+          ].where((part) => part.isNotEmpty).join(' ');
 
     final receiptSubtitle =
         'Kertas ${settings.paperSize}, ${settings.receiptType}';
@@ -296,16 +286,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onTap: () => OutletSettingsSheet.show(context),
         ),
         SettingItemTile(
-          icon: Icons.restaurant_rounded,
-          title: 'Metode Transaksi',
-          subtitle: orderSubtitle,
-          onTap: () => OrderMethodsSheet.show(context),
-        ),
-        SettingItemTile(
-          icon: Icons.payments_rounded,
-          title: 'Metode Pembayaran',
-          subtitle: paymentSubtitle,
-          onTap: () => PaymentMethodsSheet.show(context),
+          icon: Icons.account_balance_rounded,
+          title: 'Rekening Transfer',
+          subtitle: bankSubtitle,
+          onTap: () => BankAccountSheet.show(context),
         ),
       ],
       if (canStoreTax)
@@ -331,15 +315,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: Icons.description_outlined,
           title: 'Format Struk',
           subtitle: receiptSubtitle,
-          onTap: () => context.push('/settings/receipt'),
-        ),
-      if (canStoreSettings)
-        SettingItemTile(
-          icon: Icons.local_shipping_outlined,
-          title: 'Metode Pengiriman',
-          subtitle: shippingSubtitle,
           showDivider: false,
-          onTap: () => ShippingMethodsSheet.show(context),
+          onTap: () => context.push('/settings/receipt'),
         ),
     ];
 
@@ -411,7 +388,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 SettingItemTile(
                   icon: Icons.mail_outline_rounded,
                   title: 'Akun Email',
-                  subtitle: 'Tambah akun email yang sudah terdaftar (jalur lama)',
+                  subtitle:
+                      'Tambah akun email yang sudah terdaftar (jalur lama)',
                   trailingBadge: _buildBadge(
                     text: 'Email',
                     textColor: const Color(0xFF1D4ED8),
@@ -429,23 +407,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingItemTile(
                 icon: Icons.badge_outlined,
                 title: 'Presensi Karyawan',
-                subtitle: 'Pencatatan absensi & shift (Dalam Pemeliharaan)',
-                trailingBadge: _buildBadge(
-                  text: 'Terkunci',
-                  textColor: const Color(0xFF64748B),
-                  bgColor: const Color(0xFFF1F5F9),
-                ),
+                subtitle: 'Absensi harian dan rekap kehadiran',
                 showDivider: false,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Modul Presensi Karyawan sedang dalam pemeliharaan '
-                        'berkala.',
-                      ),
-                    ),
-                  );
-                },
+                onTap: () => context.push('/absensi'),
               ),
             ],
           );

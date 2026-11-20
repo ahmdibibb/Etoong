@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../features/cash_shift/models/cash_shift.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../../features/cash_shift/screens/shift_close_flow_sheet.dart';
@@ -92,7 +93,7 @@ OpenShiftGateState evaluateOpenShiftGate({
   if (error != null) {
     return OpenShiftGateState(
       mode: OpenShiftGateMode.error,
-      reason: 'Gagal memuat shift: $error',
+      reason: userMessage(error),
     );
   }
   if (!registerLoaded || !shiftLoaded) {

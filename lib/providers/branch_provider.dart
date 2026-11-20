@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/branch.dart';
 import '../services/branch_service.dart';
+import '../utils/app_error_message.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
 import 'auth_provider.dart';
@@ -141,12 +142,7 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
     }
   }
 
-  String _friendlyError(Object error) {
-    final text = error.toString();
-    final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-    if (match != null) return match.group(1)!.trim();
-    return text.replaceFirst('Exception: ', '');
-  }
+  String _friendlyError(Object error) => userMessage(error);
 }
 
 final branchesProvider = AsyncNotifierProvider<BranchesNotifier, List<Branch>>(

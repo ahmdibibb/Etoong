@@ -6,7 +6,9 @@ import '../../../config/permissions.dart';
 import '../../../models/store_member.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/responsive.dart';
+import '../../../widgets/app_bar_navigation_lead.dart';
 
 /// Kelola akses staf: menetapkan peran anggota toko.
 ///
@@ -73,6 +75,8 @@ class ManageAccessScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
         title: const Text('Akun Email'),
         actions: [
           IconButton(
@@ -138,7 +142,7 @@ class ManageAccessScreen extends ConsumerWidget {
                     error: (error, _) => Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text('Gagal memuat anggota: $error'),
+                        child: Text(userMessage(error)),
                       ),
                     ),
                     data: (members) {

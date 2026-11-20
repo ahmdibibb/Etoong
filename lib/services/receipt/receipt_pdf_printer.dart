@@ -31,9 +31,11 @@ class ReceiptPdfPrinter {
         : (isBill || receiptType == 'Tagihan' ? 'Tagihan' : 'Pembayaran');
 
     final resolvedCashier = _resolveCashier(transaction.cashierId, cashierName);
-    final resolvedOrder = (orderName != null && orderName.trim().isNotEmpty)
-        ? orderName.trim()
-        : 'Dine In';
+    // Nama pesanan kosong berarti baris nama tidak dicetak; 'Dine In' bukan
+    // data transaksi ini.
+    final String? resolvedOrder = orderName?.trim().isNotEmpty == true
+        ? orderName!.trim()
+        : null;
 
     pdf.addPage(
       pw.Page(
@@ -69,23 +71,24 @@ class ReceiptPdfPrinter {
                   ),
                 ),
                 pw.SizedBox(height: 8),
-                pw.Container(
-                  width: double.infinity,
-                  padding: const pw.EdgeInsets.symmetric(vertical: 6),
-                  decoration: pw.BoxDecoration(
-                    color: PdfColors.grey200,
-                    borderRadius: pw.BorderRadius.circular(4),
-                  ),
-                  child: pw.Center(
-                    child: pw.Text(
-                      resolvedOrder.toUpperCase(),
-                      style: pw.TextStyle(
-                        fontSize: 12,
-                        fontWeight: pw.FontWeight.bold,
+                if (resolvedOrder != null)
+                  pw.Container(
+                    width: double.infinity,
+                    padding: const pw.EdgeInsets.symmetric(vertical: 6),
+                    decoration: pw.BoxDecoration(
+                      color: PdfColors.grey200,
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Center(
+                      child: pw.Text(
+                        resolvedOrder.toUpperCase(),
+                        style: pw.TextStyle(
+                          fontSize: 12,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
-                ),
                 pw.SizedBox(height: 8),
                 pw.Divider(thickness: 1, borderStyle: pw.BorderStyle.dashed),
                 pw.SizedBox(height: 4),
@@ -255,14 +258,12 @@ class ReceiptPdfPrinter {
                 effectiveType == 'Tagihan'
                     ? 'Tanggal Tagihan'
                     : 'Tanggal Bayar',
-                AppDateFormat.dateTimeShort.format(transaction.createdAt.toLocal()),
+                AppDateFormat.dateTimeShort.format(
+                  transaction.createdAt.toLocal(),
+                ),
                 isBold: true,
               ),
-              _pdfRow(
-                'Kasir',
-                resolvedCashier,
-                isBold: true,
-              ),
+              _pdfRow('Kasir', resolvedCashier, isBold: true),
 
               pw.SizedBox(height: 4),
               pw.Divider(thickness: 1, borderStyle: pw.BorderStyle.dashed),

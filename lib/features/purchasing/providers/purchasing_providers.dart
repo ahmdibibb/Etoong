@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/product_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../models/goods_receipt.dart';
 import '../models/purchase_invoice.dart';
@@ -233,10 +234,5 @@ final purchasingActionsProvider =
       PurchasingActionsNotifier.new,
     );
 
-/// Ambil pesan error PostgREST yang ramah untuk pengguna.
-String errorText(Object error) {
-  final text = error.toString();
-  final match = RegExp(r'message: ([^,\n]+)').firstMatch(text);
-  if (match != null) return match.group(1)!.trim();
-  return text.replaceFirst('Exception: ', '');
-}
+/// Pesan galat yang bisa ditampilkan ke pengguna.
+String errorText(Object error) => userMessage(error);

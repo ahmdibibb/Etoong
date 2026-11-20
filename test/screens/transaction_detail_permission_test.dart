@@ -102,7 +102,7 @@ void main() {
     expect(find.text('Cetak Ulang Struk'), findsOneWidget);
   });
 
-  testWidgets('transaksi voided hanya menawarkan cetak ulang', (tester) async {
+  testWidgets('transaksi voided tidak menawarkan cetak ulang', (tester) async {
     await _pumpDetail(
       tester,
       permissions: {Perm.posSell, Perm.posVoid},
@@ -118,6 +118,10 @@ void main() {
     );
 
     expect(find.text('Batalkan'), findsNothing);
-    expect(find.text('Cetak Ulang Struk'), findsOneWidget);
+    expect(find.text('Cetak Ulang Struk'), findsNothing);
+    expect(
+      find.text('Struk transaksi yang dibatalkan tidak dapat dicetak ulang.'),
+      findsOneWidget,
+    );
   });
 }

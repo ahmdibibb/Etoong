@@ -23,7 +23,11 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
         backgroundColor: _surface,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _navy),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
+            color: _navy,
+          ),
           onPressed: () => Navigator.of(context).pop(),
           tooltip: 'Kembali',
         ),
@@ -93,7 +97,9 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
                       onTap: () {
                         ref
                             .read(settingsProvider.notifier)
-                            .updateSettings(settings.copyWith(paperSize: '58mm'));
+                            .updateSettings(
+                              settings.copyWith(paperSize: '58mm'),
+                            );
                       },
                     ),
                   ),
@@ -106,7 +112,9 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
                       onTap: () {
                         ref
                             .read(settingsProvider.notifier)
-                            .updateSettings(settings.copyWith(paperSize: '80mm'));
+                            .updateSettings(
+                              settings.copyWith(paperSize: '80mm'),
+                            );
                       },
                     ),
                   ),
@@ -167,7 +175,7 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
               // Template 2: Tagihan (Bill)
               _buildTemplateCard(
                 icon: Icons.request_quote_outlined,
-                badgeLabel: 'Meja / Dine In',
+                badgeLabel: 'Meja / Pesanan',
                 badgeBg: const Color(0xFFFFFBEB),
                 badgeBorder: const Color(0xFFFDE68A),
                 badgeText: const Color(0xFFD97706),
@@ -285,14 +293,21 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
               const SizedBox(height: 10),
 
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 16, color: _textMuted),
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 16,
+                      color: _textMuted,
+                    ),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -535,7 +550,10 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
                 style: OutlinedButton.styleFrom(
                   backgroundColor: const Color(0xFFF8FAFC),
                   side: const BorderSide(color: _border),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -548,10 +566,7 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildInfoRow({
-    required String label,
-    required String value,
-  }) {
+  Widget _buildInfoRow({required String label, required String value}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

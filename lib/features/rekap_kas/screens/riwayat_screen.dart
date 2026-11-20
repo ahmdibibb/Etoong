@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../models/daily_summary.dart';
@@ -160,7 +161,7 @@ class RiwayatScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '$error',
+              userMessage(error),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),

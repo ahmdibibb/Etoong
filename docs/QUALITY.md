@@ -710,6 +710,65 @@ array, bukan kode produksi; diperbaiki dan dijalankan ulang penuh). Bukti di
 `docs/PK05_ONBOARDING_DB_PUSH_REVIEW.md` §4–12. Masih belum dijalankan: uji
 perangkat nyata dan UAT per peran.
 
+## PK-07 Fase A (lokal, 21 November 2026)
+
+PK-07 menutup `P-10`, `P-11`, `P-12`, `P-13`, `P-14`, `P-17`, `P-19`, `P-20`.
+Tidak ada migration, jadi tidak ada Fase B dan tidak ada perintah ke `Etoong Dev`.
+Gate dijalankan dari `D:\Etoong` pada working tree yang sama:
+
+| Gate | Perintah | Hasil |
+|---|---|---|
+| Analisis | `flutter analyze` | `No issues found!` |
+| Flutter | `flutter test` | 1.132 lulus, 0 gagal (baseline sebelum PK-07: 1.024) |
+| Verifikasi satu perintah | `bash tool/verify.sh` | exit 0: analyze, redaction guard, 1.132 test Flutter |
+| PGlite | `npm --prefix supabase/tests test` | 504 lulus, 0 gagal, 0 dilewati |
+| Edge Function | `npm run test:functions` | 56 lulus, 0 gagal |
+| Snapshot | `npm --prefix supabase/tests run build:fresh` | PASS, 46 sumber, 42 tabel publik, 193 fungsi publik |
+| Diff bersih | `git diff --check` | exit 0 |
+| Graf kode | `graphify update .` | sukses, 7.337 node, 11.733 edge, 308 community |
+
+`tool/verify.sh` sebelumnya gagal di mesin ini dengan `$'\r': command not found`.
+Penyebabnya bukan skrip repo: `bash` di PATH adalah alias Windows Store yang
+meneruskan ke WSL, dan WSL membaca `flutter` serta
+`/mnt/c/flutter/bin/internal/shared.sh` milik SDK yang ber-CRLF.
+`.gitattributes` sekarang memuat `*.sh text eol=lf` supaya skrip repo tidak
+pernah ber-CRLF, dan `tool/verify.sh` dijalankan lewat Git Bash
+(`C:\Program Files\Git\bin\bash.exe`). Dengan itu gate ini lulus exit 0.
+Run `verify.sh` dan run `flutter test` sama-sama melaporkan 1.132 test.
+
+Test baru (10 berkas, +108 test):
+
+| Berkas | Cakupan |
+|---|---|
+| `test/utils/app_error_message_test.dart` (36) | Pemetaan kode galat, termasuk `22023` bersih dan teknis, `23505` bersih dan teknis |
+| `test/architecture/no_raw_error_text_test.dart` (1) | Tidak ada interpolasi `$e`/`$error` di teks yang dibaca pengguna; 2 pengecualian beralasan |
+| `test/providers/settings_state_test.dart` (3) | Field dekoratif dan kunci prefs benar-benar hilang |
+| `test/screens/settings/bank_account_sheet_test.dart` (3) | Sheet rekening transfer: validasi, simpan, gagal simpan |
+| `test/screens/settings/tax_audit_test.dart` (7) | Teks audit pajak lokal dan peran netral "Pengguna" |
+| `test/features/stock_opname/stock_opname_filter_test.dart` (5) | Chip kelompok status server |
+| `test/screens/transaction_tile_void_test.dart` (2) | Badge dan coret untuk transaksi void |
+| `test/services/transaction_service_filter_test.dart` (5) | Query riwayat memuat void, laporan tidak |
+| `test/services/receipt_order_name_test.dart` (9) | Nama pesanan kosong tidak mencetak "Dine In" di pratinjau, Bluetooth, dan PDF |
+| `test/layout/pk07_layout_test.dart` (37) | Lima layar: ponsel dan tablet, didorong dan tingkat atas, enam lebar, tiga skala teks, lanskap, layar anak |
+
+Test lama yang berubah:
+
+| Berkas / uji | Alasan |
+|---|---|
+| `test/features/attendance/employee_branch_sheet_test.dart` | Pesan galat kini lewat `userMessage`, bukan teks mentah |
+| `test/providers/branch_provider_test.dart` | Idem |
+| `test/features/employees/team_screen_test.dart` | Idem |
+| `test/screens/settings/settings_permission_test.dart` | Field pengaturan dekoratif dihapus (T2) |
+| `test/layout/phase3_responsive_test.dart` | Tile "Presensi Karyawan" tidak lagi terkunci (T4) |
+| `test/layout/auth_forms_test.dart` | "Ingat Saya" dan tombol biometrik dihapus (T1) |
+| `test/screens/transaction_detail_permission_test.dart` | Transaksi void tidak lagi menawarkan cetak ulang (T6) |
+| `test/layout/pk07_layout_test.dart` (uji tablet, revisi PO) | Tablet kini membedakan dua mode: didorong memakai tombol kembali, tingkat atas tanpa tombol |
+| `test/utils/app_error_message_test.dart` (uji `22023`, revisi PO) | `22023` bersih diteruskan, `22023` teknis jatuh ke pesan periksa isian, bukan pesan umum |
+| `test/services/receipt_order_name_test.dart` (fixture) | Fixture label "Meja / Dine In" diganti "Meja / Order"; tidak ada asersi yang dilemahkan |
+
+Tidak ada test yang dihapus atau dilemahkan. Masih belum dijalankan: uji
+perangkat nyata, UAT per peran, dan smoke hosted.
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.

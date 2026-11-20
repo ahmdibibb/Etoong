@@ -8,9 +8,11 @@ import '../../../models/stock_movement.dart';
 import '../../../providers/inventory_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
+import '../../../widgets/app_bar_navigation_lead.dart';
 
 /// Riwayat mutasi stok (ledger) + koreksi stok berizin.
 ///
@@ -45,6 +47,8 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
         title: const Text('Mutasi Stok'),
         actions: [
           IconButton(
@@ -104,7 +108,7 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Gagal memuat mutasi stok: $error',
+                              userMessage(error),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: AppColors.textSecondary,
