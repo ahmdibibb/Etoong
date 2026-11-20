@@ -666,9 +666,9 @@ ulang; tidak ada deploy Edge Function; belum di-commit.
 
 ## PK-05 Fase A (lokal, 20 November 2026)
 
-Revisi migration `20261122000000_phase2_18_business_types.sql` menunggu review
-ulang Fase A dan **belum di-push**. Enam gate berikut dijalankan ulang dari
-`D:\Etoong` pada working tree revisi:
+Revisi migration `20261122000000_phase2_18_business_types.sql` diterima PO dan
+**sudah di-push** ke `Etoong Dev` pada Fase B (20 November 2026). Enam gate
+berikut dijalankan ulang dari `D:\Etoong` pada working tree revisi:
 
 | Gate | Perintah | Hasil |
 |---|---|---|
@@ -704,8 +704,11 @@ Penyesuaian Fase A yang sudah ada sebelum revisi: `phase4_product_categories.tes
 (rute 1/2 pindah ke `/business-profile`), `phase1_onboarding_layout_test.dart`
 (teks sukses dan timer 2,5 detik). Tidak ada uji yang dihapus.
 
-Belum dijalankan: `db push`, verifikasi hosted, smoke tulis hosted, uji perangkat,
-UAT per peran. Rencana Fase B ada di `docs/PK05_ONBOARDING_DB_PUSH_REVIEW.md`.
+Fase B selesai: `db push`, verifikasi pasca-push read-only, dan smoke tulis
+hosted 18/18 (percobaan pertama 8/18 karena skrip mengirim body RPC berupa
+array, bukan kode produksi; diperbaiki dan dijalankan ulang penuh). Bukti di
+`docs/PK05_ONBOARDING_DB_PUSH_REVIEW.md` §4–12. Masih belum dijalankan: uji
+perangkat nyata dan UAT per peran.
 
 ## Evidence historis
 

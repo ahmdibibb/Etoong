@@ -176,10 +176,12 @@ Script baru: `supabase/tests/hosted_pk05_smoke_test.mjs`, dijalankan dengan `APP
 | 14 | Fixture akun tak terverifikasi | user `1821f8e8-…` dibuat |
 | 15 | `list_stale_unverified_accounts` oleh `anon` | ditolak `401 / 42501` |
 | 16 | `list_stale_unverified_accounts` oleh `authenticated` | ditolak `403 / 42501` |
-| 17 | `list_stale_unverified_accounts` oleh `service_role`, `p_min_age_days=0` | `200`, `rows=0`, jumlah `auth.users` `31 → 31`, fixture stale masih ada, definisi fungsi tanpa `DELETE` |
+| 17 | `list_stale_unverified_accounts` oleh `service_role`, `p_min_age_days=0` | `200`, `rows=0`, jumlah akun tidak berubah selama pemanggilan; fixture stale masih ada, definisi fungsi tanpa `DELETE` |
 | 18 | Cleanup | sisa fixture `0` pada semua tabel yang diperiksa |
 
 **Daftar persis sisa fixture setelah cleanup (query pasca-smoke):** `auth.users=0`, `stores=0`, `profiles=0`, `organizations=0`, `product_categories=0`, `expense_categories=0`, `store_members=0`, `registers=0`. Query terpisah `email like 'qa_pk05_%@etoong.test'` juga menghasilkan `0` untuk kedua percobaan.
+
+Query hosted independen setelah cleanup mencatat **27 akun** di `auth.users`, sama dengan baseline. Angka `31` pada log smoke adalah hitungan ketika akun fixture masih ada, bukan jumlah setelah cleanup. Nol pada daftar di atas adalah jumlah **sisa fixture**, bukan jumlah seluruh akun.
 
 ## 11. Keadaan akhir
 

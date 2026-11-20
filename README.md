@@ -15,15 +15,22 @@ Etoong adalah aplikasi POS dan manajemen operasional UMKM berbasis Flutter, Rive
 
 ## Status singkat
 
-Database `Etoong Dev` sudah memuat 30 migration, terakhir
-`20261121000000_phase2_17_auto_lock_grant.sql` (PK-06c-grant). Migration
-PK-05 `20261122000000_phase2_18_business_types.sql` (jenis usaha, template
-kategori, wilayah usaha, pembersih akun mode kering) **belum di-push** ke hosted.
+Database `Etoong Dev` sudah memuat **31 migration**, terakhir
+`20261122000000_phase2_18_business_types.sql` (PK-05: jenis usaha, template
+kategori, wilayah usaha, pembersih akun mode kering). Migration itu di-push
+20 November 2026; history 31/31, 42 tabel, 193 fungsi.
 
-Revisi PK-05 Fase A menyelaraskan 21 jenis usaha dan empat kelompok dengan
-Lampiran D. Katalog yang sama dipakai wizard onboarding, dialog cabang, dan
-Pengaturan. Fase A menunggu review ulang; Fase B belum dimulai. Hasil gate lokal
-ada di [PK05_DESIGN.md](docs/PK05_DESIGN.md#13-hasil-fase-a-lokal-20-november-2026).
+Revisi PK-05 menyelaraskan 21 jenis usaha dan empat kelompok dengan Lampiran D.
+Katalog yang sama dipakai wizard onboarding, dialog cabang, dan Pengaturan.
+Fase A diterima PO; **Fase B selesai** dengan smoke tulis 18/18 (percobaan
+pertama 8/18 karena skrip mengirim body RPC berupa array, bukan kode produksi;
+diperbaiki dan dijalankan ulang penuh), backup
+`D:\Etoong-db-backups\20261120_205702_pra_pk05`, row count 38 tabel lama kembali
+ke baseline, fixture 0. Hasil gate lokal ada di
+[PK05_DESIGN.md](docs/PK05_DESIGN.md#13-hasil-fase-a-lokal-20-november-2026),
+bukti Fase B di
+[PK05_ONBOARDING_DB_PUSH_REVIEW.md](docs/PK05_ONBOARDING_DB_PUSH_REVIEW.md).
+Belum diuji di perangkat nyata, UAT, atau production ready.
 
 PK-04b (Flutter) Fase A selesai dan terverifikasi lokal pada 17 November 2026:
 gate rute, drawer/rail, pintasan, dan tombol mengikuti matriks izin. Rincian di
