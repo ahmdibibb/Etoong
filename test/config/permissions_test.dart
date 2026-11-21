@@ -60,7 +60,7 @@ void main() {
     });
 
     test('setiap kunci izin punya label dan setiap peran punya label', () {
-      expect(Perm.labels.length, 28);
+      expect(Perm.labels.length, 29);
       for (final key in Perm.rolePermissions.values.expand((e) => e)) {
         expect(Perm.labels.containsKey(key), isTrue, reason: key);
       }
@@ -69,6 +69,19 @@ void main() {
         expect(Perm.rolePermissions.containsKey(role), isTrue, reason: role);
       }
     });
+
+    test(
+      'hanya pemilik dan manajer dapat mengubah status atau menghapus produk',
+      () {
+        expect(
+          Perm.rolePermissions.entries
+              .where((entry) => entry.value.contains(Perm.productsDelete))
+              .map((entry) => entry.key)
+              .toSet(),
+          {StoreRole.owner, StoreRole.manager},
+        );
+      },
+    );
 
     test('owner tidak bisa ditetapkan dari layar kelola akses', () {
       expect(StoreRole.assignable.contains(StoreRole.owner), isFalse);

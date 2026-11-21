@@ -83,6 +83,7 @@ void main() {
       'Absensi',
       'Laporan',
       'Pengaturan',
+      'Kategori Produk',
       'Cabang',
       'Akun Email',
       'Riwayat Transaksi',
@@ -103,6 +104,7 @@ void main() {
       'Absensi',
       'Laporan',
       'Pengaturan',
+      'Kategori Produk',
       'Cabang',
       'Akun Email',
       'Riwayat Transaksi',
@@ -152,6 +154,7 @@ void main() {
       'Mutasi',
       'Absensi',
       'Pengaturan',
+      'Kategori Produk',
       'Cabang',
       'Keluar Akun',
     ]);

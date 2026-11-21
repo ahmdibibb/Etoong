@@ -1,8 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/product.dart';
 import '../models/cart_item.dart';
 import 'auth_provider.dart';
 import 'auth_epoch_provider.dart';
+import 'product_provider.dart';
+
+final blockedCartProductIdsProvider = Provider<Set<String>>((ref) {
+  final inactive = ref.watch(inactiveProductIdsProvider);
+  return {
+    for (final item in ref.watch(cartProvider))
+      if (inactive.contains(item.product.id)) item.product.id,
+  };
+});
 
 // Cart Notifier
 class CartNotifier extends Notifier<List<CartItem>> {
@@ -64,6 +74,17 @@ class CartNotifier extends Notifier<List<CartItem>> {
 
   void clear() {
     state = [];
+  }
+
+  bool markCheckoutRejection(Object error) {
+    if (error is! PostgrestException || error.code != '23514') return false;
+    final detail = error.details;
+    const prefix = 'PK08_PRODUCT_INACTIVE:';
+    if (detail is! String || !detail.startsWith(prefix)) return false;
+    final id = detail.substring(prefix.length);
+    if (!state.any((item) => item.product.id == id)) return false;
+    ref.read(checkoutProductRejectionsProvider.notifier).markInactive(id);
+    return true;
   }
 }
 

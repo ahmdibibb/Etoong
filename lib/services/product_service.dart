@@ -8,7 +8,7 @@ class ProductService {
   final _client = SupabaseConfig.client;
 
   static const String _selectColumns =
-      'id, store_id, name, category, price, description, current_stock, '
+      'id, store_id, name, category, category_id, price, description, current_stock, '
       'track_stock, created_by, created_at, updated_at, sku, barcode, unit, '
       'purchase_price, is_service, min_stock, image_url, is_active';
 
@@ -79,10 +79,9 @@ class ProductService {
     }
   }
 
-  /// Delete a product
   Future<void> deleteProduct(String id) async {
     try {
-      await _client.from(SupaTables.products).delete().eq('id', id);
+      await _client.rpc('delete_product_v1', params: {'p_product_id': id});
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error deleting product $id',
@@ -94,22 +93,12 @@ class ProductService {
     }
   }
 
-  /// Kategori produk aktif untuk organization toko aktif.
-  ///
-  /// RLS `product_categories` memfilter organization; client tidak perlu
-  /// mengirim organization_id.
   Future<List<ProductCategory>> fetchCategories() async {
     try {
-      final response = await _client
-          .from(SupaTables.productCategories)
-          .select('id, name, is_active')
-          .eq('is_active', true)
-          .order('name');
+      final response = await _client.rpc('list_product_categories_v1');
 
       return (response as List)
-          .map(
-            (json) => ProductCategory.fromJson(json as Map<String, dynamic>),
-          )
+          .map((json) => ProductCategory.fromJson(json as Map<String, dynamic>))
           .toList();
     } catch (e, stackTrace) {
       AppLogger.error(
@@ -120,5 +109,23 @@ class ProductService {
       );
       rethrow;
     }
+  }
+
+  Future<void> createCategory(String name) async {
+    await _client.rpc('create_product_category_v1', params: {'p_name': name});
+  }
+
+  Future<void> renameCategory(String id, String name) async {
+    await _client.rpc(
+      'rename_product_category_v1',
+      params: {'p_category_id': id, 'p_name': name},
+    );
+  }
+
+  Future<void> setCategoryActive(String id, bool active) async {
+    await _client.rpc(
+      'set_product_category_active_v1',
+      params: {'p_category_id': id, 'p_is_active': active},
+    );
   }
 }

@@ -124,10 +124,11 @@ test('Phase 0 security: kasir tidak dapat CRUD produk langsung', async (t) => {
   });
 
   await t.test('DELETE ditolak', async () => {
-    const result = await db.query(
-      `DELETE FROM public.products WHERE id = $1 RETURNING id;`,
-      [ids.productA],
+    await expectError(
+      () => db.query(`DELETE FROM public.products WHERE id = $1 RETURNING id;`, [ids.productA]),
+      /permission denied/i,
     );
-    assert.equal(result.rows.length, 0);
+    const result = await db.query(`SELECT id FROM public.products WHERE id = $1;`, [ids.productA]);
+    assert.deepEqual(result.rows, [{ id: ids.productA }]);
   });
 });

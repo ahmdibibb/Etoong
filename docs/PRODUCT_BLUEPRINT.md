@@ -127,8 +127,8 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 18 | Lihat katalog | ✔ | ✔ | ✔ | ✔ | ✔ | S | — |
 | 19 | Tambah dan ubah produk (`products.manage`) | ✔ | ✔ | — | ✔ | — | S | Tambah gate UI. |
 | 20 | Ubah harga jual (`products.price.edit`) | ✔ | ✔ | — | — | — | S | Gudang boleh mengisi harga awal saat membuat produk; perubahan harga produk yang ada dijaga trigger server. |
-| 21 | Hapus produk | ✔ | ✔ | — | — | — | - | Default nonaktifkan. Hard delete hanya bila belum pernah dipakai (`P-16`, `D-12`). |
-| 22 | Kelola kategori produk | ✔ | ✔ | — | ✔ | — | S (tanpa layar) | Layar belum ada (`P-23`). |
+| 21 | Nonaktifkan, aktifkan kembali atau hapus produk (`products.delete`) | ✔ | ✔ | — | — | — | S,U | Nonaktifkan sebagai pilihan utama. Hapus permanen hanya bila tidak ada rujukan pemakaian atau pesanan tersimpan aktif (`P-16`, `D-12`). |
+| 22 | Kelola kategori produk (`products.manage`) | ✔ | ✔ | — | ✔ | — | S,U | Kategori berlaku untuk semua cabang dalam organisasi; jumlah produk hanya cabang aktif (`P-23`). |
 | 23 | Lihat mutasi stok (`inventory.view`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | — |
 | 24 | Koreksi stok (`inventory.adjust`) | ✔ | ✔ | — | ✔ | — | S,U | — |
 | 25 | Pembelian dan supplier (`purchasing.manage`) | ✔ | ✔ | — | ✔ | — | S,U | — |
@@ -274,7 +274,7 @@ Urutan target: **Tambah produk** (kategori, SKU, barcode, harga, stok awal) → 
 
 Referensi Majoo [ref]: Inventori terdiri atas Faktur Pembelian, Stok Opname, Terima Mutasi Stok, dan Stok Terbuang; produk punya tab per kanal jual dan satuan. Belum ada di Etoong: **Stok Terbuang** (rusak/kedaluwarsa) dan **mutasi antar cabang** (kelas 2).
 
-Perbaikan wajib sebelum UAT: layar kelola kategori produk (`P-23`), filter Stok Opname yang rusak (`P-12`), dan soft delete produk (`P-16`). Hardening tabel opname PK-03 (`S-02`) sudah deployed.
+Layar kategori dan penonaktifan produk (`P-23`, `P-16`) berstatus `verified locally` di PK-08. Perbaikan filter Stok Opname (`P-12`) dicatat di PK-07. Hardening tabel opname PK-03 (`S-02`) sudah deployed.
 
 ### A-06. Laporan dan Rekap Kas (Owner, Manager)
 
@@ -304,8 +304,8 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | F-08 | Keranjang dan pembayaran | `/cart` | LENGKAP | tidak ada | `pos.sell` | Tunai/EDC/Transfer; diskon nominal saja; pajak eksklusif dari subtotal |
 | F-09 | Saved Order | sheet "Pesanan Tersimpan" | LENGKAP | — | `pos.sell` | Local-first (Drift + outbox); satu-satunya fitur offline |
 | F-10 | Struk | dialog pratinjau | SEBAGIAN | — | — | Thermal Bluetooth dan PDF sistem; kirim digital tidak terhubung (`P-18`) |
-| F-11 | Produk | `/products`, form | LENGKAP | hanya blok koreksi stok | `products.manage` (RLS) | Hard delete (`P-16`); tanpa foto, import, scan |
-| F-12 | Kategori produk | — | SEBAGIAN | — | RLS `products.manage` | Tidak ada layar kelola (`P-23`) |
+| F-11 | Produk | `/products`, form | LENGKAP | hanya blok koreksi stok | `products.manage`, `products.delete` | Nonaktifkan, aktifkan kembali, hapus permanen dengan guard (`P-16`); tanpa foto, import, scan |
+| F-12 | Kategori produk | `/products/categories` | LENGKAP | — | RPC dengan `products.manage` | Buat, ubah nama, nonaktifkan dan aktifkan kembali (`P-23`) |
 | F-13 | Mutasi dan koreksi stok | `/inventory` | LENGKAP | `inventory.view`, `inventory.adjust` | sesuai | — |
 | F-14 | Pembelian, supplier, terima barang | `/purchasing*` | LENGKAP | `purchasing.*` | sesuai | — |
 | F-15 | Stok opname | `/stock-opname*` | SEBAGIAN | sebagian | mutasi hanya RPC pada PK-03 (deployed) | Filter status rusak (`P-12`) |
@@ -362,14 +362,14 @@ Status: **LENGKAP**, **SEBAGIAN**, **TIDAK ADA**. "Gate UI" = penyembunyian di l
 | P-13 | Tile "Presensi Karyawan" di Pengaturan terkunci permanen walau modul aktif. | `settings_screen.dart` | PK-07 — ditutup di sisi Flutter (21 November 2026), implemented dan verified locally; belum diuji perangkat. Bukti: `test/layout/phase3_responsive_test.dart` |
 | P-14 | Lima layar di ponsel tanpa tombol menu atau kembali: Pembelian, Opname, Mutasi, Shift, Kelola Akses. | `AppBar` tanpa `leading` | PK-07 — ditutup di sisi Flutter (21 November 2026), implemented dan verified locally; belum diuji perangkat. Bukti: `test/layout/pk07_layout_test.dart` |
 | P-15 | **Ditutup di sisi Flutter (PK-04b, 17 November 2026):** drawer dan rail memakai satu katalog `app_navigation.dart`, jadi tujuan, urutan, dan gate izinnya sama. | `app_navigation.dart`, `app_drawer.dart`, `app_nav_rail.dart`, `app_navigation_catalog_test.dart` | Selesai untuk Flutter; belum diuji perangkat | PK-04 |
-| P-16 | Hapus produk adalah hard delete tanpa gate dan tanpa penanganan khusus bila sudah dipakai. | `product_service.dart` | PK-08 (`D-12`) |
+| P-16 | Hapus produk tanpa menangani riwayat pemakaian. | `product_service.dart` | PK-08 `verified locally` (`D-12`) |
 | P-17 | Transaksi void tidak bisa dilihat lagi dari UI (filter `completed`), tidak ada jejak visual. | `transaction_service.dart` | PK-07 — ditutup di sisi Flutter (21 November 2026), implemented dan verified locally; belum diuji perangkat. Bukti: `test/screens/transaction_tile_void_test.dart`, `test/services/transaction_service_filter_test.dart` |
 | P-18 | Tombol "Simpan PDF" memanggil printer sistem; `shareReceiptPdf` tidak terhubung. | `receipt_preview.dart` | kelas 2 |
 | P-19 | Nama pesanan default "Dine In" di struk walau Dine In dimatikan di Pengaturan. | `cart_screen.dart` | PK-07 — ditutup di sisi Flutter (21 November 2026), implemented dan verified locally; belum diuji perangkat. Bukti: `test/services/receipt_order_name_test.dart` |
 | P-20 | Pesan error mentah (`'Gagal ...: $e'`) di Rekap Kas, void, laporan; tidak ada util pemetaan terpusat. | beberapa layar | PK-07 — ditutup di sisi Flutter (21 November 2026), implemented dan verified locally; belum diuji perangkat. Bukti: `test/utils/app_error_message_test.dart`, `test/architecture/no_raw_error_text_test.dart` |
 | P-21 | Batas percobaan PIN absensi dihitung di client. Fase A PK-06a selesai: `attendance_screen.dart` memakai PIN pad + hasil server dan kunci 30 detik klien dihapus. | `attendance_screen.dart` | PK-06a |
 | P-22 | **Ditutup di sisi Flutter (PK-04b, 17 November 2026):** menu Cabang tampil bila `canManage` atau pengguna memiliki lebih dari satu cabang, dan ganti cabang memakai keanggotaan server, bukan `canManage`. | `app_navigation.dart`, `branch_management_screen.dart`, `branch_provider_test.dart` | Selesai untuk Flutter; model otorisasi server tidak diubah | PK-04 |
-| P-23 | Tidak ada layar kelola kategori produk (ubah nama, nonaktifkan). | — | PK-08 |
+| P-23 | Tidak ada layar kelola kategori produk (ubah nama, nonaktifkan). | `manage_product_categories_screen.dart` | PK-08 `verified locally` |
 | P-24 | Tidak ada ubah nama, email, atau sandi saat sudah login. | `Detail Akun` read-only | kelas 2 |
 | P-25 | Versi aplikasi di drawer di-hard-code; tidak ada indikator status online seperti di aplikasi referensi [ref]. | `app_drawer.dart` | kelas 2 |
 
@@ -487,7 +487,8 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 
 ### D-12. Hapus produk
 
-- **Rekomendasi:** default **nonaktifkan**. Hapus permanen hanya bila produk belum pernah muncul di transaksi, mutasi stok, atau pembelian; server menolak selain itu.
+- **Keputusan PO:** utamakan nonaktifkan. Pemilik dan Manajer dapat mengaktifkan kembali atau menghapus permanen. Server menolak hapus jika masih ada rujukan dari transaksi, mutasi stok (termasuk saldo awal), pembelian, penerimaan, opname, atau pesanan tersimpan yang masih hidup di cabang itu.
+- **Status:** PK-08 Fase A `verified locally`; Fase B belum dijalankan.
 
 ### D-13. Kebijakan PIN
 

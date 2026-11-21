@@ -289,6 +289,9 @@ class _PurchaseFormScreenState extends ConsumerState<PurchaseFormScreen> {
 
   Widget _buildLine(int index, List<Product> products) {
     final line = _lines[index];
+    final choices = products
+        .where((product) => product.isActive || product.id == line.productId)
+        .toList();
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -313,11 +316,13 @@ class _PurchaseFormScreenState extends ConsumerState<PurchaseFormScreen> {
                       isDense: true,
                     ),
                     items: [
-                      for (final product in products)
+                      for (final product in choices)
                         DropdownMenuItem(
                           value: product.id,
                           child: Text(
-                            product.name,
+                            product.isActive
+                                ? product.name
+                                : '${product.name} (Nonaktif)',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),

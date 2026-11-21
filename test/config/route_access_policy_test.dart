@@ -81,6 +81,7 @@ void main() {
       '/products': all,
       '/products/create': ownerManagerWarehouse,
       '/products/edit/product-1': ownerManagerWarehouse,
+      '/products/categories': ownerManagerWarehouse,
       '/all-transactions': ownerManagerCashier,
       '/rekap-kas': ownerManagerCashier,
       '/rekap-kas/tambah': ownerManagerCashier,

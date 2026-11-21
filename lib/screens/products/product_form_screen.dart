@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/product_provider.dart';
@@ -10,9 +11,11 @@ import '../../providers/inventory_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../models/product.dart';
+import '../../models/product_category.dart';
 import '../../models/store_member.dart';
 import '../../config/app_constants.dart';
 import '../../features/business_onboarding/providers/business_types_provider.dart';
+import '../../utils/app_error_message.dart';
 
 /// Payload update produk dari field yang berubah saja.
 ///
@@ -26,6 +29,7 @@ Map<String, dynamic> buildProductUpdatePayload(
   final current = <String, dynamic>{
     'name': existing.name,
     'category': existing.category,
+    'category_id': existing.categoryId,
     'price': existing.price,
     'description': existing.description,
     'track_stock': existing.trackStock,
@@ -38,9 +42,13 @@ Map<String, dynamic> buildProductUpdatePayload(
     'is_active': existing.isActive,
   };
 
+  final sameCategorySelection =
+      existing.categoryId != null &&
+      candidate['category_id'] == existing.categoryId;
   return {
     for (final entry in candidate.entries)
       if (entry.key != 'created_by' &&
+          !(entry.key == 'category' && sameCategorySelection) &&
           (!current.containsKey(entry.key) ||
               current[entry.key] != entry.value))
         entry.key: entry.value,
@@ -76,6 +84,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   bool _serviceTouched = false;
   bool _isActive = true;
   Product? _existingProduct;
+  String? _selectedCategoryId;
 
   bool get isEditing => widget.productId != null;
 
@@ -94,16 +103,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   bool get _canEditPrice =>
       !isEditing || (_access?.can(Perm.productsPriceEdit) ?? false);
 
-  /// Belum ada izin `products.delete`; cerminkan batas role O/M dari matriks.
-  bool get _canDelete =>
-      const {StoreRole.owner, StoreRole.manager}.contains(_access?.role);
-
-  /// Saran kategori dari organization; fallback ke seed lama bila belum termuat.
-  List<String> get _categoryNames {
-    final categories = ref.watch(productCategoriesProvider).value;
-    if (categories == null || categories.isEmpty) return AppCategories.all;
-    return categories.map((category) => category.name).toList();
-  }
+  bool get _canDelete => _access?.can(Perm.productsDelete) ?? false;
 
   /// Produk lama yang sebelumnya TIDAK melacak stok. Saat stok baru
   /// diaktifkan, kasir harus bisa mengisi stok awal (bukan read-only).
@@ -182,14 +182,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   }
 
   Future<void> _handleSave() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
     final userId = ref.read(currentUserProvider)?.id;
     var data = <String, dynamic>{
       'name': _nameController.text.trim(),
-      'category': _categoryController.text.trim(),
       'price': int.parse(_priceController.text.trim()),
       'description': _descriptionController.text.trim().isEmpty
           ? null
@@ -208,8 +207,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       'purchase_price': int.tryParse(_purchasePriceController.text.trim()),
       'min_stock': int.tryParse(_minStockController.text.trim()) ?? 0,
       'is_service': _isService,
-      'is_active': _isActive,
     };
+    final category = _categoryController.text.trim();
+    if (!isEditing ||
+        category != _existingProduct!.category ||
+        _selectedCategoryId != null) {
+      data['category'] = category;
+      data['category_id'] = _selectedCategoryId;
+    }
 
     // Stok awal saat MEMBUAT produk ikut pada insert (server mencatatnya
     // sebagai mutasi `opening_balance`). Saat EDIT, `current_stock` tidak
@@ -250,9 +255,10 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       if (adjustError != null) errorMessage = adjustError;
     }
 
+    if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (errorMessage == null && mounted) {
+    if (errorMessage == null) {
       final messenger = ScaffoldMessenger.of(context);
       _leaveForm();
       messenger.showSnackBar(
@@ -267,10 +273,10 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       );
-    } else if (mounted) {
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Terjadi kesalahan:\n$errorMessage'),
+          content: Text(errorMessage),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -279,54 +285,98 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
-  void _handleDelete() {
-    showDialog(
+  Future<void> _changeStatus(bool active) async {
+    if (_isLoading || !isEditing || !_canDelete) return;
+    setState(() => _isLoading = true);
+    final error = await ref.read(productsProvider.notifier).updateProduct(
+      widget.productId!,
+      {'is_active': active},
+    );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      if (error == null) _isActive = active;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              (active ? 'Produk diaktifkan kembali.' : 'Produk dinonaktifkan.'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleDelete() async {
+    if (_isLoading || !_canDelete) return;
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Text(
-          'Hapus Produk',
-          style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold),
-        ),
+        title: Text('Hapus ${_existingProduct!.name}?'),
+        scrollable: true,
         content: const Text(
-          'Apakah Anda yakin ingin menghapus produk ini?',
-          style: TextStyle(fontFamily: 'Inter'),
+          'Produk akan dihapus dan tidak bisa dikembalikan. '
+          'Produk yang sudah dipakai hanya bisa dinonaktifkan.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Batal',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await ref
-                  .read(productsProvider.notifier)
-                  .deleteProduct(widget.productId!);
-              if (mounted) {
-                final messenger = ScaffoldMessenger.of(context);
-                _leaveForm();
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('Produk berhasil dihapus'),
-                    backgroundColor: AppColors.success,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Hapus'),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus permanen'),
           ),
         ],
       ),
     );
+    if (!mounted || confirmed != true || !_canDelete) return;
+    setState(() => _isLoading = true);
+    try {
+      await ref
+          .read(productsProvider.notifier)
+          .deleteProduct(widget.productId!);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      _leaveForm();
+      messenger.showSnackBar(const SnackBar(content: Text('Produk dihapus.')));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (error is PostgrestException &&
+          error.code == '23514' &&
+          error.details == 'PK08_PRODUCT_IN_USE') {
+        final deactivate = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Produk tidak bisa dihapus'),
+            content: Text(
+              _isActive
+                  ? userMessage(error)
+                  : 'Produk ini sudah pernah dipakai dan sudah nonaktif.',
+            ),
+            scrollable: true,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Kembali'),
+              ),
+              if (_isActive)
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Nonaktifkan'),
+                ),
+            ],
+          ),
+        );
+        if (mounted && deactivate == true) await _changeStatus(false);
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(userMessage(error))));
+      }
+    }
   }
 
   Widget _buildLabel(String text) {
@@ -345,6 +395,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   @override
   Widget build(BuildContext context) {
     final storeInventoryEnabled = ref.watch(settingsProvider).inventoryEnabled;
+    final categories =
+        ref.watch(productCategoriesProvider).value ?? const <ProductCategory>[];
+    final categoryIsInactive = categories.any(
+      (category) =>
+          !category.isActive &&
+          (_existingProduct?.categoryId == category.id ||
+              (_existingProduct?.categoryId == null &&
+                  _existingProduct?.category == category.name)) &&
+          _categoryController.text == _existingProduct?.category,
+    );
     final setupDefaults = ref.watch(storeSetupDefaultsProvider).value;
     // Produk baru mengikuti kelompok tokonya; sentuhan pengguna tidak ditimpa.
     if (!isEditing && !_serviceTouched && setupDefaults != null) {
@@ -429,6 +489,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   const SizedBox(height: 4),
                   TextFormField(
                     controller: _categoryController,
+                    onChanged: (_) =>
+                        setState(() => _selectedCategoryId = null),
                     textCapitalization: TextCapitalization.words,
                     style: const TextStyle(
                       fontFamily: 'Inter',
@@ -438,21 +500,30 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     decoration: InputDecoration(
                       hintText: 'Ketik nama kategori',
                       hintStyle: const TextStyle(color: AppColors.textMuted),
-                      suffixIcon: PopupMenuButton<String>(
+                      helperText: categoryIsInactive
+                          ? 'Kategori nonaktif'
+                          : null,
+                      suffixIcon: PopupMenuButton<ProductCategory>(
+                        enabled: categories.any(
+                          (category) => category.isActive,
+                        ),
                         tooltip: 'Pilih kategori yang ada',
                         icon: const Icon(
                           Icons.keyboard_arrow_down,
                           color: AppColors.goldBase,
                         ),
-                        onSelected: (value) => _categoryController.text = value,
-                        itemBuilder: (context) => _categoryNames
-                            .map(
-                              (name) => PopupMenuItem<String>(
-                                value: name,
-                                child: Text(name),
+                        onSelected: (category) => setState(() {
+                          _selectedCategoryId = category.id;
+                          _categoryController.text = category.name;
+                        }),
+                        itemBuilder: (_) => [
+                          for (final category in categories)
+                            if (category.isActive)
+                              PopupMenuItem(
+                                value: category,
+                                child: Text(category.name),
                               ),
-                            )
-                            .toList(),
+                        ],
                       ),
                       border: const UnderlineInputBorder(
                         borderSide: BorderSide(color: AppColors.border),
@@ -645,27 +716,22 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       ),
                     ],
                   ),
-                  if (isEditing)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Produk aktif (tampil di kasir)',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 15,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Switch(
-                          value: _isActive,
-                          activeThumbColor: AppColors.goldBase,
-                          onChanged: (value) =>
-                              setState(() => _isActive = value),
-                        ),
-                      ],
+                  if (isEditing && _canDelete)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        _isActive
+                            ? 'Produk aktif (tampil di kasir)'
+                            : 'Produk nonaktif',
+                      ),
+                      subtitle: Text(
+                        _isActive ? 'Nonaktifkan' : 'Aktifkan kembali',
+                      ),
+                      value: _isActive,
+                      onChanged: _isLoading ? null : _changeStatus,
                     ),
+                  if (isEditing && !_canDelete && !_isActive)
+                    const Text('Produk nonaktif'),
                   const SizedBox(height: 32),
 
                   // HARGA
@@ -950,23 +1016,18 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
-                  onPressed: _handleDelete,
+                  onPressed: _isLoading ? null : _handleDelete,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.error,
+                    foregroundColor: Theme.of(
+                      context,
+                    ).colorScheme.onErrorContainer,
                     side: const BorderSide(color: AppColors.error),
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  child: Text(
-                    'HAPUS PRODUK',
-                    style: GoogleFonts.playfairDisplay(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
+                  child: const Text('Hapus permanen'),
                 ),
               ),
               const SizedBox(height: 12),

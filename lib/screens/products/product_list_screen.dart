@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../config/route_access_policy.dart';
 import 'package:go_router/go_router.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/currency_formatter.dart';
 import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
-import '../../config/app_constants.dart';
 import '../../models/product.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/rbac_provider.dart';
@@ -23,6 +23,7 @@ class ProductListScreen extends ConsumerStatefulWidget {
 
 class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   final TextEditingController _searchController = TextEditingController();
+  bool _showInactive = false;
 
   @override
   void dispose() {
@@ -33,11 +34,21 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   @override
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(productsProvider);
-    final selectedCategory = ref.watch(catalogCategoryProvider);
-    final categoriesAsync = ref.watch(productCategoriesProvider);
-    final categoryNames = categoriesAsync.value?.isNotEmpty == true
-        ? categoriesAsync.value!.map((category) => category.name).toList()
-        : AppCategories.all;
+    final canManage = canWidget(ref, Perm.productsManage);
+    final showInactive = canManage && _showInactive;
+    final available = productsAsync.whenData(
+      (products) => products
+          .where((product) => product.isActive != showInactive)
+          .toList(),
+    );
+    final options = categoryOptions(
+      available.value ?? const [],
+      ref.watch(productCategoriesProvider).value ?? const [],
+    );
+    final selection = ref.watch(catalogCategoryProvider);
+    final selectedCategory = options.any((option) => option.key == selection)
+        ? selection
+        : null;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -66,9 +77,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        productsAsync.when(
+                        available.when(
                           data: (products) => Text(
-                            '${products.length} menu tersedia',
+                            '${products.length} produk ${showInactive ? 'nonaktif' : 'aktif'}',
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.textSecondary,
@@ -105,6 +116,34 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 ],
               ),
             ),
+
+            if (canManage)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Aktif'),
+                      selected: !showInactive,
+                      onSelected: (_) => setState(() => _showInactive = false),
+                    ),
+                    ChoiceChip(
+                      label: const Text('Nonaktif'),
+                      selected: showInactive,
+                      onSelected: (_) => setState(() => _showInactive = true),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () => context.push(productCategoriesRoute),
+                      child: const Text('Kelola kategori'),
+                    ),
+                  ],
+                ),
+              ),
 
             // Search
             Padding(
@@ -180,15 +219,15 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     () =>
                         ref.read(catalogCategoryProvider.notifier).select(null),
                   ),
-                  for (final name in categoryNames)
+                  for (final option in options)
                     Padding(
                       padding: const EdgeInsets.only(left: 24),
                       child: _categoryTab(
-                        name,
-                        selectedCategory == name,
+                        option.value,
+                        selectedCategory == option.key,
                         () => ref
                             .read(catalogCategoryProvider.notifier)
-                            .select(name),
+                            .select(option.key),
                       ),
                     ),
                 ],
@@ -197,12 +236,12 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
 
             // Product list
             Expanded(
-              child: productsAsync.when(
+              child: available.when(
                 data: (products) {
                   var filteredProducts = products;
                   if (selectedCategory != null) {
                     filteredProducts = filteredProducts
-                        .where((p) => p.category == selectedCategory)
+                        .where((p) => p.categoryKey == selectedCategory)
                         .toList();
                   }
 
@@ -226,15 +265,18 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                             color: AppColors.textSecondary,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'Produk tidak ditemukan',
-                            style: TextStyle(
+                          Text(
+                            showInactive && searchQuery.isEmpty
+                                ? 'Belum ada produk nonaktif.'
+                                : 'Produk tidak ditemukan',
+                            style: const TextStyle(
                               fontSize: 16,
                               color: AppColors.textSecondary,
                             ),
                           ),
                           if (searchQuery.isEmpty &&
-                              canWidget(ref, Perm.productsManage)) ...[
+                              canManage &&
+                              !showInactive) ...[
                             const SizedBox(height: 16),
                             ElevatedButton.icon(
                               onPressed: () => context.push('/products/create'),
@@ -258,7 +300,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       onRefresh: () async {
                         ref.read(productsProvider.notifier).loadProducts();
                       },
-                      child: _buildProductGrid(context, filteredProducts),
+                      child: _buildProductGrid(
+                        context,
+                        filteredProducts,
+                        canManage,
+                      ),
                     );
                   }
 
@@ -291,8 +337,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                             ],
                           ),
                           child: InkWell(
-                            onTap: () =>
-                                context.push('/products/edit/${product.id}'),
+                            onTap: canManage
+                                ? () => context.push(
+                                    '/products/edit/${product.id}',
+                                  )
+                                : null,
                             borderRadius: BorderRadius.circular(16),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -315,6 +364,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
+                                        if (!product.isActive)
+                                          const Text('Nonaktif'),
                                         const SizedBox(height: 4),
                                         Text(
                                           product.category,
@@ -338,11 +389,12 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Icon(
-                                    Icons.chevron_right,
-                                    size: 18,
-                                    color: AppColors.textSecondary,
-                                  ),
+                                  if (canManage)
+                                    const Icon(
+                                      Icons.chevron_right,
+                                      size: 18,
+                                      color: AppColors.textSecondary,
+                                    ),
                                 ],
                               ),
                             ),
@@ -371,7 +423,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
 
   /// Grid produk untuk tablet: 3 kolom di tablet portrait, 4 kolom di
   /// landscape lebar. Kartu memuat nama, kategori, harga, dan badge stok.
-  Widget _buildProductGrid(BuildContext context, List<Product> products) {
+  Widget _buildProductGrid(
+    BuildContext context,
+    List<Product> products,
+    bool canManage,
+  ) {
     final inventoryEnabled = ref.watch(settingsProvider).inventoryEnabled;
     final columns = context.isTabletLandscape ? 3 : 2;
 
@@ -386,7 +442,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             crossAxisCount: count,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 132,
+            mainAxisExtent:
+                132 +
+                (MediaQuery.textScalerOf(context).scale(30) - 30).clamp(0, 60),
           ),
           itemCount: products.length,
           itemBuilder: (context, index) {
@@ -394,7 +452,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             return _ProductGridCard(
               product: product,
               inventoryEnabled: inventoryEnabled,
-              onTap: () => context.push('/products/edit/${product.id}'),
+              onTap: canManage
+                  ? () => context.push('/products/edit/${product.id}')
+                  : null,
             );
           },
         );
@@ -444,11 +504,12 @@ class _ProductGridCard extends StatelessWidget {
 
   final Product product;
   final bool inventoryEnabled;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final showStock = inventoryEnabled && product.trackStock;
+    final showStock =
+        inventoryEnabled && product.trackStock && product.isActive;
     final isOut = showStock && product.currentStock <= 0;
     final isLow =
         showStock && product.currentStock > 0 && product.currentStock <= 5;
@@ -486,7 +547,7 @@ class _ProductGridCard extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   _badge(
-                    label: product.category,
+                    label: product.isActive ? product.category : 'Nonaktif',
                     background: const Color(0xFFF1F5F9),
                     foreground: AppColors.textSecondary,
                   ),
@@ -521,11 +582,12 @@ class _ProductGridCard extends StatelessWidget {
                       color: AppColors.goldBase,
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: AppColors.textSecondary,
-                  ),
+                  if (onTap != null)
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
                 ],
               ),
             ],

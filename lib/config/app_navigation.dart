@@ -228,6 +228,15 @@ const appDestinations = <AppDestination>[
     group: AppDestinationGroup.management,
   ),
   AppDestination(
+    icon: Icons.category_outlined,
+    activeIcon: Icons.category,
+    label: 'Kategori Produk',
+    route: productCategoriesRoute,
+    patterns: [RoutePattern(productCategoriesRoute)],
+    anyOf: {Perm.productsManage},
+    group: AppDestinationGroup.management,
+  ),
+  AppDestination(
     icon: Icons.store_mall_directory_outlined,
     activeIcon: Icons.store_mall_directory_rounded,
     label: 'Cabang',

@@ -163,10 +163,10 @@ test('PK-04a A: pengeluaran memakai izin expenses.record/expenses.manage', async
     const rows = await permissionRows(db);
     const has = (role, permission) =>
       rows.some((r) => r.role === role && r.permission === permission);
-    assert.equal(rows.length, 76, 'jumlah baris store_role_permissions');
+    assert.equal(rows.length, 78, 'jumlah baris store_role_permissions');
     assert.equal(
       new Set(rows.map((r) => r.permission)).size,
-      28,
+      29,
       'jumlah izin unik',
     );
     assert.equal(has('owner', 'expenses.record'), true);
@@ -1579,7 +1579,10 @@ test('PK-04a I: audit aksi yang belum tercatat', async (t) => {
 // ── J. Replay migration + preflight ────────────────────────────────────────
 
 test('PK-04a J: migration idempoten (replay dua kali) dan preflight aman', async () => {
-  const { db } = await createDb();
+  // PK-04a's preflight is tied to its own permission counts.
+  const { db } = await createDb({
+    skipFiles: ['20261123000000_phase2_19_product_lifecycle.sql'],
+  });
   const migration = await readFile(new URL(MIGRATION_FILE, migrationsUrl), 'utf8');
 
   await db.exec(migration);

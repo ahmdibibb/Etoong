@@ -2,6 +2,7 @@ class Product {
   final String id;
   final String name;
   final String category;
+  final String? categoryId;
   final int price;
   final String? description;
   final String? createdBy;
@@ -44,6 +45,7 @@ class Product {
     required this.id,
     required this.name,
     required this.category,
+    this.categoryId,
     required this.price,
     this.description,
     this.createdBy,
@@ -67,6 +69,7 @@ class Product {
       id: json['id'] as String,
       name: json['name'] as String,
       category: json['category'] as String,
+      categoryId: json['category_id'] as String?,
       price: json['price'] as int,
       description: json['description'] as String?,
       createdBy: json['created_by'] as String?,
@@ -121,6 +124,7 @@ class Product {
     'store_id': storeId,
     'name': name,
     'category': category,
+    if (categoryId != null) 'category_id': categoryId,
     'price': price,
     'description': description,
     'created_by': createdBy,
@@ -142,6 +146,7 @@ class Product {
     String? id,
     String? name,
     String? category,
+    String? categoryId,
     int? price,
     String? description,
     String? createdBy,
@@ -163,6 +168,7 @@ class Product {
       id: id ?? this.id,
       name: name ?? this.name,
       category: category ?? this.category,
+      categoryId: categoryId ?? this.categoryId,
       price: price ?? this.price,
       description: description ?? this.description,
       createdBy: createdBy ?? this.createdBy,
@@ -184,6 +190,9 @@ class Product {
 
   /// Produk dianggap melacak stok bila `track_stock` aktif dan bukan jasa.
   bool get tracksInventory => trackStock && !isService;
+
+  String get categoryKey =>
+      categoryId == null ? 'name:$category' : 'id:$categoryId';
 
   /// Stok menipis (hanya relevan untuk produk yang dilacak).
   bool get isLowStock =>

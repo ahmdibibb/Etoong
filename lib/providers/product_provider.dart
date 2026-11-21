@@ -6,12 +6,10 @@ import '../utils/app_error_message.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
 
-// Service providers
 final productServiceProvider = Provider<ProductService>(
   (ref) => ProductService(),
 );
 
-// Products list provider
 class ProductsNotifier extends AsyncNotifier<List<Product>> {
   @override
   Future<List<Product>> build() async {
@@ -33,6 +31,7 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.createProduct(data);
       ref.invalidateSelf();
+      ref.invalidate(productCategoriesProvider);
       return null;
     } catch (e) {
       AppLogger.error('Error creating product: $e', tag: 'ProductProvider');
@@ -45,6 +44,9 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       final service = ref.read(productServiceProvider);
       await service.updateProduct(id, data);
       ref.invalidateSelf();
+      if (data.containsKey('category') || data.containsKey('category_id')) {
+        ref.invalidate(productCategoriesProvider);
+      }
       return null;
     } catch (e) {
       AppLogger.error('Error updating product: $e', tag: 'ProductProvider');
@@ -52,16 +54,10 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
     }
   }
 
-  Future<bool> deleteProduct(String id) async {
-    try {
-      final service = ref.read(productServiceProvider);
-      await service.deleteProduct(id);
-      ref.invalidateSelf();
-      return true;
-    } catch (e) {
-      AppLogger.error('Error deleting product: $e', tag: 'ProductProvider');
-      return false;
-    }
+  Future<void> deleteProduct(String id) async {
+    await ref.read(productServiceProvider).deleteProduct(id);
+    ref.invalidateSelf();
+    ref.invalidate(productCategoriesProvider);
   }
 }
 
@@ -69,20 +65,96 @@ final productsProvider = AsyncNotifierProvider<ProductsNotifier, List<Product>>(
   ProductsNotifier.new,
 );
 
-/// Jumlah produk diturunkan langsung dari productsProvider secara reaktif.
-/// Tidak ada query count terpisah dan bebas dari circular dependency.
-final productCountProvider = Provider<AsyncValue<int>>((ref) {
-  return ref.watch(productsProvider).whenData((products) => products.length);
+class CheckoutProductRejections extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(authEpochProvider);
+    ref.listen(productsProvider, (_, next) {
+      final loaded = next.asData?.value;
+      if (loaded == null || next.isLoading || state.isEmpty) return;
+      final active = {
+        for (final product in loaded)
+          if (product.isActive) product.id,
+      };
+      state = state.difference(active);
+    });
+    return {};
+  }
+
+  void markInactive(String id) => state = {...state, id};
+}
+
+final checkoutProductRejectionsProvider =
+    NotifierProvider<CheckoutProductRejections, Set<String>>(
+      CheckoutProductRejections.new,
+    );
+
+final activeProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
+  final rejected = ref.watch(checkoutProductRejectionsProvider);
+  return ref
+      .watch(productsProvider)
+      .whenData(
+        (products) => products
+            .where(
+              (product) => product.isActive && !rejected.contains(product.id),
+            )
+            .toList(),
+      );
 });
 
-/// Kategori produk organization aktif. Dipakai filter POS, tab katalog, dan
-/// saran kategori pada form produk.
-class ProductCategoriesNotifier
-    extends AsyncNotifier<List<ProductCategory>> {
+final inactiveProductIdsProvider = Provider<Set<String>>((ref) {
+  final products = ref.watch(productsProvider).value ?? const <Product>[];
+  return {
+    ...ref.watch(checkoutProductRejectionsProvider),
+    for (final product in products)
+      if (!product.isActive) product.id,
+  };
+});
+
+List<MapEntry<String, String>> categoryOptions(
+  Iterable<Product> products,
+  Iterable<ProductCategory> categories,
+) {
+  final names = {for (final category in categories) category.id: category.name};
+  final options = <String, String>{};
+  for (final product in products) {
+    options.putIfAbsent(
+      product.categoryKey,
+      () => names[product.categoryId] ?? product.category,
+    );
+  }
+  return options.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+}
+
+final productCountProvider = Provider<AsyncValue<int>>((ref) {
+  return ref
+      .watch(activeProductsProvider)
+      .whenData((products) => products.length);
+});
+
+class ProductCategoriesNotifier extends AsyncNotifier<List<ProductCategory>> {
   @override
   Future<List<ProductCategory>> build() async {
     ref.watch(authEpochProvider);
     return ref.watch(productServiceProvider).fetchCategories();
+  }
+
+  Future<void> createCategory(String name) async {
+    await ref.read(productServiceProvider).createCategory(name);
+    ref.invalidateSelf();
+  }
+
+  Future<void> renameCategory(String id, String name) async {
+    await ref.read(productServiceProvider).renameCategory(id, name);
+    ref.invalidateSelf();
+    ref.invalidate(productsProvider);
+    ref.read(posCategoryProvider.notifier).select(null);
+    ref.read(catalogCategoryProvider.notifier).select(null);
+  }
+
+  Future<void> setCategoryActive(String id, bool active) async {
+    await ref.read(productServiceProvider).setCategoryActive(id, active);
+    ref.invalidateSelf();
   }
 }
 
@@ -135,15 +207,16 @@ final posSearchQueryProvider = NotifierProvider<SearchQueryNotifier, String>(
 );
 
 final filteredProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
-  final productsAsync = ref.watch(productsProvider);
+  final productsAsync = ref.watch(activeProductsProvider);
   final category = ref.watch(posCategoryProvider);
   final query = ref.watch(posSearchQueryProvider).toLowerCase();
 
   return productsAsync.whenData((products) {
     var filtered = products;
 
-    if (category != null && category.isNotEmpty) {
-      filtered = filtered.where((p) => p.category == category).toList();
+    if (category != null &&
+        products.any((product) => product.categoryKey == category)) {
+      filtered = filtered.where((p) => p.categoryKey == category).toList();
     }
 
     if (query.isNotEmpty) {

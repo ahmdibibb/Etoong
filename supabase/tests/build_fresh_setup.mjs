@@ -189,6 +189,8 @@ const expectFns = [
   'apply_business_template','get_store_setup_defaults',
   'list_stale_unverified_accounts','assert_business_owner',
   'canonical_business_type_code','legacy_business_type_code',
+  'create_product_category_v1','rename_product_category_v1','set_product_category_active_v1',
+  'list_product_categories_v1','delete_product_v1','pk08_guard_product_status','pk08_require_active_product',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);

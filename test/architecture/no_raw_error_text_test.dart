@@ -10,9 +10,6 @@ const _allowed = <String, String>{
   'lib/screens/auth/register_screen.dart:68':
       'errorMessage di sini adalah String hasil AuthNotifier.signUp, '
           'sudah dipetakan userMessage di providers/auth_provider.dart',
-  'lib/screens/products/product_form_screen.dart:273':
-      'errorMessage di sini adalah String hasil productsProvider atau '
-          'stockAdjustmentProvider, sudah dipetakan userMessage',
 };
 
 final _errorInterpolation = RegExp(

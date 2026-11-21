@@ -79,7 +79,7 @@ function diffSets(left, right) {
   return [...left].filter((item) => !right.has(item)).sort();
 }
 
-test('PK-04a paritas: seed server = matriks klien (28 izin, 76 baris)', async () => {
+test('Paritas: seed server = matriks klien (29 izin, 78 baris)', async () => {
   const { db } = await createPhase2Database();
   const serverRows = (
     await db.query(
@@ -119,8 +119,8 @@ test('PK-04a paritas: seed server = matriks klien (28 izin, 76 baris)', async ()
   }
 
   const allPermissions = new Set(serverRows.map((row) => row.permission));
-  assert.equal(allPermissions.size, 28, 'jumlah izin unik');
-  assert.equal(serverRows.length, 76, 'jumlah baris seed');
+  assert.equal(allPermissions.size, 29, 'jumlah izin unik');
+  assert.equal(serverRows.length, 78, 'jumlah baris seed');
   assert.equal(
     new Set(serverRows.map((row) => row.role)).size,
     5,

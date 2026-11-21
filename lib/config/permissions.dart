@@ -21,6 +21,7 @@ class Perm {
 
   static const String productsManage = 'products.manage';
   static const String productsPriceEdit = 'products.price.edit';
+  static const String productsDelete = 'products.delete';
 
   static const String purchasingManage = 'purchasing.manage';
   static const String purchasingReceive = 'purchasing.receive';
@@ -58,6 +59,7 @@ class Perm {
     reportsView: 'Melihat laporan',
     productsManage: 'Kelola produk',
     productsPriceEdit: 'Mengubah harga jual',
+    productsDelete: 'Menonaktifkan dan menghapus produk',
     purchasingManage: 'Kelola pembelian',
     purchasingReceive: 'Menerima barang',
     inventoryView: 'Melihat stok & mutasi',
@@ -92,6 +94,7 @@ class Perm {
       reportsView,
       productsManage,
       productsPriceEdit,
+      productsDelete,
       purchasingManage,
       purchasingReceive,
       inventoryView,
@@ -120,6 +123,7 @@ class Perm {
       reportsView,
       productsManage,
       productsPriceEdit,
+      productsDelete,
       purchasingManage,
       purchasingReceive,
       inventoryView,

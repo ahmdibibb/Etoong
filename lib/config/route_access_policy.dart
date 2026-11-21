@@ -117,6 +117,7 @@ class RouteAccessPolicy {
 
 const _rekapKasAnyOf = {Perm.reportsView, Perm.expensesRecord};
 const _purchasingAnyOf = {Perm.purchasingManage, Perm.purchasingReceive};
+const productCategoriesRoute = '/products/categories';
 const _shiftAnyOf = {
   Perm.shiftOpen,
   Perm.shiftClose,
@@ -135,6 +136,10 @@ final defaultRouteAccessPolicy = RouteAccessPolicy(const [
   ),
   RouteAccessRule(
     pattern: RoutePattern('/products/edit/:id'),
+    anyOf: {Perm.productsManage},
+  ),
+  RouteAccessRule(
+    pattern: RoutePattern(productCategoriesRoute),
     anyOf: {Perm.productsManage},
   ),
   RouteAccessRule(

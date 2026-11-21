@@ -5,6 +5,7 @@ import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/stock_opname_provider.dart';
+import '../../../providers/product_provider.dart';
 import '../../../models/stock_opname_item.dart';
 import '../../../models/stock_opname_session.dart';
 import '../../../services/stock_opname_service.dart';
@@ -51,9 +52,7 @@ class _StockOpnameReviewScreenState
       body: SafeArea(
         child: sessionAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: Text(userMessage(error)),
-          ),
+          error: (error, _) => Center(child: Text(userMessage(error))),
           data: (session) => Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -260,7 +259,9 @@ class _StockOpnameReviewScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.productName,
+                  ref.watch(inactiveProductIdsProvider).contains(item.productId)
+                      ? '${item.productName} (Nonaktif)'
+                      : item.productName,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),

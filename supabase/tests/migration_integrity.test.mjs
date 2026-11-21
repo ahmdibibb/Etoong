@@ -81,6 +81,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261120000000_phase2_16_registered_devices.sql',
     '20261121000000_phase2_17_auto_lock_grant.sql',
     '20261122000000_phase2_18_business_types.sql',
+    '20261123000000_phase2_19_product_lifecycle.sql',
   ];
   assert.deepEqual(files, expected);
 

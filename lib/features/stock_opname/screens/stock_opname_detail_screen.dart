@@ -7,6 +7,7 @@ import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/stock_opname_provider.dart';
+import '../../../providers/product_provider.dart';
 import '../../../models/stock_opname_session.dart';
 import '../../../models/stock_opname_item.dart';
 import '../../../services/stock_opname_service.dart';
@@ -329,7 +330,11 @@ class _StockOpnameDetailScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.productName,
+                        ref
+                                .watch(inactiveProductIdsProvider)
+                                .contains(item.productId)
+                            ? '${item.productName} (Nonaktif)'
+                            : item.productName,
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,

@@ -44,6 +44,7 @@ import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/pos/cart_screen.dart';
 import '../screens/pos/pos_screen.dart';
+import '../screens/products/manage_product_categories_screen.dart';
 import '../screens/products/product_form_screen.dart';
 import '../screens/products/product_list_screen.dart';
 import '../screens/reports/report_screen.dart';
@@ -202,6 +203,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/products',
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: ProductListScreen()),
+          ),
+          GoRoute(
+            path: productCategoriesRoute,
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: ManageProductCategoriesScreen()),
           ),
           GoRoute(
             path: '/rekap-kas',

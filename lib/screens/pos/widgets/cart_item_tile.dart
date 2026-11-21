@@ -4,14 +4,16 @@ import '../../../utils/currency_formatter.dart';
 
 class CartItemTile extends StatelessWidget {
   final CartItem item;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   final VoidCallback onRemove;
+  final bool isInactive;
 
   const CartItemTile({
     super.key,
     required this.item,
     required this.onAdd,
     required this.onRemove,
+    this.isInactive = false,
   });
 
   static const Color _textPrimary = Color(0xFF0F172A);
@@ -53,6 +55,7 @@ class CartItemTile extends StatelessWidget {
                     height: 1.25,
                   ),
                 ),
+                if (isInactive) const Text('Produk nonaktif'),
                 const SizedBox(height: 4),
                 Text(
                   '@ ${formatCurrency(item.product.price)}',
@@ -115,12 +118,13 @@ class CartItemTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _stepperBtn(
-                      icon: Icons.add_rounded,
-                      color: _textPrimary,
-                      onTap: onAdd,
-                      tooltip: 'Tambah jumlah',
-                    ),
+                    if (onAdd != null)
+                      _stepperBtn(
+                        icon: Icons.add_rounded,
+                        color: _textPrimary,
+                        onTap: onAdd!,
+                        tooltip: 'Tambah jumlah',
+                      ),
                   ],
                 ),
               ),

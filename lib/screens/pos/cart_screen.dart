@@ -369,6 +369,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
+    final blockedProducts = ref.watch(blockedCartProductIdsProvider);
     final cartTotal = ref.watch(cartTotalProvider);
     final settings = ref.watch(settingsProvider);
     final totals = ref.watch(ticketTotalsProvider);
@@ -547,15 +548,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         final item = cart[index];
                         return CartItemTile(
                           item: item,
-                          onAdd: () => ref
-                              .read(cartProvider.notifier)
-                              .addItem(
-                                item.product,
-                                checkStock:
-                                    settings.inventoryEnabled &&
-                                    item.product.trackStock,
-                                availableStock: item.product.currentStock,
-                              ),
+                          isInactive: blockedProducts.contains(item.product.id),
+                          onAdd: blockedProducts.contains(item.product.id)
+                              ? null
+                              : () => ref
+                                    .read(cartProvider.notifier)
+                                    .addItem(
+                                      item.product,
+                                      checkStock:
+                                          settings.inventoryEnabled &&
+                                          item.product.trackStock,
+                                      availableStock: item.product.currentStock,
+                                    ),
                           onRemove: () => _handleRemoveItem(item.product),
                         );
                       },
@@ -1201,6 +1205,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       const SizedBox(height: 14),
 
                       // 6. ACTION BAR (Print Bill, Save Order, Pay Button)
+                      if (blockedProducts.isNotEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Keluarkan produk nonaktif sebelum membayar.',
+                          ),
+                        ),
                       Row(
                         children: [
                           _actionBtn(
@@ -1217,7 +1228,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: ElevatedButton(
-                              onPressed: _isProcessing
+                              onPressed:
+                                  _isProcessing || blockedProducts.isNotEmpty
                                   ? null
                                   : () => _handlePaymentSubmit(settings),
                               style: ElevatedButton.styleFrom(
@@ -1965,6 +1977,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     int? changeAmount,
   }) async {
     final userId = ref.read(currentUserProvider)?.id;
+    if (ref.read(blockedCartProductIdsProvider).isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Keluarkan produk nonaktif sebelum membayar.'),
+        ),
+      );
+      return;
+    }
     final register = ref.read(selectedRegisterProvider).asData?.value;
     final activeShift = ref.read(activeShiftProvider).asData?.value;
     final blockReason = checkoutRegisterShiftBlockReason(
@@ -2106,6 +2126,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       }
     } catch (e) {
       if (mounted) {
+        ref.read(cartProvider.notifier).markCheckoutRejection(e);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(userMessage(e)),

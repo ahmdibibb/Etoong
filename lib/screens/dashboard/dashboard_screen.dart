@@ -60,7 +60,7 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final products = ref.watch(productsProvider);
+    final products = ref.watch(activeProductsProvider);
     if (products.hasValue && products.requireValue.isEmpty) {
       return _buildEmptyDashboard(context, ref);
     }

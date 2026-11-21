@@ -41,13 +41,23 @@ export async function createFreshSetupDatabase() {
   snapshot = snapshot
     .split('CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;')
     .join('-- pgcrypto disediakan Supabase; test memakai shim');
-  await db.exec(snapshot);
-
-  await db.exec(`
+  const hostedAcl = `
     GRANT USAGE ON SCHEMA public, auth TO authenticated;
     GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles, public.products
       TO authenticated;
-  `);
+    GRANT SELECT ON public.stores TO authenticated;
+  `;
+  const pk08 = '\n-- ================= migrations/20261123000000_phase2_19_product_lifecycle.sql';
+  const index = snapshot.indexOf(pk08);
+  if (index < 0) {
+    await db.exec(snapshot);
+    await db.exec(hostedAcl);
+  } else {
+    // Simulate grants before their revocation in the migration under test.
+    await db.exec(snapshot.slice(0, index));
+    await db.exec(hostedAcl);
+    await db.exec(snapshot.slice(index));
+  }
 
   return db;
 }

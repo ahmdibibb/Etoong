@@ -769,6 +769,67 @@ Test lama yang berubah:
 Tidak ada test yang dihapus atau dilemahkan. Masih belum dijalankan: uji
 perangkat nyata, UAT per peran, dan smoke hosted.
 
+## PK-08 Fase A (lokal, 21 November 2026)
+
+Status: `verified locally` untuk P-16, P-23, matriks baris 21–22 dan D-12. Satu
+migration baru, 372 baris: `20261123000000_phase2_19_product_lifecycle.sql`.
+SHA-256 `5dcef2f777ff1a99e4a497909225897fd4243f9751cbf90c8b403d1bf6ac0fdd`.
+Tidak ada migration lama atau Edge Function yang berubah. Tidak ada commit,
+push, atau akses Etoong Dev.
+
+| Gate | Hasil |
+|---|---|
+| `flutter analyze` | `No issues found!` |
+| `flutter test` | 1.169 lulus, 0 gagal, tidak ada test dilewati |
+| `tool/verify.sh` (Git Bash) | Exit 0; analyzer, redaction guard, 1.169 test Flutter |
+| `npm --prefix supabase/tests test` | 513 lulus, 0 gagal, 0 dilewati (baseline 504) |
+| `npm run test:functions` | 56 lulus, 0 gagal, 0 dilewati |
+| `npm --prefix supabase/tests run build:fresh` | PASS, 47 sumber, 42 tabel, 202 nama fungsi (baseline 46/42/193) |
+| `npm --prefix supabase/tests run smoke:fresh` | PASS: shift, penjualan, checkout pesanan, stok 10→7 dan ledger |
+| `node --check supabase/tests/hosted_pk08_smoke_test.mjs` | Exit 0; tanpa persetujuan skrip berhenti sebelum HTTP (exit 2) |
+| `node --test supabase/tests/hosted_pk08_safety.test.mjs` | 4/4 dengan HTTP tiruan: ikatan manifest, tolak percobaan ulang, tolak produk asing, hapus ID tepat dan ulang cleanup |
+| `git diff --check` | Exit 0 |
+| `graphify update .` | 7.485 node, 12.045 edge, 315 komunitas. 50 file SQL dilewati (`tree_sitter_sql` tidak terpasang); migration PK-08 ditinjau dari sumber. |
+
+TDD: suite PGlite awal 0/7 saat migration belum ada, lalu 7/7. Setelah perluasan,
+PK-08 dan regresi checkout/ledger terfokus 31/31. Paritas izin merah saat klien
+belum punya `products.delete`; kini 29 izin, 78 pasangan dan himpunan peran sama.
+Flutter awal 169 lulus dan 12 gagal saat layar/rute/status belum lengkap.
+Regresi review menguji penolakan checkout dari cache, filter ID kategori dan
+payload nama usang sebelum perbaikannya. Run penuh pertama menemukan dua
+ekspektasi lama yang terkait langsung (lihat di bawah).
+
+Test lama yang berubah, tanpa menghapus skenario atau melonggarkan asersi:
+
+| Berkas | Alasan |
+|---|---|
+| `supabase/tests/migration_integrity.test.mjs` | Masukkan tepat satu versi baru ke daftar resmi. |
+| `supabase/tests/phase0_security.test.mjs` | DELETE Kasir kini harus ditolak oleh privilege; tambah bukti baris tetap utuh. |
+| `supabase/tests/phase2_role_enforcement.test.mjs` | Asersi rangkaian final 78/29; replay historis PK-04a tidak memuat PK-08 agar tetap menguji preflight 76/28 asli, dua kali. |
+| `supabase/tests/role_permissions_parity.test.mjs` | Hitungan naik ke 78/29; perbandingan himpunan server/klien tetap lengkap. |
+| `supabase/tests/fresh_setup_helpers.mjs` (fixture) | Pasang grant baseline sebelum PK-08 agar fixture tidak mengembalikan DELETE yang dicabut. |
+| `test/architecture/no_raw_error_text_test.dart` | Hapus pengecualian yang tidak lagi dipakai pada form produk, tanpa mengganti matcher. |
+| `test/config/permissions_test.dart`, `test/config/route_access_policy_test.dart` | 29 label; cek hak status/hapus dan akses rute kategori. |
+| `test/widgets/app_navigation_catalog_test.dart` | Tambah entri kategori ke ekspektasi drawer/rail untuk peran yang tepat. |
+| `test/screens/products/product_permission_test.dart` | Perbarui label hapus; uji stok/izin lama tetap, tambah status Gudang, filter nonaktif, fallback hapus dan payload kategori. |
+
+Audit antislop AFTER atas perubahan produksi dan test: buang konstanta tabel tanpa
+pemakai dan komentar yang mengulang kode; pakai ID kategori untuk filter, teks untuk
+status, tombol Material berlabel dan dialog dengan tindakan batal. Dialog kategori
+menguji tambah, ubah nama, nonaktif, aktif kembali, duplikat, Enter dan Escape.
+Widget test mencakup loading, kosong, galat/coba lagi, serta 21 konfigurasi
+lebar/skala termasuk lanskap dan nama panjang. Pengujian form menelusuri
+hapus → ditolak → nonaktif → aktif kembali. Cek warna memakai pasangan tema
+yang tercatat di desain; widget test bukan bukti lintasan Tab penuh, pembaca layar,
+atau keyboard lunak pada perangkat nyata.
+
+Tidak dijalankan: Fase B, smoke hosted (termasuk penjualan opsional), uji dua
+koneksi PostgreSQL, perangkat nyata dan UAT. PGlite membuktikan kasus serial dan
+rollback. Dua checkout pada produk terlacak yang sama dapat deadlock saat lock
+`FOR SHARE` dinaikkan ke `FOR UPDATE`, dan penulis JSON pesanan tidak mengambil
+lock hapus produk. Batas dan gerbang Fase B ada di
+[PK08_DESIGN.md](PK08_DESIGN.md) dan [PK08_DB_PUSH_REVIEW.md](PK08_DB_PUSH_REVIEW.md).
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.
@@ -778,7 +839,7 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 - Laporan dan dashboard memakai RPC server-authoritative (`get_financial_report`, `get_financial_day_summary`); tidak ada agregasi angka uang di client.
 - Rekap Kas membaca financial ledger melalui `get_financial_day_summary` (M2C).
 - Migration M2C/M3 sudah terverifikasi lokal, sudah diterapkan ke hosted, dan smoke jalur tulis hosted sudah dijalankan; sisa data uji permanen karena ledger append-only.
-- Kategori produk sudah universal, tetapi belum ada layar pengelolaan kategori (buat/nonaktifkan) di aplikasi.
+- Pengelolaan kategori produk `verified locally`; belum diterapkan ke hosted.
 - Android real-device smoke dan Product Owner UAT Phase 3, Absensi, serta Rekap Kas belum dilakukan.
 - Test layout membuktikan tidak ada overflow pada widget tree, bukan pada perangkat nyata dengan font sistem berbeda.
 - Gate Enforce untuk `Etoong Dev` memakai penyesuaian (tanpa observation window telemetry legacy) karena belum ada pengguna aktif; gate production harus tetap memakai syarat asli.

@@ -34,7 +34,6 @@ class SupaTables {
   static const String savedOrders = 'saved_orders';
 
   // ── Phase 4 ──
-  static const String productCategories = 'product_categories';
 }
 
 class SupaCols {

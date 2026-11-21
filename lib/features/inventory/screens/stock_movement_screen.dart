@@ -163,7 +163,11 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
                   onPressed: () => _pickProduct(context, products),
                   icon: const Icon(Icons.inventory_2_outlined, size: 18),
                   label: Text(
-                    selectedProduct?.name ?? 'Semua produk',
+                    selectedProduct == null
+                        ? 'Semua produk'
+                        : (selectedProduct.isActive
+                              ? selectedProduct.name
+                              : '${selectedProduct.name} (Nonaktif)'),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -226,7 +230,9 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
           itemBuilder: (context, index) {
             final product = tracked[index];
             return ListTile(
-              title: Text(product.name),
+              title: Text(
+                product.isActive ? product.name : '${product.name} (Nonaktif)',
+              ),
               subtitle: Text('Stok ${product.currentStock} ${product.unit}'),
               onTap: () => Navigator.of(context).pop(product.id),
             );
@@ -423,7 +429,8 @@ class _StockAdjustmentSheetState extends ConsumerState<_StockAdjustmentSheet> {
                   DropdownMenuItem(
                     value: product.id,
                     child: Text(
-                      '${product.name} (stok ${product.currentStock})',
+                      '${product.name}${product.isActive ? '' : ' (Nonaktif)'} '
+                      '(stok ${product.currentStock})',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),

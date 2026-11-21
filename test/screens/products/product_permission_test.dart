@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _AccessNotifier extends StoreAccessNotifier {
   _AccessNotifier(this.role);
@@ -48,6 +49,27 @@ final _existingProduct = Product(
   createdAt: DateTime.utc(2026, 1, 1),
   updatedAt: DateTime.utc(2026, 1, 2),
 );
+
+class _UsedProductNotifier extends _ProductsNotifier {
+  _UsedProductNotifier() : super([_existingProduct]);
+
+  @override
+  Future<void> deleteProduct(String id) async {
+    throw const PostgrestException(
+      code: '23514',
+      message: 'Produk ini sudah pernah dipakai. Pilih Nonaktifkan.',
+      details: 'PK08_PRODUCT_IN_USE',
+    );
+  }
+
+  @override
+  Future<String?> updateProduct(String id, Map<String, dynamic> data) async {
+    state = AsyncData([
+      _existingProduct.copyWith(isActive: data['is_active'] as bool),
+    ]);
+    return null;
+  }
+}
 
 List<Override> _overrides({
   required String role,
@@ -142,7 +164,8 @@ void main() {
       role: StoreRole.warehouse,
     );
 
-    expect(find.text('HAPUS PRODUK'), findsNothing);
+    expect(find.text('Hapus permanen'), findsNothing);
+    expect(find.text('Produk aktif (tampil di kasir)'), findsNothing);
   });
 
   testWidgets('owner existing price stays editable and delete stays visible', (
@@ -155,7 +178,7 @@ void main() {
     );
 
     expect(_priceField(tester).readOnly, isFalse);
-    expect(find.text('HAPUS PRODUK'), findsOneWidget);
+    expect(find.text('Hapus permanen'), findsOneWidget);
   });
 
   testWidgets('new product price remains editable for warehouse', (
@@ -185,7 +208,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('HAPUS PRODUK'), findsOneWidget);
+    expect(find.text('Hapus permanen'), findsOneWidget);
     expect(_priceField(tester).readOnly, isFalse);
 
     // Izin gagal dibaca saat refresh: nilai lama masih ada, tetapi aksi kelola
@@ -197,11 +220,74 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(storeAccessProvider).hasValue, isTrue);
-    expect(find.text('HAPUS PRODUK'), findsNothing);
+    expect(find.text('Hapus permanen'), findsNothing);
     expect(_priceField(tester).readOnly, isTrue);
   });
 
+  testWidgets('daftar awal hanya aktif, filter Nonaktif membuka produk lama', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const ProductListScreen(),
+      role: StoreRole.owner,
+      products: () => _ProductsNotifier([
+        _existingProduct,
+        _existingProduct.copyWith(
+          id: 'lama',
+          name: 'Kopi Lama',
+          isActive: false,
+        ),
+      ]),
+    );
+    expect(find.text('Kopi Susu'), findsOneWidget);
+    expect(find.text('Kopi Lama'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Nonaktif'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kopi Lama'), findsOneWidget);
+    expect(find.text('Kopi Susu'), findsNothing);
+  });
+
+  testWidgets(
+    'hapus produk terpakai menawarkan nonaktif tanpa meninggalkan form',
+    (tester) async {
+      await _pump(
+        tester,
+        const ProductFormScreen(productId: 'product-1'),
+        role: StoreRole.owner,
+        products: _UsedProductNotifier.new,
+      );
+      await tester.tap(find.text('Hapus permanen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hapus Kopi Susu?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus permanen'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Produk ini sudah pernah dipakai. Pilih Nonaktifkan.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PK08_PRODUCT_IN_USE'), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductFormScreen), findsOneWidget);
+      expect(find.text('Aktifkan kembali'), findsOneWidget);
+      expect(find.text('Produk dinonaktifkan.'), findsOneWidget);
+      await tester.ensureVisible(find.text('Aktifkan kembali'));
+      await tester.tap(find.text('Aktifkan kembali'));
+      await tester.pumpAndSettle();
+      expect(find.text('Produk aktif (tampil di kasir)'), findsOneWidget);
+    },
+  );
+
   group('update payload diff', () {
+    test('memilih ID kategori semula tidak mengirim teks yang bisa usang', () {
+      final payload = buildProductUpdatePayload(
+        _existingProduct.copyWith(categoryId: 'minuman'),
+        {'category_id': 'minuman', 'category': 'Minuman Baru', 'name': 'Kopi'},
+      );
+      expect(payload, {'name': 'Kopi'});
+    });
+
     test('unchanged price is omitted from an update', () {
       final payload = buildProductUpdatePayload(_existingProduct, {
         'name': 'Kopi Susu',

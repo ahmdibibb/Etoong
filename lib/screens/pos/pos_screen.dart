@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../config/app_constants.dart';
 import '../../config/permissions.dart';
 import '../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../features/lock/providers/lock_provider.dart';
@@ -40,6 +39,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   /// Tambah ke keranjang dengan pembatasan sisa stok (hanya bila toko
   /// mengaktifkan inventaris DAN produk melacak stok).
   void _addToCart(Product product) {
+    if (ref.read(blockedCartProductIdsProvider).contains(product.id)) return;
     final inventoryEnabled = ref.read(settingsProvider).inventoryEnabled;
     final added = ref
         .read(cartProvider.notifier)
@@ -109,11 +109,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       CartPanel(width: cartWidth),
                     ],
                   )
-                : _buildCatalogPanel(
-                    context,
-                    cart,
-                    hasPermanentCart: false,
-                  ),
+                : _buildCatalogPanel(context, cart, hasPermanentCart: false),
           ),
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerFloat,
@@ -158,13 +154,20 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// Katalog produk: pencarian, filter kategori, dan grid kartu produk.
   /// Dipakai utuh di ponsel dan sebagai zona kiri di tablet.
-  Widget _buildCatalogPanel(BuildContext context, List<CartItem> cart, {bool hasPermanentCart = false}) {
+  Widget _buildCatalogPanel(
+    BuildContext context,
+    List<CartItem> cart, {
+    bool hasPermanentCart = false,
+  }) {
     final filteredProducts = ref.watch(filteredProductsProvider);
-    final selectedCategory = ref.watch(posCategoryProvider);
-    final categoriesAsync = ref.watch(productCategoriesProvider);
-    final categoryNames = categoriesAsync.value?.isNotEmpty == true
-        ? categoriesAsync.value!.map((category) => category.name).toList()
-        : AppCategories.all;
+    final options = categoryOptions(
+      ref.watch(activeProductsProvider).value ?? const [],
+      ref.watch(productCategoriesProvider).value ?? const [],
+    );
+    final selection = ref.watch(posCategoryProvider);
+    final selectedCategory = options.any((option) => option.key == selection)
+        ? selection
+        : null;
     final savedOrders = ref.watch(savedOrdersProvider);
 
     return Column(
@@ -223,7 +226,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       filled: true,
                       fillColor: Colors.white,
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
@@ -272,7 +277,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                    border: Border.all(
+                      color: const Color(0xFFE2E8F0),
+                      width: 1,
+                    ),
                   ),
                   alignment: Alignment.center,
                   child: Badge(
@@ -323,13 +331,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 selectedCategory == null,
                 () => ref.read(posCategoryProvider.notifier).select(null),
               ),
-              for (final name in categoryNames) ...[
+              for (final option in options) ...[
                 const SizedBox(width: 8),
                 _categoryChip(
-                  name,
-                  _categoryIcon(name),
-                  selectedCategory == name,
-                  () => ref.read(posCategoryProvider.notifier).select(name),
+                  option.value,
+                  _categoryIcon(option.value),
+                  selectedCategory == option.key,
+                  () =>
+                      ref.read(posCategoryProvider.notifier).select(option.key),
                 ),
               ],
             ],
@@ -596,7 +605,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           color: isSelected ? const Color(0xFF0F172A) : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+            color: isSelected
+                ? const Color(0xFF0F172A)
+                : const Color(0xFFE2E8F0),
             width: 1,
           ),
           boxShadow: [
@@ -637,4 +648,3 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     context.push('/cart');
   }
 }
-

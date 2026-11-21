@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../providers/saved_order_provider.dart';
 import '../../../providers/cart_provider.dart';
+import '../../../providers/product_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/adaptive_modal.dart';
@@ -35,6 +36,7 @@ class SavedOrdersSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orders = ref.watch(savedOrdersProvider);
+    final inactive = ref.watch(inactiveProductIdsProvider);
 
     return Container(
       decoration: const BoxDecoration(
@@ -269,7 +271,11 @@ class SavedOrdersSheet extends ConsumerWidget {
                                           ),
                                           Expanded(
                                             child: Text(
-                                              order.items[i].product.name,
+                                              inactive.contains(
+                                                    order.items[i].product.id,
+                                                  )
+                                                  ? '${order.items[i].product.name} (Nonaktif)'
+                                                  : order.items[i].product.name,
                                               style: const TextStyle(
                                                 fontSize: 13,
                                                 color: AppColors.textPrimary,
@@ -305,6 +311,15 @@ class SavedOrdersSheet extends ConsumerWidget {
                                 ],
                               ),
                             ),
+                            if (order.items.any(
+                              (item) => inactive.contains(item.product.id),
+                            ))
+                              const Padding(
+                                padding: EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'Keluarkan produk nonaktif sebelum membayar.',
+                                ),
+                              ),
                             const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,

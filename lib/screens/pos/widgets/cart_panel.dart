@@ -101,6 +101,7 @@ class CartPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cart = ref.watch(cartProvider);
+    final blockedProducts = ref.watch(blockedCartProductIdsProvider);
     final totals = ref.watch(ticketTotalsProvider);
     final discount = ref.watch(ticketDiscountProvider);
     final itemCount = ref.watch(cartItemCountProvider);
@@ -128,18 +129,25 @@ class CartPanel extends ConsumerWidget {
                         final item = cart[index];
                         return _CompactTicketItem(
                           item: item,
-                          onAdd: () => _addItem(context, ref, item),
-                          onRemove: () =>
-                              ref.read(cartProvider.notifier).removeItem(
-                                item.product,
-                              ),
+                          isInactive: blockedProducts.contains(item.product.id),
+                          onAdd: blockedProducts.contains(item.product.id)
+                              ? null
+                              : () => _addItem(context, ref, item),
+                          onRemove: () => ref
+                              .read(cartProvider.notifier)
+                              .removeItem(item.product),
                         );
                       },
                     ),
             ),
             if (cart.isNotEmpty) ...[
               const Divider(height: 1, thickness: 1, color: _border),
-              _buildFooter(context, totals, discount),
+              _buildFooter(
+                context,
+                totals,
+                discount,
+                blockedProducts.isNotEmpty,
+              ),
             ],
           ],
         ),
@@ -248,6 +256,7 @@ class CartPanel extends ConsumerWidget {
     BuildContext context,
     TicketTotals totals,
     TicketDiscount discount,
+    bool blocked,
   ) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -307,10 +316,12 @@ class CartPanel extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
+          if (blocked)
+            const Text('Keluarkan produk nonaktif sebelum membayar.'),
           SizedBox(
             height: 52,
             child: ElevatedButton.icon(
-              onPressed: () => context.push('/cart'),
+              onPressed: blocked ? null : () => context.push('/cart'),
               icon: const Icon(Icons.point_of_sale_rounded, size: 20),
               label: Text(
                 'Bayar',
@@ -373,11 +384,13 @@ class _CompactTicketItem extends StatelessWidget {
     required this.item,
     required this.onAdd,
     required this.onRemove,
+    required this.isInactive,
   });
 
   final CartItem item;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   final VoidCallback onRemove;
+  final bool isInactive;
 
   static const Color _navy = Color(0xFF0F172A);
   static const Color _border = Color(0xFFE2E8F0);
@@ -412,6 +425,7 @@ class _CompactTicketItem extends StatelessWidget {
                     height: 1.25,
                   ),
                 ),
+                if (isInactive) const Text('Produk nonaktif'),
                 const SizedBox(height: 3),
                 Text(
                   '${formatCurrency(item.product.price)} × ${item.quantity}',
@@ -452,9 +466,7 @@ class _CompactTicketItem extends StatelessWidget {
                       icon: isSingle
                           ? Icons.delete_outline_rounded
                           : Icons.remove_rounded,
-                      color: isSingle
-                          ? const Color(0xFFEF4444)
-                          : _navy,
+                      color: isSingle ? const Color(0xFFEF4444) : _navy,
                       tooltip: isSingle ? 'Hapus item' : 'Kurangi jumlah',
                       onTap: onRemove,
                     ),
@@ -470,12 +482,13 @@ class _CompactTicketItem extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _stepper(
-                      icon: Icons.add_rounded,
-                      color: _navy,
-                      tooltip: 'Tambah jumlah',
-                      onTap: onAdd,
-                    ),
+                    if (onAdd != null)
+                      _stepper(
+                        icon: Icons.add_rounded,
+                        color: _navy,
+                        tooltip: 'Tambah jumlah',
+                        onTap: onAdd!,
+                      ),
                   ],
                 ),
               ),
