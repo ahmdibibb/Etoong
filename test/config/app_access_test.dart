@@ -107,6 +107,36 @@ void main() {
       }
     });
 
+    test('akun lama atau perangkat baru diarahkan ke persiapan perangkat, '
+        'bukan ke layar 2/2 onboarding', () {
+      // Onboarding toko sudah selesai di server; hanya perangkat ini yang
+      // belum mengunduh data. Layar pengaturan awal akan ditolak server.
+      expect(
+        redirectForAccess(
+          access: AppAccessState.needsDeviceSync,
+          location: '/dashboard',
+        ),
+        '/setup-progress',
+      );
+      expect(
+        redirectForAccess(
+          access: AppAccessState.needsDeviceSync,
+          location: '/initial-setup',
+        ),
+        '/setup-progress',
+      );
+      for (final location in ['/setup-progress', '/setup-complete']) {
+        expect(
+          redirectForAccess(
+            access: AppAccessState.needsDeviceSync,
+            location: location,
+          ),
+          isNull,
+          reason: location,
+        );
+      }
+    });
+
     test('ready account can enter every private route', () {
       for (final route in [
         '/dashboard',

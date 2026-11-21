@@ -9,6 +9,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/hamburger_button.dart';
 
 /// Top App Bar untuk Tablet Dashboard (Tablet Dashboard Style).
 /// Menampilkan Search Input, Indikator Shift Kasir, Status Printer,
@@ -89,6 +90,8 @@ class TabletDashboardHeader extends ConsumerWidget {
 
           return Row(
             children: [
+              const AppHamburgerButton(size: 40),
+              const SizedBox(width: 12),
               // ─── Search Box (Flexible to prevent tablet portrait overflow) ───
               Flexible(
                 child: ConstrainedBox(

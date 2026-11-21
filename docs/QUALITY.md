@@ -830,6 +830,29 @@ rollback. Dua checkout pada produk terlacak yang sama dapat deadlock saat lock
 lock hapus produk. Batas dan gerbang Fase B ada di
 [PK08_DESIGN.md](PK08_DESIGN.md) dan [PK08_DB_PUSH_REVIEW.md](PK08_DB_PUSH_REVIEW.md).
 
+## PK-08 Fase B (hosted, 21 November 2026)
+
+Status: `implemented`, `verified locally`, dan `hosted smoke` untuk Lapis 2. Bukan
+`device tested`, `UAT passed`, atau `production ready`. Bukti perintah dan angka
+ada di [PK08_DB_PUSH_REVIEW.md](PK08_DB_PUSH_REVIEW.md#hasil-fase-b-21-november-2026).
+
+| Gate | Hasil |
+|---|---|
+| Gate 0 | SHA-256 migration `5dcef2f7…ac0fdd` cocok, `git diff --check` exit 0, CLI `3.0.0` tidak di-update, ref `yxqfxlcduvbfbfyrpvbg` |
+| Gate 1 | History 31 (terakhir `20261122000000`), 42 tabel, 193 fungsi, 6 Edge `ACTIVE`, 42 row count terukur, fingerprint produk/kategori, shift `2c969903…` `open`, tepat 5 FK ke produk, drift cermin 0 |
+| Gate 2 | Backup `20261121_133811_pra_pk08`, 300 berkas, 300 checksum cocok, 0 hilang, 0 mismatch |
+| Gate 3 | Dry-run dan push tepat satu migration, `seeds: []`, `roles: []`, exit 0 |
+| Pasca-push | History 32/32 tanpa duplikat, 202 fungsi, `anon` tanpa EXECUTE di semua fungsi PK-08, `authenticated` EXECUTE hanya 5 RPC API, kategori INSERT/UPDATE/DELETE `false` dan SELECT `true`, produk DELETE `false`, seed 78 dengan `products.delete` hanya owner/manager, 41 dari 42 tabel identik baseline |
+| Smoke Lapis 2 | `hosted_pk08_smoke_test.mjs run` exit 0, lima PASS, manifest `qa_pk08_mwq1i43i_d36a02e3`, 147 operasi, 37 ID cleanup |
+| Residu | 0 baris pada 31 predikat lintas tabel; row count pasca-smoke 41 identik baseline; fingerprint produk/kategori dan shift terlindungi identik; `relacl` pasca-smoke identik |
+| Lapis 3 | Tidak dijalankan karena persetujuan tambahan tidak diberikan |
+
+Satu-satunya delta data adalah `store_role_permissions` 76 → 78. Tidak ada commit,
+push git, `db reset`, `migration repair`, update CLI, deploy Edge, atau suite hosted
+lama. Keterbatasan: Lapis 2 memakai HTTP/JWT, bukan dua sesi SQL terkontrol;
+`catalog\grants.csv` dan `column_grants.csv` pada backup berukuran 0 byte sehingga
+bukti grant diambil dari query `aclexplode`; perangkat nyata dan UAT belum.
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.
@@ -839,7 +862,7 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 - Laporan dan dashboard memakai RPC server-authoritative (`get_financial_report`, `get_financial_day_summary`); tidak ada agregasi angka uang di client.
 - Rekap Kas membaca financial ledger melalui `get_financial_day_summary` (M2C).
 - Migration M2C/M3 sudah terverifikasi lokal, sudah diterapkan ke hosted, dan smoke jalur tulis hosted sudah dijalankan; sisa data uji permanen karena ledger append-only.
-- Pengelolaan kategori produk `verified locally`; belum diterapkan ke hosted.
+- Pengelolaan kategori produk `verified locally` dan sudah diterapkan ke hosted lewat Fase B PK-08 (21 November 2026); smoke tulis Lapis 2 lulus, Lapis 3 belum.
 - Android real-device smoke dan Product Owner UAT Phase 3, Absensi, serta Rekap Kas belum dilakukan.
 - Test layout membuktikan tidak ada overflow pada widget tree, bukan pada perangkat nyata dengan font sistem berbeda.
 - Gate Enforce untuk `Etoong Dev` memakai penyesuaian (tanpa observation window telemetry legacy) karena belum ada pengguna aktif; gate production harus tetap memakai syarat asli.

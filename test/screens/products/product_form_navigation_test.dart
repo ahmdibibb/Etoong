@@ -125,13 +125,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final formFields = find.byType(TextFormField);
-      final nameField = formFields.at(0);
-      final priceField = formFields.at(6);
+      final nameField = find.widgetWithText(TextFormField, 'Nama produk');
+      final priceField = find.widgetWithText(TextFormField, 'Harga jual');
 
       await tester.enterText(nameField, 'Kopi Tubruk');
       await tester.enterText(priceField, '12000');
-      await tester.tap(find.text('TAMBAH PRODUK'));
+      await tester.tap(find.text('Simpan produk'));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);

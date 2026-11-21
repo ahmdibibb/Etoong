@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
+import '../models/business_onboarding.dart';
 import '../providers/bootstrap_provider.dart';
+import '../providers/business_onboarding_provider.dart';
 
 /// Persiapan sistem otomatis: dua tahap bootstrap yang sudah ada, tanpa tombol
 /// mulai. Tombol hanya muncul bila ada tahap yang gagal.
@@ -17,25 +19,45 @@ class SystemPreparationScreen extends ConsumerStatefulWidget {
 
 class _SystemPreparationScreenState
     extends ConsumerState<SystemPreparationScreen> {
+  /// Toko sudah selesai onboarding; hanya perangkat ini yang belum memuat
+  /// data (akun lama, perangkat baru, atau pasang ulang). Dibaca sekali di
+  /// awal karena status onboarding berubah selama persiapan berjalan.
+  bool? _deviceOnlyValue;
+
+  bool get _deviceOnly => _deviceOnlyValue ?? false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
+  /// Wizard menutup dengan layar sukses. Perangkat saja langsung masuk ke
+  /// aplikasi: router memindahkan setelah akses berubah menjadi siap.
+  void _finished() {
+    if (!_deviceOnly) context.go('/setup-complete');
+  }
+
   Future<void> _run({bool failedOnly = false}) async {
+    // Status diambil sebelum persiapan berjalan: selama persiapan status
+    // onboarding sempat dimuat ulang dan nilainya tidak tersedia sesaat.
+    final onboarding = await ref.read(businessOnboardingProvider.future);
+    _deviceOnlyValue ??= onboarding?.step == BusinessSetupStep.ready;
+    if (!mounted) return;
     final complete = await ref
         .read(bootstrapProvider.notifier)
         .run(failedOnly: failedOnly);
     if (!mounted) return;
-    if (complete) context.go('/setup-complete');
+    if (complete) _finished();
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(bootstrapProvider, (_, next) {
-      if (next.isComplete && mounted) context.go('/setup-complete');
+      if (next.isComplete && mounted) _finished();
     });
+    final step = ref.watch(businessOnboardingProvider).value?.step;
+    if (step != null) _deviceOnlyValue ??= step == BusinessSetupStep.ready;
     final state = ref.watch(bootstrapProvider);
     final percent = (state.progress * 100).round();
     final completeCount = state.tasks
@@ -49,7 +71,12 @@ class _SystemPreparationScreenState
             final wide = constraints.maxWidth >= 760;
             return Center(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(wide ? 40 : 20, 24, wide ? 40 : 20, 32),
+                padding: EdgeInsets.fromLTRB(
+                  wide ? 40 : 20,
+                  24,
+                  wide ? 40 : 20,
+                  32,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
                   child: Card(
@@ -58,29 +85,41 @@ class _SystemPreparationScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (!_deviceOnly) ...[
+                            Text(
+                              'Langkah 2 dari 2',
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                            const SizedBox(height: 4),
+                          ],
                           Text(
-                            'Langkah 2 dari 2',
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Persiapan sistem',
+                            _deviceOnly
+                                ? 'Menyiapkan perangkat ini'
+                                : 'Persiapan sistem',
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Data wajib disinkronkan untuk perangkat ini. '
-                            'Halaman berpindah sendiri setelah selesai.',
+                          Text(
+                            _deviceOnly
+                                ? 'Data usaha Anda sudah tersimpan. Aplikasi '
+                                      'hanya mengunduhnya ke perangkat ini, lalu '
+                                      'masuk sendiri setelah selesai.'
+                                : 'Data wajib disinkronkan untuk perangkat ini. '
+                                      'Halaman berpindah sendiri setelah selesai.',
                           ),
                           const SizedBox(height: 24),
                           Semantics(
                             label: 'Progres persiapan $percent persen',
                             value: '$percent%',
-                            child: LinearProgressIndicator(value: state.progress),
+                            child: LinearProgressIndicator(
+                              value: state.progress,
+                            ),
                           ),
                           const SizedBox(height: 8),
-                          Text('$percent% • $completeCount dari ${state.tasks.length} tahap'),
+                          Text(
+                            '$percent% • $completeCount dari ${state.tasks.length} tahap',
+                          ),
                           const SizedBox(height: 16),
                           for (final task in state.tasks)
                             ConstrainedBox(

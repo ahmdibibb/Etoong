@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,6 @@ import 'package:etoong/providers/cart_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/widgets/app_drawer.dart';
-import 'package:etoong/widgets/app_nav_rail.dart';
 
 class NavigationBranchesNotifier extends BranchesNotifier {
   @override
@@ -118,13 +118,18 @@ void main() {
     expect(find.text('Cabang'), findsOneWidget);
   });
 
-  testWidgets('rail tablet menyediakan destinasi cabang yang aktif', (
+  testWidgets('drawer tablet menandai tujuan cabang yang aktif', (
     tester,
   ) async {
     await pumpNavigationWidget(
       tester,
-      const AppNavRail(currentRoute: '/branches'),
-      size: const Size(800, 1280),
+      const AppDrawer(currentRoute: '/branches'),
+      size: const Size(1280, 800),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Cabang'),
+      300,
+      scrollable: find.byType(Scrollable).first,
     );
 
     expect(find.text('Cabang'), findsOneWidget);
@@ -132,26 +137,68 @@ void main() {
     expect(semantics.flagsCollection.isSelected.name, 'isTrue');
   });
 
-  testWidgets('drawer dan rail memakai katalog tujuan yang sama', (
+  testWidgets('label panjang di drawer tablet tampil utuh dalam satu baris', (
     tester,
   ) async {
     await pumpNavigationWidget(
       tester,
       const AppDrawer(currentRoute: '/dashboard'),
+      size: const Size(1280, 800),
     );
-    expect(find.text('Kasir'), findsOneWidget);
-    expect(find.text('Produk'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Riwayat Transaksi'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
 
-    await pumpNavigationWidget(
-      tester,
-      const AppNavRail(currentRoute: '/dashboard'),
-      size: const Size(800, 1280),
-    );
-    expect(find.text('Akun Email'), findsOneWidget);
-    expect(find.text('Riwayat Transaksi'), findsOneWidget);
-    expect(find.text('Keluar Akun'), findsOneWidget);
+    for (final label in ['Kategori Produk', 'Riwayat Transaksi']) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: '"$label" terpotong',
+      );
+    }
+    expect(tester.takeException(), isNull);
   });
 
+  testWidgets('drawer ponsel dan tablet memakai katalog tujuan yang sama', (
+    tester,
+  ) async {
+    Future<Set<String>> labels(Size size) async {
+      // Bongkar pohon lebih dulu supaya posisi gulir putaran sebelumnya hilang.
+      await tester.pumpWidget(const SizedBox());
+      await pumpNavigationWidget(
+        tester,
+        const AppDrawer(currentRoute: '/dashboard'),
+        size: size,
+      );
+      final found = <String>{};
+      final list = find.byType(Scrollable).first;
+      for (var i = 0; i < 12; i++) {
+        for (final label in [
+          'Beranda',
+          'Kasir',
+          'Produk',
+          'Akun Email',
+          'Riwayat Transaksi',
+          'Kategori Produk',
+          'Cabang',
+        ]) {
+          if (find.text(label).evaluate().isNotEmpty) found.add(label);
+        }
+        await tester.drag(list, const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Keluar Akun'), findsOneWidget);
+      return found;
+    }
+
+    final phone = await labels(const Size(393, 852));
+    final tablet = await labels(const Size(1280, 800));
+    expect(tablet, phone);
+    expect(phone, containsAll(['Kasir', 'Produk', 'Akun Email']));
+  });
   testWidgets('route /branches membuka layar pengelolaan branch', (
     tester,
   ) async {
@@ -180,6 +227,51 @@ void main() {
 
     expect(find.text('Cabang'), findsOneWidget);
     expect(find.text('Cabang aktif'), findsOneWidget);
+  });
+
+  testWidgets('tablet membuka dan menutup drawer lewat tombol menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = ProviderContainer(
+      overrides: [
+        ...navigationOverrides(),
+        appAccessProvider.overrideWith((ref) async => AppAccessState.ready),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(appAccessProvider.future);
+    final router = container.read(routerProvider);
+    router.go('/branches');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tertutup: layar memakai seluruh lebar, tanpa rail permanen.
+    expect(find.text('Keluar Akun'), findsNothing);
+    await tester.tap(find.byTooltip('Buka menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keluar Akun'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Tutup menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keluar Akun'), findsNothing);
+
+    // Memilih tujuan menutup drawer dan membuka layarnya.
+    await tester.tap(find.byTooltip('Buka menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kasir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keluar Akun'), findsNothing);
+    expect(router.routeInformationProvider.value.uri.path, '/pos');
   });
 
   testWidgets('drawer menyembunyikan menu berizin saat izin gagal dibaca', (
@@ -216,9 +308,9 @@ void main() {
   });
 
   testWidgets(
-    'rail tablet menyembunyikan menu berizin saat izin gagal dibaca',
+    'drawer tablet menyembunyikan menu berizin saat izin gagal dibaca',
     (tester) async {
-      tester.view.physicalSize = const Size(800, 1280);
+      tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
@@ -229,7 +321,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: const MaterialApp(
-            home: Scaffold(body: AppNavRail(currentRoute: '/dashboard')),
+            home: Scaffold(body: AppDrawer(currentRoute: '/dashboard')),
           ),
         ),
       );

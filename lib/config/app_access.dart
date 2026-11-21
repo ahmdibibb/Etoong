@@ -16,6 +16,7 @@ enum AppAccessState {
   needsBusinessType,
   needsBusinessProfile,
   needsInitialSync,
+  needsDeviceSync,
   needsDeviceLogin,
   needsPin,
   needsPinChange,
@@ -52,7 +53,9 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
       final deviceReady = await ref
           .read(bootstrapServiceProvider)
           .isReady(user.id, onboarding.storeId);
-      if (!deviceReady) return AppAccessState.needsInitialSync;
+      // Onboarding toko sudah selesai, hanya perangkat ini yang belum mengunduh
+      // data. Ini bukan langkah wizard, jadi tidak boleh menampilkan layar 2/2.
+      if (!deviceReady) return AppAccessState.needsDeviceSync;
       // Akun email wajib punya PIN 6 digit sebelum memakai aplikasi.
       final pinStatus = await ref.watch(myPinStatusProvider.future);
       if (!pinStatus.hasPin) return AppAccessState.needsPin;
@@ -96,6 +99,10 @@ String? redirectForAccess({
       location == '/initial-setup' || location == '/setup-progress'
           ? null
           : '/initial-setup',
+    AppAccessState.needsDeviceSync =>
+      location == '/setup-progress' || location == '/setup-complete'
+          ? null
+          : '/setup-progress',
     AppAccessState.needsDeviceLogin =>
       location == '/device-login' || location == '/login'
           ? null

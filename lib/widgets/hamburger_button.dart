@@ -3,13 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_theme.dart';
 import '../providers/cart_provider.dart';
 import '../screens/main_shell.dart';
-import '../utils/responsive.dart';
 
 /// Membuka drawer secara aman dari context manapun,
 /// baik dari scaffold lokal maupun Scaffold milik MainShell.
 void openAppDrawer(BuildContext context) {
-  // Di tablet navigasi sudah permanen di rail kiri, jadi tidak ada drawer.
-  if (context.isTablet) return;
   final scaffold = Scaffold.maybeOf(context);
   if (scaffold != null && scaffold.hasDrawer) {
     scaffold.openDrawer();
@@ -25,21 +22,22 @@ class AppHamburgerButton extends ConsumerWidget {
   final double size;
   final VoidCallback? onPressed;
 
+  /// Titik merah bila keranjang berisi. Layar yang tidak berurusan dengan
+  /// keranjang (pembelian, opname, shift) mematikannya.
+  final bool showCartBadge;
+
   const AppHamburgerButton({
     super.key,
     this.backgroundColor,
     this.iconColor,
     this.size = 42,
     this.onPressed,
+    this.showCartBadge = true,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Di tablet drawer tidak ada: jangan baca provider apa pun, karena tombol
-    // ini hanya mengembalikan ruang kosong.
-    if (context.isTablet) return const SizedBox.shrink();
-
-    final cartCount = ref.watch(cartProvider).length;
+    final cartCount = showCartBadge ? ref.watch(cartProvider).length : 0;
 
     return Tooltip(
       message: 'Buka menu',

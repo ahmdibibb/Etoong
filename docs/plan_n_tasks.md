@@ -128,7 +128,7 @@ Ringkasan saja. Gate dan bukti per paket ada di bagian 10, jadi paket yang sudah
 | PK-06c | **Deployed ke Etoong Dev** (Fase A+B) | T1-T7 selesai; migration `20261120000000` di-push 20 Nov 2026. |
 | PK-05 | **Deployed ke Etoong Dev** (Fase A+B) | Migration `20261122000000` di-push 20 Nov 2026; history 31/31, 42 tabel, 193 fungsi; smoke tulis 18/18 (percobaan pertama 8/18 karena skrip mengirim body RPC berupa array, bukan kode produksi; diperbaiki dan dijalankan ulang penuh); backup `20261120_205702_pra_pk05`; row count 38 tabel lama kembali ke baseline, fixture 0. [Bukti](PK05_ONBOARDING_DB_PUSH_REVIEW.md). Bukan device tested, UAT passed, atau production ready. |
 | PK-07 | **Selesai (lokal)** | T1-T9 selesai, tanpa migration (tanpa Fase B). Lokal: analyze 0 isu, Flutter 1.132/1.132, PGlite 504/504, Edge 56/56, fresh 46 sumber/42 tabel/193 fungsi, `tool/verify.sh` lulus, `git diff --check` lulus. Belum diuji perangkat, belum UAT, belum production ready. |
-| PK-08 | `verified locally` | Fase A; bukti di `docs/QUALITY.md`. Fase B menunggu persetujuan PO. |
+| PK-08 | **Deployed ke Etoong Dev** (Fase A+B) | T1-T3 selesai. Lokal: analyze 0 isu, Flutter 1.169/1.169, PGlite 513/513, Edge 56/56, fresh 47/42/202. Hosted: Gate 0-3, push `20261123000000`, history 32/32, smoke Lapis 2 lulus, fixture 0. |
 | UAT, PK-09 | Belum dimulai | `OPS-ROLLOUT.T1` belum dikerjakan. |
 
 **Hasil terverifikasi untuk PK-01 (lokal, 14 November 2026):**
@@ -492,7 +492,8 @@ atau UAT per peran.
 
 - [x] **PK-08.T1** Buat, ubah nama, nonaktifkan dan aktifkan kembali kategori (matriks baris 22).
 - [x] **PK-08.T2** Penonaktifan sebagai pilihan utama; hapus permanen hanya tanpa rujukan transaksi, mutasi stok, pembelian, penerimaan, opname, atau pesanan tersimpan aktif (`D-12`).
-- [x] **PK-08.T3** Test lokal, bukti dan paket review `db push`. Tidak menjalankan Fase B.
+- [x] **PK-08.T3** Test lokal, bukti dan paket review `db push`. Fase A berhenti di sini.
+- [x] **PK-08.T4** Fase B 21 November 2026 setelah `approve Fase B PK-08`: Gate 0-3, backup `20261121_133811_pra_pk08`, push tepat satu migration, verifikasi read-only pasca-push, smoke tulis Lapis 2 dengan fixture dibersihkan ke 0. Lapis 3 tidak dijalankan karena persetujuan tambahan tidak diberikan. Detail di [PK08_DB_PUSH_REVIEW.md](PK08_DB_PUSH_REVIEW.md#hasil-fase-b-21-november-2026).
 
 ---
 
@@ -570,6 +571,6 @@ Perbarui tabel ini setiap kali laporan lulus review. Isi kolom hanya dengan bukt
 | PK-06c | **Deployed ke Etoong Dev** (Fase A+B) | Lokal: analyze 0 isu, Flutter 892/892, PGlite 452/452 (suite perangkat 36/36), Edge 56/56, fresh 44 sumber/38 tabel/183 fungsi, `tool/verify.sh` lulus, `deno check` 6 entrypoint lulus. Hosted: backup `20261120_135011`, push satu migration, history 29/29, `device-login` + `device-employees` ACTIVE, smoke tulis PK-06c **9/9** | Sudah, `20261120000000` | 20 Nov 2026 | SHA-256 `b06be09345770bed8e8ac4c291b8a092bd137fb1a80fb0425b110539b7ee6c11`; batas aplikasi 429 pada login ke-26 (bucket 26) dan ambang GoTrue 429 pada verifikasi ke-31 dibedakan; regresi hosted v2 21/21, phase45 29/29, enforce 9/9, pk04a 10/10, pk06a 9/9, pk02 18/18, pk06b 14/14 (run pertama 13/14 karena GoTrue sementara menolak domain `@etoong.test` di `/auth/v1/signup`; run ulang tanpa perubahan kode lulus penuh); jalur `sessions_deleted:false` hanya terbukti di PGlite karena `postgres` punya DELETE di hosted; device tested/UAT/`OPS-ROLLOUT.T1` belum |
 | PK-05 | Deployed ke Etoong Dev (Fase A+B) | Lokal: analyze 0 isu, Flutter 1.024/1.024, PGlite 504/504, Edge 56/56, fresh 46 sumber/42 tabel/193 fungsi. Hosted: Gate 0–3, backup `20261120_205702_pra_pk05`, push satu migration, history 31/31, smoke tulis 18/18, row count lama kembali baseline, fixture 0 | Sudah, `20261122000000` | 20 Nov 2026 | SHA-256 `5367935d76241bc316a646cd323b772774d51c532d867f89c9a411462cc8cbb8`; percobaan smoke pertama 8/18 karena skrip mengirim array, bukan kode produksi; diperbaiki dan dijalankan ulang penuh; bukan device tested/UAT/production ready |
 | PK-07 | Selesai (lokal) | Analyze 0 isu, Flutter 1.132/1.132, PGlite 504/504, Edge 56/56, fresh 46 sumber/42 tabel/193 fungsi, `tool/verify.sh` dan `git diff --check` lulus (bukti PK-07) | n/a | 21 Nov 2026 | `e5438b9`; tanpa migration |
-| PK-08 | `verified locally` (Fase A) | Flutter 1.169/1.169, PGlite 513/513, Edge 56/56, fresh dan `tool/verify.sh` lulus | Belum | 21 Nov 2026 | [Bukti](QUALITY.md); tanpa commit atau akses hosted. |
+| PK-08 | `hosted smoke` (Fase A + B) | Fase A: analyze 0 isu, Flutter 1.169/1.169, PGlite 513/513, Edge 56/56, fresh 47/42/202, `tool/verify.sh` lulus. Fase B: Gate 0-3 lulus, history hosted 32/32, 202 fungsi, seed 78, 41 dari 42 tabel identik baseline, smoke Lapis 2 lima PASS dan fixture 0 | Sudah, `20261123000000` | 21 Nov 2026 | SHA-256 `5dcef2f777ff1a99e4a497909225897fd4243f9751cbf90c8b403d1bf6ac0fdd`; backup `20261121_133811_pra_pk08` (300 berkas, checksum cocok); Lapis 3 tidak dijalankan karena persetujuan tambahan tidak diberikan; uji dua sesi SQL terkontrol, device tested, UAT, dan production ready belum; [detail](PK08_DB_PUSH_REVIEW.md#hasil-fase-b-21-november-2026) |
 | UAT | Belum | | n/a | | |
 | PK-09 | Belum | | Belum | | |

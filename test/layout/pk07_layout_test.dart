@@ -196,12 +196,6 @@ void _expectMenu(WidgetTester tester) {
   expect(find.byTooltip('Kembali'), findsNothing);
 }
 
-void _expectNoLead(WidgetTester tester) {
-  expect(find.byTooltip('Buka menu'), findsNothing);
-  expect(find.byTooltip('Kembali'), findsNothing);
-  expect(find.byType(BackButton), findsNothing);
-}
-
 void main() {
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -238,7 +232,7 @@ void main() {
         _expectBack(tester);
       });
 
-      testWidgets('${entry.key}: tablet tingkat atas tanpa tombol', (
+      testWidgets('${entry.key}: tablet tingkat atas memakai tombol menu', (
         tester,
       ) async {
         await _pump(
@@ -247,7 +241,7 @@ void main() {
           pushed: false,
           size: const Size(1024, 800),
         );
-        _expectNoLead(tester);
+        _expectMenu(tester);
       });
     }
   });
@@ -273,7 +267,7 @@ void main() {
         }
       });
 
-      testWidgets('${entry.key}: tablet selalu tanpa tombol', (tester) async {
+      testWidgets('${entry.key}: tablet tingkat atas memakai tombol menu', (tester) async {
         for (final width in tabletWidths) {
           for (final scale in scales) {
             await _pump(
@@ -283,7 +277,7 @@ void main() {
               size: Size(width, 1000),
               textScale: scale,
             );
-            _expectNoLead(tester);
+            _expectMenu(tester);
           }
         }
       });

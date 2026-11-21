@@ -20,7 +20,10 @@ class AppColors {
   // ─── Text ───
   static const Color textPrimary = Color(0xFF1A2B48);
   static const Color textSecondary = Color(0xFF6B7280);
-  static const Color textMuted = Color(0xFF9CA3AF);
+  // Dinaikkan dari 0xFF9CA3AF (2,54:1 di atas putih). 0xFF6B7280 mencapai
+  // 4,83:1 di atas putih dan 4,58:1 di atas latar aplikasi, sehingga petunjuk
+  // isian dan teks pendukung terbaca.
+  static const Color textMuted = Color(0xFF6B7280);
 
   // ─── Status ───
   static const Color success = Color(0xFF22C55E);
@@ -86,7 +89,6 @@ class AppTheme {
   static const double kLargeTabletBreakpoint = 900.0;
   static const double kDesktopBreakpoint = 1200.0;
 
-  static const double kNavRailWidth = 88.0;
   static const double kCartPanelWidth = 380.0;
   static const double kMaxAuthWidth = 420.0;
   static const double kMaxFormWidth = 640.0;
@@ -326,9 +328,29 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusSm),
         ),
         side: const BorderSide(color: border),
+        // Warna label wajib eksplisit: tanpa itu teks chip memakai warna
+        // bawaan Material yang nyaris hilang di atas latar terang.
         labelStyle: GoogleFonts.inter(
           fontSize: 13,
           fontWeight: FontWeight.w500,
+          color: textPrimary,
+        ),
+        secondaryLabelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: textPrimary,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: textPrimary,
+        contentTextStyle: GoogleFonts.inter(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Colors.white,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusSm),
         ),
       ),
     );

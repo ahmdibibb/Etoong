@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/app_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -379,16 +378,40 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
-  Widget _buildLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.5,
-        color: AppColors.textSecondary,
+  InputDecoration _decoration(
+    String label, {
+    String? hint,
+    String? helper,
+    String? prefix,
+    Widget? suffix,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: 3,
+      prefixText: prefix,
+      suffixIcon: suffix,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+    );
+  }
+
+  Widget _section(String title, {bool first = false}) {
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 0 : 28, bottom: 12),
+      child: Text(
+        title,
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
+    );
+  }
+
+  Widget _note(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 
@@ -415,24 +438,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         backgroundColor: AppColors.bg,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back,
-            color: AppColors.textPrimary,
-            size: 24,
-          ),
+          tooltip: 'Kembali',
+          icon: const Icon(Icons.arrow_back),
           onPressed: _leaveForm,
         ),
-        title: Text(
-          isEditing ? 'Edit Produk' : 'Tambah Produk',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 28,
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
+        title: Text(isEditing ? 'Edit Produk' : 'Tambah Produk'),
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -442,38 +453,19 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               ? (constraints.maxWidth - AppTheme.kMaxFormWidth) / 2
               : 24.0;
           return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(sidePad, 24, sidePad, 40),
+            padding: EdgeInsets.fromLTRB(sidePad, 16, sidePad, 32),
             child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // NAMA PRODUK
-                  _buildLabel('NAMA PRODUK'),
-                  const SizedBox(height: 4),
+                  _section('Informasi produk', first: true),
                   TextFormField(
                     controller: _nameController,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 18,
-                      color: AppColors.textPrimary,
-                    ),
-                    decoration: const InputDecoration(
-                      filled: true,
-                      fillColor: Colors.transparent,
-                      hintText: 'Contoh: Kopi Susu Aren',
-                      hintStyle: TextStyle(color: AppColors.textMuted),
-                      border: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.goldBase),
-                      ),
-                      contentPadding: EdgeInsets.symmetric(vertical: 8),
-                      isDense: true,
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration(
+                      'Nama produk',
+                      hint: 'Contoh: Kopi Susu Aren',
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
@@ -482,28 +474,18 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 32),
-
-                  // KATEGORI
-                  _buildLabel('KATEGORI'),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _categoryController,
                     onChanged: (_) =>
                         setState(() => _selectedCategoryId = null),
                     textCapitalization: TextCapitalization.words,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 18,
-                      color: AppColors.textPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Ketik nama kategori',
-                      hintStyle: const TextStyle(color: AppColors.textMuted),
-                      helperText: categoryIsInactive
-                          ? 'Kategori nonaktif'
-                          : null,
-                      suffixIcon: PopupMenuButton<ProductCategory>(
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration(
+                      'Kategori',
+                      hint: 'Ketik atau pilih kategori',
+                      helper: categoryIsInactive ? 'Kategori nonaktif' : null,
+                      suffix: PopupMenuButton<ProductCategory>(
                         enabled: categories.any(
                           (category) => category.isActive,
                         ),
@@ -525,17 +507,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                               ),
                         ],
                       ),
-                      border: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      focusedBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.goldBase),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      isDense: true,
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
@@ -544,177 +515,94 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 32),
-
-                  // IDENTITAS PRODUK (Phase 2)
-                  _buildLabel('SKU / KODE'),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _skuController,
                     textCapitalization: TextCapitalization.characters,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
-                    ),
-                    decoration: const InputDecoration(
-                      hintText: 'Opsional, unik per toko',
-                      hintStyle: TextStyle(color: AppColors.textMuted),
-                      border: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.goldBase),
-                      ),
-                      contentPadding: EdgeInsets.symmetric(vertical: 8),
-                      isDense: true,
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration(
+                      'SKU / kode',
+                      hint: 'Opsional, unik per toko',
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  _buildLabel('BARCODE'),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _barcodeController,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
-                    ),
-                    decoration: const InputDecoration(
-                      hintText: 'Opsional, untuk pemindaian di kasir',
-                      hintStyle: TextStyle(color: AppColors.textMuted),
-                      border: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.goldBase),
-                      ),
-                      contentPadding: EdgeInsets.symmetric(vertical: 8),
-                      isDense: true,
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration(
+                      'Barcode',
+                      hint: 'Opsional, untuk pemindaian di kasir',
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _unitController,
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration('Satuan', hint: 'pcs'),
+                  ),
+
+                  _section('Harga'),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildLabel('SATUAN'),
-                            const SizedBox(height: 4),
-                            TextFormField(
-                              controller: _unitController,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 16,
-                                color: AppColors.textPrimary,
-                              ),
-                              decoration: const InputDecoration(
-                                hintText: 'pcs',
-                                hintStyle: TextStyle(
-                                  color: AppColors.textMuted,
-                                ),
-                                border: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.border,
-                                  ),
-                                ),
-                                enabledBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.border,
-                                  ),
-                                ),
-                                focusedBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.goldBase,
-                                  ),
-                                ),
-                                contentPadding: EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                isDense: true,
-                              ),
-                            ),
-                          ],
+                        child: TextFormField(
+                          controller: _priceController,
+                          readOnly: !_canEditPrice,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.next,
+                          decoration: _decoration(
+                            'Harga jual',
+                            hint: '0',
+                            prefix: 'Rp ',
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Harga wajib diisi';
+                            }
+                            if (int.tryParse(value) == null) {
+                              return 'Masukkan angka';
+                            }
+                            return null;
+                          },
                         ),
                       ),
-                      const SizedBox(width: 24),
+                      const SizedBox(width: 16),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildLabel('HARGA BELI (RP)'),
-                            const SizedBox(height: 4),
-                            TextFormField(
-                              controller: _purchasePriceController,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 16,
-                                color: AppColors.textPrimary,
-                              ),
-                              decoration: const InputDecoration(
-                                hintText: 'Opsional',
-                                hintStyle: TextStyle(
-                                  color: AppColors.textMuted,
-                                ),
-                                border: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.border,
-                                  ),
-                                ),
-                                enabledBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.border,
-                                  ),
-                                ),
-                                focusedBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.goldBase,
-                                  ),
-                                ),
-                                contentPadding: EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                isDense: true,
-                              ),
-                            ),
-                          ],
+                        child: TextFormField(
+                          controller: _purchasePriceController,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.next,
+                          decoration: _decoration(
+                            'Harga beli',
+                            hint: 'Opsional',
+                            prefix: 'Rp ',
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Produk jasa (tanpa stok)',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 15,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      Switch(
-                        value: _isService,
-                        activeThumbColor: AppColors.goldBase,
-                        onChanged: (value) => setState(() {
-                          _serviceTouched = true;
-                          _isService = value;
-                          if (value) _trackStock = false;
-                        }),
-                      ),
-                    ],
+                  if (isEditing && !_canEditPrice)
+                    _note(
+                      'Perubahan harga jual memerlukan izin khusus. '
+                      'Anda tetap dapat mengubah data produk lainnya.',
+                    ),
+
+                  _section('Jenis dan status'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Produk jasa (tanpa stok)'),
+                    subtitle: const Text(
+                      'Jasa tidak mengurangi stok saat dijual.',
+                    ),
+                    value: _isService,
+                    activeThumbColor: AppColors.goldBase,
+                    onChanged: (value) => setState(() {
+                      _serviceTouched = true;
+                      _isService = value;
+                      if (value) _trackStock = false;
+                    }),
                   ),
                   if (isEditing && _canDelete)
                     SwitchListTile(
@@ -728,276 +616,97 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         _isActive ? 'Nonaktifkan' : 'Aktifkan kembali',
                       ),
                       value: _isActive,
+                      activeThumbColor: AppColors.goldBase,
                       onChanged: _isLoading ? null : _changeStatus,
                     ),
                   if (isEditing && !_canDelete && !_isActive)
                     const Text('Produk nonaktif'),
-                  const SizedBox(height: 32),
 
-                  // HARGA
-                  _buildLabel('HARGA (RP)'),
-                  const SizedBox(height: 4),
-                  TextFormField(
-                    controller: _priceController,
-                    readOnly: !_canEditPrice,
-                    keyboardType: TextInputType.number,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 18,
-                      color: AppColors.textPrimary,
+                  if (!_isService) ...[
+                    _section('Stok'),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Lacak stok produk ini'),
+                      subtitle: storeInventoryEnabled
+                          ? null
+                          : const Text(
+                              'Manajemen stok belum aktif untuk toko ini. '
+                              'Aktifkan di Pengaturan → Informasi Outlet.',
+                            ),
+                      value: _trackStock && storeInventoryEnabled,
+                      activeThumbColor: AppColors.goldBase,
+                      onChanged: storeInventoryEnabled
+                          ? (value) => setState(() => _trackStock = value)
+                          : null,
                     ),
-                    decoration: const InputDecoration(
-                      filled: true,
-                      fillColor: Colors.transparent,
-                      hintText: '0',
-                      hintStyle: TextStyle(color: AppColors.textMuted),
-                      border: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                      focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.goldBase),
-                      ),
-                      contentPadding: EdgeInsets.symmetric(vertical: 8),
-                      isDense: true,
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Harga wajib diisi';
-                      }
-                      if (int.tryParse(value) == null) {
-                        return 'Masukkan angka';
-                      }
-                      return null;
-                    },
-                  ),
-                  if (isEditing && !_canEditPrice)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 6),
-                      child: Text(
-                        'Perubahan harga jual memerlukan izin khusus. '
-                        'Anda tetap dapat mengubah data produk lainnya.',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: AppColors.textMuted,
+                    if (storeInventoryEnabled && _trackStock) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _minStockController,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
+                        decoration: _decoration(
+                          'Stok minimum (peringatan)',
+                          hint: '0',
                         ),
                       ),
-                    ),
-                  const SizedBox(height: 32),
-
-                  // PENGELOLAAN STOK
-                  _buildLabel('PENGELOLAAN STOK'),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Lacak stok produk ini',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 15,
-                            color: storeInventoryEnabled
-                                ? AppColors.textPrimary
-                                : AppColors.textMuted,
+                      const SizedBox(height: 16),
+                      if (isEditing && !_isUntrackedLegacy) ...[
+                        Text(
+                          'Sisa stok saat ini: ${_existingProduct?.currentStock ?? 0}',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                        _note(
+                          'Stok berubah otomatis dari transaksi, pembelian, '
+                          'dan opname.',
+                        ),
+                        if (canWidget(ref, Perm.inventoryAdjust)) ...[
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _stockController,
+                            keyboardType: TextInputType.number,
+                            decoration: _decoration(
+                              'Koreksi stok (opsional)',
+                              hint: 'Isi hanya bila ingin mengoreksi',
+                              helper:
+                                  'Koreksi dicatat sebagai mutasi stok '
+                                  'beserta alasannya.',
+                            ),
                           ),
-                        ),
-                      ),
-                      Switch(
-                        value: _trackStock && storeInventoryEnabled,
-                        activeThumbColor: AppColors.goldBase,
-                        onChanged: storeInventoryEnabled
-                            ? (value) => setState(() => _trackStock = value)
-                            : null,
-                      ),
-                    ],
-                  ),
-                  if (!storeInventoryEnabled)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Manajemen stok belum aktif untuk toko ini. '
-                        'Aktifkan di Pengaturan → Informasi Outlet.',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                  if (storeInventoryEnabled && _trackStock) ...[
-                    const SizedBox(height: 20),
-                    _buildLabel('STOK MINIMUM (PERINGATAN)'),
-                    const SizedBox(height: 4),
-                    TextFormField(
-                      controller: _minStockController,
-                      keyboardType: TextInputType.number,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16,
-                        color: AppColors.textPrimary,
-                      ),
-                      decoration: const InputDecoration(
-                        hintText: '0',
-                        hintStyle: TextStyle(color: AppColors.textMuted),
-                        border: UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppColors.border),
-                        ),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppColors.border),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppColors.goldBase),
-                        ),
-                        contentPadding: EdgeInsets.symmetric(vertical: 8),
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    if (isEditing && !_isUntrackedLegacy) ...[
-                      Text(
-                        'Sisa stok saat ini: ${_existingProduct?.currentStock ?? 0}',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Stok berubah otomatis dari transaksi, pembelian, dan opname.',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      if (canWidget(ref, Perm.inventoryAdjust)) ...[
-                        const SizedBox(height: 16),
-                        _buildLabel('KOREKSI STOK (OPSIONAL)'),
-                        const SizedBox(height: 4),
+                        ],
+                      ] else ...[
                         TextFormField(
                           controller: _stockController,
                           keyboardType: TextInputType.number,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: 'Isi hanya bila ingin mengoreksi',
-                            hintStyle: TextStyle(color: AppColors.textMuted),
-                            border: UnderlineInputBorder(
-                              borderSide: BorderSide(color: AppColors.border),
-                            ),
-                            enabledBorder: UnderlineInputBorder(
-                              borderSide: BorderSide(color: AppColors.border),
-                            ),
-                            focusedBorder: UnderlineInputBorder(
-                              borderSide: BorderSide(color: AppColors.goldBase),
-                            ),
-                            contentPadding: EdgeInsets.symmetric(vertical: 8),
-                            isDense: true,
-                          ),
+                          decoration: _decoration('Stok awal', hint: '0'),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Stok awal wajib diisi';
+                            }
+                            if (int.tryParse(value.trim()) == null) {
+                              return 'Masukkan angka';
+                            }
+                            return null;
+                          },
                         ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Koreksi dicatat sebagai mutasi stok beserta alasannya.',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ] else ...[
-                      _buildLabel('STOK AWAL'),
-                      const SizedBox(height: 4),
-                      TextFormField(
-                        controller: _stockController,
-                        keyboardType: TextInputType.number,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 18,
-                          color: AppColors.textPrimary,
-                        ),
-                        decoration: const InputDecoration(
-                          filled: true,
-                          fillColor: Colors.transparent,
-                          hintText: '0',
-                          hintStyle: TextStyle(color: AppColors.textMuted),
-                          border: UnderlineInputBorder(
-                            borderSide: BorderSide(color: AppColors.border),
-                          ),
-                          enabledBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: AppColors.border),
-                          ),
-                          focusedBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: AppColors.goldBase),
-                          ),
-                          contentPadding: EdgeInsets.symmetric(vertical: 8),
-                          isDense: true,
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Stok awal wajib diisi';
-                          }
-                          if (int.tryParse(value.trim()) == null) {
-                            return 'Masukkan angka';
-                          }
-                          return null;
-                        },
-                      ),
-                      if (_isUntrackedLegacy)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
+                        if (_isUntrackedLegacy)
+                          _note(
                             'Produk ini sebelumnya tidak melacak stok '
                             '(tercatat: ${_existingProduct?.currentStock ?? 0}). '
                             'Nilai di atas menjadi stok awal dan menggantikan '
                             'angka tersebut.',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              color: AppColors.textMuted,
-                            ),
                           ),
-                        ),
+                      ],
                     ],
                   ],
-                  const SizedBox(height: 32),
 
-                  // DESKRIPSI
-                  _buildLabel('DESKRIPSI (OPSIONAL)'),
-                  const SizedBox(height: 12),
+                  _section('Deskripsi'),
                   TextFormField(
                     controller: _descriptionController,
-                    maxLines: 5,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Masukkan deskripsi produk',
-                      hintStyle: const TextStyle(color: AppColors.textMuted),
-                      filled: true,
-                      fillColor: Colors.transparent,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.border),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.goldBase),
-                      ),
-                      contentPadding: const EdgeInsets.all(16),
+                    maxLines: 4,
+                    decoration: _decoration(
+                      'Deskripsi (opsional)',
+                      hint: 'Masukkan deskripsi produk',
                     ),
                   ),
                 ],
@@ -1006,72 +715,66 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           );
         },
       ),
-      bottomNavigationBar: Container(
-        color: AppColors.bg,
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isEditing && _canDelete) ...[
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: _isLoading ? null : _handleDelete,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Theme.of(
-                      context,
-                    ).colorScheme.onErrorContainer,
-                    side: const BorderSide(color: AppColors.error),
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  child: const Text('Hapus permanen'),
-                ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+          child: Center(
+            // heightFactor 1: tanpa ini Center melebar setinggi layar dan
+            // menelan seluruh isi form.
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppTheme.kMaxFormWidth,
               ),
-              const SizedBox(height: 12),
-            ],
-            if (_canManage)
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleSave,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.goldBase,
-                    foregroundColor: AppColors.bgDark,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (isEditing && _canDelete) ...[
+                    OutlinedButton(
+                      onPressed: _isLoading ? null : _handleDelete,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFB91C1C),
+                        side: const BorderSide(color: Color(0xFFB91C1C)),
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: const Text('Hapus permanen'),
                     ),
-                    elevation: 1,
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: AppColors.bgDark,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(
-                          isEditing ? 'SIMPAN PERUBAHAN' : 'TAMBAH PRODUK',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                ),
-              )
-            else
-              const Text(
-                'Anda tidak memiliki izin mengubah produk.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondary),
+                    const SizedBox(height: 8),
+                  ],
+                  if (_canManage)
+                    ElevatedButton(
+                      onPressed: _isLoading ? null : _handleSave,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              isEditing ? 'Simpan perubahan' : 'Simpan produk',
+                            ),
+                    )
+                  else
+                    Text(
+                      'Anda tidak memiliki izin mengubah produk.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                ],
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );

@@ -145,6 +145,7 @@ class FakeBusinessOnboardingNotifier extends BusinessOnboardingNotifier {
   final Object? saveInfoError;
   final Object? saveSettingsError;
 
+  int builds = 0;
   int infoSaves = 0;
   int settingsSaves = 0;
   Map<String, Object?>? lastInfo;
@@ -152,6 +153,7 @@ class FakeBusinessOnboardingNotifier extends BusinessOnboardingNotifier {
 
   @override
   Future<BusinessOnboarding?> build() async {
+    builds += 1;
     if (loadError != null) throw loadError!;
     return initial;
   }

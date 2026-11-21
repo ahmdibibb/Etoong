@@ -223,7 +223,7 @@ void main() {
       rekapKasRepositoryProvider.overrideWithValue(_FakeRekapRepository()),
     ];
 
-    testWidgets('tablet memakai dua panel berdampingan tanpa drawer', (
+    testWidgets('tablet memakai dua panel berdampingan dengan tombol menu', (
       tester,
     ) async {
       await _pump(
@@ -235,12 +235,14 @@ void main() {
       await tester.pumpAndSettle();
       _expectNoOverflow(tester, 'RekapKasScreen tablet');
 
+      // Drawer tertutup sampai tombol menu ditekan; navigasi tablet kini lewat
+      // drawer yang sama dengan ponsel, bukan rail permanen.
       expect(find.byType(Drawer), findsNothing);
 
       expect(
-        tester.getSize(find.byType(AppHamburgerButton)),
-        Size.zero,
-        reason: 'tombol drawer harus tidak menempati ruang di tablet',
+        tester.getSize(find.byType(AppHamburgerButton)).width,
+        greaterThan(0),
+        reason: 'tablet membuka navigasi lewat tombol menu',
       );
       // Tombol pengeluaran ada di panel kiri, daftar pengeluaran di kanan.
       expect(find.text('Catat Pengeluaran'), findsOneWidget);

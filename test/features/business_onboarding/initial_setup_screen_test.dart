@@ -1,3 +1,4 @@
+import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/features/business_onboarding/models/business_onboarding.dart';
 import 'package:etoong/features/business_onboarding/providers/business_onboarding_provider.dart';
 import 'package:etoong/features/business_onboarding/providers/business_types_provider.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/contrast.dart';
 import 'pk05_fixtures.dart';
 
 Future<void> _pump(
@@ -167,10 +169,7 @@ void main() {
       ),
     );
 
-    expect(
-      find.textContaining('tidak memakai kategori awal'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('tidak memakai kategori awal'), findsOneWidget);
   });
 
   testWidgets('galat RPC menampilkan pesan dan tetap di layar 2/2', (
@@ -188,6 +187,60 @@ void main() {
 
     expect(find.text('nama toko belum diisi'), findsOneWidget);
     expect(find.text('layar-persiapan'), findsNothing);
+  });
+
+  testWidgets(
+    'status "sudah selesai" memuat ulang tanpa menampilkan galat mentah',
+    (tester) async {
+      final notifier = FakeBusinessOnboardingNotifier(
+        buildOnboarding(step: BusinessSetupStep.needsInitialSync),
+        saveSettingsError: const PostgrestException(
+          message: 'Onboarding sudah selesai',
+          code: '23514',
+        ),
+      );
+      await _pump(tester, notifier: notifier);
+      expect(notifier.builds, 1);
+
+      await _save(tester);
+
+      expect(find.text('Onboarding sudah selesai'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      // Status dimuat ulang supaya router dapat memindahkan pengguna.
+      expect(notifier.builds, 2);
+    },
+  );
+
+  testWidgets('teks kategori awal terbaca memakai tema aplikasi', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(480, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = FakeBusinessOnboardingNotifier(
+      buildOnboarding(step: BusinessSetupStep.needsInitialSync),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          businessOnboardingProvider.overrideWith(() => notifier),
+          businessTypesProvider.overrideWith((ref) async => buildCatalog()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const InitialSetupScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final label = tester.widget<Text>(find.text('Makanan'));
+    final color = label.style?.color;
+    expect(color, isNotNull);
+    expect(
+      contrastRatio(color!, AppColors.surfaceMuted),
+      greaterThanOrEqualTo(4.5),
+    );
   });
 
   testWidgets('katalog gagal dimuat tetap dapat menyimpan', (tester) async {

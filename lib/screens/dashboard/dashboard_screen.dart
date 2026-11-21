@@ -14,6 +14,7 @@ import '../../providers/settings_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../utils/date_range.dart';
 import '../../utils/responsive.dart';
+import '../../widgets/app_bar_navigation_lead.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
 import 'widgets/recent_transactions_section.dart';
@@ -74,6 +75,13 @@ class DashboardScreen extends ConsumerWidget {
     final canCreateProduct = canWidget(ref, Perm.productsManage);
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
+      // Tanpa tombol menu, akun yang belum punya produk tidak bisa membuka
+      // Pengaturan atau Produk dari layar ini.
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF7F9FB),
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

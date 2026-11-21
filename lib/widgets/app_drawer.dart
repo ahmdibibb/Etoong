@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../config/app_navigation.dart';
+import '../config/app_theme.dart';
 import '../config/feature_flags.dart';
 import '../features/employees/providers/team_providers.dart';
 import '../providers/auth_provider.dart';
@@ -243,246 +244,135 @@ class AppDrawer extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        18,
+        20,
         MediaQuery.of(context).padding.top + 16,
+        8,
         14,
-        16,
       ),
-      decoration: const BoxDecoration(color: Color(0xFF0F172A)),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Baris Atas: Brand & Tombol Close
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Row(
+                child: InkWell(
+                  onTap: () => _navigate(context, '/settings'),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: profileAsync.when(
+                      data: (profile) {
+                        final name = profile?.fullName?.trim() ?? '';
+                        return _buildProfile(
+                          name.isNotEmpty ? name : 'Kasir',
+                          storeName,
+                        );
+                      },
+                      loading: () => _buildProfile('Memuat...', storeName),
+                      error: (_, _) => _buildProfile('Kasir', storeName),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tutup menu',
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: AppColors.textSecondary,
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(
+                Icons.store_mall_directory_outlined,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          width: 1,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.storefront_rounded,
-                        color: Colors.white,
-                        size: 19,
+                    Text(
+                      'Cabang aktif',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'ETOONG',
-                            style: GoogleFonts.inter(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                          Text(
-                            'Point of Sale & Kasir',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: const Color(0xFF94A3B8),
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      activeBranchName.isEmpty
+                          ? 'Belum dipilih'
+                          : activeBranchName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: Color(0xFF94A3B8),
-                  size: 20,
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                visualDensity: VisualDensity.compact,
-                splashRadius: 18,
-              ),
             ],
-          ),
-
-          const SizedBox(height: 16),
-
-          // Profil Card (Ketuk untuk ke Pengaturan)
-          InkWell(
-            onTap: () => _navigate(context, '/settings'),
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  width: 1,
-                ),
-              ),
-              child: profileAsync.when(
-                data: (profile) {
-                  final name = profile?.fullName?.trim() ?? '';
-                  final initial = name.isNotEmpty ? name[0].toUpperCase() : 'K';
-                  return _buildProfileCardContent(
-                    name.isNotEmpty ? name : 'Kasir',
-                    initial,
-                    storeName,
-                  );
-                },
-                loading: () =>
-                    _buildProfileCardContent('Memuat...', 'K', storeName),
-                error: (_, _) =>
-                    _buildProfileCardContent('Kasir', 'K', storeName),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.store_mall_directory_outlined,
-                  size: 18,
-                  color: Color(0xFFCBD5E1),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Cabang aktif',
-                        style: GoogleFonts.inter(
-                          fontSize: 10.5,
-                          color: const Color(0xFF94A3B8),
-                        ),
-                      ),
-                      Text(
-                        activeBranchName.isEmpty
-                            ? 'Belum dipilih'
-                            : activeBranchName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildProfileCardContent(
-    String displayName,
-    String initial,
-    String storeName,
-  ) {
+  Widget _buildProfile(String displayName, String storeName) {
+    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'K';
     return Row(
       children: [
         Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.15),
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(
+            color: AppColors.goldBase,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
           child: Text(
             initial,
             style: GoogleFonts.inter(
-              fontSize: 13,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 displayName,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
-              const SizedBox(height: 1),
               Text(
                 storeName,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color: const Color(0xFF94A3B8),
-                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(
-            color: const Color(0xFF14532D).withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: const Color(0xFF22C55E).withValues(alpha: 0.4),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 5,
-                height: 5,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color(0xFF4ADE80),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                'Aktif',
                 style: GoogleFonts.inter(
-                  color: const Color(0xFF4ADE80),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
@@ -518,128 +408,142 @@ class AppDrawer extends ConsumerWidget {
     bool isLocked = false,
     String? badgeText,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
-      decoration: BoxDecoration(
-        color: isActive ? const Color(0xFF0F172A) : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            if (isLocked) {
-              final navigator = Navigator.of(context, rootNavigator: true);
-              if (navigator.canPop()) {
-                navigator.pop();
-              }
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Fitur $title sedang dalam pemeliharaan (Segera hadir)',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                    ],
-                  ),
-                  backgroundColor: const Color(0xFF0F172A),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              );
-              return;
-            }
-            _navigate(context, route, isPush: isPush);
-          },
+    return Semantics(
+      selected: isActive,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
+        decoration: BoxDecoration(
+          color: isActive
+              ? AppColors.goldBase.withValues(alpha: 0.08)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10.5),
-            child: Row(
-              children: [
-                Icon(
-                  isActive ? activeIcon : icon,
-                  size: 20,
-                  color: isLocked
-                      ? const Color(0xFF94A3B8)
-                      : (isActive ? Colors.white : const Color(0xFF475569)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: GoogleFonts.inter(
-                      fontSize: 13.5,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isLocked
-                          ? const Color(0xFF94A3B8)
-                          : (isActive ? Colors.white : const Color(0xFF1E293B)),
-                    ),
-                  ),
-                ),
-                if (isLocked)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              if (isLocked) {
+                final navigator = Navigator.of(context, rootNavigator: true);
+                if (navigator.canPop()) {
+                  navigator.pop();
+                }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
                       children: [
                         const Icon(
-                          Icons.lock_rounded,
-                          size: 10,
-                          color: Color(0xFF64748B),
+                          Icons.lock_outline_rounded,
+                          color: Colors.white,
+                          size: 18,
                         ),
-                        const SizedBox(width: 3),
-                        Text(
-                          'Terkunci',
-                          style: GoogleFonts.inter(
-                            color: const Color(0xFF64748B),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Fitur $title sedang dalam pemeliharaan (Segera hadir)',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  )
-                else if (badgeText != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2.5,
+                    backgroundColor: const Color(0xFF0F172A),
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    decoration: BoxDecoration(
-                      color: isActive ? Colors.white : const Color(0xFFDC2626),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
+                  ),
+                );
+                return;
+              }
+              _navigate(context, route, isPush: isPush);
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10.5,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isActive ? activeIcon : icon,
+                    size: 20,
+                    color: isLocked
+                        ? const Color(0xFF94A3B8)
+                        : (isActive
+                              ? AppColors.goldBase
+                              : const Color(0xFF475569)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Text(
-                      badgeText,
+                      title,
                       style: GoogleFonts.inter(
-                        color: isActive
-                            ? const Color(0xFF0F172A)
-                            : Colors.white,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        fontWeight: isActive
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isLocked
+                            ? const Color(0xFF94A3B8)
+                            : (isActive
+                                  ? AppColors.goldBase
+                                  : const Color(0xFF1E293B)),
                       ),
                     ),
                   ),
-              ],
+                  if (isLocked)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.lock_rounded,
+                            size: 10,
+                            color: Color(0xFF64748B),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            'Terkunci',
+                            style: GoogleFonts.inter(
+                              color: const Color(0xFF64748B),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (badgeText != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

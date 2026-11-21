@@ -6,6 +6,7 @@ import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/app_bar_navigation_lead.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 
@@ -19,7 +20,11 @@ class DeviceSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(currentRoleProvider) != 'owner') {
       return Scaffold(
-        appBar: AppBar(title: const Text('Perangkat')),
+        appBar: AppBar(
+          leading: appBarNavigationLead(context),
+          automaticallyImplyLeading: false,
+          title: const Text('Perangkat'),
+        ),
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
@@ -37,6 +42,8 @@ class DeviceSettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
         title: const Text('Perangkat'),
         actions: [
           IconButton(

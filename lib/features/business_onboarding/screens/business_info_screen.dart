@@ -148,6 +148,10 @@ class _BusinessInfoScreenState extends ConsumerState<BusinessInfoScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
+      if (isOnboardingAlreadyDone(error)) {
+        ref.invalidate(businessOnboardingProvider);
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(onboardingErrorMessage(error)),
@@ -251,9 +255,7 @@ class _BusinessInfoScreenState extends ConsumerState<BusinessInfoScreen> {
                                   maxLength: 120,
                                   decoration: const InputDecoration(
                                     labelText: 'Nama usaha',
-                                    prefixIcon: Icon(
-                                      Icons.storefront_outlined,
-                                    ),
+                                    prefixIcon: Icon(Icons.storefront_outlined),
                                   ),
                                   validator: (value) =>
                                       (value?.trim().isEmpty ?? true)
@@ -308,7 +310,9 @@ class _BusinessInfoScreenState extends ConsumerState<BusinessInfoScreen> {
                                 child: ElevatedButton(
                                   onPressed: _saving ? null : _save,
                                   child: Text(
-                                    _saving ? 'Menyimpan...' : 'Simpan dan lanjut',
+                                    _saving
+                                        ? 'Menyimpan...'
+                                        : 'Simpan dan lanjut',
                                   ),
                                 ),
                               ),
@@ -334,7 +338,9 @@ class _BusinessInfoScreenState extends ConsumerState<BusinessInfoScreen> {
       label: 'Jenis usaha',
       icon: businessGroupIcon(selected?.groupCode),
       value: selected?.label,
-      hint: catalog.isLoading ? 'Memuat daftar jenis usaha' : 'Pilih jenis usaha',
+      hint: catalog.isLoading
+          ? 'Memuat daftar jenis usaha'
+          : 'Pilih jenis usaha',
       helper: value == null || value.types.isEmpty
           ? 'Daftar jenis usaha belum termuat. Ketuk untuk mencoba lagi.'
           : null,
@@ -346,7 +352,9 @@ class _BusinessInfoScreenState extends ConsumerState<BusinessInfoScreen> {
           ref.invalidate(businessTypesProvider);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Daftar jenis usaha dimuat ulang. Coba ketuk lagi.'),
+              content: Text(
+                'Daftar jenis usaha dimuat ulang. Coba ketuk lagi.',
+              ),
             ),
           );
           return;
@@ -391,9 +399,7 @@ class _BusinessInfoScreenState extends ConsumerState<BusinessInfoScreen> {
           hint: 'Pilih kota atau kabupaten',
           helper: province == null ? 'Pilih provinsi dulu' : null,
           enabled: !_saving && province != null,
-          onTap: province == null
-              ? null
-              : () => _pickCity(loaded!, province),
+          onTap: province == null ? null : () => _pickCity(loaded!, province),
         ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/transaction_provider.dart';
 import 'package:etoong/screens/dashboard/all_transactions_screen.dart';
+import 'package:etoong/utils/date_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +79,43 @@ void main() {
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
+  });
+
+  testWidgets('ada tombol kembali dan tanggal berbahasa Indonesia', (
+    tester,
+  ) async {
+    await _pump(tester, canViewReports: true, size: const Size(1280, 800));
+
+    // Layar ini dibuka di luar shell, jadi tablet tanpa rail dan tanpa tombol
+    // kembali membuat pengguna buntu.
+    expect(find.byTooltip('Kembali'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AllTransactionsScreen)),
+    );
+    final filter = container.read(transactionFilterProvider);
+    final expected =
+        '${AppDateFormat.dateShortId.format(filter.startDate!)} - '
+        '${AppDateFormat.dateShortId.format(filter.endDate!)}';
+    expect(find.text(expected), findsOneWidget);
+  });
+
+  testWidgets('filter metode bayar dan status berada dalam satu baris chip', (
+    tester,
+  ) async {
+    await _pump(tester, canViewReports: true, size: const Size(1280, 800));
+
+    for (final label in ['Semua', 'Tunai', 'EDC', 'Transfer', 'Dibatalkan']) {
+      expect(
+        find.widgetWithText(ChoiceChip, label).evaluate().length +
+            find.widgetWithText(FilterChip, label).evaluate().length,
+        1,
+        reason: label,
+      );
+    }
+    // Daftar tidak melar sepanjang layar tablet.
+    final chipRow = tester.getRect(find.widgetWithText(ChoiceChip, 'Semua'));
+    expect(chipRow.left, greaterThan(100));
   });
 
   testWidgets(

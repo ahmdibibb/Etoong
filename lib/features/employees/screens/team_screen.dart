@@ -8,6 +8,7 @@ import '../../../providers/branch_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../widgets/app_bar_navigation_lead.dart';
 import '../models/team_member.dart';
 import '../providers/team_providers.dart';
 import '../widgets/pin_pad_sheet.dart';
@@ -22,6 +23,8 @@ class TeamScreen extends ConsumerWidget {
     final canManage = canWidget(ref, Perm.staffManage);
     return Scaffold(
       appBar: AppBar(
+        leading: appBarNavigationLead(context),
+        automaticallyImplyLeading: false,
         title: const Text(
           'Karyawan',
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),

@@ -27,7 +27,6 @@ import 'package:etoong/screens/products/product_form_screen.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 import 'package:etoong/utils/date_range.dart';
 import 'package:etoong/widgets/app_drawer.dart';
-import 'package:etoong/widgets/app_nav_rail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -309,12 +308,12 @@ void main() {
         expect(find.text('Keluar Akun'), findsOneWidget);
       });
 
-      testWidgets('rail Owner memuat tujuan pengelolaan — $label', (
+      testWidgets('drawer Owner memuat tujuan pengelolaan — $label', (
         tester,
       ) async {
         await _pump(
           tester,
-          const AppNavRail(currentRoute: '/dashboard'),
+          const AppDrawer(currentRoute: '/dashboard'),
           size: size,
           scale: scale,
           overrides: _commonOverrides(
@@ -325,7 +324,7 @@ void main() {
 
         _expectNoOverflow(tester);
         expect(find.text('Beranda'), findsOneWidget);
-        // Daftar rail bisa digulir; tujuan pengelolaan tetap ada di katalog.
+        // Daftar drawer bisa digulir; tujuan pengelolaan tetap ada di katalog.
         await tester.scrollUntilVisible(
           find.text('Laporan'),
           120,

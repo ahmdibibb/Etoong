@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/app_error_message.dart';
 import '../../../providers/auth_provider.dart';
+import '../models/business_onboarding.dart';
 import 'business_onboarding_provider.dart';
 import '../services/bootstrap_service.dart';
 
@@ -135,10 +136,28 @@ class BootstrapNotifier extends Notifier<BootstrapState> {
   Future<bool> _finish(String userId, String storeId) async {
     try {
       await ref.read(bootstrapServiceProvider).markReady(userId, storeId);
+      final onboarding = ref.read(businessOnboardingProvider).value;
+      if (onboarding?.step == BusinessSetupStep.ready) {
+        // Toko sudah selesai onboarding (akun lama atau perangkat baru). Server
+        // tidak perlu diubah, dan RPC penyelesaian hanya boleh dipanggil
+        // pemilik; cukup muat ulang status supaya akses dihitung ulang.
+        ref.invalidate(businessOnboardingProvider);
+        state = state.copyWith(isComplete: true, isRunning: false);
+        return true;
+      }
       final completed = await ref
           .read(businessOnboardingProvider.notifier)
           .complete();
-      if (!completed) return false;
+      if (!completed) {
+        // Tanpa penanda gagal layar tampak selesai 100% tanpa tombol ulang.
+        _setTask(
+          state.tasks.last.id,
+          BootstrapTaskStatus.failed,
+          error: 'Penyelesaian belum berhasil. Periksa koneksi lalu ulangi.',
+        );
+        state = state.copyWith(isRunning: false);
+        return false;
+      }
       state = state.copyWith(isComplete: true, isRunning: false);
       return true;
     } catch (error) {

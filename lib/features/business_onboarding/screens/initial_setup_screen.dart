@@ -58,6 +58,12 @@ class _InitialSetupScreenState extends ConsumerState<InitialSetupScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
+      if (isOnboardingAlreadyDone(error)) {
+        // Status lokal usang: muat ulang supaya router memindahkan ke layar
+        // yang benar, tanpa pesan galat yang tidak bisa ditindaklanjuti.
+        ref.invalidate(businessOnboardingProvider);
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(onboardingErrorMessage(error)),
@@ -103,9 +109,7 @@ class _InitialSetupScreenState extends ConsumerState<InitialSetupScreen> {
             onRetry: () => ref.invalidate(businessOnboardingProvider),
           ),
           data: (_) {
-            final type = catalog.value?.typeByCode(
-              data?.businessTypeCode,
-            );
+            final type = catalog.value?.typeByCode(data?.businessTypeCode);
             final template = catalog.value?.templateForType(
               data?.businessTypeCode,
             );
@@ -326,7 +330,14 @@ class _CategoryGroup extends StatelessWidget {
           children: [
             for (final item in items)
               Chip(
-                label: Text(item),
+                label: Text(
+                  item,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 visualDensity: VisualDensity.compact,
                 side: const BorderSide(color: AppColors.border),
                 backgroundColor: AppColors.surfaceMuted,

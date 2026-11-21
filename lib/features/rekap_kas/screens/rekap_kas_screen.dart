@@ -120,7 +120,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      // Di tablet navigasi sudah ada di rail, drawer tidak dipakai.
+      // Di tablet drawer milik MainShell yang dibuka tombol menu.
       drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Column(

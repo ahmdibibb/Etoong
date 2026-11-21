@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../widgets/sheet_surface.dart';
 import 'pin_pad_sheet.dart';
 
 const teamRoleLabels = <String, String>{
@@ -153,114 +154,118 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppTheme.spacingMd,
-        right: AppTheme.spacingMd,
-        top: AppTheme.spacingMd,
-        bottom: MediaQuery.of(context).viewInsets.bottom + AppTheme.spacingMd,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: AppTheme.spacingMd),
-            if (widget.lockedName == null)
-              TextField(
-                key: const Key('team-form-name'),
-                controller: _nameController,
-                enabled: !_submitting,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nama karyawan'),
-              ),
-            if (widget.withAccessFields) ...[
-              const SizedBox(height: AppTheme.spacingSm),
-              DropdownButtonFormField<String>(
-                key: const Key('team-form-role'),
-                initialValue: _role,
-                decoration: const InputDecoration(labelText: 'Peran'),
-                items: _roles
-                    .map(
-                      (entry) => DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                    )
-                    .toList(),
-                onChanged: _submitting
-                    ? null
-                    : (value) => setState(() {
-                        _role = value ?? 'staff';
-                        if (_role == 'cashier') _branchIds.clear();
-                      }),
-              ),
+    return SheetSurface(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: AppTheme.spacingLg,
+          right: AppTheme.spacingLg,
+          top: AppTheme.spacingLg,
+          bottom: MediaQuery.of(context).viewInsets.bottom + AppTheme.spacingLg,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: AppTheme.spacingMd),
-              const Text(
-                'Cabang aktif',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              if (widget.lockedName == null)
+                TextField(
+                  key: const Key('team-form-name'),
+                  controller: _nameController,
+                  enabled: !_submitting,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Nama karyawan'),
+                ),
+              if (widget.withAccessFields) ...[
+                const SizedBox(height: AppTheme.spacingSm),
+                DropdownButtonFormField<String>(
+                  key: const Key('team-form-role'),
+                  initialValue: _role,
+                  decoration: const InputDecoration(labelText: 'Peran'),
+                  items: _roles
+                      .map(
+                        (entry) => DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _submitting
+                      ? null
+                      : (value) => setState(() {
+                          _role = value ?? 'staff';
+                          if (_role == 'cashier') _branchIds.clear();
+                        }),
+                ),
+                const SizedBox(height: AppTheme.spacingMd),
+                const Text(
+                  'Cabang aktif',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: AppTheme.spacingSm),
+                Wrap(
+                  spacing: AppTheme.spacingSm,
+                  runSpacing: AppTheme.spacingSm,
+                  children: widget.branches.entries
+                      .map(
+                        (entry) => FilterChip(
+                          key: Key('team-form-branch-${entry.key}'),
+                          label: Text(entry.value),
+                          selected: _branchIds.contains(entry.key),
+                          onSelected: _role == 'cashier' || _submitting
+                              ? null
+                              : (selected) => setState(() {
+                                  if (selected) {
+                                    _branchIds.add(entry.key);
+                                  } else {
+                                    _branchIds.remove(entry.key);
+                                  }
+                                }),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              const SizedBox(height: AppTheme.spacingMd),
+              OutlinedButton.icon(
+                key: const Key('team-form-initial-pin'),
+                onPressed: _submitting ? null : () => _pickPin(initial: true),
+                icon: const Icon(Icons.pin_outlined),
+                label: Text(
+                  _initialPin == null
+                      ? 'Atur PIN awal'
+                      : 'PIN awal sudah diisi',
+                ),
               ),
               const SizedBox(height: AppTheme.spacingSm),
-              Wrap(
-                spacing: AppTheme.spacingSm,
-                runSpacing: AppTheme.spacingSm,
-                children: widget.branches.entries
-                    .map(
-                      (entry) => FilterChip(
-                        key: Key('team-form-branch-${entry.key}'),
-                        label: Text(entry.value),
-                        selected: _branchIds.contains(entry.key),
-                        onSelected: _role == 'cashier' || _submitting
-                            ? null
-                            : (selected) => setState(() {
-                                if (selected) {
-                                  _branchIds.add(entry.key);
-                                } else {
-                                  _branchIds.remove(entry.key);
-                                }
-                              }),
-                      ),
-                    )
-                    .toList(),
+              OutlinedButton.icon(
+                key: const Key('team-form-actor-pin'),
+                onPressed: _submitting ? null : () => _pickPin(initial: false),
+                icon: const Icon(Icons.lock_outline),
+                label: Text(
+                  _actorPin == null ? 'Isi PIN Anda' : 'PIN Anda sudah diisi',
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppTheme.spacingSm),
+                Text(
+                  _error!,
+                  key: const Key('team-form-error'),
+                  style: const TextStyle(
+                    color: Color(0xFFB91C1C),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppTheme.spacingMd),
+              FilledButton(
+                key: const Key('team-form-submit'),
+                onPressed: _submitting ? null : _submit,
+                child: Text(_submitting ? 'Menyimpan…' : widget.submitLabel),
               ),
             ],
-            const SizedBox(height: AppTheme.spacingMd),
-            OutlinedButton.icon(
-              key: const Key('team-form-initial-pin'),
-              onPressed: _submitting ? null : () => _pickPin(initial: true),
-              icon: const Icon(Icons.pin_outlined),
-              label: Text(
-                _initialPin == null ? 'Atur PIN awal' : 'PIN awal sudah diisi',
-              ),
-            ),
-            const SizedBox(height: AppTheme.spacingSm),
-            OutlinedButton.icon(
-              key: const Key('team-form-actor-pin'),
-              onPressed: _submitting ? null : () => _pickPin(initial: false),
-              icon: const Icon(Icons.lock_outline),
-              label: Text(
-                _actorPin == null ? 'Isi PIN Anda' : 'PIN Anda sudah diisi',
-              ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: AppTheme.spacingSm),
-              Text(
-                _error!,
-                key: const Key('team-form-error'),
-                style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13),
-              ),
-            ],
-            const SizedBox(height: AppTheme.spacingMd),
-            FilledButton(
-              key: const Key('team-form-submit'),
-              onPressed: _submitting ? null : _submit,
-              child: Text(_submitting ? 'Menyimpan…' : widget.submitLabel),
-            ),
-          ],
+          ),
         ),
       ),
     );

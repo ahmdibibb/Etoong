@@ -3,7 +3,7 @@
 /// Status per 2026-11-11: kedua modul **aktif**. Backend hosted Etoong Dev
 /// sudah memuat Phase 4 (kategori produk), Phase 5 (karyawan/absensi), dan
 /// Phase 3 Enforce, dan hosted write test untuk ketiganya lulus. Router tidak
-/// lagi mengalihkan pengguna ke `/dashboard`, dan drawer/rail tidak lagi
+/// lagi mengalihkan pengguna ke `/dashboard`, dan drawer tidak lagi
 /// menandai menu sebagai `isLocked`.
 ///
 /// Matikan kembali dengan mengubah nilainya menjadi `false` bila modul perlu

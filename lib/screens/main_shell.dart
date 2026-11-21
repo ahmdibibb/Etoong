@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../config/app_theme.dart';
-import '../utils/responsive.dart';
 import '../widgets/app_drawer.dart';
-import '../widgets/app_nav_rail.dart';
 
 /// Kerangka aplikasi untuk semua halaman yang butuh navigasi.
 ///
-/// Ponsel memakai drawer seperti sebelumnya. Tablet memakai rail permanen di
-/// kiri supaya layar kasir tidak tertutup panel navigasi.
+/// Ponsel dan tablet memakai satu drawer yang dibuka lewat tombol menu dan
+/// menutup sendiri setelah memilih tujuan. Rail permanen dihapus: di tablet ia
+/// memakan lebar layar kasir dan label panjang terpotong.
 ///
 /// Siklus refresh izin bukan milik shell: `PermissionRefreshHost` di atas
 /// `MaterialApp.router` yang memilikinya, karena banyak rute berizin berada di
@@ -35,23 +34,6 @@ class MainShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
-
-    if (context.isTablet) {
-      return Scaffold(
-        backgroundColor: AppColors.bg,
-        body: Row(
-          children: [
-            AppNavRail(currentRoute: location),
-            const VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: AppColors.border,
-            ),
-            Expanded(child: child),
-          ],
-        ),
-      );
-    }
 
     return Scaffold(
       key: MainShell.scaffoldKey,

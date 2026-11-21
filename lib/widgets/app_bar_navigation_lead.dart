@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../utils/responsive.dart';
 import 'hamburger_button.dart';
 
 /// Tombol kiri AppBar untuk layar yang bisa dibuka lewat `push` maupun
 /// langsung dari drawer.
 ///
-/// Tombol kembali muncul saat ada halaman di bawahnya, di tablet maupun ponsel.
-/// Hamburger hanya untuk layar tingkat atas di ponsel; tablet tingkat atas tidak
-/// memakai tombol karena ada rail permanen.
+/// Tombol kembali muncul saat ada halaman di bawahnya. Layar tingkat atas
+/// memakai tombol menu yang membuka drawer, di ponsel maupun tablet.
 Widget? appBarNavigationLead(BuildContext context) {
   // GoRouter memutuskan dengan benar untuk layar di dalam ShellRoute. Saat
   // layar dipasang tanpa GoRouter (mis. di test komponen), Navigator dipakai
@@ -26,10 +24,8 @@ Widget? appBarNavigationLead(BuildContext context) {
     );
   }
 
-  if (context.isTablet) return null;
-
   return const Padding(
     padding: EdgeInsets.only(left: 8),
-    child: AppHamburgerButton(),
+    child: AppHamburgerButton(showCartBadge: false),
   );
 }

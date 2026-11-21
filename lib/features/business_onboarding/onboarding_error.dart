@@ -13,3 +13,10 @@ String onboardingErrorMessage(Object error) {
   }
   return 'Penyimpanan belum berhasil. Periksa koneksi lalu coba lagi.';
 }
+
+/// Server menolak karena onboarding toko ini sudah selesai (mis. layar lama
+/// masih terbuka setelah selesai di perangkat lain).
+bool isOnboardingAlreadyDone(Object error) =>
+    error is PostgrestException &&
+    error.code == '23514' &&
+    error.message.contains('sudah selesai');
