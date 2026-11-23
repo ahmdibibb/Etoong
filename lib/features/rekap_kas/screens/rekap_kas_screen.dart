@@ -18,6 +18,7 @@ import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../widgets/rekap_kas_empty_views.dart';
 import '../widgets/rekap_kas_error_views.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_fund_source_badge.dart';
@@ -99,7 +100,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     final canRecord = access.can(Perm.expensesRecord);
 
     if (!canViewReports) {
-      return canRecord ? _buildCompactScaffold() : _buildNoAccessScaffold();
+      return canRecord ? _buildCompactScaffold() : const RekapKasNoAccessView();
     }
     return _buildFullScaffold(access);
   }
@@ -230,48 +231,11 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           ),
           const SizedBox(height: 10),
           if (expenses.isEmpty)
-            _buildCompactEmptyState()
+            const RekapKasCompactEmptyState()
           else
             ...expenses.map((e) => _buildExpenseItem(e, true, today)),
         ],
       ),
-    );
-  }
-
-  Widget _buildCompactEmptyState() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          const Icon(
-            Icons.receipt_long_outlined,
-            size: 32,
-            color: Color(0xFF64748B),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Belum ada pengeluaran hari ini',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              color: const Color(0xFF64748B),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNoAccessScaffold() {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: const Center(child: Text('Anda tidak memiliki akses Rekap Kas.')),
     );
   }
 
