@@ -12,7 +12,6 @@ import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/app_drawer.dart';
-import '../../../widgets/hamburger_button.dart';
 import '../../../widgets/permission_gate_screen.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
@@ -21,12 +20,12 @@ import '../repositories/rekap_kas_repository.dart';
 import '../widgets/rekap_kas_date_nav_bar.dart';
 import '../widgets/rekap_kas_empty_expenses.dart';
 import '../widgets/rekap_kas_expense_tile.dart';
+import '../widgets/rekap_kas_top_bar.dart';
 import '../widgets/rekap_kas_empty_views.dart';
 import '../widgets/rekap_kas_expense_header.dart';
 import '../widgets/rekap_kas_error_views.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_shift_hint.dart';
-import '../../../utils/date_format.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
@@ -124,8 +123,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         child: Column(
           children: [
             // ─── Header Top Bar ───
-            _buildTopBar(
-              selectedDate,
+            RekapKasTopBar(
+              selectedDate: selectedDate,
               showManageCategory: canManage,
               showHistory: access.can(Perm.reportsView),
             ),
@@ -179,8 +178,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _buildTopBar(
-              today,
+            RekapKasTopBar(
+              selectedDate: today,
               title: 'Pengeluaran Saya Hari Ini',
               showManageCategory: false,
               showHistory: false,
@@ -244,101 +243,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             const RekapKasCompactEmptyState()
           else
             ...expenses.map((e) => RekapKasExpenseTile(expense: e, locked: true, onDelete: () => _confirmDelete(e, today))),
-        ],
-      ),
-    );
-  }
-
-  // ─── Header Top Bar ───
-  Widget _buildTopBar(
-    DateTime selectedDate, {
-    String title = 'Rekap Kas',
-    bool showManageCategory = true,
-    bool showHistory = true,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      child: Row(
-        children: [
-          const AppHamburgerButton(),
-          const SizedBox(width: 10),
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.account_balance_wallet_outlined,
-              color: Colors.white,
-              size: 19,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  AppDateFormat.dayDateLongId.format(selectedDate),
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: const Color(0xFF64748B),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Kelola Kategori Button
-          if (showManageCategory) ...[
-            IconButton(
-              onPressed: () => context.push('/rekap-kas/kategori'),
-              icon: const Icon(Icons.category_outlined, size: 21),
-              tooltip: 'Kelola Kategori',
-              color: const Color(0xFF334155),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(38, 38),
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
-          // Riwayat Button
-          if (showHistory)
-            IconButton(
-              onPressed: () => context.push('/rekap-kas/riwayat'),
-              icon: const Icon(Icons.history_rounded, size: 21),
-              tooltip: 'Riwayat Harian',
-              color: const Color(0xFF334155),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(38, 38),
-              ),
-            ),
         ],
       ),
     );
