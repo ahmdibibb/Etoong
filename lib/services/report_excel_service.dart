@@ -10,7 +10,7 @@ import '../models/transaction.dart';
 import '../providers/report_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/date_format.dart';
-import '../utils/report_labels.dart';
+import 'report_labels.dart';
 
 /// Konteks cetak yang tidak ada di DTO: label periode, cabang, register,
 /// shift, dan metode bayar.

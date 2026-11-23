@@ -9,7 +9,7 @@ import '../providers/report_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/date_format.dart';
-import '../utils/report_labels.dart';
+import 'report_labels.dart';
 
 /// Generator PDF laporan.
 ///
