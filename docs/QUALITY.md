@@ -881,6 +881,8 @@ Setiap langkah pemecahan diverifikasi dengan perbandingan token antara file lama
 | `flutter test test/_refactor_guard/` | 8 lulus |
 | `flutter test` | 1.218 lulus, 18 dilewati (A14b), 0 gagal |
 
+Setelah golden sementara dihapus, suite berisi 1.210 lulus dan 18 dilewati; `flutter analyze` tetap 0 isu dan `git diff --check` bersih.
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.
