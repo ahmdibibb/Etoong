@@ -19,6 +19,7 @@ import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_fund_source_badge.dart';
 import '../../../utils/date_format.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
@@ -585,7 +586,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          _buildExpenseSummaryCard(summary),
+          RekapKasExpenseSummaryCard(summary: summary),
 
           if (ref.watch(activeShiftProvider).asData?.value == null) ...[
             const SizedBox(height: 10),
@@ -645,7 +646,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              _buildExpenseSummaryCard(summary),
+              RekapKasExpenseSummaryCard(summary: summary),
               if (ref.watch(activeShiftProvider).asData?.value == null) ...[
                 const SizedBox(height: 10),
                 _buildShiftHint(),
@@ -831,117 +832,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               ),
             ],
           ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildExpenseSummaryCard(DailySummary summary) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1F000000),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'TOTAL PENGELUARAN',
-            style: GoogleFonts.inter(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF94A3B8),
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 10),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              formatCurrency(summary.totalExpenses),
-              style: GoogleFonts.inter(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${summary.expenses.length} pengeluaran tercatat',
-            maxLines: 2,
-            style: GoogleFonts.inter(
-              fontSize: 11,
-              color: const Color(0xFF94A3B8),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _expenseSourceAmount(
-                    'Uang laci',
-                    summary.drawerExpenses,
-                  ),
-                ),
-                Container(width: 1, height: 38, color: const Color(0xFF334155)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _expenseSourceAmount(
-                    'Di luar laci',
-                    summary.nonDrawerExpenses,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _expenseSourceAmount(String label, int amount) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            color: const Color(0xFF94A3B8),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            formatCurrency(amount),
-            style: GoogleFonts.inter(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
         ),
       ],
     );
