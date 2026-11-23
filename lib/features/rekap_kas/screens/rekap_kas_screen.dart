@@ -21,6 +21,7 @@ import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_fund_source_badge.dart';
+import '../widgets/rekap_kas_shift_hint.dart';
 import '../../../utils/date_format.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 
@@ -590,7 +591,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
           if (ref.watch(activeShiftProvider).asData?.value == null) ...[
             const SizedBox(height: 10),
-            _buildShiftHint(),
+            const RekapKasShiftHint(),
           ],
 
           const SizedBox(height: 18),
@@ -649,7 +650,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               RekapKasExpenseSummaryCard(summary: summary),
               if (ref.watch(activeShiftProvider).asData?.value == null) ...[
                 const SizedBox(height: 10),
-                _buildShiftHint(),
+                const RekapKasShiftHint(),
               ],
             ],
           ),
@@ -834,36 +835,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           ],
         ),
       ],
-    );
-  }
-
-  Widget _buildShiftHint() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7ED),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFED7AA)),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            size: 18,
-            color: Color(0xFF9A3412),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Buka kasir dulu sebelum mencatat pengeluaran.',
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: const Color(0xFF9A3412),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
