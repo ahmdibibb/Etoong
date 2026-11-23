@@ -5,28 +5,30 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
-import '../../../providers/rbac_provider.dart';
 import '../../../models/store_member.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/permission_gate_screen.dart';
+import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../widgets/rekap_kas_compact_content.dart';
 import '../widgets/rekap_kas_date_nav_bar.dart';
 import '../widgets/rekap_kas_empty_expenses.dart';
-import '../widgets/rekap_kas_expense_tile.dart';
-import '../widgets/rekap_kas_top_bar.dart';
 import '../widgets/rekap_kas_empty_views.dart';
-import '../widgets/rekap_kas_expense_header.dart';
 import '../widgets/rekap_kas_error_views.dart';
+import '../widgets/rekap_kas_expense_header.dart';
+import '../widgets/rekap_kas_expense_panel.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
+import '../widgets/rekap_kas_expense_tile.dart';
 import '../widgets/rekap_kas_shift_hint.dart';
-import '../../cash_shift/providers/cash_shift_providers.dart';
+import '../widgets/rekap_kas_top_bar.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
   const RekapKasScreen({super.key});
@@ -155,7 +157,12 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                 loading: () => const Center(
                   child: CircularProgressIndicator(color: Color(0xFF0F172A)),
                 ),
-                error: (err, _) => RekapKasErrorView(error: err, onRetry: () { ref.invalidate(dailySummaryProvider(normalizedDate)); }),
+                error: (err, _) => RekapKasErrorView(
+                  error: err,
+                  onRetry: () {
+                    ref.invalidate(dailySummaryProvider(normalizedDate));
+                  },
+                ),
               ),
             ),
           ],
@@ -186,64 +193,22 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
             Expanded(
               child: expensesAsync.when(
-                data: (expenses) => _buildCompactContent(expenses, today),
+                data: (expenses) => RekapKasCompactContent(
+                  expenses: expenses,
+                  onRefresh: () async => ref.invalidate(todayExpensesProvider),
+                  onAdd: () => _openAddExpense(today, compact: true),
+                  onDelete: (expense) => _confirmDelete(expense, today),
+                ),
                 loading: () => const Center(
                   child: CircularProgressIndicator(color: Color(0xFF0F172A)),
                 ),
-                error: (err, _) => RekapKasCompactErrorView(onRetry: () => ref.invalidate(todayExpensesProvider)),
+                error: (err, _) => RekapKasCompactErrorView(
+                  onRetry: () => ref.invalidate(todayExpensesProvider),
+                ),
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildCompactContent(List<DailyExpense> expenses, DateTime today) {
-    return RefreshIndicator(
-      color: const Color(0xFF0F172A),
-      backgroundColor: Colors.white,
-      onRefresh: () async => ref.invalidate(todayExpensesProvider),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: () => _openAddExpense(today, compact: true),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(
-                'Catat Pengeluaran',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            '${expenses.length} pengeluaran hari ini',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: const Color(0xFF64748B),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (expenses.isEmpty)
-            const RekapKasCompactEmptyState()
-          else
-            ...expenses.map((e) => RekapKasExpenseTile(expense: e, locked: true, onDelete: () => _confirmDelete(e, today))),
-        ],
       ),
     );
   }
@@ -278,12 +243,13 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             flex: 5,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 20, 20),
-              child: _buildExpensePanel(
-                summary,
-                normalizedDate,
-                isToday,
+              child: RekapKasExpensePanel(
+                summary: summary,
+                isToday: isToday,
                 canDelete: canDelete,
                 canRecord: canRecord,
+                onAdd: () => _openAddExpense(normalizedDate),
+                onDelete: (expense) => _confirmDelete(expense, normalizedDate),
               ),
             ),
           ),
@@ -312,16 +278,29 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           const SizedBox(height: 18),
 
           // ── Section Header: Pengeluaran Operasional ──
-          RekapKasExpenseHeader(summary: summary, isToday: isToday, showAddButton: canRecord, onAdd: () => _openAddExpense(normalizedDate)),
+          RekapKasExpenseHeader(
+            summary: summary,
+            isToday: isToday,
+            showAddButton: canRecord,
+            onAdd: () => _openAddExpense(normalizedDate),
+          ),
 
           const SizedBox(height: 10),
 
           // ── List Pengeluaran ──
           if (summary.expenses.isEmpty)
-            RekapKasEmptyExpenses(isToday: isToday, canRecord: canRecord, onAdd: () => _openAddExpense(normalizedDate))
+            RekapKasEmptyExpenses(
+              isToday: isToday,
+              canRecord: canRecord,
+              onAdd: () => _openAddExpense(normalizedDate),
+            )
           else
             ...summary.expenses.map(
-              (e) => RekapKasExpenseTile(expense: e, locked: summary.isLocked || !canDelete, onDelete: () => _confirmDelete(e, normalizedDate)),
+              (e) => RekapKasExpenseTile(
+                expense: e,
+                locked: summary.isLocked || !canDelete,
+                onDelete: () => _confirmDelete(e, normalizedDate),
+              ),
             ),
         ],
       ),
@@ -389,52 +368,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
-  // ─── Panel kanan tablet: daftar pengeluaran ───
-  Widget _buildExpensePanel(
-    DailySummary summary,
-    DateTime normalizedDate,
-    bool isToday, {
-    required bool canDelete,
-    required bool canRecord,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
-            child: RekapKasExpenseHeader(summary: summary, isToday: isToday, showAddButton: canRecord, onAdd: () => _openAddExpense(normalizedDate)),
-          ),
-          const Divider(height: 1, color: Color(0xFFE2E8F0)),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              children: summary.expenses.isEmpty
-                  ? [
-                      RekapKasEmptyExpenses(
-                        isToday: isToday,
-                        canRecord: canRecord,
-                        onAdd: () => _openAddExpense(normalizedDate),
-                      ),
-                    ]
-                  : summary.expenses
-                        .map(
-                          (e) => RekapKasExpenseTile(expense: e, locked: summary.isLocked || !canDelete, onDelete: () => _confirmDelete(e, normalizedDate)),
-                        )
-                        .toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── Expense Item Tile ───
   Future<bool?> _confirmDelete(
     DailyExpense expense,
     DateTime normalizedDate,
@@ -524,6 +457,4 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     }
     return false;
   }
-
 }
-
