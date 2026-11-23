@@ -58,7 +58,7 @@ class RekapKasExpensePanel extends StatelessWidget {
                     ]
                   : summary.expenses
                         .map(
-                          (e) => RekapKasExpenseTile(
+                          (e) => RekapKasExpenseTile.buildItem(
                             expense: e,
                             locked: summary.isLocked || !canDelete,
                             onDelete: () => onDelete(e),

@@ -64,7 +64,7 @@ class RekapKasCompactContent extends StatelessWidget {
             const RekapKasCompactEmptyState()
           else
             ...expenses.map(
-              (e) => RekapKasExpenseTile(
+              (e) => RekapKasExpenseTile.buildItem(
                 expense: e,
                 locked: true,
                 onDelete: () => onDelete(e),

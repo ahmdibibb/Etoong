@@ -296,7 +296,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             )
           else
             ...summary.expenses.map(
-              (e) => RekapKasExpenseTile(
+              (e) => RekapKasExpenseTile.buildItem(
                 expense: e,
                 locked: summary.isLocked || !canDelete,
                 onDelete: () => _confirmDelete(e, normalizedDate),

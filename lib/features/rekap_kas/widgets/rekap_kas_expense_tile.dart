@@ -8,12 +8,44 @@ import 'rekap_kas_fund_source_badge.dart';
 
 /// Baris pengeluaran, dengan geser-hapus saat tidak terkunci.
 class RekapKasExpenseTile extends StatelessWidget {
-  const RekapKasExpenseTile({
-    super.key,
+  const RekapKasExpenseTile._({
     required this.expense,
     required this.locked,
     required this.onDelete,
   });
+
+  // Keep the keyed Dismissible at the list-child level so reordering preserves
+  // its swipe state.
+  static Widget buildItem({
+    required DailyExpense expense,
+    required bool locked,
+    required Future<bool?> Function() onDelete,
+  }) {
+    final tile = RekapKasExpenseTile._(
+      expense: expense,
+      locked: locked,
+      onDelete: onDelete,
+    );
+
+    if (locked) return tile;
+
+    return Dismissible(
+      key: Key(expense.id),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => onDelete(),
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEF4444),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        alignment: Alignment.centerRight,
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+      ),
+      child: tile,
+    );
+  }
 
   final DailyExpense expense;
   final bool locked;
@@ -24,7 +56,7 @@ class RekapKasExpenseTile extends StatelessWidget {
     final timeStr = AppDateFormat.timeHm.format(expense.createdAt);
     final iconEmoji = expense.categoryIcon ?? '📦';
 
-    final tile = Container(
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -133,25 +165,6 @@ class RekapKasExpenseTile extends StatelessWidget {
           ],
         ],
       ),
-    );
-
-    if (locked) return tile;
-
-    return Dismissible(
-      key: Key(expense.id),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => onDelete(),
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEF4444),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        alignment: Alignment.centerRight,
-        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
-      ),
-      child: tile,
     );
   }
 }
