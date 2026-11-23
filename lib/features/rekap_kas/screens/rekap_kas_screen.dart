@@ -18,6 +18,7 @@ import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../widgets/rekap_kas_empty_expenses.dart';
 import '../widgets/rekap_kas_empty_views.dart';
 import '../widgets/rekap_kas_error_views.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
@@ -529,7 +530,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
           // ── List Pengeluaran ──
           if (summary.expenses.isEmpty)
-            _buildEmptyExpensesState(isToday, normalizedDate, canRecord)
+            RekapKasEmptyExpenses(isToday: isToday, canRecord: canRecord, onAdd: () => _openAddExpense(normalizedDate))
           else
             ...summary.expenses.map(
               (e) => _buildExpenseItem(
@@ -636,10 +637,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: summary.expenses.isEmpty
                   ? [
-                      _buildEmptyExpensesState(
-                        isToday,
-                        normalizedDate,
-                        canRecord,
+                      RekapKasEmptyExpenses(
+                        isToday: isToday,
+                        canRecord: canRecord,
+                        onAdd: () => _openAddExpense(normalizedDate),
                       ),
                     ]
                   : summary.expenses
@@ -989,89 +990,4 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     return false;
   }
 
-  // ─── Empty Expenses State ───
-  Widget _buildEmptyExpensesState(
-    bool isToday,
-    DateTime normalizedDate,
-    bool canRecord,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.receipt_long_outlined,
-              size: 24,
-              color: Color(0xFF64748B),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Belum Ada Pengeluaran',
-            style: GoogleFonts.inter(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            isToday
-                ? 'Biaya operasional seperti belanja bahan, listrik, atau bensin dapat dicatat di sini.'
-                : 'Tidak ada catatan pengeluaran operasional pada tanggal ini.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 12.5,
-              color: const Color(0xFF64748B),
-              height: 1.4,
-            ),
-          ),
-          if (isToday && canRecord) ...[
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final result = await context.push<bool>('/rekap-kas/tambah');
-                if (result == true) {
-                  ref.invalidate(dailySummaryProvider(normalizedDate));
-                  ref.invalidate(reportDataProvider);
-                }
-              },
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(
-                'Catat Pengeluaran Baru',
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0F172A),
-                side: const BorderSide(color: Color(0xFF0F172A)),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
