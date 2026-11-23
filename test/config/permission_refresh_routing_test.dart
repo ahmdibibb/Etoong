@@ -12,7 +12,7 @@ import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/cart_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
-import 'package:etoong/screens/access/permission_gate_screen.dart';
+import 'package:etoong/widgets/permission_gate_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;

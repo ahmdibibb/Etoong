@@ -48,7 +48,7 @@ import '../screens/products/manage_product_categories_screen.dart';
 import '../screens/products/product_form_screen.dart';
 import '../screens/products/product_list_screen.dart';
 import '../screens/reports/report_screen.dart';
-import '../screens/access/permission_gate_screen.dart';
+import '../widgets/permission_gate_screen.dart';
 import '../screens/settings/receipt_display_settings_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/tax_settings_screen.dart';

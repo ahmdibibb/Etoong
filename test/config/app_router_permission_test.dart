@@ -2,7 +2,7 @@ import 'package:etoong/config/app_router.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/store_member.dart';
-import 'package:etoong/screens/access/permission_gate_screen.dart';
+import 'package:etoong/widgets/permission_gate_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

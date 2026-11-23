@@ -14,7 +14,7 @@ import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
-import '../../../screens/access/permission_gate_screen.dart';
+import '../../../widgets/permission_gate_screen.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
