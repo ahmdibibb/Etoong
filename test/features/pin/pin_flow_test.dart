@@ -24,7 +24,7 @@ import 'package:etoong/features/pin/widgets/pin_settings_sheets.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
-import 'package:etoong/screens/dashboard/widgets/transaction_detail_sheet.dart';
+import 'package:etoong/screens/dashboard/widgets/void_pin_prompt.dart';
 import 'package:etoong/services/auth_service.dart';
 
 const _phonePortrait = Size(390, 844);

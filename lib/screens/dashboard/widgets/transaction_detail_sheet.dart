@@ -13,70 +13,9 @@ import '../../../providers/transaction_provider.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
-import '../../../features/pin/providers/pin_providers.dart';
-import '../../../features/pin/widgets/pin_pad.dart';
 import 'package:intl/intl.dart';
-
-class VoidPinPrompt extends ConsumerStatefulWidget {
-  final VoidCallback onVerified;
-
-  const VoidPinPrompt({super.key, required this.onVerified});
-
-  @override
-  ConsumerState<VoidPinPrompt> createState() => _VoidPinPromptState();
-}
-
-class _VoidPinPromptState extends ConsumerState<VoidPinPrompt> {
-  bool _isLoading = false;
-  String? _message;
-
-  Future<void> _verify(String pin) async {
-    setState(() {
-      _isLoading = true;
-      _message = null;
-    });
-
-    try {
-      final result = await ref
-          .read(pinRepositoryProvider)
-          .verify(pin, purpose: 'void_transaction');
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      if (result.ok) {
-        widget.onVerified();
-      } else {
-        setState(() => _message = result.message);
-      }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _message = 'Gagal memverifikasi PIN. Periksa koneksi lalu coba lagi.';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Masukkan PIN Anda untuk membatalkan transaksi.',
-          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 12),
-        PinPad(
-          isLoading: _isLoading,
-          statusMessage: _message,
-          onStatusShown: () => setState(() => _message = null),
-          onPinSubmitted: _verify,
-        ),
-      ],
-    );
-  }
-}
+import 'void_pin_prompt.dart';
+import 'void_reason_dialog.dart';
 
 /// Shows a detailed bottom sheet for a completed transaction,
 /// with full item breakdown and a reprint button.
@@ -771,7 +710,7 @@ class TransactionDetailSheet extends ConsumerWidget {
     return showDialog<String>(
       context: context,
       builder: (_) =>
-          _VoidReasonDialog(invoiceNumber: transaction.invoiceNumber),
+          VoidReasonDialog(invoiceNumber: transaction.invoiceNumber),
     );
   }
 
@@ -793,70 +732,6 @@ class TransactionDetailSheet extends ConsumerWidget {
             fontSize: 14,
             fontWeight: FontWeight.w600,
             color: Color(0xFF111827),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _VoidReasonDialog extends StatefulWidget {
-  const _VoidReasonDialog({required this.invoiceNumber});
-
-  final String invoiceNumber;
-
-  @override
-  State<_VoidReasonDialog> createState() => _VoidReasonDialogState();
-}
-
-class _VoidReasonDialogState extends State<_VoidReasonDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final canSubmit = _controller.text.trim().isNotEmpty;
-    return AlertDialog(
-      title: const Text('Batalkan transaksi?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Transaksi ${widget.invoiceNumber} akan ditandai '
-            'batal dan tidak dihitung di ringkasan maupun laporan. '
-            'Stok yang terpakai dikembalikan bila inventaris aktif.',
-            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            maxLines: 2,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              hintText: 'Alasan pembatalan (wajib diisi)',
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Tidak'),
-        ),
-        TextButton(
-          onPressed: canSubmit
-              ? () => Navigator.pop(context, _controller.text.trim())
-              : null,
-          child: const Text(
-            'Ya, batalkan',
-            style: TextStyle(color: AppColors.error),
           ),
         ),
       ],
