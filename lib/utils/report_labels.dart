@@ -1,5 +1,5 @@
 import '../models/financial_report.dart';
-import '../providers/report_provider.dart';
+import '../models/report_filter.dart';
 import 'date_format.dart';
 
 /// Label periode & nama berkas yang dipakai bersama oleh layar Laporan, PDF,
