@@ -7,6 +7,7 @@ import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/screens/products/product_form_screen.dart';
 import 'package:etoong/screens/products/product_list_screen.dart';
+import 'package:etoong/screens/products/product_update_payload.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
