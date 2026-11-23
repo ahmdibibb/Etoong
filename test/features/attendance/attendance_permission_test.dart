@@ -4,7 +4,6 @@ import 'package:etoong/features/attendance/models/employee.dart';
 import 'package:etoong/features/attendance/providers/attendance_providers.dart';
 import 'package:etoong/features/attendance/repositories/attendance_repository.dart';
 import 'package:etoong/features/attendance/screens/attendance_screen.dart';
-import 'package:etoong/features/attendance/screens/manage_employees_screen.dart';
 import 'package:etoong/features/attendance/widgets/edit_employee_sheet.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
@@ -170,24 +169,6 @@ void main() {
       permissions: {Perm.attendanceView, Perm.attendanceManage},
     );
     expect(find.text('Tambah Karyawan Baru'), findsNothing);
-  });
-
-  testWidgets('FAB Kelola Karyawan memakai staff.manage', (tester) async {
-    await _pump(
-      tester,
-      const ManageEmployeesScreen(),
-      permissions: {Perm.staffManage},
-      employees: [_employee],
-    );
-    expect(find.text('Tambah Karyawan'), findsOneWidget);
-
-    await _pump(
-      tester,
-      const ManageEmployeesScreen(),
-      permissions: {Perm.attendanceManage},
-      employees: [_employee],
-    );
-    expect(find.text('Tambah Karyawan'), findsNothing);
   });
 
   testWidgets('sheet edit hanya merender aksi yang diizinkan', (tester) async {

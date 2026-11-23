@@ -35,13 +35,14 @@ TeamMember _member({
 }
 
 class _AccessNotifier extends StoreAccessNotifier {
-  _AccessNotifier(this.role);
+  _AccessNotifier(this.role, this.permissions);
 
   final String role;
+  final Set<String> permissions;
 
   @override
   Future<StoreAccess> build() async =>
-      StoreAccess(role: role, permissions: const {Perm.staffManage});
+      StoreAccess(role: role, permissions: permissions);
 }
 
 class _TeamNotifier extends TeamListNotifier {
@@ -82,13 +83,16 @@ Future<TeamListNotifier> _pumpNotifier(
   WidgetTester tester, {
   required String role,
   required TeamListNotifier team,
+  Set<String> permissions = const {Perm.staffManage},
   bool settle = true,
   double textScale = 1,
 }) async {
   final container = ProviderContainer(
     retry: (_, _) => null,
     overrides: [
-      storeAccessProvider.overrideWith(() => _AccessNotifier(role)),
+      storeAccessProvider.overrideWith(
+        () => _AccessNotifier(role, permissions),
+      ),
       teamListProvider.overrideWith(() => team),
     ],
   );
@@ -142,6 +146,27 @@ void main() {
         reason: role,
       );
     }
+  });
+
+  testWidgets('FAB Tambah Karyawan memakai staff.manage', (tester) async {
+    final members = [_member(active: true, status: 'active')];
+    final fab = find.widgetWithText(FloatingActionButton, 'Tambah Karyawan');
+
+    await _pumpNotifier(
+      tester,
+      role: 'manager',
+      team: _TeamNotifier(members),
+      permissions: const {Perm.staffManage},
+    );
+    expect(fab, findsOneWidget);
+
+    await _pumpNotifier(
+      tester,
+      role: 'manager',
+      team: _TeamNotifier(members),
+      permissions: const {Perm.attendanceManage},
+    );
+    expect(fab, findsNothing);
   });
 
   test(
