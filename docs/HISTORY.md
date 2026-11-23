@@ -95,6 +95,14 @@ Kelas yang dikeluarkan dari file besar (file layar tetap di path lama):
 
 Dokumen PK dan rencana lama tetap memakai path saat dokumen itu ditulis; gunakan tabel ini untuk menelusurinya.
 
+## Pemecahan layar Rekap Kas
+
+Branch `refactor/rekap-kas`, berbasis `904b6e4`. Layar tetap di path lama dan menyimpan pengamatan provider, navigasi asinkron, serta dialog dan penghapusan pengeluaran.
+
+| File asal | Kelas baru dan lokasinya |
+|---|---|
+| `features/rekap_kas/screens/rekap_kas_screen.dart` | `RekapKas{CompactContent,DateNavBar,EmptyExpenses,CompactEmptyState,NoAccessView,ErrorView,CompactErrorView,ExpenseHeader,ExpensePanel,ExpenseSummaryCard,ExpenseTile,FundSourceBadge,ShiftHint,TopBar}` di `features/rekap_kas/widgets/rekap_kas_*.dart`; `_ExpenseSourceAmount` tetap privat di `rekap_kas_expense_summary_card.dart`. `RekapKasExpenseTile.buildItem` mengembalikan `Dismissible` ber-`Key` sebagai anak daftar supaya state geser bertahan saat urutan berubah. |
+
 ## Konsolidasi 11 November 2026
 
 Dokumen fase, proposal, prompt agen, audit, runbook, dan laporan staging lama digabung berdasarkan topik. File lama dihapus agar tidak menjadi sumber status yang bertentangan. Detailnya tetap dapat dipulihkan dari Git pada commit sebelum konsolidasi, termasuk baseline `22515eb`.

@@ -870,6 +870,17 @@ Branch `chore/maintenance` dari `e89f365`, kode final di `7b4c8ae`. Hanya pemind
 
 Setiap langkah pemecahan diverifikasi dengan perbandingan token antara file lama dan gabungan file baru; selisih yang diizinkan hanya import, nama kelas privat yang menjadi publik, `super.key` pada konstruktor publik baru, dan trailing comma dari `dart format`. Status: `verified locally`. Belum ada uji perangkat untuk perubahan ini.
 
+## Pemecahan layar Rekap Kas
+
+`features/rekap_kas/screens/rekap_kas_screen.dart`: 1.325 → 430 baris tak kosong. Dua belas file widget hasil ekstraksi berisi 27–162 baris tak kosong per file. Tes karakterisasi (12 kasus) tetap di `test/features/rekap_kas/`; delapan golden sementara diuji tanpa memperbarui baseline lalu dihapus.
+
+| Gate sebelum golden dihapus | Hasil |
+|---|---|
+| `flutter analyze` | 0 isu |
+| `flutter test test/features/rekap_kas/ test/layout/tablet_layout_test.dart test/layout/pk04b_permission_layout_test.dart` | 104 lulus |
+| `flutter test test/_refactor_guard/` | 8 lulus |
+| `flutter test` | 1.218 lulus, 18 dilewati (A14b), 0 gagal |
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.
@@ -887,8 +898,8 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 Temuan maintenance 23 November 2026 yang sengaja belum dikerjakan:
 
 - **A14b, overflow pratinjau struk.** `test/layout/receipt_preview_layout_test.dart` menemukan overflow di 18 dari 18 kombinasi (Dapur/Tagihan/Pembayaran × phone/tablet × skala 1.0/1.3/2.0). Ke-18 test sengaja `skip` dengan alasan A14b sampai UI diperbaiki. Overflow struktural: teks nilai `MockupReceiptRow` tanpa `Flexible`, baris tanda tangan, header, dan baris total. Overflow kecil pada skala 1.0 mungkin dipengaruhi font test. Struk cetak (Bluetooth dan PDF) memakai kode terpisah. Filter overflow lama di `receipt_order_name_test.dart` masih ada.
-- **File besar yang tersisa.** `screens/pos/cart_screen.dart` (2.177 baris tak kosong), `services/receipt/receipt_preview.dart` (1.483), dan `features/rekap_kas/screens/rekap_kas_screen.dart` (1.325) masing-masing hampir seluruhnya satu kelas `State`. Mengecilkannya butuh ekstraksi method `_build*` menjadi widget, yang berisiko mengubah rebuild dan `context`; belum dikerjakan. Hal yang sama berlaku untuk file 600–1.000 baris seperti `add_expense_screen.dart`, `receipt_display_edit_sheets.dart`, `product_form_screen.dart`, `stock_opname_detail_screen.dart`, `settings_screen.dart`, dan `pos_screen.dart`. `saved_order_repository.dart` sengaja tidak disentuh.
-- **Checkout.** `runCheckoutWhenAuthorized` di `cart_screen.dart` hanya dipanggil test; jalur bayar asli memakai percabangan sendiri. Test helper itu tidak membuktikan wiring pembayaran. Tulis test karakterisasi jalur bayar sebelum memecah `cart_screen.dart`.
+- **File besar yang tersisa.** `screens/pos/cart_screen.dart` (2.177 baris tak kosong) dan `services/receipt/receipt_preview.dart` (1.483) masing-masing hampir seluruhnya satu kelas `State`. Rekap Kas sudah dipecah (430 baris pada file layar). File 600–1.000 baris seperti `add_expense_screen.dart`, `receipt_display_edit_sheets.dart`, `product_form_screen.dart`, `stock_opname_detail_screen.dart`, `settings_screen.dart`, dan `pos_screen.dart` belum dipecah. `saved_order_repository.dart` sengaja tidak disentuh.
+- **Checkout.** `runCheckoutWhenAuthorized` di `cart_screen.dart` hanya dipanggil test; jalur bayar asli memakai percabangan sendiri. Test helper itu tidak membuktikan wiring pembayaran. Refactor Rekap Kas tidak mengubah checkout. Untuk pemecahan cart, test karakterisasi jalur bayar asli (C0) harus lulus dan di-commit sebelum ekstraksi lapisan B/C.
 - **Kode tidak terjangkau.** `features/attendance/widgets/edit_employee_sheet.dart` → `employee_branch_sheet.dart` → `AttendanceRepository.getEmployeeBranches`/`setEmployeeBranch` tidak terjangkau dari `main.dart`, tetapi masih punya test. Ganti nama karyawan hanya ada di sheet itu; `TeamScreen` belum bisa mengganti nama. Keputusan produk diperlukan sebelum menghapusnya.
 - **Isolasi state (belum dibuktikan saat runtime).** `BranchesNotifier.refresh()` dan `fetchBranches()` terakhir di `switchBranch()` menulis `state` setelah `await` tanpa memeriksa ulang pengguna (`branch_provider.dart` sekitar baris 28 dan 65).
 - **Penyimpanan dan log.** `Supabase.initialize` tidak memberi penyimpanan kustom, jadi sesi memakai default SDK (SharedPreferences); token perangkat sudah di `FlutterSecureStorage`. `AppLogger` meneruskan objek galat apa adanya ke `dart:developer` `log()`, yang tidak tampil di build release. Perlu audit keamanan terpisah untuk persistensi sesi.
