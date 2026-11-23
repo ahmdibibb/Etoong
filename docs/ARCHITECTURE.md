@@ -22,8 +22,10 @@ lib/
   repositories/ persistence per fitur
   services/     Supabase RPC/query dan layanan lintas fitur
   screens/      layar yang belum dipindahkan ke feature module
-  widgets/      komponen bersama
+  widgets/      komponen bersama, termasuk PermissionGateScreen
 ```
+
+Widget yang hanya dipakai satu fitur ditempatkan di `features/<fitur>/widgets/` atau `screens/<modul>/widgets/`, bukan di file layar. File layar tetap menjadi pintu masuk publik di path lamanya.
 
 ## Hierarki tenant
 
@@ -97,7 +99,7 @@ Client tidak boleh mengganti total final dengan kalkulasi lokal setelah server m
 ## Register Enforce
 
 - Sejak `20261112000100_phase3_register_enforce.sql`, setiap transaksi `completed` wajib memiliki register dan shift valid; trigger menolaknya bila tidak.
-- Legacy mutator (`open_cash_shift`, `create_transaction_with_items`, `convert_held_order_to_sale`, `record_cash_movement`, `close_cash_shift`) ditolak `0A000`. Client hanya boleh memakai `*_v2`.
+- Legacy mutator (`open_cash_shift`, `create_transaction_with_items`, `convert_held_order_to_sale`, `record_cash_movement`, `close_cash_shift`) ditolak `0A000`. Client memakai `open_cash_shift_v2`, `record_cash_movement_v2`, `create_transaction_with_items_v2`, `convert_held_order_to_sale_v2`, dan `close_cash_shift_v3` (PK-02).
 - Compatibility trigger dan fungsinya sudah dihapus; tidak ada jalur tulis alternatif.
 - Test fase transisi Expand harus meminta state Expand secara eksplisit; default PGlite memakai state final.
 

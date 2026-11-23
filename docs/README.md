@@ -28,7 +28,15 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [PK04A_ROLE_ENFORCEMENT_DB_PUSH_REVIEW.md](PK04A_ROLE_ENFORCEMENT_DB_PUSH_REVIEW.md) | Bukti Fase A dan Fase B PK-04a: backup, push, postflight, smoke hosted, dan fixture ledger yang dipertahankan |
 | [PK04B_DESIGN.md](PK04B_DESIGN.md) | Rancangan dan status implementasi PK-04b: gate rute, menu, dan tombol Flutter, matriks 30 rute × 5 peran, Rekap Kas dua mode, serta bukti gate lokal Fase A |
 | [PK05_DESIGN.md](PK05_DESIGN.md) | PK-05 (onboarding dan jenis usaha): audit, model data jenis usaha dan template, RPC, penghentian seed kategori, P-02/P-03, Flutter, rencana uji, tinjauan skill, dan hasil Fase A |
-| [PK05_ONBOARDING_DB_PUSH_REVIEW.md](PK05_ONBOARDING_DB_PUSH_REVIEW.md) | PK-05 Fase A: objek migration, dampak hosted, daftar periksa Fase B. Fase B belum dijalankan |
+| [PK05_ONBOARDING_DB_PUSH_REVIEW.md](PK05_ONBOARDING_DB_PUSH_REVIEW.md) | PK-05: objek migration, dampak hosted, daftar periksa, dan bukti Fase B (dieksekusi ke `Etoong Dev` 20 November 2026, smoke tulis 18/18) |
+| [PK06B_DESIGN.md](PK06B_DESIGN.md) | Rancangan PK-06b (karyawan tanpa email). Status deployment ada di dokumen review di bawahnya |
+| [PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md](PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md) | Review migration dan hosted deploy PK-06b: Fase A dan Fase B selesai di `Etoong Dev` |
+| [PK06C_DESIGN.md](PK06C_DESIGN.md) | PK-06c: perangkat terdaftar, masuk nama + PIN, kunci otomatis, dan nasib jalur lama (bagian 10) |
+| [PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md](PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md) | Review dan bukti Fase B PK-06c beserta perbaikan grant |
+| [PK07_DESIGN.md](PK07_DESIGN.md) | PK-07: perbaikan UX dan bug, beserta hasil Fase A lokal |
+| [PK08_DESIGN.md](PK08_DESIGN.md) | PK-08: kategori produk dan nonaktifkan produk |
+| [PK08_DB_PUSH_REVIEW.md](PK08_DB_PUSH_REVIEW.md) | Paket review dan hasil `db push` PK-08 (Fase B 21 November 2026) |
+| [UAT_CHECKLIST.md](UAT_CHECKLIST.md) | Checklist uji manual per fitur dan per peran untuk PO di perangkat nyata |
 
 ## Status per 17 November 2026
 

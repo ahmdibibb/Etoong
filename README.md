@@ -5,7 +5,7 @@ Etoong adalah aplikasi POS dan manajemen operasional UMKM berbasis Flutter, Rive
 ## Dokumentasi
 
 - [PK-07: perbaikan UX dan bug](docs/PK07_DESIGN.md): Fase A selesai, terverifikasi lokal 21 November 2026, tanpa migration.
-- [PK-06b: Karyawan tanpa email](docs/PK06B_DESIGN.md): Fase A lokal; Fase B hosted belum dijalankan.
+- [PK-06b: Karyawan tanpa email](docs/PK06B_DESIGN.md): Fase A dan Fase B selesai di `Etoong Dev` (bukti di [PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md](docs/PK06B_EMPLOYEE_ACCOUNTS_DB_PUSH_REVIEW.md)).
 
 - [Indeks dokumentasi](docs/README.md)
 - [Visi produk](docs/PRODUCT.md)
@@ -15,6 +15,20 @@ Etoong adalah aplikasi POS dan manajemen operasional UMKM berbasis Flutter, Rive
 - [Quality gates](docs/QUALITY.md)
 
 ## Status singkat
+
+Maintenance struktur (23 November 2026, `verified locally`): file layar besar
+dipecah menjadi widget per file tanpa perubahan perilaku, kode mati dihapus, dan
+dokumentasi disinkronkan. Gate lokal: `flutter analyze` 0 isu, `flutter test`
+1.197 lulus dan 18 dilewati (temuan A14b, overflow pratinjau struk), PGlite
+513/513, Edge 56/56, `build:fresh` dan `smoke:fresh` PASS, APK debug exit 0.
+Rincian dan utang teknis yang tersisa ada di `docs/QUALITY.md`; peta pemindahan
+file ada di `docs/HISTORY.md`. Angka test di paragraf lain di bawah adalah bukti
+historis per paketnya.
+
+Migration ke-32, `20261123000000_phase2_19_product_lifecycle.sql` (PK-08), di-push
+21 November 2026 menurut
+[PK08_DB_PUSH_REVIEW.md](docs/PK08_DB_PUSH_REVIEW.md#hasil-fase-b-21-november-2026).
+Paragraf PK-05 berikut mencatat kondisi sebelum PK-08.
 
 Database `Etoong Dev` sudah memuat **31 migration**, terakhir
 `20261122000000_phase2_18_business_types.sql` (PK-05: jenis usaha, template

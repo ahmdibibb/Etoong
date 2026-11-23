@@ -853,6 +853,23 @@ lama. Keterbatasan: Lapis 2 memakai HTTP/JWT, bukan dua sesi SQL terkontrol;
 `catalog\grants.csv` dan `column_grants.csv` pada backup berukuran 0 byte sehingga
 bukti grant diambil dari query `aclexplode`; perangkat nyata dan UAT belum.
 
+## Maintenance struktur (lokal, 23 November 2026)
+
+Branch `chore/maintenance` dari `e89f365`, kode final di `7b4c8ae`. Hanya pemindahan kode, penghapusan kode mati, satu test baru yang di-skip (A14b), dan koreksi dokumentasi. Tanpa migration dan tanpa akses hosted. Peta pemindahan ada di `HISTORY.md`.
+
+| Gate | Hasil |
+|---|---|
+| `flutter analyze` | 0 isu |
+| `flutter test` | 1.197 lulus, 18 dilewati (A14b), 0 gagal |
+| `bash tool/verify.sh` (Git Bash) | exit 0; redaction guard OK; 1.197 lulus, 18 dilewati |
+| `npm --prefix supabase/tests test` (PGlite) | 513/513 |
+| `npm --prefix supabase/tests run build:fresh` | PASS, 47 file sumber, 42 tabel, 202 fungsi, 78 RPC dipakai `lib/`; `complete_fresh_setup.sql` tidak berubah |
+| `npm --prefix supabase/tests run smoke:fresh` | PASS |
+| `npm run test:functions` | 56/56 |
+| `flutter build apk --debug` | exit 0 |
+
+Setiap langkah pemecahan diverifikasi dengan perbandingan token antara file lama dan gabungan file baru; selisih yang diizinkan hanya import, nama kelas privat yang menjadi publik, `super.key` pada konstruktor publik baru, dan trailing comma dari `dart format`. Status: `verified locally`. Belum ada uji perangkat untuk perubahan ini.
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.
@@ -866,6 +883,18 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 - Android real-device smoke dan Product Owner UAT Phase 3, Absensi, serta Rekap Kas belum dilakukan.
 - Test layout membuktikan tidak ada overflow pada widget tree, bukan pada perangkat nyata dengan font sistem berbeda.
 - Gate Enforce untuk `Etoong Dev` memakai penyesuaian (tanpa observation window telemetry legacy) karena belum ada pengguna aktif; gate production harus tetap memakai syarat asli.
+
+Temuan maintenance 23 November 2026 yang sengaja belum dikerjakan:
+
+- **A14b, overflow pratinjau struk.** `test/layout/receipt_preview_layout_test.dart` menemukan overflow di 18 dari 18 kombinasi (Dapur/Tagihan/Pembayaran × phone/tablet × skala 1.0/1.3/2.0). Ke-18 test sengaja `skip` dengan alasan A14b sampai UI diperbaiki. Overflow struktural: teks nilai `MockupReceiptRow` tanpa `Flexible`, baris tanda tangan, header, dan baris total. Overflow kecil pada skala 1.0 mungkin dipengaruhi font test. Struk cetak (Bluetooth dan PDF) memakai kode terpisah. Filter overflow lama di `receipt_order_name_test.dart` masih ada.
+- **File besar yang tersisa.** `screens/pos/cart_screen.dart` (2.177 baris tak kosong), `services/receipt/receipt_preview.dart` (1.483), dan `features/rekap_kas/screens/rekap_kas_screen.dart` (1.325) masing-masing hampir seluruhnya satu kelas `State`. Mengecilkannya butuh ekstraksi method `_build*` menjadi widget, yang berisiko mengubah rebuild dan `context`; belum dikerjakan. Hal yang sama berlaku untuk file 600–1.000 baris seperti `add_expense_screen.dart`, `receipt_display_edit_sheets.dart`, `product_form_screen.dart`, `stock_opname_detail_screen.dart`, `settings_screen.dart`, dan `pos_screen.dart`. `saved_order_repository.dart` sengaja tidak disentuh.
+- **Checkout.** `runCheckoutWhenAuthorized` di `cart_screen.dart` hanya dipanggil test; jalur bayar asli memakai percabangan sendiri. Test helper itu tidak membuktikan wiring pembayaran. Tulis test karakterisasi jalur bayar sebelum memecah `cart_screen.dart`.
+- **Kode tidak terjangkau.** `features/attendance/widgets/edit_employee_sheet.dart` → `employee_branch_sheet.dart` → `AttendanceRepository.getEmployeeBranches`/`setEmployeeBranch` tidak terjangkau dari `main.dart`, tetapi masih punya test. Ganti nama karyawan hanya ada di sheet itu; `TeamScreen` belum bisa mengganti nama. Keputusan produk diperlukan sebelum menghapusnya.
+- **Isolasi state (belum dibuktikan saat runtime).** `BranchesNotifier.refresh()` dan `fetchBranches()` terakhir di `switchBranch()` menulis `state` setelah `await` tanpa memeriksa ulang pengguna (`branch_provider.dart` sekitar baris 28 dan 65).
+- **Penyimpanan dan log.** `Supabase.initialize` tidak memberi penyimpanan kustom, jadi sesi memakai default SDK (SharedPreferences); token perangkat sudah di `FlutterSecureStorage`. `AppLogger` meneruskan objek galat apa adanya ke `dart:developer` `log()`, yang tidak tampil di build release. Perlu audit keamanan terpisah untuk persistensi sesi.
+- **Test.** `tablet_layout_test.dart` mendokumentasikan skala 1.3 tetapi menjalankan 1.5. `app_theme_contrast_test.dart` mencetak diagnostik font Inter karena binding belum diinisialisasi; suite tetap hijau.
+- **Konsistensi kode.** 79 file Dart belum sesuai `dart format` (sengaja tidak diformat massal). Ada 1.083 literal `Color(0x…)` dengan 159 nilai di luar `AppColors`.
+- **Repo.** `design-saya.zip` (49,6 MB) dan `referensi_design.zip` (4,5 MB) ter-track; menghapusnya tidak mengecilkan history. History Git memuat JWT `anon` dari dua project Supabase lama (`okuvxjxstvafytlpczpe`, `fxytkkgbxurqxwgqhewm`), bukan project aktif dan bukan `service_role`; periksa RLS atau hapus project lama itu bila masih hidup.
 
 ## Aturan completion
 

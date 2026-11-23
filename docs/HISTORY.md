@@ -62,6 +62,39 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   `D:\Etoong-db-backups\20261115_152401`, diambil pra-PK-03 dengan 221 file
   terverifikasi dan snapshot `catalog\relacl_before.csv`.
 
+## Maintenance struktur 23 November 2026
+
+Branch `chore/maintenance`, berbasis `e89f365`. Hanya pemindahan kode, penghapusan kode mati, dan koreksi dokumentasi; tidak ada perubahan perilaku yang disengaja, migration, atau perubahan hosted. Evidence gate ada di `QUALITY.md` bagian "Maintenance struktur".
+
+Dihapus:
+
+- `assets/images/onboarding_phone_illustration-36e972.png` dan `onboarding_tablet_illustration-40c539.png`: salinan byte-identik dari versi tanpa sufiks, tidak dirujuk.
+- `shiftRequiredProvider`, `roleLabel` (provider RBAC), dan `RbacService.roleLabel`: tanpa pemakai.
+- `lib/features/attendance/screens/manage_employees_screen.dart`: layar yang dipensiunkan di PK-06c (`PK06C_DESIGN.md` bagian 10) dan tidak terjangkau dari `main.dart`. Rute `/absensi/karyawan` tetap mengalihkan ke `/settings/karyawan`; test izin tombol Tambah Karyawan dipindah ke `TeamScreen`.
+
+Dipindah (path lama → path baru):
+
+| Asal | Tujuan |
+|---|---|
+| `lib/screens/access/permission_gate_screen.dart` | `lib/widgets/permission_gate_screen.dart` |
+| `lib/utils/report_labels.dart` | `lib/services/report_labels.dart` |
+| `ReportPeriod`, `ReportFilterState`, `resolveReportRange` di `lib/providers/report_provider.dart` | `lib/models/report_filter.dart` (masih di-export ulang oleh `report_provider.dart`) |
+| `buildProductUpdatePayload` di `lib/screens/products/product_form_screen.dart` | `lib/screens/products/product_update_payload.dart` |
+
+Kelas yang dikeluarkan dari file besar (file layar tetap di path lama):
+
+| File asal | Kelas baru dan lokasinya |
+|---|---|
+| `features/cash_shift/screens/cash_shift_screen.dart` | `CashShift{RegisterContextCard,ErrorBox,OpenCard,ActiveCard,MovementSheet,HistoryTile,DetailSheet}` di `features/cash_shift/widgets/cash_shift_*.dart` |
+| `features/cash_shift/screens/shift_close_flow_sheet.dart` | `ShiftClosedDialog` di `features/cash_shift/widgets/shift_closed_dialog.dart` |
+| `features/attendance/screens/attendance_screen.dart` | `AttendanceClockSheet` di `features/attendance/widgets/attendance_clock_sheet.dart` |
+| `features/purchasing/screens/purchase_detail_screen.dart` | `Purchase{HeaderCard,ItemRow,ReceiptCard,ReceiveSheet}` di `features/purchasing/widgets/` |
+| `screens/reports/report_screen.dart` | `Report{HeaderAction,HistoryNotice,Loading,Error,Empty}` di `screens/reports/widgets/` |
+| `screens/reports/widgets/report_dimension_filter.dart` | `ReportFilterSheet` dan `ReportFilterOption` di `screens/reports/widgets/report_filter_sheet.dart` |
+| `screens/dashboard/widgets/transaction_detail_sheet.dart` | `VoidPinPrompt` dan `VoidReasonDialog` di `screens/dashboard/widgets/void_*.dart` |
+
+Dokumen PK dan rencana lama tetap memakai path saat dokumen itu ditulis; gunakan tabel ini untuk menelusurinya.
+
 ## Konsolidasi 11 November 2026
 
 Dokumen fase, proposal, prompt agen, audit, runbook, dan laporan staging lama digabung berdasarkan topik. File lama dihapus agar tidak menjadi sumber status yang bertentangan. Detailnya tetap dapat dipulihkan dari Git pada commit sebelum konsolidasi, termasuk baseline `22515eb`.
