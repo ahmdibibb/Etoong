@@ -50,38 +50,45 @@ supabase/archive/legacy_sql/
 - Bisa filter: hanya yang ada selisih / semua
 - Konfirmasi finalisasi
 
-### 5. Finalisasi
-- Sistem akan **override** `current_stock` produk ke `physical_count`
-- Ini adalah update absolut, bukan delta
-- Status berubah: `in_progress` → `completed`
-- **TIDAK BISA DIBATALKAN**
+### 5. Posting
+- Server memposting **selisih** per item (`physical_count - expected_at_count`) lewat `post_stock_opname`.
+- Saldo stok bertambah atau berkurang sebesar selisih itu. Stok tidak ditimpa dengan nilai absolut.
+- Setiap selisih tercatat sebagai `stock_movements` dengan kunci idempotensi per item, sehingga posting ulang tidak menggandakan penyesuaian.
+- Status berubah menjadi `posted`.
+- **TIDAK BISA DIBATALKAN**; koreksi dilakukan lewat penyesuaian baru.
 
 ## Status Sesi
 
+Nilai yang diizinkan constraint `stock_opname_sessions_status_check`:
+`draft`, `counting`, `in_progress`, `review`, `recount`, `awaiting_approval`, `posted`, `completed`, `cancelled`.
+
 - `draft`: Sesi baru dibuat, belum dimulai
-- `in_progress`: Sedang proses input hitungan
-- `completed`: Selesai dan stok sudah diupdate
+- `counting` / `in_progress`: Sedang proses input hitungan
+- `review`, `recount`, `awaiting_approval`: Tahap tinjauan, hitung ulang, dan persetujuan
+- `posted`: Selisih sudah diposting ke stok (`completed` adalah nilai lama dengan arti yang sama)
 - `cancelled`: Dibatalkan
+
+Aturan transisi dan izin per langkah ada di migration `supabase/migrations/20261103000500_phase2_05_stock_opname.sql`.
 
 ## Fitur Penting
 
 ### Snapshot Stok
 Saat sesi dimulai, sistem mengambil snapshot stok **saat ini** dari semua produk aktif. Ini memastikan:
 - Stok yang dilihat konsisten selama proses opname
-- Jika ada penjualan selama opname berlangsung, tidak masalah karena finalisasi akan override ke hitungan fisik
+- Selisih dihitung terhadap stok yang diharapkan saat item dihitung (`expected_at_count`), lalu hanya selisih itu yang diposting
 
-### Override Absolut
-Finalisasi menggunakan **override absolut**, bukan penambahan/pengurangan:
-```sql
-UPDATE products 
-SET current_stock = physical_count 
-WHERE id = product_id
+### Posting Delta
+Posting memakai **delta**, bukan penimpaan absolut (lihat `COMMENT ON FUNCTION public.post_stock_opname` di migration Phase 2.05):
+
+```text
+variance = physical_count - expected_at_count
+saldo    = saldo + variance
 ```
 
 Ini berarti:
-- Stok sistem akan diganti sepenuhnya dengan hitungan fisik
-- Lebih aman karena mencerminkan realita fisik
-- Penjualan yang terjadi selama opname akan ter-adjust otomatis
+- Riwayat stok tetap utuh di ledger `stock_movements` yang append-only
+- Mutasi lain yang tercatat setelah item dihitung tidak terhapus oleh posting
+- `finalize_stock_opname` hanya lapisan kompatibilitas yang meneruskan ke `post_stock_opname`
 
 ### Filter & Search
 - Filter status: Belum Dihitung, Sudah Dihitung, Ada Selisih, Semua
@@ -116,8 +123,14 @@ Ini berarti:
 - `counted_at`, `counted_by`: TIMESTAMPTZ & UUID
 
 ### RPC Functions
-- `start_stock_opname_session(session_id)`: Snapshot produk ke items
-- `finalize_stock_opname(session_id)`: Override stok produk
+RPC yang dipanggil `lib/services/stock_opname_service.dart`:
+- `create_stock_opname_session`, `start_stock_opname_session` (snapshot produk ke items)
+- `record_opname_count`
+- `submit_opname_for_approval`, `request_opname_recount`, `approve_opname`, `reject_opname`
+- `post_stock_opname`: posting selisih (delta) ke stok
+- `cancel_stock_opname_session`
+
+`finalize_stock_opname(session_id)` masih ada di database sebagai lapisan kompatibilitas ke `post_stock_opname`; klien tidak memanggilnya.
 
 ## Security (RLS)
 
@@ -132,7 +145,7 @@ Stok Opname adalah bagian dari sistem inventory yang lebih besar:
 
 1. **Penjualan**: Mengurangi `current_stock` otomatis
 2. **Void Transaksi**: Mengembalikan `current_stock`
-3. **Stok Opname**: Override `current_stock` ke hitungan fisik
+3. **Stok Opname**: Memposting selisih hitungan fisik sebagai movement penyesuaian
 
 Setting `stores.inventory_enabled` dan `products.track_stock` mengontrol:
 - Apakah stok dilacak
