@@ -8,7 +8,6 @@ import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../models/store_member.dart';
 import '../../../providers/report_provider.dart';
-import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
@@ -19,6 +18,7 @@ import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../widgets/rekap_kas_error_views.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_fund_source_badge.dart';
 import '../widgets/rekap_kas_shift_hint.dart';
@@ -145,7 +145,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                 loading: () => const Center(
                   child: CircularProgressIndicator(color: Color(0xFF0F172A)),
                 ),
-                error: (err, _) => _buildError(err, normalizedDate),
+                error: (err, _) => RekapKasErrorView(error: err, onRetry: () { ref.invalidate(dailySummaryProvider(normalizedDate)); }),
               ),
             ),
           ],
@@ -180,7 +180,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                 loading: () => const Center(
                   child: CircularProgressIndicator(color: Color(0xFF0F172A)),
                 ),
-                error: (err, _) => _buildCompactError(),
+                error: (err, _) => RekapKasCompactErrorView(onRetry: () => ref.invalidate(todayExpensesProvider)),
               ),
             ),
           ],
@@ -264,49 +264,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildCompactError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 44,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Gagal Memuat Pengeluaran',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () => ref.invalidate(todayExpensesProvider),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(
-                'Coba Lagi',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1150,61 +1107,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  // ─── Error State ───
-  Widget _buildError(Object error, DateTime normalizedDate) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 44,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Gagal Memuat Rekap Kas',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              userMessage(error),
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                color: const Color(0xFF64748B),
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () {
-                ref.invalidate(dailySummaryProvider(normalizedDate));
-              },
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(
-                'Coba Lagi',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
