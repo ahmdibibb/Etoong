@@ -21,6 +21,7 @@ import '../repositories/rekap_kas_repository.dart';
 import '../widgets/rekap_kas_empty_expenses.dart';
 import '../widgets/rekap_kas_expense_tile.dart';
 import '../widgets/rekap_kas_empty_views.dart';
+import '../widgets/rekap_kas_expense_header.dart';
 import '../widgets/rekap_kas_error_views.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_shift_hint.dart';
@@ -519,12 +520,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           const SizedBox(height: 18),
 
           // ── Section Header: Pengeluaran Operasional ──
-          _buildExpenseHeader(
-            summary,
-            normalizedDate,
-            isToday,
-            showAddButton: canRecord,
-          ),
+          RekapKasExpenseHeader(summary: summary, isToday: isToday, showAddButton: canRecord, onAdd: () => _openAddExpense(normalizedDate)),
 
           const SizedBox(height: 10),
 
@@ -620,12 +616,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
-            child: _buildExpenseHeader(
-              summary,
-              normalizedDate,
-              isToday,
-              showAddButton: canRecord,
-            ),
+            child: RekapKasExpenseHeader(summary: summary, isToday: isToday, showAddButton: canRecord, onAdd: () => _openAddExpense(normalizedDate)),
           ),
           const Divider(height: 1, color: Color(0xFFE2E8F0)),
           Expanded(
@@ -648,107 +639,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildExpenseHeader(
-    DailySummary summary,
-    DateTime normalizedDate,
-    bool isToday, {
-    required bool showAddButton,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        // Judul boleh menyusut: di panel tablet lebarnya hanya setengah layar.
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Pengeluaran Operasional',
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
-                  letterSpacing: -0.2,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                isToday
-                    ? 'Pengeluaran hari ini yang mengurangi saldo kas'
-                    : 'Pengeluaran tanggal ${AppDateFormat.dateLongId.format(summary.date)}',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  color: const Color(0xFF64748B),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '${summary.expenses.length} Item',
-                style: GoogleFonts.inter(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF475569),
-                ),
-              ),
-            ),
-            if (showAddButton && isToday && summary.expenses.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: () => _openAddExpense(normalizedDate),
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.add_rounded,
-                        size: 14,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        'Catat',
-                        style: GoogleFonts.inter(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
     );
   }
 
@@ -844,3 +734,4 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
   }
 
 }
+
