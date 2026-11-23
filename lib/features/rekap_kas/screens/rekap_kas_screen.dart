@@ -19,6 +19,7 @@ import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../widgets/rekap_kas_fund_source_badge.dart';
 import '../../../utils/date_format.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 
@@ -977,25 +978,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
   }
 
   // ─── Expense Item Tile ───
-  Widget _fundSourceBadge(DailyExpense expense) {
-    final isDrawer = expense.isDrawerFund;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: isDrawer ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        expense.fundSourceLabel,
-        style: GoogleFonts.inter(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          color: isDrawer ? const Color(0xFF92400E) : const Color(0xFF475569),
-        ),
-      ),
-    );
-  }
-
   Widget _buildExpenseItem(
     DailyExpense expense,
     bool locked,
@@ -1065,7 +1047,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                         color: const Color(0xFF94A3B8),
                       ),
                     ),
-                    _fundSourceBadge(expense),
+                    RekapKasFundSourceBadge(expense: expense),
                     if (expense.fundSourceNote?.trim().isNotEmpty == true)
                       Text(
                         expense.fundSourceNote!.trim(),
