@@ -242,8 +242,5 @@ bool canWidget(WidgetRef ref, String permission) {
   return access.value?.can(permission) ?? false;
 }
 
-/// Label peran untuk ditampilkan di UI.
-String roleLabel(String role) => StoreRole.labelOf(role);
-
 /// Semua peran yang boleh ditetapkan pemilik.
 const List<String> assignableRoles = StoreRole.assignable;

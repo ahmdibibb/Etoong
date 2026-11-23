@@ -106,9 +106,6 @@ class RbacService {
   /// Daftar peran yang dikenal (untuk dropdown kelola akses).
   List<String> get assignableRoles => StoreRole.assignable;
 
-  /// Label peran.
-  String roleLabel(String role) => StoreRole.labelOf(role);
-
   /// Semua kunci izin yang dikenal client.
   List<String> get allPermissions => Perm.labels.keys.toList();
 }

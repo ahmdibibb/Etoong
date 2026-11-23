@@ -88,10 +88,6 @@ final activeShiftProvider =
       ActiveShiftNotifier.new,
     );
 
-/// Apakah transaksi kasir boleh dilanjutkan (toko mewajibkan shift terbuka).
-/// Aturannya sendiri tetap ditegakkan di server (`resolve_active_shift`).
-final shiftRequiredProvider = Provider<bool>((ref) => true);
-
 class ShiftHistoryNotifier extends AsyncNotifier<List<CashShift>> {
   @override
   Future<List<CashShift>> build() async {
