@@ -30,15 +30,9 @@ class RekapKasScreen extends ConsumerStatefulWidget {
 }
 
 class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
-  bool _isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
-
-  bool _isToday(DateTime date) => _isSameDay(date, DateRange.nowJakarta());
-
   bool _isTomorrow(DateTime date) {
     final tomorrow = DateRange.nowJakarta().add(const Duration(days: 1));
-    return _isSameDay(date, tomorrow) || date.isAfter(tomorrow);
+    return DateRange.isSameDay(date, tomorrow) || date.isAfter(tomorrow);
   }
 
   void _shiftDate(DateTime currentDate, int days) {
@@ -46,9 +40,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     if (newDate.isAfter(DateRange.nowJakarta())) return;
     ref.read(selectedDateProvider.notifier).select(newDate);
   }
-
-  DateTime _normalizeDate(DateTime date) =>
-      DateTime(date.year, date.month, date.day);
 
   Future<void> _pickDate(DateTime currentDate) async {
     final picked = await showDatePicker(
@@ -112,8 +103,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
   Widget _buildFullScaffold(StoreAccess access) {
     final selectedDate = ref.watch(selectedDateProvider);
-    final normalizedDate = _normalizeDate(selectedDate);
-    final isToday = _isToday(selectedDate);
+    final normalizedDate = DateRange.startOfDay(selectedDate);
+    final isToday = DateRange.isToday(selectedDate);
     final summaryAsync = ref.watch(dailySummaryProvider(normalizedDate));
     final canManage = access.can(Perm.expensesManage);
     final canRecord = access.can(Perm.expensesRecord);
