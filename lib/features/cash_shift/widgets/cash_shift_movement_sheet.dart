@@ -19,10 +19,10 @@ class CashShiftMovementSheet extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<CashShiftMovementSheet> createState() =>
-      CashShiftMovementSheetState();
+      _CashShiftMovementSheetState();
 }
 
-class CashShiftMovementSheetState
+class _CashShiftMovementSheetState
     extends ConsumerState<CashShiftMovementSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();

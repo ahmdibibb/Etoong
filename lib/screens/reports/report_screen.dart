@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
 import '../../models/financial_report.dart';
 import '../../models/transaction.dart';
@@ -20,7 +19,12 @@ import '../dashboard/widgets/transaction_detail_sheet.dart';
 import '../dashboard/widgets/transaction_tile.dart';
 import 'widgets/report_date_filter.dart';
 import 'widgets/report_dimension_filter.dart';
+import 'widgets/report_empty.dart';
+import 'widgets/report_error.dart';
 import 'widgets/report_expenses_section.dart';
+import 'widgets/report_header_action.dart';
+import 'widgets/report_history_notice.dart';
+import 'widgets/report_loading.dart';
 import 'widgets/report_payment_methods.dart';
 import 'widgets/report_reconciliation_banner.dart';
 import 'widgets/report_revenue_chart.dart';
@@ -91,8 +95,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 const SizedBox(height: 16),
                 reportAsync.when(
                   data: (report) => _buildBody(report),
-                  loading: () => const _ReportLoading(),
-                  error: (error, _) => _ReportError(
+                  loading: () => const ReportLoading(),
+                  error: (error, _) => ReportError(
                     error: error,
                     onRetry: () {
                       ref.invalidate(reportDataProvider);
@@ -148,14 +152,14 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               ),
             ),
           ),
-          _HeaderAction(
+          ReportHeaderAction(
             icon: Icons.table_view_outlined,
             tooltip: 'Ekspor Excel',
             busy: _exportingExcel,
             onTap: _exportingExcel ? null : _exportExcel,
           ),
           const SizedBox(width: 6),
-          _HeaderAction(
+          ReportHeaderAction(
             icon: Icons.picture_as_pdf_outlined,
             tooltip: 'Ekspor PDF',
             busy: _exportingPdf,
@@ -221,7 +225,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   Widget _buildBody(FinancialReport report) {
     if (report.isEmpty && report.expenses.isEmpty) {
-      return _ReportEmpty(
+      return ReportEmpty(
         onRetry: () {
           ref.invalidate(reportDataProvider);
           ref.invalidate(reportTransactionsProvider);
@@ -374,7 +378,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               ],
             ),
             child: isOrganization
-                ? const _HistoryNotice(
+                ? const ReportHistoryNotice(
                     message:
                         'Daftar nota tidak ditampilkan pada cakupan semua '
                         'cabang. Angka pada kartu di atas tetap agregat semua '
@@ -647,257 +651,6 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       SnackBar(
         content: Text(message, style: GoogleFonts.inter(fontSize: 13)),
         behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-}
-
-class _HeaderAction extends StatelessWidget {
-  const _HeaderAction({
-    required this.icon,
-    required this.tooltip,
-    required this.busy,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final bool busy;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: IconButton(
-        onPressed: onTap,
-        tooltip: tooltip,
-        style: IconButton.styleFrom(
-          foregroundColor: Colors.white,
-          backgroundColor: onTap == null
-              ? const Color(0xFF475569)
-              : const Color(0xFF0F172A),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        icon: busy
-            ? const SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Icon(icon, size: 18),
-      ),
-    );
-  }
-}
-
-class _HistoryNotice extends StatelessWidget {
-  const _HistoryNotice({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            size: 20,
-            color: Color(0xFF64748B),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: GoogleFonts.inter(
-                fontSize: 11.5,
-                color: const Color(0xFF475569),
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReportLoading extends StatelessWidget {
-  const _ReportLoading();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 64),
-      child: Center(
-        child: Column(
-          children: [
-            SizedBox(
-              width: 26,
-              height: 26,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.4,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Menghitung laporan dari ledger…',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReportError extends StatelessWidget {
-  const _ReportError({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Column(
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 32,
-              color: Color(0xFFB91C1C),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Laporan gagal dimuat',
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Server menolak atau tidak merespons permintaan laporan. '
-              'Periksa koneksi dan izin akses laporan Anda.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: const Color(0xFF64748B),
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: onRetry,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(
-                  'Coba lagi',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReportEmpty extends StatelessWidget {
-  const _ReportEmpty({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: AppColors.cardDecoration(radius: 14),
-        child: Column(
-          children: [
-            const Icon(
-              Icons.insights_outlined,
-              size: 34,
-              color: AppColors.inkMuted,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Belum ada transaksi pada periode ini',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Coba ubah periode, cabang, atau filter metode bayar. '
-              'Angka nol berarti tidak ada penjualan tercatat, bukan data '
-              'yang gagal dimuat.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: AppColors.inkMuted,
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 44,
-              child: OutlinedButton.icon(
-                onPressed: onRetry,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.ink,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(
-                  'Muat ulang',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
