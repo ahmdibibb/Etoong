@@ -17,6 +17,7 @@ import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
+import 'widgets/cart_price_summary.dart';
 import 'widgets/cart_quick_cash_row.dart';
 import 'widgets/cart_item_list.dart';
 import 'widgets/cart_payment_method_tab.dart';
@@ -189,7 +190,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     _resetDiscountIfForbidden(canDiscount);
 
     // Satu sumber hitungan dengan panel tiket tablet.
-    final taxAmount = totals.tax;
     final grandTotal = totals.total;
     final itemCount = cart.fold<int>(0, (sum, i) => sum + i.quantity);
 
@@ -783,199 +783,14 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       ],
 
                       // 5. BILL SUMMARY BREAKDOWN (100% WCAG AA contrast fix!)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: CartColors.border),
-                        ),
-                        child: Column(
-                          children: [
-                            // Subtotal
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Subtotal',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: CartColors.textSecondary,
-                                  ),
-                                ),
-                                Text(
-                                  formatCurrency(cartTotal),
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: CartColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            // Discount (if any)
-                            if (_discountAmount > 0) ...[
-                              const SizedBox(height: 5),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text(
-                                    'Diskon',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      color: CartColors.amberWarning,
-                                    ),
-                                  ),
-                                  Text(
-                                    '- ${formatCurrency(_discountAmount)}',
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: CartColors.amberWarning,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-
-                            // Tax (if enabled)
-                            if (settings.taxEnabled) ...[
-                              const SizedBox(height: 5),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    _isTaxExempt
-                                        ? 'Pajak (Bebas Pajak)'
-                                        : 'Pajak (${settings.taxRate.toStringAsFixed(0)}%)',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      color: _isTaxExempt
-                                          ? CartColors.greenSuccess
-                                          : CartColors.skyTax,
-                                    ),
-                                  ),
-                                  Text(
-                                    _isTaxExempt
-                                        ? 'Rp 0'
-                                        : '+ ${formatCurrency(taxAmount)}',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: _isTaxExempt
-                                          ? CartColors.greenSuccess
-                                          : CartColors.skyTax,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Divider(color: CartColors.border, height: 1),
-                            ),
-
-                            // Grand Total Row
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                const Text(
-                                  'Total Tagihan',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: CartColors.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  formatCurrency(grandTotal),
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: CartColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            // Kembalian (if cash and received amount entered)
-                            if (_selectedPaymentMethod ==
-                                    PaymentMethods.tunaiLabel &&
-                                _receivedAmount > 0) ...[
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _receivedAmount >= grandTotal
-                                      ? const Color(0xFFF0FDF4)
-                                      : const Color(0xFFFEF2F2),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: _receivedAmount >= grandTotal
-                                        ? const Color(0xFFBBF7D0)
-                                        : const Color(0xFFFECACA),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      _receivedAmount >= grandTotal
-                                          ? 'Kembalian'
-                                          : 'Uang Kurang',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: _receivedAmount >= grandTotal
-                                            ? CartColors.greenSuccess
-                                            : CartColors.redDanger,
-                                      ),
-                                    ),
-                                    Text(
-                                      _receivedAmount >= grandTotal
-                                          ? formatCurrency(
-                                              _receivedAmount - grandTotal,
-                                            )
-                                          : formatCurrency(
-                                              grandTotal - _receivedAmount,
-                                            ),
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: _receivedAmount >= grandTotal
-                                            ? CartColors.greenSuccess
-                                            : CartColors.redDanger,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                      CartPriceSummary(
+                        totals: totals,
+                        cartTotal: cartTotal,
+                        discountAmount: _discountAmount,
+                        isTaxExempt: _isTaxExempt,
+                        settings: settings,
+                        paymentMethod: _selectedPaymentMethod,
+                        receivedAmount: _receivedAmount,
                       ),
                       const SizedBox(height: 14),
 
