@@ -17,6 +17,7 @@ import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
+import 'widgets/cart_tablet_frame.dart';
 import 'widgets/cart_price_summary.dart';
 import 'widgets/cart_quick_cash_row.dart';
 import 'widgets/cart_item_list.dart';
@@ -885,15 +886,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     // (deep link, pesanan tersimpan). Di layar lebar isinya tidak dibiarkan
     // melar penuh, cukup kolom selebar 480dp di tengah.
     if (!context.isTablet) return screen;
-    return Scaffold(
-      backgroundColor: CartColors.bg,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: screen,
-        ),
-      ),
-    );
+    return CartTabletFrame(child: screen);
   }
 
 
