@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/product_provider.dart';
@@ -88,6 +89,26 @@ final activeShiftProvider =
       ActiveShiftNotifier.new,
     );
 
+/// Pesan untuk dua penolakan `open_cash_shift_v2` yang teksnya memuat UUID
+/// shift penghalang. `userMessage` sengaja menolak teks ber-UUID, sehingga
+/// tanpa pemetaan ini pengguna hanya melihat pesan umum.
+///
+/// Pengecekan kasir di server tidak dibatasi cabang: shift yang masih terbuka
+/// di cabang lain juga menghalangi, padahal tidak tampil di riwayat cabang ini.
+String? _openShiftConflictMessage(Object error) {
+  if (error is! PostgrestException) return null;
+  final text = error.message;
+  if (text.startsWith('Kasir sudah memiliki shift aktif')) {
+    return 'Anda masih punya shift terbuka di register atau cabang lain. '
+        'Tutup shift itu dulu, lalu buka shift baru di sini.';
+  }
+  if (text.startsWith('Register sudah memiliki shift aktif')) {
+    return 'Register ini sudah punya shift terbuka. '
+        'Muat ulang halaman untuk melihatnya.';
+  }
+  return null;
+}
+
 class ShiftHistoryNotifier extends AsyncNotifier<List<CashShift>> {
   @override
   Future<List<CashShift>> build() async {
@@ -134,6 +155,12 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       return null;
     } catch (e) {
       AppLogger.error('Error opening shift: $e', tag: 'CashShiftProvider');
+      final conflict = _openShiftConflictMessage(e);
+      if (conflict != null) {
+        // Shift penghalang mungkin belum tampil di layar; muat ulang data shift.
+        _invalidateAll();
+        return conflict;
+      }
       return userMessage(e);
     }
   }
@@ -231,7 +258,10 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
           .previewClose(shiftId: shiftId, closingCash: closingCash);
       return (preview: preview, error: null);
     } catch (e) {
-      AppLogger.error('Error previewing shift close: $e', tag: 'CashShiftProvider');
+      AppLogger.error(
+        'Error previewing shift close: $e',
+        tag: 'CashShiftProvider',
+      );
       return (preview: null, error: userMessage(e));
     }
   }
