@@ -826,8 +826,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
 
         // Kitchen Items List (QTY & Notes prioritized, NO PRICES)
         ...transaction.items.map((item) {
-          final note = _extractItemNote(item.productName);
-          final cleanName = _extractCleanName(item.productName);
+          final note = extractReceiptItemNote(item.productName);
+          final cleanName = extractReceiptCleanName(item.productName);
           return Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: Column(
@@ -1524,21 +1524,5 @@ class ReceiptPreviewDialog extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  static String _extractItemNote(String name) {
-    final match = RegExp(r'\((.*?)\)').firstMatch(name);
-    if (match != null) {
-      final note = match.group(1)?.trim() ?? '';
-      if (note.isNotEmpty) return note;
-    }
-    if (name.contains('Kopi')) return 'Less Sugar, Extra Ice';
-    if (name.contains('Nasi')) return 'Pedas Sedang, Telur Ceplok Matang';
-    if (name.contains('Kentang')) return 'Saus Sambal Terpisah';
-    return '';
-  }
-
-  static String _extractCleanName(String name) {
-    return name.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim();
   }
 }
