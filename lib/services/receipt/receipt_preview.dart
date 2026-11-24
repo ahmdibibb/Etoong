@@ -46,7 +46,6 @@ class ReceiptPreview {
   }
 
   /// Shows a sample receipt preview dialog for the Settings screen.
-  /// Shows a sample receipt preview dialog for the Settings screen.
   static void showSampleReceiptDialog(
     BuildContext context,
     SettingsState settings, {
@@ -181,7 +180,6 @@ class ReceiptPreviewDialog extends StatelessWidget {
               onClose: () => Navigator.pop(context),
             ),
 
-            // ─── Scrollable Receipt Paper Body ───
             // ─── Scrollable Receipt Paper Body ───
             Expanded(
               child: SingleChildScrollView(
