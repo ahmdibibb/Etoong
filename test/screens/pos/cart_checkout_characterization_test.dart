@@ -97,6 +97,7 @@ typedef _SaleCall = ({
   String registerId,
   String invoiceNumber,
   int total,
+  int discount,
   String method,
   String cashierId,
   List<Map<String, dynamic>> items,
@@ -125,6 +126,7 @@ class _Sales extends TransactionService {
       registerId: registerId,
       invoiceNumber: invoiceNumber,
       total: totalAmount,
+      discount: discountAmount,
       method: paymentMethod,
       cashierId: cashierId,
       items: items,
@@ -152,6 +154,7 @@ class _Sales extends TransactionService {
       registerId: registerId,
       invoiceNumber: invoiceNumber,
       total: totalAmount,
+      discount: discountAmount,
       method: paymentMethod,
       cashierId: cashierId,
       items: items,
@@ -222,6 +225,7 @@ Future<ProviderContainer> _pumpCart(
   _SavedOrders? saved,
   Register? register = _register,
   String openedBy = 'kasir-1',
+  bool canDiscount = false,
 }) async {
   tester.view.physicalSize = const Size(1000, 1600);
   tester.view.devicePixelRatio = 1;
@@ -229,6 +233,7 @@ Future<ProviderContainer> _pumpCart(
   final container = await cartFixtureContainer(
     user: _user,
     paperSize: '80mm',
+    canDiscount: canDiscount,
     overrides: [
       selectedRegisterProvider.overrideWith(() => _SelectedRegister(register)),
       activeShiftProvider.overrideWith(() => _ActiveShift(openedBy)),
@@ -266,8 +271,12 @@ Future<ProviderContainer> _pumpCart(
 Finder get _pay => find.text('Bayar Rp 66.000');
 Finder get _receipt => find.byType(ReceiptPreviewDialog);
 
+Finder _field(String hint) => find.byWidgetPredicate(
+  (widget) => widget is TextField && widget.decoration?.hintText == hint,
+);
+
 Future<void> _enterCash(WidgetTester tester, String amount) async {
-  await tester.enterText(find.byType(TextField), amount);
+  await tester.enterText(_field('Uang diterima'), amount);
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
 }
@@ -348,6 +357,29 @@ void main() {
     // KARAKTERISASI: kembalian memakai total klien, bukan total struk server.
     expect(find.text('Rp 14.000'), findsOneWidget);
   });
+
+  for (final cash in ['80000', '55000']) {
+    testWidgets('C0 diskon sebelum pajak saat uang diterima $cash', (
+      tester,
+    ) async {
+      final sales = _Sales();
+      await _pumpCart(tester, sales, canDiscount: true);
+      await tester.enterText(_field('Diskon nominal (opsional)'), '10000');
+      await _enterCash(tester, cash);
+      final pay = find.textContaining('Bayar Rp ');
+      final payLabel = tester.widget<Text>(pay).data;
+
+      await tester.tap(pay);
+      await tester.pumpAndSettle();
+
+      expect(sales.calls, hasLength(1));
+      final call = sales.calls.single;
+      expect(call.orderId, isNull);
+      expect(call.discount, 10000);
+      expect(call.total, 55000); // (60.000 - 10.000) + 10% dari 50.000.
+      expect(payLabel, 'Bayar Rp 55.000');
+    });
+  }
 
   for (final (register, openedBy, message) in [
     (

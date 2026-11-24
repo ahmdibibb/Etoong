@@ -51,14 +51,21 @@ class _FixtureSettings extends SettingsNotifier {
 }
 
 class _FixtureAccess extends StoreAccessNotifier {
+  _FixtureAccess(this.canDiscount);
+
+  final bool canDiscount;
+
   @override
-  Future<StoreAccess> build() async =>
-      const StoreAccess(role: StoreRole.cashier, permissions: {Perm.posSell});
+  Future<StoreAccess> build() async => StoreAccess(
+    role: StoreRole.cashier,
+    permissions: {Perm.posSell, if (canDiscount) Perm.posDiscount},
+  );
 }
 
 Future<ProviderContainer> cartFixtureContainer({
   User? user,
   String? paperSize,
+  bool canDiscount = false,
   List<Override> overrides = const [],
 }) async {
   final container = ProviderContainer(
@@ -66,7 +73,7 @@ Future<ProviderContainer> cartFixtureContainer({
       currentUserProvider.overrideWithValue(user),
       cartProvider.overrideWith(_FixtureCart.new),
       settingsProvider.overrideWith(() => _FixtureSettings(paperSize)),
-      storeAccessProvider.overrideWith(_FixtureAccess.new),
+      storeAccessProvider.overrideWith(() => _FixtureAccess(canDiscount)),
       blockedCartProductIdsProvider.overrideWithValue(const {}),
       ...overrides,
     ],

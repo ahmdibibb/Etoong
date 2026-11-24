@@ -16,16 +16,16 @@ void main() {
       expect(t.total, 63000);
     });
 
-    test('pajak dihitung dari subtotal sebelum diskon', () {
+    test('pajak dihitung dari subtotal setelah diskon', () {
       final t = computeTicketTotals(
         subtotal: 63000,
         discount: const TicketDiscount(amount: 13000),
         taxEnabled: true,
         taxRate: 10,
       );
-      expect(t.tax, 6300, reason: '10% dari 63.000, bukan dari 50.000');
+      expect(t.tax, 5000);
       expect(t.discount, 13000);
-      expect(t.total, 63000 - 13000 + 6300);
+      expect(t.total, 55000);
     });
 
     test('bebas pajak membuat pajak nol meski pajak toko aktif', () {
@@ -43,10 +43,11 @@ void main() {
       final t = computeTicketTotals(
         subtotal: 20000,
         discount: const TicketDiscount(amount: 50000),
-        taxEnabled: false,
+        taxEnabled: true,
         taxRate: 10,
       );
       expect(t.discount, 20000);
+      expect(t.tax, 0);
       expect(t.total, 0);
     });
 

@@ -56,7 +56,7 @@ class TicketTotals {
   int changeFor(int received) => (received - total).clamp(0, 999999999);
 }
 
-/// Pajak dihitung dari subtotal sebelum diskon, mengikuti aturan RPC server.
+/// Pajak dihitung dari subtotal setelah diskon, mengikuti aturan RPC server.
 TicketTotals computeTicketTotals({
   required int subtotal,
   required TicketDiscount discount,
@@ -64,15 +64,15 @@ TicketTotals computeTicketTotals({
   required double taxRate,
 }) {
   final appliedDiscount = discount.amount.clamp(0, subtotal);
-  final tax = (taxEnabled && !discount.isTaxExempt)
-      ? (subtotal * (taxRate / 100)).round()
+  final taxableBase = subtotal - appliedDiscount;
+  final tax = (taxEnabled && !discount.isTaxExempt && taxRate > 0)
+      ? (taxableBase * taxRate / 100).round()
       : 0;
-  final total = (subtotal - appliedDiscount + tax).clamp(0, 999999999);
   return TicketTotals(
     subtotal: subtotal,
     discount: appliedDiscount,
     tax: tax,
-    total: total,
+    total: taxableBase + tax,
   );
 }
 

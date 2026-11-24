@@ -1924,7 +1924,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
     try {
       final cart = ref.read(cartProvider);
-      final subtotal = ref.read(cartTotalProvider);
 
       final nowJakarta = DateRange.nowJakarta();
       final datePart = AppDateFormat.compactDateTimestamp.format(nowJakarta);
@@ -1948,12 +1947,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       // Map UI payment method names to database-accepted values
       final backendMethod = PaymentMethods.toDbValue(method);
 
-      // Server calculates tax based on stores.tax_rate
-      // Calculate total payable (subtotal - discount + tax)
-      final clientTaxAmount = (settings.taxEnabled && !_isTaxExempt)
-          ? (subtotal * (settings.taxRate / 100)).round()
-          : 0;
-      final totalForServer = subtotal - _discountAmount + clientTaxAmount;
+      final totalForServer = ref.read(ticketTotalsProvider).total;
 
       final transactionService = ref.read(transactionServiceProvider);
       final checkoutKey = _checkoutIdempotencyKey ??= Idempotency.newKey(
@@ -2072,8 +2066,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       return;
     }
 
-    final cartTotal = ref.read(cartTotalProvider);
-    if (_discountAmount > cartTotal) {
+    final totals = ref.read(ticketTotalsProvider);
+    if (_discountAmount > totals.subtotal) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Nominal diskon tidak boleh lebih besar dari subtotal'),
@@ -2095,11 +2089,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
 
     if (_selectedPaymentMethod == PaymentMethods.tunaiLabel) {
-      // Pajak dihitung langsung dari subtotal produk (tanpa dipotong diskon)
-      final taxAmount = (settings.taxEnabled && !_isTaxExempt)
-          ? (cartTotal * (settings.taxRate / 100)).round()
-          : 0;
-      final total = cartTotal - _discountAmount + taxAmount;
+      final total = totals.total;
       if (_receivedAmount < total) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
