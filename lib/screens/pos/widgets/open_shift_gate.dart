@@ -13,7 +13,7 @@ import '../../../models/register.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
-import '../cart_screen.dart' show checkoutRegisterShiftBlockReason;
+import '../cart_checkout_actions.dart' show checkoutRegisterShiftBlockReason;
 
 /// Hasil evaluasi gate "Buka Kasir".
 ///
