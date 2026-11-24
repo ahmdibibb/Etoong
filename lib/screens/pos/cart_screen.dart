@@ -18,6 +18,7 @@ import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
+import 'widgets/cart_action_button.dart';
 import 'widgets/cart_print_options_sheet.dart';
 import 'widgets/cart_save_order_sheet.dart';
 import 'widgets/cart_clear_confirm_dialog.dart';
@@ -1023,16 +1024,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         ),
                       Row(
                         children: [
-                          _actionBtn(
+                          CartActionButton(
+                            isProcessing: _isProcessing,
                             icon: Icons.print_outlined,
                             tooltip: 'Cetak Tagihan / Tiket Dapur',
-                            onTap: () => _showPrintOptions(settings),
+                            onPressed: () => _showPrintOptions(settings),
                           ),
                           const SizedBox(width: 8),
-                          _actionBtn(
+                          CartActionButton(
+                            isProcessing: _isProcessing,
                             icon: Icons.bookmark_border_rounded,
                             tooltip: 'Simpan Pesanan (Hold)',
-                            onTap: () => _saveCurrentOrder(),
+                            onPressed: () => _saveCurrentOrder(),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1155,33 +1158,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     );
   }
 
-  Widget _actionBtn({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: _isProcessing ? null : onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: CartColors.border),
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, color: CartColors.navyPrimary, size: 22),
-          ),
-        ),
-      ),
-    );
-  }
 
   Future<void> _saveCurrentOrder() async {
     final cart = ref.read(cartProvider);
