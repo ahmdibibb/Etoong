@@ -74,26 +74,44 @@ final bootstrapServiceProvider = Provider<BootstrapService>(
   (ref) => BootstrapService(),
 );
 
+const _initialBootstrapState = BootstrapState(
+  tasks: [
+    BootstrapTaskState(
+      id: BootstrapService.taskProfile,
+      label: 'Memvalidasi profil pemilik',
+    ),
+    BootstrapTaskState(
+      id: BootstrapService.taskStore,
+      label: 'Menyinkronkan konfigurasi usaha',
+    ),
+  ],
+);
+
 class BootstrapNotifier extends Notifier<BootstrapState> {
+  /// Pengguna dan toko yang dilayani [state] saat ini.
+  ///
+  /// Provider ini hidup selama aplikasi berjalan, sedangkan hasil tahap
+  /// disimpan per pengguna dan toko di [BootstrapService]. Tanpa kunci ini,
+  /// tahap yang selesai untuk cabang sebelumnya terbawa ke cabang berikutnya:
+  /// `markReady` lalu gagal karena cache toko baru belum lengkap, dan tombol
+  /// ulang hanya menjalankan tahap yang gagal sehingga tidak pernah pulih.
+  String? _scope;
+
   @override
-  BootstrapState build() => const BootstrapState(
-    tasks: [
-      BootstrapTaskState(
-        id: BootstrapService.taskProfile,
-        label: 'Memvalidasi profil pemilik',
-      ),
-      BootstrapTaskState(
-        id: BootstrapService.taskStore,
-        label: 'Menyinkronkan konfigurasi usaha',
-      ),
-    ],
-  );
+  BootstrapState build() => _initialBootstrapState;
 
   Future<bool> run({bool failedOnly = false}) async {
     if (state.isRunning) return false;
     final user = ref.read(currentUserProvider);
     final onboarding = ref.read(businessOnboardingProvider).value;
     if (user == null || onboarding == null) return false;
+
+    final scope = '${user.id}:${onboarding.storeId}';
+    if (_scope != scope) {
+      _scope = scope;
+      state = _initialBootstrapState;
+      failedOnly = false;
+    }
 
     final selected = state.tasks.where((task) {
       if (!failedOnly) {

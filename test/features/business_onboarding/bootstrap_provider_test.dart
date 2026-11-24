@@ -114,4 +114,125 @@ void main() {
       expect(state.isRunning, isFalse);
     },
   );
+
+  group('pindah cabang', () {
+    test(
+      'cabang kedua menjalankan ulang kedua tahap untuk tokonya sendiri',
+      () async {
+        final onboarding = _SwitchingOnboarding(
+          buildOnboarding(step: BusinessSetupStep.ready),
+        );
+        final service = _PerStoreService();
+        final container = ProviderContainer(
+          overrides: [
+            currentUserProvider.overrideWithValue(_user()),
+            businessOnboardingProvider.overrideWith(() => onboarding),
+            bootstrapServiceProvider.overrideWithValue(service),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(businessOnboardingProvider.future);
+        expect(await container.read(bootstrapProvider.notifier).run(), isTrue);
+
+        onboarding.current = buildOnboarding(
+          step: BusinessSetupStep.ready,
+          storeId: 'store-2',
+        );
+        container.invalidate(businessOnboardingProvider);
+        await container.read(businessOnboardingProvider.future);
+
+        final done = await container.read(bootstrapProvider.notifier).run();
+
+        expect(done, isTrue);
+        expect(
+          service.ran,
+          containsAll(<String>{
+            '${BootstrapService.taskProfile}@store-2',
+            '${BootstrapService.taskStore}@store-2',
+          }),
+        );
+        expect(service.readyStores, ['store-1', 'store-2']);
+        expect(container.read(bootstrapProvider).hasFailure, isFalse);
+      },
+    );
+
+    test(
+      'ulang tahap gagal di cabang kedua tidak memakai hasil cabang pertama',
+      () async {
+        final onboarding = _SwitchingOnboarding(
+          buildOnboarding(step: BusinessSetupStep.ready),
+        );
+        final service = _PerStoreService(
+          failOnce: {'${BootstrapService.taskStore}@store-2'},
+        );
+        final container = ProviderContainer(
+          overrides: [
+            currentUserProvider.overrideWithValue(_user()),
+            businessOnboardingProvider.overrideWith(() => onboarding),
+            bootstrapServiceProvider.overrideWithValue(service),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(businessOnboardingProvider.future);
+        await container.read(bootstrapProvider.notifier).run();
+
+        onboarding.current = buildOnboarding(
+          step: BusinessSetupStep.ready,
+          storeId: 'store-2',
+        );
+        container.invalidate(businessOnboardingProvider);
+        await container.read(businessOnboardingProvider.future);
+
+        expect(await container.read(bootstrapProvider.notifier).run(), isFalse);
+        final retried = await container
+            .read(bootstrapProvider.notifier)
+            .run(failedOnly: true);
+
+        expect(retried, isTrue);
+        expect(service.readyStores.last, 'store-2');
+      },
+    );
+  });
+}
+
+/// Meniru [BootstrapService]: `markReady` hanya berhasil bila kedua tahap
+/// sudah dijalankan untuk toko yang sama.
+class _PerStoreService extends BootstrapService {
+  _PerStoreService({Set<String> failOnce = const {}})
+    : _failOnce = {...failOnce};
+
+  final Set<String> _failOnce;
+  final ran = <String>{};
+  final readyStores = <String>[];
+
+  @override
+  Future<void> runTask({
+    required String taskId,
+    required String userId,
+    required String storeId,
+  }) async {
+    final key = '$taskId@$storeId';
+    if (_failOnce.remove(key)) throw StateError('gagal sekali');
+    ran.add(key);
+  }
+
+  @override
+  Future<void> markReady(String userId, String storeId) async {
+    if (!ran.contains('${BootstrapService.taskProfile}@$storeId') ||
+        !ran.contains('${BootstrapService.taskStore}@$storeId')) {
+      throw StateError('Cache bootstrap belum lengkap');
+    }
+    readyStores.add(storeId);
+  }
+}
+
+class _SwitchingOnboarding extends FakeBusinessOnboardingNotifier {
+  _SwitchingOnboarding(BusinessOnboarding super.initial) : current = initial;
+
+  BusinessOnboarding current;
+
+  @override
+  Future<BusinessOnboarding?> build() async => current;
 }

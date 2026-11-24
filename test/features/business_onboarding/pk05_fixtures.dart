@@ -115,12 +115,13 @@ BusinessOnboarding buildOnboarding({
   BusinessSetupStep step = BusinessSetupStep.needsBusinessProfile,
   String storeName = 'Toko Baru',
   String fullName = 'Siti Pemilik',
+  String storeId = 'store-1',
 }) {
   return BusinessOnboarding(
     profileId: 'profile-1',
     fullName: fullName,
     email: 'siti@example.com',
-    storeId: 'store-1',
+    storeId: storeId,
     storeName: storeName,
     businessType: null,
     businessTypeCode: businessTypeCode,
