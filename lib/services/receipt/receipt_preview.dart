@@ -7,6 +7,7 @@ import 'receipt_bluetooth_printer.dart';
 import '../../config/app_constants.dart';
 import 'preview/receipt_dapur_view.dart';
 import 'preview/receipt_pembayaran_view.dart';
+import 'preview/receipt_preview_header_bar.dart';
 import 'preview/receipt_preview_palette.dart';
 import 'preview/receipt_tagihan_view.dart';
 import 'preview/receipt_sample_data.dart';
@@ -170,73 +171,15 @@ class ReceiptPreviewDialog extends StatelessWidget {
         child: Column(
           children: [
             // ─── Header Top Bar ───
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: const BoxDecoration(
-                color: ReceiptPreviewPalette.surface,
-                border: Border(bottom: BorderSide(color: ReceiptPreviewPalette.border)),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: ReceiptPreviewPalette.navy,
-                      size: 22,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                    tooltip: 'Tutup',
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Struk $effectiveType',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w700,
-                            color: ReceiptPreviewPalette.navy,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          'Format Kertas ${settings.paperSize}',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: ReceiptPreviewPalette.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: badgeBorder),
-                    ),
-                    child: Text(
-                      statusBadge,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: badgeTextColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            // ─── Header Top Bar ───
+            ReceiptPreviewHeaderBar(
+              effectiveType: effectiveType,
+              paperSize: settings.paperSize,
+              statusBadge: statusBadge,
+              badgeBg: badgeBg,
+              badgeBorder: badgeBorder,
+              badgeTextColor: badgeTextColor,
+              onClose: () => Navigator.pop(context),
             ),
 
             // ─── Scrollable Receipt Paper Body ───

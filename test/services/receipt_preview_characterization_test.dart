@@ -480,6 +480,28 @@ void main() {
       expect(find.text('Format Kertas 80mm'), findsOneWidget);
     });
 
+    testWidgets('format kertas mengikuti ukuran 58mm', (tester) async {
+      // Nilai paperSize dioper sebagai parameter ke bar atas, bukan dibaca dari
+      // settings di dalam widget, jadi teks hasilnya harus tetap sama persis.
+      await _pump(
+        tester,
+        receiptType: 'Pembayaran',
+        settings: SettingsState(
+          storeName: 'Toko A',
+          storeAddress: 'Jl. Contoh 1',
+          storePhone: '021',
+          taxEnabled: false,
+          taxName: 'PPN',
+          taxRate: 0,
+          receiptType: 'Pembayaran',
+          paperSize: '58mm',
+        ),
+      );
+
+      expect(find.text('Format Kertas 58mm'), findsOneWidget);
+      expect(find.textContaining('Format Kertas'), findsOneWidget);
+    });
+
     testWidgets('lencana status mengikuti jenis struk', (tester) async {
       await _pump(tester, receiptType: 'Dapur');
       expect(find.text('Pesanan Dapur'), findsOneWidget);
