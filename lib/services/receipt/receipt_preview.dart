@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../models/transaction.dart';
 import '../../providers/settings_provider.dart';
-import 'receipt_widgets.dart';
 import 'receipt_pdf_printer.dart';
 import 'receipt_bluetooth_printer.dart';
 import '../../config/app_constants.dart';
 import 'preview/receipt_dapur_view.dart';
 import 'preview/receipt_pembayaran_view.dart';
 import 'preview/receipt_preview_header_bar.dart';
+import 'preview/receipt_paper.dart';
 import 'preview/receipt_preview_palette.dart';
+import 'preview/receipt_printer_status_bar.dart';
 import 'preview/receipt_tagihan_view.dart';
 import 'preview/receipt_sample_data.dart';
 
@@ -171,7 +172,6 @@ class ReceiptPreviewDialog extends StatelessWidget {
         child: Column(
           children: [
             // ─── Header Top Bar ───
-            // ─── Header Top Bar ───
             ReceiptPreviewHeaderBar(
               effectiveType: effectiveType,
               paperSize: settings.paperSize,
@@ -183,6 +183,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
             ),
 
             // ─── Scrollable Receipt Paper Body ───
+            // ─── Scrollable Receipt Paper Body ───
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
@@ -193,141 +194,44 @@ class ReceiptPreviewDialog extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // ─── Thermal Paper Container ───
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(2),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x140F172A),
-                                blurRadius: 20,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              // Top Serrated Sawtooth Edge
-                              const SawtoothEdge(
-                                color: Colors.white,
-                                isTop: true,
-                                height: 10,
-                              ),
-
-                              // Paper Content
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 14,
-                                ),
-                                child: effectiveType == 'Dapur'
-                                    ? ReceiptDapurView(
+                        ReceiptPaper(
+                          child: effectiveType == 'Dapur'
+                              ? ReceiptDapurView(
+                                  transaction: transaction,
+                                  cashierName: cashierName,
+                                  orderName: orderName,
+                                  totalItemCount: totalItemCount,
+                                )
+                              : (effectiveType == 'Tagihan'
+                                    ? ReceiptTagihanView(
                                         transaction: transaction,
+                                        settings: settings,
                                         cashierName: cashierName,
                                         orderName: orderName,
+                                        subtotal: subtotal,
+                                        taxAmount: taxAmount,
                                         totalItemCount: totalItemCount,
                                       )
-                                    : (effectiveType == 'Tagihan'
-                                          ? ReceiptTagihanView(
-                                              transaction: transaction,
-                                              settings: settings,
-                                              cashierName: cashierName,
-                                              orderName: orderName,
-                                              subtotal: subtotal,
-                                              taxAmount: taxAmount,
-                                              totalItemCount: totalItemCount,
-                                            )
-                                          : ReceiptPembayaranView(
-                                              transaction: transaction,
-                                              method: method,
-                                              settings: settings,
-                                              receivedAmount: receivedAmount,
-                                              changeAmount: changeAmount,
-                                              cashierName: cashierName,
-                                              orderName: orderName,
-                                              subtotal: subtotal,
-                                              taxAmount: taxAmount,
-                                              totalItemCount: totalItemCount,
-                                            )),
-                              ),
-
-                              // Bottom Serrated Sawtooth Edge
-                              const SawtoothEdge(
-                                color: Colors.white,
-                                isTop: false,
-                                height: 10,
-                              ),
-                            ],
-                          ),
+                                    : ReceiptPembayaranView(
+                                        transaction: transaction,
+                                        method: method,
+                                        settings: settings,
+                                        receivedAmount: receivedAmount,
+                                        changeAmount: changeAmount,
+                                        cashierName: cashierName,
+                                        orderName: orderName,
+                                        subtotal: subtotal,
+                                        taxAmount: taxAmount,
+                                        totalItemCount: totalItemCount,
+                                      )),
                         ),
 
                         const SizedBox(height: 12),
 
                         // ─── Thermal Printer Status Bar ───
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: ReceiptPreviewPalette.surface,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: ReceiptPreviewPalette.border),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.print_outlined,
-                                    size: 16,
-                                    color: ReceiptPreviewPalette.navy,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    settings.printerName?.isNotEmpty == true
-                                        ? settings.printerName!
-                                        : 'Printer Thermal',
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: ReceiptPreviewPalette.navy,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: isPrinterConfigured
-                                          ? const Color(0xFF16A34A)
-                                          : const Color(0xFF94A3B8),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    isPrinterConfigured
-                                        ? 'Terhubung'
-                                        : 'Siap Cetak',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isPrinterConfigured
-                                          ? const Color(0xFF16A34A)
-                                          : ReceiptPreviewPalette.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                        ReceiptPrinterStatusBar(
+                          printerName: settings.printerName,
+                          isConfigured: isPrinterConfigured,
                         ),
                       ],
                     ),
