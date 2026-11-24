@@ -33,6 +33,33 @@ import 'cart_checkout_actions.dart';
 
 export 'cart_checkout_actions.dart';
 
+List<int> cartQuickCashSuggestions(int grandTotal) {
+  if (grandTotal <= 0) return [10000, 20000, 50000, 100000];
+  final suggestions = <int>{};
+
+  // Exact amount
+  suggestions.add(grandTotal);
+
+  // Next round 10.000
+  final next10k = ((grandTotal + 9999) ~/ 10000) * 10000;
+  if (next10k > grandTotal) suggestions.add(next10k);
+
+  // Next round 50.000
+  final next50k = ((grandTotal + 49999) ~/ 50000) * 50000;
+  if (next50k > grandTotal) suggestions.add(next50k);
+
+  // Next round 100.000
+  final next100k = ((grandTotal + 99999) ~/ 100000) * 100000;
+  if (next100k > grandTotal) suggestions.add(next100k);
+
+  // Ensure common bill notes for small totals
+  if (grandTotal < 50000) suggestions.add(50000);
+  if (grandTotal < 100000) suggestions.add(100000);
+
+  final list = suggestions.toList()..sort();
+  return list.take(4).toList();
+}
+
 class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
@@ -114,33 +141,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       _discountController.clear();
       _taxExemptReasonController.clear();
     });
-  }
-
-  List<int> _getQuickCashSuggestions(int grandTotal) {
-    if (grandTotal <= 0) return [10000, 20000, 50000, 100000];
-    final suggestions = <int>{};
-
-    // Exact amount
-    suggestions.add(grandTotal);
-
-    // Next round 10.000
-    final next10k = ((grandTotal + 9999) ~/ 10000) * 10000;
-    if (next10k > grandTotal) suggestions.add(next10k);
-
-    // Next round 50.000
-    final next50k = ((grandTotal + 49999) ~/ 50000) * 50000;
-    if (next50k > grandTotal) suggestions.add(next50k);
-
-    // Next round 100.000
-    final next100k = ((grandTotal + 99999) ~/ 100000) * 100000;
-    if (next100k > grandTotal) suggestions.add(next100k);
-
-    // Ensure common bill notes for small totals
-    if (grandTotal < 50000) suggestions.add(50000);
-    if (grandTotal < 100000) suggestions.add(100000);
-
-    final list = suggestions.toList()..sort();
-    return list.take(4).toList();
   }
 
   Future<void> _confirmClearCart() async {
@@ -659,7 +659,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
-                          children: _getQuickCashSuggestions(grandTotal).map((
+                          children: cartQuickCashSuggestions(grandTotal).map((
                             amount,
                           ) {
                             final isPas = amount == grandTotal;
