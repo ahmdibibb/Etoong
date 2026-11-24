@@ -63,3 +63,7 @@ graphify-out/
 .gemini/
 .agents/
 .superpowers/
+
+# Artefak kegagalan golden Flutter (masterImage/testImage/maskedDiff/isolatedDiff).
+# Dibuat otomatis tiap golden gagal; jangan pernah masuk commit.
+test/**/failures/

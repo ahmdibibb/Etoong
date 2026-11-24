@@ -872,16 +872,18 @@ Setiap langkah pemecahan diverifikasi dengan perbandingan token antara file lama
 
 ## Pemecahan layar Rekap Kas
 
-`features/rekap_kas/screens/rekap_kas_screen.dart`: 1.325 → 430 baris tak kosong. Dua belas file widget hasil ekstraksi berisi 27–162 baris tak kosong per file. Tes karakterisasi (12 kasus) tetap di `test/features/rekap_kas/`; delapan golden sementara diuji tanpa memperbarui baseline lalu dihapus.
+`features/rekap_kas/screens/rekap_kas_screen.dart`: 1.325 → 430 baris tak kosong. Dua belas file widget hasil ekstraksi berisi 27–162 baris tak kosong per file, semuanya `StatelessWidget` — tidak ada widget stateful yang ikut pindah. Tes karakterisasi (12 kasus) tetap di `test/features/rekap_kas/`; delapan golden sementara diuji tanpa memperbarui baseline lalu dihapus.
+
+Dua daftar pengeluaran bisa berubah urutan setelah provider diinvalidasi, jadi keduanya dipatok tes regresi yang membandingkan instance `_DismissibleState` sebelum dan sesudah urutan berubah: `rekap_kas_expense_panel_test.dart` untuk panel tablet dan `rekap_kas_reorder_test.dart` untuk daftar ponsel. `Dismissible` ber-`Key(expense.id)` wajib tetap menjadi anak langsung `ListView`; menyisipkan satu widget tanpa key di antaranya membuat kedua tes gagal dengan state `defunct`.
 
 | Gate sebelum golden dihapus | Hasil |
 |---|---|
 | `flutter analyze` | 0 isu |
-| `flutter test test/features/rekap_kas/ test/layout/tablet_layout_test.dart test/layout/pk04b_permission_layout_test.dart` | 104 lulus |
+| `flutter test test/features/rekap_kas/ test/layout/tablet_layout_test.dart test/layout/pk04b_permission_layout_test.dart` | 105 lulus |
 | `flutter test test/_refactor_guard/` | 8 lulus |
 | `flutter test` | 1.218 lulus, 18 dilewati (A14b), 0 gagal |
 
-Setelah golden sementara dihapus, suite berisi 1.210 lulus dan 18 dilewati; `flutter analyze` tetap 0 isu dan `git diff --check` bersih.
+Setelah golden sementara dihapus, suite berisi 1.211 lulus dan 18 dilewati; `flutter analyze` tetap 0 isu dan `git diff --check` bersih.
 
 ## Evidence historis
 
@@ -900,7 +902,7 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 Temuan maintenance 23 November 2026 yang sengaja belum dikerjakan:
 
 - **A14b, overflow pratinjau struk.** `test/layout/receipt_preview_layout_test.dart` menemukan overflow di 18 dari 18 kombinasi (Dapur/Tagihan/Pembayaran × phone/tablet × skala 1.0/1.3/2.0). Ke-18 test sengaja `skip` dengan alasan A14b sampai UI diperbaiki. Overflow struktural: teks nilai `MockupReceiptRow` tanpa `Flexible`, baris tanda tangan, header, dan baris total. Overflow kecil pada skala 1.0 mungkin dipengaruhi font test. Struk cetak (Bluetooth dan PDF) memakai kode terpisah. Filter overflow lama di `receipt_order_name_test.dart` masih ada.
-- **File besar yang tersisa.** `screens/pos/cart_screen.dart` (2.177 baris tak kosong) dan `services/receipt/receipt_preview.dart` (1.483) masing-masing hampir seluruhnya satu kelas `State`. Rekap Kas sudah dipecah (430 baris pada file layar). File 600–1.000 baris seperti `add_expense_screen.dart`, `receipt_display_edit_sheets.dart`, `product_form_screen.dart`, `stock_opname_detail_screen.dart`, `settings_screen.dart`, dan `pos_screen.dart` belum dipecah. `saved_order_repository.dart` sengaja tidak disentuh.
+- **File besar yang tersisa.** Dua file terbesar berbeda bentuk. `screens/pos/cart_screen.dart` (2.177 baris tak kosong) hampir seluruhnya satu kelas `_CartScreenState` dengan 5 `setState`; memecahnya harus menjaga field state dan urutan `await`. `services/receipt/receipt_preview.dart` (1.483 baris tak kosong) tidak punya kelas `State` sama sekali: isinya `ReceiptPreview`, kelas pembantu dengan method `static` (`showReceiptDialog`, `showSampleReceiptDialog`, pemformat nama item), plus satu `ReceiptPreviewDialog extends StatelessWidget` (baris 263–1556) yang `build`-nya 1.234 baris tak kosong dan seluruh tampilan struk Dapur/Tagihan/Pembayaran ada di tiga method `_build*Receipt`. Memecahnya berarti memindahkan potongan `build` ke widget `Stateless` murni, jadi tidak ada state yang bisa hilang. Rekap Kas sudah dipecah (430 baris pada file layar). File 600–1.000 baris seperti `add_expense_screen.dart`, `receipt_display_edit_sheets.dart`, `product_form_screen.dart`, `stock_opname_detail_screen.dart`, `settings_screen.dart`, dan `pos_screen.dart` belum dipecah. `saved_order_repository.dart` sengaja tidak disentuh.
 - **Checkout.** `runCheckoutWhenAuthorized` di `cart_screen.dart` hanya dipanggil test; jalur bayar asli memakai percabangan sendiri. Test helper itu tidak membuktikan wiring pembayaran. Refactor Rekap Kas tidak mengubah checkout. Untuk pemecahan cart, test karakterisasi jalur bayar asli (C0) harus lulus dan di-commit sebelum ekstraksi lapisan B/C.
 - **Kode tidak terjangkau.** `features/attendance/widgets/edit_employee_sheet.dart` → `employee_branch_sheet.dart` → `AttendanceRepository.getEmployeeBranches`/`setEmployeeBranch` tidak terjangkau dari `main.dart`, tetapi masih punya test. Ganti nama karyawan hanya ada di sheet itu; `TeamScreen` belum bisa mengganti nama. Keputusan produk diperlukan sebelum menghapusnya.
 - **Isolasi state (belum dibuktikan saat runtime).** `BranchesNotifier.refresh()` dan `fetchBranches()` terakhir di `switchBranch()` menulis `state` setelah `await` tanpa memeriksa ulang pengguna (`branch_provider.dart` sekitar baris 28 dan 65).
