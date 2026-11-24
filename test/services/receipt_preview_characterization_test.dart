@@ -90,7 +90,9 @@ Transaction _transaction({
 
 /// Melumpuhkan galat luber hanya untuk durasi test ini. Struk pratinjau memang
 /// meluber di lingkungan uji (A14b, sengaja belum diperbaiki), jadi luberan
-/// dicatat ke [sink] dan galat lain tetap diteruskan ke handler asli.
+/// dibuang dan galat lain tetap diteruskan ke handler asli. Filter ini harus
+/// dihapus bersama filter di `receipt_order_name_test.dart` saat A14b
+/// diperbaiki.
 Future<void> _pump(
   WidgetTester tester, {
   required String receiptType,
@@ -103,7 +105,6 @@ Future<void> _pump(
   bool isPreviewOnly = false,
   String? cashierName,
   String? orderName,
-  List<String>? sink,
 }) async {
   tester.view.physicalSize = const Size(1000, 2000);
   tester.view.devicePixelRatio = 1;
@@ -113,7 +114,6 @@ Future<void> _pump(
   FlutterError.onError = (details) {
     final text = details.exceptionAsString();
     if (text.contains('overflowed')) {
-      sink?.add(text.split('\n').first);
       return;
     }
     previous?.call(details);
