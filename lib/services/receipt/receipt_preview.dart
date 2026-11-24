@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../utils/currency_formatter.dart';
 import '../../models/transaction.dart';
-import '../../models/transaction_item.dart';
 import '../../providers/settings_provider.dart';
 import 'receipt_widgets.dart';
 import 'receipt_pdf_printer.dart';
@@ -10,6 +9,7 @@ import 'receipt_bluetooth_printer.dart';
 import '../../config/app_constants.dart';
 import '../../utils/date_format.dart';
 import 'preview/receipt_preview_palette.dart';
+import 'preview/receipt_sample_data.dart';
 import 'receipt_text.dart';
 
 class ReceiptPreview {
@@ -46,69 +46,16 @@ class ReceiptPreview {
   }
 
   /// Shows a sample receipt preview dialog for the Settings screen.
+  /// Shows a sample receipt preview dialog for the Settings screen.
   static void showSampleReceiptDialog(
     BuildContext context,
     SettingsState settings, {
     String receiptType = 'Pembayaran',
   }) {
     if (receiptType == 'Dapur') {
-      // ─── Sample Tiket Pesanan Dapur ───
-      final sampleDapurItems = [
-        const TransactionItem(
-          id: 'sample-k1',
-          transactionId: 'sample-kitchen-tx',
-          productId: 'prod-1',
-          productName: 'Kopi Susu Gula Aren (Less Sugar, Extra Ice)',
-          productPrice: 18000,
-          quantity: 2,
-          subtotal: 36000,
-        ),
-        const TransactionItem(
-          id: 'sample-k2',
-          transactionId: 'sample-kitchen-tx',
-          productId: 'prod-2',
-          productName:
-              'Nasi Goreng Spesial (Pedas Sedang, Telur Ceplok Matang)',
-          productPrice: 28000,
-          quantity: 1,
-          subtotal: 28000,
-        ),
-        const TransactionItem(
-          id: 'sample-k3',
-          transactionId: 'sample-kitchen-tx',
-          productId: 'prod-3',
-          productName: 'Matcha Latte Ice (No Whipped Cream)',
-          productPrice: 22000,
-          quantity: 1,
-          subtotal: 22000,
-        ),
-        const TransactionItem(
-          id: 'sample-k4',
-          transactionId: 'sample-kitchen-tx',
-          productId: 'prod-4',
-          productName: 'Kentang Goreng Keju (Saus Sambal Terpisah)',
-          productPrice: 16000,
-          quantity: 1,
-          subtotal: 16000,
-        ),
-      ];
-
-      final sampleTx = Transaction(
-        id: 'sample-kitchen-tx',
-        invoiceNumber: 'DAPUR #04',
-        totalAmount: 102000,
-        subtotalAmount: 102000,
-        taxAmount: 0,
-        discountAmount: 0,
-        paymentMethod: 'Pesanan Dapur',
-        cashierId: 'Budi Santoso',
-        createdAt: DateTime.now(),
-        items: sampleDapurItems,
-      );
-
       showReceiptDialog(
         context,
-        sampleTx,
+        buildSampleDapurTransaction(),
         'Pesanan Dapur',
         settings,
         receiptType: 'Dapur',
@@ -118,68 +65,9 @@ class ReceiptPreview {
     }
 
     if (receiptType == 'Tagihan') {
-      // ─── Sample Struk Tagihan (Bill) ───
-      final sampleBillItems = [
-        const TransactionItem(
-          id: 'sample-b1',
-          transactionId: 'sample-bill-tx',
-          productId: 'prod-1',
-          productName: 'Kopi Susu Gula Aren',
-          productPrice: 18000,
-          quantity: 2,
-          subtotal: 36000,
-        ),
-        const TransactionItem(
-          id: 'sample-b2',
-          transactionId: 'sample-bill-tx',
-          productId: 'prod-2',
-          productName: 'Nasi Goreng Spesial',
-          productPrice: 28000,
-          quantity: 1,
-          subtotal: 28000,
-        ),
-        const TransactionItem(
-          id: 'sample-b3',
-          transactionId: 'sample-bill-tx',
-          productId: 'prod-3',
-          productName: 'Matcha Latte Ice',
-          productPrice: 22000,
-          quantity: 1,
-          subtotal: 22000,
-        ),
-        const TransactionItem(
-          id: 'sample-b4',
-          transactionId: 'sample-bill-tx',
-          productId: 'prod-4',
-          productName: 'Kentang Goreng Keju',
-          productPrice: 16000,
-          quantity: 1,
-          subtotal: 16000,
-        ),
-      ];
-
-      const int subtotal = 102000;
-      final int tax = settings.taxEnabled
-          ? (subtotal * settings.taxRate / 100).round()
-          : 0;
-      final int total = subtotal + tax;
-
-      final sampleTx = Transaction(
-        id: 'sample-bill-tx',
-        invoiceNumber: 'BILL/20261024/002',
-        totalAmount: total,
-        subtotalAmount: subtotal,
-        taxAmount: tax,
-        discountAmount: 0,
-        paymentMethod: 'Belum Lunas',
-        cashierId: 'Budi Santoso',
-        createdAt: DateTime.now(),
-        items: sampleBillItems,
-      );
-
       showReceiptDialog(
         context,
-        sampleTx,
+        buildSampleTagihanTransaction(settings),
         'Belum Lunas',
         settings,
         isBill: true,
@@ -190,63 +78,7 @@ class ReceiptPreview {
     }
 
     // ─── Sample Struk Pembayaran (Lunas) ───
-    final sampleItems = [
-      const TransactionItem(
-        id: 'sample-item-1',
-        transactionId: 'sample-preview-tx',
-        productId: 'prod-1',
-        productName: 'Kopi Susu Gula Aren',
-        productPrice: 18000,
-        quantity: 2,
-        subtotal: 36000,
-      ),
-      const TransactionItem(
-        id: 'sample-item-2',
-        transactionId: 'sample-preview-tx',
-        productId: 'prod-2',
-        productName: 'Nasi Goreng Spesial',
-        productPrice: 28000,
-        quantity: 1,
-        subtotal: 28000,
-      ),
-      const TransactionItem(
-        id: 'sample-item-3',
-        transactionId: 'sample-preview-tx',
-        productId: 'prod-3',
-        productName: 'Matcha Latte Ice',
-        productPrice: 22000,
-        quantity: 1,
-        subtotal: 22000,
-      ),
-      const TransactionItem(
-        id: 'sample-item-4',
-        transactionId: 'sample-preview-tx',
-        productId: 'prod-4',
-        productName: 'Kentang Goreng Keju',
-        productPrice: 16000,
-        quantity: 1,
-        subtotal: 16000,
-      ),
-    ];
-
-    const int subtotal = 102000;
-    final int tax = settings.taxEnabled
-        ? (subtotal * settings.taxRate / 100).round()
-        : 0;
-    final int total = subtotal + tax;
-
-    final sampleTx = Transaction(
-      id: 'sample-preview-tx',
-      invoiceNumber: 'INV/20261024/POS-0089',
-      totalAmount: total,
-      subtotalAmount: subtotal,
-      taxAmount: tax,
-      discountAmount: 0,
-      paymentMethod: PaymentMethods.cashDb,
-      cashierId: 'Budi Santoso',
-      createdAt: DateTime.now(),
-      items: sampleItems,
-    );
+    final sampleTx = buildSamplePembayaranTransaction(settings);
 
     showReceiptDialog(
       context,
@@ -254,7 +86,7 @@ class ReceiptPreview {
       PaymentMethods.tunaiLabel,
       settings,
       receivedAmount: 120000,
-      changeAmount: (120000 - total).clamp(0, 1000000),
+      changeAmount: (120000 - sampleTx.totalAmount).clamp(0, 1000000),
       isBill: false,
       receiptType: 'Pembayaran',
       isPreviewOnly: true,
