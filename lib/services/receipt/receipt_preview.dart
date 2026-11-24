@@ -9,6 +9,7 @@ import 'receipt_pdf_printer.dart';
 import 'receipt_bluetooth_printer.dart';
 import '../../config/app_constants.dart';
 import '../../utils/date_format.dart';
+import 'receipt_text.dart';
 
 class ReceiptPreview {
   /// Shows a full-screen receipt preview dialog with print/done actions.
@@ -299,19 +300,6 @@ class ReceiptPreviewDialog extends StatelessWidget {
     if (receiptType == 'Dapur') return 'Dapur';
     if (isBill || receiptType == 'Tagihan') return 'Tagihan';
     return 'Pembayaran';
-  }
-
-  String _resolveCashier(String? cashierId, String? cashierName) {
-    if (cashierName != null && cashierName.trim().isNotEmpty) {
-      return cashierName.trim();
-    }
-    if (cashierId == null || cashierId.trim().isEmpty) {
-      return 'Kasir';
-    }
-    if (cashierId.contains('-') && cashierId.length >= 32) {
-      return 'Kasir';
-    }
-    return cashierId.trim();
   }
 
   @override
@@ -830,7 +818,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Server / Kasir',
-          _resolveCashier(transaction.cashierId, cashierName),
+          resolveReceiptCashierName(transaction.cashierId, cashierName),
           isMono: true,
         ),
 
@@ -1074,7 +1062,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Kasir',
-          _resolveCashier(transaction.cashierId, cashierName),
+          resolveReceiptCashierName(transaction.cashierId, cashierName),
           isMono: true,
         ),
         const SizedBox(height: 4),
@@ -1353,7 +1341,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
         const SizedBox(height: 4),
         MockupReceiptRow(
           'Kasir',
-          _resolveCashier(transaction.cashierId, cashierName),
+          resolveReceiptCashierName(transaction.cashierId, cashierName),
           isMono: true,
         ),
         if (orderName?.isNotEmpty == true) ...[

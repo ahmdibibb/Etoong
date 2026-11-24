@@ -7,6 +7,7 @@ import '../../utils/app_logger.dart';
 import '../../config/app_constants.dart';
 import '../../utils/date_format.dart';
 import 'thermal_text_utils.dart';
+import 'receipt_text.dart';
 
 class ReceiptBluetoothPrinter {
   /// Prints receipt via Bluetooth thermal printer.
@@ -60,7 +61,7 @@ class ReceiptBluetoothPrinter {
         ? settings.storeName
         : 'ETOONG POS';
 
-    final resolvedCashier = _resolveCashierName(
+    final resolvedCashier = resolveReceiptCashierName(
       transaction.cashierId,
       cashierName,
     );
@@ -347,20 +348,6 @@ class ReceiptBluetoothPrinter {
     bluetooth.paperCut();
     await Future.delayed(const Duration(milliseconds: 500));
     await bluetooth.disconnect();
-  }
-
-  static String _resolveCashierName(String? cashierId, String? cashierName) {
-    if (cashierName != null && cashierName.trim().isNotEmpty) {
-      return cashierName.trim();
-    }
-    if (cashierId == null || cashierId.trim().isEmpty) {
-      return 'Kasir';
-    }
-    // If cashierId is a raw UUID, prevent printing ugly hash on thermal receipt
-    if (cashierId.contains('-') && cashierId.length >= 32) {
-      return 'Kasir';
-    }
-    return cashierId.trim();
   }
 
   // Helper teks tinggal di `thermal_text_utils.dart` agar laporan tutup kasir

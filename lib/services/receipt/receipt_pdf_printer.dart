@@ -7,6 +7,7 @@ import '../../models/transaction.dart';
 import '../../providers/settings_provider.dart';
 import '../../config/app_constants.dart';
 import '../../utils/date_format.dart';
+import 'receipt_text.dart';
 
 class ReceiptPdfPrinter {
   /// Builds a PDF document representation of the receipt for
@@ -30,7 +31,10 @@ class ReceiptPdfPrinter {
         ? 'Dapur'
         : (isBill || receiptType == 'Tagihan' ? 'Tagihan' : 'Pembayaran');
 
-    final resolvedCashier = _resolveCashier(transaction.cashierId, cashierName);
+    final resolvedCashier = resolveReceiptCashierName(
+      transaction.cashierId,
+      cashierName,
+    );
     // Nama pesanan kosong berarti baris nama tidak dicetak; 'Dine In' bukan
     // data transaksi ini.
     final String? resolvedOrder = orderName?.trim().isNotEmpty == true
@@ -513,18 +517,5 @@ class ReceiptPdfPrinter {
         ],
       ),
     );
-  }
-
-  static String _resolveCashier(String? cashierId, String? cashierName) {
-    if (cashierName != null && cashierName.trim().isNotEmpty) {
-      return cashierName.trim();
-    }
-    if (cashierId == null || cashierId.trim().isEmpty) {
-      return 'Kasir';
-    }
-    if (cashierId.contains('-') && cashierId.length >= 32) {
-      return 'Kasir';
-    }
-    return cashierId.trim();
   }
 }
