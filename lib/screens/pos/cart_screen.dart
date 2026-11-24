@@ -1835,12 +1835,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     String receiptType = 'Tagihan',
   }) async {
     final cart = ref.read(cartProvider);
-    final subtotal = ref.read(cartTotalProvider);
-    // Pajak dihitung langsung dari subtotal produk (tanpa dipotong diskon)
-    final taxAmount = (settings.taxEnabled && !_isTaxExempt)
-        ? (subtotal * (settings.taxRate / 100)).round()
-        : 0;
-    final totalAmount = subtotal - _discountAmount + taxAmount;
+    final totals = ref.read(ticketTotalsProvider);
     final activeOrderName = ref.read(activeSavedOrderNameProvider);
     final profile = ref.read(profileProvider).asData?.value;
     final cashierName = profile?.fullName.isNotEmpty == true
@@ -1854,13 +1849,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 ? 'DAPUR: $activeOrderName'
                 : 'PESANAN DAPUR')
           : (activeOrderName != null ? 'TAGIHAN: $activeOrderName' : '-'),
-      totalAmount: totalAmount,
+      totalAmount: totals.total,
       paymentMethod: receiptType == 'Dapur' ? 'Pesanan Dapur' : 'Belum Lunas',
       cashierId: cashierName,
       createdAt: DateRange.nowJakarta(),
-      subtotalAmount: subtotal,
-      discountAmount: _discountAmount,
-      taxAmount: taxAmount,
+      subtotalAmount: totals.subtotal,
+      discountAmount: totals.discount,
+      taxAmount: totals.tax,
       items: cart
           .map(
             (c) => TransactionItem(

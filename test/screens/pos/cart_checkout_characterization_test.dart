@@ -13,6 +13,7 @@ import 'package:etoong/providers/saved_order_provider.dart';
 import 'package:etoong/providers/transaction_provider.dart';
 import 'package:etoong/screens/pos/cart_screen.dart';
 import 'package:etoong/services/receipt/receipt_preview.dart';
+import 'package:etoong/services/receipt/receipt_widgets.dart';
 import 'package:etoong/services/transaction_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -398,6 +399,35 @@ void main() {
       expect(payLabel, 'Bayar Rp 55.000');
     });
   }
+
+  testWidgets('struk tagihan menampilkan pajak setelah diskon', (tester) async {
+    await _pumpCart(tester, _Sales(), canDiscount: true);
+    await tester.enterText(_field('Diskon nominal (opsional)'), '10000');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Cetak Tagihan / Tiket Dapur'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Struk Tagihan (Bill)'));
+    await tester.pumpAndSettle();
+
+    Finder onBill(Finder finder) =>
+        find.descendant(of: _receipt, matching: finder);
+    final taxRow = onBill(
+      find.byWidgetPredicate(
+        (widget) => widget is MockupReceiptRow && widget.label.endsWith('(10%)'),
+      ),
+    );
+    expect(onBill(find.text('TOTAL TAGIHAN')), findsOneWidget);
+    expect(onBill(find.text('Rp 60.000')), findsOneWidget);
+    expect(onBill(find.text('- Rp 10.000')), findsOneWidget);
+    expect(
+      find.descendant(of: taxRow, matching: find.text('Rp 5.000')),
+      findsOneWidget,
+      reason: 'Baris pajak berisi ${tester.widget<MockupReceiptRow>(taxRow).value}',
+    );
+    expect(onBill(find.text('Rp 55.000')), findsOneWidget);
+  });
 
   for (final (register, openedBy, message) in [
     (

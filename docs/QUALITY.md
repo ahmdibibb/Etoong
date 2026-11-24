@@ -893,11 +893,11 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 
 ## Checkout POS
 
-- `ticketTotalsProvider` menyamakan ringkasan tiket, validasi uang tunai, dan total yang dikirim ke service checkout. Pajak dihitung dari `max(0, subtotal − diskon)` sesuai `20261118000000_phase2_14_role_enforcement.sql` baris 821–834.
+- `ticketTotalsProvider` menyamakan ringkasan tiket, tagihan sebelum pembayaran (`_printBill`), validasi uang tunai, dan total yang dikirim ke service checkout. Pajak dihitung dari `max(0, subtotal − diskon)` sesuai `20261118000000_phase2_14_role_enforcement.sql` baris 821–834.
 - Pratinjau, PDF, dan Bluetooth menampilkan kembalian berdasarkan total transaksi yang dikembalikan server. Jika uang diterima kurang, struk menampilkan nominal kekurangan. Ini tidak mengubah status transaksi di server.
 - `_processPayment` menolak panggilan kedua saat pembayaran masih diproses, termasuk sebelum tombol selesai dirender ulang.
 
-Test C0 menekan tombol Bayar di `CartScreen` dan memeriksa payload service. Helper `runCheckoutWhenAuthorized` tetap hanya dipakai test; lapis B dan C belum dikerjakan. Test hosted belum mencakup checkout berdiskon. Tagihan sebelum pembayaran (`_printBill`) masih memakai rumus lama dan tidak diubah di sini.
+Test C0 menekan tombol Bayar di `CartScreen` dan memeriksa payload service. Helper `runCheckoutWhenAuthorized` tetap hanya dipakai test; lapis B dan C belum dikerjakan. Test hosted belum mencakup checkout berdiskon.
 
 ## Technical debt aktif
 
