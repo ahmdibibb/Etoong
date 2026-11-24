@@ -103,6 +103,16 @@ Branch `refactor/rekap-kas`, berbasis `904b6e4`. Layar tetap di path lama dan me
 |---|---|
 | `features/rekap_kas/screens/rekap_kas_screen.dart` | `RekapKas{CompactContent,DateNavBar,EmptyExpenses,CompactEmptyState,NoAccessView,ErrorView,CompactErrorView,ExpenseHeader,ExpensePanel,ExpenseSummaryCard,ExpenseTile,FundSourceBadge,ShiftHint,TopBar}` di `features/rekap_kas/widgets/rekap_kas_*.dart`; `_ExpenseSourceAmount` tetap privat di `rekap_kas_expense_summary_card.dart`. `RekapKasExpenseTile.buildItem` mengembalikan `Dismissible` ber-`Key` sebagai anak daftar supaya state geser bertahan saat urutan berubah. |
 
+## Pemecahan pratinjau struk
+
+Branch `refactor/receipt-preview`, berbasis `68f5c55`. `receipt_preview.dart` tidak punya kelas `State` sama sekali, jadi pemecahan di sini berarti memindahkan potongan `build` ke widget `Stateless` murni; tidak ada state yang bisa hilang. File layar tetap di path lama dan masih memegang `_effectiveType`, perhitungan subtotal/pajak, `showDialog`, serta kedua `Navigator.pop`.
+
+| File asal | Kelas baru dan lokasinya |
+|---|---|
+| `services/receipt/receipt_preview.dart` | `ReceiptDapurView`, `ReceiptTagihanView`, `ReceiptPembayaranView`, `ReceiptPreviewHeaderBar`, `ReceiptPaper`, `ReceiptPrinterStatusBar`, `ReceiptPreviewActions` di `services/receipt/preview/`; `ReceiptPreviewPalette` di `services/receipt/preview/receipt_preview_palette.dart`; data contoh di `services/receipt/preview/receipt_sample_data.dart`. Tiga helper teks (`resolveReceiptCashierName`, `extractReceiptItemNote`, `extractReceiptCleanName`) pindah ke `services/receipt/receipt_text.dart` dan dipakai bersama printer PDF serta Bluetooth. |
+
+`ReceiptPaper` menerima isi kertas sebagai `child` supaya tidak perlu tahu jenis struknya; urutan anak `SingleChildScrollView` tetap `ReceiptPaper` → `SizedBox(height: 12)` → `ReceiptPrinterStatusBar`. `ReceiptPreviewActions` tetap memanggil `ReceiptBluetoothPrinter.printBluetooth` dan `ReceiptPdfPrinter.printPdf` dengan argumen dan urutan yang sama; `Navigator.pop` tetap dijalankan dialog lewat callback `onClose` dan `onDone`, jadi jumlah pemanggilan pop di kode tidak berubah (dua).
+
 ## Konsolidasi 11 November 2026
 
 Dokumen fase, proposal, prompt agen, audit, runbook, dan laporan staging lama digabung berdasarkan topik. File lama dihapus agar tidak menjadi sumber status yang bertentangan. Detailnya tetap dapat dipulihkan dari Git pada commit sebelum konsolidasi, termasuk baseline `22515eb`.
