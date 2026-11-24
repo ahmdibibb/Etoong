@@ -17,7 +17,8 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [SESSION_MEMORY.md](SESSION_MEMORY.md) | Handoff percakapan, kondisi terakhir, keputusan, dan langkah berikutnya |
 | [M2C_M3_FINANCIAL_LEDGER_PLAN.md](M2C_M3_FINANCIAL_LEDGER_PLAN.md) | Kontrak dan hasil implementasi M2C financial ledger + M3 laporan/Excel |
 | [M2C_M3_DB_PUSH_REVIEW.md](M2C_M3_DB_PUSH_REVIEW.md) | Paket review `db push` M2C/M3: SQL, dampak, backup/dry-run, verifikasi |
-| [plan_n_tasks.md](plan_n_tasks.md) | Master plan paket, task, gate, status, dan format laporan ke PO |
+| [ALUR_PRODUK.md](ALUR_PRODUK.md) | Alur produk dan keputusan PO |
+| [PLAN_ALUR_PRODUK.md](PLAN_ALUR_PRODUK.md) | Plan, task, keputusan terbuka, format laporan, dan pelacakan |
 | [PK01_M2D_DB_PUSH_REVIEW.md](PK01_M2D_DB_PUSH_REVIEW.md) | Bukti deployment PK-01 (M2D): SQL, backup, dry-run, push, dan verifikasi hosted |
 | [PK03_DATA_HARDENING_DB_PUSH_REVIEW.md](PK03_DATA_HARDENING_DB_PUSH_REVIEW.md) | Bukti deployment PK-03: hardening, backup, push, dan verifikasi hosted read-only |
 | [PK06S_SPIKE_REPORT.md](PK06S_SPIKE_REPORT.md) | Laporan spike akun internal dan sesi server: hasil lokal serta hosted S1-S4, data permanen, rekomendasi GO bersyarat, dan batas keputusan |

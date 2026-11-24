@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | **Produk** | Etoong: POS dan manajemen operasional untuk UMKM, dengan dukungan banyak cabang |
-| **Versi** | 1.1.2, 13 November 2026 (menggantikan 1.0.0 sampai 1.1.1) |
-| **Status** | Draft, selaras dengan `PRODUCT_BLUEPRINT.md` v0.7. Butir yang masih terbuka ada di bagian 17. |
+| **Versi** | 1.2.0, 25 November 2026 (menggantikan 1.1.2) |
+| **Status** | Draf, selaras dengan `PRODUCT_BLUEPRINT.md` v0.20 untuk keputusan P0. Perubahan alur produk belum diimplementasi. |
 | **Platform** | Android, ponsel dan tablet. Hanya Android yang diuji; iOS bukan target pengujian periode ini. [asumsi] |
 | **Teknologi** | Flutter (client), Supabase: PostgreSQL, Auth, RLS, RPC. Edge Function direncanakan (`D-17`). |
 
@@ -120,8 +120,8 @@ Label di layar: **Pemilik, Manajer, Kasir, Gudang, Staf**. Satu orang punya satu
 | Laporan, ekspor, angka penjualan di Dashboard | ✔ | ✔ | ringkasan shift sendiri | stok rendah | — |
 | Absen (Clock In/Out) | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Kelola absensi dan reset PIN Kasir, Gudang, Staf | ✔ | ✔ | — | — | — |
-| Tambah karyawan, ubah role, PIN awal, nonaktifkan | semua role | hanya Kasir, Gudang, Staf | — | — | — |
-| Daftarkan dan cabut perangkat; ubah email atau sandi | ✔ | — | — | — | — |
+| Tambah karyawan, ubah role, nonaktifkan; [PO, 25 November 2026] PIN awal opsional, bawaan 123456. Belum diimplementasi; dikerjakan di H1. | semua role | hanya Kasir, Gudang, Staf | — | — | — |
+| Kelola sambungan perangkat, cabut perangkat, ubah email atau kata sandi | ✔ | — | — | — | — |
 | Pengaturan toko, pajak, metode bayar, durasi kunci otomatis, register | ✔ | lihat register | — | — | — |
 | Printer dan format struk (pengaturan perangkat) | ✔ | ✔ | ✔ | — | — |
 | Buat dan nonaktifkan cabang | ✔ | — | — | — | — |
@@ -133,14 +133,14 @@ Matriks rinci per fitur (46 baris, termasuk status penegakan saat ini): Blueprin
 1. Gate di layar untuk kenyamanan, gate di server untuk kebenaran. Keduanya wajib.
 2. Default tolak.
 3. Tindakan sensitif meminta PIN ulang: tutup kasir, void, tutup paksa shift orang lain, reset PIN.
-4. Aksi Pemilik yang paling sensitif (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Pemilik) meminta kata sandi akun. [PO, 13 November]
+4. Aksi Pemilik yang paling sensitif (cabut perangkat, ubah email atau kata sandi, reset PIN Pemilik) meminta kata sandi akun. Syarat kata sandi untuk menyambungkan perangkat mengikuti Blueprint `D-17` butir 1.
 
 ## 6. Model bisnis dan isolasi data
 
-- `organization` adalah satu usaha (tenant). `store` adalah cabang fisik milik organisasi. `register` adalah titik kasir di satu cabang. `cash_shift` adalah sesi kasir pada satu register. Karyawan dan perangkat terdaftar terikat pada cabang atau toko.
+- **Model data saat ini:** `organization` adalah satu usaha (tenant). `store` adalah cabang fisik milik organisasi. `register` adalah titik kasir di satu cabang. `cash_shift` adalah sesi kasir pada satu register. Karyawan mendapat penugasan per cabang; perangkat terdaftar terhubung ke cabangnya.
 - Setiap data bisnis membawa batas organisasi atau cabang, dan batas itu ditegakkan RLS di database. Cabang atau organisasi lain tidak pernah terbaca atau termutasi, termasuk antar cabang milik pemilik yang sama.
 - Cabang aktif pengguna (`profiles.store_id`) hanyalah penunjuk, bukan bukti otorisasi.
-- Kasir hanya boleh aktif di satu cabang. Pemilik dapat melihat laporan semua cabang.
+- [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dengan PIN yang sama (D15; Blueprint `D-08`). Belum diimplementasi; dikerjakan di H6a. Server sekarang masih membatasi Kasir ke satu cabang. Pemilik dapat melihat laporan semua cabang.
 - Admin tingkat organisasi (peran tersembunyi, tanpa UI) diperlakukan setara Pemilik di semua cabang dan harus diaudit (`D-09`).
 
 ## 7. Alur utama
@@ -149,22 +149,18 @@ Rincian langkah demi langkah ada di Blueprint bagian 4.
 
 | # | Alur | Ringkasan | Blueprint |
 |---|---|---|---|
-| 1 | Daftar sampai Dashboard (Pemilik) | Daftar email dan sandi → verifikasi tautan → masuk → Atur Toko 1/2 Informasi Usaha → 2/2 Pengaturan awal → buat PIN dan daftarkan perangkat → persiapan sistem → Dashboard otomatis | A-01 |
-| 2 | Tambah karyawan | Pemilik: Pengaturan → Karyawan → nama, role, cabang, PIN awal. Tanpa email. Karyawan wajib mengganti PIN awal | A-02 |
-| 3 | Masuk sehari-hari | Perangkat terdaftar → pilih nama → PIN → role terbaca otomatis. Terkunci otomatis setelah idle, dibuka dengan PIN | A-03 |
-| 4 | Hari kasir | Buka Kasir → jual → pengeluaran → Tutup Kasir (PIN, hitung uang, laporan, cetak) → Buka Kasir lagi besok | A-04 |
+| 1 | Daftar sampai Dashboard (Pemilik) | Daftar dan verifikasi email, lalu Atur Toko. [PO, 25 November 2026] Persiapan sistem membuat entri Pemilik dengan PIN bawaan. Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Perangkat terhubung otomatis; aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN. Belum diimplementasi; dikerjakan di H2. | A-01 |
+| 2 | Tambah karyawan | Pemilik: Pengaturan → Karyawan → nama, role, cabang. Tanpa email. [PO, 25 November 2026] PIN awal opsional; hanya reset yang memaksa pengguna mengganti PIN. Belum diimplementasi; dikerjakan di H1. | A-02 |
+| 3 | Masuk sehari-hari | Pilih nama dan masukkan PIN. [PO, 25 November 2026] Pemilik masuk ke dashboard dengan tombol ke POS. Kasir langsung ke POS. Belum diimplementasi; dikerjakan di L1. | A-03 |
+| 4 | Hari kasir | Buka Kasir → jual → pengeluaran → Tutup Kasir (PIN, hitung uang, laporan, cetak). Untuk pergantian pengguna dan serah terima, lihat FR-04. | A-04 |
 | 5 | Stok dan pembelian | Produk → pembelian → terima barang → mutasi stok → opname | A-05 |
 | 6 | Laporan dan Rekap Kas | Rekap harian dan laporan periode, PDF dan Excel | A-06 |
 | 7 | Multi-cabang | Buat cabang, ganti cabang aktif, laporan semua cabang | A-07 |
 
 **Alur 1 dan 3 (identitas)**
 
-```text
-Pemilik: email + sandi (sekali) -> Atur Toko -> Daftarkan perangkat ini
-Karyawan (tanpa email): dibuat Pemilik di Pengaturan (nama, role, PIN awal)
-Setiap hari, di perangkat terdaftar:  pilih nama -> PIN -> masuk sesuai role
-Idle 5 menit (default) -> layar terkunci -> PIN pengguna aktif, atau "Ganti pengguna"
-```
+- [PO, 25 November 2026] Setelah setup atau Masuk, perangkat terhubung sesuai syarat K3 di Blueprint `D-17`. Aplikasi menutup sesi email lalu membuka Pilih Karyawan + PIN (K4). Belum diimplementasi; dikerjakan di H2.
+- [PO, 25 November 2026] Hanya PIN pengguna aktif yang membuka layar terkunci. Bila pengguna tidak hadir, ikuti K5 di Blueprint A-03 butir 6. Belum diimplementasi; dikerjakan di H3.
 
 **Alur 4 (kasir)**
 
@@ -176,34 +172,34 @@ Idle 5 menit (default) -> layar terkunci -> PIN pengguna aktif, atau "Ganti peng
        |- Void (Pemilik / Manajer, alasan + PIN)
   -> Tutup: PIN -> hitung uang fisik + alasan selisih -> konfirmasi
         -> Laporan Tutup Kasir (cetak laporan, cetak barang/jasa terjual)
-        -> Tutup Kasir final -> kembali ke Gate
+         -> Tutup Kasir final -> cetak
 ```
 
 ## 8. Kebutuhan fungsional
 
-Status per kebutuhan: **Ada** (sudah di kode), **Sebagian**, **Paket PK-xx** (dijadwalkan di Blueprint bagian 9), **Kelas 2**, **Kelas 3**, **Kelas 4** (Blueprint bagian 7). Status `device tested` dan `UAT passed` belum tercapai untuk modul mana pun.
+Status per kebutuhan: **Ada** (sudah di kode), **Sebagian**, **Paket PK-xx** (rujukan paket lama di Blueprint bagian 9), **Kelas 2**, **Kelas 3**, **Kelas 4** (Blueprint bagian 7). Rencana aktif ada di `PLAN_ALUR_PRODUK.md`. Status `device tested` dan `UAT passed` belum tercapai untuk modul mana pun.
 
 ### FR-01. Akun, Atur Toko, dan jenis usaha
 
 - Daftar dengan nama lengkap, email, sandi (minimal 8 karakter) dan konfirmasi sandi, serta persetujuan ketentuan. Verifikasi lewat tautan email, masuk dengan email dan sandi, lupa dan reset sandi. Tanpa OTP WhatsApp dan tanpa Google (`D-01`). **Ada.**
-- Hanya Pemilik yang memakai email dan sandi: untuk mendaftar, mendaftarkan perangkat, dan pemulihan. Sehari-hari Pemilik juga masuk lewat nama + PIN. **Paket PK-06c.**
-- **Atur Toko 1/2 Informasi Usaha:** nama pemilik usaha (diisi dari nama lengkap), nama usaha (wajib), jenis usaha (daftar berpencarian), lokasi usaha (pilih provinsi dan kota seperti Majoo; PO 13 November). "Lama beroperasi" belum diputuskan. **2/2:** isi belum diputuskan; rekomendasi Pengaturan awal (kelola stok, pajak, ringkasan template, `D-03`). Lalu Persiapan sistem berprogres dan **otomatis** menuju Dashboard. **Sebagian** (dua layar terpisah, jenis usaha hanya label) → **Paket PK-05.**
+- Hanya Pemilik yang memakai email dan kata sandi untuk daftar, Masuk, dan pemulihan. Sehari-hari Pemilik juga masuk lewat nama + PIN. Alur sambungan perangkat mengikuti Blueprint A-01.
+- **Atur Toko 1/2 Informasi Usaha:** nama pemilik usaha (diisi dari nama lengkap), nama usaha (wajib), jenis usaha (daftar berpencarian), lokasi usaha (pilih provinsi dan kota seperti Majoo; PO 13 November). "Lama beroperasi" belum diputuskan. **2/2:** isi belum diputuskan; rekomendasi Pengaturan awal (kelola stok, pajak, ringkasan template, `D-03`). Berikutnya Persiapan sistem; alur setelahnya mengikuti Blueprint A-01. **Sebagian** (dua layar terpisah, jenis usaha hanya label) → **Paket PK-05.**
 - Template awal menurut kelompok jenis usaha: kategori produk dan kategori pengeluaran. Dibuat sekali, tidak menimpa data yang ada. **Paket PK-05.**
 - Onboarding dapat dilanjutkan di perangkat lain karena statusnya tersimpan di server. **Ada.**
 
 ### FR-02. Karyawan, PIN, dan perangkat terdaftar
 
-- Pemilik menambah karyawan di Pengaturan → Karyawan: nama, role, cabang, PIN awal 6 digit, **tanpa email**. Satu layar menggantikan Kelola Akses dan Kelola Karyawan. Karyawan wajib mengganti PIN awal saat pertama masuk. **Paket PK-06b.**
+- Pemilik menambah karyawan tanpa email di Pengaturan → Karyawan. [PO, 25 November 2026] PIN awal 6 digit opsional, bawaan 123456. PIN bawaan atau PIN awal yang diketik Pemilik tidak memaksa pengguna mengganti PIN. Reset mengembalikan PIN ke 123456; pengguna harus mengganti PIN saat masuk berikutnya. Aturan PIN lemah, pengingat, dan penanda log ada di Blueprint `D-13`. Belum diimplementasi; dikerjakan di H1.
 - Manajer boleh menambah dan mengubah Kasir, Gudang, dan Staf. Manajer tidak boleh menambah, mengubah, atau menonaktifkan Manajer lain maupun Pemilik, dan tidak boleh menetapkan role Manajer atau Pemilik; server menolaknya (`D-08`, PO 13 November). **Paket PK-04 dan PK-06b.**
-- Pemilik (hanya Pemilik) mendaftarkan perangkat dan dapat mencabutnya; aksi ini meminta kata sandi akun. Jumlah perangkat tidak dibatasi (satu akun Pemilik mengelola banyak toko atau cabang), daftar menampilkan "terakhir dipakai", dan token berlaku sampai Pemilik mengeluarkan atau mencabutnya. Perangkat hanya memegang token terbatas, bukan sesi Pemilik. **Paket PK-06c** (`D-17`).
-- Masuk: pilih nama + PIN 6 digit. Role dan izin terbaca otomatis dari data toko. Satu sesi aktif per perangkat; ganti pengguna dan keluar tersedia. **Paket PK-06c.**
-- Kunci otomatis saat idle: default 5 menit, diatur Pemilik (1, 2, 5, 10, 15 menit atau mati); dibuka dengan PIN pengguna aktif; isi keranjang tidak hilang. Saat perangkat offline, hitung waktu diam berhenti sehingga aplikasi tidak terkunci; kunci normal lagi saat online, dan ganti pengguna butuh online (PO 13 November). **Paket PK-06c.**
+- [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk sesuai Blueprint `D-17`. Belum diimplementasi; dikerjakan di H2. [PO, 25 November 2026] Outlet lain dapat memakai kode pasang. Belum diimplementasi; dikerjakan di H5. Cabut perangkat tetap hanya untuk Pemilik dengan kata sandi. Jumlah perangkat tidak dibatasi; token terbatas berlaku sampai dicabut.
+- Masuk: pilih nama + PIN 6 digit. Role dan izin terbaca otomatis. Satu sesi aktif per perangkat. [PO, 25 November 2026] Pemilik tampil di daftar PIN cabang secara default dan bisa mematikan "Tampilkan saya di kasir". Belum diimplementasi; dikerjakan di H1. Pergantian pengguna mengikuti Blueprint A-03 butir 6.
+- Kunci otomatis memakai waktu diam 5 menit secara default, diatur Pemilik (1, 2, 5, 10, 15 menit atau mati); layar dibuka dengan PIN pengguna aktif dan keranjang tidak hilang. Penanganan pengguna yang tidak hadir mengikuti K5 di Blueprint A-03. Untuk kondisi offline, lihat bagian 10 butir 5.
 - Kebijakan PIN: hash di server, 5 salah berturut-turut mengunci 15 menit, step-up untuk tutup kasir, void, tutup paksa, dan reset PIN; reset oleh Pemilik atau, untuk Kasir/Gudang/Staf, oleh Manajer (`D-13`). **Paket PK-06a.** Fase A selesai dan terverifikasi lokal (16 November 2026): PIN akun disimpan di `user_pins` dan PIN karyawan di `employees`, keduanya bcrypt tanpa grant klien; verifikasi mengembalikan `jsonb {ok, reason, remaining_attempts, locked_until}`; step-up memakai bukti sekali pakai 60 detik; absensi memakai `employee_clock_in/out(p_employee_id, p_pin)`. Fase B selesai 16 November 2026: `db push` satu migration, verifikasi pasca-push read-only lulus, dan smoke tulis hosted lulus (Phase 4/5 29/29, konkurensi 9/9).
-- PIN baru wajib 6 digit angka. PIN karyawan lama 4-6 digit masih dapat diverifikasi dan ditandai wajib ganti. Pemulihan PIN sendiri (`recover_my_pin`) hanya tersedia bila sesi baru saja dibuat dengan kata sandi (klaim `amr` metode `password`, maksimal 15 menit).
+- PIN baru harus 6 digit angka. Pada PK-06a, PIN karyawan lama 4–6 digit masih dapat diverifikasi dan ditandai wajib ganti. Pemulihan PIN sendiri (`recover_my_pin`) hanya tersedia bila sesi baru saja dibuat dengan kata sandi (klaim `amr` metode `password`, maksimal 15 menit).
 - Menonaktifkan karyawan mencabut sesi aktifnya. **Paket PK-06b.**
 - Satu daftar orang dan satu PIN untuk masuk dan untuk absen (`D-05`). **Paket PK-06b.**
 - Syarat teknis: spike `PK-06s` harus lulus sebelum PK-06b dimulai; bila gagal, cadangannya karyawan dengan email.
-- **Sekarang:** satu akun email per orang; PIN akun dan PIN absensi sudah di-hash dan diverifikasi di server (PK-06a Fase A, terverifikasi lokal). Masuk dengan nama + PIN, perangkat terdaftar, dan kunci otomatis belum ada.
+- **Sekarang:** lihat Blueprint A-02 dan A-03 untuk perilaku kode PK-06b dan PK-06c.
 
 ### FR-03. POS dan penjualan
 
@@ -223,7 +219,8 @@ Status per kebutuhan: **Ada** (sudah di kode), **Sebagian**, **Paket PK-xx** (di
 - Pengeluaran bersumber dana: semua sumber wajib shift terbuka; **uang laci** mengurangi kas laci; **bukan laci** tidak. Catatan sumber dana opsional maksimal 100 karakter. Penjualan tunai tidak dikurangi. **PK-01 terverifikasi lokal.**
 - Layar Shift menampilkan angka dari server: penjualan, kas masuk dan keluar, uang seharusnya di laci. **PK-01 terverifikasi lokal.**
 - Koreksi setelah tutup: void atas transaksi dari shift yang sudah tutup dibukukan ke shift terbuka milik pelaku, lalu shift terbuka di register yang sama, lalu shift terakhir sebagai catatan terpisah "koreksi setelah tutup". Snapshot shift tutup tidak pernah berubah. **Paket PK-01.**
-- Tutup Kasir: PIN → hitung uang fisik dan alasan selisih → konfirmasi → **pratinjau Laporan Tutup Kasir** (centang cetak laporan dan cetak barang/jasa terjual) → Tutup Kasir final → cetak → kembali ke gate Buka Kasir. Shift baru berstatus tutup setelah tombol final. **Paket PK-02.**
+- Tutup Kasir: PIN → hitung uang fisik dan alasan selisih → konfirmasi → **pratinjau Laporan Tutup Kasir** (centang cetak laporan dan cetak barang/jasa terjual) → Tutup Kasir final → cetak. Shift baru berstatus tutup setelah tombol final. **Paket PK-02.**
+- [PO, 25 November 2026] Keluar Kasir mewajibkan pengguna menutup shift-nya dulu, lalu menawarkan serah terima. Kunci layar untuk istirahat tidak menutup shift. "Keluar dari akun usaha" hanya untuk Pemilik, dengan kata sandi, di Pengaturan → Perangkat. Lihat Blueprint A-03. Belum diimplementasi; dikerjakan di H3.
 - Isi Laporan Tutup Kasir: modal awal; pendapatan per metode bayar; pengeluaran per sumber dana beserta rincian; barang dan jasa terjual; kas seharusnya, kas dihitung, selisih; pesanan tersimpan yang belum dibayar sebagai peringatan tanpa memblokir. Dibekukan saat tutup agar cetak ulang identik. **Paket PK-02.**
 - Tutup paksa shift orang lain oleh Pemilik atau Manajer dengan alasan dan PIN. **Ada** (PIN di PK-06a/PK-02).
 
@@ -282,7 +279,7 @@ Status: **Sebagian** (penjualan, transaksi, grafik, stok rendah, dan metode baya
 ### FR-13. Multi-cabang dan organisasi
 
 - Pemilik membuat cabang (nama, alamat, telepon, jenis usaha, kelola stok) dan menonaktifkannya; ganti cabang aktif; laporan semua cabang. **Ada.**
-- Nama organisasi mengikuti nama usaha setelah onboarding (`P-03`, **PK-05**). Pengguna yang punya akses ke lebih dari satu cabang dapat berganti cabang (`P-22`, **PK-04**).
+- Nama organisasi mengikuti nama usaha setelah onboarding (`P-03`, **PK-05**). Pengguna yang punya akses ke beberapa cabang dapat berganti cabang (`P-22`, **PK-04**).
 - Layar organisasi tidak direncanakan periode ini.
 
 ### FR-14. Audit
@@ -303,7 +300,7 @@ Status: **Sebagian** (penjualan, transaksi, grafik, stok rendah, dan metode baya
 8. **Idempotensi.** Percobaan ulang checkout, buka atau tutup shift, kas masuk atau keluar, dan penerimaan barang tidak menggandakan data.
 9. **Server menentukan** harga, pajak, stok, izin, dan angka final keuangan. Client hanya menampilkan.
 10. **Waktu dan mata uang.** Batas hari memakai zona Asia/Jakarta. Rupiah bilangan bulat.
-11. **Kasir hanya boleh aktif di satu cabang.**
+11. **Penugasan Kasir.** Lihat bagian 6 dan Blueprint `D-08`.
 12. **Izin.** Global per role, tanpa role kustom. Mengubah izin = migration baru dan harus selaras di matriks Blueprint, seed database, client, dan test.
 13. **PIN.** Lihat FR-02 dan `D-13`.
 
@@ -320,7 +317,7 @@ Butir berlabel [usul] menunggu persetujuan PO. Angka kinerja harus **diukur** di
    - RLS ketat di setiap tabel. Harga, pajak, stok, izin, dan angka uang ditentukan server.
    - Celah `S-01` sampai `S-04` ditutup sebelum ada karyawan nyata (PK-03).
 4. **Isolasi data.** Data organisasi atau cabang lain tidak pernah terbaca atau termutasi. Diuji ulang di setiap paket yang menambah tabel atau RPC.
-5. **Offline.** Sesuai fase di bagian 13: Saved Order sudah offline. Penjualan tunai offline di PK-09 (M4), setelah UAT. EDC dan Transfer tetap membutuhkan koneksi. Saat offline, hitung waktu diam untuk kunci otomatis berhenti, jadi aplikasi tidak terkunci dan keluar sendiri; ganti pengguna dan buka kunci butuh online sampai verifikasi PIN lokal hadir di PK-09. [PO, 13 November]
+5. **Offline.** Sesuai fase di bagian 13: Saved Order sudah offline. Penjualan tunai offline di PK-09 (M4), setelah UAT. EDC dan Transfer tetap membutuhkan koneksi. Saat offline, hitung waktu diam untuk kunci otomatis berhenti, jadi aplikasi tidak terkunci dan keluar sendiri; pergantian pengguna dan buka kunci butuh koneksi sampai verifikasi PIN lokal hadir di PK-09. [PO, 13 November]
 6. **Audit.** Aksi sensitif mencatat aktor, waktu, sumber, dan alasan (FR-14).
 7. **Bahasa dan mata uang.** Bahasa Indonesia. Rupiah bilangan bulat. Batas hari memakai zona Asia/Jakarta.
 8. **Pemulihan.** Sebelum migration ke hosted: backup, preflight, dry-run, lalu approval eksplisit (`QUALITY.md`, Blueprint bagian 10).
@@ -386,7 +383,7 @@ Status per 13 November 2026, dari pembacaan source dan laporan push M2C/M3. Daft
 
 | Fase | Isi | Syarat selesai |
 |---|---|---|
-| **A. Menuju UAT** | Paket PK-01 sampai PK-08 sesuai urutan Blueprint bagian 9, termasuk spike PK-06s | Gate lokal lulus per paket; hosted terverifikasi per paket dengan approval; real-device smoke dan UAT Owner, Manajer, Kasir, Gudang lulus |
+| **A. Menuju UAT** | Riwayat PK-01 sampai PK-08 ada di Blueprint bagian 9; pekerjaan berikutnya mengikuti [PLAN_ALUR_PRODUK.md](PLAN_ALUR_PRODUK.md) | Gate lokal lulus per paket; hosted terverifikasi per paket dengan approval; real-device smoke dan UAT Owner, Manajer, Kasir, Gudang lulus |
 | **B. Setelah UAT (kelas 2)** | Pelanggan sederhana, diskon persen dan per item, mode pajak, jenis order, struk digital, refund, laporan laba rugi, QRIS, stok terbuang terstruktur, ubah profil dan sandi, scan barcode lewat kamera, dan sejenisnya (Blueprint bagian 7) | Dipaketkan setelah UAT; urutan ditentukan PO |
 | **C. Lanjutan (kelas 3)** | PK-09 (M4: penjualan tunai offline), varian dan modifier, promo, meja, piutang, loyalty, multi-printer, customer display, notifikasi push, kamera absensi, scanner barcode Bluetooth atau USB | Tidak dikerjakan sebelum UAT lulus |
 | **Tidak dikerjakan (kelas 4)** | Integrasi kanal pesan-antar, payroll dan komisi, service charge, multi-bahasa, verifikasi WhatsApp OTP | Perlu revisi PRD |
@@ -438,13 +435,15 @@ Daftar lengkap dan diperbarui ada di Blueprint bagian 11. Pertanyaan 3 sampai 10
 
 ## Lampiran A. Perubahan dari versi 1.0 ke 1.1
 
+Tabel ini mencatat riwayat v1.1. Untuk keputusan terbaru tentang masuk dan PIN, lihat FR-01, FR-02, dan Blueprint `D-13` serta `D-17`.
+
 | Topik | v1.0 | v1.1 |
 |---|---|---|
 | Label role | Admin | **Manajer**. Pemetaan admin tingkat organisasi yang sudah ada di data: `D-09` |
 | Role | 5 role: Owner, Admin, Kasir, Gudang, Staff | Pemilik, Manajer, Kasir, Gudang, Staf. Izin global, tanpa role kustom; matriks 46 baris ada di Blueprint bagian 3.4 |
-| Masuk | Email/Google, lalu pilih toko, lalu nama dan PIN | Hanya Owner yang memakai email dan sandi, sekali per perangkat untuk mendaftarkan perangkat. Selanjutnya semua orang masuk dengan nama + PIN (`D-17`) |
+| Masuk | Email/Google, lalu pilih toko, lalu nama dan PIN | Pemilik memakai email dan kata sandi untuk mendaftarkan perangkat. Masuk harian memakai nama + PIN (`D-17` pada v1.1). |
 | Google OAuth, OTP | Google OAuth dan verifikasi OTP | Dihapus. Verifikasi email lewat tautan; tanpa OTP WhatsApp |
-| PIN | Hash tersimpan; salah 5 kali terkunci | Hash bcrypt di server; kunci 15 menit dihitung server; PIN awal ditetapkan Owner dan wajib diganti saat pertama masuk |
+| PIN | Hash tersimpan; salah 5 kali terkunci | Hash bcrypt di server; kunci 15 menit dihitung server; PIN awal ditetapkan Pemilik dan wajib diganti saat pertama masuk (aturan v1.1). |
 | Kunci otomatis | Durasi bisa diatur | Default 5 menit, pilihan 1, 2, 5, 10, 15 menit atau mati |
 | Navigasi | Bottom navigation di ponsel | Drawer di ponsel, rail di tablet |
 | Offline | Seluruh penjualan offline | Bertahap: Saved Order sudah ada; penjualan tunai offline di PK-09 setelah UAT |
@@ -465,12 +464,12 @@ Daftar lengkap dan diperbarui ada di Blueprint bagian 11. Pertanyaan 3 sampai 10
 |---|---|
 | Organisasi | Satu usaha (tenant) |
 | Toko, cabang | Lokasi fisik milik organisasi |
-| Register | Titik kasir dalam satu cabang |
+| Register | Titik kasir milik suatu cabang |
 | Shift | Sesi kasir pada satu register, dari Buka Kasir sampai Tutup Kasir |
 | Kas laci | Uang tunai yang seharusnya ada di laci kas pada satu shift |
 | Hasil operasional | Penjualan bersih dikurangi semua pengeluaran |
 | Koreksi setelah tutup | Pembatalan atau penyesuaian yang terjadi sesudah shift ditutup, dibukukan di shift terbuka atau shift terakhir |
-| Perangkat terdaftar | HP atau tablet yang didaftarkan Owner dan memegang token perangkat terbatas |
+| Perangkat terdaftar | HP atau tablet yang terhubung ke cabang dan memegang token perangkat terbatas |
 | Saved Order | Pesanan yang disimpan sementara; tersedia offline |
 | Ledger | Buku besar stok atau keuangan, append-only |
 | Opname | Penghitungan stok fisik dan penyesuaian ke sistem |
@@ -486,3 +485,4 @@ Daftar lengkap dan diperbarui ada di Blueprint bagian 11. Pertanyaan 3 sampai 10
 | 1.1.0 | 13 November 2026 | Ditulis ulang agar selaras dengan `PRODUCT_BLUEPRINT.md` v0.5; menjadi satu-satunya dokumen produk; `PRODUCT.md` dipangkas menjadi penunjuk. Rincian di Lampiran A |
 | 1.1.1 | 13 November 2026 | Selaras dengan `PRODUCT_BLUEPRINT.md` v0.6: Manajer boleh kelola Kasir, Gudang, Staf; perangkat tanpa batas dan token berlaku sampai dicabut; kata sandi untuk aksi Pemilik sensitif disetujui; kunci otomatis berhenti saat offline; jenis usaha khusus UMKM; lokasi usaha seperti Majoo; pertanyaan terbuka dipersempit menjadi dua |
 | 1.1.2 | 13 November 2026 | Selaras dengan `PRODUCT_BLUEPRINT.md` v0.7 dan `D-18`: Rekap Kas khusus pengeluaran; ringkasan keuangan berada di Laporan; semua pengeluaran wajib shift terbuka; aturan sumber dana, pemilihan shift, dan pengembalian kas saat hapus ditegaskan. |
+| 1.2.0 | 25 November 2026 | P0 menyelaraskan keputusan masuk, PIN, perangkat, sesi kasir, dan penugasan Kasir dengan Blueprint v0.20. Tidak ada perubahan implementasi. |

@@ -129,3 +129,7 @@ Yang sengaja tetap di `_CartScreenState`: `_confirmClearCart`, `_saveCurrentOrde
 Dokumen fase, proposal, prompt agen, audit, runbook, dan laporan staging lama digabung berdasarkan topik. File lama dihapus agar tidak menjadi sumber status yang bertentangan. Detailnya tetap dapat dipulihkan dari Git pada commit sebelum konsolidasi, termasuk baseline `22515eb`.
 
 Mulai tanggal ini, perbarui file topik yang relevan dan simpan evidence test terbaru di `QUALITY.md` atau ringkasan milestone di file ini.
+
+## P0, 25 November 2026
+
+Alur produk dan plan dipindahkan ke `docs/` dan ditautkan dari README. Blueprint v0.20 dan PRD v1.2.0 mencatat keputusan PO tentang alur masuk, PIN bawaan, perangkat, sesi kasir, dan penugasan Kasir. P0 hanya mengubah dokumen; keputusan baru belum diimplementasi.

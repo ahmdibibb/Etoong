@@ -1,7 +1,7 @@
 # Etoong Product Blueprint
 
-**Status:** DRAFT v0.19. PK-03, PK-06a, PK-02, PK-04a, PK-06b, PK-06c, PK-05, dan PK-08 sudah selesai Fase A dan Fase B pada `Etoong Dev`. Hosted memuat **32/32** migration sampai `20261123000000_phase2_19_product_lifecycle.sql` ([bukti PK-08](PK08_DB_PUSH_REVIEW.md#hasil-fase-b-21-november-2026)). PK-08 (21 November 2026): kategori produk, nonaktifkan/aktifkan kembali, dan hapus permanen berpenjaga; hosted history 32/32, 202 fungsi, seed peran 78, smoke tulis Lapis 2 lulus dengan fixture 0, Lapis 3 tidak dijalankan. PK-06c (20 November 2026): perangkat terdaftar, masuk nama + PIN lewat `device-login`/`device-employees` (ACTIVE), smoke tulis hosted 9/9 dengan dua lapisan 429 terukur (aplikasi pada login ke-26, GoTrue pada verifikasi ke-31). PK-04a menghasilkan 28 izin, 76 pasangan role-izin, RPC pengeluaran/kategori, penegakan izin mati, batas target `staff.manage`, audit, serta void dengan PIN. **PK-04b (Flutter) Fase A selesai diimplementasikan dan terverifikasi lokal** pada 17 November 2026, termasuk tindak lanjut review fresh-context (3 major + 5 minor): gate rute, drawer/rail, pintasan, dan tombol mengikuti matriks izin. Build aplikasi baru belum dirilis. Status tetap bukan `device tested`, `UAT passed`, atau `production ready`.
-**Tanggal:** 15 November 2026
+**Status:** Draf v0.20 mencatat revisi alur masuk, PIN bawaan, dan sesi kasir dari [ALUR_PRODUK.md](ALUR_PRODUK.md) yang belum diimplementasi.
+**Tanggal:** 25 November 2026
 **Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
 **Sumber bukti:** pembacaan source client Flutter dan migration Supabase, test lokal, verifikasi katalog dan integritas data hosted PK-03 secara read-only, dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
 
@@ -22,7 +22,7 @@
 ## 1. Ringkasan temuan
 
 1. **Fondasi kuat, lapisan produk belum selesai.** Multi-tenant, RBAC 5 role, register, shift, ledger keuangan, dan laporan server-authoritative sudah ada. Yang kurang adalah alur harian yang utuh, pengelolaan karyawan yang layak, dan penegakan role yang konsisten.
-2. **Identitas karyawan adalah celah produk terbesar.** Sekarang karyawan harus mendaftar sendiri dengan email, tidak ada undangan, PIN hanya untuk absensi, tidak ada PIN untuk tutup kasir atau void, dan daftar `employees` (absensi) terpisah total dari `store_members` (akun login). [kode] **Target [PO]:** hanya Owner yang memakai email dan sandi; karyawan dibuat Owner tanpa email dan masuk lewat nama + PIN pada perangkat yang didaftarkan Owner (`D-17`).
+2. **Identitas karyawan.** PK-06b dan PK-06c menambahkan akun karyawan tanpa email, masuk lewat nama + PIN, dan perangkat terdaftar. Alur perangkat yang diputuskan setelah kedua paket itu ada di A-01, A-03, dan `D-17`.
 3. **Jenis usaha hanya label.** Ada 5 nilai, dan tidak ada perilaku aplikasi yang berubah karenanya. Daftar nilai tersebar di 5 tempat kode dan SQL. [kode]
 4. **Toko, organisasi, register, dan 3 kategori produk dibuat saat `signUp`, sebelum email diverifikasi.** Pendaftar yang tidak pernah verifikasi meninggalkan baris yatim. [kode]
 5. **Hardening data PK-03 sudah deployed ke `Etoong Dev`.** Migration forward-only menutup pembacaan `pin_hash`, tulis langsung tabel absensi/opname, pembacaan transaksi lintas hak, dan pembacaan shift Kasir lain. Verifikasi hosted PK-03 dilakukan read-only; smoke tulis dan uji JWT/RLS dengan sesi pengguna belum dijalankan. Verifikasi PIN absensi dan batas percobaan server dikerjakan di PK-06a dan sudah deployed 16 November 2026. (Bagian 6, `S-01` sampai `S-04`, `S-11`.) [kode, test lokal, katalog hosted]
@@ -67,7 +67,7 @@ Label di layar (sudah dipakai di `StoreRole.labels`): **Pemilik, Manajer, Kasir,
 
 | Role | Siapa | Tujuan role | Catatan |
 |---|---|---|---|
-| **Owner** | Pemilik usaha. Pembuat akun pertama. | Akses penuh: pengaturan, pajak, tim, cabang, register. | Diberikan otomatis lewat `stores.owner_id`. Tidak bisa ditetapkan dari UI. `has_store_permission` meloloskan owner untuk permission apa pun. [kode] **Satu-satunya yang memakai email dan sandi** (untuk mendaftar, mendaftarkan perangkat, dan pemulihan); sehari-hari Owner juga masuk lewat nama + PIN di perangkat terdaftar (`D-17`). [PO] |
+| **Owner** | Pemilik usaha. Pembuat akun pertama. | Akses penuh: pengaturan, pajak, tim, cabang, register. | Diberikan otomatis lewat `stores.owner_id`. Tidak bisa ditetapkan dari UI. `has_store_permission` meloloskan owner untuk permission apa pun. [kode] **Satu-satunya yang memakai email dan kata sandi** (untuk daftar, Masuk, dan pemulihan); sehari-hari Owner juga masuk lewat nama + PIN di perangkat terhubung (`D-17`). [PO] |
 | **Manager** | Orang kepercayaan pemilik (setara Admin/Manager di Majoo [ref]). | Operasional harian cabang: kasir, produk, pembelian, opname, shift, laporan, absensi. | Tanpa `store.settings` dan `store.tax`. Memegang `staff.manage` dengan batas di server, hanya boleh mengelola Kasir, Gudang, dan Staf. |
 | **Kasir** | Penjaga kasir. | Menjual, buka dan tutup shift sendiri, kas masuk dan keluar. | Tanpa `pos.void`, `reports.view`, `shift.manage`. [kode] |
 | **Gudang** | Petugas stok. | Produk, pembelian, penerimaan, koreksi stok, hitung opname. | Tanpa akses kasir. [kode] |
@@ -83,13 +83,13 @@ Majoo membedakan 6 role bawaan: Manager, Admin, Waiters, Warehouse, Kasir, Staff
 2. **Default tolak.** Saat akses belum termuat, hasil `false`. (Sudah begitu di `canWidget`. [kode])
 3. **Satu sumber matriks.** `store_role_permissions` (seed migration), `lib/config/permissions.dart`, dan tabel di dokumen ini harus selaras. Test `permissions_test.dart` menjaga keselarasan sisi client. [kode]
 4. **Menambah atau mengubah izin = migration baru**, bukan UI. Matriks bersifat global per role, bukan per toko, dan tidak ada role kustom. [kode]
-5. **Tindakan sensitif memakai PIN ulang** (step-up): tutup kasir, void, tutup paksa shift orang lain, reset PIN. PIN awal yang ditetapkan Owner wajib diganti karyawan saat pertama masuk. Lihat `D-13`. [PO untuk tutup kasir dan PIN awal; usul untuk sisanya]
+5. **Tindakan sensitif memakai PIN ulang** (step-up): tutup kasir, void, tutup paksa shift orang lain, dan reset PIN. [PO, 25 November 2026] PIN awal 123456 atau PIN awal yang diketik Owner tidak memaksa pengguna mengganti PIN; hanya reset yang mewajibkan pengguna menggantinya. Keempat tindakan tetap boleh memakai PIN bawaan dan penggunaannya ditandai di log aktivitas (D19c di `ALUR_PRODUK.md`; lihat `D-13`). Belum diimplementasi; dikerjakan di H1.
 
 ### 3.3 Katalog izin saat ini (28)
 
 `store.settings`, `store.tax`, `staff.manage`, `pos.sell`, `pos.void`, `pos.discount`, `reports.view`, `products.manage`, `products.price.edit`, `purchasing.manage`, `purchasing.receive`, `inventory.view`, `inventory.adjust`, `expenses.record`, `expenses.manage`, `opname.count`, `opname.review`, `opname.approve`, `opname.post`, `opname.exception`, `shift.open`, `shift.close`, `shift.manage`, `shift.cash_movement`, `attendance.view`, `attendance.manage`, `attendance.clock`, `attendance.report`. [kode]
 
-PK-04a menegakkan `pos.discount`, `products.price.edit`, `store.tax`, dan `attendance.report` di server. `expenses.record` dimiliki Owner, Manager, dan Kasir; `expenses.manage` dimiliki Owner dan Manager. Menambah karyawan memakai `staff.manage` dengan batas target di server. Mendaftarkan perangkat tetap khusus Owner, durasi kunci otomatis memakai `store.settings`, dan reset PIN oleh Manager memakai `attendance.manage`.
+PK-04a menegakkan `pos.discount`, `products.price.edit`, `store.tax`, dan `attendance.report` di server. `expenses.record` dimiliki Owner, Manager, dan Kasir; `expenses.manage` dimiliki Owner dan Manager. Menambah karyawan memakai `staff.manage` dengan batas target di server. Di kode sekarang, mendaftarkan perangkat secara manual hanya bisa dilakukan Owner, durasi kunci otomatis memakai `store.settings`, dan reset PIN oleh Manager memakai `attendance.manage`.
 
 ### 3.4 Matriks fitur x role (TARGET)
 
@@ -141,8 +141,8 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 31 | Laporan semua cabang | ✔ | ◐ cabang yang diizinkan | — | — | — | S | — |
 | 32 | Angka penjualan di Dashboard | ✔ | ✔ | ◐ transaksi sendiri hari ini | ◐ stok rendah | — | S | `get_daily_summaries` deployed sebagai `SECURITY DEFINER`: `reports.view` mendapat angka cabang; `pos.sell` tanpa izin laporan hanya transaksi sendiri hari ini dan pengeluaran 0; role lain ditolak `42501`. |
 | **Tim dan absensi** | | | | | | | | |
-| 33 | Kelola karyawan: tambah (tanpa email), ubah role dan cabang, set PIN awal, nonaktifkan (`staff.manage`) | ✔ semua | ◐ hanya Kasir, Gudang, Staf | — | — | — | S,U | Manager ditolak bila target atau role baru adalah Manager atau Owner. Satu layar "Karyawan" tetap bagian `D-17`/PK-06b. Kasir hanya boleh satu cabang. |
-| 34 | Kelola absensi dan reset PIN Kasir, Gudang, Staf (`attendance.manage`) | ✔ | ✔ | — | — | — | S,U | PIN Owner hanya dapat direset Owner sendiri (`D-13`). PIN Manager lain hanya dapat direset Owner. Fase A PK-06a: `set_employee_pin` wajib bukti `reset_pin` milik pelaku; `reset_user_pin` mencatat `store_activity_log` tanpa PIN. |
+| 33 | Kelola karyawan: tambah (tanpa email), ubah role dan cabang, nonaktifkan (`staff.manage`) | ✔ semua | ◐ hanya Kasir, Gudang, Staf | — | — | — | S,U | Manager ditolak bila target atau role baru adalah Manager atau Owner. Satu layar "Karyawan" tetap bagian `D-17`/PK-06b. [PO, 25 November 2026] PIN awal opsional; bila kosong, PIN awalnya 123456. Belum diimplementasi; dikerjakan di H1. Penugasan Kasir mengikuti `D-08`. |
+| 34 | Kelola absensi dan reset PIN Kasir, Gudang, Staf (`attendance.manage`) | ✔ | ✔ | — | — | — | S,U | PIN Owner hanya dapat direset Owner sendiri (`D-13`). PIN Manager lain hanya dapat direset Owner. Fase A PK-06a: `set_employee_pin` wajib bukti `reset_pin` milik pelaku; `reset_user_pin` mencatat `store_activity_log` tanpa PIN. [PO, 25 November 2026] Reset mengembalikan PIN ke 123456; pengguna harus menggantinya saat masuk berikutnya (D9c). Belum diimplementasi; dikerjakan di H1. |
 | 35 | Absen masuk dan pulang (`attendance.clock`) | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | PIN diverifikasi dan dikunci di server (`S-03`). Layar: Pilih Karyawan, PIN pad, Clock In/Clock Out [ref]. Wajib di perangkat yang sama untuk masuk dan pulang = kelas 2. Fase A PK-06a: `employee_clock_in/out(p_employee_id, p_pin)` mengembalikan hasil server; kunci 30 detik klien dihapus. |
 | 36 | Rekap absensi (`attendance.report`) | ✔ | ✔ | — | — | — | S,U | Policy memberi pemegang `attendance.report` akses semua tanggal; `attendance.view` hanya hari ini (Jakarta). |
 | **Pengaturan** | | | | | | | | |
@@ -151,11 +151,11 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 39 | Metode bayar dan info bank di struk | ✔ | — | — | — | — | - | Saat ini lokal dan terbuka untuk semua. |
 | 40 | Printer dan format struk (pengaturan **perangkat**) | ✔ | ✔ | ✔ | — | — | - | Disimpan lokal per perangkat. |
 | 41 | Buat, ubah, nonaktifkan cabang | ✔ | — | — | — | — | S | Org owner atau admin. |
-| 42 | Ganti cabang aktif | ✔ | ◐ | — | ◐ | ◐ | S | ◐ = hanya bila punya akses ke lebih dari satu cabang. Kasir hanya boleh aktif di satu cabang (aturan server). UI saat ini membatasi dengan `canManage` (`P-22`). |
-| 43 | Keluar | ✔ | ✔ | ✔ | ✔ | ✔ | U | Tersedia di drawer dan Pengaturan; belum di rail tablet. Di perangkat terdaftar, "Keluar" mengakhiri sesi karyawan dan kembali ke daftar nama; perangkat tetap terdaftar sampai dicabut Owner. |
-| 44 | Daftarkan dan cabut perangkat | ✔ | — | — | — | — | - | Baru (`D-17`). Hanya Owner (meminta kata sandi akun). Karena Manager kini memegang `staff.manage` (baris 33), izin ini memakai cek role Owner di server, bukan `staff.manage`. Jumlah perangkat tidak dibatasi; token berlaku sampai dicabut. [PO] |
+| 42 | Ganti cabang aktif | ✔ | ◐ | — | ◐ | ◐ | S | ◐ = hanya bila punya akses ke beberapa cabang. Server sekarang membatasi penugasan Kasir ke satu cabang sampai H6a; lihat `D-08`. |
+| 43 | Keluar Kasir | ✔ | ✔ | ✔ | ✔ | ✔ | U | [PO, 25 November 2026] Keluar Kasir ada di drawer HP dan rail tablet. Bila shift pengguna masih terbuka, ia harus menutup kasir dulu; tidak ada jalan pintas lewat Keluar Kasir (D17). "Keluar dari akun usaha" hanya untuk Owner di Pengaturan → Perangkat, dengan kata sandi. Belum diimplementasi; dikerjakan di H3. |
+| 44 | Hubungkan dan cabut perangkat | ✔ | — | — | — | — | S,U (manual) | [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk sesuai D12 dan K3. Belum diimplementasi; dikerjakan di H2. [PO, 25 November 2026] Untuk memasang perangkat di outlet lain, gunakan kode pasang (D16). Belum diimplementasi; dikerjakan di H5. Cabut perangkat tetap hanya oleh Owner dengan kata sandi. Jumlah perangkat tidak dibatasi; token berlaku sampai dicabut. |
 | 45 | Atur durasi kunci otomatis | ✔ | — | — | — | — | - | Baru (PK-06c). Per toko, default 5 menit. Memakai `store.settings`. [PO] |
-| 46 | Ganti PIN sendiri; wajib ganti PIN awal saat pertama masuk | ✔ | ✔ | ✔ | ✔ | ✔ | - | Baru (PK-06a). Fase A PK-06a: `change_my_pin` dan `recover_my_pin` (klaim `amr` password 15 menit) tersedia; `must_change` tersimpan tetapi belum menggerbang router, dan karyawan lama belum dimigrasi. |
+| 46 | Ganti PIN sendiri | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | Pengguna bisa mengganti PIN kapan saja. [PO, 25 November 2026] PIN bawaan tidak memaksa pengguna mengganti PIN; setelah reset, pengguna harus menggantinya saat masuk berikutnya. PIN baru tidak boleh 123456, 000000, enam angka sama, atau angka berurutan naik atau turun. Belum diimplementasi; dikerjakan di H1. |
 
 ## 4. Alur target
 
@@ -163,7 +163,7 @@ Setiap alur menyebut kondisi **Sekarang** (dari kode), **Referensi** (Majoo, dar
 
 ### A-01. Daftar akun, Atur Toko, sampai Dashboard (Owner)
 
-**Sekarang** [kode]: `/onboarding` → `/register` → `/verify-email` → tautan di email (deep link `etoong://auth-callback`) → `/login` → `/business-type` → `/business-profile` → `/initial-setup` → `/setup-complete` → `/dashboard`.
+**Sekarang** [kode]: setelah daftar dan verifikasi email, router mengarahkan Owner ke profil usaha dan pengaturan awal, lalu ke persiapan sistem. Layar selesai setup menawarkan "Lewati" dan, jika Owner belum punya perangkat terdaftar di cabang itu, "Daftarkan perangkat ini" (`setup_complete_screen.dart`). Bila Owner belum punya PIN, router mengarahkannya ke `/set-pin` sebelum ia bisa memakai aplikasi (`app_access.dart`).
 
 **Referensi** [ref]: splash (Daftar/Masuk) → Daftar (email, nomor WhatsApp + OTP, sandi, konfirmasi sandi, kode referral, setuju ketentuan) → **Atur Toko 1/2 "Informasi Usaha"** (Nama Pemilik Usaha, Nama Usaha, Jenis Usaha lewat modal berpencarian, Lama Beroperasi lewat dropdown, Lokasi Usaha lewat picker) → langkah 2/2 berupa survei singkat → layar sinkronisasi dengan persen dan nama tahap (termasuk "Download Data Hak Akses") → tombol Mulai → layar Kasir.
 
@@ -174,12 +174,14 @@ Setiap alur menyebut kondisi **Sekarang** (dari kode), **Referensi** (Majoo, dar
 | 1 | Landing | Tombol Daftar dan Masuk. | publik | ada |
 | 2 | Daftar akun | Nama lengkap, email, sandi (min 8), konfirmasi sandi, centang ketentuan. Tanpa WhatsApp OTP (`D-01`). | `signUp` | ada |
 | 3 | Verifikasi email | Tautan dikirim; app kembali lewat deep link. Kirim ulang dengan jeda 60 detik. | Auth | ada |
-| 4 | Masuk | Email dan sandi (hanya Owner). Hapus "Ingat Saya" dan tombol biometrik yang tidak berfungsi sampai benar-benar dibuat (`P-10`). Setelah perangkat terdaftar (langkah 7), Owner juga masuk lewat nama + PIN; email dan sandi tetap dipakai untuk mendaftarkan perangkat baru dan pemulihan. | `signInWithPassword` | ubah |
+| 4 | Masuk | Email dan kata sandi (hanya Owner). Hapus "Ingat Saya" dan tombol biometrik yang tidak berfungsi sampai benar-benar dibuat (`P-10`). [PO, 25 November 2026] Setelah Masuk pada perangkat baru untuk usaha yang sudah siap, Owner memilih cabang jika ada beberapa cabang. Perangkat terhubung otomatis. Aplikasi menutup sesi email lalu membuka Pilih Karyawan + PIN (D12, K3, K4). Belum diimplementasi; dikerjakan di H2. | `signInWithPassword` | ubah |
 | 5 | **Atur Toko 1/2: Informasi Usaha** | Satu layar dengan penanda "1/2": Nama pemilik (diisi dari nama lengkap, bisa diubah), Nama usaha (wajib), **Jenis usaha** (modal berpencarian, daftar di Lampiran D), Lama beroperasi, Alamat/lokasi (teks). | `save_business_type` + `save_business_profile` (boleh digabung jadi satu RPC atomik) | ubah |
 | 6 | **Atur Toko 2/2: Pengaturan awal** | Kelola stok (ya/tidak, default mengikuti jenis usaha), pajak (aktif/tidak dan tarif), ringkasan template yang akan dibuat (kategori produk dan kategori pengeluaran). Isi final = `D-03`. | `complete_business_onboarding` + simpan pengaturan | baru |
-| 7 | **Buat PIN Owner dan daftarkan perangkat** | Owner membuat PIN 6 digit, lalu perangkat ini didaftarkan sebagai perangkat toko (`D-17`). Boleh ditunda dan dilakukan dari Pengaturan, tetapi karyawan baru bisa masuk lewat nama + PIN hanya setelah ada perangkat terdaftar. | pembuatan PIN + pendaftaran perangkat | baru (PK-06c) |
-| 8 | Persiapan sistem | Progres dengan persen dan nama tahap. **Otomatis** menuju Dashboard setelah selesai, tanpa tombol manual. Layar sukses boleh tampil singkat. | `get_business_onboarding` | ubah |
-| 9 | Dashboard pertama | Kartu "Langkah berikutnya": tambah produk, atur printer, tambah karyawan (Pengaturan → Karyawan), buka kasir. | membaca data | baru (kelas 2) |
+| 7 | **Persiapan sistem** | Progres dengan persen dan nama tahap. [PO, 25 November 2026] Sistem membuat entri Owner dengan PIN bawaan 123456 (D9b). Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Sistem menghubungkan perangkat sesuai K3. Tidak ada langkah "Lewati". Belum diimplementasi; dikerjakan di H2. | `get_business_onboarding`, lihat `D-17` | ubah |
+| 8 | Pilih Karyawan + PIN | [PO, 25 November 2026] Setelah perangkat terhubung, aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN (K4). Belum diimplementasi; dikerjakan di H2. | lihat A-03 | ubah |
+| 9 | Dashboard pertama | Tujuan setelah Owner masuk dengan PIN mengikuti A-03 butir 12. Kartu "Langkah berikutnya": tambah produk, atur printer, tambah karyawan (Pengaturan → Karyawan), buka kasir. | membaca data | kartu baru (kelas 2) |
+
+**HP dan tablet:** langkah Masuk, persiapan sistem, dan pemilihan cabang mengikuti urutan yang sama. Persiapan sistem bisa digulir di HP; di tablet lebarnya tetap dibatasi. Tampilan Pilih Karyawan + PIN mengikuti A-03.
 
 **Aturan state** [kode, tetap]: `needs_business_type → needs_business_profile → needs_initial_sync → ready`. Router memaksa pengguna kembali ke langkah yang tertinggal, jadi onboarding aman dilanjutkan di perangkat lain. [usul] Langkah 2/2 menempati state `needs_initial_sync`: layar Pengaturan awal tampil lebih dulu, lalu Persiapan sistem. Tidak ada state baru. Bila langkah 1/2 digabung menjadi satu RPC, state langsung dari `needs_business_type` ke `needs_initial_sync`.
 
@@ -193,7 +195,7 @@ Setiap alur menyebut kondisi **Sekarang** (dari kode), **Referensi** (Majoo, dar
 menjadi jalur pengelolaan akun internal. Jalur lama `/access` berlabel
 **Akun Email** dan `/access-error` mempunyai tombol **Keluar**.
 
-**Sekarang** [kode]: ada dua layar dan dua daftar yang tidak terhubung. (1) Pengaturan → "Hak Akses & Anggota Tim" → `/access` → "Tambah Anggota" (email + role) → RPC `upsert_store_member`; email **harus sudah terdaftar**, dan pencarian memakai `profiles.email` yang bisa diubah pengguna sendiri (`S-05`). (2) `/absensi/karyawan` → "Tambah Karyawan" (nama + PIN 4 sampai 6 digit) untuk absensi. Tidak ada undangan, tidak ada pembuatan akun dari dalam aplikasi, dan tidak ada Edge Function di repo.
+**Sekarang** [kode]: Pengaturan → Karyawan memakai akun internal lewat Edge Function. Form tambah karyawan meminta PIN awal dan PIN pelaku (`team_screen.dart`, `team_member_form.dart`). Jalur Akun Email terpisah dari form ini.
 
 **Referensi** [ref]: Pengaturan → Karyawan → "Tambah Karyawan"; daftar berkolom Nama/Email dan Posisi/Outlet; role dipilih dari modal "Hak Akses" (satu pilihan, berpencarian); toggle "Kamera Absensi"; menu "Kata Sandi & PIN" terpisah. Layar Absensi memakai daftar karyawan yang sama: Pilih Karyawan, PIN pad, Clock In/Clock Out. Catatan di layar itu: masuk dan keluar wajib di perangkat yang sama.
 
@@ -201,41 +203,46 @@ menjadi jalur pengelolaan akun internal. Jalur lama `/access` berlabel
 
 | # | Langkah | Isi | Status |
 |---|---|---|---|
-| 1 | Owner atau Manager: Pengaturan → **Karyawan** → Tambah karyawan | Nama, role, cabang, PIN awal 6 digit. **Tanpa email.** Owner boleh memilih Manager, Kasir, Gudang, Staf; Manager hanya boleh memilih Kasir, Gudang, Staf dan tidak boleh mengubah atau menonaktifkan Manager lain maupun Owner (`D-08`, PO 13 November; ditegakkan server di PK-04 dan PK-06b). Satu layar ini menggantikan Kelola Akses dan Kelola Karyawan. | ubah |
-| 2 | Server membuat **akun internal** | Akun tanpa email nyata dan tanpa kata sandi yang diketahui siapa pun; keanggotaan toko dengan role itu; `profiles.store_id` menunjuk cabang yang dipilih; baris karyawan terhubung ke akun (`employees.user_id`). **Tidak** membuat toko, organisasi, register, atau kategori placeholder. | baru |
-| 3 | PIN awal | Owner menetapkan PIN awal dan menyampaikannya. Saat pertama masuk, karyawan **wajib menggantinya** dengan PIN 6 digit miliknya sendiri; sebelum itu ia belum bisa memakai fitur apa pun. [PO] | baru |
-| 4 | Karyawan masuk | Pilih nama + PIN pada perangkat terdaftar (A-03). Menu dan izin mengikuti role. | baru |
-| 5 | Owner (dan Manager dalam batas di atas) mengelola | Daftar dengan status: Aktif, Nonaktif, Belum ganti PIN, Terkunci. Aksi: ubah role dan cabang, reset PIN (karyawan wajib mengganti lagi), nonaktifkan. Semua tercatat di audit. | ubah |
+| 1 | Owner atau Manager: Pengaturan → **Karyawan** → Tambah karyawan | Nama, role, cabang. **Tanpa email.** [PO, 25 November 2026] PIN awal 6 digit opsional; bila kosong, PIN awalnya 123456. Belum diimplementasi; dikerjakan di H1. Owner boleh memilih Manager, Kasir, Gudang, Staf; Manager hanya boleh memilih Kasir, Gudang, Staf dan tidak boleh mengubah atau menonaktifkan Manager lain maupun Owner (`D-08`, PO 13 November; ditegakkan server di PK-04 dan PK-06b). Satu layar ini menggantikan Kelola Akses dan Kelola Karyawan. | ubah |
+| 2 | Server membuat **akun internal** | Akun tanpa email nyata dan tanpa kata sandi yang diketahui siapa pun; keanggotaan toko dengan role itu; `profiles.store_id` menunjuk cabang yang dipilih; baris karyawan terhubung ke akun (`employees.user_id`). **Tidak** membuat toko, organisasi, register, atau kategori placeholder. PIN awal mengikuti langkah 1. | baru |
+| 3 | PIN awal | [PO, 25 November 2026] PIN bawaan atau PIN awal yang diketik Owner tidak memaksa karyawan mengganti PIN. Setiap masuk dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** dan **Nanti** (D19a). Setelah reset, berlaku aturan di `D-13`. Belum diimplementasi; dikerjakan di H1. | ubah |
+| 4 | Karyawan masuk | Pilih nama + PIN pada perangkat terhubung (A-03). Menu dan izin mengikuti role. [PO, 25 November 2026] "PIN awal: 123456" hanya tampil untuk orang yang masih memakai PIN bawaan. Belum diimplementasi; dikerjakan di H1. | ubah |
+| 5 | Owner (dan Manager dalam batas di atas) mengelola | Daftar dengan status: Aktif, Nonaktif, Belum ganti PIN, Terkunci. Aksi: ubah role dan cabang, reset PIN sesuai aturan pemulihan di bawah, nonaktifkan. Semua tercatat di audit. | ubah |
 | 6 | Nonaktifkan | Sesi yang sedang aktif dicabut dan nama hilang dari daftar masuk. Tidak ada layar buntu. | ubah |
 
 **Aturan**
 
-- Kasir hanya boleh aktif di satu cabang (aturan server yang sudah ada).
-- Karyawan tidak pernah punya kata sandi; pemulihan hanya lewat reset PIN oleh Owner (atau Manager untuk Kasir, Gudang, Staf; `D-13`).
-- **Migrasi karyawan lama:** karyawan di tabel `employees` (tanpa akun) diberi akun internal dan wajib membuat PIN 6 digit baru saat pertama masuk; PIN lama (4 sampai 6 digit) tidak dipakai lagi. Akun email yang sudah ada tetap bisa masuk dengan email dan sandi, dan ditambahkan ke daftar nama dengan PIN (wajib dibuat pada masuk berikutnya).
+- Penugasan Kasir mengikuti `D-08`.
+- Karyawan tidak pernah punya kata sandi; pemulihan hanya lewat reset PIN oleh Owner (atau Manager untuk Kasir, Gudang, Staf; `D-13`). [PO, 25 November 2026] Reset mengembalikan PIN ke 123456; karyawan harus menggantinya saat masuk berikutnya (D9c). Belum diimplementasi; dikerjakan di H1.
+- **Riwayat aturan PK-06b, bukan target P0:** karyawan lama dari daftar absensi dan akun email lama tanpa PIN diminta membuat PIN 6 digit pada masuk pertama. P0 tidak menetapkan kebijakan baru untuk karyawan lama.
 - Toggle "Kamera Absensi" dan foto absensi: kelas 3 (tidak dibuat sekarang).
 - Undangan email untuk orang yang sudah punya akun sendiri: kelas 2.
+
+**HP dan tablet:** form Tambah Karyawan muncul dari bawah dengan lebar layar di HP dan lebar terbatas di tablet. Isian PIN awal dan aturan pemulihan sama di kedua perangkat.
 
 **Celah yang ditutup:** `P-05`, `P-06`, `S-05`, `S-13`. `P-04` tidak berlaku lagi untuk karyawan tanpa email.
 
 ### A-03. Masuk di perangkat bersama: perangkat terdaftar, nama + PIN, kunci otomatis
 
 **Referensi** [ref]: layar masuk PIN dengan dropdown nama pengguna dan PIN pad 6 digit; tutup kasir meminta PIN; setelah tutup tampil "Halo {nama}, sudah siap menerima pesanan?" dengan tombol Buka Kasir; layar Absensi memakai pilihan karyawan + PIN pad yang sama.
-**Sekarang** [kode]: satu akun email per orang. PIN akun dan PIN karyawan sudah di-hash dan diverifikasi di server (PK-06a, deployed ke `Etoong Dev` 16 November 2026): 6 digit untuk PIN baru, PIN lama 4-6 digit masih dapat diverifikasi dengan penanda wajib ganti, 5 salah mengunci 15 menit, dan `verify_my_pin` menerbitkan bukti sekali pakai 60 detik. Perangkat terdaftar, masuk dengan nama + PIN, dan kunci otomatis belum ada.
+**Sekarang** [kode]: PK-06c menyediakan sambungan perangkat secara manual, masuk lewat nama + PIN (`/device-login`), dan kunci otomatis. Tombol "Ganti pengguna" di layar kunci mengakhiri sesi tanpa memeriksa shift (`lock_host.dart`). PIN disimpan sebagai hash dan diverifikasi di server. Lima PIN salah mengunci selama 15 menit.
 
 **Target** [PO: 13 November; mekanisme teknis di `D-17`]
 
-1. **Perangkat terdaftar.** Owner login dengan email dan sandi sekali, lalu mendaftarkan perangkat. Perangkat menyimpan token terbatas di penyimpanan aman; sesi Owner tidak perlu tetap tersimpan. Owner dapat melihat dan mencabut perangkat di Pengaturan → Perangkat.
-2. **Masuk lewat nama + PIN.** Layar masuk menampilkan daftar nama karyawan toko (termasuk Owner). Karyawan memilih namanya dan memasukkan PIN 6 digit. Server memeriksa lalu membuka sesi **atas nama orang itu**.
+1. **Perangkat terhubung.** [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk sesuai D12 dan K3 (lihat `D-17`). Belum diimplementasi; dikerjakan di H2. [PO, 25 November 2026] Perangkat di outlet lain dapat terhubung lewat kode pasang (D16). Belum diimplementasi; dikerjakan di H5. Perangkat menyimpan token terbatas di penyimpanan aman. Owner dapat melihat dan mencabut perangkat di Pengaturan → Perangkat.
+2. **Masuk lewat nama + PIN.** Layar masuk menampilkan daftar orang yang ditugaskan di cabang perangkat. Pengguna memilih namanya dan memasukkan PIN 6 digit. Server memeriksa lalu membuka sesi **atas nama orang itu**.
 3. **Role otomatis.** Role sudah diatur Owner di Pengaturan → Karyawan dan tersimpan di server, sehingga begitu nama dipilih menu dan izin langsung sesuai role itu. Karyawan tidak memilih role sendiri.
-4. **PIN awal.** PIN yang ditetapkan Owner wajib diganti pada masuk pertama dan setelah setiap reset.
-5. **Kunci otomatis.** Bila aplikasi tidak disentuh selama durasi yang diatur Owner di Pengaturan (per toko; **default 5 menit**; pilihan 1, 2, 5, 10, 15 menit atau mati) [PO], layar terkunci. Layar kunci menampilkan nama pengguna aktif dan PIN pad. Membukanya **memakai PIN** pengguna itu, dengan tombol "Ganti pengguna". Isi keranjang yang sedang berjalan tidak hilang. Tombol gembok di POS mengunci layar secara manual.
-6. **Ganti pengguna.** Pilih nama lain + PIN. Perangkat hanya memegang **satu sesi aktif**; sesi sebelumnya berakhir.
+4. **PIN awal.** [PO, 25 November 2026] PIN bawaan 123456 dan PIN awal yang diketik Owner tidak memaksa pengguna mengganti PIN (D9, K1). Hanya reset yang mengembalikan PIN ke 123456 dan mewajibkan pengguna menggantinya saat masuk berikutnya (D9c). Belum diimplementasi; dikerjakan di H1.
+5. **Kunci otomatis.** Bila aplikasi tidak disentuh selama durasi yang diatur Owner di Pengaturan (per toko; **default 5 menit**; pilihan 1, 2, 5, 10, 15 menit atau mati) [PO], layar terkunci. Layar kunci menampilkan nama pengguna aktif dan PIN pad. Isi keranjang yang sedang berjalan tidak hilang. Tombol gembok di POS mengunci layar secara manual.
+6. **Kunci layar dan pergantian pengguna.** [PO, 25 November 2026] Saat istirahat, kunci layar tanpa menutup shift. Hanya PIN pengguna yang sedang masuk yang bisa membuka kunci. Untuk bergantian, gunakan Keluar Kasir. Bila pengguna punya shift terbuka, ia harus menutupnya dulu, lalu memilih serah terima. Bila laci diteruskan, modal awal shift berikutnya memakai uang hasil hitungan shift terakhir dari server (D4, D17, D18 Opsi C). Jika orang itu tidak hadir dan shift-nya masih terbuka, tombol **Bukan [nama]?** menerima PIN Manager atau Owner yang ditugaskan di cabang itu. Aplikasi kembali ke Pilih Karyawan + PIN tanpa menutup shift; Manager bisa menutupnya paksa. Jika pengguna aktif tidak punya shift terbuka, pergantian pengguna tidak perlu PIN Manager atau Owner (K5). Belum diimplementasi; dikerjakan di H3. Perangkat tetap hanya memegang **satu sesi aktif**.
 7. **Batas percobaan.** 5 PIN salah berturut-turut mengunci akun itu 15 menit, dihitung server (berlaku untuk masuk, buka kunci, step-up, dan absensi).
 8. **Step-up.** Tutup kasir [PO], void, tutup paksa shift orang lain, dan reset PIN meminta PIN ulang yang diverifikasi server (`D-13`).
-9. **Keluar.** Mengakhiri sesi dan kembali ke daftar nama; perangkat tetap terdaftar. Hanya pencabutan oleh Owner yang mengembalikan perangkat ke login email.
+9. **Keluar Kasir.** Lihat butir 6 dan matriks baris 43. Keluar Kasir tidak mencabut perangkat.
 10. **Absensi.** Layar Pilih Karyawan + PIN pad + Clock In/Clock Out memakai daftar dan PIN yang sama (`D-05`). Server memverifikasi PIN karyawan yang dipilih dan menerapkan batas percobaan; aksi dilakukan dari sesi pengguna aktif yang punya `attendance.clock`.
-11. **Offline.** [PO, 13 November] Saat perangkat offline, hitung waktu diam (idle) untuk kunci otomatis ikut berhenti, sehingga layar tidak terkunci dan aplikasi tidak keluar sendiri. Kunci kembali normal begitu online. Ganti pengguna memerlukan koneksi; verifikasi PIN lokal menunggu M4 (PK-09). Pengguna yang sesinya sedang aktif tetap bisa bekerja (Saved Order tetap tersedia). [usul] Tombol gembok manual dinonaktifkan saat offline, karena membuka kembali butuh verifikasi PIN di server.
+11. **Offline.** [PO, 13 November] Saat perangkat offline, hitung waktu diam (idle) untuk kunci otomatis ikut berhenti, sehingga layar tidak terkunci dan aplikasi tidak keluar sendiri. Kunci kembali normal begitu online. Pergantian pengguna dan buka kunci memerlukan koneksi; buka kunci offline dan verifikasi PIN lokal masuk M4 (PK-09). Pengguna yang sesinya sedang aktif tetap bisa bekerja (Saved Order tetap tersedia). [usul] Tombol gembok manual dinonaktifkan saat offline, karena membuka kembali butuh verifikasi PIN di server.
+12. **Owner di daftar PIN dan tujuan awal.** [PO, 25 November 2026] Owner tampil di daftar PIN cabang secara default. Owner dapat menyembunyikan namanya dengan mematikan pengaturan "Tampilkan saya di kasir"; hak jualnya tetap ada (D1). Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Setelah masuk, Owner membuka dashboard dengan tombol ke POS, sedangkan Kasir langsung membuka POS (D1). Belum diimplementasi; dikerjakan di L1.
+
+**HP dan tablet:** Pilih Karyawan + PIN direncanakan satu kolom di HP dan dua kolom di tablet (logo dan nama cabang di kiri, pilihan nama dan PIN di kanan). Tata letak ini belum diimplementasi; dikerjakan di L1. Aturan kunci layar sama di kedua perangkat. Keluar Kasir mengikuti drawer HP dan rail tablet (matriks baris 43).
 
 **Pendekatan yang ditolak:** satu akun perangkat bersama milik Owner dengan "profil" karyawan di tingkat aplikasi. Server hanya melihat satu `auth.uid()`, sehingga audit per orang, satu shift per kasir (`opened_by`, indeks unik per kasir), dan RLS tidak lagi bermakna; siapa pun yang menguasai perangkat juga memegang hak Owner. Ini bertentangan dengan prinsip produk 2 dan 6 di `PRD.md` bagian 2.
 
@@ -253,18 +260,20 @@ Masuk (pilih nama + PIN) -> [Gate "Sudah siap menerima pesanan?" bila belum ada 
        |- Void (Owner/Manager, alasan + PIN)
   -> Tutup Kasir: tekan Tutup -> PIN -> konfirmasi -> Laporan Tutup Kasir
        (centang: Cetak laporan, Cetak barang/jasa terjual) -> Tutup Kasir final -> cetak
-  -> kembali ke Gate "Buka Kasir" (besok diulang)
+  -> alur setelah tutup mengikuti serah terima di A-03 butir 6
 ```
 
 | # | Langkah | Aturan | Status |
 |---|---|---|---|
 | 1 | Gate "Buka Kasir" di POS | Muncul bila register terpilih belum punya shift terbuka milik pengguna. **Hanya untuk peran yang berhak membuka shift (`shift.open`)**; peran lain (Gudang, Staf) tidak dikunci. Sekarang aplikasi baru menolak saat tombol bayar ditekan. | ada (PK-02 Fase A, lokal) |
-| 2 | Buka Kasir | Satu shift terbuka per register dan per kasir (DB sudah memaksa). Modal awal boleh 0. | ada |
+| 2 | Buka Kasir | Satu shift terbuka per register dan per kasir (DB sudah memaksa). [PO, 25 November 2026] Modal awal opsional dengan nilai awal Rp0 sudah berjalan di kode (`open_shift_sheet.dart:46`, validator menerima 0). Yang belum diimplementasi hanya isi otomatis modal awal dari serah terima; dikerjakan di H3. | ada; perubahan di H3 |
 | 3 | Jual | Pajak, stok, harga, diskon divalidasi server. Hanya Tunai/EDC/Transfer. | ada |
 | 4 | Pengeluaran | Semua sumber wajib shift terbuka. `drawer` mengurangi **kas laci**, `non_drawer` hanya mengurangi hasil operasional. Penjualan tunai tidak dikurangi. | ubah (PK-01) |
 | 5 | Void | Pembatalan atas transaksi dari shift yang sudah tutup dibukukan ke shift terbuka milik pelaku, lalu shift terbuka di register yang sama, lalu **shift terakhir** sebagai "koreksi setelah tutup". Snapshot shift tutup **tidak pernah berubah**. | ubah (PK-01) |
 | 6 | Tutup Kasir | Urutan: PIN → hitung uang dan alasan selisih → konfirmasi → pratinjau laporan → tutup final → cetak. Uang fisik dihitung dan alasan selisih tetap wajib. | ada (PK-02 Fase A, lokal) |
 | 7 | Laporan Tutup Kasir | Modal awal; pendapatan per metode; pengeluaran per sumber dana beserta rincian; barang dan jasa terjual; kas seharusnya, kas dihitung, selisih; pesanan tersimpan belum dibayar (peringatan, tidak memblokir). Dibekukan saat tutup agar cetak ulang identik. | ada (PK-02 Fase A, lokal) |
+
+[PO, 25 November 2026] Shift milik pengguna yang membuka kasir setelah masuk dengan PIN. Aturan kepemilikan sudah ditegakkan server. Untuk shift yang masih terbuka, batas 24 jam dipakai untuk pengingat, bukan penutupan otomatis. Pengingat belum diimplementasi; dikerjakan di L2.
 
 Catatan: "Biaya layanan" (service charge) yang ada di Majoo [ref] tidak dibuat (`D-14`).
 
@@ -284,7 +293,7 @@ Layar kategori dan penonaktifan produk (`P-23`, `P-16`) berstatus `verified loca
 
 ### A-07. Multi-cabang
 
-Owner membuat cabang (nama, alamat, telepon, jenis usaha, stok). Cabang baru langsung `ready` tanpa wizard. Anggota diberi akses per cabang lewat `store_members`; kasir hanya boleh aktif di satu cabang. Ganti cabang aktif lewat `switch_active_branch`. [kode]
+Owner membuat cabang (nama, alamat, telepon, jenis usaha, stok). Cabang baru langsung `ready` tanpa wizard. Anggota diberi akses per cabang lewat `store_members`; server sekarang membatasi penugasan Kasir ke satu cabang hingga H6a. Ganti cabang aktif lewat `switch_active_branch`. [kode] Target penugasan Kasir mengikuti `D-08`.
 
 Celah: tidak ada layar organisasi; `organizations.name` tetap "Toko baru" setelah onboarding (`P-03`); tidak ada batas jumlah cabang; `update_branch_profile` dan `set_branch_active` tidak diaudit (`S-08`).
 
@@ -449,7 +458,7 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 ### D-05. Karyawan absensi dan akun login
 
 - **Keputusan PO (13 November): disatukan**, mengikuti layar Absensi di referensi (Pilih Karyawan, PIN pad, Clock In/Clock Out, tombol Daftar Kehadiran) [ref]. Satu daftar orang dan satu PIN untuk masuk dan untuk absen.
-- Konsekuensi di data: `employees.user_id` terhubung ke akun internal (`D-17`). Setelah migrasi tidak ada lagi karyawan tanpa akun; `user_id` hanya boleh kosong pada data lama sebelum migrasi dijalankan. PIN lama diganti PIN 6 digit baru (wajib dibuat saat pertama masuk).
+- Konsekuensi di data: `employees.user_id` terhubung ke akun internal (`D-17`). Setelah migrasi tidak ada lagi karyawan tanpa akun; `user_id` hanya boleh kosong pada data lama sebelum migrasi dijalankan. Ketentuan PIN pertama bagi karyawan lama dicatat sebagai riwayat PK-06b di A-02.
 - Pengelolaan karyawan menjadi satu layar di Pengaturan → Karyawan (A-02). Rute `/absensi/karyawan` dan `/access` dipensiunkan.
 
 ### D-06. Jenis usaha dan template
@@ -468,6 +477,7 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 - **Keputusan PO (13 November): (b).** Manager boleh menambah dan mengubah Kasir, Gudang, dan Staf. Manager tidak boleh menambah, mengubah, atau menonaktifkan Manager lain maupun Owner, dan tidak boleh menetapkan role Manager atau Owner. Tetap hanya Owner: perangkat terdaftar, ubah email atau sandi, dan reset PIN Owner.
 - **Penegakan** dikerjakan di PK-04 (izin `staff.manage` masuk seed Manager dan batasan role target di RPC) dan PK-06b (Edge Function karyawan: pemanggil Owner atau Manager; Manager ditolak bila role target atau role baru adalah Manager atau Owner). Bukan bagian PK-01. Sampai itu selesai, perilaku server saat ini (Manager tanpa `staff.manage`) tidak berubah.
 - Matriks 3.4 baris 33 dan 34, A-02, dan `D-17` sudah diselaraskan.
+- [PO, 25 November 2026] D15 di `ALUR_PRODUK.md`: Kasir boleh ditugaskan di beberapa cabang dan memakai PIN yang sama di semua cabang penugasannya. Belum diimplementasi; dikerjakan di H6a. Server sekarang masih membatasi Kasir ke satu cabang. Penugasan tidak mengubah cabang tempat perangkat terhubung.
 
 ### D-09. Admin organisasi
 
@@ -493,13 +503,14 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 ### D-13. Kebijakan PIN
 
 - PIN 6 digit angka; hash bcrypt di server; 5 percobaan salah berturut-turut mengunci akun itu 15 menit (dihitung server) untuk masuk, buka kunci, step-up, dan absensi.
-- **PIN awal** ditetapkan Owner dan **wajib diganti** karyawan saat pertama masuk; berlaku juga setelah setiap reset. [PO]
-- **Step-up (minta PIN ulang, diverifikasi server):** tutup kasir [PO], void, tutup paksa shift orang lain, reset PIN [usul].
-- **Reset PIN:** Owner untuk semua karyawan (`staff.manage`); Manager hanya untuk Kasir, Gudang, dan Staf (`attendance.manage`); PIN Owner hanya dapat direset oleh Owner sendiri lewat email dan sandi (pemulihan). [PO untuk pemulihan lewat email]
-- Pengguna dapat mengganti PIN sendiri setelah memasukkan PIN lama.
-- **Owner masuk lewat nama + PIN** setelah perangkat terdaftar; email dan sandi hanya untuk mendaftarkan perangkat dan pemulihan. [PO] Aksi Owner yang paling sensitif (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Owner) meminta **kata sandi akun**, bukan PIN. [PO, 13 November, bagian 11 butir 16]
+- **PIN awal:** [PO, 25 November 2026] Owner mendapat PIN bawaan 123456. PIN awal karyawan opsional; sistem memakai 123456 bila Owner tidak mengisi PIN. PIN bawaan dan PIN awal yang diketik Owner tidak memaksa pengguna mengganti PIN (D9, D9b, K1). Belum diimplementasi; dikerjakan di H1.
+- **Step-up (minta PIN ulang, diverifikasi server):** tutup kasir, void, tutup paksa shift orang lain, dan reset PIN. [PO, 25 November 2026] PIN bawaan boleh dipakai untuk keempat tindakan; log aktivitas menandainya. Void tetap meminta alasan (D19c). Belum diimplementasi; dikerjakan di H1.
+- **Reset PIN:** Owner untuk semua karyawan (`staff.manage`); Manager hanya untuk Kasir, Gudang, dan Staf (`attendance.manage`). PIN Owner hanya dapat direset oleh Owner sendiri dengan kata sandi akun. [PO, 25 November 2026] Reset mengembalikan PIN ke 123456 dan pengguna harus menggantinya saat masuk berikutnya (D9c). Belum diimplementasi; dikerjakan di H1.
+- **Ganti PIN sendiri:** pengguna bisa mengganti PIN kapan saja setelah memasukkan PIN lama. [PO, 25 November 2026] Saat memilih PIN baru, sistem menolak 123456, 000000, enam angka sama, dan angka berurutan naik atau turun (D9). Aturan ini tidak menolak penggunaan PIN bawaan. Belum diimplementasi; dikerjakan di H1.
+- **Pengingat PIN bawaan:** [PO, 25 November 2026] Setiap masuk dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** dan **Nanti** (D19a). Nanti tidak melewati kewajiban ganti PIN setelah reset. [PO, 25 November 2026] Setelah reset, pengguna masuk dengan 123456 lalu langsung mengikuti gate `needsPinChange` ke `/change-pin`; pengingat Ganti/Nanti tidak muncul pada kasus ini. Belum diimplementasi; dikerjakan di H1.
+- **Owner masuk lewat nama + PIN** setelah perangkat terhubung. Aksi Owner yang paling sensitif (cabut perangkat, ubah email atau kata sandi, reset PIN Owner) tetap meminta **kata sandi akun**, bukan PIN. Sambungan perangkat mengikuti syarat kata sandi di `D-17` (K3); syarat untuk membuat kode pasang masih terbuka (K8 di `PLAN_ALUR_PRODUK.md`).
 - **Kunci otomatis saat offline:** hitung waktu diam berhenti saat offline (A-03 butir 11). [PO]
-- Akun email yang sudah ada wajib membuat PIN pada masuk berikutnya setelah `PK-06a` dirilis.
+- **Sekarang [kode]:** router masih membuka `/set-pin` untuk akun email tanpa PIN (`app_access.dart`).
 - **Pelaksanaan Fase A PK-06a (16 November 2026, terverifikasi lokal):** PIN akun disimpan di `user_pins` (PK `user_id`, bcrypt, `must_change`, `failed_count`, `locked_until`, `updated_at`); PIN karyawan tanpa akun memakai kolom baru `employees.pin_failed_count`, `pin_locked_until`, `pin_must_change`. Keduanya tanpa grant klien. PIN baru wajib `^[0-9]{6}$`; PIN karyawan lama 4-6 digit tetap dapat diverifikasi dan ditandai wajib ganti. Setiap verifikasi PIN mengembalikan `jsonb {ok, reason, remaining_attempts, locked_until}`; exception hanya untuk otorisasi (`42501`), validasi (`23514`), dan data tidak ditemukan (`P0002`). Step-up memakai `verify_my_pin(p_pin, p_purpose)` dengan bukti `pin_proofs` sekali pakai 60 detik dan tujuan terbatas (`reset_pin`, `close_shift`, `force_close_shift`, `void_transaction`). Pemulihan sendiri lewat `recover_my_pin` hanya bila klaim `amr` metode `password` berumur maksimal 15 menit. `must_change` belum menggerbang router; itu keputusan PK-06b/PK-06c.
 
 ### D-14. Kelas prioritas dan batas fitur
@@ -533,24 +544,24 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 PK-06b menangani akun internal, PIN awal, dan daftar absensi. Perangkat
 terdaftar, sesi nama + PIN, dan pensiun jalur lama tetap lingkup PK-06c.
 
-**Maksud PO.** Hanya Owner yang mendaftar dan login dengan email dan sandi, sekali saja. Owner menambah karyawan di Pengaturan dengan nama, role, dan PIN. Karyawan masuk lewat nama + PIN dan sistem langsung tahu rolenya. Absensi memakai daftar dan PIN yang sama (`D-05`). Owner sendiri juga masuk lewat nama + PIN setelah perangkat terdaftar. [PO]
+**Maksud PO.** Hanya Owner yang mendaftar dan memakai email dan kata sandi. Owner menambah karyawan di Pengaturan (A-02). Karyawan masuk lewat nama + PIN dan sistem langsung tahu rolenya. Absensi memakai daftar dan PIN yang sama (`D-05`). Owner sendiri juga masuk lewat nama + PIN setelah perangkat terhubung. [PO]
 
 **Mekanisme** (bagian trigger dan desain penghitung diuji lokal; pembentukan
 sesi diuji di hosted melalui spike sekali pakai)
 
-1. **Pendaftaran perangkat.** Owner login dengan email dan sandi, lalu memilih "Daftarkan perangkat ini". Server membuat **token perangkat**: rahasia acak, hanya hash-nya yang disimpan, terikat pada satu toko, bernama, mencatat terakhir dipakai, dan dapat dicabut Owner. Token disimpan di penyimpanan aman perangkat. Token ini **hanya** berhak meminta sesi karyawan; ia tidak punya hak lain.
+1. **Sambungan perangkat.** [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk (D12). Tanpa kata sandi ulang setelah setup hanya jika pemanggil adalah Owner, cabang belum punya perangkat aktif, dan setup selesai kurang dari 30 menit yang lalu. Di luar pengecualian itu, server mensyaratkan penggunaan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini (K3). Setelah terhubung, aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN (K4). Belum diimplementasi; dikerjakan di H2. [PO, 25 November 2026] Outlet lain dapat memakai kode pasang enam karakter, berlaku 48 jam (D16). Belum diimplementasi; dikerjakan di H5. Server membuat **token perangkat**: rahasia acak, hanya hash-nya yang disimpan, terikat pada satu toko, bernama, mencatat terakhir dipakai, dan dapat dicabut Owner. Token disimpan di penyimpanan aman perangkat. Token ini **hanya** berhak meminta sesi karyawan; ia tidak punya hak lain.
 2. **Tambah karyawan.** Edge Function (butuh sesi Owner dengan `staff.manage`) membuat akun internal lewat `auth.admin.createUser` dengan email sintetis yang tidak bisa dikirimi surat, `email_confirm: true`, sandi acak yang dibuang, dan metadata penanda akun internal. Lalu membuat profil, keanggotaan toko dengan role, baris karyawan, dan hash PIN awal.
 3. **Masuk.** Client memanggil Edge Function dengan token perangkat, id karyawan, dan PIN. Fungsi memeriksa token (hash cocok, belum dicabut, toko sama), karyawan aktif dan anggota toko itu, kunci percobaan, dan PIN (bcrypt). Bila lolos, fungsi menyiapkan token sekali pakai untuk akun itu (pola `admin.generateLink` lalu `verifyOtp` di client) dan client membuka sesi atas nama karyawan itu. Dari sini semua RPC dan RLS yang ada bekerja apa adanya: `auth.uid()` adalah karyawan, dan role serta izin dibaca dari keanggotaan tokonya.
-4. **Satu sesi aktif per perangkat.** Ganti pengguna mengulang langkah 3; perangkat tidak menyimpan sesi karyawan lain.
+4. **Satu sesi aktif per perangkat.** Perangkat tidak menyimpan sesi karyawan lain. [PO, 25 November 2026] Pergantian pengguna mengikuti A-03 butir 6, termasuk penanganan pengguna yang tidak hadir (K5). Belum diimplementasi; dikerjakan di H3.
 5. **Nonaktifkan.** `is_active = false` ditambah pencabutan sesi aktif karyawan itu.
-6. **Owner masuk lewat nama + PIN.** Fungsi yang sama membuka sesi untuk akun email Owner. Karena PIN lebih lemah daripada sandi, aksi Owner yang paling sensitif tetap meminta kata sandi akun (`D-13`).
+6. **Owner masuk lewat nama + PIN.** Fungsi yang sama membuka sesi untuk akun Owner. [PO, 25 November 2026] Owner mendapat PIN bawaan 123456 (D9b). Belum diimplementasi; dikerjakan di H1. Aksi Owner yang paling sensitif tetap meminta kata sandi akun (`D-13`).
 
 **Pendekatan** A (karyawan dengan email) menjadi cadangan; B ditolak. Lihat `D-04`.
 
 **Keputusan PO tambahan (13 November):**
 
-- **Pemanggil Edge Function tambah karyawan** = Owner atau Manager. Manager dibatasi: hanya role target Kasir, Gudang, Staf (`D-08`). Pendaftaran perangkat tetap hanya Owner.
-- **Aksi Owner paling sensitif** (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Owner) meminta kata sandi akun. Disetujui.
+- **Pemanggil Edge Function tambah karyawan** = Owner atau Manager. Manager dibatasi: hanya role target Kasir, Gudang, Staf (`D-08`). Sambungan lewat sesi email tetap hanya oleh Owner.
+- **Aksi Owner paling sensitif** (cabut perangkat, ubah email atau kata sandi, reset PIN Owner) meminta kata sandi akun. Syarat kata sandi untuk menyambungkan perangkat direvisi oleh K3 (butir 1).
 - **Jumlah perangkat terdaftar tidak dibatasi.** Satu akun Owner dapat mengelola banyak toko atau cabang; daftar perangkat menampilkan "terakhir dipakai". Disetujui.
 - **Masa berlaku token perangkat:** sampai Owner mengeluarkan (logout) atau mencabutnya. Tanpa kedaluwarsa berkala. Disetujui.
 - **Spike `PK-06s`** disetujui dan dikerjakan saat jadwal pengerjaannya tiba (setelah PK-03), dengan approval deploy terpisah.
@@ -612,10 +623,11 @@ void, empat baris financial ledger, dan dua baris idempotency.
 | Risiko | Penangkal |
 |---|---|
 | PIN 6 digit lebih lemah daripada sandi | Kunci percobaan di server; token perangkat dapat dicabut; fungsi hanya melayani perangkat terdaftar; aksi sensitif meminta PIN ulang atau, bagi Owner, kata sandi |
+| PIN bawaan 123456 dapat dipakai siapa pun yang mengetahuinya, termasuk untuk masuk sebagai Owner | [PO, 25 November 2026] PO menerima risiko ini (D9b). Pengingat saat masuk (D19a) dan penanda di log aktivitas untuk tutup kasir, void, tutup paksa, dan reset PIN (D19c) membantu mengurangi risiko. Belum diimplementasi; dikerjakan di H1. |
 | Perangkat hilang atau dicuri | Owner mencabut token di Pengaturan → Perangkat |
 | Akun internal tidak bisa memulihkan diri | Reset PIN oleh Owner (atau Manager untuk Kasir, Gudang, Staf) |
-| Edge Function menjadi titik ketersediaan | Sesi yang sedang aktif tetap berjalan; hanya ganti pengguna dan buka kunci yang terhenti |
-| Offline | Ganti pengguna dan buka kunci butuh koneksi sampai M4 (A-03 butir 11) |
+| Edge Function menjadi titik ketersediaan | Sesi yang sedang aktif tetap berjalan; pergantian pengguna dan buka kunci terhenti |
+| Offline | Pergantian pengguna dan buka kunci butuh koneksi sampai M4 (A-03 butir 11) |
 | `handle_new_user` membuat toko placeholder untuk setiap akun internal | Trigger mengenali metadata penanda (kriteria spike 2); jadi bagian `PK-06b` |
 | Pembersih akun (`D-02`) menghapus akun internal | Pembersih mengecualikan akun bertanda internal |
 | Email sintetis tampil di layar | Layar tidak pernah menampilkan email akun internal |
@@ -627,7 +639,7 @@ void, empat baris financial ledger, dan dua baris idempotency.
 
 - `PK-06a`: PIN per akun di server (hash, verifikasi, kunci percobaan, ganti PIN sendiri, step-up); absensi memverifikasi PIN di server.
 - `PK-06s`: spike di atas.
-- `PK-06b`: Edge Function tambah dan nonaktifkan karyawan; akun internal; `handle_new_user` mengenali akun internal; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan; penyatuan absensi dan migrasi karyawan lama; PIN awal wajib ganti; pencabutan `UPDATE` pada `profiles.email` (`S-05`).
+- `PK-06b` (riwayat): Edge Function tambah dan nonaktifkan karyawan; akun internal; `handle_new_user` mengenali akun internal; satu layar Karyawan menggantikan Kelola Akses dan Kelola Karyawan; penyatuan absensi dan migrasi karyawan lama; PIN awal wajib ganti pada desain lama (direvisi melalui H1); pencabutan `UPDATE` pada `profiles.email` (`S-05`).
 - `PK-06c`: tabel dan pendaftaran perangkat, Pengaturan → Perangkat, masuk lewat nama + PIN, kunci otomatis dan durasinya.
 - Undangan email untuk orang yang sudah punya akun sendiri: kelas 2.
 
@@ -693,7 +705,9 @@ Lihat [review PK-06c](PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md).
   **tidak** terkunci di balik gate; server tetap menolak penjualan tanpa shift.
   Shift milik kasir lain → info; "Tutup paksa" hanya untuk `shift.manage`.
 
-## 9. Rencana paket kerja (usulan urutan)
+## 9. Rencana paket kerja PK (riwayat)
+
+Urutan PK di bawah adalah riwayat. Rencana aktif untuk revisi alur produk, UAT, dan PK-09 ada di [PLAN_ALUR_PRODUK.md](PLAN_ALUR_PRODUK.md).
 
 ```text
 PK-01 (M2D) -> PK-03 (Hardening) -> PK-06a (PIN) -> PK-02 (M2E Laporan Tutup Kasir)
@@ -720,7 +734,7 @@ PK-06s (spike) dikerjakan segera setelah PK-03 dan wajib lulus sebelum PK-06b di
 
 Catatan: PK-01 dan PK-02 juga dikenal sebagai **M2D** dan **M2E**; penamaan itu ditambahkan ke `ROADMAP.md` setelah dokumen ini disetujui. Isi keduanya ada di Lampiran F. Butir kelas 2 (bagian 7, termasuk `P-18`, `P-24`, `P-25`, `S-10`, `S-12`) belum dipaketkan; paketnya disusun setelah UAT.
 
-Alasan urutan: keamanan data sebelum ada karyawan nyata; PIN sebelum laporan tutup kasir karena tutup kasir meminta PIN; spike lebih awal karena hasilnya menentukan bentuk PK-06b dan PK-06c, dan bila gagal rencana identitas berubah; role sebelum karyawan dan onboarding karena keduanya bergantung pada matriks izin yang benar; onboarding sesudah perangkat terdaftar karena langkah 7 alurnya membuat PIN Owner dan mendaftarkan perangkat. **PO boleh mengubah urutan**, selama ketergantungan di kolom "Bergantung pada" dihormati.
+Alasan urutan saat itu: keamanan data sebelum ada karyawan nyata; PIN sebelum laporan tutup kasir karena tutup kasir meminta PIN; spike lebih awal karena hasilnya menentukan bentuk PK-06b dan PK-06c, dan bila gagal rencana identitas berubah; role sebelum karyawan dan onboarding karena keduanya bergantung pada matriks izin yang benar; onboarding sesudah perangkat terdaftar karena rancangan lama membuat PIN Owner dan mendaftarkan perangkat.
 
 ## 10. Batas paket (disalin ke setiap prompt pengerjaan)
 
@@ -752,14 +766,14 @@ Alasan urutan: keamanan data sebelum ada karyawan nyata; PIN sebelum laporan tut
 9. **[Dijawab 13 November]** Urutan paket di bagian 9 sudah sesuai.
 10. **[Dijawab sebagian, 13 November]** Layar Buka Kasir sudah diberikan PO (modal di atas layar POS yang diredupkan; Lampiran A). **Masih terbuka:** halaman Hak Akses per role dan layar input modal awal setelah tombol "Buka Kasir" (belum ada di zip maupun tangkapan layar PO).
 11. **[Dijawab 13 November]** Scanner barcode Bluetooth atau USB ditunda ke kelas 3.
-12. **[Dijawab 13 November]** `D-17`: karyawan dibuat Owner tanpa email; hanya Owner yang memakai email dan sandi; perangkat didaftarkan Owner; spike dulu.
+12. **[Dijawab 13 November]** `D-17`: karyawan dibuat Owner tanpa email; hanya Owner yang memakai email dan sandi; spike dulu. Aturan sambungan perangkat mengikuti `D-17` butir 1.
 13. **[Dijawab 13 November]** Durasi kunci otomatis default 5 menit, dapat diatur Owner di Pengaturan. Pilihan 1, 2, 5, 10, 15 menit atau mati.
-14. **[Dijawab 13 November]** PIN awal ditetapkan Owner dan wajib diganti karyawan saat pertama masuk.
-15. **[Dijawab 13 November]** Owner ikut masuk lewat nama + PIN setelah perangkat terdaftar; email dan sandi hanya untuk mendaftarkan perangkat dan pemulihan.
-16. **[Dijawab 13 November]** Aksi Owner paling sensitif (daftarkan atau cabut perangkat, ubah email atau sandi, reset PIN Owner) meminta kata sandi akun, walau Owner masuk lewat PIN.
+14. **[Riwayat, 13 November]** PIN awal ditetapkan Owner dan wajib diganti karyawan saat pertama masuk. Target baru ada di `D-13`.
+15. **[Dijawab 13 November]** Owner ikut masuk lewat nama + PIN setelah perangkat terhubung. Alur Masuk dan pemulihan mengikuti A-01 dan `D-13`.
+16. **[Dijawab 13 November]** Aksi Owner paling sensitif (cabut perangkat, ubah email atau kata sandi, reset PIN Owner) meminta kata sandi akun, walau Owner masuk lewat PIN. Syarat sambungan perangkat mengikuti K3 di `D-17`.
 17. **[Dijawab 13 November]** Jumlah perangkat terdaftar tanpa batas, dengan tampilan "terakhir dipakai" (satu akun Owner dapat mengelola banyak toko atau cabang).
 18. **[Dijawab 13 November]** Token perangkat berlaku sampai Owner mengeluarkan (logout) atau mencabutnya. Tanpa kedaluwarsa berkala.
-19. **[Dijawab 13 November]** Saat offline, hitung waktu diam untuk kunci otomatis berhenti sehingga aplikasi tidak terkunci. Ganti pengguna butuh online; verifikasi PIN lokal menunggu PK-09 (A-03 butir 11).
+19. **[Dijawab 13 November]** Saat offline, hitung waktu diam untuk kunci otomatis berhenti sehingga aplikasi tidak terkunci. Pergantian pengguna membutuhkan koneksi; verifikasi PIN lokal menunggu PK-09 (A-03 butir 11).
 20. **[Dijawab 13 November]** Spike `PK-06s` disetujui, dikerjakan saat jadwalnya tiba dengan approval deploy tersendiri.
 
 **Sisa yang benar-benar terbuka:** butir 3 (isi langkah 2/2 dan "Lama Beroperasi") dan butir 10 (Hak Akses per role dan layar input modal awal).
@@ -958,6 +972,7 @@ S4 menghapus fungsi spike dan memindahkan source ke
 | 0.17 | 17 November 2026 | PK-04b Fase A selesai diimplementasikan dan terverifikasi lokal (Flutter saja, tanpa migration): kebijakan 30 rute × 5 peran dengan pencocokan segmen, layar loading/error izin, katalog navigasi tunggal untuk drawer dan rail (`P-15`), refresh izin pada resume/polling, gate tombol per domain, Rekap Kas dua mode, dan Settings tanpa bagian terlarang. Tindak lanjut review fresh-context menutup 3 major + 5 minor: urutan gate `hasError` → cold start, gate `hasError` eksplisit di seluruh helper izin, coordinator refresh dipindah ke `PermissionRefreshHost` di atas router (rute di luar `ShellRoute` ikut ter-refresh, polling tidak berganda), Rekap Kas loading/error dengan retry, in-flight guard cabang, dan shift `opened_by` NULL sebagai penutupan paksa. `flutter analyze` 0 isu, `flutter test` **846/846**, test khusus PK-04b **357/357** pada 25 berkas, PGlite tetap **358/358**, `build:fresh` dan `smoke:fresh` PASS, `flutter build apk --debug` exit 0. `P-15`, `P-22`, `S-07`, dan `S-09` ditandai selesai untuk sisi Flutter. Keterbatasan: widget test, bukan perangkat nyata; tidak ada JWT/RLS hosted nyata, uji perangkat, atau UAT per peran. |
 | 0.18 | 20 November 2026 | PK-06b dan PK-06c Fase A+B selesai serta **deployed ke `Etoong Dev`**; hosted **29/29** migration sampai `20261120000000_phase2_16_registered_devices.sql`. PK-06b (19 November): karyawan tanpa email, RPC tim, Edge Function `create/activate/deactivate/migrate-employee`, smoke hosted 14/14. PK-06c (20 November): backup `20261120_135011` (256 berkas, validasi 0 masalah), push tepat satu migration (SHA-256 `b06be093…` sama dengan lokal), `device-login` + `device-employees` ACTIVE (`verify_jwt=false`), smoke tulis hosted **9/9**: sesi diikat server, ganti pengguna mencabut sesi lama dan menghapus baris `auth.sessions`, penjagaan tulis `42501` untuk sesi dicabut/internal tanpa catatan, batas aplikasi 429 pada login ke-26 dan ambang GoTrue 429 pada verifikasi ke-31 diukur terpisah. Regresi hosted v2 21/21, phase45 29/29, enforce 9/9, pk04a 10/10, pk06a 9/9, pk02 18/18. Gate lokal: analyze 0 isu, Flutter 892/892, PGlite 452/452, Edge 56/56. Build aplikasi baru belum dirilis; `OPS-ROLLOUT.T1`, device tested, dan UAT belum; status bukan `production ready`. |
 | 0.19 | 21 November 2026 | PK-08 Fase A+B selesai; **deployed ke `Etoong Dev`** (migration ke-32, `20261123000000_phase2_19_product_lifecycle.sql`, SHA-256 `5dcef2f777ff1a99e4a497909225897fd4243f9751cbf90c8b403d1bf6ac0fdd`). Hosted **32/32** migration, 42 tabel, 202 fungsi, seed peran 78 (`products.delete` hanya owner/manager), kategori INSERT/UPDATE/DELETE dan produk DELETE tertutup dari klien, 41 dari 42 tabel identik baseline. Backup `20261121_133811_pra_pk08` (300 berkas, checksum cocok), dry-run dan push tepat satu migration (`seeds: []`, `roles: []`), smoke tulis Lapis 2 lima PASS dengan fixture dibersihkan ke 0, Lapis 3 tidak dijalankan karena persetujuan tambahan tidak diberikan. Build aplikasi baru belum dirilis; bukan device tested, UAT passed, atau production ready. |
+| 0.20 | 25 November 2026 | P0 mencatat keputusan alur masuk, PIN bawaan, sesi kasir, kode pasang, dan penugasan Kasir dari `ALUR_PRODUK.md`. Tidak ada perubahan implementasi. |
 
 ## Lampiran F. Keputusan yang sudah disepakati untuk PK-01 (M2D) dan PK-02 (M2E)
 
