@@ -17,6 +17,7 @@ import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
+import 'widgets/cart_quick_cash_row.dart';
 import 'widgets/cart_item_list.dart';
 import 'widgets/cart_payment_method_tab.dart';
 import 'widgets/cart_action_button.dart';
@@ -550,49 +551,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         const SizedBox(height: 8),
 
                         // Quick Cash Suggestions Row
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: cartQuickCashSuggestions(grandTotal).map((
-                            amount,
-                          ) {
-                            final isPas = amount == grandTotal;
-                            final isSelected = _receivedAmount == amount;
-                            final label = isPas
-                                ? 'Pas (${formatCurrency(amount)})'
-                                : formatCurrency(amount);
-
-                            return InkWell(
-                              onTap: () => _updateAmount(amount),
-                              borderRadius: BorderRadius.circular(8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? CartColors.navyPrimary
-                                      : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: isSelected ? CartColors.navyPrimary : CartColors.border,
-                                  ),
-                                ),
-                                child: Text(
-                                  label,
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : CartColors.navyPrimary,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
+                        CartQuickCashRow(
+                          suggestions: cartQuickCashSuggestions(grandTotal),
+                          grandTotal: grandTotal,
+                          receivedAmount: _receivedAmount,
+                          onAmountSelected: _updateAmount,
                         ),
                         const SizedBox(height: 10),
                       ],
