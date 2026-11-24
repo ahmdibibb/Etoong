@@ -8,7 +8,6 @@ import '../../utils/currency_formatter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/product_provider.dart';
-import 'widgets/cart_item_tile.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/report_provider.dart';
@@ -18,6 +17,7 @@ import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
+import 'widgets/cart_item_list.dart';
 import 'widgets/cart_payment_method_tab.dart';
 import 'widgets/cart_action_button.dart';
 import 'widgets/cart_print_options_sheet.dart';
@@ -354,30 +354,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         ],
                       ),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-                      itemCount: cart.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final item = cart[index];
-                        return CartItemTile(
-                          item: item,
-                          isInactive: blockedProducts.contains(item.product.id),
-                          onAdd: blockedProducts.contains(item.product.id)
-                              ? null
-                              : () => ref
-                                    .read(cartProvider.notifier)
-                                    .addItem(
-                                      item.product,
-                                      checkStock:
-                                          settings.inventoryEnabled &&
-                                          item.product.trackStock,
-                                      availableStock: item.product.currentStock,
-                                    ),
-                          onRemove: () => _handleRemoveItem(item.product),
-                        );
-                      },
+                  : CartItemList(
+                      cart: cart,
+                      blockedProducts: blockedProducts,
+                      onAdd: (product) => ref
+                          .read(cartProvider.notifier)
+                          .addItem(
+                            product,
+                            checkStock:
+                                settings.inventoryEnabled && product.trackStock,
+                            availableStock: product.currentStock,
+                          ),
+                      onRemove: _handleRemoveItem,
                     ),
             ),
 
