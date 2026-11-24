@@ -266,7 +266,16 @@ class ReceiptBluetoothPrinter {
       _printRow(bluetooth, 'Order Mode', resolvedOrder, maxCols);
     }
     _printRow(bluetooth, 'Metode Bayar', method, maxCols);
-    _printRow(bluetooth, 'Status', 'LUNAS', maxCols);
+    final hasCashShortfall =
+        PaymentMethods.isCash(method) &&
+        receivedAmount != null &&
+        (changeAmount ?? 0) < 0;
+    _printRow(
+      bluetooth,
+      'Status',
+      hasCashShortfall ? 'KURANG BAYAR' : 'LUNAS',
+      maxCols,
+    );
 
     bluetooth.printCustom(_divider(maxCols), 0, 1);
 
@@ -331,7 +340,12 @@ class ReceiptBluetoothPrinter {
         formatCurrency(receivedAmount),
         maxCols,
       );
-      _printRow(bluetooth, 'Kembalian', formatCurrency(changeAmount), maxCols);
+      _printRow(
+        bluetooth,
+        hasCashShortfall ? 'Kekurangan' : 'Kembalian',
+        formatCurrency(changeAmount.abs()),
+        maxCols,
+      );
     }
 
     bluetooth.printCustom(_divider(maxCols), 0, 1);

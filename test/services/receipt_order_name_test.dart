@@ -191,6 +191,23 @@ void main() {
   });
 
   group('printer Bluetooth', () {
+    test('mencetak kekurangan tunai, bukan kembalian negatif', () async {
+      final printed = _printedLines();
+      await ReceiptBluetoothPrinter.printBluetooth(
+        _tx(),
+        _settings(),
+        'Tunai',
+        25000,
+        0,
+        receivedAmount: 21000,
+        changeAmount: -4000,
+      );
+
+      expect(printed, contains(matches(r'^Kekurangan\s+Rp 4\.000$')));
+      expect(printed, contains(matches(r'^Status\s+KURANG BAYAR$')));
+      expect(printed.join('\n'), isNot(contains('Kembalian')));
+    });
+
     test('tiket dapur tanpa nama pesanan tidak mencetak Dine In', () async {
       final printed = _printedLines();
 
@@ -249,6 +266,22 @@ void main() {
   });
 
   group('printer PDF', () {
+    test('memuat kekurangan tunai, bukan kembalian negatif', () async {
+      final doc = ReceiptPdfPrinter.buildReceiptDocument(
+        _tx(),
+        _settings(),
+        'Tunai',
+        25000,
+        0,
+        receivedAmount: 21000,
+        changeAmount: -4000,
+      );
+
+      final text = _pdfText(await doc.save());
+      expect(text, contains('Kekurangan Rp 4.000'));
+      expect(text, isNot(contains('Kembalian')));
+    });
+
     test('tiket dapur tanpa nama pesanan tidak memuat Dine In', () async {
       final doc = ReceiptPdfPrinter.buildReceiptDocument(
         _tx(),

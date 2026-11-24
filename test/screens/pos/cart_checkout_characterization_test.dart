@@ -354,8 +354,26 @@ void main() {
     expect(find.text('Rp 62.000'), findsOneWidget);
     expect(find.text('Rp 6.200'), findsOneWidget);
     expect(find.text('2x Kopi Harga Server'), findsOneWidget);
-    // KARAKTERISASI: kembalian memakai total klien, bukan total struk server.
-    expect(find.text('Rp 14.000'), findsOneWidget);
+    expect(find.text('Kembali'), findsOneWidget);
+    expect(find.text('Rp 11.800'), findsOneWidget);
+    expect(find.text('Rp 14.000'), findsNothing);
+  });
+
+  testWidgets('C0.1 struk menampilkan kekurangan jika total server lebih tinggi', (
+    tester,
+  ) async {
+    await _pumpCart(tester, _Sales());
+    await _enterCash(tester, '66000');
+
+    await tester.tap(_pay);
+    await tester.pumpAndSettle();
+
+    expect(_receipt, findsOneWidget);
+    expect(find.text('Kekurangan'), findsOneWidget);
+    expect(find.text('Rp 2.200'), findsOneWidget);
+    expect(find.text('Kurang Bayar'), findsOneWidget);
+    expect(find.text('Kembali'), findsNothing);
+    expect(find.textContaining('LUNAS'), findsNothing);
   });
 
   for (final cash in ['80000', '55000']) {

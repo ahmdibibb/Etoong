@@ -98,6 +98,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
   final String method;
   final SettingsState settings;
   final int? receivedAmount;
+
+  /// Selisih uang diterima dan total struk; nilai negatif berarti kurang bayar.
   final int? changeAmount;
   final bool isBill;
   final bool isPreviewOnly;
@@ -137,6 +139,10 @@ class ReceiptPreviewDialog extends StatelessWidget {
       (sum, item) => sum + item.quantity,
     );
     final effectiveType = _effectiveType;
+    final hasCashShortfall =
+        PaymentMethods.isCash(method) &&
+        receivedAmount != null &&
+        (changeAmount ?? 0) < 0;
 
     // Paper width constraints
     final double maxPaperWidth = settings.paperSize == '80mm' ? 410.0 : 350.0;
@@ -152,8 +158,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
       badgeBg = const Color(0xFFF8FAFC);
       badgeBorder = const Color(0xFFCBD5E1);
       badgeTextColor = ReceiptPreviewPalette.navy;
-    } else if (effectiveType == 'Tagihan') {
-      statusBadge = 'Belum Lunas';
+    } else if (effectiveType == 'Tagihan' || hasCashShortfall) {
+      statusBadge = effectiveType == 'Tagihan' ? 'Belum Lunas' : 'Kurang Bayar';
       badgeBg = const Color(0xFFFFFBEB);
       badgeBorder = const Color(0xFFFDE68A);
       badgeTextColor = const Color(0xFFD97706);

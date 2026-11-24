@@ -1892,7 +1892,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     String method,
     SettingsState settings, {
     int? receivedAmount,
-    int? changeAmount,
   }) async {
     final userId = ref.read(currentUserProvider)?.id;
     if (ref.read(blockedCartProductIdsProvider).isNotEmpty) {
@@ -2031,7 +2030,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           method: method,
           settings: settings,
           receivedAmount: receivedAmount,
-          changeAmount: changeAmount,
+          changeAmount: receivedAmount == null
+              ? null
+              : receivedAmount - transaction.totalAmount,
           cashierName: cashierDisplayName,
           orderName: activeOrderName,
         );
@@ -2099,12 +2100,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         );
         return;
       }
-      final changeAmount = _receivedAmount - total;
       _processPayment(
         PaymentMethods.tunaiLabel,
         settings,
         receivedAmount: _receivedAmount,
-        changeAmount: changeAmount,
       );
     } else {
       final isEdc = _selectedPaymentMethod == PaymentMethods.edcLabel;

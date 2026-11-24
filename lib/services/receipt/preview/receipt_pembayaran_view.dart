@@ -41,6 +41,12 @@ class ReceiptPembayaranView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cashBalance = changeAmount ?? 0;
+    final hasCashShortfall =
+        PaymentMethods.isCash(method) &&
+        receivedAmount != null &&
+        cashBalance < 0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -84,7 +90,6 @@ class ReceiptPembayaranView extends StatelessWidget {
 
         const ThermalDashedDivider(verticalPadding: 8),
 
-        // Pembayaran Lunas Box Stamp
         Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3.5),
@@ -95,9 +100,11 @@ class ReceiptPembayaranView extends StatelessWidget {
                 width: 1.2,
               ),
             ),
-            child: const Text(
-              'BUKTI PEMBAYARAN (LUNAS)',
-              style: TextStyle(
+            child: Text(
+              hasCashShortfall
+                  ? 'BUKTI PEMBAYARAN'
+                  : 'BUKTI PEMBAYARAN (LUNAS)',
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 color: ReceiptPreviewPalette.paperInk,
@@ -260,8 +267,8 @@ class ReceiptPembayaranView extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           MockupReceiptRow(
-            'Kembali',
-            formatCurrency(changeAmount ?? 0),
+            hasCashShortfall ? 'Kekurangan' : 'Kembali',
+            formatCurrency(cashBalance.abs()),
             isBold: true,
             isMono: true,
           ),

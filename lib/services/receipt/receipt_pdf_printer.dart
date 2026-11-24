@@ -379,7 +379,10 @@ class ReceiptPdfPrinter {
                   PaymentMethods.tunaiLabel,
                   formatCurrency(receivedAmount),
                 ),
-                _pdfRow('Kembalian', formatCurrency(changeAmount)),
+                _pdfRow(
+                  changeAmount < 0 ? 'Kekurangan' : 'Kembalian',
+                  formatCurrency(changeAmount.abs()),
+                ),
               ],
 
               pw.SizedBox(height: 12),
