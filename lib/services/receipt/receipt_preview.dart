@@ -9,6 +9,7 @@ import 'receipt_pdf_printer.dart';
 import 'receipt_bluetooth_printer.dart';
 import '../../config/app_constants.dart';
 import '../../utils/date_format.dart';
+import 'preview/receipt_preview_palette.dart';
 import 'receipt_text.dart';
 
 class ReceiptPreview {
@@ -287,15 +288,6 @@ class ReceiptPreviewDialog extends StatelessWidget {
     this.orderName,
   });
 
-  // Solid Slate Navy Design System
-  static const Color _bgCanvas = Color(0xFFF1F5F9);
-  static const Color _surface = Colors.white;
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _navy = Color(0xFF0F172A);
-  static const Color _textMuted = Color(0xFF64748B);
-  static const Color _paperInk = Color(0xFF0F172A);
-  static const Color _paperSubInk = Color(0xFF475569);
-
   String get _effectiveType {
     if (receiptType == 'Dapur') return 'Dapur';
     if (isBill || receiptType == 'Tagihan') return 'Tagihan';
@@ -328,7 +320,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
       statusBadge = 'Pesanan Dapur';
       badgeBg = const Color(0xFFF8FAFC);
       badgeBorder = const Color(0xFFCBD5E1);
-      badgeTextColor = _navy;
+      badgeTextColor = ReceiptPreviewPalette.navy;
     } else if (effectiveType == 'Tagihan') {
       statusBadge = 'Belum Lunas';
       badgeBg = const Color(0xFFFFFBEB);
@@ -342,7 +334,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
     }
 
     return Dialog.fullscreen(
-      backgroundColor: _bgCanvas,
+      backgroundColor: ReceiptPreviewPalette.bgCanvas,
       child: SafeArea(
         child: Column(
           children: [
@@ -350,15 +342,15 @@ class ReceiptPreviewDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: const BoxDecoration(
-                color: _surface,
-                border: Border(bottom: BorderSide(color: _border)),
+                color: ReceiptPreviewPalette.surface,
+                border: Border(bottom: BorderSide(color: ReceiptPreviewPalette.border)),
               ),
               child: Row(
                 children: [
                   IconButton(
                     icon: const Icon(
                       Icons.close_rounded,
-                      color: _navy,
+                      color: ReceiptPreviewPalette.navy,
                       size: 22,
                     ),
                     onPressed: () => Navigator.pop(context),
@@ -376,7 +368,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                             fontFamily: 'Inter',
                             fontSize: 16.5,
                             fontWeight: FontWeight.w700,
-                            color: _navy,
+                            color: ReceiptPreviewPalette.navy,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -386,7 +378,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                             fontFamily: 'Inter',
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: _textMuted,
+                            color: ReceiptPreviewPalette.textMuted,
                           ),
                         ),
                       ],
@@ -493,9 +485,9 @@ class ReceiptPreviewDialog extends StatelessWidget {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: _surface,
+                            color: ReceiptPreviewPalette.surface,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _border),
+                            border: Border.all(color: ReceiptPreviewPalette.border),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -505,7 +497,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                   const Icon(
                                     Icons.print_outlined,
                                     size: 16,
-                                    color: _navy,
+                                    color: ReceiptPreviewPalette.navy,
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
@@ -516,7 +508,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                       fontFamily: 'Inter',
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: _navy,
+                                      color: ReceiptPreviewPalette.navy,
                                     ),
                                   ),
                                 ],
@@ -544,7 +536,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                       fontWeight: FontWeight.w600,
                                       color: isPrinterConfigured
                                           ? const Color(0xFF16A34A)
-                                          : _textMuted,
+                                          : ReceiptPreviewPalette.textMuted,
                                     ),
                                   ),
                                 ],
@@ -563,8 +555,8 @@ class ReceiptPreviewDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: const BoxDecoration(
-                color: _surface,
-                border: Border(top: BorderSide(color: _border)),
+                color: ReceiptPreviewPalette.surface,
+                border: Border(top: BorderSide(color: ReceiptPreviewPalette.border)),
               ),
               child: Center(
                 child: ConstrainedBox(
@@ -629,7 +621,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                 ),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: _navy,
+                                backgroundColor: ReceiptPreviewPalette.navy,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 13,
@@ -662,7 +654,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               icon: const Icon(
                                 Icons.picture_as_pdf_outlined,
                                 size: 18,
-                                color: _navy,
+                                color: ReceiptPreviewPalette.navy,
                               ),
                               label: const Text(
                                 'Simpan PDF',
@@ -670,12 +662,12 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                   fontFamily: 'Inter',
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: _navy,
+                                  color: ReceiptPreviewPalette.navy,
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
                                 backgroundColor: const Color(0xFFF8FAFC),
-                                side: const BorderSide(color: _border),
+                                side: const BorderSide(color: ReceiptPreviewPalette.border),
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 13,
                                 ),
@@ -699,7 +691,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                                 ? Icons.close_rounded
                                 : Icons.done_all_rounded,
                             size: 17,
-                            color: _textMuted,
+                            color: ReceiptPreviewPalette.textMuted,
                           ),
                           label: Text(
                             isPreviewOnly
@@ -709,7 +701,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                               fontFamily: 'Inter',
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: _textMuted,
+                              color: ReceiptPreviewPalette.textMuted,
                             ),
                           ),
                           style: TextButton.styleFrom(
@@ -739,7 +731,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
-              color: _paperInk,
+              color: ReceiptPreviewPalette.paperInk,
               letterSpacing: 0.8,
               fontFamily: 'monospace',
             ),
@@ -753,7 +745,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
-              color: _paperSubInk,
+              color: ReceiptPreviewPalette.paperSubInk,
               letterSpacing: 0.8,
               fontFamily: 'monospace',
             ),
@@ -769,7 +761,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: _paperInk, width: 1.2),
+            border: Border.all(color: ReceiptPreviewPalette.paperInk, width: 1.2),
           ),
           child: Column(
             children: [
@@ -779,7 +771,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    color: _paperInk,
+                    color: ReceiptPreviewPalette.paperInk,
                     letterSpacing: 0.8,
                   ),
                   textAlign: TextAlign.center,
@@ -790,7 +782,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: _paperSubInk,
+                  color: ReceiptPreviewPalette.paperSubInk,
                   fontFamily: 'monospace',
                 ),
                 textAlign: TextAlign.center,
@@ -842,7 +834,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: _paperInk,
+                        color: ReceiptPreviewPalette.paperInk,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -862,7 +854,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: _paperInk,
+                          color: ReceiptPreviewPalette.paperInk,
                           height: 1.2,
                         ),
                       ),
@@ -888,7 +880,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _paperSubInk,
+                          color: ReceiptPreviewPalette.paperSubInk,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -929,7 +921,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     width: 14,
                     height: 14,
                     decoration: BoxDecoration(
-                      border: Border.all(color: _paperInk, width: 1.2),
+                      border: Border.all(color: ReceiptPreviewPalette.paperInk, width: 1.2),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -939,7 +931,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: _paperInk,
+                      color: ReceiptPreviewPalette.paperInk,
                     ),
                   ),
                 ],
@@ -950,11 +942,11 @@ class ReceiptPreviewDialog extends StatelessWidget {
                 children: [
                   Text(
                     'Koki / Barista:',
-                    style: TextStyle(fontSize: 10, color: _paperSubInk),
+                    style: TextStyle(fontSize: 10, color: ReceiptPreviewPalette.paperSubInk),
                   ),
                   Text(
                     '____________________',
-                    style: TextStyle(fontSize: 10, color: _paperSubInk),
+                    style: TextStyle(fontSize: 10, color: ReceiptPreviewPalette.paperSubInk),
                   ),
                 ],
               ),
@@ -969,7 +961,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: _paperSubInk,
+              color: ReceiptPreviewPalette.paperSubInk,
               letterSpacing: 0.8,
               fontFamily: 'monospace',
             ),
@@ -999,7 +991,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
-              color: _paperInk,
+              color: ReceiptPreviewPalette.paperInk,
               letterSpacing: 0.6,
             ),
             textAlign: TextAlign.center,
@@ -1010,14 +1002,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
           settings.storeAddress.isNotEmpty
               ? settings.storeAddress
               : 'Jl. Sudirman No. 42, Senayan, Jakarta Selatan',
-          style: const TextStyle(fontSize: 11, color: _paperSubInk),
+          style: const TextStyle(fontSize: 11, color: ReceiptPreviewPalette.paperSubInk),
           textAlign: TextAlign.center,
         ),
         if (settings.storePhone.isNotEmpty) ...[
           const SizedBox(height: 1),
           Text(
             'Telp: ${settings.storePhone}',
-            style: const TextStyle(fontSize: 11, color: _paperSubInk),
+            style: const TextStyle(fontSize: 11, color: ReceiptPreviewPalette.paperSubInk),
             textAlign: TextAlign.center,
           ),
         ],
@@ -1030,14 +1022,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3.5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: _paperInk, width: 1.2),
+              border: Border.all(color: ReceiptPreviewPalette.paperInk, width: 1.2),
             ),
             child: const Text(
               'STRUK TAGIHAN (BILL)',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: _paperInk,
+                color: ReceiptPreviewPalette.paperInk,
                 letterSpacing: 0.8,
                 fontFamily: 'monospace',
               ),
@@ -1101,7 +1093,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: _paperInk,
+                          color: ReceiptPreviewPalette.paperInk,
                         ),
                       ),
                     ),
@@ -1111,7 +1103,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: _paperInk,
+                        color: ReceiptPreviewPalette.paperInk,
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -1124,7 +1116,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     '@ ${formatCurrency(item.productPrice)}',
                     style: const TextStyle(
                       fontSize: 11,
-                      color: _paperSubInk,
+                      color: ReceiptPreviewPalette.paperSubInk,
                       fontFamily: 'monospace',
                     ),
                   ),
@@ -1170,7 +1162,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: _paperInk,
+                color: ReceiptPreviewPalette.paperInk,
                 letterSpacing: 0.6,
               ),
             ),
@@ -1179,7 +1171,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
-                color: _paperInk,
+                color: ReceiptPreviewPalette.paperInk,
               ),
             ),
           ],
@@ -1203,13 +1195,13 @@ class ReceiptPreviewDialog extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
-                  color: _paperInk,
+                  color: ReceiptPreviewPalette.paperInk,
                 ),
               ),
               const SizedBox(height: 3),
               const Text(
                 'Silakan lakukan pembayaran di Kasir.',
-                style: TextStyle(fontSize: 10.5, color: _paperSubInk),
+                style: TextStyle(fontSize: 10.5, color: ReceiptPreviewPalette.paperSubInk),
               ),
               if (settings.bankName.isNotEmpty &&
                   settings.bankAccount.isNotEmpty) ...[
@@ -1218,14 +1210,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
                   'Transfer: ${settings.bankName} ${settings.bankAccount}',
                   style: const TextStyle(
                     fontSize: 10,
-                    color: _paperInk,
+                    color: ReceiptPreviewPalette.paperInk,
                     fontFamily: 'monospace',
                   ),
                 ),
                 if (settings.bankAccountHolder.isNotEmpty)
                   Text(
                     'a.n. ${settings.bankAccountHolder}',
-                    style: const TextStyle(fontSize: 9.5, color: _paperSubInk),
+                    style: const TextStyle(fontSize: 9.5, color: ReceiptPreviewPalette.paperSubInk),
                   ),
               ],
               const SizedBox(height: 3),
@@ -1250,7 +1242,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               : 'Harap periksa kembali pesanan Anda sebelum membayar.\nTerima kasih atas kunjungan Anda!',
           style: const TextStyle(
             fontSize: 11,
-            color: _paperSubInk,
+            color: ReceiptPreviewPalette.paperSubInk,
             height: 1.3,
           ),
           textAlign: TextAlign.center,
@@ -1278,7 +1270,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
-              color: _paperInk,
+              color: ReceiptPreviewPalette.paperInk,
               letterSpacing: 0.6,
             ),
             textAlign: TextAlign.center,
@@ -1289,14 +1281,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
           settings.storeAddress.isNotEmpty
               ? settings.storeAddress
               : 'Jl. Sudirman No. 42, Senayan, Jakarta Selatan',
-          style: const TextStyle(fontSize: 11, color: _paperSubInk),
+          style: const TextStyle(fontSize: 11, color: ReceiptPreviewPalette.paperSubInk),
           textAlign: TextAlign.center,
         ),
         if (settings.storePhone.isNotEmpty) ...[
           const SizedBox(height: 1),
           Text(
             'Telp: ${settings.storePhone}',
-            style: const TextStyle(fontSize: 11, color: _paperSubInk),
+            style: const TextStyle(fontSize: 11, color: ReceiptPreviewPalette.paperSubInk),
             textAlign: TextAlign.center,
           ),
         ],
@@ -1309,14 +1301,14 @@ class ReceiptPreviewDialog extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3.5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: _paperInk, width: 1.2),
+              border: Border.all(color: ReceiptPreviewPalette.paperInk, width: 1.2),
             ),
             child: const Text(
               'BUKTI PEMBAYARAN (LUNAS)',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: _paperInk,
+                color: ReceiptPreviewPalette.paperInk,
                 letterSpacing: 0.8,
                 fontFamily: 'monospace',
               ),
@@ -1372,7 +1364,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: _paperInk,
+                          color: ReceiptPreviewPalette.paperInk,
                         ),
                       ),
                     ),
@@ -1382,7 +1374,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: _paperInk,
+                        color: ReceiptPreviewPalette.paperInk,
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -1395,7 +1387,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
                     '@ ${formatCurrency(item.productPrice)}',
                     style: const TextStyle(
                       fontSize: 11,
-                      color: _paperSubInk,
+                      color: ReceiptPreviewPalette.paperSubInk,
                       fontFamily: 'monospace',
                     ),
                   ),
@@ -1441,7 +1433,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
-                color: _paperInk,
+                color: ReceiptPreviewPalette.paperInk,
                 letterSpacing: 0.6,
               ),
             ),
@@ -1450,7 +1442,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w900,
-                color: _paperInk,
+                color: ReceiptPreviewPalette.paperInk,
               ),
             ),
           ],
@@ -1501,7 +1493,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
               : 'Terima kasih atas kunjungan Anda!\nBarang yang sudah dibeli tidak dapat ditukar atau dikembalikan.',
           style: const TextStyle(
             fontSize: 11,
-            color: _paperSubInk,
+            color: ReceiptPreviewPalette.paperSubInk,
             height: 1.3,
           ),
           textAlign: TextAlign.center,
@@ -1518,7 +1510,7 @@ class ReceiptPreviewDialog extends StatelessWidget {
           style: TextStyle(
             fontSize: 9.5,
             fontFamily: 'monospace',
-            color: _paperSubInk,
+            color: ReceiptPreviewPalette.paperSubInk,
           ),
           textAlign: TextAlign.center,
         ),
