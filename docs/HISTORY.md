@@ -92,6 +92,7 @@ Kelas yang dikeluarkan dari file besar (file layar tetap di path lama):
 | `screens/reports/report_screen.dart` | `Report{HeaderAction,HistoryNotice,Loading,Error,Empty}` di `screens/reports/widgets/` |
 | `screens/reports/widgets/report_dimension_filter.dart` | `ReportFilterSheet` dan `ReportFilterOption` di `screens/reports/widgets/report_filter_sheet.dart` |
 | `screens/dashboard/widgets/transaction_detail_sheet.dart` | `VoidPinPrompt` dan `VoidReasonDialog` di `screens/dashboard/widgets/void_*.dart` |
+| `screens/pos/cart_screen.dart` | `Cart{Colors,ClearConfirmDialog,SaveOrderSheet,PrintOptionsSheet,ActionButton,PaymentMethodTab,ItemList,QuickCashRow,PriceSummary,TabletFrame}` di `screens/pos/widgets/cart_*.dart` |
 
 Dokumen PK dan rencana lama tetap memakai path saat dokumen itu ditulis; gunakan tabel ini untuk menelusurinya.
 
@@ -112,6 +113,16 @@ Branch `refactor/receipt-preview`, berbasis `68f5c55`. `receipt_preview.dart` ti
 | `services/receipt/receipt_preview.dart` | `ReceiptDapurView`, `ReceiptTagihanView`, `ReceiptPembayaranView`, `ReceiptPreviewHeaderBar`, `ReceiptPaper`, `ReceiptPrinterStatusBar`, `ReceiptPreviewActions` di `services/receipt/preview/`; `ReceiptPreviewPalette` di `services/receipt/preview/receipt_preview_palette.dart`; data contoh di `services/receipt/preview/receipt_sample_data.dart`. Tiga helper teks (`resolveReceiptCashierName`, `extractReceiptItemNote`, `extractReceiptCleanName`) pindah ke `services/receipt/receipt_text.dart`. Hanya `resolveReceiptCashierName` yang dipakai bersama printer PDF dan Bluetooth; `extractReceiptItemNote` dan `extractReceiptCleanName` hanya dipakai `ReceiptDapurView`. |
 
 `ReceiptPaper` menerima isi kertas sebagai `child` supaya tidak perlu tahu jenis struknya; urutan anak `SingleChildScrollView` tetap `ReceiptPaper` → `SizedBox(height: 12)` → `ReceiptPrinterStatusBar`. `ReceiptPreviewActions` tetap memanggil `ReceiptBluetoothPrinter.printBluetooth` dan `ReceiptPdfPrinter.printPdf` dengan argumen dan urutan yang sama; `Navigator.pop` tetap dijalankan dialog lewat callback `onClose` dan `onDone`, jadi jumlah pemanggilan pop di kode tidak berubah (dua).
+
+## Pemecahan layar Keranjang POS
+
+Branch `refactor/cart-screen`, berbasis `88a7d66`. `cart_screen.dart` turun dari 2.084 ke 1.285 baris tak kosong; sisa terbesarnya adalah `build` (696 baris) dan `_processPayment` (154 baris) yang memang tidak dipecah. Semua kelas baru adalah `StatelessWidget` di `screens/pos/widgets/`; tidak ada `State` yang ikut pindah.
+
+| File asal | Kelas baru dan lokasinya |
+|---|---|
+| `screens/pos/cart_screen.dart` | `CartColors` (`cart_colors.dart`, palet privat yang dipakai bersama), `CartClearConfirmDialog`, `CartSaveOrderSheet`, `CartPrintOptionsSheet`, `CartActionButton`, `CartPaymentMethodTab`, `CartItemList`, `CartQuickCashRow`, `CartPriceSummary`, `CartTabletFrame` di `screens/pos/widgets/cart_*.dart` |
+
+Yang sengaja tetap di `_CartScreenState`: `_confirmClearCart`, `_saveCurrentOrder`, `_showPrintOptions`, `_printBill`, `_processPayment`, `_handlePaymentSubmit`, `_handleRemoveItem`, `_updateAmount`, `_resetDiscountIfForbidden`, `dispose`, kelima `setState`, dan semua `ref.watch`. `StatefulBuilder` tetap di `_saveCurrentOrder` pada posisi semula dan menerima `TextEditingController` yang sama, jadi controller dibuat dan di-dispose persis seperti sebelumnya. `Navigator.pop` berkurang dari 17 menjadi 15 karena dua `pop` yang dulu ditulis inline di dalam builder sekarang menjadi isi callback `onCancel`/`onPrintBill`; jumlah pemanggilan saat runtime tidak berubah.
 
 ## Konsolidasi 11 November 2026
 

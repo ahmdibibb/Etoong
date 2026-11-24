@@ -887,6 +887,25 @@ Setelah golden sementara dihapus, suite berisi 1.210 lulus dan 18 dilewati; `flu
 
 Branch `refactor/rekap-kas-hardening` menambah satu test regresi geser untuk daftar ponsel: terarah 105 lulus, suite 1.211 lulus dan 18 dilewati.
 
+## Pemecahan layar Keranjang POS
+
+`screens/pos/cart_screen.dart`: 2.084 → 1.285 baris tak kosong. Sepuluh file baru berisi 13–297 baris tak kosong, semuanya `StatelessWidget`; tidak ada `State` yang ikut pindah. Sisa terbesar adalah `build` (696 baris), `_processPayment` (154 baris), `_saveCurrentOrder` (106 baris), dan `_handlePaymentSubmit` (100 baris) — keempatnya sengaja tidak dipecah.
+
+Pemecahan mengikuti `.superpowers/prompt-split-large-files.md` §7.3: B1–B3 memindahkan isi dialog dan sheet, C1–C6 memindahkan potongan `build`. Semua `ref.watch`, kelima `setState`, `_resetDiscountIfForbidden`, dan urutan `await`/`mounted` tetap di `_CartScreenState`. `StatefulBuilder` tetap di `_saveCurrentOrder` pada posisi semula dengan `TextEditingController` yang sama, jadi pembuatan dan `dispose` controller tidak berubah.
+
+| Gate sebelum golden dihapus | Hasil |
+|---|---|
+| `flutter analyze` | 0 isu |
+| `flutter test test/screens/pos/` | 71 lulus |
+| `flutter test test/_refactor_guard/` | 4 golden lulus tanpa `--update-goldens` |
+| `flutter test` | 1.315 lulus, 18 dilewati (A14b), 0 gagal |
+| `bash tool/verify.sh` (Git Bash) | exit 0; redaction guard OK; 1.315 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run build:fresh` | PASS, 47 file sumber, 42 tabel, 202 fungsi, 78 RPC dipakai `lib/`; `complete_fresh_setup.sql` identik (SHA-256 sama) |
+| `flutter build apk --debug` | exit 0 |
+| `git diff --check` | bersih |
+
+Test regresi `test/screens/pos/cart_widget_regression_test.dart` mematok tiga hal yang tidak terlihat dari golden: aksi produk tetap benar setelah urutan item berubah, identitas `TextEditingController` uang tunai bertahan saat metode pembayaran diganti, dan controller sheet nama pesanan sama selama sheet terbuka lalu baru saat dibuka lagi. Test karakterisasi checkout (`cart_checkout_characterization_test.dart`) tetap ada.
+
 ## Evidence historis
 
 Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted multi-register 21/21, responsive 43/43, dan fresh snapshot/smoke lulus. Flutter 319/319 serta analyzer bersih merupakan run sebelumnya dan telah digantikan oleh evidence lokal terbaru di atas.
@@ -897,7 +916,7 @@ Laporan sebelum konsolidasi mencatat Phase 3 database suite 138/138, targeted mu
 - Pratinjau, PDF, dan Bluetooth menampilkan kembalian berdasarkan total transaksi yang dikembalikan server. Jika uang diterima kurang, struk menampilkan nominal kekurangan. Ini tidak mengubah status transaksi di server.
 - `_processPayment` menolak panggilan kedua saat pembayaran masih diproses, termasuk sebelum tombol selesai dirender ulang.
 
-Test C0 menekan tombol Bayar di `CartScreen` dan memeriksa payload service. Helper `runCheckoutWhenAuthorized` tetap hanya dipakai test; lapis B dan C belum dikerjakan. Test hosted belum mencakup checkout berdiskon.
+Test C0 menekan tombol Bayar di `CartScreen` dan memeriksa payload service. Helper `runCheckoutWhenAuthorized` tetap hanya dipakai test. Lapis B dan C sudah dikerjakan di branch `refactor/cart-screen`; pemecahannya hanya memindahkan UI, jadi `_processPayment`, `_handlePaymentSubmit`, dan `_saveCurrentOrder` tetap utuh di `State` dan payload checkout tidak berubah. Test hosted belum mencakup checkout berdiskon.
 
 ## Technical debt aktif
 
@@ -912,7 +931,7 @@ Test C0 menekan tombol Bayar di `CartScreen` dan memeriksa payload service. Help
 Temuan maintenance 23 November 2026 yang sengaja belum dikerjakan:
 
 - **A14b, overflow pratinjau struk.** `test/layout/receipt_preview_layout_test.dart` menemukan overflow di 18 dari 18 kombinasi (Dapur/Tagihan/Pembayaran × phone/tablet × skala 1.0/1.3/2.0). Ke-18 test sengaja `skip` dengan alasan A14b sampai UI diperbaiki. Overflow struktural: teks nilai `MockupReceiptRow` tanpa `Flexible`, baris tanda tangan, header, dan baris total. Overflow kecil pada skala 1.0 mungkin dipengaruhi font test. Struk cetak (Bluetooth dan PDF) memakai kode terpisah. Filter overflow lama di `receipt_order_name_test.dart` masih ada, dan `_pump` di `receipt_preview_characterization_test.dart` juga menelan galat overflow; kedua filter itu harus dihapus bersama saat A14b diperbaiki. Pemecahan `receipt_preview.dart` tidak memperbaiki overflow ini: 18 golden sementara di branch itu merekam pesan overflow yang sama persis sebelum dan sesudah setiap langkah, sebagai baseline, bukan sebagai perbaikan.
-- **File besar yang tersisa.** Tinggal satu file sumber di atas 1.000 baris: `screens/pos/cart_screen.dart` (2.177 baris tak kosong) yang hampir seluruhnya satu kelas `_CartScreenState` dengan 5 `setState`; memecahnya harus menjaga field state dan urutan `await`. (`local/app_database.g.dart` juga 2.978 baris tetapi dihasilkan generator, jadi tidak disentuh.) `services/receipt/receipt_preview.dart` sudah dipecah (246 baris pada file layar). Bentuk aslinya di `master`: 1.483 baris tak kosong tanpa kelas `State` sama sekali — `ReceiptPreview`, kelas pembantu dengan method `static` (`showReceiptDialog`, `showSampleReceiptDialog`, pemformat nama item), plus satu `ReceiptPreviewDialog extends StatelessWidget` (baris 263–1556, 1.234 baris tak kosong) dengan `build` 413 baris (318–741) dan seluruh tampilan struk Dapur/Tagihan/Pembayaran di tiga method `_build*Receipt`. Karena tidak ada state, pemecahannya memindahkan potongan `build` ke widget `Stateless` murni. Hasilnya: `ReceiptDapurView`, `ReceiptTagihanView`, `ReceiptPembayaranView`, `ReceiptPreviewHeaderBar`, `ReceiptPaper`, `ReceiptPrinterStatusBar`, dan `ReceiptPreviewActions` di `services/receipt/preview/`. Rekap Kas juga sudah dipecah (430 baris pada file layar). File 600–1.000 baris seperti `add_expense_screen.dart`, `receipt_display_edit_sheets.dart`, `product_form_screen.dart`, `stock_opname_detail_screen.dart`, `settings_screen.dart`, dan `pos_screen.dart` belum dipecah. `saved_order_repository.dart` sengaja tidak disentuh.
+- **File besar yang tersisa.** Tinggal satu file sumber di atas 1.000 baris: `screens/pos/cart_screen.dart` (1.285 baris tak kosong setelah pemecahan; 2.084 baris tak kosong pada `88a7d66`, turun dari 2.177 sebelum A1 memindahkan helper checkout). Sisanya adalah `build` 696 baris, `_processPayment` 154 baris, `_saveCurrentOrder` 106 baris, `_handlePaymentSubmit` 100 baris, dan field/getter state 97 baris; `_processPayment` sengaja tidak dipecah karena berisi urutan `await`, kunci idempotensi, dan `mounted`. (`local/app_database.g.dart` juga 2.978 baris tetapi dihasilkan generator, jadi tidak disentuh.) `services/receipt/receipt_preview.dart` sudah dipecah (246 baris pada file layar). Bentuk aslinya di `master`: 1.483 baris tak kosong tanpa kelas `State` sama sekali — `ReceiptPreview`, kelas pembantu dengan method `static` (`showReceiptDialog`, `showSampleReceiptDialog`, pemformat nama item), plus satu `ReceiptPreviewDialog extends StatelessWidget` (baris 263–1556, 1.234 baris tak kosong) dengan `build` 413 baris (318–741) dan seluruh tampilan struk Dapur/Tagihan/Pembayaran di tiga method `_build*Receipt`. Karena tidak ada state, pemecahannya memindahkan potongan `build` ke widget `Stateless` murni. Hasilnya: `ReceiptDapurView`, `ReceiptTagihanView`, `ReceiptPembayaranView`, `ReceiptPreviewHeaderBar`, `ReceiptPaper`, `ReceiptPrinterStatusBar`, dan `ReceiptPreviewActions` di `services/receipt/preview/`. Rekap Kas juga sudah dipecah (430 baris pada file layar). File 600–1.000 baris seperti `add_expense_screen.dart`, `receipt_display_edit_sheets.dart`, `product_form_screen.dart`, `stock_opname_detail_screen.dart`, `settings_screen.dart`, dan `pos_screen.dart` belum dipecah. `saved_order_repository.dart` sengaja tidak disentuh.
 - **Overflow CartScreen.** Baseline di `refactor/cart-screen` mencatat overflow horizontal pada 3 dari 4 kombinasi: ponsel 360×800 pada skala teks 1.0 dan 2.0, serta tablet 800×1280 pada skala 2.0. Perbaikan checkout tidak mengubah layout tersebut.
 - **Kode tidak terjangkau.** `features/attendance/widgets/edit_employee_sheet.dart` → `employee_branch_sheet.dart` → `AttendanceRepository.getEmployeeBranches`/`setEmployeeBranch` tidak terjangkau dari `main.dart`, tetapi masih punya test. Ganti nama karyawan hanya ada di sheet itu; `TeamScreen` belum bisa mengganti nama. Keputusan produk diperlukan sebelum menghapusnya.
 - **Isolasi state (belum dibuktikan saat runtime).** `BranchesNotifier.refresh()` dan `fetchBranches()` terakhir di `switchBranch()` menulis `state` setelah `await` tanpa memeriksa ulang pengguna (`branch_provider.dart` sekitar baris 28 dan 65).
