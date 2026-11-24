@@ -889,8 +889,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     return CartTabletFrame(child: screen);
   }
 
-
-
   Future<void> _saveCurrentOrder() async {
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) return;
