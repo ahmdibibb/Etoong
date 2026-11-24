@@ -1893,6 +1893,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     SettingsState settings, {
     int? receivedAmount,
   }) async {
+    if (_isProcessing) return;
+
     final userId = ref.read(currentUserProvider)?.id;
     if (ref.read(blockedCartProductIdsProvider).isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(

@@ -444,11 +444,8 @@ void main() {
       }
       await tester.tapAt(center);
 
-      // KARAKTERISASI: sebelum rebuild, tombol masih menerima tap kedua.
-      expect(sales.calls, hasLength(rebuild ? 1 : 2));
-      expect(sales.calls.first.key, isNotEmpty);
-      expect(sales.calls.last.key, sales.calls.first.key);
-      expect(sales.calls.last.invoiceNumber, sales.calls.first.invoiceNumber);
+      expect(sales.calls, hasLength(1));
+      expect(sales.calls.single.key, isNotEmpty);
       pending.completeError(Exception('checkout gagal'));
       await tester.pumpAndSettle();
       expect(container.read(cartProvider), cartFixtureItems);
