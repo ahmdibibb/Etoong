@@ -18,6 +18,7 @@ import '../../providers/rbac_provider.dart';
 import '../../config/permissions.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
+import 'widgets/cart_payment_method_tab.dart';
 import 'widgets/cart_action_button.dart';
 import 'widgets/cart_print_options_sheet.dart';
 import 'widgets/cart_save_order_sheet.dart';
@@ -190,6 +191,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final taxAmount = totals.tax;
     final grandTotal = totals.total;
     final itemCount = cart.fold<int>(0, (sum, i) => sum + i.quantity);
+
+    void selectPaymentMethod(String label) {
+      setState(() => _selectedPaymentMethod = label);
+    }
 
     final screen = Scaffold(
       backgroundColor: CartColors.bg,
@@ -408,19 +413,28 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         ),
                         child: Row(
                           children: [
-                            _buildPaymentMethodTab(
+                            CartPaymentMethodTab(
                               label: PaymentMethods.tunaiLabel,
                               icon: Icons.payments_rounded,
+                              isSelected: _selectedPaymentMethod ==
+                                  PaymentMethods.tunaiLabel,
+                              onSelected: selectPaymentMethod,
                             ),
                             const SizedBox(width: 4),
-                            _buildPaymentMethodTab(
+                            CartPaymentMethodTab(
                               label: PaymentMethods.edcLabel,
                               icon: Icons.credit_card_rounded,
+                              isSelected: _selectedPaymentMethod ==
+                                  PaymentMethods.edcLabel,
+                              onSelected: selectPaymentMethod,
                             ),
                             const SizedBox(width: 4),
-                            _buildPaymentMethodTab(
+                            CartPaymentMethodTab(
                               label: PaymentMethods.transferLabel,
                               icon: Icons.account_balance_rounded,
+                              isSelected: _selectedPaymentMethod ==
+                                  PaymentMethods.transferLabel,
+                              onSelected: selectPaymentMethod,
                             ),
                           ],
                         ),
@@ -1116,47 +1130,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     );
   }
 
-  Widget _buildPaymentMethodTab({
-    required String label,
-    required IconData icon,
-  }) {
-    final isSelected = _selectedPaymentMethod == label;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedPaymentMethod = label),
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 38,
-          decoration: BoxDecoration(
-            color: isSelected ? CartColors.navyPrimary : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isSelected ? Colors.white : CartColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? Colors.white : CartColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
 
   Future<void> _saveCurrentOrder() async {
