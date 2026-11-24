@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../models/transaction.dart';
 import '../../providers/settings_provider.dart';
-import 'receipt_pdf_printer.dart';
-import 'receipt_bluetooth_printer.dart';
 import '../../config/app_constants.dart';
 import 'preview/receipt_dapur_view.dart';
 import 'preview/receipt_pembayaran_view.dart';
 import 'preview/receipt_preview_header_bar.dart';
 import 'preview/receipt_paper.dart';
+import 'preview/receipt_preview_actions.dart';
 import 'preview/receipt_preview_palette.dart';
 import 'preview/receipt_printer_status_bar.dart';
 import 'preview/receipt_tagihan_view.dart';
@@ -241,167 +240,22 @@ class ReceiptPreviewDialog extends StatelessWidget {
             ),
 
             // ─── Fixed Bottom Actions ───
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(
-                color: ReceiptPreviewPalette.surface,
-                border: Border(top: BorderSide(color: ReceiptPreviewPalette.border)),
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxPaperWidth),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Action Row 1: Cetak Thermal & Simpan PDF
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                if (isPreviewOnly) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        isPrinterConfigured
-                                            ? 'Mengirim tes cetak $effectiveType ke ${settings.printerName}...'
-                                            : 'Printer bluetooth belum diatur. Menyiapkan simulasi cetak.',
-                                      ),
-                                    ),
-                                  );
-                                  if (isPrinterConfigured) {
-                                    ReceiptBluetoothPrinter.printBluetooth(
-                                      transaction,
-                                      settings,
-                                      method,
-                                      subtotal,
-                                      taxAmount,
-                                      receivedAmount: receivedAmount,
-                                      changeAmount: changeAmount,
-                                      isBill: isBill,
-                                      receiptType: effectiveType,
-                                      cashierName: cashierName,
-                                      orderName: orderName,
-                                    );
-                                  }
-                                } else {
-                                  ReceiptBluetoothPrinter.printBluetooth(
-                                    transaction,
-                                    settings,
-                                    method,
-                                    subtotal,
-                                    taxAmount,
-                                    receivedAmount: receivedAmount,
-                                    changeAmount: changeAmount,
-                                    isBill: isBill,
-                                    receiptType: effectiveType,
-                                    cashierName: cashierName,
-                                    orderName: orderName,
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.print_outlined, size: 18),
-                              label: const Text(
-                                'Cetak Thermal',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: ReceiptPreviewPalette.navy,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 13,
-                                ),
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                ReceiptPdfPrinter.printPdf(
-                                  transaction,
-                                  settings,
-                                  method,
-                                  subtotal,
-                                  taxAmount,
-                                  receivedAmount: receivedAmount,
-                                  changeAmount: changeAmount,
-                                  isBill: isBill,
-                                  receiptType: effectiveType,
-                                  cashierName: cashierName,
-                                  orderName: orderName,
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.picture_as_pdf_outlined,
-                                size: 18,
-                                color: ReceiptPreviewPalette.navy,
-                              ),
-                              label: const Text(
-                                'Simpan PDF',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: ReceiptPreviewPalette.navy,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: const Color(0xFFF8FAFC),
-                                side: const BorderSide(color: ReceiptPreviewPalette.border),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 13,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Action Row 2: Selesai / Tutup
-                      SizedBox(
-                        width: double.infinity,
-                        child: TextButton.icon(
-                          onPressed: () => Navigator.pop(context),
-                          icon: Icon(
-                            isPreviewOnly
-                                ? Icons.close_rounded
-                                : Icons.done_all_rounded,
-                            size: 17,
-                            color: ReceiptPreviewPalette.textMuted,
-                          ),
-                          label: Text(
-                            isPreviewOnly
-                                ? 'Tutup Pratinjau'
-                                : 'Selesai & Transaksi Baru',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: ReceiptPreviewPalette.textMuted,
-                            ),
-                          ),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            ReceiptPreviewActions(
+              transaction: transaction,
+              method: method,
+              settings: settings,
+              receivedAmount: receivedAmount,
+              changeAmount: changeAmount,
+              isBill: isBill,
+              isPreviewOnly: isPreviewOnly,
+              effectiveType: effectiveType,
+              cashierName: cashierName,
+              orderName: orderName,
+              subtotal: subtotal,
+              taxAmount: taxAmount,
+              isPrinterConfigured: isPrinterConfigured,
+              maxPaperWidth: maxPaperWidth,
+              onDone: () => Navigator.pop(context),
             ),
           ],
         ),
