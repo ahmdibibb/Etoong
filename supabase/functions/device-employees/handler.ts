@@ -44,6 +44,7 @@ export async function handler(
   return {
     status: 200,
     body: {
+      store_id: device.store_id,
       employees: rows.map((row) => {
         const item = record(row);
         return {
@@ -51,6 +52,7 @@ export async function handler(
           name: item.name,
           locked: item.locked === true,
           pin_is_default: item.pin_is_default === true,
+          can_supervise: item.can_supervise === true,
         };
       }),
     },

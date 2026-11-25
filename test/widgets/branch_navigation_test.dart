@@ -100,6 +100,24 @@ Future<void> pumpNavigationWidget(
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
+  testWidgets('drawer menawarkan Keluar Kasir, bukan Keluar Akun', (
+    tester,
+  ) async {
+    await pumpNavigationWidget(tester, const AppDrawer());
+    await tester.scrollUntilVisible(
+      find.text('Keluar Kasir'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(AppDrawer),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Keluar Kasir'), findsOneWidget);
+    expect(find.text('Keluar Akun'), findsNothing);
+  });
+
   testWidgets('drawer menampilkan cabang aktif dan akses kelola cabang', (
     tester,
   ) async {
@@ -190,7 +208,7 @@ void main() {
         await tester.drag(list, const Offset(0, -200));
         await tester.pumpAndSettle();
       }
-      expect(find.text('Keluar Akun'), findsOneWidget);
+      expect(find.text('Keluar Kasir'), findsOneWidget);
       return found;
     }
 
@@ -256,21 +274,42 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tertutup: layar memakai seluruh lebar, tanpa rail permanen.
-    expect(find.text('Keluar Akun'), findsNothing);
+    expect(find.text('Keluar Kasir'), findsNothing);
     await tester.tap(find.byTooltip('Buka menu'));
     await tester.pumpAndSettle();
-    expect(find.text('Keluar Akun'), findsOneWidget);
+    final drawerList = find
+        .descendant(
+          of: find.byType(AppDrawer),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Keluar Kasir'),
+      300,
+      scrollable: drawerList,
+    );
+    expect(find.text('Keluar Kasir'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.byTooltip('Tutup menu'),
+      -300,
+      scrollable: drawerList,
+    );
     await tester.tap(find.byTooltip('Tutup menu'));
     await tester.pumpAndSettle();
-    expect(find.text('Keluar Akun'), findsNothing);
+    expect(find.text('Keluar Kasir'), findsNothing);
 
     // Memilih tujuan menutup drawer dan membuka layarnya.
     await tester.tap(find.byTooltip('Buka menu'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kasir'),
+      -300,
+      scrollable: drawerList,
+    );
     await tester.tap(find.text('Kasir'));
     await tester.pumpAndSettle();
-    expect(find.text('Keluar Akun'), findsNothing);
+    expect(find.text('Keluar Kasir'), findsNothing);
     expect(router.routeInformationProvider.value.uri.path, '/pos');
   });
 

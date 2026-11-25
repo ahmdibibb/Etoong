@@ -195,10 +195,7 @@ const appDestinations = <AppDestination>[
     activeIcon: Icons.badge_rounded,
     label: 'Absensi',
     route: '/absensi',
-    patterns: [
-      RoutePattern('/absensi'),
-      RoutePattern('/absensi/rekap'),
-    ],
+    patterns: [RoutePattern('/absensi'), RoutePattern('/absensi/rekap')],
     anyOf: {Perm.attendanceView},
     feature: AppFeature.attendance,
     group: AppDestinationGroup.main,
@@ -267,7 +264,7 @@ const appDestinations = <AppDestination>[
   AppDestination(
     icon: Icons.logout_outlined,
     activeIcon: Icons.logout_rounded,
-    label: 'Keluar Akun',
+    label: 'Keluar Kasir',
     group: AppDestinationGroup.footer,
     action: AppDestinationAction.logout,
   ),

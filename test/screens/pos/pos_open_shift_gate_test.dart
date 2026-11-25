@@ -77,26 +77,25 @@ void main() {
     });
 
     test('canOpenShift=false juga berlaku saat register bermasalah', () {
-      final state = _evaluate(
-        canOpenShift: false,
-        register: null,
-        shift: null,
-      );
+      final state = _evaluate(canOpenShift: false, register: null, shift: null);
 
       expect(state.mode, OpenShiftGateMode.notApplicable);
       expect(state.blocksPos, isFalse);
     });
 
-    test('canOpenShift=false dan shift milik orang lain tetap tidak dikunci', () {
-      final state = _evaluate(
-        canOpenShift: false,
-        shift: _shift(openedBy: 'user-9'),
-        userId: 'user-1',
-      );
+    test(
+      'canOpenShift=false dan shift milik orang lain tetap tidak dikunci',
+      () {
+        final state = _evaluate(
+          canOpenShift: false,
+          shift: _shift(openedBy: 'user-9'),
+          userId: 'user-1',
+        );
 
-      expect(state.mode, OpenShiftGateMode.notApplicable);
-      expect(state.blocksPos, isFalse);
-    });
+        expect(state.mode, OpenShiftGateMode.notApplicable);
+        expect(state.blocksPos, isFalse);
+      },
+    );
   });
 
   group('Gate untuk peran yang berhak membuka shift', () {
@@ -104,8 +103,15 @@ void main() {
       final state = _evaluate(shift: _shift());
 
       expect(state.mode, OpenShiftGateMode.hidden);
+      expect(state.shift?.openedBy, 'user-1');
+      expect(state.ownShift?.openedBy, 'user-1');
       expect(state.isVisible, isFalse);
       expect(state.blocksPos, isFalse);
+    });
+    test('K17: shift sendiri di register lain tidak menghalangi keluar', () {
+      final state = _evaluate(shift: _shift(registerId: 'register-lain'));
+      expect(state.mode, OpenShiftGateMode.mismatch);
+      expect(state.ownShift, isNull);
     });
 
     test('belum ada shift → needsOpen dan POS terkunci', () {

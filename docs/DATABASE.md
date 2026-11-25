@@ -434,6 +434,22 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
     dengan `detail = {name, path: 'password' | 'first_device'}`.
   - Respons menjadi `{device_id, name}` (dulu `device_id` saja).
 
+### Sesi kasir dan daftar pengawas (H3)
+
+`20261127000000_phase2_23_device_supervisor_flag.sql` membuat ulang
+`private_device_employees(uuid)` untuk menambah `can_supervise boolean`.
+Nilai `true` berlaku untuk Pemilik atau peran dengan `shift.manage` di
+cabang perangkat; peran pada cabang lain tidak dihitung. Filter anggota,
+`show_owner_in_pos`, urutan nama, dan `pin_is_default` tetap berlaku.
+Fungsi menolak EXECUTE dari PUBLIC, `anon`, dan `authenticated`; jalur Edge
+memakai `service_role`. Tidak ada DML, tabel baru, perubahan RLS, atau fungsi baca baru.
+
+`device-employees` meneruskan boolean itu dan `store_id` hasil pemeriksaan
+token. K5-email menggunakan `store_id` untuk memeriksa `stores.owner_id`
+dengan sesi terpisah, sebelum mengganti sesi aktif. K17 hanya memakai status
+register terpilih; D2 tetap ditangani oleh aturan satu shift terbuka per
+pengguna saat `open_cash_shift_v2`. Lihat [paket review H3](H3_DB_PUSH_REVIEW.md).
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

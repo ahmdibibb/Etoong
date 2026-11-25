@@ -305,7 +305,17 @@ void main() {
         _expectNoOverflow(tester);
         expect(find.text('Laporan'), findsNothing);
         expect(find.text('Pembelian'), findsNothing);
-        expect(find.text('Keluar Akun'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Keluar Kasir'),
+          180,
+          scrollable: find
+              .descendant(
+                of: find.byType(AppDrawer),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(find.text('Keluar Kasir'), findsOneWidget);
       });
 
       testWidgets('drawer Owner memuat tujuan pengelolaan — $label', (

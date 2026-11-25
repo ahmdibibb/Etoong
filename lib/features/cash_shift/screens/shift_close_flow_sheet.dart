@@ -706,7 +706,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
       ),
     );
     if (!mounted) return;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Shift ditutup')));

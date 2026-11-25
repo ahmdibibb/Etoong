@@ -1191,6 +1191,38 @@ jendela, dan jangan menjalankan suite lain yang memakai `device-login`
 memakai satu verifikasi GoTrue dari IP Edge, sehingga kuota Auth bersama bisa
 habis sebelum batas aplikasi terukur dan membuat `pk06c` gagal semu.
 
+## H3 sesi kasir (Fase A, 26 November 2026)
+
+- **H3.T1–T2:** PGlite menunjukkan `can_supervise` belum ada dan grant
+  `service_role` belum eksplisit pada definisi lokal lama. Setelah migration,
+  3/3 tes baru lulus (peran, Pemilik tersembunyi/urutan, ACL). Suite penuh
+  `test:pglite` **550/550** (baseline 547). Edge gagal pada kontrak respons
+  baru sebelum handler diubah (61/62), lalu **62/62** (baseline 62).
+- **H3.T3–T5:** tes awal mendapati gate `hidden` tidak membawa shift sendiri
+  dan drawer belum memiliki Keluar Kasir. Tes baru memeriksa mode gate dan
+  K17, serta menjalankan alur tutup kasir melalui dialog Keluar Kasir.
+- **H3.T6–T9:** tes startup awal gagal karena API guard belum ada, kemudian
+  menemukan penantian event auth yang tidak terpasang. Setelah memperbaiki
+  langganan, pemulihan bertoken, login baru, dan sesi tanpa token lulus.
+  Tes registrasi menunjukkan ID belum tersimpan; sekarang ID dipasangkan
+  dengan token. Uji K5-email memakai dua klien Supabase dengan HTTP tiruan:
+  kata sandi salah, akun lain, dan pembatalan tidak mengganti sesi utama;
+  Pemilik yang cocok dapat mengganti sesi.
+- **Fresh setup:** 51 sumber, 42 tabel dan 206 fungsi publik; `build:fresh`
+  dan `smoke:fresh` lulus. Urutan rilis dan ACL ada di
+  [H3_DB_PUSH_REVIEW.md](H3_DB_PUSH_REVIEW.md).
+- **Gate penuh:** `flutter analyze` tanpa issue; `flutter test` **1420** lulus,
+  18 dilewati (baseline pra-H3 1388/18); `npm test` (analyze, redaction guard,
+  `flutter test`) lulus. `test:pglite` **550/550** dan `test:functions`
+  **62/62**.
+- **Layout:** `test/layout/h3_cashier_session_layout_test.dart` memeriksa
+  drawer, tiga dialog Keluar Kasir, layar kunci, daftar dan PIN pengawas,
+  formulir K5-email, Pengaturan Perangkat, dan dialog pelepasan pada 4 ukuran
+  (360×800, 800×360, 800×1280, 1280×800) × teks 1.0/1.5/2.0 = **12/12**.
+
+Belum diverifikasi: hosted, perangkat fisik, UAT, printer, dan pergantian
+konkuren pada perangkat nyata. Build H3 belum dirilis.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.

@@ -218,7 +218,7 @@ void main() {
 
       expect(find.text('Ganti PIN'), findsOneWidget);
       expect(find.text('Lupa PIN'), findsOneWidget);
-      expect(find.text('Keluar Akun'), findsOneWidget);
+      expect(find.text('Keluar Akun'), findsNothing);
       expect(find.text('Format Struk'), findsNothing);
       expect(find.text('Printer Thermal'), findsNothing);
       expect(find.text('Register kasir'), findsNothing);

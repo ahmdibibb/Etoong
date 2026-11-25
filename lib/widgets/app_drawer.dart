@@ -6,12 +6,20 @@ import 'package:google_fonts/google_fonts.dart';
 import '../config/app_navigation.dart';
 import '../config/app_theme.dart';
 import '../config/feature_flags.dart';
+import '../config/permissions.dart';
+import '../features/cash_shift/providers/cash_shift_providers.dart';
+import '../features/cash_shift/providers/open_shift_gate_provider.dart';
+import '../features/cash_shift/widgets/cashier_session_actions.dart';
 import '../features/employees/providers/team_providers.dart';
+import '../features/lock/providers/lock_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
+import '../providers/connectivity_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/rbac_provider.dart';
+import '../providers/register_provider.dart';
+import '../screens/pos/widgets/open_shift_gate.dart';
 
 class AppDrawer extends ConsumerWidget {
   final String? currentRoute;
@@ -38,82 +46,6 @@ class AppDrawer extends ConsumerWidget {
         context.go(targetRoute);
       }
     });
-  }
-
-  void _confirmLogout(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFEE2E2),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.logout_rounded,
-                color: Color(0xFFDC2626),
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Keluar Akun',
-              style: GoogleFonts.inter(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Apakah Anda yakin ingin keluar dari aplikasi Etoong?',
-          style: GoogleFonts.inter(
-            fontSize: 13.5,
-            color: const Color(0xFF475569),
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(
-              'Batal',
-              style: GoogleFonts.inter(
-                color: const Color(0xFF64748B),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              final navigator = Navigator.of(context, rootNavigator: true);
-              if (navigator.canPop()) {
-                navigator.pop();
-              }
-              ref.read(authNotifierProvider.notifier).signOut();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: Text(
-              'Ya, Keluar',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -171,7 +103,8 @@ class AppDrawer extends ConsumerWidget {
       child: SafeArea(
         top: false,
         bottom: true,
-        child: Column(
+        child: ListView(
+          padding: EdgeInsets.zero,
           children: [
             // ─── Header Drawer ───
             _buildDrawerHeader(
@@ -182,48 +115,38 @@ class AppDrawer extends ConsumerWidget {
             ),
 
             // ─── Navigation List ───
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  for (final group in [
-                    AppDestinationGroup.main,
-                    AppDestinationGroup.management,
-                    AppDestinationGroup.quick,
-                  ]) ...[
-                    if (destinations.any(
-                      (item) => item.destination.group == group,
-                    ))
-                      _buildSectionHeader(
-                        group == AppDestinationGroup.quick
-                            ? 'AKSES CEPAT'
-                            : group == AppDestinationGroup.management
-                            ? 'PENGELOLAAN'
-                            : 'MENU UTAMA',
-                      ),
-                    for (final item in destinations.where(
-                      (item) => item.destination.group == group,
-                    ))
-                      _buildMenuItem(
-                        context: context,
-                        icon: item.destination.icon,
-                        activeIcon: item.destination.activeIcon,
-                        title: item.destination.label,
-                        route: item.destination.route!,
-                        isActive: item.destination.matches(activeUri),
-                        isPush: item.destination.isPush,
-                        isLocked: item.isLocked,
-                        badgeText:
-                            item.destination.route == '/pos' && cartCount > 0
-                            ? '$cartCount'
-                            : null,
-                      ),
-                  ],
-                ],
-              ),
-            ),
-
-            // ─── Footer Section ───
+            const SizedBox(height: 8),
+            for (final group in [
+              AppDestinationGroup.main,
+              AppDestinationGroup.management,
+              AppDestinationGroup.quick,
+            ]) ...[
+              if (destinations.any((item) => item.destination.group == group))
+                _buildSectionHeader(
+                  group == AppDestinationGroup.quick
+                      ? 'AKSES CEPAT'
+                      : group == AppDestinationGroup.management
+                      ? 'PENGELOLAAN'
+                      : 'MENU UTAMA',
+                ),
+              for (final item in destinations.where(
+                (item) => item.destination.group == group,
+              ))
+                _buildMenuItem(
+                  context: context,
+                  icon: item.destination.icon,
+                  activeIcon: item.destination.activeIcon,
+                  title: item.destination.label,
+                  route: item.destination.route!,
+                  isActive: item.destination.matches(activeUri),
+                  isPush: item.destination.isPush,
+                  isLocked: item.isLocked,
+                  badgeText: item.destination.route == '/pos' && cartCount > 0
+                      ? '$cartCount'
+                      : null,
+                ),
+            ],
+            const Divider(),
             _buildDrawerFooter(context, ref),
           ],
         ),
@@ -459,7 +382,8 @@ class AppDrawer extends ConsumerWidget {
               _navigate(context, route, isPush: isPush);
             },
             borderRadius: BorderRadius.circular(10),
-            child: Padding(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 10.5,
@@ -552,72 +476,89 @@ class AppDrawer extends ConsumerWidget {
   }
 
   Widget _buildDrawerFooter(BuildContext context, WidgetRef ref) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+    final gate = ref.watch(openShiftGateProvider);
+    final offline = ref.watch(isOfflineProvider);
+    final canOpen = ref.watch(canProvider(Perm.shiftOpen));
+    Widget item(
+      IconData icon,
+      String label, [
+      VoidCallback? onTap,
+      String? hint,
+    ]) => ListTile(
+      minTileHeight: 48,
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: hint == null ? null : Text(hint),
+      enabled: onTap != null,
+      onTap: onTap,
+    );
+    final cashItem = switch (gate.mode) {
+      OpenShiftGateMode.needsOpen => item(
+        Icons.point_of_sale_outlined,
+        'Buka Kasir',
+        offline ? null : () => showOpenCashier(context, ref),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Tombol Keluar Akun
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _confirmLogout(context, ref),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10.5,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1F2),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFECDD3), width: 1),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.logout_rounded,
-                      color: Color(0xFFE11D48),
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    // Expanded + ellipsis: pada text scale 2.0 label tidak
-                    // memotong drawer, dan tetap terbaca utuh bila muat.
-                    Flexible(
-                      child: Text(
-                        'Keluar Akun',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFFE11D48),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // Versi Aplikasi
-          Text(
-            'Etoong POS v1.0.0',
-            style: GoogleFonts.inter(
-              fontSize: 11,
-              fontWeight: FontWeight.w400,
-              color: const Color(0xFF94A3B8),
-            ),
-          ),
-        ],
+      OpenShiftGateMode.hidden when gate.ownShift != null => item(
+        Icons.point_of_sale_outlined,
+        'Tutup Kasir',
+        offline ? null : () => showCloseCashier(context, gate.ownShift!),
       ),
+      OpenShiftGateMode.otherCashier => item(
+        Icons.point_of_sale_outlined,
+        'Kasir dipakai ${gate.otherCashierName ?? 'kasir lain'}',
+      ),
+      OpenShiftGateMode.registerProblem || OpenShiftGateMode.mismatch => item(
+        Icons.point_of_sale_outlined,
+        'Periksa register kasir',
+        () => _navigate(context, '/cash-shift'),
+      ),
+      OpenShiftGateMode.loading when canOpen => item(
+        Icons.point_of_sale_outlined,
+        'Memuat status kasir…',
+      ),
+      OpenShiftGateMode.error when canOpen => item(
+        Icons.refresh,
+        'Status kasir gagal dimuat',
+        offline
+            ? null
+            : () {
+                ref.invalidate(selectedRegisterProvider);
+                ref.invalidate(activeShiftProvider);
+              },
+        offline ? null : 'Ketuk untuk memuat ulang.',
+      ),
+      _ => null,
+    };
+    return Column(
+      children: [
+        ?cashItem,
+        if (gate.mode == OpenShiftGateMode.otherCashier && gate.canForceClose)
+          item(
+            Icons.lock_open_outlined,
+            'Tutup paksa',
+            offline ? null : () => showCloseCashier(context, gate.shift!),
+          ),
+        item(
+          Icons.lock_outline,
+          'Kunci layar',
+          offline
+              ? null
+              : () {
+                  Scaffold.maybeOf(context)?.closeDrawer();
+                  ref.read(lockProvider.notifier).lock();
+                },
+          offline ? 'Butuh internet untuk membuka kunci.' : null,
+        ),
+        item(
+          Icons.logout_rounded,
+          'Keluar Kasir',
+          () => leaveCashier(context, ref),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 16),
+          child: Text('Etoong POS v1.0.0'),
+        ),
+      ],
     );
   }
 }

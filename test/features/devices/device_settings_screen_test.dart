@@ -2,15 +2,45 @@ import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/devices/services/device_storage.dart';
+import 'package:etoong/features/cash_shift/providers/open_shift_gate_provider.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/models/branch.dart';
+import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/screens/pos/widgets/open_shift_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _Auth extends AuthNotifier {
+  int exits = 0;
+
+  @override
+  Future<void> signOut() async => exits++;
+}
+
+class _Storage implements DeviceStorage {
+  _Storage(this.id);
+  String? id;
+  String? token = 'token-uji';
+
+  @override
+  Future<String?> readDeviceId() async => id;
+
+  @override
+  Future<void> clearToken() async {
+    token = null;
+    id = null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Settings extends SettingsNotifier {
   @override
@@ -38,6 +68,8 @@ class _Devices implements DeviceService {
   final bool sessionsDeleted;
   String? lastName;
   String? lastPassword;
+  String? revokedId;
+  bool verifiedPassword = false;
 
   final devices = [
     RegisteredDevice(
@@ -51,7 +83,10 @@ class _Devices implements DeviceService {
   Future<List<RegisteredDevice>> listDevices() async => [...devices];
 
   @override
-  Future<RegisteredDevice> registerDevice({String? name, String? password}) async {
+  Future<RegisteredDevice> registerDevice({
+    String? name,
+    String? password,
+  }) async {
     lastName = name;
     lastPassword = password;
     final device = RegisteredDevice(
@@ -64,8 +99,16 @@ class _Devices implements DeviceService {
 
   @override
   Future<bool> revokeDevice(String id, {required String password}) async {
+    await verifyCurrentPassword(password);
+    revokedId = id;
     devices.removeWhere((device) => device.id == id);
     return sessionsDeleted;
+  }
+
+  @override
+  Future<void> verifyCurrentPassword(String password) async {
+    if (password == 'salah') throw const AuthException('Sandi salah');
+    verifiedPassword = true;
   }
 
   @override
@@ -99,6 +142,8 @@ Future<_Devices> _pump(
   bool sessionsDeleted = true,
   bool canChangeSettings = true,
   _Devices? service,
+  _Storage? storage,
+  _Auth? auth,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
   await tester.pumpWidget(
@@ -110,6 +155,13 @@ Future<_Devices> _pump(
         isOfflineProvider.overrideWithValue(offline),
         branchesProvider.overrideWith(_Branches.new),
         deviceServiceProvider.overrideWithValue(devices),
+        if (storage != null) deviceStorageProvider.overrideWithValue(storage),
+        deviceTokenProvider.overrideWith((_) async => storage?.token),
+        currentUserIdProvider.overrideWithValue('pemilik-uji'),
+        if (auth != null) authNotifierProvider.overrideWith(() => auth),
+        openShiftGateProvider.overrideWithValue(
+          const OpenShiftGateState(mode: OpenShiftGateMode.needsOpen),
+        ),
       ],
       child: const MaterialApp(home: DeviceSettingsScreen()),
     ),
@@ -130,6 +182,41 @@ Future<void> _fillDialog(
 }
 
 void main() {
+  for (final (id, password) in [
+    ('existing', 'benar'),
+    (null, 'benar'),
+    ('existing', 'salah'),
+    (null, 'salah'),
+  ]) {
+    testWidgets('Lepaskan: id=$id sandi=$password', (tester) async {
+      final storage = _Storage(id);
+      final auth = _Auth();
+      final devices = await _pump(tester, storage: storage, auth: auth);
+      await tester.tap(find.text('Lepaskan perangkat ini'));
+      await tester.pumpAndSettle();
+      await _fillDialog(tester, password, 'Lepaskan perangkat');
+      final success = password == 'benar';
+      expect(storage.token, success ? isNull : 'token-uji');
+      expect(storage.id, success ? isNull : id);
+      expect(auth.exits, success ? 1 : 0);
+      expect(devices.revokedId, success ? id : null);
+      expect(devices.verifiedPassword, success);
+      if (success && id == null) {
+        expect(
+          find.textContaining('Cabut juga perangkat ini dari daftar.'),
+          findsOneWidget,
+        );
+      }
+    });
+  }
+
+  testWidgets('Manajer bertoken tidak mendapat Lepaskan perangkat', (
+    tester,
+  ) async {
+    await _pump(tester, role: 'manager', storage: _Storage('existing'));
+    expect(find.text('Lepaskan perangkat ini'), findsNothing);
+  });
+
   testWidgets(
     'switch daftar kasir hanya untuk store.settings dan menyimpan pilihan',
     (tester) async {

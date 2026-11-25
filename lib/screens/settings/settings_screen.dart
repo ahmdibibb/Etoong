@@ -32,75 +32,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  void _confirmLogout() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFEE2E2),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.logout_rounded,
-                color: Color(0xFFDC2626),
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Text(
-              'Keluar Akun',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-        content: const Text(
-          'Apakah Anda yakin ingin keluar dari sesi kasir perangkat ini?',
-          style: TextStyle(
-            fontSize: 13.5,
-            color: Color(0xFF475569),
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text(
-              'Batal',
-              style: TextStyle(
-                color: Color(0xFF64748B),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              ref.read(authNotifierProvider.notifier).signOut();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showAccountDetailsSheet(BuildContext context, Profile? profile) {
     showAdaptiveSheet(
       context: context,
@@ -476,15 +407,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           title: 'Lupa PIN',
           subtitle: 'Pulihkan PIN dengan kata sandi akun',
           onTap: () => showForgotPinSheet(context),
-        ),
-        SettingItemTile(
-          icon: Icons.logout_rounded,
-          iconColor: const Color(0xFFDC2626),
-          iconBgColor: const Color(0xFFFEE2E2),
-          title: 'Keluar Akun',
-          subtitle: 'Akhiri sesi kasir pada perangkat ini',
-          showDivider: false,
-          onTap: _confirmLogout,
         ),
       ],
     );

@@ -24,12 +24,16 @@ final deviceTokenProvider = FutureProvider<String?>((ref) async {
   }
 });
 
+final deviceRosterProvider = FutureProvider<DeviceRoster>((ref) async {
+  final token = await ref.watch(deviceTokenProvider.future);
+  if (token == null) throw const DeviceApiException(401);
+  return ref.watch(deviceServiceProvider).fetchRoster(token);
+});
+
 final deviceEmployeesProvider = FutureProvider<List<DeviceEmployee>>((
   ref,
 ) async {
-  final token = await ref.watch(deviceTokenProvider.future);
-  if (token == null) throw const DeviceApiException(401);
-  return ref.watch(deviceServiceProvider).fetchEmployees(token);
+  return (await ref.watch(deviceRosterProvider.future)).employees;
 });
 
 final registeredDevicesProvider = FutureProvider<List<RegisteredDevice>>((

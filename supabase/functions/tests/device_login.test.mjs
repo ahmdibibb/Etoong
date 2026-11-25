@@ -708,7 +708,7 @@ test("pin_is_default diteruskan di respons masuk", async () => {
   assert.equal(result.body.must_change_pin, false);
 });
 
-test("daftar nama: hanya employee_id, name, locked", async () => {
+test("daftar perangkat: cabang dan kemampuan mengawasi tanpa email atau hash", async () => {
   const hash = await realHash();
   const admin = fakeAdmin({
     rpc: (name) => {
@@ -721,7 +721,7 @@ test("daftar nama: hanya employee_id, name, locked", async () => {
       if (name === "private_device_employees") {
         return {
           data: [
-            { employee_id: EMP, name: "Kasir", locked: false, pin_is_default: true },
+             { employee_id: EMP, name: "Manajer", locked: false, pin_is_default: true, can_supervise: true },
             { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false },
           ],
           error: null,
@@ -734,9 +734,10 @@ test("daftar nama: hanya employee_id, name, locked", async () => {
   assert.deepEqual(result, {
     status: 200,
     body: {
+      store_id: STORE,
       employees: [
-        { employee_id: EMP, name: "Kasir", locked: false, pin_is_default: true },
-        { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false },
+        { employee_id: EMP, name: "Manajer", locked: false, pin_is_default: true, can_supervise: true },
+        { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false, can_supervise: false },
       ],
     },
   });

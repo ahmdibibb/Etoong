@@ -4,12 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/permissions.dart';
 import '../../../models/branch.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/date_format.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../cash_shift/widgets/cashier_session_actions.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 
@@ -26,6 +28,7 @@ class DeviceSettingsScreen extends ConsumerStatefulWidget {
 
 class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
   bool _savingVisibility = false;
+  bool _detaching = false;
 
   Future<void> _saveVisibility(bool show) async {
     setState(() => _savingVisibility = true);
@@ -62,6 +65,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     }
 
     final devices = ref.watch(registeredDevicesProvider);
+    final token = ref.watch(deviceTokenProvider);
     final offline = ref.watch(isOfflineProvider);
     final settings = ref.watch(settingsProvider);
     final minutes = settings.autoLockMinutes;
@@ -90,6 +94,20 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
         children: [
           if (offline)
             const Text('Sambungkan ke internet untuk mengubah perangkat.'),
+          if (token.asData != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              minTileHeight: 48,
+              leading: const Icon(Icons.logout_rounded),
+              title: Text(
+                token.value == null ? 'Keluar' : 'Lepaskan perangkat ini',
+              ),
+              onTap: _detaching || (offline && token.value != null)
+                  ? null
+                  : token.value == null
+                  ? () => leaveCashier(context, ref)
+                  : _detach,
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Kunci otomatis'),
@@ -186,6 +204,72 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     );
   }
 
+  Future<void> _detach() async {
+    if (_detaching || ref.read(currentRoleProvider) != 'owner') return;
+    final user = ref.read(currentUserIdProvider);
+    final token = ref.read(deviceTokenProvider).value;
+    if (token == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
+    setState(() => _detaching = true);
+    try {
+      if (!await confirmCashierExit(context, ref, confirmWithoutShift: false) ||
+          !mounted ||
+          ref.read(currentUserIdProvider) != user) {
+        return;
+      }
+      final password = await _askInput(
+        context,
+        title: 'Lepaskan perangkat ini',
+        description: 'Perangkat perlu dihubungkan ulang untuk dipakai lagi.',
+        action: 'Lepaskan perangkat',
+        password: true,
+      );
+      if (password == null ||
+          !mounted ||
+          ref.read(currentRoleProvider) != 'owner' ||
+          ref.read(currentUserIdProvider) != user ||
+          ref.read(deviceTokenProvider).value != token) {
+        return;
+      }
+      final storage = ref.read(deviceStorageProvider);
+      final service = ref.read(deviceServiceProvider);
+      final id = await storage.readDeviceId();
+      if (!mounted ||
+          ref.read(currentUserIdProvider) != user ||
+          ref.read(deviceTokenProvider).value != token) {
+        return;
+      }
+      final bool? sessionsDeleted;
+      if (id == null) {
+        await service.verifyCurrentPassword(password);
+        sessionsDeleted = null;
+      } else {
+        sessionsDeleted = await service.revokeDevice(id, password: password);
+      }
+      await storage.clearToken();
+      container.invalidate(deviceTokenProvider);
+      await container.read(authNotifierProvider.notifier).signOut();
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              sessionsDeleted == null
+                  ? 'Perangkat dilepas di sini. Cabut juga perangkat ini dari daftar.'
+                  : sessionsDeleted
+                  ? 'Perangkat dilepas.'
+                  : 'Perangkat dilepas. Sebagian sesi mungkin belum terhapus.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    } finally {
+      if (mounted) setState(() => _detaching = false);
+    }
+  }
+
   Future<void> _register(BuildContext context, WidgetRef ref) async {
     final entered = await _askInput(
       context,
@@ -224,6 +308,16 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     WidgetRef ref,
     RegisteredDevice device,
   ) async {
+    if (ref.read(deviceTokenProvider).value != null) {
+      final id = await ref.read(deviceStorageProvider).readDeviceId();
+      if (!context.mounted) return;
+      if (device.id == id) return _detach();
+      if (id == null &&
+          !await confirmCashierExit(context, ref, confirmWithoutShift: false)) {
+        return;
+      }
+      if (!context.mounted) return;
+    }
     final password = await _askInput(
       context,
       title: 'Cabut ${device.name}',
@@ -328,6 +422,7 @@ Future<String?> _askInput(
   BuildContext context, {
   required String title,
   required String action,
+  String? description,
   bool password = false,
   bool allowEmpty = false,
 }) {
@@ -336,26 +431,39 @@ Future<String?> _askInput(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
+        scrollable: true,
         title: Text(title),
-        content: TextField(
-          autofocus: true,
-          obscureText: password,
-          autocorrect: !password,
-          enableSuggestions: !password,
-          maxLength: password ? null : 60,
-          decoration: InputDecoration(
-            labelText: password ? 'Kata sandi Pemilik' : 'Nama perangkat',
-            hintText: password ? null : 'Kosongkan untuk nama otomatis',
-          ),
-          onChanged: (value) =>
-              setState(() => input = password ? value : value.trim()),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (description != null) ...[
+              Text(description),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              autofocus: true,
+              obscureText: password,
+              autocorrect: !password,
+              enableSuggestions: !password,
+              maxLength: password ? null : 60,
+              decoration: InputDecoration(
+                labelText: password ? 'Kata sandi Pemilik' : 'Nama perangkat',
+                hintText: password ? null : 'Kosongkan untuk nama otomatis',
+              ),
+              onChanged: (value) =>
+                  setState(() => input = password ? value : value.trim()),
+            ),
+          ],
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: input.isEmpty && !allowEmpty
                 ? null
                 : () => Navigator.of(dialogContext).pop(input),

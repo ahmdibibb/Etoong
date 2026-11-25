@@ -1,9 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Token perangkat di penyimpanan aman.
 ///
-/// Hanya token perangkat yang disimpan. Sesi Auth tetap milik
+/// Token dan ID perangkat disimpan bersama. Sesi Auth tetap milik
 /// `supabase_flutter`; PIN dan kata sandi tidak pernah ditulis.
 class DeviceStorage {
   DeviceStorage({FlutterSecureStorage? storage})
@@ -32,17 +34,28 @@ class DeviceStorage {
     }
   }
 
-  Future<String?> readToken() async {
+  Future<({String? token, String? id})> _read() async {
     try {
-      final token = await _storage.read(key: _tokenKey);
-      return token == null || token.isEmpty ? null : token;
+      final value = await _storage.read(key: _tokenKey);
+      if (value == null || value.isEmpty) return (token: null, id: null);
+      if (!value.startsWith('{')) return (token: value, id: null);
+      final data = jsonDecode(value) as Map<String, dynamic>;
+      return (token: data['token'] as String, id: data['id'] as String);
     } catch (_) {
-      return null;
+      return (token: null, id: null);
     }
   }
 
-  Future<void> saveToken(String token) =>
-      _storage.write(key: _tokenKey, value: token);
+  Future<String?> readToken() async => (await _read()).token;
+
+  Future<String?> readDeviceId() async => (await _read()).id;
+
+  Future<void> saveToken(String token, {String? deviceId}) => _storage.write(
+    key: _tokenKey,
+    value: deviceId == null
+        ? token
+        : jsonEncode({'token': token, 'id': deviceId}),
+  );
 
   Future<void> clearToken() => _storage.delete(key: _tokenKey);
 }

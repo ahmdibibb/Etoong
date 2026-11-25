@@ -3,16 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
-import '../../../config/permissions.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../features/cash_shift/models/cash_shift.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
-import '../../../features/cash_shift/screens/shift_close_flow_sheet.dart';
-import '../../../features/cash_shift/widgets/open_shift_sheet.dart';
+import '../../../features/cash_shift/widgets/cashier_session_actions.dart';
 import '../../../models/register.dart';
 import '../../../providers/auth_provider.dart';
-import '../../../providers/rbac_provider.dart';
-import '../../../providers/register_provider.dart';
 import '../cart_checkout_actions.dart' show checkoutRegisterShiftBlockReason;
 
 /// Hasil evaluasi gate "Buka Kasir".
@@ -54,6 +50,7 @@ class OpenShiftGateState {
     this.shift,
     this.canForceClose = false,
     this.otherCashierName,
+    this.ownShift,
   });
 
   final OpenShiftGateMode mode;
@@ -61,6 +58,7 @@ class OpenShiftGateState {
   final CashShift? shift;
   final bool canForceClose;
   final String? otherCashierName;
+  final CashShift? ownShift;
 
   /// Gate hanya mengunci tampilan untuk mode-mode ini.
   bool get blocksPos =>
@@ -90,17 +88,34 @@ OpenShiftGateState evaluateOpenShiftGate({
   required Object? error,
   String? otherCashierName,
 }) {
+  final ownShift =
+      shift != null &&
+          shift.isOpen &&
+          register != null &&
+          shift.registerId == register.id &&
+          shift.storeId == register.storeId &&
+          userId != null &&
+          shift.openedBy == userId
+      ? shift
+      : null;
   if (error != null) {
     return OpenShiftGateState(
       mode: OpenShiftGateMode.error,
       reason: userMessage(error),
+      ownShift: ownShift,
     );
   }
   if (!registerLoaded || !shiftLoaded) {
-    return const OpenShiftGateState(mode: OpenShiftGateMode.loading);
+    return OpenShiftGateState(
+      mode: OpenShiftGateMode.loading,
+      ownShift: ownShift,
+    );
   }
   if (!canOpenShift) {
-    return const OpenShiftGateState(mode: OpenShiftGateMode.notApplicable);
+    return OpenShiftGateState(
+      mode: OpenShiftGateMode.notApplicable,
+      ownShift: ownShift,
+    );
   }
 
   final reason = checkoutRegisterShiftBlockReason(
@@ -109,7 +124,11 @@ OpenShiftGateState evaluateOpenShiftGate({
     userId: userId,
   );
   if (reason == null) {
-    return const OpenShiftGateState(mode: OpenShiftGateMode.hidden);
+    return OpenShiftGateState(
+      mode: OpenShiftGateMode.hidden,
+      shift: ownShift,
+      ownShift: ownShift,
+    );
   }
 
   if (register == null) {
@@ -122,6 +141,7 @@ OpenShiftGateState evaluateOpenShiftGate({
     return OpenShiftGateState(
       mode: OpenShiftGateMode.registerProblem,
       reason: reason,
+      ownShift: ownShift,
     );
   }
   if (shift != null && shift.isOpen && shift.registerId != register.id) {
@@ -140,10 +160,7 @@ OpenShiftGateState evaluateOpenShiftGate({
       otherCashierName: otherCashierName,
     );
   }
-  return OpenShiftGateState(
-    mode: OpenShiftGateMode.needsOpen,
-    reason: reason,
-  );
+  return OpenShiftGateState(mode: OpenShiftGateMode.needsOpen, reason: reason);
 }
 
 /// Overlay "Buka Kasir" di atas konten POS.
@@ -249,7 +266,7 @@ class OpenShiftGate extends ConsumerWidget {
       case OpenShiftGateMode.needsOpen:
         return 'Buka Kasir';
       case OpenShiftGateMode.otherCashier:
-        return 'Shift register ini sedang dibuka';
+        return 'Kasir dipakai ${state.otherCashierName ?? 'kasir lain'}';
       case OpenShiftGateMode.registerProblem:
         return 'Register belum siap';
       case OpenShiftGateMode.mismatch:
@@ -280,7 +297,8 @@ class OpenShiftGate extends ConsumerWidget {
       case OpenShiftGateMode.registerProblem:
         return state.reason ?? 'Pilih register terlebih dahulu.';
       case OpenShiftGateMode.mismatch:
-        return state.reason ?? 'Shift aktif tidak sesuai register yang dipilih.';
+        return state.reason ??
+            'Shift aktif tidak sesuai register yang dipilih.';
       case OpenShiftGateMode.error:
         return state.reason ?? 'Gagal memuat shift.';
       case OpenShiftGateMode.hidden:
@@ -295,7 +313,7 @@ class OpenShiftGate extends ConsumerWidget {
       case OpenShiftGateMode.needsOpen:
         return [
           FilledButton.icon(
-            onPressed: () => _openOpenShiftSheet(context, ref),
+            onPressed: () => showOpenCashier(context, ref),
             icon: const Icon(Icons.play_arrow),
             label: const Text('Buka Kasir'),
           ),
@@ -304,7 +322,7 @@ class OpenShiftGate extends ConsumerWidget {
         return [
           if (state.canForceClose)
             FilledButton.icon(
-              onPressed: () => _openForceClose(context, ref),
+              onPressed: () => showCloseCashier(context, state.shift!),
               icon: const Icon(Icons.lock_outline),
               label: const Text('Tutup paksa'),
             )
@@ -336,37 +354,5 @@ class OpenShiftGate extends ConsumerWidget {
       case OpenShiftGateMode.loading:
         return const [];
     }
-  }
-
-  Future<void> _openOpenShiftSheet(BuildContext context, WidgetRef ref) async {
-    final register = ref.read(selectedRegisterProvider).asData?.value;
-    final canOpen = ref.read(canProvider(Perm.shiftOpen));
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => OpenShiftSheet(
-        enabled: canOpen && register != null,
-        missingRegister: register == null,
-        greeting: 'Buka shift pada register ${register?.name ?? '-'}.',
-        onOpened: () {
-          Navigator.of(context).pop();
-          ref.read(activeShiftProvider.notifier).refresh();
-        },
-      ),
-    );
-  }
-
-  Future<void> _openForceClose(BuildContext context, WidgetRef ref) async {
-    final shift = state.shift;
-    if (shift == null) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => ShiftCloseFlowSheet(shift: shift),
-    );
-    if (!context.mounted) return;
-    ref.read(activeShiftProvider.notifier).refresh();
   }
 }

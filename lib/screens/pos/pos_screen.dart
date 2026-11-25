@@ -3,19 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../config/permissions.dart';
-import '../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../features/cash_shift/providers/open_shift_gate_provider.dart';
 import '../../features/lock/providers/lock_provider.dart';
 import '../../models/cart_item.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../providers/product_provider.dart';
-import '../../providers/rbac_provider.dart';
-import '../../providers/register_provider.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../providers/auth_provider.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/responsive.dart';
@@ -81,6 +77,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final shiftGate = ref.watch(openShiftGateProvider);
     final cart = ref.watch(cartProvider);
     final cartItemCount = ref.watch(cartItemCountProvider);
     final cartTotal = ref.watch(cartTotalProvider);
@@ -118,37 +115,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               : _buildMobileCartBar(context, cartItemCount, cartTotal),
         );
 
-        return OpenShiftGate(state: _gateState(), child: pos);
+        return OpenShiftGate(state: shiftGate, child: pos);
       },
-    );
-  }
-
-  /// Keadaan gate "Buka Kasir".
-  ///
-  /// Gate hanya relevan untuk peran yang berhak membuka shift (`shift.open`).
-  /// Peran lain (mis. `warehouse`/`staff`) tidak dikunci di balik gate; mereka
-  /// tetap melihat POS dan server tetap menolak penjualan tanpa shift.
-  OpenShiftGateState _gateState() {
-    final canOpenShift = ref.watch(canProvider(Perm.shiftOpen));
-    final canManageShift = ref.watch(canProvider(Perm.shiftManage));
-    final userId = ref.watch(currentUserIdProvider);
-
-    if (!canOpenShift) {
-      return const OpenShiftGateState(mode: OpenShiftGateMode.notApplicable);
-    }
-
-    final registerAsync = ref.watch(selectedRegisterProvider);
-    final shiftAsync = ref.watch(activeShiftProvider);
-
-    return evaluateOpenShiftGate(
-      canOpenShift: canOpenShift,
-      canManageShift: canManageShift,
-      register: registerAsync.asData?.value,
-      shift: shiftAsync.asData?.value,
-      userId: userId,
-      registerLoaded: registerAsync.hasValue,
-      shiftLoaded: shiftAsync.hasValue,
-      error: shiftAsync.hasError ? shiftAsync.error : null,
     );
   }
 

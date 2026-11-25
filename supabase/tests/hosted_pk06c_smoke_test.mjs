@@ -317,9 +317,10 @@ async function main() {
       assert.ok(Array.isArray(res.data.employees));
       assert.ok(res.data.employees.length >= 2, 'daftar nama terlalu pendek');
       for (const row of res.data.employees) {
-        assert.deepEqual(Object.keys(row).sort(), ['employee_id', 'locked', 'name', 'pin_is_default']);
+        assert.deepEqual(Object.keys(row).sort(), ['can_supervise', 'employee_id', 'locked', 'name', 'pin_is_default']);
         assert.equal(typeof row.locked, 'boolean');
         assert.equal(typeof row.pin_is_default, 'boolean');
+        assert.equal(typeof row.can_supervise, 'boolean');
       }
       assert.ok(!JSON.stringify(res.data).includes('@'), 'email bocor di daftar nama');
     });

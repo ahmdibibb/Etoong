@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test:phase1-legacy": "node --test phase1_legacy_account_repair.test.mjs",
-    "test:phase2": "node --test phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase2_financial_ledger.test.mjs phase2_shift_correction.test.mjs phase2_data_hardening.test.mjs phase2_pin_server.test.mjs phase2_18_business_types.test.mjs phase2_20_default_pin.test.mjs phase2_22_device_auto_register.test.mjs",
+    "test:phase2": "node --test phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase2_financial_ledger.test.mjs phase2_shift_correction.test.mjs phase2_data_hardening.test.mjs phase2_pin_server.test.mjs phase2_18_business_types.test.mjs phase2_20_default_pin.test.mjs phase2_22_device_auto_register.test.mjs phase2_23_device_supervisor_flag.test.mjs",
     "test:phase3": "node --test phase3_saved_orders.test.mjs phase3_multi_register.test.mjs",
     "test:phase4": "node --test phase4_product_categories.test.mjs",
     "test:phase5": "node --test phase5_employees_attendance.test.mjs",
@@ -19,7 +19,7 @@
     "test:hosted:h1:order": "node --test hosted_h1_cleanup_order.test.mjs",
     "test:hosted:h2": "node hosted_h2_smoke_test.mjs",
     "cleanup:hosted:qa": "node hosted_qa_cleanup.mjs",
-    "test:pglite": "node --test migration_integrity.test.mjs phase0_security.test.mjs phase1_legacy_account_repair.test.mjs phase1b_saved_order_sync.test.mjs phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase2_financial_ledger.test.mjs phase2_shift_correction.test.mjs phase2_data_hardening.test.mjs phase2_pin_server.test.mjs phase2_shift_close_report.test.mjs phase3_saved_orders.test.mjs phase3_multi_register.test.mjs phase4_product_categories.test.mjs phase5_employees_attendance.test.mjs security_forward_fix.test.mjs phase2_role_enforcement.test.mjs role_permissions_parity.test.mjs phase2_15_employee_accounts.test.mjs phase2_16_registered_devices.test.mjs phase2_18_business_types.test.mjs phase2_19_product_lifecycle.test.mjs phase2_20_default_pin.test.mjs phase2_22_device_auto_register.test.mjs",
+    "test:pglite": "node --test migration_integrity.test.mjs phase0_security.test.mjs phase1_legacy_account_repair.test.mjs phase1b_saved_order_sync.test.mjs phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase2_financial_ledger.test.mjs phase2_shift_correction.test.mjs phase2_data_hardening.test.mjs phase2_pin_server.test.mjs phase2_shift_close_report.test.mjs phase3_saved_orders.test.mjs phase3_multi_register.test.mjs phase4_product_categories.test.mjs phase5_employees_attendance.test.mjs security_forward_fix.test.mjs phase2_role_enforcement.test.mjs role_permissions_parity.test.mjs phase2_15_employee_accounts.test.mjs phase2_16_registered_devices.test.mjs phase2_18_business_types.test.mjs phase2_19_product_lifecycle.test.mjs phase2_20_default_pin.test.mjs phase2_22_device_auto_register.test.mjs phase2_23_device_supervisor_flag.test.mjs",
     "test": "npm run test:pglite",
     "build:fresh": "node build_fresh_setup.mjs",
     "smoke:fresh": "node smoke_fresh_setup.mjs",

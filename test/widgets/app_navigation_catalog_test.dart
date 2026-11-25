@@ -87,7 +87,7 @@ void main() {
       'Cabang',
       'Akun Email',
       'Riwayat Transaksi',
-      'Keluar Akun',
+      'Keluar Kasir',
     ]);
   });
 
@@ -108,7 +108,7 @@ void main() {
       'Cabang',
       'Akun Email',
       'Riwayat Transaksi',
-      'Keluar Akun',
+      'Keluar Kasir',
     ]);
   });
 
@@ -140,7 +140,7 @@ void main() {
         'Absensi',
         'Pengaturan',
         'Riwayat Transaksi',
-        'Keluar Akun',
+        'Keluar Kasir',
       ],
     );
   });
@@ -156,7 +156,7 @@ void main() {
       'Pengaturan',
       'Kategori Produk',
       'Cabang',
-      'Keluar Akun',
+      'Keluar Kasir',
     ]);
   });
 
@@ -185,7 +185,7 @@ void main() {
         'Mutasi',
         'Absensi',
         'Pengaturan',
-        'Keluar Akun',
+        'Keluar Kasir',
       ],
     );
   });

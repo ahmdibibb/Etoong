@@ -157,3 +157,15 @@ Verifikasi read-only: history 34 → 35 (terakhir `20261126000000`, tanpa duplik
 Smoke tulis hosted `test:hosted:h2` lulus 7/7: ACL helper tertutup; sesi kata sandi memberi nama otomatis `Perangkat N · [usaha]` dengan `path` `password`; sesi OTP dari magic link tanpa kirim surel (AMR `method:"otp"`) berhasil sebagai `first_device`; OTP yang sama atau setup 31 menit ditolak `42501`; Owner tampil dan masuk PIN `123456`; nomor perangkat dipakai ulang setelah pencabutan dan nama 61 karakter ditolak `23514`. Cleanup memakai pola H1 untuk bucket `ip` (hash cabang+IP gateway, dihapus dengan diff terhadap baseline) dan mengembalikan row count ke baseline.
 
 Regresi hosted: `pk06c` 9/9 pada run pertama di jendela bersih (run kedua 8/9 hanya artefak kuota GoTrue karena 429 GoTrue mendahului batas aplikasi), `h1` 7/7, `pk06a` 9/9, `pk04a` 10/10, `pk06b` 13/14 dengan butir terbuka lama tetap terbuka (`signUp` publik `@etoong.test` masih `400 email_address_invalid`). Urutan regresi hosted dicatat: `pk06c` paling awal, sekali per jendela, minimal 5 menit tanpa login PIN sebelumnya. Tidak ada commit atau push git; perubahan hanya berkas test. Build aplikasi H2 belum dirilis. Status: `deployed ke Etoong Dev` dan `hosted smoke`; bukan `device tested`, `UAT passed`, atau `production ready`.
+
+## H3 Fase A, 26 November 2026
+
+Drawer dan POS berbagi status kasir. Keluar Kasir hanya memeriksa shift sendiri
+di laci perangkat (K17), dan tidak keluar sebelum penutupan berhasil. D4
+menghapus serah terima; D2 tidak mengubah larangan shift kedua saat Buka Kasir.
+
+K15 mengunci sesi perangkat yang dipulihkan. K5 membuka pergantian langsung
+ke pengawas, atau ke Pemilik cabang yang lulus verifikasi email terpisah,
+tanpa menutup shift sebelumnya. Token baru dan ID perangkat disimpan bersama.
+Migration H3 dan Edge `device-employees` menunggu Fase B. Lihat
+[paket review H3](H3_DB_PUSH_REVIEW.md) dan [bukti lokal](QUALITY.md).

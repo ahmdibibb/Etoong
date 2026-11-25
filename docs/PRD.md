@@ -152,7 +152,7 @@ Rincian langkah demi langkah ada di Blueprint bagian 4.
 | 1 | Daftar sampai Dashboard (Pemilik) | Daftar dan verifikasi email, lalu Atur Toko. [PO, 25 November 2026] Persiapan sistem membuat entri Pemilik dengan PIN bawaan. Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Perangkat terhubung otomatis; aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN. Diimplementasi lokal (H2), belum di-deploy. | A-01 |
 | 2 | Tambah karyawan | Pemilik: Pengaturan → Karyawan → nama, role, cabang. Tanpa email. [PO, 25 November 2026] PIN awal opsional; hanya reset yang memaksa pengguna mengganti PIN. Belum diimplementasi; dikerjakan di H1. | A-02 |
 | 3 | Masuk sehari-hari | Pilih nama dan masukkan PIN. [PO, 25 November 2026] Pemilik masuk ke dashboard dengan tombol ke POS. Kasir langsung ke POS. Belum diimplementasi; dikerjakan di L1. | A-03 |
-| 4 | Hari kasir | Buka Kasir → jual → pengeluaran → Tutup Kasir (PIN, hitung uang, laporan, cetak). Untuk pergantian pengguna dan serah terima, lihat FR-04. | A-04 |
+| 4 | Hari kasir | Buka Kasir → jual → pengeluaran → Tutup Kasir (PIN, hitung uang, laporan, cetak). Pergantian pengguna mengikuti FR-04. | A-04 |
 | 5 | Stok dan pembelian | Produk → pembelian → terima barang → mutasi stok → opname | A-05 |
 | 6 | Laporan dan Rekap Kas | Rekap harian dan laporan periode, PDF dan Excel | A-06 |
 | 7 | Multi-cabang | Buat cabang, ganti cabang aktif, laporan semua cabang | A-07 |
@@ -214,13 +214,13 @@ Status per kebutuhan: **Ada** (sudah di kode), **Sebagian**, **Paket PK-xx** (ru
 
 ### FR-04. Shift dan Tutup Kasir
 
-- Buka Kasir: pilih register, modal awal (boleh 0), catatan. Satu shift terbuka per register dan per kasir. **Ada.**
+- Buka Kasir: pilih register, modal awal (boleh 0), catatan. Satu shift terbuka per register. [PO, 25 November 2026] D2: satu shift terbuka per orang di seluruh usaha. **Ada.**
 - Kas masuk dan kas keluar manual dengan alasan wajib. **Ada.**
 - Pengeluaran bersumber dana: semua sumber wajib shift terbuka; **uang laci** mengurangi kas laci; **bukan laci** tidak. Catatan sumber dana opsional maksimal 100 karakter. Penjualan tunai tidak dikurangi. **PK-01 terverifikasi lokal.**
 - Layar Shift menampilkan angka dari server: penjualan, kas masuk dan keluar, uang seharusnya di laci. **PK-01 terverifikasi lokal.**
 - Koreksi setelah tutup: void atas transaksi dari shift yang sudah tutup dibukukan ke shift terbuka milik pelaku, lalu shift terbuka di register yang sama, lalu shift terakhir sebagai catatan terpisah "koreksi setelah tutup". Snapshot shift tutup tidak pernah berubah. **Paket PK-01.**
 - Tutup Kasir: PIN → hitung uang fisik dan alasan selisih → konfirmasi → **pratinjau Laporan Tutup Kasir** (centang cetak laporan dan cetak barang/jasa terjual) → Tutup Kasir final → cetak. Shift baru berstatus tutup setelah tombol final. **Paket PK-02.**
-- [PO, 25 November 2026] Keluar Kasir mewajibkan pengguna menutup shift-nya dulu, lalu menawarkan serah terima. Kunci layar untuk istirahat tidak menutup shift. "Keluar dari akun usaha" hanya untuk Pemilik, dengan kata sandi, di Pengaturan → Perangkat. Lihat Blueprint A-03. Belum diimplementasi; dikerjakan di H3.
+- [PO, 25 November 2026] Keluar Kasir mewajibkan tutup shift sendiri di laci perangkat ini (K17). Setelah laporan dan cetak, kembali ke Pilih Karyawan + PIN tanpa serah terima. Modal awal berikutnya tetap Rp0 dan diisi sendiri. Kunci layar untuk istirahat tidak menutup shift. Pemilik bertoken dapat memilih **Lepaskan perangkat ini** dengan kata sandi setelah memenuhi aturan K17. Lihat Blueprint A-03.
 - Isi Laporan Tutup Kasir: modal awal; pendapatan per metode bayar; pengeluaran per sumber dana beserta rincian; barang dan jasa terjual; kas seharusnya, kas dihitung, selisih; pesanan tersimpan yang belum dibayar sebagai peringatan tanpa memblokir. Dibekukan saat tutup agar cetak ulang identik. **Paket PK-02.**
 - Tutup paksa shift orang lain oleh Pemilik atau Manajer dengan alasan dan PIN. **Ada** (PIN di PK-06a/PK-02).
 

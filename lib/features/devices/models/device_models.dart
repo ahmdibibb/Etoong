@@ -7,20 +7,25 @@ class DeviceEmployee {
     required this.name,
     required this.locked,
     this.pinIsDefault = false,
+    this.canSupervise = false,
   });
 
   final String employeeId;
   final String name;
   final bool locked;
   final bool pinIsDefault;
+  final bool canSupervise;
 
   factory DeviceEmployee.fromJson(Map<String, dynamic> json) => DeviceEmployee(
     employeeId: json['employee_id'] as String,
     name: json['name'] as String? ?? '',
     locked: json['locked'] == true,
     pinIsDefault: json['pin_is_default'] == true,
+    canSupervise: json['can_supervise'] == true,
   );
 }
+
+typedef DeviceRoster = ({String? storeId, List<DeviceEmployee> employees});
 
 class RegisteredDevice {
   const RegisteredDevice({

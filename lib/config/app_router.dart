@@ -7,6 +7,7 @@ import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
 import '../features/branches/screens/branch_management_screen.dart';
 import '../features/cash_shift/screens/cash_shift_screen.dart';
+import '../features/cash_shift/widgets/cashier_session_actions.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
 import '../features/devices/screens/device_connect_screen.dart';
 import '../features/devices/screens/device_login_screen.dart';
@@ -172,10 +173,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/device-connect',
         builder: (_, _) => const DeviceConnectScreen(),
       ),
-      GoRoute(
-        path: '/business-type',
-        redirect: (_, _) => '/business-profile',
-      ),
+      GoRoute(path: '/business-type', redirect: (_, _) => '/business-profile'),
       GoRoute(
         path: '/business-profile',
         builder: (_, _) => const BusinessInfoScreen(),
@@ -387,8 +385,7 @@ class _AccessErrorScreen extends ConsumerWidget {
               TextButton.icon(
                 icon: const Icon(Icons.logout_rounded),
                 label: const Text('Keluar akun'),
-                onPressed: () =>
-                    ref.read(authNotifierProvider.notifier).signOut(),
+                onPressed: () => leaveCashier(context, ref),
               ),
             ],
           ),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../providers/auth_provider.dart';
 import '../../../utils/app_error_message.dart';
+import '../../cash_shift/widgets/cashier_session_actions.dart';
 import '../providers/pin_providers.dart';
 import '../widgets/pin_pad.dart';
 
@@ -103,9 +103,7 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
                 ),
                 TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: _loading
-                      ? null
-                      : () => ref.read(authNotifierProvider.notifier).signOut(),
+                  onPressed: _loading ? null : () => leaveCashier(context, ref),
                   child: const Text('Keluar akun'),
                 ),
               ],
