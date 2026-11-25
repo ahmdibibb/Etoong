@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +24,6 @@ function requireThat(condition, message) {
 
 const anon = process.env.H2_ANON_KEY ?? process.env.SUPABASE_ANON_KEY;
 const service = process.env.H2_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
-const smokeClientIp = process.env.H2_SMOKE_CLIENT_IP?.trim();
 const slots = ['password', 'baru', 'lama'];
 const tracked = [
   'registered_devices', 'registered_device_sessions', 'store_activity_log',
@@ -65,12 +63,11 @@ function snapshot() {
 }
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
-const ipBucketId = ({ key, window_seconds, window_start }) =>
-  sha256(JSON.stringify([key, window_seconds, window_start]));
+const ipRowId = ({ key, window_seconds, window_start }) => `${key}|${window_seconds}|${window_start}`;
 
-function ipBuckets(key) {
-  return sqlRows(`SELECT key, window_seconds, window_start FROM public.security_rate_limits
-    WHERE kind = 'ip'${key ? ` AND key = '${key}'` : ''};`);
+async function ipRows() {
+  return (await lookup('security_rate_limits', { kind: 'eq.ip' },
+    'key,window_seconds,window_start')).map(ipRowId);
 }
 
 async function request(path, { method = 'GET', key = anon, jwt, body } = {}) {
@@ -239,7 +236,7 @@ async function run() {
   await check('g ACL helper AMR tertutup', verifyHelperAcl);
   step = 'ambil baseline sebelum fixture';
   manifest.baseline = snapshot();
-  manifest.ipBaseline = ipBuckets().map(ipBucketId);
+  manifest.ipBaseline = await ipRows();
   save();
   console.log(`Manifest H2: ${file}`);
 
@@ -337,34 +334,35 @@ async function verifyFixture(fixture) {
   return auth ? { id, fixture } : null;
 }
 
-async function cleanupIp(storeId) {
-  if (!smokeClientIp) {
-    console.log('Bucket IP fixture mungkin tersisa karena H2_SMOKE_CLIENT_IP belum tersedia.');
-    return;
-  }
-  // Kunci mengikuti device-login; jangan hapus bucket cabang lain yang dibuat selama smoke.
-  const key = sha256(`${storeId}|${smokeClientIp}`).slice(0, 32);
+async function cleanupIp() {
+  // Kunci `ip` adalah hash SHA-256 dari cabang dan IP gateway, jadi tidak dapat
+  // dicocokkan ke fixture tanpa IP. Hapus baris baru dibanding baseline; jendela
+  // yang beririsan dengan run lain pada menit yang sama ikut terhapus.
   const baseline = new Set(manifest.ipBaseline);
   let removed = 0;
-  for (const row of ipBuckets(key)) {
-    if (baseline.has(ipBucketId(row))) continue;
+  for (const row of await lookup('security_rate_limits', { kind: 'eq.ip' },
+    'key,window_seconds,window_start')) {
+    if (baseline.has(ipRowId(row))) continue;
     await remove('security_rate_limits', {
-      kind: 'eq.ip', key: eq(key), window_seconds: eq(row.window_seconds), window_start: eq(row.window_start),
+      kind: 'eq.ip', key: eq(row.key),
+      window_seconds: eq(row.window_seconds), window_start: eq(row.window_start),
     });
     removed++;
   }
-  requireThat(ipBuckets(key).every((row) => baseline.has(ipBucketId(row))), 'Bucket IP fixture masih tersisa.');
+  requireThat((await ipRows()).every((id) => baseline.has(id)),
+    'Bucket IP di luar baseline masih tersisa.');
   console.log(removed
-    ? `Bucket IP baru pada kunci fixture dihapus: ${removed}.`
-    : 'Tidak ada bucket IP baru pada kunci fixture; bila IP berbeda dari gateway, bucket dapat tersisa.');
+    ? `Bucket IP baru dihapus: ${removed}.`
+    : 'Tidak ada bucket IP baru dibanding baseline.');
 }
 
 async function cleanup() {
   step = 'verifikasi penanda, ID, dan lingkup sebelum DELETE';
   requireThat(tracked.every((name) => Number.isSafeInteger(manifest.baseline?.[name]) &&
     manifest.baseline[name] >= 0), 'Baseline manifest tidak lengkap.');
-  requireThat(Array.isArray(manifest.ipBaseline) && manifest.ipBaseline.every((id) => /^[a-f0-9]{64}$/.test(id)),
-    'Baseline bucket IP tidak valid.');
+  requireThat(Array.isArray(manifest.ipBaseline) &&
+    manifest.ipBaseline.every((id) => typeof id === 'string' && id.includes('|')),
+  'Baseline bucket IP tidak valid.');
   const verified = [];
   for (const fixture of manifest.fixtures) {
     const scope = await verifyFixture(fixture);
@@ -409,7 +407,6 @@ async function cleanup() {
 
 try {
   requireThat(anon && service, 'Sediakan kunci anon dan service role lewat environment lokal.');
-  requireThat(!smokeClientIp || isIP(smokeClientIp), 'H2_SMOKE_CLIENT_IP harus alamat IP yang dilihat gateway.');
   requireThat(existsSync(file) === (mode === 'cleanup'), 'Manifest tidak ada atau sudah dipakai.');
   manifest = mode === 'cleanup' ? JSON.parse(readFileSync(file, 'utf8'))
     : { project, runId, fixtures: [], baseline: null };

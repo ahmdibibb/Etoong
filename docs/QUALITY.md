@@ -1168,10 +1168,28 @@ yang diubah T8 tetap tercakup 12 kombinasi di
 | `npm test` (Git Bash) | exit 0, 1388 lulus / 18 dilewati |
 | `git diff --check` | exit 0 |
 
-Belum dijalankan dan tidak diklaim: hosted (`db push`, smoke hosted,
-`test:hosted:pk06b`), perangkat Android fisik, UAT, printer, dan konkurensi
-hosted. Paket review ada di [H2_DB_PUSH_REVIEW.md](H2_DB_PUSH_REVIEW.md);
-belum dijalankan.
+### Hosted H2 (25 November 2026)
+
+| Pemeriksaan hosted | Hasil |
+|---|---|
+| History migration | 35 versi, terakhir `20261126000000`, tanpa duplikat |
+| Fungsi publik | 206; `private_has_fresh_password_amr(integer)` `proacl={postgres=X/postgres,service_role=X/postgres}` (anon/authenticated/PUBLIC tanpa EXECUTE) |
+| ACL `register_device(text,text)` | tidak berubah: `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}` |
+| Smoke tulis `test:hosted:h2` | 7/7 lulus; AMR sesi otp `method:"otp"`; cleanup bucket `ip` pola H1 (2 baris) |
+| Row count pasca-cleanup | sembilan tabel kembali ke baseline Gate 1; `security_rate_limits` 1 baris, bucket `ip` 0 |
+| Regresi `h1` / `pk06a` / `pk04a` | 7/7, 9/9, 10/10 |
+| Regresi `pk06c` | run 1 (jendela bersih) 9/9 = bukti; run 2 8/9 artefak kuota GoTrue (429 di login ke-19 sebelum batas aplikasi ke-26), bukan regresi |
+| Regresi `pk06b` | 13/14; `signUp` publik `@etoong.test` → `400 email_address_invalid`; butir terbuka sama sejak H1 |
+
+Belum dijalankan dan tidak diklaim: perangkat Android fisik, UAT, printer, dan
+konkurensi `register_device` hosted. **Build aplikasi H2 belum dirilis.**
+Paket review ada di [H2_DB_PUSH_REVIEW.md](H2_DB_PUSH_REVIEW.md).
+
+**Aturan urutan regresi hosted.** Jalankan `pk06c` paling awal, sekali per
+jendela, dan jangan menjalankan suite lain yang memakai `device-login`
+(`h2`, `h1`, `pk06a`, `pk06b`) dalam 5 menit sebelumnya. Setiap login PIN
+memakai satu verifikasi GoTrue dari IP Edge, sehingga kuota Auth bersama bisa
+habis sebelum batas aplikasi terukur dan membuat `pk06c` gagal semu.
 
 ## Aturan completion
 
