@@ -15,6 +15,8 @@
     "test:hosted:pk06b": "node hosted_pk06b_smoke_test.mjs",
     "test:hosted:pk04a": "node hosted_pk04a_role_enforcement_test.mjs",
     "test:hosted:pk06c": "node hosted_pk06c_smoke_test.mjs",
+    "test:hosted:h1": "node hosted_h1_smoke_test.mjs",
+    "test:hosted:h1:order": "node --test hosted_h1_cleanup_order.test.mjs",
     "cleanup:hosted:qa": "node hosted_qa_cleanup.mjs",
     "test:pglite": "node --test migration_integrity.test.mjs phase0_security.test.mjs phase1_legacy_account_repair.test.mjs phase1b_saved_order_sync.test.mjs phase2_rbac.test.mjs phase2_organization_branch.test.mjs phase2_ledger.test.mjs phase2_purchasing.test.mjs phase2_opname.test.mjs phase2_cash_shift.test.mjs phase2_financial_ledger.test.mjs phase2_shift_correction.test.mjs phase2_data_hardening.test.mjs phase2_pin_server.test.mjs phase2_shift_close_report.test.mjs phase3_saved_orders.test.mjs phase3_multi_register.test.mjs phase4_product_categories.test.mjs phase5_employees_attendance.test.mjs security_forward_fix.test.mjs phase2_role_enforcement.test.mjs role_permissions_parity.test.mjs phase2_15_employee_accounts.test.mjs phase2_16_registered_devices.test.mjs phase2_18_business_types.test.mjs phase2_19_product_lifecycle.test.mjs phase2_20_default_pin.test.mjs",
     "test": "npm run test:pglite",
