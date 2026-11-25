@@ -102,6 +102,9 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: _loading ? null : () => context.go('/login'),
                     child: const Text('Masuk dengan email'),
                   ),
@@ -138,6 +141,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: employee.locked
                   ? null
                   : () => setState(() {
@@ -154,6 +158,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
           ),
         if (list.any((employee) => employee.locked))
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => ref.invalidate(deviceEmployeesProvider),
             child: const Text('Muat ulang daftar'),
           ),
@@ -167,8 +172,14 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
       children: [
         Text(
           employee.name,
+          textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
+        if (employee.pinIsDefault)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('PIN awal: 123456', textAlign: TextAlign.center),
+          ),
         const SizedBox(height: 16),
         if (offline)
           const Text('Sambungkan perangkat ke internet untuk masuk.')
@@ -181,6 +192,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
           ),
         const SizedBox(height: 12),
         TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: _loading
               ? null
               : () => setState(() {
@@ -207,6 +219,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
         const SizedBox(height: 16),
         if (api?.unauthorized != true)
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => ref.invalidate(deviceEmployeesProvider),
             child: const Text('Coba lagi'),
           ),

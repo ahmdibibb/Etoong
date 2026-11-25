@@ -13,12 +13,19 @@ String userMessage(
   Object? error, {
   String? permissionDenied,
   String? notFound,
+  String fallback = _generic,
 }) {
   if (isNetworkError(error)) {
     return 'Tidak ada koneksi. Periksa jaringan lalu coba lagi.';
   }
   if (error is AuthException) {
     return _sessionExpired;
+  }
+  if (error is FunctionException &&
+      error.status == 400 &&
+      error.details is Map &&
+      (error.details as Map)['error'] == _weakPinMessage) {
+    return _weakPinMessage;
   }
 
   final code = errorCode(error);
@@ -52,13 +59,15 @@ String userMessage(
     case '40001':
       return _isClean(serverText) ? serverText : _generic;
     default:
-      return _generic;
+      return fallback;
   }
 }
 
 const _sessionExpired = 'Sesi Anda berakhir. Masuk lagi.';
 const _invalidInput = 'Periksa kembali isian Anda, lalu simpan lagi.';
 const _generic = 'Terjadi kesalahan. Coba lagi.';
+const _weakPinMessage =
+    'PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama.';
 
 const _networkMarkers = <String>[
   'SocketException',

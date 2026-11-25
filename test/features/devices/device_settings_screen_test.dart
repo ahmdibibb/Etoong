@@ -2,6 +2,7 @@ import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/config/permissions.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
@@ -11,11 +12,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Settings extends SettingsNotifier {
   @override
-  SettingsState build() => SettingsState.initial();
+  SettingsState build() => SettingsState.initial().copyWith(storeId: 'store');
 
   @override
   Future<bool> updateAutoLockMinutes(int minutes) async {
     state = state.copyWith(autoLockMinutes: minutes);
+    return true;
+  }
+
+  bool? lastShowOwner;
+
+  @override
+  Future<bool> updateShowOwnerInPos(bool show) async {
+    lastShowOwner = show;
+    state = state.copyWith(showOwnerInPos: show);
     return true;
   }
 }
@@ -64,11 +74,13 @@ Future<void> _pump(
   String role = 'owner',
   bool offline = false,
   bool sessionsDeleted = true,
+  bool canChangeSettings = true,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         currentRoleProvider.overrideWithValue(role),
+        canProvider(Perm.storeSettings).overrideWithValue(canChangeSettings),
         settingsProvider.overrideWith(_Settings.new),
         isOfflineProvider.overrideWithValue(offline),
         deviceServiceProvider.overrideWithValue(
@@ -93,6 +105,30 @@ Future<void> _fillDialog(
 }
 
 void main() {
+  testWidgets(
+    'switch daftar kasir hanya untuk store.settings dan menyimpan pilihan',
+    (tester) async {
+      await _pump(tester, canChangeSettings: false);
+      final tile = find.widgetWithText(
+        SwitchListTile,
+        'Tampilkan saya di daftar kasir',
+      );
+      expect(tile, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pump(tester);
+      expect(tile, findsOneWidget);
+      final settings =
+          ProviderScope.containerOf(
+                tester.element(tile),
+              ).read(settingsProvider.notifier)
+              as _Settings;
+      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(settings.lastShowOwner, isFalse);
+    },
+  );
+
   testWidgets('Owner sees registered devices and last use', (tester) async {
     await _pump(tester);
     expect(find.text('Kasir Depan'), findsOneWidget);

@@ -37,6 +37,32 @@ Future<void> _pump(WidgetTester tester, List<DeviceEmployee> employees) async {
 }
 
 void main() {
+  testWidgets('PIN bawaan hanya tampil setelah memilih pemilik PIN bawaan', (
+    tester,
+  ) async {
+    await _pump(tester, [
+      DeviceEmployee.fromJson({
+        'employee_id': '1',
+        'name': 'Nina',
+        'pin_is_default': true,
+      }),
+      DeviceEmployee.fromJson({
+        'employee_id': '2',
+        'name': 'Budi',
+        'pin_is_default': false,
+      }),
+    ]);
+    expect(find.text('PIN awal: 123456'), findsNothing);
+    await tester.tap(find.text('Nina'));
+    await tester.pumpAndSettle();
+    expect(find.text('PIN awal: 123456'), findsOneWidget);
+    await tester.tap(find.text('Pilih nama lain'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Budi'));
+    await tester.pumpAndSettle();
+    expect(find.text('PIN awal: 123456'), findsNothing);
+  });
+
   testWidgets('empty roster still offers email login', (tester) async {
     await _pump(tester, []);
     expect(find.text('Masuk dengan email'), findsOneWidget);

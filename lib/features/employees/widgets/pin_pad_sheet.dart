@@ -14,7 +14,7 @@ Future<String?> showPinPadSheet({
   return showAdaptiveSheet<String>(
     context: context,
     builder: (context) => SheetSurface(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.only(
           left: AppTheme.spacingLg,
           right: AppTheme.spacingLg,
@@ -43,6 +43,7 @@ Future<String?> showPinPadSheet({
             const SizedBox(height: AppTheme.spacingMd),
             PinPad(onPinSubmitted: (pin) => Navigator.pop(context, pin)),
             TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => Navigator.pop(context),
               child: const Text('Batal'),
             ),

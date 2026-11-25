@@ -31,6 +31,7 @@ class AppColors {
   static const Color info = Color(0xFF3B82F6);
   static const Color infoDim = Color(0xFFDBEAFE);
   static const Color error = Color(0xFFEF4444);
+  static const Color errorText = Color(0xFFB91C1C);
   static const Color warning = Color(0xFFF59E0B);
 
   // ─── Revenue Card Gradient ───

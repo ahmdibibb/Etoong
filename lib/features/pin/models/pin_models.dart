@@ -21,7 +21,9 @@ class PinCheckResult {
       ok: json['ok'] == true,
       reason: json['reason'] as String?,
       remainingAttempts: (json['remaining_attempts'] as num?)?.toInt() ?? 0,
-      lockedUntil: locked is String ? DateTime.tryParse(locked)?.toLocal() : null,
+      lockedUntil: locked is String
+          ? DateTime.tryParse(locked)?.toLocal()
+          : null,
       proofId: json['proof_id'] as String?,
     );
   }
@@ -61,11 +63,13 @@ class MyPinStatus {
   const MyPinStatus({
     required this.hasPin,
     required this.mustChange,
+    this.isDefault = false,
     this.lockedUntil,
   });
 
   final bool hasPin;
   final bool mustChange;
+  final bool isDefault;
   final DateTime? lockedUntil;
 
   factory MyPinStatus.fromJson(Map<String, dynamic> json) {
@@ -73,7 +77,10 @@ class MyPinStatus {
     return MyPinStatus(
       hasPin: json['has_pin'] == true,
       mustChange: json['must_change'] == true,
-      lockedUntil: locked is String ? DateTime.tryParse(locked)?.toLocal() : null,
+      isDefault: json['is_default'] == true,
+      lockedUntil: locked is String
+          ? DateTime.tryParse(locked)?.toLocal()
+          : null,
     );
   }
 }

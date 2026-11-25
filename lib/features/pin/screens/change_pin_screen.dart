@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/auth_provider.dart';
+import '../../../utils/app_error_message.dart';
 import '../providers/pin_providers.dart';
 import '../widgets/pin_pad.dart';
 
@@ -54,9 +55,15 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
         return;
       }
       ref.invalidate(myPinStatusProvider);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _status = 'PIN tidak dapat diganti. Periksa koneksi.');
+        setState(() {
+          _newPin = null;
+          _status = userMessage(
+            error,
+            fallback: 'PIN tidak dapat diganti. Coba lagi.',
+          );
+        });
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -95,6 +102,7 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
                   onStatusShown: () => setState(() => _status = null),
                 ),
                 TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: _loading
                       ? null
                       : () => ref.read(authNotifierProvider.notifier).signOut(),

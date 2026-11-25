@@ -5,6 +5,7 @@ import 'package:etoong/utils/adaptive_modal.dart';
 import 'package:etoong/widgets/sheet_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 Future<void> _open(
   WidgetTester tester, {
@@ -50,6 +51,7 @@ void _expectOnSurface(WidgetTester tester, String text) {
 }
 
 void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   for (final (label, size) in [
     ('ponsel', const Size(390, 844)),
     ('tablet', const Size(1024, 768)),
@@ -72,7 +74,8 @@ void main() {
       );
 
       _expectOnSurface(tester, 'Tambah Karyawan');
-      expect(find.text('Atur PIN awal'), findsOneWidget);
+      expect(find.text('PIN awal: 123456'), findsOneWidget);
+      expect(find.text('Pakai PIN lain'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

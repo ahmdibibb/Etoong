@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../widgets/sheet_surface.dart';
 import 'pin_pad_sheet.dart';
 
@@ -28,11 +29,11 @@ class TeamMemberFormValues {
   final String name;
   final String role;
   final List<String> branchIds;
-  final String initialPin;
+  final String? initialPin;
   final String actorPin;
 }
 
-/// Form tambah karyawan / buat akun. PIN diisi lewat [PinPad], bukan kolom teks.
+/// Form tambah karyawan atau buat akun. PIN pilihan diisi lewat PIN pad.
 class TeamMemberForm extends StatefulWidget {
   const TeamMemberForm({
     super.key,
@@ -90,7 +91,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
     final pin = await showPinPadSheet(
       context: context,
       title: initial ? 'PIN awal karyawan' : 'PIN Anda',
-      subtitle: initial ? '6 digit, diminta saat absen' : 'Konfirmasi tindakan',
+      subtitle: initial ? 'Masukkan 6 digit.' : 'Konfirmasi tindakan',
     );
     if (pin == null || !mounted) return;
     setState(() {
@@ -113,10 +114,6 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
       setState(() => _error = 'Nama karyawan maksimal 100 karakter');
       return;
     }
-    if (_initialPin == null) {
-      setState(() => _error = 'PIN awal belum diisi');
-      return;
-    }
     if (_actorPin == null) {
       setState(() => _error = 'PIN Anda belum diisi');
       return;
@@ -126,7 +123,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
       name: name,
       role: _role,
       branchIds: _branchIds.toList(),
-      initialPin: _initialPin!,
+      initialPin: _initialPin,
       actorPin: _actorPin!,
     );
     final submit = widget.onSubmit;
@@ -141,12 +138,15 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
     try {
       await submit(values);
       if (mounted) Navigator.pop(context, values);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error =
-              'Karyawan belum dapat disimpan. Periksa isian dan coba lagi.';
+          _error = userMessage(
+            error,
+            fallback:
+                'Karyawan belum dapat disimpan. Periksa isian dan coba lagi.',
+          );
         });
       }
     }
@@ -181,6 +181,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                 const SizedBox(height: AppTheme.spacingSm),
                 DropdownButtonFormField<String>(
                   key: const Key('team-form-role'),
+                  isExpanded: true,
                   initialValue: _role,
                   decoration: const InputDecoration(labelText: 'Peran'),
                   items: _roles
@@ -228,19 +229,39 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                 ),
               ],
               const SizedBox(height: AppTheme.spacingMd),
-              OutlinedButton.icon(
-                key: const Key('team-form-initial-pin'),
-                onPressed: _submitting ? null : () => _pickPin(initial: true),
-                icon: const Icon(Icons.pin_outlined),
-                label: Text(
-                  _initialPin == null
-                      ? 'Atur PIN awal'
-                      : 'PIN awal sudah diisi',
-                ),
+              Text(
+                _initialPin == null
+                    ? 'PIN awal: 123456'
+                    : 'PIN pilihan sudah diisi',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: AppTheme.spacingSm),
               OutlinedButton.icon(
+                key: const Key('team-form-initial-pin'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: _submitting ? null : () => _pickPin(initial: true),
+                icon: const Icon(Icons.pin_outlined),
+                label: const Text('Pakai PIN lain'),
+              ),
+              if (_initialPin != null)
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: _submitting
+                      ? null
+                      : () => setState(() {
+                          _initialPin = null;
+                          _error = null;
+                        }),
+                  child: const Text('Pakai 123456'),
+                ),
+              const SizedBox(height: AppTheme.spacingSm),
+              OutlinedButton.icon(
                 key: const Key('team-form-actor-pin'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
                 onPressed: _submitting ? null : () => _pickPin(initial: false),
                 icon: const Icon(Icons.lock_outline),
                 label: Text(
@@ -249,18 +270,22 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: AppTheme.spacingSm),
-                Text(
-                  _error!,
-                  key: const Key('team-form-error'),
-                  style: const TextStyle(
-                    color: Color(0xFFB91C1C),
-                    fontSize: 13,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    key: const Key('team-form-error'),
+                    style: const TextStyle(
+                      color: AppColors.errorText,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],
               const SizedBox(height: AppTheme.spacingMd),
               FilledButton(
                 key: const Key('team-form-submit'),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: _submitting ? null : _submit,
                 child: Text(_submitting ? 'Menyimpan…' : widget.submitLabel),
               ),

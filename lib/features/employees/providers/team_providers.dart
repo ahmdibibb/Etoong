@@ -84,7 +84,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
     required String employeeId,
     required String fullName,
     required String role,
-    required String initialPin,
+    required String? initialPin,
     required String actorPin,
     required List<String> branchIds,
   }) async {
@@ -104,7 +104,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
 
   Future<void> linkEmployee({
     required String employeeId,
-    required String initialPin,
+    required String? initialPin,
     required String actorPin,
   }) async {
     await ref
@@ -137,7 +137,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
   Future<void> resetPin({
     required String employeeId,
     required String? userId,
-    required String newPin,
+    required String? newPin,
     required String actorPin,
   }) async {
     await ref

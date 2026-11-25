@@ -10,7 +10,7 @@ import '../../pin/providers/pin_providers.dart';
 import '../../pin/widgets/pin_pad.dart';
 import '../../../config/app_access.dart';
 
-/// Gerbang setelah masuk: akun email wajib membuat PIN 6 digit.
+/// Mengisi PIN bawaan Pemilik sebelum menampilkan form PIN cadangan.
 class SetPinScreen extends ConsumerStatefulWidget {
   const SetPinScreen({super.key});
 
@@ -21,7 +21,52 @@ class SetPinScreen extends ConsumerStatefulWidget {
 class _SetPinScreenState extends ConsumerState<SetPinScreen> {
   String? _firstPin;
   String? _status;
+  String? _setupError;
+  bool _checkingDefault = true;
   bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureDefault();
+  }
+
+  Future<void> _ensureDefault() async {
+    final repository = ref.read(pinRepositoryProvider);
+    String error;
+    try {
+      await repository.ensureOwnerDefaultPin();
+      // Jangan memicu redirect router sebelum tahu bahwa PIN sudah ada.
+      final status = await repository.getStatus();
+      if (!mounted) return;
+      if (status.hasPin) {
+        ref.invalidate(myPinStatusProvider);
+        return;
+      }
+      error = 'PIN bawaan belum tersedia. Buat PIN sendiri atau coba lagi.';
+    } catch (failure) {
+      error = userMessage(
+        failure,
+        permissionDenied: 'PIN bawaan hanya untuk Pemilik. Buat PIN sendiri.',
+        fallback:
+            'PIN bawaan tidak dapat disiapkan. Buat PIN sendiri atau coba lagi.',
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _setupError = error;
+      _checkingDefault = false;
+    });
+  }
+
+  void _retryDefault() {
+    setState(() {
+      _checkingDefault = true;
+      _firstPin = null;
+      _status = null;
+    });
+    _ensureDefault();
+  }
 
   Future<void> _handlePin(String pin) async {
     if (_firstPin == null) {
@@ -44,9 +89,10 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
 
     try {
       await ref.read(pinRepositoryProvider).setPin(pin);
+      if (!mounted) return;
       ref.invalidate(myPinStatusProvider);
       ref.invalidate(appAccessProvider);
-      if (mounted) context.go('/dashboard');
+      context.go('/dashboard');
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error membuat PIN',
@@ -66,6 +112,13 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_checkingDefault) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Menyiapkan PIN'),
+        ),
+      );
+    }
     final isConfirm = _firstPin != null;
 
     return Scaffold(
@@ -78,12 +131,25 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   key: const Key('set-pin-logout'),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () =>
                       ref.read(authNotifierProvider.notifier).signOut(),
                   child: const Text('Keluar'),
                 ),
               ),
               const SizedBox(height: 12),
+              if (_setupError != null) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(_setupError!, textAlign: TextAlign.center),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: _loading ? null : _retryDefault,
+                  child: const Text('Coba lagi'),
+                ),
+                const SizedBox(height: 12),
+              ],
               Text(
                 isConfirm ? 'Ulangi PIN Baru' : 'Buat PIN',
                 style: GoogleFonts.inter(

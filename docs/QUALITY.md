@@ -1013,6 +1013,38 @@ Uji H1.T4: 2 lulus dan 2 gagal sebelum koreksi, lalu 4 lulus. `test:pglite`
 (42 tabel, 205 fungsi), `smoke:fresh`, dan `git diff --check` lulus.
 Preflight hash kosong dan replay dua kali diuji di PGlite, bukan di hosted.
 
+## H1b PIN bawaan, Flutter
+
+- H1.T10–T11: uji widget menekan pilihan PIN dan konfirmasi pelaku. Uji HTTP
+  lokal memeriksa `initial_pin` hilang untuk PIN bawaan di create dan migrate,
+  tetap ada untuk PIN pilihan, dan argumen reset eksplisit `null` atau PIN
+  pilihan di masing-masing RPC.
+- H1.T12: uji layar tunggu, status PIN tersedia atau masih kosong setelah RPC,
+  penolakan RPC, dan tombol coba lagi. Bila PIN belum tersedia, layar tidak
+  menyegarkan provider router sehingga form cadangan tetap terbuka.
+- H1.T13–T14: petunjuk hanya muncul di keypad nama terpilih. Uji pengingat
+  mencakup sesi baru dari masuk email dan perangkat, sesi yang dipulihkan,
+  refresh sesi yang sama, buka kunci, resume, pindah layar, dan `must_change`.
+  Uji **Ganti** membuka sheet opsional dan keberhasilan menyegarkan status.
+- H1.T6b-UI: switch hanya terlihat dengan `store.settings`; uji menekan
+  switch dan memeriksa nilai yang dikirim ke penyimpan pengaturan.
+- H1.T15: galat `23514` sudah tampil pada sheet ganti opsional dan set PIN
+  cadangan. Awalnya pesan hilang pada ganti wajib dan pemulihan, serta galat
+  PIN lemah dari Edge masih umum di form karyawan. Uji tersebut merah dahulu,
+  kemudian hijau. Merah teks galat terhadap latar `#F7F9FB` kini 6,13:1.
+
+H1.T17: `test/layout/h1b_pin_layout_test.dart` menjalankan 12 kombinasi:
+HP 360×800 dan 800×360 dp; tablet 800×1280 dan 1280×800 dp; setiap ukuran
+pada skala teks 1.0, 1.5, dan 2.0. Uji membuka form karyawan dalam dua
+keadaan, pilihan reset dan keypad pelaku, PIN perangkat, set PIN (menunggu dan
+cadangan), ganti PIN wajib dan opsional, pemulihan, pengingat, dan switch D1.
+Uji memeriksa overflow dan target 48 dp pada aksi PIN, keypad, dan switch.
+Sheet memakai gaya Etoong yang ada: tombol isi untuk aksi utama, tombol
+garis atau teks untuk alternatif, dan isi dapat digulir pada layar pendek.
+
+Tidak ada perubahan migration, snapshot SQL, Edge Function, router, atau
+`LockHost`. Fase B, uji perangkat fisik, dan UAT belum dijalankan.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.

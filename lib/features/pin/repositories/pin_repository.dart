@@ -11,6 +11,10 @@ class PinRepository {
     return MyPinStatus.fromJson(Map<String, dynamic>.from(result as Map));
   }
 
+  Future<void> ensureOwnerDefaultPin() async {
+    await _supabase.rpc('ensure_owner_default_pin');
+  }
+
   /// Membuat PIN pertama kali.
   Future<void> setPin(String pin) async {
     await _supabase.rpc('set_my_pin', params: {'p_new_pin': pin});
@@ -32,10 +36,7 @@ class PinRepository {
   Future<PinCheckResult> verify(String pin, {String? purpose}) async {
     final result = await _supabase.rpc(
       'verify_my_pin',
-      params: {
-        'p_pin': pin,
-        'p_purpose': purpose,
-      },
+      params: {'p_pin': pin, 'p_purpose': purpose},
     );
     return PinCheckResult.fromJson(Map<String, dynamic>.from(result as Map));
   }

@@ -118,7 +118,7 @@ supabase db push --remote=<ref-etoong-dev> --yes
 2. `migrate-employee`
 3. `device-employees`
 4. `device-login`
-5. Build aplikasi H1b
+5. Rilis build aplikasi H1b hanya setelah migration dan keempat Edge Function di atas diterapkan.
 
 Jangan menunda deploy Edge Function setelah migration agar penolakan PIN lemah
 segera berlaku untuk tambah/migrasi karyawan.

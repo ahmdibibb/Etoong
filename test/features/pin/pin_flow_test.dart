@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse, User;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthResponse, PostgrestException, User;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -18,6 +21,7 @@ import 'package:etoong/features/attendance/widgets/employee_grid_item.dart';
 import 'package:etoong/features/pin/models/pin_models.dart';
 import 'package:etoong/features/pin/providers/pin_providers.dart';
 import 'package:etoong/features/pin/repositories/pin_repository.dart';
+import 'package:etoong/features/pin/screens/change_pin_screen.dart';
 import 'package:etoong/features/pin/screens/set_pin_screen.dart';
 import 'package:etoong/features/pin/widgets/pin_pad.dart';
 import 'package:etoong/features/pin/widgets/pin_settings_sheets.dart';
@@ -38,6 +42,8 @@ const _sizes = [
   _tabletLandscape,
 ];
 const _scales = [1.0, 1.5, 2.0];
+const _weakPin =
+    'PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama.';
 
 class _FakePinRepository implements PinRepository {
   PinCheckResult verifyResult = const PinCheckResult(ok: true);
@@ -46,13 +52,27 @@ class _FakePinRepository implements PinRepository {
   int recoverCalls = 0;
   String? lastPin;
   String? lastPurpose;
+  Future<void> Function()? ensure;
+  int ensureCalls = 0;
+  int statusCalls = 0;
+  bool hasPin = false;
+  Object? pinError;
 
   @override
-  Future<MyPinStatus> getStatus() async =>
-      const MyPinStatus(hasPin: false, mustChange: false);
+  Future<void> ensureOwnerDefaultPin() async {
+    ensureCalls += 1;
+    await ensure?.call();
+  }
+
+  @override
+  Future<MyPinStatus> getStatus() async {
+    statusCalls += 1;
+    return MyPinStatus(hasPin: hasPin, mustChange: false);
+  }
 
   @override
   Future<void> setPin(String pin) async {
+    if (pinError case final error?) throw error;
     setCalls += 1;
     lastPin = pin;
   }
@@ -65,12 +85,14 @@ class _FakePinRepository implements PinRepository {
 
   @override
   Future<PinCheckResult> changePin(String oldPin, String newPin) async {
+    if (pinError case final error?) throw error;
     lastPin = newPin;
     return changeResult;
   }
 
   @override
   Future<void> recover(String newPin) async {
+    if (pinError case final error?) throw error;
     recoverCalls += 1;
     lastPin = newPin;
   }
@@ -145,10 +167,10 @@ class _FakeAccess extends StoreAccessNotifier {
   );
 }
 
-List<Override> _authOverrides() => [
+List<Override> _authOverrides({User? user}) => [
   authStateProvider.overrideWith((ref) => const Stream.empty()),
-  currentUserProvider.overrideWithValue(null),
-  currentUserIdProvider.overrideWithValue(null),
+  currentUserProvider.overrideWithValue(user),
+  currentUserIdProvider.overrideWithValue(user?.id),
   profileProvider.overrideWith((ref) async => null),
   storeAccessProvider.overrideWith(_FakeAccess.new),
 ];
@@ -211,6 +233,163 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
   });
+
+  testWidgets(
+    'set PIN menunggu RPC, membaca status dan menyediakan coba lagi',
+    (tester) async {
+      final pending = Completer<void>();
+      final repository = _FakePinRepository()..ensure = () => pending.future;
+      await _pump(
+        tester,
+        const SetPinScreen(),
+        _phonePortrait,
+        overrides: [
+          ..._authOverrides(),
+          pinRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      expect(repository.ensureCalls, 1);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(PinPad), findsNothing);
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(repository.statusCalls, 1);
+      expect(find.byType(PinPad), findsOneWidget);
+      repository.ensure = () async => throw const PostgrestException(
+        code: '42501',
+        message: 'Hanya Pemilik',
+      );
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pumpAndSettle();
+      expect(repository.ensureCalls, 2);
+      expect(find.byType(PinPad), findsOneWidget);
+      expect(find.textContaining('PIN bawaan'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'set PIN memuat status dan memberi router status terbaru saat PIN tersedia',
+    (tester) async {
+      final repository = _FakePinRepository();
+      repository.ensure = () async => repository.hasPin = true;
+      final container = ProviderContainer(
+        overrides: [
+          ..._authOverrides(),
+          pinRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      final refresh = ValueNotifier(0);
+      container.listen(myPinStatusProvider, (_, _) => refresh.value++);
+      final router = GoRouter(
+        initialLocation: '/set-pin',
+        refreshListenable: refresh,
+        redirect: (_, state) =>
+            state.uri.path == '/set-pin' &&
+                container.read(myPinStatusProvider).value?.hasPin == true
+            ? '/dashboard'
+            : null,
+        routes: [
+          GoRoute(path: '/set-pin', builder: (_, _) => const SetPinScreen()),
+          GoRoute(
+            path: '/dashboard',
+            builder: (_, _) => const Text('dashboard'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      addTearDown(refresh.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.ensureCalls, 1);
+      expect(repository.statusCalls, greaterThanOrEqualTo(2));
+      expect(find.text('dashboard'), findsOneWidget);
+    },
+  );
+
+  for (final screen in [const ChangePinScreen(), const SetPinScreen()]) {
+    testWidgets('${screen.runtimeType} menampilkan penolakan PIN lemah', (
+      tester,
+    ) async {
+      final repository = _FakePinRepository()
+        ..pinError = const PostgrestException(code: '23514', message: _weakPin);
+      await _pump(
+        tester,
+        screen,
+        _phonePortrait,
+        overrides: [
+          ..._authOverrides(),
+          pinRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      if (screen is ChangePinScreen) await _tapDigits(tester, '246810');
+      await _tapDigits(tester, '123456');
+      await _tapDigits(tester, '123456');
+      final message = tester.widget<Text>(find.text(_weakPin));
+      final contrast =
+          (AppColors.bg.computeLuminance() + 0.05) /
+          (message.style!.color!.computeLuminance() + 0.05);
+      expect(contrast, greaterThanOrEqualTo(4.5));
+    });
+  }
+
+  for (final recover in [false, true]) {
+    testWidgets(
+      'sheet ${recover ? 'pemulihan' : 'ganti'} menampilkan penolakan PIN lemah',
+      (tester) async {
+        final repository = _FakePinRepository()
+          ..pinError = const PostgrestException(
+            code: '23514',
+            message: _weakPin,
+          );
+        await _pump(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => recover
+                  ? showForgotPinSheet(context)
+                  : showChangePinSheet(context),
+              child: const Text('Buka'),
+            ),
+          ),
+          _phonePortrait,
+          overrides: [
+            ..._authOverrides(
+              user: User(
+                id: '1',
+                email: 'uji@example.test',
+                appMetadata: {},
+                userMetadata: {},
+                aud: '',
+                createdAt: '',
+              ),
+            ),
+            authServiceProvider.overrideWithValue(_FakeAuthService()),
+            pinRepositoryProvider.overrideWithValue(repository),
+          ],
+        );
+        await tester.tap(find.text('Buka'));
+        await tester.pumpAndSettle();
+        if (!recover) await _tapDigits(tester, '246810');
+        await _tapDigits(tester, '123456');
+        await _tapDigits(tester, '123456');
+        if (recover) {
+          await tester.enterText(
+            find.byKey(const Key('forgot-pin-password')),
+            'sandi',
+          );
+          await tester.tap(find.byKey(const Key('forgot-pin-submit')));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text(_weakPin), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets(
     'PIN pad tidak overflow di HP/tablet, portrait/landscape, skala 1-2',

@@ -21,6 +21,7 @@ class SettingsState {
 
   /// stores.auto_lock_minutes — gembok layar diam. 0 = mati.
   final int autoLockMinutes;
+  final bool showOwnerInPos;
 
   // ── Preferensi lokal (SharedPreferences, per toko) ──
   final String taxName;
@@ -56,6 +57,7 @@ class SettingsState {
     this.isLoaded = false,
     this.inventoryEnabled = false,
     this.autoLockMinutes = 5,
+    this.showOwnerInPos = true,
     this.bankName = '',
     this.bankAccount = '',
     this.bankAccountHolder = '',
@@ -90,6 +92,7 @@ class SettingsState {
     double? taxRate,
     bool? inventoryEnabled,
     int? autoLockMinutes,
+    bool? showOwnerInPos,
     String? receiptType,
     String? printerMacAddress,
     String? printerName,
@@ -112,6 +115,7 @@ class SettingsState {
       taxRate: taxRate ?? this.taxRate,
       inventoryEnabled: inventoryEnabled ?? this.inventoryEnabled,
       autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
+      showOwnerInPos: showOwnerInPos ?? this.showOwnerInPos,
       receiptType: receiptType ?? this.receiptType,
       printerMacAddress: printerMacAddress ?? this.printerMacAddress,
       printerName: printerName ?? this.printerName,
@@ -205,13 +209,16 @@ class SettingsNotifier extends Notifier<SettingsState> {
       storeName: (store?['name'] as String?) ?? str('storeName', ''),
       storeAddress: (store?['address'] as String?) ?? str('storeAddress', ''),
       storePhone: (store?['phone'] as String?) ?? str('storePhone', ''),
-      taxEnabled: (store?['tax_enabled'] as bool?) ?? boolean('taxEnabled', false),
+      taxEnabled:
+          (store?['tax_enabled'] as bool?) ?? boolean('taxEnabled', false),
       taxRate:
           (store?['tax_rate'] as num?)?.toDouble() ??
           doubleVal('taxRate', 11.0),
       inventoryEnabled:
-          (store?['inventory_enabled'] as bool?) ?? boolean('inventoryEnabled', false),
+          (store?['inventory_enabled'] as bool?) ??
+          boolean('inventoryEnabled', false),
       autoLockMinutes: (store?['auto_lock_minutes'] as num?)?.toInt() ?? 5,
+      showOwnerInPos: store?['show_owner_in_pos'] as bool? ?? true,
       taxName: str('taxName', 'PPN'),
       receiptType: str('receiptType', 'Pembayaran'),
       printerMacAddress: prefs.getString(_scoped(scope, 'printerMacAddress')),
@@ -221,10 +228,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
       bankAccount: str('bankAccount', ''),
       bankAccountHolder: str('bankAccountHolder', ''),
       paperSize: str('paperSize', '58mm'),
-      receiptFooter: str(
-        'receiptFooter',
-        'Terima kasih atas kunjungan Anda!',
-      ),
+      receiptFooter: str('receiptFooter', 'Terima kasih atas kunjungan Anda!'),
       taxLastUpdated: str('taxLastUpdated', ''),
       taxLastUpdatedBy: str('taxLastUpdatedBy', ''),
     );
@@ -335,7 +339,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
     // Cache field toko agar tampilan tetap benar saat offline.
     await prefs.setString(_scoped(scope, 'storeName'), newState.storeName);
-    await prefs.setString(_scoped(scope, 'storeAddress'), newState.storeAddress);
+    await prefs.setString(
+      _scoped(scope, 'storeAddress'),
+      newState.storeAddress,
+    );
     await prefs.setString(_scoped(scope, 'storePhone'), newState.storePhone);
     await prefs.setBool(_scoped(scope, 'taxEnabled'), newState.taxEnabled);
     await prefs.setDouble(_scoped(scope, 'taxRate'), newState.taxRate);
@@ -419,6 +426,16 @@ class SettingsNotifier extends Notifier<SettingsState> {
       );
       return false;
     }
+  }
+
+  Future<bool> updateShowOwnerInPos(bool show) async {
+    final storeId = state.storeId;
+    if (storeId == null) return false;
+    final saved = await _pushStoreChanges({'show_owner_in_pos': show});
+    if (saved && state.storeId == storeId) {
+      state = state.copyWith(showOwnerInPos: show);
+    }
+    return saved;
   }
 
   void updatePrinter(String? mac, String? name) {

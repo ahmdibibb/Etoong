@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../config/permissions.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
@@ -13,11 +14,35 @@ import '../providers/device_providers.dart';
 const _autoLockOptions = [0, 1, 2, 5, 10, 15];
 
 /// Pengaturan perangkat terdaftar dan gembok otomatis. Hanya Pemilik.
-class DeviceSettingsScreen extends ConsumerWidget {
+class DeviceSettingsScreen extends ConsumerStatefulWidget {
   const DeviceSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DeviceSettingsScreen> createState() =>
+      _DeviceSettingsScreenState();
+}
+
+class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
+  bool _savingVisibility = false;
+
+  Future<void> _saveVisibility(bool show) async {
+    setState(() => _savingVisibility = true);
+    final ok = await ref
+        .read(settingsProvider.notifier)
+        .updateShowOwnerInPos(show);
+    if (!mounted) return;
+    setState(() => _savingVisibility = false);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pengaturan daftar kasir belum tersimpan.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     if (ref.watch(currentRoleProvider) != 'owner') {
       return Scaffold(
         appBar: AppBar(
@@ -36,9 +61,9 @@ class DeviceSettingsScreen extends ConsumerWidget {
 
     final devices = ref.watch(registeredDevicesProvider);
     final offline = ref.watch(isOfflineProvider);
-    final minutes = ref.watch(
-      settingsProvider.select((settings) => settings.autoLockMinutes),
-    );
+    final settings = ref.watch(settingsProvider);
+    final minutes = settings.autoLockMinutes;
+    final canChangeVisibility = ref.watch(canProvider(Perm.storeSettings));
 
     return Scaffold(
       appBar: AppBar(
@@ -88,6 +113,19 @@ class DeviceSettingsScreen extends ConsumerWidget {
                     },
             ),
           ),
+          if (canChangeVisibility)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: settings.showOwnerInPos,
+              title: const Text('Tampilkan saya di daftar kasir'),
+              subtitle: const Text(
+                'Bila dimatikan, Anda masuk lewat Masuk dengan email.',
+              ),
+              onChanged:
+                  offline || _savingVisibility || settings.storeId == null
+                  ? null
+                  : _saveVisibility,
+            ),
           const Divider(height: 32),
           const Text(
             'Perangkat terdaftar',

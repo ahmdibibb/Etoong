@@ -172,7 +172,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.error,
+                  color: AppColors.errorText,
                 ),
               ),
             )

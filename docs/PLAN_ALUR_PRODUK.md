@@ -197,12 +197,13 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 - [x] **H1.T9** `device-login` dan `device-employees`: teruskan `pin_is_default` di respons. `must_change_pin` tetap dihitung seperti sekarang. Tambah test di `supabase/functions/tests/device_login.test.mjs`.
 
 **Flutter**
-- [ ] **H1.T10** Form tambah karyawan (`team_member_form.dart`, `pin_pad_sheet.dart`, `team_providers.dart`, `employee_service.dart`): PIN awal opsional dengan teks "Kosongkan untuk memakai PIN awal 123456". PIN aktor (step-up) tetap.
-- [ ] **H1.T11** Reset PIN (`edit_employee_sheet.dart`, `attendance_repository.dart`): izinkan PIN dikosongkan untuk memakai 123456, atau diisi dengan PIN 6 digit yang tidak lemah. Setelah reset, pengguna harus mengganti PIN saat masuk berikutnya (D9c).
-- [ ] **H1.T12** Router tidak berubah. Saat `/set-pin` dibuka, `SetPinScreen` memanggil `ensure_owner_default_pin` sambil menampilkan indikator muat. Setelah RPC, muat ulang status PIN dan lanjutkan hanya bila `has_pin = TRUE`, bukan berdasarkan `created`. Jika RPC ditolak, gagal, atau PIN masih belum ada, tampilkan form PIN cadangan dengan pesan dan tombol coba lagi.
-- [ ] **H1.T13** Layar PIN perangkat (`device_login_screen.dart`): teks "PIN awal: 123456" hanya untuk orang dengan `pin_is_default`.
-- [ ] **H1.T14** D19a: setiap masuk dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** (ke `/change-pin`) dan **Nanti**. Jangan tampilkan pengingat setelah buka kunci. Setelah masuk dengan PIN hasil reset, langsung ikuti gate `needsPinChange` ke `/change-pin` tanpa pengingat Ganti/Nanti (K13).
-- [ ] **H1.T15** Pesan galat PIN lemah dipetakan lewat util pesan galat terpusat di `change_pin_screen.dart` dan `pin_settings_sheets.dart`.
+- [x] **H1.T10** Form tambah dan tautkan karyawan: tampilkan "PIN awal: 123456" dan pilihan "Pakai PIN lain". Jangan kirim `initial_pin` bila tidak diisi. PIN pelaku tetap wajib; galat PIN lemah muncul di form.
+- [x] **H1.T11** Reset PIN (`team_screen.dart`): pilih "Kembalikan ke 123456" atau "Pakai PIN lain", lalu minta PIN pelaku. Pilihan bawaan mengirim `null`. Pengguna wajib mengganti PIN saat masuk berikutnya (D9c).
+- [x] **H1.T12** Router tidak berubah. Saat `/set-pin` dibuka, `SetPinScreen` memanggil `ensure_owner_default_pin` sambil menampilkan indikator muat. Setelah RPC, muat ulang status PIN dan lanjutkan hanya bila `has_pin = TRUE`, bukan berdasarkan `created`. Jika RPC ditolak, gagal, atau PIN masih belum ada, tampilkan form PIN cadangan dengan pesan dan tombol coba lagi.
+- [x] **H1.T13** Layar PIN perangkat (`device_login_screen.dart`): teks "PIN awal: 123456" hanya untuk orang dengan `pin_is_default`.
+- [x] **H1.T14** D19a: setelah sesi Auth baru siap dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" sekali, dengan **Ganti** (`showChangePinSheet`) dan **Nanti**. Jangan ulangi setelah buka kunci, kembali ke aplikasi, atau pindah layar. `needsPinChange` tetap membuka `/change-pin` tanpa pengingat (K13).
+- [x] **H1.T15** Tampilkan pesan server untuk PIN lemah pada ganti PIN wajib, ganti PIN opsional, pemulihan, dan form PIN cadangan.
+- [x] **H1.T6b-UI** Pengaturan › Perangkat: tampilkan "Tampilkan saya di daftar kasir" hanya dengan `store.settings`. Simpan ke `stores.show_owner_in_pos`.
 
 **Test**
 - [x] **H1.T16** PGlite baru `supabase/tests/phase2_20_default_pin.test.mjs`, minimal:
@@ -214,10 +215,10 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
   - `ensure_owner_default_pin` idempoten, menolak non-Owner, dan tidak menimpa PIN yang ada;
   - `pin_is_default` ikut di daftar perangkat;
   - void dengan PIN bawaan menulis `used_default_pin`.
-- [ ] **H1.T17** Flutter: test form karyawan tanpa PIN, dialog reset, teks PIN awal, dialog pengingat, router Owner tanpa PIN, dan layout HP/tablet untuk layar yang berubah.
+- [x] **H1.T17** Flutter: test form karyawan tanpa PIN, dialog reset, teks PIN awal, dialog pengingat, router Owner tanpa PIN, dan layout HP/tablet untuk layar yang berubah.
 - [x] **H1.T18** Dokumen: `docs/DATABASE.md` (kolom dan RPC baru), `docs/QUALITY.md` (gate), Blueprint matriks baris 33 dan 46. Siapkan paket review `db push` beserta urutan deploy: migration, lalu `create-employee`, `migrate-employee`, `device-employees`, `device-login`, lalu build aplikasi.
 
-**Syarat selesai:** semua test di atas hijau; gate lokal lulus; tidak ada jalur di server yang menyimpan PIN lemah hasil ketikan orang; Owner baru tidak pernah melihat `/set-pin` di jalur normal.
+**Syarat selesai:** semua test di atas hijau; gate lokal lulus; tidak ada jalur di server yang menyimpan PIN lemah hasil ketikan orang; Owner baru dan lama tanpa PIN tidak perlu mengisi form PIN cadangan di jalur normal.
 **Di luar lingkup:** perangkat terhubung otomatis (H2), layar log (L4), PIN offline (PK-09).
 
 ---
@@ -504,7 +505,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | Paket | Status | Gate terakhir (lulus/total) | `db push` hosted | Tanggal | Catatan |
 |---|---|---|---|---|---|
 | P0 | Selesai (dokumen) | pemeriksaan P0.T7 lulus | n/a | 25 November 2026 | Blueprint v0.20, PRD v1.2.0, alur dan plan di `docs/`. Tidak ada perubahan implementasi. |
-| H1 | Sebagian (H1a server) | `test:pglite` 535/535, `test:functions` 62/62; Flutter dari verifikasi sebelumnya: analyze 0, test 1.316 lulus (18 dilewati) | Belum | 25 November 2026 | Revisi reset dan koreksi PIN Owner terverifikasi lokal; Flutter H1b belum. Lihat `docs/H1_DB_PUSH_REVIEW.md`. |
+| H1 | Sebagian (server + Flutter lokal) | `flutter analyze` 0; `flutter test` 1347 lulus/18 dilewati (baseline 1316/18); `test:pglite` 535/535; `test:functions` 62/62; `build:fresh` 42 tabel/205 fungsi; `smoke:fresh` lulus; `git diff --check` bersih | Belum | 25 November 2026 | H1a server dan H1b Flutter terverifikasi lokal. Belum di-deploy dan belum UAT perangkat. Lihat `docs/H1_DB_PUSH_REVIEW.md` dan evidence H1b di `docs/QUALITY.md`. |
 | H2 | Belum | | Belum | | |
 | H3 | Belum | | n/a | | |
 | H4 | Belum | | Belum | | |

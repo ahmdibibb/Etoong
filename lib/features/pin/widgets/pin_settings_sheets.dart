@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
@@ -209,10 +210,9 @@ class _ForgotPinSheetState extends ConsumerState<_ForgotPinSheet> {
     });
 
     try {
-      await ref.read(authServiceProvider).signIn(
-        email: email,
-        password: password,
-      );
+      await ref
+          .read(authServiceProvider)
+          .signIn(email: email, password: password);
       await ref.read(pinRepositoryProvider).recover(_newPin!);
       ref.invalidate(myPinStatusProvider);
       if (mounted) Navigator.of(context).pop();
@@ -227,6 +227,10 @@ class _ForgotPinSheetState extends ConsumerState<_ForgotPinSheet> {
         setState(() {
           _loading = false;
           _status = userMessage(e);
+          if (errorCode(e) == '23514') {
+            _newPin = null;
+            _step = _Step.newPin;
+          }
         });
       }
     }
@@ -253,6 +257,17 @@ class _ForgotPinSheetState extends ConsumerState<_ForgotPinSheet> {
                     prefixIcon: Icon(Icons.password),
                   ),
                 ),
+                if (_status != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _status!,
+                        style: const TextStyle(color: AppColors.errorText),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,

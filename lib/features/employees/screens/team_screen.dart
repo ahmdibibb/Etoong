@@ -9,6 +9,7 @@ import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../widgets/sheet_surface.dart';
 import '../models/team_member.dart';
 import '../providers/team_providers.dart';
 import '../widgets/pin_pad_sheet.dart';
@@ -185,6 +186,7 @@ class _TeamBody extends ConsumerWidget {
   ) async {
     final employeeId = member.employeeId;
     if (employeeId == null) return;
+    final messenger = ScaffoldMessenger.of(context);
     final values = await showAdaptiveSheet<TeamMemberFormValues>(
       context: context,
       builder: (_) => TeamMemberForm(
@@ -194,18 +196,18 @@ class _TeamBody extends ConsumerWidget {
         actorRole: '',
         lockedName: member.name,
         withAccessFields: false,
+        onSubmit: (values) => ref
+            .read(teamListProvider.notifier)
+            .linkEmployee(
+              employeeId: employeeId,
+              initialPin: values.initialPin,
+              actorPin: values.actorPin,
+            ),
       ),
     );
-    if (values == null || !context.mounted) return;
-    await _run(
-      context,
-      () => ref
-          .read(teamListProvider.notifier)
-          .linkEmployee(
-            employeeId: employeeId,
-            initialPin: values.initialPin,
-            actorPin: values.actorPin,
-          ),
+    if (values == null || !messenger.mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Akun karyawan dibuat')),
     );
   }
 
@@ -216,12 +218,48 @@ class _TeamBody extends ConsumerWidget {
   ) async {
     final employeeId = member.employeeId;
     if (employeeId == null) return;
-    final newPin = await showPinPadSheet(
+    final useDefaultPin = await showAdaptiveSheet<bool>(
       context: context,
-      title: 'PIN baru untuk ${member.name}',
-      subtitle: 'Karyawan wajib menggantinya saat masuk',
+      builder: (context) => SheetSurface(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppTheme.spacingLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Reset PIN', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: AppTheme.spacingSm),
+              Text('${member.name} wajib mengganti PIN saat masuk berikutnya.'),
+              const SizedBox(height: AppTheme.spacingMd),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Kembalikan ke 123456'),
+              ),
+              const SizedBox(height: AppTheme.spacingSm),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Pakai PIN lain'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
-    if (newPin == null || !context.mounted) return;
+    if (useDefaultPin == null || !context.mounted) return;
+    final String? newPin;
+    if (useDefaultPin) {
+      newPin = null;
+    } else {
+      newPin = await showPinPadSheet(
+        context: context,
+        title: 'PIN baru untuk ${member.name}',
+      );
+      if (newPin == null || !context.mounted) return;
+    }
     final actorPin = await showPinPadSheet(
       context: context,
       title: 'PIN Anda',
@@ -238,6 +276,9 @@ class _TeamBody extends ConsumerWidget {
             newPin: newPin,
             actorPin: actorPin,
           ),
+      success: newPin == null
+          ? 'PIN ${member.name} sekarang 123456'
+          : 'PIN ${member.name} sudah diganti',
     );
   }
 
@@ -419,13 +460,21 @@ class _AccessDialogState extends State<_AccessDialog> {
   }
 }
 
-Future<void> _run(BuildContext context, Future<void> Function() action) async {
+Future<void> _run(
+  BuildContext context,
+  Future<void> Function() action, {
+  String success = 'Berhasil disimpan',
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
     await action();
-    messenger.showSnackBar(const SnackBar(content: Text('Berhasil disimpan')));
+    if (messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(success)));
+    }
   } catch (error) {
-    messenger.showSnackBar(SnackBar(content: Text(_cleanError(error))));
+    if (messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(_cleanError(error))));
+    }
   }
 }
 

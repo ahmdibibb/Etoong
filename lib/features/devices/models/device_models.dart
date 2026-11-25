@@ -6,16 +6,19 @@ class DeviceEmployee {
     required this.employeeId,
     required this.name,
     required this.locked,
+    this.pinIsDefault = false,
   });
 
   final String employeeId;
   final String name;
   final bool locked;
+  final bool pinIsDefault;
 
   factory DeviceEmployee.fromJson(Map<String, dynamic> json) => DeviceEmployee(
     employeeId: json['employee_id'] as String,
     name: json['name'] as String? ?? '',
     locked: json['locked'] == true,
+    pinIsDefault: json['pin_is_default'] == true,
   );
 }
 

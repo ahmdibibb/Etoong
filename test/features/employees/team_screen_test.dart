@@ -13,6 +13,10 @@ import 'package:etoong/providers/rbac_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
+
+const _weakPin =
+    'PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama.';
 
 TeamMember _member({
   String name = 'Budi',
@@ -50,6 +54,7 @@ class _TeamNotifier extends TeamListNotifier {
 
   final List<TeamMember> members;
   bool? lastActive;
+  final resetPins = <String?>[];
 
   @override
   Future<List<TeamMember>> build() async => members;
@@ -63,6 +68,17 @@ class _TeamNotifier extends TeamListNotifier {
     required bool active,
   }) async {
     lastActive = active;
+  }
+
+  @override
+  Future<void> resetPin({
+    required String employeeId,
+    required String? userId,
+    required String? newPin,
+    required String actorPin,
+  }) async {
+    expect(actorPin, '246810');
+    resetPins.add(newPin);
   }
 }
 
@@ -132,6 +148,121 @@ Future<_TeamNotifier> _pumpScreen(
 }
 
 void main() {
+  testWidgets('PIN awal kosong tetap meminta PIN pelaku dan bisa disimpan', (
+    tester,
+  ) async {
+    final values = <TeamMemberFormValues>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TeamMemberForm(
+            title: 'Buat Akun',
+            submitLabel: 'Buat',
+            branches: const {},
+            actorRole: 'owner',
+            lockedName: 'Budi',
+            withAccessFields: false,
+            onSubmit: (value) async => values.add(value),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('PIN awal: 123456'), findsOneWidget);
+    final submit = find.byKey(const Key('team-form-submit'));
+    await tester.tap(submit);
+    await tester.pump();
+    expect(find.text('PIN Anda belum diisi'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('team-form-actor-pin')));
+    await tester.pumpAndSettle();
+    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(values.single.initialPin, isNull);
+    expect(values.single.actorPin, '246810');
+  });
+
+  testWidgets(
+    'PIN pilihan yang ditolak Edge tetap ditampilkan sebagai galat form',
+    (tester) async {
+      TeamMemberFormValues? submitted;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TeamMemberForm(
+              title: 'Buat Akun',
+              submitLabel: 'Buat',
+              branches: const {},
+              actorRole: 'owner',
+              lockedName: 'Budi',
+              withAccessFields: false,
+              onSubmit: (value) async {
+                submitted = value;
+                throw const FunctionException(
+                  status: 400,
+                  details: {'error': _weakPin},
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      for (final (key, pin) in [
+        ('team-form-initial-pin', '123456'),
+        ('team-form-actor-pin', '246810'),
+      ]) {
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted(pin);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const Key('team-form-submit')));
+      await tester.pumpAndSettle();
+      expect(submitted?.initialPin, '123456');
+      expect(find.text(_weakPin), findsOneWidget);
+    },
+  );
+
+  for (final newPin in [null, '864209']) {
+    testWidgets('reset PIN ${newPin == null ? 'bawaan' : 'pilihan'}', (
+      tester,
+    ) async {
+      final team = await _pumpScreen(
+        tester,
+        role: 'owner',
+        members: [_member(active: true, status: 'active')],
+      );
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset PIN'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Budi wajib mengganti PIN saat masuk berikutnya.'),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.text(newPin == null ? 'Kembalikan ke 123456' : 'Pakai PIN lain'),
+      );
+      await tester.pumpAndSettle();
+      if (newPin != null) {
+        tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted(newPin);
+        await tester.pumpAndSettle();
+      }
+      expect(team.resetPins, isEmpty);
+      tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
+      await tester.pumpAndSettle();
+      expect(team.resetPins, [newPin]);
+      expect(
+        find.text(
+          newPin == null
+              ? 'PIN Budi sekarang 123456'
+              : 'PIN Budi sudah diganti',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
   test('rute Karyawan mengikuti izin efektif pengelolaan staf', () {
     final uri = Uri.parse('/settings/karyawan');
     for (final role in Perm.rolePermissions.keys) {

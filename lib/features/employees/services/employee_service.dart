@@ -48,7 +48,7 @@ class EmployeeService {
     required String employeeId,
     required String fullName,
     required String role,
-    required String initialPin,
+    required String? initialPin,
     required String actorPin,
     required List<String> branchIds,
   }) async {
@@ -58,7 +58,8 @@ class EmployeeService {
       'employee_id': employeeId,
       'full_name': fullName,
       'role': role,
-      'initial_pin': initialPin,
+      if (initialPin != null && initialPin.isNotEmpty)
+        'initial_pin': initialPin,
     });
     if (branchIds.any((id) => id != storeId)) {
       await updateAccess(
@@ -73,14 +74,15 @@ class EmployeeService {
   Future<void> linkEmployee({
     required String storeId,
     required String employeeId,
-    required String initialPin,
+    required String? initialPin,
     required String actorPin,
   }) async {
     await _verifyActor(actorPin);
     await _invoke('migrate-employee', {
       'store_id': storeId,
       'employee_id': employeeId,
-      'initial_pin': initialPin,
+      if (initialPin != null && initialPin.isNotEmpty)
+        'initial_pin': initialPin,
     });
   }
 
@@ -116,7 +118,7 @@ class EmployeeService {
   Future<void> resetPin({
     required String employeeId,
     required String? userId,
-    required String newPin,
+    required String? newPin,
     required String actorPin,
   }) async {
     await _verifyActor(actorPin);
