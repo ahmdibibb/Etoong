@@ -316,12 +316,16 @@ async function main() {
       assert.equal(res.status, 200, brief(res));
       assert.ok(Array.isArray(res.data.employees));
       assert.ok(res.data.employees.length >= 2, 'daftar nama terlalu pendek');
+      // Kontrak berubah di H3: kunci daftar persis (bukan subset) + can_supervise.
       for (const row of res.data.employees) {
         assert.deepEqual(Object.keys(row).sort(), ['can_supervise', 'employee_id', 'locked', 'name', 'pin_is_default']);
         assert.equal(typeof row.locked, 'boolean');
         assert.equal(typeof row.pin_is_default, 'boolean');
         assert.equal(typeof row.can_supervise, 'boolean');
       }
+      // store_id tingkat atas adalah UUID cabang fixture (untuk K5-email).
+      assert.match(String(res.data.store_id), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      assert.equal(res.data.store_id, storeA);
       assert.ok(!JSON.stringify(res.data).includes('@'), 'email bocor di daftar nama');
     });
 

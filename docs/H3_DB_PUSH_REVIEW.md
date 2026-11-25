@@ -28,3 +28,18 @@ Fase A saja. Tidak ada backup, dry-run, push, deploy, atau smoke di hosted.
 - **Gate 3:** dry-run hanya `20261127000000_phase2_23_device_supervisor_flag.sql`, tanpa seed atau role. Minta persetujuan tertulis lagi sebelum push, deploy Edge, atau smoke tulis.
 - **Sesudah push:** satu versi history baru, hasil roster lima kolom dan ACL benar, row count tidak berubah. Deploy Edge, lalu periksa `can_supervise` boolean, cabang benar, dan tidak ada data pribadi di respons.
 - **Smoke yang belum dijalankan:** shift sendiri memblokir keluar sampai tutup sukses; PIN pengawas atau K5-email yang sah mengganti sesi tanpa menutup shift awal; akun lain tidak mengganti sesi; legacy token tanpa ID memberi arahan pencabutan. Bersihkan fixture dengan penanda dan bandingkan row count dengan baseline. Jalankan `pk06c` sebelum suite `device-login` lain, setelah setidaknya 5 menit tanpa login PIN.
+
+## Hasil Gate Fase B (baca saja, 26 November 2026)
+
+- **Gate 0:** HEAD `20dbd8e H3-FaseA-Cashier`; `git status` bersih kecuali `skills-lock.json`; migration terlacak; SHA-256 cocok `4B4618B3B30F409C2EF9CF6F968B75F21F4B65B88D529124BE7BC7F000AE3305`.
+- **Gate lokal:** `flutter analyze` bersih; `flutter test` 1420 lulus/18 dilewati; `test:pglite` 550/550; `build:fresh` dan `smoke:fresh` lulus; `test:functions` 62/62; `npm test` lulus.
+- **Gate 1 hosted** (`Etoong Dev`, `yxqfxlcduvbfbfyrpvbg`): history 35, terakhir `20261126000000`.
+- **Signature roster sebelum push:** `private_device_employees(p_device_id uuid)` mengembalikan `TABLE(employee_id uuid, name text, locked boolean, pin_is_default boolean)`, `SECURITY DEFINER`, owner `postgres`. Belum ada `can_supervise`.
+- **ACL roster sebelum push:** `anon` FALSE, `authenticated` FALSE, `PUBLIC` FALSE, `service_role` TRUE.
+- **`device-employees`:** ACTIVE, versi 2, `verify_jwt=false`.
+- **Row count baseline:** `registered_devices` 1, `registered_device_sessions` 0, `store_activity_log` 24, `stores` 21, `organizations` 20, `registers` 7, `user_pins` 9, `profiles` 29, `auth.users` 29, `store_members` 10.
+- **Kontrak `device-employees` berubah di H3:** respons menambah `store_id` tingkat atas (UUID cabang) dan `can_supervise` per baris; `hosted_pk06c_smoke_test.mjs` mengunci daftar kunci persis dan `store_id`.
+- **Smoke H3 baru:** `hosted_h3_smoke_test.mjs` (`test:hosted:h3`) — manifest, penanda `qa_h3_run`, `APPROVE_SMOKE_TULIS=1`, cleanup dari `hosted_h1_cleanup_order.mjs`, `deleteAuthUser` idempoten, baseline bucket `ip` pola H1. Belum dijalankan.
+- **Gate 2 backup:** `D:\Etoong-db-backups\20261126_012829_pra_h3` — 313 berkas, checksum cocok 313/313, skema `public`+`auth` (257 berkas), 42 berkas data JSONL, history 35 baris (terakhir `20261126000000`), validasi encoding/row count/JSON bersih.
+- **Gate 3 dry-run:** exit 0, tepat `["20261127000000_phase2_23_device_supervisor_flag.sql"]`, `seeds: []`, `roles: []`, target benar; Vault dilewati (`--skip-vault`). Tidak ada yang di-push.
+- **Perbaikan skrip H3 (permintaan PO):** kasus d tidak lagi membuka shift — INSERT `cash_shifts` memicu `trg_ledger_shift_insert` ke `financial_ledger_entries` yang append-only (`trg_financial_ledger_immutable` menolak DELETE termasuk CASCADE), meninggalkan residu permanen seperti PK-02. "Shift tetap terbuka setelah pengawas masuk" dibuktikan di test Flutter H3 dan uji perangkat. Cleanup menolak hapus toko bila `financial_ledger_entries` cabang fixture != 0. Guard tanpa `APPROVE_SMOKE_TULIS=1` keluar kode 2.
