@@ -5,11 +5,14 @@
 `Etoong Dev`. Fase B hanya setelah PO menulis persetujuan eksplisit dan Gate
 0–3 di bawah hijau.
 
+Pada 25 November 2026, PO mengizinkan edit langsung pada migration H1a
+karena belum diterapkan ke database hosted mana pun.
+
 ## Perubahan yang akan direview
 
 | Item | Bukti Fase A |
 |---|---|
-| Migration | `supabase/migrations/20261124000000_phase2_20_default_pin.sql`. SHA-256 `2908139497A792EB658E890A9F3C59C07217B5653AA5EE4465AAEF2926A07602`. Replay dua kali di PGlite lulus. Lihat [gate lokal H1a](QUALITY.md#h1a-pin-bawaan-123456-lokal-25-november-2026). |
+| Migration | `supabase/migrations/20261124000000_phase2_20_default_pin.sql`. SHA-256 `5B5C945F5CD85F44A9D5010239A31237BD8AF7A4CAFBAF36C010BBEF0DF90B11`. Replay dua kali di PGlite lulus. Lihat [gate lokal H1a](QUALITY.md#h1a-pin-bawaan-123456-lokal-25-november-2026). |
 | Kolom | `user_pins.is_default` (default `FALSE`, tanpa backfill), `pin_proofs.used_default_pin`, `pin_proofs.store_id` (FK `stores`, `ON DELETE SET NULL`), `stores.show_owner_in_pos` (default `TRUE`). |
 | Fungsi | `private_is_weak_pin`, `ensure_owner_default_pin`, `get_my_pin_status`, `verify_my_pin`, `private_consume_pin_proof`, `set_my_pin`, `change_my_pin`, `recover_my_pin`, `reset_user_pin`, `create_employee`, `set_employee_pin`, `create_employee_account` (8 argumen), `link_employee_account` (6 argumen), `private_device_login_subject`, `private_device_employees`, trigger `log_store_show_owner_change`. |
 | Overload dihapus | `create_employee_account(uuid,uuid,text,text,uuid,uuid,text)` dan `link_employee_account(uuid,uuid,uuid,text,uuid)`. Pengganti memakai `p_is_default BOOLEAN DEFAULT FALSE`; `service_role` tetap satu-satunya pemegang EXECUTE. |
@@ -67,9 +70,26 @@ target eksplisit. Semua perintah hanya SELECT.
 | Signature lama | `create_employee_account(uuid,uuid,text,text,uuid,uuid,text)` dan `link_employee_account(uuid,uuid,uuid,text,uuid)` harus ada sebelum push, karena akan di-drop. Catat ACL `service_role`. |
 | Deklarasi `stores` | Daftar kolom dan grant kolom `authenticated`. `show_owner_in_pos` belum boleh ada. |
 | Row count | Ukur `user_pins`, `pin_proofs`, `stores`, `store_role_permissions`, `employees`, `auth.users`, dan tabel lain yang mungkin terdampak. Jangan mengasumsikan nol. |
+| Hash PIN kosong | Hitung baris `user_pins` dengan `pin_hash = ''`, pisahkan Owner dan non-Owner dengan kueri di bawah. RPC hanya mengisi PIN milik pemanggil yang memiliki toko aktif. Baris milik non-Owner tidak disentuh. |
 | Data dilindungi | Simpan fingerprint baris `user_pins` dan `pin_proofs` yang ada. Tidak boleh berubah setelah push (tidak ada backfill). |
 | Trigger dan policy | Catat trigger/policy `stores`, `user_pins`, `pin_proofs`, serta grant tabel/kolom `anon`, `authenticated`, `service_role`. |
 | Edge Function | `supabase functions list` untuk status keempat fungsi. Tidak men-deploy pada gate ini. |
+
+Kueri preflight hash kosong hanya mengembalikan jumlah. Owner berarti tercatat
+sebagai pemilik setidaknya satu toko, termasuk toko nonaktif.
+
+```sql
+WITH empty_pins AS (
+  SELECT EXISTS (
+    SELECT 1 FROM public.stores s WHERE s.owner_id = up.user_id
+  ) AS is_owner
+  FROM public.user_pins up
+  WHERE up.pin_hash = ''
+)
+SELECT count(*) FILTER (WHERE is_owner) AS owner_empty_pins,
+       count(*) FILTER (WHERE NOT is_owner) AS non_owner_empty_pins
+FROM empty_pins;
+```
 
 ## Gate 2. Backup
 
@@ -121,8 +141,10 @@ segera berlaku untuk tambah/migrasi karyawan.
 
 Belum ada skrip hosted khusus H1a. Fase B minimal memeriksa lewat sesi nyata:
 
-- Owner baru tanpa PIN: `ensure_owner_default_pin` membuat 123456 dengan
-  `is_default = true`, lalu masuk dengan PIN itu.
+- Owner tanpa PIN (tanpa baris atau hash kosong): `ensure_owner_default_pin`
+  mengisi 123456 dengan `is_default = true`, `must_change = false`, dan menulis
+  satu log `pin.default_created`. Panggilan berikutnya mengembalikan
+  `created = false`, tanpa mengubah PIN atau menambah log.
 - Tambah karyawan dengan `initial_pin` kosong: PIN 123456 diterima, status
   `pin_is_default` benar di daftar perangkat.
 - Tambah karyawan dengan PIN lemah: `400` "PIN terlalu mudah ditebak".

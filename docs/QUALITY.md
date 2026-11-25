@@ -945,7 +945,7 @@ Temuan maintenance 23 November 2026 yang sengaja belum dikerjakan:
 Status: `implemented` dan `verified locally` untuk server dan Edge Function.
 Flutter (H1b) belum dikerjakan. Migration:
 `20261124000000_phase2_20_default_pin.sql`, SHA-256 saat ini
-`2908139497A792EB658E890A9F3C59C07217B5653AA5EE4465AAEF2926A07602`.
+`5B5C945F5CD85F44A9D5010239A31237BD8AF7A4CAFBAF36C010BBEF0DF90B11`.
 Tidak ada commit, push, deploy, atau akses hosted.
 
 ### Verifikasi H1a pertama
@@ -1005,6 +1005,13 @@ Gate lain pada revisi ini: `flutter analyze` tanpa isu (5,8 detik);
 `flutter test` 1.316 lulus, 0 gagal, 18 dilewati; `test:functions` 62 lulus,
 0 gagal; `build:fresh` lulus (42 tabel, 205 fungsi), `smoke:fresh` lulus
 (stok 10 → 7), dan `git diff --check` lulus. Tidak ada perubahan Flutter.
+
+### Koreksi PIN Owner dengan hash kosong
+
+Uji H1.T4: 2 lulus dan 2 gagal sebelum koreksi, lalu 4 lulus. `test:pglite`
+535 lulus, naik dari 532; `test:functions` tetap 62 lulus. `build:fresh`
+(42 tabel, 205 fungsi), `smoke:fresh`, dan `git diff --check` lulus.
+Preflight hash kosong dan replay dua kali diuji di PGlite, bukan di hosted.
 
 ## Aturan completion
 

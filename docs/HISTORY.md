@@ -133,3 +133,7 @@ Mulai tanggal ini, perbarui file topik yang relevan dan simpan evidence test ter
 ## P0, 25 November 2026
 
 Alur produk dan plan dipindahkan ke `docs/` dan ditautkan dari README. Blueprint v0.20 dan PRD v1.2.0 mencatat keputusan PO tentang alur masuk, PIN bawaan, perangkat, sesi kasir, dan penugasan Kasir. P0 hanya mengubah dokumen; keputusan baru belum diimplementasi.
+
+## Koreksi H1a, 25 November 2026
+
+PO mengizinkan edit langsung pada `20261124000000_phase2_20_default_pin.sql` karena migration ini belum diterapkan ke database hosted mana pun. `ensure_owner_default_pin()` kini mengisi PIN bawaan jika baris belum ada atau hash kosong, tanpa menimpa PIN yang sudah ada. Hanya panggilan yang mengisi PIN yang menulis `pin.default_created`.

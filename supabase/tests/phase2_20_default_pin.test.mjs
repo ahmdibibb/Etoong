@@ -504,34 +504,92 @@ test('Edge lama: named notation tanpa p_is_default tetap berhasil', async () => 
   assert.equal(linkedPin.is_default, false);
 });
 
-test('H1.T4 ensure_owner_default_pin idempoten, menolak non-Owner, tidak menimpa', async () => {
+async function ensureOwnerPin(db) {
+  const { rows: [{ payload }] } = await db.query(
+    `SELECT public.ensure_owner_default_pin() AS payload;`,
+  );
+  return payload;
+}
+
+async function defaultPinLogs(db, storeId) {
+  const { rows } = await db.query(
+    `SELECT actor_id, target_type, target_id FROM public.store_activity_log
+     WHERE store_id = $1 AND action = 'pin.default_created';`,
+    [storeId],
+  );
+  return rows;
+}
+
+test('H1.T4 Owner dengan hash kosong mendapat PIN bawaan', async () => {
+  const { db } = await createPhase2Database();
+  const a = await seedStore(db, { suffix: '90' });
+  await db.query(
+    `INSERT INTO public.user_pins (user_id, pin_hash, must_change, failed_count, locked_until, updated_at)
+     VALUES ($1, '', TRUE, 5, now() + INTERVAL '15 minutes', '2000-01-01');`,
+    [a.owner],
+  );
+
+  await actAs(db, a.owner);
+  assert.deepEqual(await ensureOwnerPin(db), { ok: true, created: true });
+  assert.deepEqual(await pinStatus(db, a.owner), {
+    has_pin: true, is_default: true, must_change: false, locked_until: null,
+  });
+  const { rows: [pin] } = await db.query(
+    `SELECT failed_count, updated_at > '2000-01-01' AS refreshed
+     FROM public.user_pins WHERE user_id = $1;`,
+    [a.owner],
+  );
+  assert.deepEqual(pin, { failed_count: 0, refreshed: true });
+  assert.equal((await checkPin(db, a.owner, DEFAULT_PIN)).ok, true);
+  const first = await accountPin(db, a.owner);
+  assert.deepEqual(await ensureOwnerPin(db), { ok: true, created: false });
+  assert.deepEqual(await accountPin(db, a.owner), first);
+  assert.deepEqual(await defaultPinLogs(db, a.store), [
+    { actor_id: a.owner, target_type: 'user', target_id: a.owner },
+  ]);
+});
+
+test('H1.T4 panggilan kedua tidak mengubah hash atau menambah log', async () => {
+  const { db } = await createPhase2Database();
+  const a = await seedStore(db, { suffix: '91' });
+  await actAs(db, a.owner);
+  assert.deepEqual(await ensureOwnerPin(db), { ok: true, created: true });
+  const first = await accountPin(db, a.owner);
+  assert.deepEqual(await ensureOwnerPin(db), { ok: true, created: false });
+  assert.deepEqual(await accountPin(db, a.owner), first);
+  assert.deepEqual(await defaultPinLogs(db, a.store), [
+    { actor_id: a.owner, target_type: 'user', target_id: a.owner },
+  ]);
+});
+
+test('H1.T4 PIN pilihan Owner tidak ditimpa atau dicatat sebagai PIN bawaan', async () => {
+  const { db } = await createPhase2Database();
+  const a = await seedStore(db, { suffix: '92' });
+  await seedPin(db, a.owner, TYPED_PIN);
+  const original = await accountPin(db, a.owner);
+
+  await actAs(db, a.owner);
+  assert.deepEqual(await ensureOwnerPin(db), { ok: true, created: false });
+  assert.deepEqual(await accountPin(db, a.owner), original);
+  assert.deepEqual(await defaultPinLogs(db, a.store), []);
+});
+
+test('H1.T4 Owner tanpa baris mendapat PIN bawaan dan non-Owner ditolak', async () => {
   const { db } = await createPhase2Database();
   const a = await seedStore(db, { suffix: '79' });
 
   await actAs(db, a.owner);
-  const first = await db.query(
-    `SELECT public.ensure_owner_default_pin() AS payload;`,
-  );
-  assert.equal(first.rows[0].payload.created, true);
+  assert.equal(await accountPin(db, a.owner), undefined);
+  assert.deepEqual(await ensureOwnerPin(db), { ok: true, created: true });
   const created = await accountPin(db, a.owner);
   assert.equal(created.pin_hash, DEFAULT_PIN);
   assert.equal(created.is_default, true);
   assert.equal(created.must_change, false);
 
-  const second = await db.query(
-    `SELECT public.ensure_owner_default_pin() AS payload;`,
-  );
-  assert.equal(second.rows[0].payload.created, false);
-
-  await seedPin(db, a.owner, TYPED_PIN);
-  await db.query(`SELECT public.ensure_owner_default_pin();`);
-  assert.equal((await checkPin(db, a.owner, TYPED_PIN)).ok, true);
-
+  await seedPin(db, a.cashier, '');
   await actAs(db, a.cashier);
-  await expectError(
-    () => db.query(`SELECT public.ensure_owner_default_pin();`),
-    /42501|Pemilik|owner/i,
-  );
+  await assert.rejects(() => ensureOwnerPin(db), { code: '42501' });
+  assert.equal((await accountPin(db, a.cashier)).pin_hash, '');
 });
 
 test('H1.T6 daftar perangkat membawa pin_is_default dan menghormati show_owner_in_pos', async () => {

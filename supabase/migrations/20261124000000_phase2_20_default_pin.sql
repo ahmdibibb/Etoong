@@ -475,7 +475,7 @@ DECLARE
   v_user UUID := auth.uid();
   v_store UUID;
   v_has BOOLEAN;
-  v_inserted INTEGER := 0;
+  v_written INTEGER;
 BEGIN
   IF v_user IS NULL THEN
     RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
@@ -508,10 +508,23 @@ BEGIN
     FALSE,
     TRUE
   )
-  ON CONFLICT (user_id) DO NOTHING;
+  ON CONFLICT (user_id) DO UPDATE
+  SET pin_hash = EXCLUDED.pin_hash,
+      is_default = TRUE,
+      must_change = FALSE,
+      failed_count = 0,
+      locked_until = NULL,
+      updated_at = now()
+  WHERE public.user_pins.pin_hash = '';
 
-  GET DIAGNOSTICS v_inserted = ROW_COUNT;
-  RETURN jsonb_build_object('ok', TRUE, 'created', v_inserted > 0);
+  GET DIAGNOSTICS v_written = ROW_COUNT;
+  IF v_written > 0 THEN
+    INSERT INTO public.store_activity_log
+      (store_id, actor_id, action, target_type, target_id)
+    VALUES (v_store, v_user, 'pin.default_created', 'user', v_user);
+  END IF;
+
+  RETURN jsonb_build_object('ok', TRUE, 'created', v_written > 0);
 END;
 $$;
 
