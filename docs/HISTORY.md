@@ -169,3 +169,27 @@ ke pengawas, atau ke Pemilik cabang yang lulus verifikasi email terpisah,
 tanpa menutup shift sebelumnya. Token baru dan ID perangkat disimpan bersama.
 Migration H3 dan Edge `device-employees` menunggu Fase B. Lihat
 [paket review H3](H3_DB_PUSH_REVIEW.md) dan [bukti lokal](QUALITY.md).
+
+## H3 Fase B hosted, 26 November 2026
+
+Dengan persetujuan tertulis PO ("approve backup dan dry-run H3" lalu "approve
+push dan deploy H3"), migration `20261127000000_phase2_23_device_supervisor_flag.sql`
+di-push ke `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`) pada `01:37:35–01:37:37`
+(history 35 → 36), lalu Edge `device-employees` di-deploy pada `01:37:41`
+(versi 2 → 3, `verify_jwt=false`); jeda push ke Edge 4,1 detik. Backup pra-push
+`D:\Etoong-db-backups\20261126_012829_pra_h3` (313 berkas, checksum 313/313).
+Roster `private_device_employees(uuid)` kini mengembalikan lima kolom termasuk
+`can_supervise`; ACL tetap tertutup untuk PUBLIC/anon/authenticated dan hanya
+`service_role`. Tidak ada DML; row count kembali baseline.
+
+Regresi hosted berurutan: `pk06c` 9/9 (jendela bersih, paling awal), `h3` 6/6
+plus cleanup bersih, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, dan `pk04a` 9/10. Butir
+`pk04a` yang gagal adalah batas tengah malam UTC vs `Asia/Jakarta` pada uji
+absensi (uji memakai tanggal UTC, policy memakai tanggal Jakarta), dijalankan
+`01:37 WIB`; bukan regresi H3. `pk06b` tidak dijalankan.
+
+Kontrak `device-employees` berubah: respons menambah `store_id` tingkat atas
+(UUID cabang) dan `can_supervise` per baris. **Build aplikasi H3 belum dirilis**
+dan wajib dirilis setelah Edge. Tidak ada commit atau push git; perubahan hanya
+berkas test dan dokumen. Status: `deployed ke Etoong Dev` dan `hosted smoke`;
+bukan `device tested`, `UAT passed`, atau `production ready`.

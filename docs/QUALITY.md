@@ -1220,8 +1220,27 @@ habis sebelum batas aplikasi terukur dan membuat `pk06c` gagal semu.
   formulir K5-email, Pengaturan Perangkat, dan dialog pelepasan pada 4 ukuran
   (360×800, 800×360, 800×1280, 1280×800) × teks 1.0/1.5/2.0 = **12/12**.
 
-Belum diverifikasi: hosted, perangkat fisik, UAT, printer, dan pergantian
-konkuren pada perangkat nyata. Build H3 belum dirilis.
+Belum diverifikasi: perangkat fisik, UAT, printer, dan pergantian konkuren
+pada perangkat nyata. Build H3 belum dirilis.
+
+### H3 hosted, Etoong Dev (26 November 2026)
+
+Status: `implemented`, `verified locally`, `deployed ke Etoong Dev`, dan
+`hosted smoke`; rincian di
+[H3_DB_PUSH_REVIEW.md](H3_DB_PUSH_REVIEW.md#push-deploy-dan-regresi-hosted-26-november-2026).
+
+| Langkah | Hasil |
+|---|---|
+| Push migration | `20261127000000_phase2_23_device_supervisor_flag.sql`; history 35 → **36**; row count tidak berubah |
+| Deploy Edge | `device-employees` versi **2** → **3**, `verify_jwt=false`; jeda push→deploy 4,1 detik |
+| Roster sesudah push | lima kolom termasuk `can_supervise`; ACL anon/authenticated/PUBLIC FALSE, `service_role` TRUE |
+| Smoke tulis `test:hosted:h3` | **6/6 lulus** + cleanup exit 0, row count kembali ke baseline |
+| Regresi `pk06c` / `h1` / `h2` / `pk06a` | 9/9, 7/7, 7/7, 9/9 |
+| Regresi `pk04a` | **9/10**; butir absensi gagal karena batas tengah malam UTC vs `Asia/Jakarta` (uji pakai tanggal UTC, policy pakai tanggal Jakarta); bukan regresi H3 |
+| Residu | Tidak ada fixture `qa_h3_%`/`emp-%`; row count kembali ke baseline; `financial_ledger_entries` cabang fixture 0 |
+
+**Build aplikasi H3 belum dirilis** (rilis setelah Edge). Bukan
+`device tested`, `UAT passed`, atau `production ready`.
 
 ## Aturan completion
 

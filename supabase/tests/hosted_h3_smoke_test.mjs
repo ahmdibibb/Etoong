@@ -149,8 +149,10 @@ async function request(path, { method = 'GET', key, jwt, body } = {}) {
 const admin = (path, options = {}) => request(path, { ...options, key: serviceKey(), jwt: serviceKey() });
 const post = (path, body, jwt) => request(path, { method: 'POST', body, jwt, key: anonKey() });
 const rpc = (jwt, name, body) => post(`/rest/v1/rpc/${name}`, body, jwt);
-const edge = (name, body) => post(`/functions/v1/${name}`, body);
-const deviceLogin = (token, userId, pin) => edge('device-login', {
+// `create-employee` butuh JWT pemilik (verifikasi lewat GoTrue); device-login
+// dan device-employees publik, jadi jwt = null.
+const edge = (jwt, name, body) => post(`/functions/v1/${name}`, body, jwt);
+const deviceLogin = (token, userId, pin) => edge(null, 'device-login', {
   device_token: token, employee_id: userId, pin,
 });
 
@@ -226,7 +228,7 @@ async function makePinProof(jwt, pin) {
 async function addEmployee(ownerJwt, storeId, role, fullName, pin) {
   const employeeId = randomUUID();
   await makePinProof(ownerJwt, manifest.pins.owner);
-  const created = await edge('create-employee', {
+  const created = await edge(ownerJwt, 'create-employee', {
     store_id: storeId, employee_id: employeeId, full_name: fullName, role,
     initial_pin: pin, branch_ids: [storeId],
   });
@@ -277,7 +279,7 @@ async function run() {
 
   step = 'b can_supervise dan store_id';
   await check('b can_supervise Owner/Manajer TRUE, Kasir/Gudang FALSE + store_id', async () => {
-    const res = await edge('device-employees', { device_token: deviceToken });
+    const res = await edge(null, 'device-employees', { device_token: deviceToken });
     ok(res, 'daftar nama');
     requireThat(res.data.store_id === owner.fixture.id && uuid.test(String(res.data.store_id)),
       'store_id bukan UUID cabang fixture.');
@@ -300,7 +302,7 @@ async function run() {
     ok(await admin(table('stores', { id: eq(owner.fixture.id) }), {
       method: 'PATCH', body: { show_owner_in_pos: false },
     }), 'matikan tampil Owner');
-    const hidden = ok(await edge('device-employees', { device_token: deviceToken }), 'daftar sembunyi');
+    const hidden = ok(await edge(null, 'device-employees', { device_token: deviceToken }), 'daftar sembunyi');
     requireThat(!hidden.employees.some((row) => row.employee_id === owner.fixture.id),
       'Owner masih tampil saat show_owner_in_pos FALSE.');
     const mgr = hidden.employees.find((row) => row.employee_id === manager.authUserId);
@@ -363,13 +365,25 @@ async function run() {
   console.log('Smoke H3: 6/6 lulus. Jalankan cleanup dengan manifest yang sama.');
 }
 
-async function verifyAuthMarker(record) {
+async function verifyOwnerAuth(record) {
   const [row] = sqlRows(`SELECT id, raw_user_meta_data->>'qa_h3_run' AS marker
     FROM auth.users WHERE email = '${record.email}';`);
-  requireThat(!row || (uuid.test(row.id) && row.marker === manifest.runId &&
-    (!record.authUserId || row.id === record.authUserId)),
-  `Penanda atau ID Auth ${record.email} tidak cocok.`);
-  return row?.id ?? record.authUserId ?? null;
+  requireThat(row && uuid.test(row.id) && row.marker === manifest.runId &&
+    (!record.authUserId || row.id === record.authUserId),
+  `Penanda atau ID Auth Pemilik ${record.email} tidak cocok.`);
+  return row.id;
+}
+
+async function verifyEmployeeAuth(record) {
+  // `create-employee` tidak memasang penanda runId; penanda internalnya
+  // `etoong_internal`, dan emailnya turunan `employee_id` di manifest.
+  const [row] = sqlRows(`SELECT id,
+    COALESCE(raw_user_meta_data->>'etoong_internal', raw_app_meta_data->>'etoong_internal') AS internal
+    FROM auth.users WHERE email = '${record.email}';`);
+  requireThat(row && uuid.test(row.id) && row.internal === 'true' &&
+    (!record.authUserId || row.id === record.authUserId),
+  `ID atau akun internal karyawan ${record.email} tidak cocok.`);
+  return row.id;
 }
 
 async function cleanupIp() {
@@ -406,13 +420,12 @@ async function cleanup() {
   const storeId = ownerFixture.id;
 
   const authIds = [];
-  const ownerAuthId = await verifyAuthMarker({
+  const ownerAuthId = await verifyOwnerAuth({
     email: emailFor('owner'), authUserId: ownerFixture.id,
   });
-  if (ownerAuthId) authIds.push(ownerAuthId);
+  authIds.push(ownerAuthId);
   for (const employee of manifest.employees) {
-    const id = await verifyAuthMarker(employee);
-    requireThat(id, `Akun Auth ${employee.slot} tidak ditemukan.`);
+    const id = await verifyEmployeeAuth(employee);
     authIds.push(id);
     const rows = await lookup('employees', { id: eq(employee.employeeId) }, 'store_id, user_id');
     for (const row of rows) {
@@ -432,7 +445,7 @@ async function cleanup() {
   ]) {
     for (const row of await lookup(name, scope, '*')) {
       const owner = row.user_id ?? row.actor_id;
-      requireThat(owner === undefined || authIds.includes(owner), `${name} di luar fixture.`);
+      requireThat(owner == null || authIds.includes(owner), `${name} di luar fixture.`);
       await remove(name, { id: eq(row.id) });
     }
   }
