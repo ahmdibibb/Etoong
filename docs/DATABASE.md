@@ -407,6 +407,33 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
   (kosong → hash 123456, `p_is_default = true`), PIN ketikan lemah ditolak
   `400` sebelum Auth/RPC. `device-login` meneruskan `pin_is_default`.
 
+### Perangkat terhubung otomatis (H2, 25 November 2026)
+
+`20261126000000_phase2_22_device_auto_register.sql` menambahkan:
+
+- `private_has_fresh_password_amr(p_max_seconds INTEGER DEFAULT 300)`:
+  versi boolean dari `private_assert_password_amr`. Mengembalikan `TRUE`
+  hanya bila klaim `amr` memuat method `password` dalam jendela waktu itu.
+  `REVOKE ALL ... FROM PUBLIC, anon, authenticated` sebelum grant internal
+  (pelajaran PK-06a/H1: default privilege Supabase memberi `anon` EXECUTE).
+- `register_device(p_name TEXT, p_token_hash TEXT)` tetap dua parameter lewat
+  `CREATE OR REPLACE`, sehingga ACL `authenticated` lama bertahan. Perubahan:
+  - Tanpa kata sandi segar, pendaftaran diizinkan hanya bila pemanggil Owner,
+    **seluruh usaha** belum punya perangkat aktif di cabang mana pun (K14),
+    dan `stores.onboarding_completed_at` cabang aktif `>= now() - 30 menit`
+    (K3). Selain itu `RAISE 'Masuk ulang dengan kata sandi'` (SQLSTATE 42501).
+  - `p_name` NULL/kosong = nama otomatis `Perangkat N · [organizations.name]`
+    (`left(...,60)` lalu `btrim`; fallback `stores.name` bila nama usaha
+    kosong). N = nomor terkecil ≥1 yang belum dipakai perangkat aktif cabang
+    itu, dibandingkan dengan `lower(btrim(name))` seperti unique index
+    `idx_registered_devices_active_name`.
+  - `FOR UPDATE` mengunci baris `organizations` bila ada, lalu baris `stores`
+    cabang aktif, sebelum cek AMR, K3/K14, batas laju, dan penomoran.
+  - `p_name` diisi: 1–60 karakter. Batas laju tetap.
+  - `store_activity_log` mencatat `'device.registered'` pada perangkat baru
+    dengan `detail = {name, path: 'password' | 'first_device'}`.
+  - Respons menjadi `{device_id, name}` (dulu `device_id` saja).
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

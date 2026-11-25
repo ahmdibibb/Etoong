@@ -5,9 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
-import '../../../config/permissions.dart';
-import '../../../providers/rbac_provider.dart';
-import '../../devices/providers/device_providers.dart';
 
 /// Layar sukses: pengalihan otomatis dibatalkan oleh interaksi apa pun dan
 /// tombol lanjut tetap tersedia supaya tidak bergantung pada waktu.
@@ -58,20 +55,8 @@ class _SetupCompleteScreenState extends ConsumerState<SetupCompleteScreen> {
 
   void _goToDashboard() => _goTo('/dashboard');
 
-  void _openDevices() {
-    _cancelTimer();
-    _goTo('/settings/perangkat');
-  }
-
-  bool _showDeviceButton() {
-    if (!canWidget(ref, Perm.storeSettings)) return false;
-    final devices = ref.watch(registeredDevicesProvider).value;
-    return devices != null && devices.isEmpty;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final showDevice = _showDeviceButton();
     return Scaffold(
       body: SafeArea(
         child: Listener(
@@ -127,32 +112,6 @@ class _SetupCompleteScreenState extends ConsumerState<SetupCompleteScreen> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            if (showDevice) ...[
-                              SizedBox(
-                                height: 48,
-                                child: OutlinedButton.icon(
-                                  onPressed: _openDevices,
-                                  icon: const Icon(
-                                    Icons.phonelink_lock_outlined,
-                                    size: 20,
-                                  ),
-                                  label: const Text(
-                                    'Daftarkan perangkat ini',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                            ],
-                            SizedBox(
-                              height: 48,
-                              child: TextButton(
-                                onPressed: () {
-                                  _cancelTimer();
-                                  _goToDashboard();
-                                },
-                                child: const Text('Lewati'),
-                              ),
-                            ),
                           ],
                         ),
                       ),

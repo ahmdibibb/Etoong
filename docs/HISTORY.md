@@ -137,3 +137,13 @@ Alur produk dan plan dipindahkan ke `docs/` dan ditautkan dari README. Blueprint
 ## Koreksi H1a, 25 November 2026
 
 PO mengizinkan edit langsung pada `20261124000000_phase2_20_default_pin.sql` karena migration ini belum diterapkan ke database hosted mana pun. `ensure_owner_default_pin()` kini mengisi PIN bawaan jika baris belum ada atau hash kosong, tanpa menimpa PIN yang sudah ada. Hanya panggilan yang mengisi PIN yang menulis `pin.default_created`.
+
+## H1 Fase B, 25 November 2026
+
+Migration PIN bawaan `20261124000000_phase2_20_default_pin.sql` di-push ke `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`) pada 16:17:27-29, lalu empat Edge Function (`create-employee`, `migrate-employee`, `device-employees`, `device-login`) di-deploy pada 16:17:41-55 (keempat naik ke versi 2, `verify_jwt=false`). Jeda migration ke Edge hanya 12-26 detik.
+
+Verifikasi read-only menemukan `anon` memegang `EXECUTE` pada `ensure_owner_default_pin()` lewat grant default Supabase dan PostgreSQL. PO memilih migration forward-only `20261125000000_phase2_21_ensure_owner_pin_grant.sql` (16:58:11-13); sesudahnya proacl bersih dari `anon` dan PUBLIC, sementara `authenticated` dan `service_role` tetap. Dampak deviasi nol karena fungsi `SECURITY DEFINER` menolak `auth.uid()` NULL dengan `42501`.
+
+Smoke tulis hosted `test:hosted:h1` lulus 7/7 (idempotensi `ensure_owner_default_pin`, karyawan tanpa PIN awal memakai 123456, penolakan PIN lemah, aturan wajib ganti pada reset, `change_my_pin` lemah `23514`, log `pin.default_used`, saklar `show_owner_in_pos`), lalu cleanup mengembalikan row count ke baseline. Regresi hosted lulus: `pk06a` 9/9, `pk06b` 13/13 (1 dilewati karena batas surel Auth), `pk06c` 9/9, `pk04a` 10/10.
+
+Perbaikan hanya di berkas test: fixture PIN regresi diperbarui agar kuat (aturan PIN lemah H1), ekspektasi `must_change` disesuaikan dengan keputusan K1, daftar kunci `device-employees` mengikuti `pin_is_default`, dan konstanta `pk04a` yang usang sejak PK-08 diperbarui ke 29 izin/78 pasangan. Tidak ada perubahan migration, SQL, Edge, Flutter, atau commit git. Build aplikasi H1b belum dirilis dan wajib dirilis setelah migration karena `lib/services/store_service.dart` membaca `stores.show_owner_in_pos`. Status: `deployed ke Etoong Dev` dan `hosted smoke`; bukan `device tested`, `UAT passed`, atau `production ready`.

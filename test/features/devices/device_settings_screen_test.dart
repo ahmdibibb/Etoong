@@ -3,6 +3,8 @@ import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/models/branch.dart';
+import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
@@ -34,6 +36,8 @@ class _Devices implements DeviceService {
   _Devices({this.sessionsDeleted = true});
 
   final bool sessionsDeleted;
+  String? lastName;
+  String? lastPassword;
 
   final devices = [
     RegisteredDevice(
@@ -47,11 +51,13 @@ class _Devices implements DeviceService {
   Future<List<RegisteredDevice>> listDevices() async => [...devices];
 
   @override
-  Future<RegisteredDevice> registerDevice({
-    required String name,
-    required String password,
-  }) async {
-    final device = RegisteredDevice(id: 'new', name: name);
+  Future<RegisteredDevice> registerDevice({String? name, String? password}) async {
+    lastName = name;
+    lastPassword = password;
+    final device = RegisteredDevice(
+      id: 'new',
+      name: name ?? 'Perangkat 1 · Usaha Uji',
+    );
     devices.add(device);
     return device;
   }
@@ -69,13 +75,32 @@ class _Devices implements DeviceService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> _pump(
+class _Branches extends BranchesNotifier {
+  @override
+  Future<List<Branch>> build() async => const [
+    Branch(
+      id: 'store',
+      organizationId: 'org',
+      organizationName: 'Usaha Uji',
+      name: 'Cabang Utama',
+      inventoryEnabled: true,
+      isActive: true,
+      role: 'owner',
+      isCurrent: true,
+      canManage: true,
+    ),
+  ];
+}
+
+Future<_Devices> _pump(
   WidgetTester tester, {
   String role = 'owner',
   bool offline = false,
   bool sessionsDeleted = true,
   bool canChangeSettings = true,
+  _Devices? service,
 }) async {
+  final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -83,14 +108,14 @@ Future<void> _pump(
         canProvider(Perm.storeSettings).overrideWithValue(canChangeSettings),
         settingsProvider.overrideWith(_Settings.new),
         isOfflineProvider.overrideWithValue(offline),
-        deviceServiceProvider.overrideWithValue(
-          _Devices(sessionsDeleted: sessionsDeleted),
-        ),
+        branchesProvider.overrideWith(_Branches.new),
+        deviceServiceProvider.overrideWithValue(devices),
       ],
       child: const MaterialApp(home: DeviceSettingsScreen()),
     ),
   );
   await tester.pumpAndSettle();
+  return devices;
 }
 
 Future<void> _fillDialog(
@@ -148,6 +173,28 @@ void main() {
     );
     await _fillDialog(tester, 'password', 'Daftarkan');
     expect(find.text('Kasir Belakang'), findsOneWidget);
+  });
+
+  testWidgets('nama kosong memakai nama otomatis dari server', (tester) async {
+    final service = await _pump(tester);
+    await tester.tap(find.byTooltip('Daftarkan perangkat ini'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kosongkan untuk nama otomatis'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Lanjut'));
+    await tester.pumpAndSettle();
+    await _fillDialog(tester, 'password', 'Daftarkan');
+
+    expect(service.lastName, isNull);
+    expect(find.text('Perangkat 1 · Usaha Uji'), findsOneWidget);
+  });
+
+  testWidgets('daftar menyebut cabang aktif', (tester) async {
+    await _pump(tester);
+
+    expect(
+      find.text('Daftar perangkat di cabang Cabang Utama.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('revoking a device removes it and shows the empty state', (

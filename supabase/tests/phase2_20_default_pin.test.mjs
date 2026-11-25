@@ -708,6 +708,22 @@ test('H1.T7 bukti PIN menyimpan store_id dan PIN non-bawaan tidak menulis log', 
   assert.equal(log.rows.length, 0);
 });
 
+// PGlite tidak meniru default privilege Supabase, jadi test ini hanya menutup
+// jalur PUBLIC (grant default PostgreSQL); bukti bahwa `anon` tidak punya
+// EXECUTE eksplisit diambil read-only di hosted.
+test('H1.T8 ensure_owner_default_pin hanya authenticated', async () => {
+  const { db } = await createPhase2Database();
+  const { rows: [acl] } = await db.query(`
+    SELECT
+      has_function_privilege('anon', 'public.ensure_owner_default_pin()', 'EXECUTE')
+        AS anon_execute,
+      has_function_privilege('authenticated', 'public.ensure_owner_default_pin()', 'EXECUTE')
+        AS authenticated_execute;
+  `);
+  assert.equal(acl.anon_execute, false, 'anon tidak boleh punya EXECUTE');
+  assert.equal(acl.authenticated_execute, true, 'authenticated harus punya EXECUTE');
+});
+
 test('H1.T7 kegagalan log PIN bawaan memberi warning tanpa membatalkan reset', async () => {
   const { db } = await createPhase2Database();
   const a = await seedStore(db, { suffix: '89' });

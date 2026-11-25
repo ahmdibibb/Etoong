@@ -39,7 +39,7 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 1. **Satu paket, satu tujuan.** Kerjakan hanya task paket itu. Temuan lain dicatat di laporan, tidak dikerjakan.
 2. **HP dan tablet wajib.** Setiap layar yang dibuat atau diubah harus lolos HP dan tablet, portrait dan landscape, text scale 1.0, 1.5, dan 2.0, tanpa overflow. Tambahkan test layout di `test/layout/`. Target sentuh minimal 48 dp.
 3. **Skill wajib:** `brainstorming` sebelum merancang, `ponytail` untuk perubahan terkecil yang menyelesaikan task, `antislop` untuk kode, komentar, dan teks layar, serta `ui-ux-pro-max` untuk setiap layar atau komponen. Sebutkan di laporan skill mana yang dipakai di task mana.
-4. **Database:** paling banyak satu migration baru per paket atau sub-paket, forward-only. Dilarang mengubah migration yang sudah ada. Nama file melanjutkan urutan terakhir (`20261123000000_phase2_19_product_lifecycle.sql`), jadi migration berikutnya `20261124000000_phase2_20_<nama>.sql`. Perbarui array `expected` di `supabase/tests/migration_integrity.test.mjs` dan daftar objek di `supabase/tests/build_fresh_setup.mjs`. File test baru ditambahkan ke `test:phase2` dan `test:pglite` di `supabase/tests/package.json`.
+4. **Database:** paling banyak satu migration baru per paket atau sub-paket, forward-only. Dilarang mengubah migration yang sudah ada. Nama file melanjutkan urutan terakhir (`20261126000000_phase2_22_device_auto_register.sql`), jadi migration berikutnya `20261127000000_phase2_23_<nama>.sql`. Perbarui array `expected` di `supabase/tests/migration_integrity.test.mjs` dan daftar objek di `supabase/tests/build_fresh_setup.mjs`. File test baru ditambahkan ke `test:phase2` dan `test:pglite` di `supabase/tests/package.json`.
 5. **Fungsi yang didefinisikan ulang** harus mulai dari versi terakhirnya, bukan versi lama. Cari dengan `Select-String -Path supabase\migrations\*.sql -Pattern "FUNCTION public\.<nama>\("`, lalu pakai file dengan timestamp terbesar. Pertahankan `REVOKE` dan `GRANT`.
 6. **Hosted:** dilarang `db push`, `migration repair`, `db reset`, deploy Edge Function, mengubah secret atau pengaturan Auth, dan mutasi data hosted tanpa approval eksplisit PO untuk tindakan itu. Urutan database: backup, preflight, dry-run, approval, push, verifikasi. Urutan rilis: database dulu, lalu Edge Function, lalu build aplikasi.
 7. **Izin** selaras di empat tempat: matriks Blueprint 3.4, seed migration, `lib/config/permissions.dart`, dan test (`supabase/tests/role_permissions_parity.test.mjs`).
@@ -78,8 +78,9 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 | D9c | [PO, 25 November 2026] Reset memakai 123456 bila PIN dikosongkan, atau memakai PIN 6 digit yang dipilih bila tidak lemah. Pengguna harus mengganti PIN saat masuk berikutnya. Server: H1a; aplikasi: H1b. | 3.4, 3.7 |
 | K1 | [PO, 25 November 2026] PIN awal yang diketik Owner tidak memaksa pengguna mengganti PIN. Hanya reset yang memaksa ganti PIN. Belum diimplementasi; dikerjakan di H1. | 3.4 |
 | D19 | [PO, 25 November 2026] Pengingat "PIN Anda masih 123456. Ganti sekarang?" muncul setiap masuk dengan PIN bawaan, dengan tombol Ganti dan Nanti. Log menandai penggunaan PIN bawaan untuk void, tutup kasir, tutup paksa, dan reset PIN. Belum diimplementasi; dikerjakan di H1. | 3.4 |
-| K3 | [PO, 25 November 2026] Perangkat pertama terhubung tanpa kata sandi ulang hanya jika pemanggil adalah Owner, cabang belum punya perangkat aktif, dan setup selesai kurang dari 30 menit. Di luar itu disyaratkan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Belum diimplementasi; dikerjakan di H2. | 3.3 |
-| K4 | [PO, 25 November 2026] Setelah perangkat terhubung, tutup sesi email lalu buka Pilih Karyawan + PIN. Belum diimplementasi; dikerjakan di H2. | 3.3 |
+| K3 | [PO, 25 November 2026] Perangkat pertama terhubung tanpa kata sandi ulang hanya jika pemanggil adalah Owner, usaha belum punya perangkat aktif, dan setup cabang selesai kurang dari 30 menit. Di luar itu disyaratkan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Direvisi K14: lingkupnya per usaha, bukan per cabang. Diimplementasi lokal di H2. | 3.3 |
+| K14 | [PO, 25 November 2026] Pengecualian kata sandi K3 berlaku untuk seluruh usaha: bila usaha sudah punya perangkat aktif di cabang mana pun, perangkat baru di cabang lain tetap butuh kata sandi segar. Diimplementasi lokal di H2. | 3.3 |
+| K4 | [PO, 25 November 2026] Setelah perangkat terhubung, tutup sesi email lalu buka Pilih Karyawan + PIN. Diimplementasi lokal di H2. | 3.3 |
 | K5 | [PO, 25 November 2026] Hanya PIN pengguna aktif yang membuka kunci. Bila ia punya shift terbuka, **Bukan [nama]?** menerima PIN Manajer atau Owner yang ditugaskan di cabang itu. Aplikasi kembali ke layar PIN; shift tetap terbuka dan Manajer bisa menutupnya paksa. Bila pengguna aktif tidak punya shift terbuka, pergantian pengguna tetap bebas. Belum diimplementasi; dikerjakan di H3. | 3.5, 3.6 |
 | D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dengan PIN yang sama. Server masih membatasi Kasir ke satu cabang. Belum diimplementasi; dikerjakan di H6a. | 4.1, 12 |
 | K2 | [PO, 25 November 2026] Baris `user_pins` lama tidak ditandai PIN bawaan; semua baris lama `is_default = false`. Belum diimplementasi; dikerjakan di H1. | 7 |
@@ -227,33 +228,31 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 
 **Tujuan:** Owner tidak pernah melihat langkah "daftarkan perangkat". Setelah setup atau Masuk, perangkat langsung terhubung ke cabang dan layar Pilih Karyawan + PIN muncul.
 **Draf:** 3.1–3.3, 3.7, 11, D12.
-**Keputusan sebelum mulai:** K11. K3 dan K4 sudah diputuskan.
+**Keputusan:** K3 direvisi K14 (per usaha), K4, K11 (per cabang, [PO, 25 November 2026]).
 
-**Kondisi sekarang:**
-- `register_device(p_name, p_token_hash)` memakai cabang aktif (`current_store_id()`), hanya Owner, dan memanggil `private_assert_password_amr(300)`: harus ada klaim `amr` method `password` dari 5 menit terakhir (`phase2_16_registered_devices.sql:262-300`).
-- Satu-satunya pemanggil di aplikasi: `device_settings_screen.dart:156`, dengan kata sandi diketik ulang.
-- Setup menawarkan "Daftarkan perangkat ini" dan "Lewati" (`setup_complete_screen.dart:140-153`).
-- Jalur daftar memverifikasi email lewat tautan `etoong://auth-callback` (`auth_service.dart`). Sesi dari tautan itu kemungkinan besar tidak membawa `amr` password, dan setup bisa lebih dari 5 menit.
-- `stores.onboarding_completed_at` sudah ada.
+**Kondisi sekarang (diimplementasi lokal, belum di-deploy):**
+- `register_device(p_name, p_token_hash)` tetap dua parameter dengan `CREATE OR REPLACE` agar ACL `authenticated` lama bertahan (`phase2_22`).
+- Tanpa `amr` password ≤5 menit, pendaftaran hanya boleh bila Owner, SELURUH USAHA belum punya perangkat aktif di cabang mana pun (K14), dan `onboarding_completed_at` cabang aktif kurang dari 30 menit (K3). Selain itu `Masuk ulang dengan kata sandi` (`42501`).
+- Nama otomatis `Perangkat N · [organizations.name]` (atau `stores.name` bila nama usaha kosong). N = nomor terkecil ≥1 yang belum dipakai perangkat aktif cabang itu, dibandingkan dengan `lower(btrim(name))` seperti unique index. Nama dipotong `left(..., 60)` lalu `btrim` tanpa memotong emoji.
+- Pendaftaran mengunci baris `organizations` bila ada, lalu baris `stores` cabang aktif (`FOR UPDATE`), sebelum cek AMR, K3/K14, batas laju, dan penomoran.
+- `p_name` kosong/NULL = nama otomatis; `p_name` diisi = 1–60 karakter. Batas laju tetap.
+- `store_activity_log` mencatat `'device.registered'` dengan `detail = {name, path: 'password' | 'first_device'}`.
+- Flutter: `DeviceService.registerDevice({name, password})` (keduanya opsional, nama diambil dari respons server); penanda sambung di memori; state router `needsDeviceConnect`; layar `/device-connect`; tombol perangkat dihapus dari `setup_complete_screen.dart`; Pengaturan › Perangkat menerima nama kosong dan menyebut cabang aktif.
 
 **Task**
-- [ ] **H2.T1** Bukti dulu: tulis test PGlite yang memanggil `register_device` dengan klaim JWT buatan untuk tiga kasus: `amr` password baru, `amr` otp atau email, dan `amr` password lebih dari 5 menit. Untuk klaim GoTrue yang sebenarnya setelah verifikasi email, minta approval PO untuk satu pemeriksaan baca saja di Etoong Dev (decode JWT sesi uji, tanpa menulis data). Catat hasilnya di laporan.
-- [ ] **H2.T2** Server, migration `phase2_21_device_auto_register` (K3): jalur perangkat pertama. `register_device` boleh tanpa `amr` segar hanya bila semua syarat ini benar:
-  - pemanggil Owner toko itu;
-  - toko belum punya perangkat yang belum dicabut;
-  - `onboarding_completed_at` kurang dari 30 menit yang lalu.
-
-  Batas laju tetap. Catat jalur yang dipakai di `store_activity_log` (`detail.path = 'first_device'`).
-- [ ] **H2.T3** Server: `p_name` boleh kosong. Server membuat nama "Perangkat N · [nama usaha]". N adalah nomor terkecil yang belum dipakai perangkat aktif di cabang itu (K11). Nama dipotong agar maksimal 60 karakter, dan pemotongan tidak memotong di tengah karakter multibyte.
-- [ ] **H2.T4** Flutter, jalur daftar: setelah persiapan sistem selesai, aplikasi memanggil `registerDevice` tanpa nama. Pengecualian kata sandi hanya berlaku jika memenuhi K3. Hapus tawaran "Daftarkan perangkat ini / Lewati" di `setup_complete_screen.dart`.
-- [ ] **H2.T5** Flutter, jalur Masuk (`login_screen.dart`, `auth_provider.dart`): bila perangkat belum punya token, aplikasi mendaftarkannya setelah login berhasil, masih dalam 5 menit. Bila Owner punya lebih dari satu cabang aktif, tampilkan satu sheet "Perangkat ini dipakai di cabang mana?". Pindahkan cabang aktif dulu (alur pindah cabang yang ada), baru daftarkan.
-- [ ] **H2.T6** Setelah perangkat terhubung, tutup sesi email lalu buka `/device-login` sesuai K4.
-- [ ] **H2.T7** Kegagalan tidak boleh menahan setup. Bila offline, kena batas laju, atau ditolak server, aplikasi tetap masuk dengan sesi email dan menampilkan pemberitahuan "Perangkat ini belum terhubung ke cabang" dengan tombol coba lagi di Pengaturan › Perangkat. Tombol coba lagi meminta kata sandi seperti sekarang.
-- [ ] **H2.T8** Test PGlite: jalur perangkat pertama (Owner lulus; non-Owner, perangkat kedua, dan toko yang lebih dari 30 menit ditolak), nama otomatis (penomoran, celah nomor, pemotongan 60 karakter, nama usaha beremoji). Test Flutter: router setelah setup, sheet pilih cabang, jalur gagal. Test layout untuk sheet pilih cabang dan pemberitahuan.
-- [ ] **H2.T9** Dokumen dan paket review `db push`.
+- [x] **H2.T1** Server, `private_has_fresh_password_amr(p_max_seconds INTEGER)`: logika `private_assert_password_amr` versi boolean. `REVOKE ALL ... FROM PUBLIC, anon, authenticated`. Probe klaim JWT di hosted dihapus dari paket ini; klaim diuji di PGlite dengan helper sesi uji.
+- [x] **H2.T2** Server, migration `20261126000000_phase2_22_device_auto_register.sql`: `register_device` menerapkan K3 + K14, nama otomatis K11, kunci baris `organizations` lalu `stores`, log `device.registered`, dan mengembalikan `{device_id, name}`.
+- [x] **H2.T3** Flutter: `DeviceService.registerDevice` menerima nama dan kata sandi opsional, memakai nama dari respons server.
+- [x] **H2.T4** Flutter: penanda sambung di memori `{pending, branchChosen}` dipasang di `AuthNotifier.signIn` dan di `SystemPreparationScreen._finished` jalur setup; dibersihkan saat sukses, Lewati, `signOut`, dan saat perangkat sudah bertoken.
+- [x] **H2.T5** Router `app_access.dart`: state `needsDeviceConnect` dievaluasi setelah `needsPin`/`needsPinChange`; hanya untuk sesi email Owner, penanda aktif, dan perangkat tanpa token. Saat penanda aktif, router menunggu peran tersedia. Redirect `location == '/device-connect' ? null : '/device-connect'`; route didaftarkan di `app_router.dart`.
+- [x] **H2.T6** Layar `/device-connect`: jalur setup berjudul "Sistem siap"; jalur Masuk dengan lebih dari satu cabang aktif menanyakan cabang lewat sheet (cabang aktif terpilih), memindahkan cabang bila perlu, lalu mendaftarkan tanpa nama/kata sandi. Galat 42501 membuka isian kata sandi; 53400 menampilkan waktu tunggu; offline dan galat lain memakai pesan aman. Semua galat punya "Lewati untuk sekarang" dan teks bahwa perangkat bisa dihubungkan nanti di Pengaturan › Perangkat.
+- [x] **H2.T7** `setup_complete_screen.dart`: tombol "Daftarkan perangkat ini" dan "Lewati" dihapus.
+- [x] **H2.T8** Pengaturan › Perangkat: nama boleh kosong ("Kosongkan untuk nama otomatis"); judul/subjudul daftar menyebut nama cabang aktif; alur kata sandi tetap.
+- [x] **H2.T9** Test PGlite `phase2_22_device_auto_register.test.mjs` (a–k: jalur password, first_device, 30 menit, K14 lintas cabang, pencabutan, non-Owner, penomoran, 60 karakter + emoji, dua cabang nama sama, log, ACL) dan test Flutter (router, layar tiap keadaan, `registerDevice` tanpa nama/kata sandi, `setup_complete` tanpa tombol perangkat, nama kosong). Layout HP/tablet untuk `/device-connect` semua keadaan dan sheet pilih cabang.
+- [x] **H2.T10** Dokumen (`DATABASE.md`, `QUALITY.md`, `PLAN_ALUR_PRODUK.md`, `ALUR_PRODUK.md`, `PRODUCT_BLUEPRINT.md`) dan paket review `docs/H2_DB_PUSH_REVIEW.md`. Tidak dijalankan.
 
 **Syarat selesai:** Owner baru menyelesaikan setup lalu langsung melihat layar Pilih Karyawan + PIN dengan dirinya di daftar (PIN 123456 dari H1); Masuk di perangkat baru menghasilkan hal yang sama; semua jalur gagal punya jalan keluar.
-**Di luar lingkup:** kode pasang (H5), register per perangkat (H4).
+**Di luar lingkup:** kode pasang (H5), register per perangkat (H4), drawer dan Keluar Kasir (H3), tata letak dua kolom PIN (L1).
 
 ---
 
@@ -303,7 +302,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 - `registered_devices` tidak punya `register_id`. Register dipilih per perangkat lewat `selectedRegisterProvider` (`register_provider.dart`).
 - `resolve_active_shift_v2` sudah memfilter cabang, register, dan pemilik shift, jadi tidak perlu diubah.
 
-**Server: migration `phase2_22_shift_isolation_device_register`**
+**Server: migration `phase2_23_shift_isolation_device_register`**
 - [ ] **H4.T1** Ganti index menjadi `(store_id, opened_by) WHERE status = 'open' AND opened_by IS NOT NULL`. Aturan baru lebih longgar, jadi data lama pasti lolos; tetap tulis preflight yang menghitung pelanggaran (hasilnya harus 0).
 - [ ] **H4.T2** `open_cash_shift_v2`: pengecekan shift milik sendiri ditambah `AND store_id = v_store`. Pesan galat tetap bisa dipetakan oleh perbaikan `fix/open-shift-error` (`92e0245`).
 - [ ] **H4.T3** `registered_devices.register_id UUID NULL`, dengan FK ke register di cabang yang sama (trigger atau FK komposit). `register_device` mengisinya sesuai K7.
@@ -327,10 +326,10 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 **Draf:** 4.1 tahap B, D16.
 **Keputusan sebelum mulai:** K8.
 
-**Server: migration `phase2_23_device_pairing_codes`**
+**Server: migration `phase2_24_device_pairing_codes`**
 - [ ] **H5.T1** Tabel `device_pairing_codes`: `id`, `store_id`, `code_hash`, `created_by`, `created_at`, `expires_at` (48 jam), `consumed_at`, `consumed_device_id`, `revoked_at`. RLS tertutup; akses hanya lewat RPC dan Edge Function.
 - [ ] **H5.T2** RPC `create_pairing_code(p_store_id)`: hanya Owner, dengan kata sandi segar bila K8 = ya. Kode 6 karakter dari alfabet tanpa huruf atau angka yang mirip (tanpa 0, O, 1, I, L), tidak peka huruf besar-kecil. Kode mentah dikembalikan sekali dan hanya hash-nya yang disimpan. Paling banyak 5 kode aktif per cabang. Ditambah RPC `list_pairing_codes` dan `revoke_pairing_code`.
-- [ ] **H5.T3** Fungsi privat untuk menukar kode: cek hash, belum kedaluwarsa, belum dipakai, belum dicabut, cabang aktif. Lalu buat perangkat (pakai ulang inti `register_device`, nama otomatis dari H2.T3, register dari H4), tandai kode terpakai dalam transaksi yang sama, dan catat di `store_activity_log`.
+- [ ] **H5.T3** Fungsi privat untuk menukar kode: cek hash, belum kedaluwarsa, belum dipakai, belum dicabut, cabang aktif. Lalu buat perangkat (pakai ulang inti `register_device`, nama otomatis dari H2.T2, register dari H4), tandai kode terpakai dalam transaksi yang sama, dan catat di `store_activity_log`.
 
 **Edge Function baru `device-pair`**
 - [ ] **H5.T4** Endpoint publik, tanpa sesi. Menerima kode dan hash token perangkat. Batas laju per IP dan global memakai `private_rate_limit_hit`; usulan 5 percobaan per IP per 15 menit. Galat seragam supaya kode yang ada tidak bisa dibedakan dari yang tidak ada. Mengembalikan data yang sama dengan pendaftaran perangkat biasa.
@@ -351,7 +350,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 **Draf:** 4.1, 12 (D15).
 **Keputusan PO:** D15 sudah diputuskan.
 
-- [ ] **H6a.T1** Cari semua penegakan "Kasir hanya boleh memiliki satu branch aktif" di versi fungsi terakhir. Tempat yang diketahui: `phase2_14_role_enforcement.sql:149`, `phase2_15_employee_accounts.sql:186, 624, 856, 1178`. Migration `phase2_24_cashier_multi_branch` mendefinisikan ulang fungsi-fungsi itu tanpa batas tersebut.
+- [ ] **H6a.T1** Cari semua penegakan "Kasir hanya boleh memiliki satu branch aktif" di versi fungsi terakhir. Tempat yang diketahui: `phase2_14_role_enforcement.sql:149`, `phase2_15_employee_accounts.sql:186, 624, 856, 1178`. Migration `phase2_25_cashier_multi_branch` mendefinisikan ulang fungsi-fungsi itu tanpa batas tersebut.
 - [ ] **H6a.T2** Pastikan daftar nama perangkat, `device-login`, dan `private_device_align_store` memakai penugasan per cabang, sehingga Kasir masuk ke cabang perangkat, bukan cabang lain.
 - [ ] **H6a.T3** Form karyawan (`team_member_form.dart`, `team_screen.dart:395`): pilihan cabang untuk Kasir tidak lagi dikunci ke satu.
 - [ ] **H6a.T4** Test PGlite: Kasir di dua cabang, masuk di perangkat masing-masing, shift per cabang (bergantung pada H4). Test Flutter dan layout untuk form.
@@ -365,7 +364,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 **Draf:** 4.1 tahap A, D5, D6.
 **Keputusan sebelum mulai:** D5, D6, K9.
 
-- [ ] **H6b.T1** Server, migration `phase2_25_branch_wizard`: `create_branch` versi baru menerima pengaturan pajak (aktif dan tarif) dan stok, dengan default dari outlet utama. Pertahankan perilaku lama: REG-01, Owner sebagai anggota, template kategori bila tidak menyalin.
+- [ ] **H6b.T1** Server, migration `phase2_26_branch_wizard`: `create_branch` versi baru menerima pengaturan pajak (aktif dan tarif) dan stok, dengan default dari outlet utama. Pertahankan perilaku lama: REG-01, Owner sebagai anggota, template kategori bila tidak menyalin.
 - [ ] **H6b.T2** RPC `copy_catalog(p_from_store, p_to_store)`: hanya Owner, hanya ke cabang yang katalognya masih kosong, dalam satu transaksi. Salin kategori dan produk beserta harga sesuai K9. Stok tidak disalin (mulai dari 0). Idempoten bila dijalankan ulang. Dicatat di log.
 - [ ] **H6b.T3** Penugasan karyawan saat membuat cabang memakai RPC penugasan yang sudah ada.
 - [ ] **H6b.T4** Flutter: ganti `branch_form_dialog.dart` untuk mode buat dengan wizard 3 langkah (Info outlet, Pengaturan dan katalog, Karyawan) plus ringkasan dengan tombol **Pasang tablet**, yang membuka Buat kode pasang (H5). Dialog ubah cabang tetap.
@@ -393,7 +392,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 **Tujuan:** shift yang lupa ditutup terlihat oleh pemiliknya dan oleh Owner atau Manajer.
 **Draf:** 5.3 "Soal per 24 jam", 5.5, 10.
 
-- [ ] **L2.T1** Migration `phase2_26_open_shift_overview`: RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pemilik shift, `opened_at`, dan `is_stale` yang dihitung di server (lebih dari 24 jam, atau dibuka sebelum tanggal hari ini Asia/Jakarta). Jangan memakai jam perangkat; jam emulator pernah mundur 10 hari.
+- [ ] **L2.T1** Migration `phase2_27_open_shift_overview`: RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pemilik shift, `opened_at`, dan `is_stale` yang dihitung di server (lebih dari 24 jam, atau dibuka sebelum tanggal hari ini Asia/Jakarta). Jangan memakai jam perangkat; jam emulator pernah mundur 10 hari.
 - [ ] **L2.T2** POS: bila shift milik pengguna `is_stale`, tampilkan banner "Shift kemarin belum ditutup" dengan tombol **Tutup Kasir**.
 - [ ] **L2.T3** Dashboard Owner dan Manajer: kartu "Shift berjalan" per cabang, yang menggantung ditandai merah, dengan tautan ke tutup paksa.
 - [ ] **L2.T4** Test PGlite (batas 24 jam, lewat tengah malam Jakarta, izin per peran, banyak cabang). Test Flutter dan layout.
@@ -407,7 +406,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 **Keputusan sebelum mulai:** D10, D11, K12.
 
 - [ ] **L3.T1** `register_screen.dart`: hapus "Nama Lengkap". Pastikan `profiles.full_name` tetap terisi dari "Nama Pemilik Usaha" di setup 1/2 (`save_business_info`). Bila tidak, perbaiki di migration paket ini.
-- [ ] **L3.T2** Ikuti D10 dan K12 setelah dijawab. Usulan: simpan nomor WhatsApp (08 atau +62, 10–15 digit) tanpa OTP lewat migration `phase2_27_owner_whatsapp`.
+- [ ] **L3.T2** Ikuti D10 dan K12 setelah dijawab. Usulan: simpan nomor WhatsApp (08 atau +62, 10–15 digit) tanpa OTP lewat migration `phase2_28_owner_whatsapp`.
 - [ ] **L3.T3** Pastikan tautan syarat dan kebijakan di centang yang sudah ada membuka halaman yang benar. Bila belum ada halamannya, catat untuk PO; jangan tampilkan tautan mati.
 - [ ] **L3.T4** Bila D11 = tidak wajib: gate `emailUnverified` di `app_access.dart` diganti banner pengingat, dan Lupa kata sandi meminta email terverifikasi. Mematikan "Confirm email" di Supabase Auth hosted butuh approval tersendiri. Catat dampaknya ke H2: sesi dari daftar akan membawa `amr` password.
 - [ ] **L3.T5** Test form dan layout.
@@ -421,7 +420,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 
 **Kondisi sekarang:** `store_activity_log` sudah diisi banyak RPC, tetapi belum ada layarnya. Kebijakan baca hanya untuk cabang aktif (`current_store_id()`) dan `reports.view` (`phase2_01_rbac.sql`), jadi "Semua Outlet" butuh RPC.
 
-- [ ] **L4.T1** Migration `phase2_28_activity_log_read`: RPC `list_activity_log(p_store_ids, p_actor_id, p_actions, p_before, p_limit)` dengan paginasi keyset (`created_at`, `id`). Hanya cabang yang boleh dilihat pemanggil.
+- [ ] **L4.T1** Migration `phase2_29_activity_log_read`: RPC `list_activity_log(p_store_ids, p_actor_id, p_actions, p_before, p_limit)` dengan paginasi keyset (`created_at`, `id`). Hanya cabang yang boleh dilihat pemanggil.
 - [ ] **L4.T2** Layar Log Aktivitas: daftar kronologis, filter cabang, orang, dan jenis. Kode aksi dipetakan ke label Indonesia. Penanda "PIN bawaan" bila `detail.used_default_pin` (H1.T7).
 - [ ] **L4.T3** Menu untuk `reports.view`, selaras di empat tempat izin.
 - [ ] **L4.T4** Test PGlite (lintas cabang, izin, paginasi). Test Flutter dan layout.
@@ -436,6 +435,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 | **PK-09** | Offline cash POS (M4), termasuk verifikasi PIN lokal untuk buka kunci dan ganti pengguna saat offline (draf 3.5) | Setelah UAT |
 | **OPS-ROLLOUT.T1** | Rencana rollout per client (migration, Edge Function, pengaturan Auth) | Sebelum client pertama |
 | **PK-06b.T7 sisa** | [PO, 25 November 2026] Setuju: uji lama "Owner tanpa PIN harus membuat PIN" diganti dengan uji Owner lama tanpa PIN mendapat PIN bawaan tanpa menimpa PIN yang sudah ada. Jalur cadangan diuji terpisah bila dipertahankan. Uji hosted hanya setelah izin PO. Belum diimplementasi; dikerjakan di H1. | Sebelum verifikasi H1 |
+| **Uji hosted pk06b** | Jalankan ulang `test:hosted:pk06b` di luar jendela kirim surel; pemeriksaan spoof signup publik belum terbukti lulus sejak H1. | Sebelum verifikasi H2 hosted |
 | Keputusan lama | Daftar HP, tablet, dan printer acuan; persetujuan metrik PRD 3.2 | Sebelum UAT |
 
 ---
@@ -453,9 +453,10 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K2 | Baris `user_pins` lama yang kebetulan 123456 ditandai PIN bawaan? | Tidak; semua baris lama `is_default = false` | Akun uji lama tidak mendapat teks petunjuk dan pengingat. Hanya data dev | H1 | PO, 25 Nov 2026: sesuai usulan |
 | K13 | Apa yang terjadi setelah reset PIN? | Masuk dengan PIN hasil reset lalu langsung ke `needsPinChange` / `/change-pin`, tanpa pengingat Ganti/Nanti | Pengguna tidak bisa menunda ganti PIN setelah reset | H1 | PO, 25 Nov 2026: wajib ganti, baik PIN bawaan maupun pilihan |
 | D1 | Pengaturan "Tampilkan saya di kasir" dan tujuan awal Owner | Owner tampil secara default dan dapat mematikannya. Owner masuk ke dashboard dengan tombol ke POS; Kasir langsung ke POS. | Pengaturan butuh perubahan `private_device_employees`, jadi masuk migration H1 | H1 (pengaturan), L1 (tujuan) | PO, 25 Nov 2026: sesuai usulan |
-| K3 | Bagaimana perangkat pertama terhubung setelah daftar? | Tanpa kata sandi ulang hanya untuk Owner, cabang tanpa perangkat aktif, dan setup selesai kurang dari 30 menit. Jika tidak, perlu kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. | Sesi Owner yang dicuri dalam 30 menit itu bisa mendaftarkan perangkat. | H2 | PO, 25 Nov 2026: sesuai usulan |
+| K3 | Bagaimana perangkat pertama terhubung setelah daftar? | Tanpa kata sandi ulang hanya untuk Owner, usaha tanpa perangkat aktif, dan setup selesai kurang dari 30 menit. Jika tidak, perlu kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Lingkup "usaha" mengikuti K14. | Sesi Owner yang dicuri dalam 30 menit itu bisa mendaftarkan perangkat. | H2 | PO, 25 Nov 2026: sesuai usulan. Jendela 30 menit memakai `onboarding_completed_at` cabang tujuan. |
+| K14 | Pengecualian kata sandi K3 dihitung per cabang atau per usaha? | Per usaha: satu perangkat aktif di cabang mana pun menutup pengecualian untuk cabang lain. | Bila per cabang, satu sesi Owner yang dicuri bisa mendaftarkan satu perangkat di setiap cabang dalam 30 menit. | H2 | PO, 25 Nov 2026: per usaha. Perangkat aktif di cabang nonaktif tetap menutup pengecualian. |
 | K4 | Setelah perangkat terhubung, Owner langsung ke layar PIN atau tetap dalam sesi email? | Tutup sesi email dan buka Pilih Karyawan + PIN. | Satu langkah tambahan tepat setelah setup; Owner sudah tahu 123456 | H2 | PO, 25 Nov 2026: sesuai usulan |
-| K11 | Nomor "Perangkat N" dihitung per cabang atau per usaha? | Per cabang, sesuai draf 3.3 | Dua cabang bisa sama-sama punya "Perangkat 1 · Toko Bib". Nama cabang tampil di samping nama perangkat di daftar | H2 | |
+| K11 | Nomor "Perangkat N" dihitung per cabang atau per usaha? Apa pengganti nama usaha yang kosong? | Nomor per cabang, sesuai draf 3.3. Jika nama usaha kosong, pakai `stores.name`. | Dua cabang bisa sama-sama punya "Perangkat 1 · Toko Bib". Nama cabang tampil di samping nama perangkat di daftar | H2 | PO, 25 Nov 2026: `stores.name` cukup sebagai pengganti nama usaha. |
 | K5 | Layar kunci hanya dibuka dengan PIN pengguna aktif. Bagaimana jika ia tidak hadir? | Dengan shift terbuka, "Bukan [nama]?" menerima PIN Manajer atau Owner yang ditugaskan di cabang itu, lalu kembali ke layar PIN. Shift tetap terbuka dan Manajer bisa menutup paksa. Tanpa shift terbuka, pergantian pengguna tetap bebas. | Pengguna lain bisa memakai perangkat setelah keluar dari sesi pengguna yang tidak hadir; shift tetap perlu ditutup. | H3 | PO, 25 Nov 2026: sesuai usulan |
 | K6 | Pilihan serah terima ("Lanjutkan" atau "Selesai") disimpan di mana? | Di perangkat, per register. Angka modal tetap dari server | Bila perangkat diganti di antara dua orang, isi otomatis tidak muncul dan modal awal Rp0 | H3 | |
 | D2 | Larangan dua shift terbuka per cabang? | Ya, per cabang | Owner bisa memegang shift di dua cabang bersamaan | H4 | |
@@ -505,8 +506,8 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | Paket | Status | Gate terakhir (lulus/total) | `db push` hosted | Tanggal | Catatan |
 |---|---|---|---|---|---|
 | P0 | Selesai (dokumen) | pemeriksaan P0.T7 lulus | n/a | 25 November 2026 | Blueprint v0.20, PRD v1.2.0, alur dan plan di `docs/`. Tidak ada perubahan implementasi. |
-| H1 | Sebagian (server + Flutter lokal) | `flutter analyze` 0; `flutter test` 1347 lulus/18 dilewati (baseline 1316/18); `test:pglite` 535/535; `test:functions` 62/62; `build:fresh` 42 tabel/205 fungsi; `smoke:fresh` lulus; `git diff --check` bersih | Belum | 25 November 2026 | H1a server dan H1b Flutter terverifikasi lokal. Belum di-deploy dan belum UAT perangkat. Lihat `docs/H1_DB_PUSH_REVIEW.md` dan evidence H1b di `docs/QUALITY.md`. |
-| H2 | Belum | | Belum | | |
+| H1 | Selesai (server + Flutter lokal; migration + Edge deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1347 lulus/18 dilewati; `test:pglite` 536/536; `test:functions` 62/62; `build:fresh` 42 tabel/205 fungsi; `smoke:fresh` lulus; hosted `h1` 7/7, `pk06a` 9/9, `pk06b` 13/13 (1 dilewati), `pk06c` 9/9, `pk04a` 10/10 | Ya: `20261124000000`, `20261125000000` | 25 November 2026 | H1a server dan H1b Flutter terverifikasi lokal. Migration PIN bawaan + tambalan grant dan empat Edge Function sudah di `Etoong Dev`; hosted smoke dan regresi lulus. **Build aplikasi H1b belum dirilis** dan wajib dirilis setelah migration karena `lib/services/store_service.dart` membaca `stores.show_owner_in_pos`. Belum UAT perangkat. Lihat `docs/H1_DB_PUSH_REVIEW.md`. |
+| H2 | Fase A selesai (server + Flutter lokal; belum di-push) | `flutter analyze` 0; `flutter test` 1388 lulus/18 dilewati; `test:pglite` 547/547; `test:functions` 62/62; `build:fresh` 42 tabel/206 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout `/device-connect` 12/12 + selesai setup 12/12 | Belum | 25 November 2026 | H2.T1–T10 selesai lokal. Satu migration forward-only `20261126000000_phase2_22_device_auto_register.sql`; belum di-push dan tidak menyentuh `Etoong Dev`. Paket review siap tetapi belum dijalankan: `docs/H2_DB_PUSH_REVIEW.md`. Belum device tested dan belum UAT. |
 | H3 | Belum | | n/a | | |
 | H4 | Belum | | Belum | | |
 | H5 | Belum | | Belum | | |

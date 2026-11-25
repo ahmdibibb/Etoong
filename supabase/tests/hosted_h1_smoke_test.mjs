@@ -86,6 +86,13 @@ function denies(result, status, detail, label) {
   if (detail) assert.equal(result.data?.error ?? result.data?.message, detail, label);
 }
 
+// Hapus akun Auth fixture. 404 dianggap sukses supaya `cleanup` dapat dijalankan
+// ulang pada manifest yang sudah bersih.
+async function deleteAuthUser(id, label) {
+  const result = await admin(`/auth/v1/admin/users/${id}`, { method: 'DELETE' });
+  assert.ok(result.ok || result.status === 404, `${label}: HTTP ${result.status}`);
+}
+
 async function lookup(name, filters) {
   const rows = ok(await admin(table(name, filters)), `baca ${name}`);
   assert.ok(Array.isArray(rows), `baca ${name}`);
@@ -182,7 +189,7 @@ async function cleanup() {
         method: 'PATCH', body: { store_id: null },
       }), 'lepas profil karyawan');
     }
-    ok(await admin(`/auth/v1/admin/users/${employee.authUserId}`, { method: 'DELETE' }), 'hapus akun Auth karyawan');
+    await deleteAuthUser(employee.authUserId, 'hapus akun Auth karyawan');
   }
 
   for (const row of await lookup('employee_branch_assignments', { store_id: `eq.${manifest.storeId}` })) {
@@ -277,7 +284,7 @@ async function cleanup() {
       id: `eq.${manifest.organizationId}`, created_by: `eq.${manifest.ownerAuthId}`,
     }), { method: 'DELETE' }), 'hapus organisasi');
   }
-  ok(await admin(`/auth/v1/admin/users/${manifest.ownerAuthId}`, { method: 'DELETE' }), 'hapus akun Auth pemilik');
+  await deleteAuthUser(manifest.ownerAuthId, 'hapus akun Auth pemilik');
 
   assert.deepEqual(await lookup('stores', { id: `eq.${manifest.storeId}` }), []);
   assert.deepEqual(await lookup('organizations', { id: `eq.${manifest.organizationId}` }), []);

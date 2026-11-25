@@ -4,10 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../features/business_onboarding/models/business_onboarding.dart';
 import '../features/business_onboarding/providers/bootstrap_provider.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
+import '../features/devices/providers/device_connect_provider.dart';
 import '../features/devices/providers/device_providers.dart';
 import '../features/pin/providers/pin_providers.dart';
 import '../providers/auth_epoch_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/rbac_provider.dart';
 
 enum AppAccessState {
   anonymous,
@@ -20,6 +22,7 @@ enum AppAccessState {
   needsDeviceLogin,
   needsPin,
   needsPinChange,
+  needsDeviceConnect,
   ready,
 }
 
@@ -59,9 +62,19 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
       // Akun email wajib punya PIN 6 digit sebelum memakai aplikasi.
       final pinStatus = await ref.watch(myPinStatusProvider.future);
       if (!pinStatus.hasPin) return AppAccessState.needsPin;
-      return pinStatus.mustChange
-          ? AppAccessState.needsPinChange
-          : AppAccessState.ready;
+      if (pinStatus.mustChange) return AppAccessState.needsPinChange;
+      // Penyambungan perangkat hanya untuk sesi email milik Owner pada
+      // perangkat yang belum punya token. Sesi masuk perangkat dan akun
+      // lain tidak pernah melewati layar ini.
+      final connect = ref.watch(deviceConnectProvider);
+      if (connect.pending) {
+        final access = await ref.watch(storeAccessProvider.future);
+        if (access.role == 'owner') {
+          final token = await ref.watch(deviceTokenProvider.future);
+          if (token == null) return AppAccessState.needsDeviceConnect;
+        }
+      }
+      return AppAccessState.ready;
   }
 });
 
@@ -110,6 +123,8 @@ String? redirectForAccess({
     AppAccessState.needsPin => location == '/set-pin' ? null : '/set-pin',
     AppAccessState.needsPinChange =>
       location == '/change-pin' ? null : '/change-pin',
+    AppAccessState.needsDeviceConnect =>
+      location == '/device-connect' ? null : '/device-connect',
     AppAccessState.ready =>
       public ||
               transient ||

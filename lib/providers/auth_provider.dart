@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
+import '../features/devices/providers/device_connect_provider.dart';
+import '../features/devices/providers/device_providers.dart';
 import '../utils/app_error_message.dart';
 import '../services/auth_service.dart';
 import '../models/profile.dart';
@@ -62,6 +64,15 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
         );
       }
       state = const AsyncValue.data(null);
+      // Masuk dengan email pada perangkat yang belum terdaftar menawarkan
+      // sambung otomatis; perangkat bertoken tidak ditawari lagi.
+      final hasDevice = await ref.read(deviceTokenProvider.future) != null;
+      final connect = ref.read(deviceConnectProvider.notifier);
+      if (hasDevice) {
+        connect.clear();
+      } else {
+        connect.start(setup: false);
+      }
       _bumpAuthEpoch();
       return true;
     } catch (e, st) {
@@ -111,6 +122,7 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
 
   Future<void> signOut() async {
     final authService = ref.read(authServiceProvider);
+    ref.read(deviceConnectProvider.notifier).clear();
     await authService.signOut();
     _bumpAuthEpoch();
     state = const AsyncValue.data(null);

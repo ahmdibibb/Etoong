@@ -2,6 +2,8 @@ import 'package:etoong/features/business_onboarding/models/business_onboarding.d
 import 'package:etoong/features/business_onboarding/providers/bootstrap_provider.dart';
 import 'package:etoong/features/business_onboarding/providers/business_onboarding_provider.dart';
 import 'package:etoong/features/business_onboarding/screens/system_preparation_screen.dart';
+import 'package:etoong/features/devices/providers/device_connect_provider.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +53,7 @@ Future<_FakeBootstrap> _pump(
           () => FakeBusinessOnboardingNotifier(buildOnboarding(step: step)),
         ),
         bootstrapProvider.overrideWith(() => bootstrap),
+        deviceTokenProvider.overrideWith((ref) async => null),
       ],
       child: MaterialApp.router(routerConfig: router),
     ),
@@ -112,6 +115,55 @@ void main() {
     expect(find.text('Langkah 2 dari 2'), findsOneWidget);
     expect(find.text('Persiapan sistem'), findsOneWidget);
   });
+
+  for (final token in [null, 'device-token']) {
+    testWidgets('penanda sambung setup untuk token $token', (tester) async {
+      tester.view.physicalSize = const Size(480, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final router = GoRouter(
+        initialLocation: '/setup-progress',
+        routes: [
+          GoRoute(
+            path: '/setup-progress',
+            builder: (_, _) => const SystemPreparationScreen(),
+          ),
+          GoRoute(
+            path: '/setup-complete',
+            builder: (_, _) =>
+                const Scaffold(body: Text('layar-sukses-wizard')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          businessOnboardingProvider.overrideWith(
+            () => FakeBusinessOnboardingNotifier(
+              buildOnboarding(step: BusinessSetupStep.needsInitialSync),
+            ),
+          ),
+          bootstrapProvider.overrideWith(_FakeBootstrap.new),
+          deviceTokenProvider.overrideWith((ref) async => token),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('layar-sukses-wizard'), findsOneWidget);
+      expect(container.read(deviceConnectProvider).pending, token == null);
+      expect(container.read(deviceConnectProvider).setup, token == null);
+    });
+  }
 }
 
 class _NeverCompletes extends BootstrapNotifier {

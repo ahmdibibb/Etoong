@@ -187,7 +187,8 @@ async function main() {
 
   const runId = `${Date.now().toString(36)}${crypto.randomUUID().slice(0, 6)}`;
   const password = `Qa!${crypto.randomUUID().slice(0, 12)}`;
-  const pin = '123456';
+  // PIN fixture harus kuat sejak phase2_20 (aturan PIN lemah H1).
+  const pin = '580274';
   const startedAt = new Date().toISOString();
 
   const ownerEmail = `qa_pk06c_owner_${runId}@etoong.test`;
@@ -273,7 +274,7 @@ async function main() {
       employee_id: employeeB,
       full_name: 'Kasir QA PK06c',
       role: 'cashier',
-      initial_pin: '112233',
+      initial_pin: '530918',
       branch_ids: [storeA],
     });
     assert.equal(createdB.status, 200, `Gagal membuat karyawan B: ${brief(createdB)}`);
@@ -286,7 +287,7 @@ async function main() {
       employee_id: employeeC,
       full_name: 'Staf QA PK06c',
       role: 'staff',
-      initial_pin: '445566',
+      initial_pin: '724905',
       branch_ids: [storeA],
     });
     assert.equal(createdC.status, 200, `Gagal membuat karyawan C: ${brief(createdC)}`);
@@ -316,8 +317,9 @@ async function main() {
       assert.ok(Array.isArray(res.data.employees));
       assert.ok(res.data.employees.length >= 2, 'daftar nama terlalu pendek');
       for (const row of res.data.employees) {
-        assert.deepEqual(Object.keys(row).sort(), ['employee_id', 'locked', 'name']);
+        assert.deepEqual(Object.keys(row).sort(), ['employee_id', 'locked', 'name', 'pin_is_default']);
         assert.equal(typeof row.locked, 'boolean');
+        assert.equal(typeof row.pin_is_default, 'boolean');
       }
       assert.ok(!JSON.stringify(res.data).includes('@'), 'email bocor di daftar nama');
     });
@@ -402,7 +404,7 @@ async function main() {
     let secondSession = null;
     await check('ganti pengguna: sesi lama dicabut, refresh lama ditolak GoTrue', async () => {
       assert.ok(firstSession, 'login pertama gagal');
-      const res = await deviceLogin(deviceA.token, userB, '112233');
+      const res = await deviceLogin(deviceA.token, userB, '530918');
       assert.equal(res.status, 200, brief(res));
       const claims = jwtClaims(res.data.access_token);
       assert.ok(claims.session_id);

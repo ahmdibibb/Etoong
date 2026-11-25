@@ -1,10 +1,21 @@
 import 'dart:convert';
 
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+class _MemoryStorage implements DeviceStorage {
+  String? token;
+
+  @override
+  Future<void> saveToken(String value) async => token = value;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   test(
@@ -62,4 +73,34 @@ void main() {
       expect(client.auth.currentSession?.refreshToken, 'rotated-refresh');
     },
   );
+
+  test('registrasi tanpa nama dan kata sandi memakai nama dari server', () async {
+    final bodies = <Map<String, dynamic>>[];
+    final client = SupabaseClient(
+      'https://example.supabase.co',
+      'anon-key',
+      httpClient: MockClient((request) async {
+        expect(request.url.path, '/rest/v1/rpc/register_device');
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return Response(
+          jsonEncode({
+            'device_id': 'device-1',
+            'name': 'Perangkat 1 · Usaha Uji',
+          }),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final storage = _MemoryStorage();
+    final service = DeviceService(client: client, storage: storage);
+
+    final device = await service.registerDevice();
+
+    expect(bodies.single['p_name'], isNull);
+    expect(bodies.single['p_token_hash'], hasLength(64));
+    expect(device.name, 'Perangkat 1 · Usaha Uji');
+    expect(storage.token, isNotNull);
+  });
 }

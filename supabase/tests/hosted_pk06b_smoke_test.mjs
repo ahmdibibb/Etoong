@@ -146,7 +146,8 @@ async function main() {
 
   const runId = `${Date.now().toString(36)}${crypto.randomUUID().slice(0, 6)}`;
   const password = `Qa!${crypto.randomUUID().slice(0, 12)}`;
-  const pinOwner = '123456';
+  // PIN fixture harus kuat sejak phase2_20 (aturan PIN lemah H1).
+  const pinOwner = '580274';
 
   const emailOwner = `qa_pk06b_owner_${runId}@etoong.test`;
 
@@ -211,7 +212,7 @@ async function main() {
         employee_id: preflightCashierEmpId,
         full_name: 'Cashier Preflight',
         role: 'cashier',
-        initial_pin: '112233',
+        initial_pin: '530918',
         branch_ids: [ownerId],
       });
       assert.equal(createCashier.status, 200);
@@ -226,7 +227,7 @@ async function main() {
         employee_id: crypto.randomUUID(),
         full_name: 'Staf Ilegal',
         role: 'staff',
-        initial_pin: '654321',
+        initial_pin: '647291',
       });
       assert.equal(resCashierCall.status, 403);
 
@@ -242,7 +243,7 @@ async function main() {
         employee_id: preflightManagerEmpId,
         full_name: 'Manager Preflight',
         role: 'manager',
-        initial_pin: '112233',
+        initial_pin: '530918',
         branch_ids: [ownerId],
       });
       assert.equal(createMgr.status, 200);
@@ -257,7 +258,7 @@ async function main() {
         employee_id: crypto.randomUUID(),
         full_name: 'Manager Baru',
         role: 'manager',
-        initial_pin: '654321',
+        initial_pin: '647291',
       });
       assert.equal(resMgrCall.status, 403);
     });
@@ -334,7 +335,7 @@ async function main() {
       if (emailLimit(spoofRes)) {
         throw new SkipScenario('Auth 429 batas kirim surel pada signup spoof');
       }
-      assert.equal(spoofRes.ok, true, `signup spoof gagal: status=${spoofRes.status}`);
+      assert.equal(spoofRes.ok, true, `signup spoof gagal: status=${spoofRes.status} body=${JSON.stringify(spoofRes.data)}`);
       spoofId = spoofRes.data.user?.id ?? spoofRes.data.id;
       createdAuthUserIds.push(spoofId);
       fixtureStores.push(spoofId);
@@ -368,7 +369,7 @@ async function main() {
         employee_id: preflightCashierEmpId,
         full_name: 'Cashier Preflight',
         role: 'cashier',
-        initial_pin: '112233',
+        initial_pin: '530918',
         branch_ids: [ownerId],
       });
       assert.equal(res.status, 200);
@@ -380,6 +381,7 @@ async function main() {
       const rows = readOnlySql(`
         SELECT e.id, e.name, e.is_active, e.pin_must_change,
                up.must_change AS pin_must_change_up,
+               up.is_default AS pin_is_default_up,
                u.email, u.raw_app_meta_data->>'etoong_internal' AS is_internal
         FROM public.employees e
         JOIN auth.users u ON u.id = e.user_id
@@ -388,8 +390,10 @@ async function main() {
       `);
       assert.equal(rows.length, 1);
       assert.equal(rows[0].is_active, true);
-      assert.equal(rows[0].pin_must_change, true);
-      assert.equal(rows[0].pin_must_change_up, true);
+      // PIN awal yang diketik tidak wajib diganti sejak H1 (K1, phase2_20).
+      assert.equal(rows[0].pin_must_change, false);
+      assert.equal(rows[0].pin_must_change_up, false);
+      assert.equal(rows[0].pin_is_default_up, false);
       assert.equal(rows[0].is_internal, 'true');
     });
 
@@ -408,7 +412,7 @@ async function main() {
         employee_id: attEmpId,
         full_name: 'Staf Absensi QA',
         role: 'staff',
-        initial_pin: '223344',
+        initial_pin: '205817',
         branch_ids: [ownerId],
       });
       assert.equal(createAtt.status, 200);
@@ -421,7 +425,7 @@ async function main() {
       for (let i = 1; i <= 4; i++) {
         const wrong = await rpc(jwtOwner, anon, 'employee_clock_in', {
           p_employee_id: attEmpId,
-          p_pin: '000000',
+          p_pin: '901247',
         });
         assert.equal(wrong.data.ok, false);
         assert.equal(wrong.data.reason, 'wrong_pin');
@@ -429,7 +433,7 @@ async function main() {
       }
       const wrong5 = await rpc(jwtOwner, anon, 'employee_clock_in', {
         p_employee_id: attEmpId,
-        p_pin: '000000',
+        p_pin: '901247',
       });
       assert.equal(wrong5.data.ok, false);
       assert.equal(wrong5.data.reason, 'wrong_pin');
@@ -439,7 +443,7 @@ async function main() {
       // PIN benar saat terkunci: ditolak
       const lockedCorrect = await rpc(jwtOwner, anon, 'employee_clock_in', {
         p_employee_id: attEmpId,
-        p_pin: '223344',
+        p_pin: '205817',
       });
       assert.equal(lockedCorrect.data.ok, false);
       assert.equal(lockedCorrect.data.reason, 'locked');
@@ -451,23 +455,24 @@ async function main() {
       });
       assert.equal(resetLock.ok, true);
 
-      // Absen masuk dengan PIN benar: sukses dan respons memuat must_change_pin: true
+      // Absen masuk dengan PIN benar: sukses dan respons memuat must_change_pin: false
       const inRes = await rpc(jwtOwner, anon, 'employee_clock_in', {
         p_employee_id: attEmpId,
-        p_pin: '223344',
+        p_pin: '205817',
       });
       assert.equal(inRes.ok, true);
       assert.equal(inRes.data.ok, true);
-      assert.equal(inRes.data.must_change_pin, true);
+      // PIN awal yang diketik tidak wajib diganti sejak H1 (K1, phase2_20).
+      assert.equal(inRes.data.must_change_pin, false);
 
-      // Absen keluar dengan PIN benar: sukses dan respons memuat must_change_pin: true
+      // Absen keluar dengan PIN benar: sukses dan respons memuat must_change_pin: false
       const outRes = await rpc(jwtOwner, anon, 'employee_clock_out', {
         p_employee_id: attEmpId,
-        p_pin: '223344',
+        p_pin: '205817',
       });
       assert.equal(outRes.ok, true);
       assert.equal(outRes.data.ok, true);
-      assert.equal(outRes.data.must_change_pin, true);
+      assert.equal(outRes.data.must_change_pin, false);
     });
 
     // ── Test 9: update_employee_access aturan satu cabang Kasir & izin cabut
@@ -559,7 +564,7 @@ async function main() {
         employee_id: orphanEmpId,
         full_name: 'Orphan Reused',
         role: 'staff',
-        initial_pin: '334455',
+        initial_pin: '391562',
         branch_ids: [ownerId],
       });
       assert.equal(res.status, 200);
@@ -587,7 +592,7 @@ async function main() {
         employee_id: freshEmpId,
         full_name: 'Fresh Failed Comp',
         role: 'staff',
-        initial_pin: '123123',
+        initial_pin: '418073',
       });
       assert.equal(resFail.status, 403);
 
@@ -619,7 +624,7 @@ async function main() {
         employee_id: orphanEmp2Id,
         full_name: 'Orphan 2 Failed',
         role: 'staff',
-        initial_pin: '123123',
+        initial_pin: '418073',
       });
       assert.equal(resFailOrphan.status, 403);
 
@@ -656,13 +661,14 @@ async function main() {
       const res = await invokeFn(jwtOwner, anon, 'migrate-employee', {
         store_id: ownerId,
         employee_id: migrateEmpId,
-        initial_pin: '445566',
+        initial_pin: '724905',
       });
       assert.equal(res.status, 200);
       assert.equal(res.data.employee?.linked, true);
 
       const rows = readOnlySql(`
-        SELECT e.user_id, e.pin_hash, up.must_change, u.email, u.raw_app_meta_data->>'etoong_internal' AS is_internal
+        SELECT e.user_id, e.pin_hash, up.must_change, up.is_default,
+               u.email, u.raw_app_meta_data->>'etoong_internal' AS is_internal
         FROM public.employees e
         JOIN auth.users u ON u.id = e.user_id
         JOIN public.user_pins up ON up.user_id = e.user_id
@@ -670,7 +676,9 @@ async function main() {
       `);
       assert.equal(rows.length, 1);
       assert.equal(rows[0].pin_hash, null);
-      assert.equal(rows[0].must_change, true);
+      // PIN awal yang diketik tidak wajib diganti sejak H1 (K1, phase2_20).
+      assert.equal(rows[0].must_change, false);
+      assert.equal(rows[0].is_default, false);
       assert.equal(rows[0].is_internal, 'true');
     });
 
@@ -688,7 +696,7 @@ async function main() {
         employee_id: deactEmpId,
         full_name: 'Target Deaktif QA',
         role: 'staff',
-        initial_pin: '556677',
+        initial_pin: '836140',
         branch_ids: [ownerId],
       });
       assert.equal(createRes.status, 200);

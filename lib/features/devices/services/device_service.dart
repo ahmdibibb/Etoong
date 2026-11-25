@@ -47,11 +47,11 @@ class DeviceService {
   }
 
   /// Pendaftaran mengirim hash saja; login memakai token sebagai kredensial.
-  Future<RegisteredDevice> registerDevice({
-    required String name,
-    required String password,
-  }) async {
-    await _refreshPasswordAmr(password);
+  ///
+  /// `name` dan `password` opsional: tanpa keduanya server memakai nama
+  /// otomatis dan sesi email yang baru Masuk (jalur perangkat pertama).
+  Future<RegisteredDevice> registerDevice({String? name, String? password}) async {
+    if (password != null) await _refreshPasswordAmr(password);
     final token = _newToken();
     final response = await _client.rpc(
       'register_device',
@@ -59,7 +59,10 @@ class DeviceService {
     );
     await _storage.saveToken(token);
     final map = Map<String, dynamic>.from(response as Map);
-    return RegisteredDevice(id: map['device_id'] as String, name: name);
+    return RegisteredDevice(
+      id: map['device_id'] as String,
+      name: map['name'] as String,
+    );
   }
 
   /// `false` berarti pencabutan tersimpan, tetapi penghapusan sesi Auth gagal.

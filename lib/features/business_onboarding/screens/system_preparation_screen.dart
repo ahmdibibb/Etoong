@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
+import '../../devices/providers/device_connect_provider.dart';
+import '../../devices/providers/device_providers.dart';
 import '../models/business_onboarding.dart';
 import '../providers/bootstrap_provider.dart';
 import '../providers/business_onboarding_provider.dart';
@@ -32,10 +34,23 @@ class _SystemPreparationScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
-  /// Wizard menutup dengan layar sukses. Perangkat saja langsung masuk ke
-  /// aplikasi: router memindahkan setelah akses berubah menjadi siap.
+  /// Wizard menutup dengan layar sukses; router lalu memindahkan ke sambung
+  /// perangkat. Perangkat saja langsung masuk ke aplikasi.
   void _finished() {
-    if (!_deviceOnly) context.go('/setup-complete');
+    if (_deviceOnly) return;
+    _openDeviceConnect();
+  }
+
+  Future<void> _openDeviceConnect() async {
+    final token = await ref.read(deviceTokenProvider.future);
+    if (!mounted) return;
+    final connect = ref.read(deviceConnectProvider.notifier);
+    if (token == null) {
+      connect.start(setup: true);
+    } else {
+      connect.clear();
+    }
+    context.go('/setup-complete');
   }
 
   Future<void> _run({bool failedOnly = false}) async {

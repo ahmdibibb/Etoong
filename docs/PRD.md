@@ -149,7 +149,7 @@ Rincian langkah demi langkah ada di Blueprint bagian 4.
 
 | # | Alur | Ringkasan | Blueprint |
 |---|---|---|---|
-| 1 | Daftar sampai Dashboard (Pemilik) | Daftar dan verifikasi email, lalu Atur Toko. [PO, 25 November 2026] Persiapan sistem membuat entri Pemilik dengan PIN bawaan. Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Perangkat terhubung otomatis; aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN. Belum diimplementasi; dikerjakan di H2. | A-01 |
+| 1 | Daftar sampai Dashboard (Pemilik) | Daftar dan verifikasi email, lalu Atur Toko. [PO, 25 November 2026] Persiapan sistem membuat entri Pemilik dengan PIN bawaan. Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Perangkat terhubung otomatis; aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN. Diimplementasi lokal (H2), belum di-deploy. | A-01 |
 | 2 | Tambah karyawan | Pemilik: Pengaturan → Karyawan → nama, role, cabang. Tanpa email. [PO, 25 November 2026] PIN awal opsional; hanya reset yang memaksa pengguna mengganti PIN. Belum diimplementasi; dikerjakan di H1. | A-02 |
 | 3 | Masuk sehari-hari | Pilih nama dan masukkan PIN. [PO, 25 November 2026] Pemilik masuk ke dashboard dengan tombol ke POS. Kasir langsung ke POS. Belum diimplementasi; dikerjakan di L1. | A-03 |
 | 4 | Hari kasir | Buka Kasir → jual → pengeluaran → Tutup Kasir (PIN, hitung uang, laporan, cetak). Untuk pergantian pengguna dan serah terima, lihat FR-04. | A-04 |
@@ -159,7 +159,7 @@ Rincian langkah demi langkah ada di Blueprint bagian 4.
 
 **Alur 1 dan 3 (identitas)**
 
-- [PO, 25 November 2026] Setelah setup atau Masuk, perangkat terhubung sesuai syarat K3 di Blueprint `D-17`. Aplikasi menutup sesi email lalu membuka Pilih Karyawan + PIN (K4). Belum diimplementasi; dikerjakan di H2.
+- [PO, 25 November 2026] Setelah setup atau Masuk, perangkat terhubung sesuai syarat K3 di Blueprint `D-17`. Aplikasi menutup sesi email lalu membuka Pilih Karyawan + PIN (K4). Diimplementasi lokal (H2), belum di-deploy.
 - [PO, 25 November 2026] Hanya PIN pengguna aktif yang membuka layar terkunci. Bila pengguna tidak hadir, ikuti K5 di Blueprint A-03 butir 6. Belum diimplementasi; dikerjakan di H3.
 
 **Alur 4 (kasir)**
@@ -191,7 +191,7 @@ Status per kebutuhan: **Ada** (sudah di kode), **Sebagian**, **Paket PK-xx** (ru
 
 - Pemilik menambah karyawan tanpa email di Pengaturan → Karyawan. [PO, 25 November 2026] PIN awal 6 digit opsional, bawaan 123456. PIN bawaan atau PIN awal yang diketik Pemilik tidak memaksa pengguna mengganti PIN. Reset mengembalikan PIN ke 123456; pengguna harus mengganti PIN saat masuk berikutnya. Aturan PIN lemah, pengingat, dan penanda log ada di Blueprint `D-13`. Belum diimplementasi; dikerjakan di H1.
 - Manajer boleh menambah dan mengubah Kasir, Gudang, dan Staf. Manajer tidak boleh menambah, mengubah, atau menonaktifkan Manajer lain maupun Pemilik, dan tidak boleh menetapkan role Manajer atau Pemilik; server menolaknya (`D-08`, PO 13 November). **Paket PK-04 dan PK-06b.**
-- [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk sesuai Blueprint `D-17`. Belum diimplementasi; dikerjakan di H2. [PO, 25 November 2026] Outlet lain dapat memakai kode pasang. Belum diimplementasi; dikerjakan di H5. Cabut perangkat tetap hanya untuk Pemilik dengan kata sandi. Jumlah perangkat tidak dibatasi; token terbatas berlaku sampai dicabut.
+- [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk sesuai Blueprint `D-17` (K3/K14). Diimplementasi lokal (H2), belum di-deploy. [PO, 25 November 2026] Outlet lain dapat memakai kode pasang. Belum diimplementasi; dikerjakan di H5. Cabut perangkat tetap hanya untuk Pemilik dengan kata sandi. Jumlah perangkat tidak dibatasi; token terbatas berlaku sampai dicabut.
 - Masuk: pilih nama + PIN 6 digit. Role dan izin terbaca otomatis. Satu sesi aktif per perangkat. [PO, 25 November 2026] Pemilik tampil di daftar PIN cabang secara default dan bisa mematikan "Tampilkan saya di kasir". Belum diimplementasi; dikerjakan di H1. Pergantian pengguna mengikuti Blueprint A-03 butir 6.
 - Kunci otomatis memakai waktu diam 5 menit secara default, diatur Pemilik (1, 2, 5, 10, 15 menit atau mati); layar dibuka dengan PIN pengguna aktif dan keranjang tidak hilang. Penanganan pengguna yang tidak hadir mengikuti K5 di Blueprint A-03. Untuk kondisi offline, lihat bagian 10 butir 5.
 - Kebijakan PIN: hash di server, 5 salah berturut-turut mengunci 15 menit, step-up untuk tutup kasir, void, tutup paksa, dan reset PIN; reset oleh Pemilik atau, untuk Kasir/Gudang/Staf, oleh Manajer (`D-13`). **Paket PK-06a.** Fase A selesai dan terverifikasi lokal (16 November 2026): PIN akun disimpan di `user_pins` dan PIN karyawan di `employees`, keduanya bcrypt tanpa grant klien; verifikasi mengembalikan `jsonb {ok, reason, remaining_attempts, locked_until}`; step-up memakai bukti sekali pakai 60 detik; absensi memakai `employee_clock_in/out(p_employee_id, p_pin)`. Fase B selesai 16 November 2026: `db push` satu migration, verifikasi pasca-push read-only lulus, dan smoke tulis hosted lulus (Phase 4/5 29/29, konkurensi 9/9).

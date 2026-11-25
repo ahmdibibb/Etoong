@@ -1045,6 +1045,134 @@ garis atau teks untuk alternatif, dan isi dapat digulir pada layar pendek.
 Tidak ada perubahan migration, snapshot SQL, Edge Function, router, atau
 `LockHost`. Fase B, uji perangkat fisik, dan UAT belum dijalankan.
 
+## H1 hosted, Etoong Dev (25 November 2026)
+
+Status: `implemented`, `verified locally`, `deployed ke Etoong Dev`, dan
+`hosted smoke`. Rincian penuh di
+[H1_DB_PUSH_REVIEW.md](H1_DB_PUSH_REVIEW.md#hasil-fase-b-25-november-2026).
+Bukan `device tested`, `UAT passed`, atau `production ready`.
+
+| Perintah / bukti | Hasil |
+|---|---|
+| `supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes` (`20261124000000`) | exit 0, 16:17:27→16:17:29 +07:00 |
+| `supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes` (`20261125000000`, tambalan grant) | exit 0, 16:58:11→16:58:13 +07:00 |
+| `supabase functions deploy` (`create-employee`, `migrate-employee`, `device-employees`, `device-login`) | exit 0 semua; 16:17:41→16:17:55; keempat versi 2, `verify_jwt=false` |
+| Read-only history | 34, terakhir `20261125000000`, duplikat 0 |
+| Read-only skema | 42 tabel, 205 fungsi; 4 kolom baru + default benar; overload 7-arg/5-arg hilang, 8-arg/6-arg ada dengan `service_role` saja |
+| Read-only grant `ensure_owner_default_pin` | `proacl={postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`; `anon` false, `authenticated` true, `service_role` true |
+| Read-only data | tidak ada DML migration; semua baris lama pada kolom baru = default |
+| `npm --prefix supabase/tests run test:hosted:h1` + `cleanup <manifest>` | 7/7 lulus, exit 0, 16:58:50→16:59:18; cleanup row count kembali ke baseline |
+| `test:hosted:pk06a` | 9/9 lulus, exit 0 |
+| `test:hosted:pk06b` | 13/13 lulus, 1 dilewati (signUp 429), exit 0 |
+| `test:hosted:pk06c` | 9/9 lulus, exit 0 |
+| `test:hosted:pk04a` | 10/10 lulus, exit 0 |
+| Residu | `profiles` 29, `auth.users` 29, `stores` 21, `user_pins` 9, `pin_proofs` 10, `organizations` 20, `registers` 7, `store_activity_log` 24, `registered_devices` 1; fixture `qa_h1_%`/`qa_pk06b_%`/`qa_pk06c_%` = 0 |
+
+Temuan yang diperbaiki di berkas test (tanpa perubahan migration/SQL/Edge/Flutter):
+fixture PIN regresi diperbarui untuk aturan PIN lemah H1 (`23514`); ekspektasi
+`must_change` dan daftar kunci `device-employees` disesuaikan dengan H1
+(`pin_is_default`); konstanta `hosted_pk04a_role_enforcement_test.mjs` yang
+usang sejak PK-08 diperbarui ke 29 izin/78 pasangan. Pemeriksaan `signUp` publik
+gagal `400 email_address_invalid` (transient GoTrue, sama dengan
+`PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md:128`); run ulang setelah jeda
+melewati pemeriksaan itu via skip `429`, jadi signup publik belum terbukti lulus
+di hosted.
+
+## H2 perangkat terhubung otomatis (lokal, 25 November 2026)
+
+Fase A saja: server H2.T1–T2, Flutter H2.T3–T8, test H2.T9, dokumen H2.T10.
+Migration belum di-push dan tidak menyentuh `Etoong Dev`.
+
+### Server (H2.T1, H2.T2) dan test PGlite (H2.T9)
+
+`supabase/migrations/20261126000000_phase2_22_device_auto_register.sql`
+(SHA-256 `6811be06ff8a0c043713f71427d5df0fb4211ad1e96aa2cf6f3069afa8ebb7b3`)
+menambah `private_has_fresh_password_amr` dan menulis ulang `register_device`
+lewat `CREATE OR REPLACE` (ACL `authenticated` lama bertahan). Detail objek di
+[DATABASE.md](DATABASE.md).
+
+`supabase/tests/phase2_22_device_auto_register.test.mjs` (11 test a–k) merah
+dulu (9 gagal, 2 lulus) lalu hijau 11/11. Yang dibuktikan: jalur kata sandi
+segar, jalur `first_device` (K3 + K14), batas 30 menit, K14 lintas cabang,
+pencabutan membuka kembali pengecualian, penolakan non-Owner, penomoran `N`
+terkecil dengan celah, potongan 60 karakter + nama beremoji, dua cabang dengan
+nama sama tetap unik, log `device.registered` dengan `path`, dan ACL
+`private_has_fresh_password_amr` tidak terbuka untuk `anon`/`authenticated`.
+Kasus a–k tetap 11/11 setelah urutan kunci diubah. PGlite tidak membuktikan
+perilaku kunci pada dua transaksi paralel.
+Fresh build 50 sumber / 42 tabel / **206** fungsi (naik 1) dan fresh smoke lulus.
+
+### Flutter (H2.T3–T8)
+
+- `DeviceService.registerDevice({name, password})`: keduanya opsional, password
+  memicu `_refreshPasswordAmr`, nama diambil dari respons server. Test baru
+  memastikan pemanggilan tanpa argumen mengirim `p_name: null` dan memakai
+  nama balikan server.
+- Penanda sambung di memori `{pending, branchChosen, setup}`
+  (`device_connect_provider.dart`), dipasang di `AuthNotifier.signIn` sukses dan
+  `SystemPreparationScreen._finished` jalur setup; dibersihkan saat sukses,
+  "Lewati untuk sekarang", `signOut`, dan saat perangkat sudah bertoken.
+- Router `app_access.dart`: state `needsDeviceConnect` setelah
+  `needsPin`/`needsPinChange`, sebelum `ready`; hanya untuk sesi email Owner,
+  penanda aktif, perangkat tanpa token. Saat penanda aktif, router menunggu
+  `storeAccessProvider.future` sebelum membaca peran. Redirect
+  `location == '/device-connect' ? null : '/device-connect'`. Route didaftarkan
+  di `app_router.dart`.
+- Layar `/device-connect`: jalur setup "Sistem siap"; jalur Masuk dengan >1
+  cabang aktif menanyakan cabang lewat sheet (cabang aktif terpilih) dan
+  memindahkan cabang bila perlu; mendaftar tanpa nama/kata sandi. 42501 membuka
+  isian kata sandi, 53400 menampilkan waktu tunggu, offline dan galat lain
+  memakai pesan aman; semua keadaan galat punya "Lewati untuk sekarang".
+- `setup_complete_screen.dart` tanpa tombol perangkat/Lewati; Pengaturan ›
+  Perangkat menerima nama kosong ("Kosongkan untuk nama otomatis") dan menyebut
+  nama cabang aktif.
+
+Test regresi router: sebelum koreksi, router menerbitkan `ready` saat peran
+belum tersedia. Setelah koreksi, status tetap memuat dan hasil pertama setelah
+peran Owner tersedia adalah `needsDeviceConnect`.
+
+Test Flutter H2: `test/config/app_access_device_connect_test.dart` (7),
+`test/features/devices/device_connect_screen_test.dart` (7),
+`test/features/devices/device_service_test.dart` (+1),
+`test/features/devices/device_settings_screen_test.dart` (disesuaikan),
+`test/features/business_onboarding/setup_complete_screen_test.dart` (ditulis
+ulang, 4), `test/features/business_onboarding/system_preparation_screen_test.dart`
+(+2: penanda dipasang bila tanpa token dan dibersihkan bila perangkat sudah
+bertoken), dan `test/config/app_access_test.dart` (+1 redirect).
+
+### Bukti HP dan tablet (H2.T9)
+
+`test/layout/h2_device_connect_layout_test.dart`: 12 kombinasi
+(360x800, 800x360, 800x1280, 1280x800) x (1.0, 1.5, 2.0). Tiap kombinasi
+melewati keadaan menghubungkan, pilih cabang + sheet, kata sandi 42501, galat
+lain, dan offline; tanpa overflow (`takeException() == null`) dan tombol
+"Lewati untuk sekarang", "Coba lagi", "Pilih cabang", "Pakai cabang ini"
+berukuran ≥48 dp.
+
+`test/layout/h2_setup_complete_layout_test.dart`: 12 kombinasi yang sama untuk
+layar selesai setup setelah tombol perangkat/Lewati dihapus; tombol
+"Lanjut ke dashboard" ≥48 dp, tanpa overflow. Layar Pengaturan › Perangkat
+yang diubah T8 tetap tercakup 12 kombinasi di
+`test/layout/h1b_pin_layout_test.dart`.
+
+### Gate lokal
+
+| Gate | Hasil |
+|---|---|
+| `flutter analyze` | No issues found |
+| `flutter test` | **1388 lulus, 18 dilewati** (sebelum koreksi: 1387 lulus, 18 dilewati) |
+| `npm --prefix supabase/tests run test:pglite` | **547 lulus, 0 gagal**, tidak berubah |
+| `npm --prefix supabase/tests run build:fresh` | 50 sumber, 42 tabel, 206 fungsi, PASS |
+| `npm --prefix supabase/tests run smoke:fresh` | PASS |
+| `npm run test:functions` | **62 lulus, 0 gagal**, tidak berubah |
+| `npm test` (Git Bash) | exit 0, 1388 lulus / 18 dilewati |
+| `git diff --check` | exit 0 |
+
+Belum dijalankan dan tidak diklaim: hosted (`db push`, smoke hosted,
+`test:hosted:pk06b`), perangkat Android fisik, UAT, printer, dan konkurensi
+hosted. Paket review ada di [H2_DB_PUSH_REVIEW.md](H2_DB_PUSH_REVIEW.md);
+belum dijalankan.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.

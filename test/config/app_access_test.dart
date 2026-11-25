@@ -180,6 +180,26 @@ void main() {
       );
     });
 
+    test('undangan sambung perangkat menahan rute lain di layar sambung', () {
+      for (final location in ['/dashboard', '/pos', '/setup-complete']) {
+        expect(
+          redirectForAccess(
+            access: AppAccessState.needsDeviceConnect,
+            location: location,
+          ),
+          '/device-connect',
+          reason: location,
+        );
+      }
+      expect(
+        redirectForAccess(
+          access: AppAccessState.needsDeviceConnect,
+          location: '/device-connect',
+        ),
+        isNull,
+      );
+    });
+
     test('ready account leaves transient auth loading route', () {
       expect(
         redirectForAccess(

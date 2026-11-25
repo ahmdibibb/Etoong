@@ -36,8 +36,9 @@ Revisi 3 (catatan PO, 24 November 2026):
 | K1 | [PO, 25 November 2026] PIN awal yang diketik Owner untuk karyawan baru tidak wajib diganti. Hanya reset yang memaksa ganti PIN. Belum diimplementasi; dikerjakan di H1. | 3.4 |
 | D19 | [PO, 25 November 2026] (a) Setiap masuk dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** dan **Nanti**. (c) Log aktivitas menandai void, tutup kasir, tutup paksa, dan reset PIN yang memakai PIN bawaan. Belum diimplementasi; dikerjakan di H1. | 3.4 |
 | D1 | [PO, 25 November 2026] Owner tampil di daftar PIN cabang secara default dan bisa mematikan "Tampilkan saya di kasir". Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Owner masuk ke dashboard dengan tombol ke POS. Kasir langsung ke POS. Belum diimplementasi; dikerjakan di L1. | 2, 3.2 |
-| K3 | [PO, 25 November 2026] Perangkat pertama terhubung tanpa kata sandi ulang hanya jika pemanggil adalah Owner, cabang belum punya perangkat aktif, dan setup selesai kurang dari 30 menit. Di luar itu disyaratkan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Belum diimplementasi; dikerjakan di H2. | 3.3 |
-| K4 | [PO, 25 November 2026] Setelah perangkat terhubung, aplikasi menutup sesi email lalu membuka Pilih Karyawan + PIN. Belum diimplementasi; dikerjakan di H2. | 3.3 |
+| K3 | [PO, 25 November 2026] Perangkat pertama terhubung tanpa kata sandi ulang hanya jika pemanggil adalah Owner, usaha belum punya perangkat aktif, dan setup cabang selesai kurang dari 30 menit. Di luar itu disyaratkan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Lingkup usaha mengikuti K14. Diimplementasi lokal (H2). | 3.3 |
+| K14 | [PO, 25 November 2026] Pengecualian kata sandi K3 dihitung per usaha, bukan per cabang: satu perangkat aktif di cabang mana pun menutup pengecualian untuk cabang lain. Diimplementasi lokal (H2). | 3.3 |
+| K4 | [PO, 25 November 2026] Setelah perangkat terhubung, aplikasi menutup sesi email lalu membuka Pilih Karyawan + PIN. Diimplementasi lokal (H2). | 3.3 |
 | K5 | [PO, 25 November 2026] Kunci layar hanya bisa dibuka dengan PIN pengguna aktif. Jika ia punya shift terbuka, **Bukan [nama]?** menerima PIN Manajer atau Owner yang ditugaskan di cabang itu. Aplikasi kembali ke layar PIN tanpa menutup shift; Manajer bisa menutupnya paksa. Tanpa shift terbuka, pergantian pengguna tetap bebas. Belum diimplementasi; dikerjakan di H3. | 3.5, 3.6 |
 | D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dan memakai PIN yang sama. Belum diimplementasi; dikerjakan di H6a. | 4.1, 12 |
 | K2 | [PO, 25 November 2026] Baris `user_pins` lama tidak ditandai PIN bawaan; semua baris lama `is_default = false`. Belum diimplementasi; dikerjakan di H1. | 3.4 |
@@ -133,11 +134,11 @@ Kesimpulan:
 **Sekarang:** Owner harus membuka Pengaturan › Perangkat, memasukkan kata sandi lagi, lalu keluar. Langkah ini tidak diketahui, jadi alur PIN tidak pernah muncul.
 
 **Target:** setelah setup 2/2 selesai, atau setelah **Masuk** di perangkat baru, aplikasi langsung mendaftarkan perangkat ini ke cabang aktif:
-- Nama otomatis **"Perangkat 1 · [nama usaha]"**, misalnya "Perangkat 1 · Toko Bib". Cara menentukan nomor berikutnya masih terbuka (K11). Bisa diganti nanti di Pengaturan › Perangkat. Server membatasi nama perangkat 60 karakter, jadi nama usaha yang panjang dipotong.
+- Nama otomatis **"Perangkat 1 · [nama usaha]"**, misalnya "Perangkat 1 · Toko Bib". Nomor dihitung per cabang dan memakai nomor terkecil yang belum dipakai perangkat aktif cabang itu (K11). Bisa diganti nanti di Pengaturan › Perangkat. Server membatasi nama perangkat 60 karakter, jadi nama usaha yang panjang dipotong.
 - Register otomatis REG-01 **[D3]**.
 - Kalau usaha punya lebih dari satu cabang saat **Masuk**, tampilkan satu pertanyaan: "Perangkat ini dipakai di cabang mana?"
 
-**Syarat kata sandi:** jalur **Masuk** memenuhi syarat kata sandi dalam 5 menit terakhir karena Owner baru saja memasukkannya. [PO, 25 November 2026] Jalur daftar memakai K3: tanpa kata sandi ulang hanya jika pemanggil adalah Owner, cabang belum punya perangkat aktif, dan setup selesai kurang dari 30 menit. Di luar pengecualian itu, syarat 5 menit tetap berlaku. Setelah perangkat terhubung, aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN (K4). Belum diimplementasi; dikerjakan di H2.
+**Syarat kata sandi:** jalur **Masuk** memenuhi syarat kata sandi dalam 5 menit terakhir karena Owner baru saja memasukkannya. [PO, 25 November 2026] Jalur daftar memakai K3: tanpa kata sandi ulang hanya jika pemanggil adalah Owner, SELURUH USAHA belum punya perangkat aktif di cabang mana pun (K14), dan setup cabang selesai kurang dari 30 menit. Di luar pengecualian itu, syarat 5 menit tetap berlaku. Setelah perangkat terhubung, aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN (K4). Diimplementasi lokal (H2), belum di-deploy.
 
 **Keputusan D12: opsi (a), selalu otomatis.** HP pribadi Owner yang dipakai untuk **Masuk** juga terhubung ke outlet, jadi karyawan bisa masuk dengan PIN di HP itu. Owner bisa mencabutnya di Pengaturan › Perangkat.
 

@@ -277,12 +277,14 @@ async function main() {
       assert.equal(attendance.ok, true, JSON.stringify(attendance.data));
     }
 
-    await check('matrix hosted 28 izin dan 76 pasangan', async () => {
+    await check('matrix hosted 29 izin dan 78 pasangan', async () => {
+      // 29 izin/78 pasangan: `products.delete` untuk Owner dan Manajer
+      // ditambahkan phase2_19_product_lifecycle.sql (PK-08).
       const [row] = readOnlySql(`
         SELECT count(*)::int AS rows, count(DISTINCT permission)::int AS permissions
         FROM public.store_role_permissions;
       `);
-      assert.deepEqual(row, { rows: 76, permissions: 28 });
+      assert.deepEqual(row, { rows: 78, permissions: 29 });
     });
 
     await check('Gudang tidak dapat mengubah harga melalui PostgREST', async () => {

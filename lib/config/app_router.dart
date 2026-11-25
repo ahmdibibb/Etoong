@@ -8,6 +8,7 @@ import '../features/business_onboarding/providers/business_onboarding_provider.d
 import '../features/branches/screens/branch_management_screen.dart';
 import '../features/cash_shift/screens/cash_shift_screen.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
+import '../features/devices/screens/device_connect_screen.dart';
 import '../features/devices/screens/device_login_screen.dart';
 import '../features/devices/screens/device_settings_screen.dart';
 import '../features/pin/screens/change_pin_screen.dart';
@@ -166,6 +167,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/device-login',
         builder: (_, _) => const DeviceLoginScreen(),
+      ),
+      GoRoute(
+        path: '/device-connect',
+        builder: (_, _) => const DeviceConnectScreen(),
       ),
       GoRoute(
         path: '/business-type',

@@ -83,6 +83,8 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261122000000_phase2_18_business_types.sql',
     '20261123000000_phase2_19_product_lifecycle.sql',
     '20261124000000_phase2_20_default_pin.sql',
+    '20261125000000_phase2_21_ensure_owner_pin_grant.sql',
+    '20261126000000_phase2_22_device_auto_register.sql',
   ];
   assert.deepEqual(files, expected);
 

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/permissions.dart';
+import '../../../models/branch.dart';
+import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
@@ -64,6 +66,11 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final settings = ref.watch(settingsProvider);
     final minutes = settings.autoLockMinutes;
     final canChangeVisibility = ref.watch(canProvider(Perm.storeSettings));
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
+    var branchName = '';
+    for (final branch in branches) {
+      if (branch.isCurrent) branchName = branch.name;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -131,6 +138,12 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
             'Perangkat terdaftar',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 4),
+          Text(
+            branchName.isEmpty
+                ? 'Daftar perangkat di cabang aktif.'
+                : 'Daftar perangkat di cabang $branchName.',
+          ),
           const SizedBox(height: 8),
           devices.when(
             loading: () => const Center(
@@ -174,30 +187,32 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
   }
 
   Future<void> _register(BuildContext context, WidgetRef ref) async {
-    final name = await _askInput(
+    final entered = await _askInput(
       context,
       title: 'Nama perangkat',
       action: 'Lanjut',
+      allowEmpty: true,
     );
-    if (name == null || !context.mounted) return;
+    if (entered == null || !context.mounted) return;
+    final name = entered.isEmpty ? null : entered;
     final password = await _askInput(
       context,
-      title: 'Daftarkan $name',
+      title: name == null ? 'Daftarkan perangkat' : 'Daftarkan $name',
       action: 'Daftarkan',
       password: true,
     );
     if (password == null || !context.mounted) return;
 
     try {
-      await ref
+      final device = await ref
           .read(deviceServiceProvider)
-          .registerDevice(name: name.trim(), password: password);
+          .registerDevice(name: name, password: password);
       if (context.mounted) {
         ref.invalidate(registeredDevicesProvider);
         ref.invalidate(deviceTokenProvider);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Perangkat terdaftar.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Perangkat ${device.name} terdaftar.')),
+        );
       }
     } catch (error) {
       if (context.mounted) _showError(context, error);
@@ -314,6 +329,7 @@ Future<String?> _askInput(
   required String title,
   required String action,
   bool password = false,
+  bool allowEmpty = false,
 }) {
   var input = '';
   return showDialog<String>(
@@ -329,6 +345,7 @@ Future<String?> _askInput(
           maxLength: password ? null : 60,
           decoration: InputDecoration(
             labelText: password ? 'Kata sandi Pemilik' : 'Nama perangkat',
+            hintText: password ? null : 'Kosongkan untuk nama otomatis',
           ),
           onChanged: (value) =>
               setState(() => input = password ? value : value.trim()),
@@ -339,7 +356,7 @@ Future<String?> _askInput(
             child: const Text('Batal'),
           ),
           FilledButton(
-            onPressed: input.isEmpty
+            onPressed: input.isEmpty && !allowEmpty
                 ? null
                 : () => Navigator.of(dialogContext).pop(input),
             child: Text(action),
