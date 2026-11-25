@@ -75,7 +75,7 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 | — | Shift milik orang yang masuk dengan PIN | 5.3 |
 | — | Batas 24 jam hanya untuk pengingat, bukan penutupan otomatis | 5.3 |
 | K0 | [PO, 25 November 2026] Alur dan plan pindah ke `docs/ALUR_PRODUK.md` dan `docs/PLAN_ALUR_PRODUK.md` agar tercatat di git. | 14 |
-| D9c | [PO, 25 November 2026] Reset mengembalikan PIN ke 123456. Pengguna harus mengganti PIN saat masuk berikutnya. Belum diimplementasi; dikerjakan di H1. | 3.4, 3.7 |
+| D9c | [PO, 25 November 2026] Reset memakai 123456 bila PIN dikosongkan, atau memakai PIN 6 digit yang dipilih bila tidak lemah. Pengguna harus mengganti PIN saat masuk berikutnya. Server: H1a; aplikasi: H1b. | 3.4, 3.7 |
 | K1 | [PO, 25 November 2026] PIN awal yang diketik Owner tidak memaksa pengguna mengganti PIN. Hanya reset yang memaksa ganti PIN. Belum diimplementasi; dikerjakan di H1. | 3.4 |
 | D19 | [PO, 25 November 2026] Pengingat "PIN Anda masih 123456. Ganti sekarang?" muncul setiap masuk dengan PIN bawaan, dengan tombol Ganti dan Nanti. Log menandai penggunaan PIN bawaan untuk void, tutup kasir, tutup paksa, dan reset PIN. Belum diimplementasi; dikerjakan di H1. | 3.4 |
 | K3 | [PO, 25 November 2026] Perangkat pertama terhubung tanpa kata sandi ulang hanya jika pemanggil adalah Owner, cabang belum punya perangkat aktif, dan setup selesai kurang dari 30 menit. Di luar itu disyaratkan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Belum diimplementasi; dikerjakan di H2. | 3.3 |
@@ -83,7 +83,7 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 | K5 | [PO, 25 November 2026] Hanya PIN pengguna aktif yang membuka kunci. Bila ia punya shift terbuka, **Bukan [nama]?** menerima PIN Manajer atau Owner yang ditugaskan di cabang itu. Aplikasi kembali ke layar PIN; shift tetap terbuka dan Manajer bisa menutupnya paksa. Bila pengguna aktif tidak punya shift terbuka, pergantian pengguna tetap bebas. Belum diimplementasi; dikerjakan di H3. | 3.5, 3.6 |
 | D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dengan PIN yang sama. Server masih membatasi Kasir ke satu cabang. Belum diimplementasi; dikerjakan di H6a. | 4.1, 12 |
 | K2 | [PO, 25 November 2026] Baris `user_pins` lama tidak ditandai PIN bawaan; semua baris lama `is_default = false`. Belum diimplementasi; dikerjakan di H1. | 7 |
-| K13 | [PO, 25 November 2026] Setelah reset, pengguna masuk dengan 123456 lalu langsung mengikuti gate `needsPinChange` ke `/change-pin`; pengingat Ganti/Nanti tidak muncul pada kasus ini. Belum diimplementasi; dikerjakan di H1. | 3.4, 3.7 |
+| K13 | [PO, 25 November 2026] Setelah reset, pengguna masuk dengan PIN hasil reset lalu langsung mengikuti gate `needsPinChange` ke `/change-pin`, tanpa pengingat Ganti/Nanti. Gate dikerjakan di H1b. | 3.4, 3.7 |
 | — | [PO, 25 November 2026] Uji PK-06b.T7 diganti: Owner lama tanpa PIN mendapat PIN bawaan tanpa menimpa PIN yang sudah ada. Jalur cadangan diuji terpisah bila dipertahankan. Uji hosted hanya setelah izin PO. Belum diimplementasi; dikerjakan di H1. | 6 |
 
 ### 3.2 Keputusan lama yang tetap berlaku
@@ -182,39 +182,40 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 - Tujuan PIN yang dikenal `verify_my_pin`: `reset_pin`, `close_shift`, `force_close_shift`, `void_transaction`.
 
 **Server: migration `20261124000000_phase2_20_default_pin.sql`**
-- [ ] **H1.T1** Tambah `user_pins.is_default BOOLEAN NOT NULL DEFAULT FALSE`. Perlakuan untuk baris lama menunggu K2. Tulis fungsi privat `private_is_weak_pin(p_pin TEXT) RETURNS BOOLEAN`: benar untuk 123456, 000000, enam angka sama, dan urutan naik atau turun (012345 sampai 456789, 987654 sampai 543210).
-- [ ] **H1.T2** Terapkan aturan PIN lemah di `change_my_pin`, `set_my_pin`, dan `recover_my_pin` saat orang memilih PIN baru. Reset mengikuti H1.T5. Pesan galat tetap `23514`, misalnya "PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama." Setiap ganti PIN yang berhasil mengisi `is_default = FALSE` dan `must_change = FALSE`.
-- [ ] **H1.T3** Karyawan baru tanpa PIN dari Owner: `create_employee_account` (dan `link_employee_account` bila relevan) menerima penanda `p_is_default`. Bila benar, `is_default = TRUE` dan `must_change = FALSE`. PIN awal yang diketik Owner juga tidak menyalakan `must_change` (K1).
-- [ ] **H1.T4** RPC baru `ensure_owner_default_pin()`: hanya Owner toko aktif, hanya bila belum ada baris `user_pins` berisi hash. Mengisi hash 123456, `is_default = TRUE`, `must_change = FALSE`. Idempoten. Tidak melewati aturan PIN lemah milik `set_my_pin`, karena memakai jalur terpisah.
-- [ ] **H1.T5** Reset (D9c): `set_employee_pin` mengembalikan PIN ke 123456 dengan `is_default = TRUE` dan `must_change = TRUE`, tanpa PIN pilihan. Bukti PIN aktor `reset_pin` tetap wajib. Aturan "reset PIN Pemilik hanya Pemilik dengan kata sandi" tidak berubah.
-- [ ] **H1.T6** Penanda ikut keluar: `get_my_pin_status` mengembalikan `is_default`; `private_device_employees` mengembalikan kolom `pin_is_default`. Catat di laporan bahwa daftar nama perangkat (butuh token perangkat) kini memberi tahu siapa yang masih memakai 123456. Ini sesuai draf 3.4 dan risikonya sudah diterima PO (D9b).
-- [ ] **H1.T6b** Pengaturan toko `show_owner_in_pos`, default benar (D1). `private_device_employees` menyembunyikan Owner bila salah. Tempat simpan: `stores.settings` atau kolom baru; pilih yang konsisten dengan `auto_lock`.
-- [ ] **H1.T7** Untuk D19c, `verify_my_pin` menyimpan `used_default_pin` di `pin_proofs`. Saat bukti dikonsumsi (`private_consume_pin_proof`), RPC void, tutup kasir, tutup paksa, dan reset menulis `detail.used_default_pin = true` ke `store_activity_log`.
+- [x] **H1.T1** Tambah `user_pins.is_default BOOLEAN NOT NULL DEFAULT FALSE`. Perlakuan untuk baris lama menunggu K2. Tulis fungsi privat `private_is_weak_pin(p_pin TEXT) RETURNS BOOLEAN`: benar untuk 123456, 000000, enam angka sama, dan urutan naik atau turun (012345 sampai 456789, 987654 sampai 543210).
+- [x] **H1.T2** Terapkan aturan PIN lemah di `change_my_pin`, `set_my_pin`, dan `recover_my_pin` saat orang memilih PIN baru. Reset mengikuti H1.T5. Pesan galat tetap `23514`, misalnya "PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama." Setiap ganti PIN yang berhasil mengisi `is_default = FALSE` dan `must_change = FALSE`.
+  [PO, 25 November 2026] `create_employee(p_name, p_pin)` tetap dua argumen tanpa `DEFAULT NULL` atau overload satu argumen. Kirim NULL atau string kosong untuk PIN bawaan; PIN yang diisi ikut aturan PIN lemah.
+- [x] **H1.T3** Karyawan baru tanpa PIN dari Owner: `create_employee_account` (dan `link_employee_account` bila relevan) menerima penanda `p_is_default`. Bila benar, `is_default = TRUE` dan `must_change = FALSE`. PIN awal yang diketik Owner juga tidak menyalakan `must_change` (K1).
+- [x] **H1.T4** RPC baru `ensure_owner_default_pin()`: hanya Owner toko aktif, hanya bila belum ada baris `user_pins` berisi hash. Mengisi hash 123456, `is_default = TRUE`, `must_change = FALSE`. Idempoten. Tidak melewati aturan PIN lemah milik `set_my_pin`, karena memakai jalur terpisah.
+- [x] **H1.T5** Reset (D9c): `reset_user_pin` dan `set_employee_pin` memakai 123456 (`is_default = TRUE`) bila PIN kosong/NULL. PIN yang diisi dipakai bila 6 digit dan tidak lemah (`is_default = FALSE`); selain itu ditolak dengan `23514`. Reset selalu menetapkan `must_change = TRUE` dan mencatat `is_default` sesuai hasil di log. Bukti `reset_pin` wajib; PIN Pemilik tetap hanya bisa dipulihkan sendiri dengan kata sandi.
+- [x] **H1.T6** Penanda ikut keluar: `get_my_pin_status` mengembalikan `is_default`; `private_device_employees` mengembalikan kolom `pin_is_default`. Catat di laporan bahwa daftar nama perangkat (butuh token perangkat) kini memberi tahu siapa yang masih memakai 123456. Ini sesuai draf 3.4 dan risikonya sudah diterima PO (D9b).
+- [x] **H1.T6b** Pengaturan toko `show_owner_in_pos`, default benar (D1). `private_device_employees` menyembunyikan Owner bila salah. Tempat simpan: `stores.settings` atau kolom baru; pilih yang konsisten dengan `auto_lock`.
+- [x] **H1.T7** Untuk D19c, `verify_my_pin` menyimpan `used_default_pin` di `pin_proofs`. Saat bukti dikonsumsi (`private_consume_pin_proof`), RPC void, tutup kasir, tutup paksa, dan reset menulis `detail.used_default_pin = true` ke `store_activity_log`.
 
 **Edge Function**
-- [ ] **H1.T8** `create-employee`: `initial_pin` opsional. Bila kosong, hash 123456 dan kirim `p_is_default = true`. Bila Owner mengetik PIN awal, terapkan aturan PIN lemah untuk PIN yang dipilih. Perbarui test di `supabase/functions/tests/handlers.test.mjs`.
-- [ ] **H1.T9** `device-login` dan `device-employees`: teruskan `pin_is_default` di respons. `must_change_pin` tetap dihitung seperti sekarang. Tambah test di `supabase/functions/tests/device_login.test.mjs`.
+- [x] **H1.T8** `create-employee`: `initial_pin` opsional. Bila kosong, hash 123456 dan kirim `p_is_default = true`. Bila Owner mengetik PIN awal, terapkan aturan PIN lemah untuk PIN yang dipilih. Perbarui test di `supabase/functions/tests/handlers.test.mjs`. `migrate-employee` mengikuti perilaku yang sama.
+- [x] **H1.T9** `device-login` dan `device-employees`: teruskan `pin_is_default` di respons. `must_change_pin` tetap dihitung seperti sekarang. Tambah test di `supabase/functions/tests/device_login.test.mjs`.
 
 **Flutter**
 - [ ] **H1.T10** Form tambah karyawan (`team_member_form.dart`, `pin_pad_sheet.dart`, `team_providers.dart`, `employee_service.dart`): PIN awal opsional dengan teks "Kosongkan untuk memakai PIN awal 123456". PIN aktor (step-up) tetap.
-- [ ] **H1.T11** Reset PIN (`edit_employee_sheet.dart`, `attendance_repository.dart`): kembalikan PIN ke 123456 tanpa pilihan PIN lain. Setelah reset, pengguna harus mengganti PIN saat masuk berikutnya (D9c).
+- [ ] **H1.T11** Reset PIN (`edit_employee_sheet.dart`, `attendance_repository.dart`): izinkan PIN dikosongkan untuk memakai 123456, atau diisi dengan PIN 6 digit yang tidak lemah. Setelah reset, pengguna harus mengganti PIN saat masuk berikutnya (D9c).
 - [ ] **H1.T12** Router (`app_access.dart`): Owner tanpa PIN tidak lagi diarahkan ke `/set-pin`. Aplikasi memanggil `ensure_owner_default_pin` di langkah persiapan sistem (`system_preparation_screen.dart`, `bootstrap_service.dart`). `/set-pin` tetap ada untuk akun lama yang belum punya PIN, bila RPC gagal.
 - [ ] **H1.T13** Layar PIN perangkat (`device_login_screen.dart`): teks "PIN awal: 123456" hanya untuk orang dengan `pin_is_default`.
-- [ ] **H1.T14** D19a: setiap masuk dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** (ke `/change-pin`) dan **Nanti**. Jangan tampilkan pengingat setelah buka kunci. Nanti tidak melewati kewajiban ganti PIN setelah reset. [PO, 25 November 2026] Setelah reset, pengguna masuk dengan 123456 lalu langsung mengikuti gate `needsPinChange` ke `/change-pin`; pengingat Ganti/Nanti tidak muncul pada kasus ini.
+- [ ] **H1.T14** D19a: setiap masuk dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** (ke `/change-pin`) dan **Nanti**. Jangan tampilkan pengingat setelah buka kunci. Setelah masuk dengan PIN hasil reset, langsung ikuti gate `needsPinChange` ke `/change-pin` tanpa pengingat Ganti/Nanti (K13).
 - [ ] **H1.T15** Pesan galat PIN lemah dipetakan lewat util pesan galat terpusat di `change_pin_screen.dart` dan `pin_settings_sheets.dart`.
 
 **Test**
-- [ ] **H1.T16** PGlite baru `supabase/tests/phase2_20_default_pin.test.mjs`, minimal:
+- [x] **H1.T16** PGlite baru `supabase/tests/phase2_20_default_pin.test.mjs`, minimal:
   - karyawan baru tanpa PIN: masuk dengan 123456, `must_change` salah, `is_default` benar;
   - karyawan baru dengan PIN yang diketik Owner: `must_change` salah;
   - setiap pola PIN lemah ditolak saat memilih PIN baru;
   - ganti PIN mematikan `is_default`;
-  - reset: 123456 dengan `must_change` benar, tanpa PIN pilihan;
+  - reset: PIN kosong memakai 123456, PIN kuat yang diisi dipakai, PIN lemah ditolak; setiap reset yang berhasil mewajibkan ganti PIN;
   - `ensure_owner_default_pin` idempoten, menolak non-Owner, dan tidak menimpa PIN yang ada;
   - `pin_is_default` ikut di daftar perangkat;
   - void dengan PIN bawaan menulis `used_default_pin`.
 - [ ] **H1.T17** Flutter: test form karyawan tanpa PIN, dialog reset, teks PIN awal, dialog pengingat, router Owner tanpa PIN, dan layout HP/tablet untuk layar yang berubah.
-- [ ] **H1.T18** Dokumen: `docs/DATABASE.md` (kolom dan RPC baru), `docs/QUALITY.md` (gate), Blueprint matriks baris 33 dan 46. Siapkan paket review `db push` beserta urutan deploy: migration, lalu `create-employee`, `device-login`, `device-employees`, lalu build aplikasi.
+- [x] **H1.T18** Dokumen: `docs/DATABASE.md` (kolom dan RPC baru), `docs/QUALITY.md` (gate), Blueprint matriks baris 33 dan 46. Siapkan paket review `db push` beserta urutan deploy: migration, lalu `create-employee`, `migrate-employee`, `device-employees`, `device-login`, lalu build aplikasi.
 
 **Syarat selesai:** semua test di atas hijau; gate lokal lulus; tidak ada jalur di server yang menyimpan PIN lemah hasil ketikan orang; Owner baru tidak pernah melihat `/set-pin` di jalur normal.
 **Di luar lingkup:** perangkat terhubung otomatis (H2), layar log (L4), PIN offline (PK-09).
@@ -446,10 +447,10 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 |---|---|---|---|---|---|
 | K0 | Di mana alur dan plan disimpan? | Pindah ke `docs/ALUR_PRODUK.md` dan `docs/PLAN_ALUR_PRODUK.md` agar tercatat di git | Catatan PO dan riset dalam draf ikut tercatat saat dokumen di-commit | P0 | PO, 25 Nov 2026: sesuai usulan |
 | D19 | (a) Pengingat "PIN masih 123456" setiap masuk; (c) penanda di log untuk aksi dengan PIN bawaan | Ya untuk keduanya; penanda mencakup void, tutup kasir, tutup paksa, dan reset PIN | Satu ketukan tambahan per masuk | H1 | PO, 25 Nov 2026: sesuai usulan |
-| D9c | Ke PIN apa reset dilakukan, dan kapan pengguna harus menggantinya? | Reset ke 123456; pengguna harus mengganti PIN saat masuk berikutnya | PIN reset diketahui umum sampai pengguna menggantinya | H1 | PO, 25 Nov 2026: sesuai usulan |
+| D9c | Ke PIN apa reset dilakukan, dan kapan pengguna harus menggantinya? | Reset ke 123456 jika PIN kosong, atau ke PIN pilihan yang tidak lemah; ganti saat masuk berikutnya | PIN reset bawaan diketahui umum sampai diganti | H1 | PO, 25 Nov 2026: PIN pilihan opsional |
 | K1 | PIN awal yang **diketik Owner** untuk karyawan baru: wajib diganti? | Tidak, sama dengan 123456. Hanya reset yang memaksa ganti | Owner tahu PIN karyawan sampai karyawan menggantinya; sama dengan risiko 123456 yang sudah diterima | H1 | PO, 25 Nov 2026: sesuai usulan |
 | K2 | Baris `user_pins` lama yang kebetulan 123456 ditandai PIN bawaan? | Tidak; semua baris lama `is_default = false` | Akun uji lama tidak mendapat teks petunjuk dan pengingat. Hanya data dev | H1 | PO, 25 Nov 2026: sesuai usulan |
-| K13 | Apa yang terjadi setelah reset PIN? | Masuk dengan 123456 lalu langsung ke `needsPinChange` / `/change-pin`, tanpa pengingat Ganti/Nanti | Pengguna tidak bisa menunda ganti PIN setelah reset | H1 | PO, 25 Nov 2026: sesuai usulan |
+| K13 | Apa yang terjadi setelah reset PIN? | Masuk dengan PIN hasil reset lalu langsung ke `needsPinChange` / `/change-pin`, tanpa pengingat Ganti/Nanti | Pengguna tidak bisa menunda ganti PIN setelah reset | H1 | PO, 25 Nov 2026: wajib ganti, baik PIN bawaan maupun pilihan |
 | D1 | Pengaturan "Tampilkan saya di kasir" dan tujuan awal Owner | Owner tampil secara default dan dapat mematikannya. Owner masuk ke dashboard dengan tombol ke POS; Kasir langsung ke POS. | Pengaturan butuh perubahan `private_device_employees`, jadi masuk migration H1 | H1 (pengaturan), L1 (tujuan) | PO, 25 Nov 2026: sesuai usulan |
 | K3 | Bagaimana perangkat pertama terhubung setelah daftar? | Tanpa kata sandi ulang hanya untuk Owner, cabang tanpa perangkat aktif, dan setup selesai kurang dari 30 menit. Jika tidak, perlu kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. | Sesi Owner yang dicuri dalam 30 menit itu bisa mendaftarkan perangkat. | H2 | PO, 25 Nov 2026: sesuai usulan |
 | K4 | Setelah perangkat terhubung, Owner langsung ke layar PIN atau tetap dalam sesi email? | Tutup sesi email dan buka Pilih Karyawan + PIN. | Satu langkah tambahan tepat setelah setup; Owner sudah tahu 123456 | H2 | PO, 25 Nov 2026: sesuai usulan |
@@ -503,7 +504,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | Paket | Status | Gate terakhir (lulus/total) | `db push` hosted | Tanggal | Catatan |
 |---|---|---|---|---|---|
 | P0 | Selesai (dokumen) | pemeriksaan P0.T7 lulus | n/a | 25 November 2026 | Blueprint v0.20, PRD v1.2.0, alur dan plan di `docs/`. Tidak ada perubahan implementasi. |
-| H1 | Belum | | Belum | | |
+| H1 | Sebagian (H1a server) | `flutter analyze` 0, `flutter test` 1.316/1.316 (18 dilewati), `test:pglite` 532/532, `test:functions` 62/62 | Belum | 25 November 2026 | Revisi reset H1a terverifikasi lokal; Flutter H1b belum. Lihat `docs/H1_DB_PUSH_REVIEW.md`. |
 | H2 | Belum | | Belum | | |
 | H3 | Belum | | n/a | | |
 | H4 | Belum | | Belum | | |

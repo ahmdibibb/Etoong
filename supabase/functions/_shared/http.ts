@@ -43,6 +43,23 @@ export function isPin(value: unknown): value is string {
   return typeof value === "string" && /^\d{6}$/.test(value);
 }
 
+export const DEFAULT_PIN = "123456";
+export const WEAK_PIN_MESSAGE =
+  "PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama.";
+
+export function isWeakPin(value: unknown): boolean {
+  if (!isPin(value)) return false;
+  if (/^(\d)\1{5}$/.test(value)) return true;
+  let ascending = true;
+  let descending = true;
+  for (let i = 1; i < value.length; i += 1) {
+    const delta = Number(value[i]) - Number(value[i - 1]);
+    if (delta !== 1) ascending = false;
+    if (delta !== -1) descending = false;
+  }
+  return ascending || descending;
+}
+
 export function internalEmail(employeeId: string) {
   return `emp-${employeeId}@etoong.internal`;
 }

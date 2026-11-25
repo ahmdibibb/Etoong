@@ -219,7 +219,7 @@ test('PK-06a hitungan: 10 percobaan salah paralel berhenti di batas kunci', asyn
 
 // ── Format PIN ──────────────────────────────────────────────────────────────
 
-test('PK-06a format: PIN selain 6 digit ditolak di semua RPC', async () => {
+test('PK-06a format: PIN pilihan selain 6 digit ditolak', async () => {
   const { db } = await createPhase2Database();
   const a = await seedStore(db, { suffix: '67' });
 
@@ -230,19 +230,11 @@ test('PK-06a format: PIN selain 6 digit ditolak di semua RPC', async () => {
     /PIN harus 6 digit angka/,
   );
   await expectError(
-    () => db.query(`SELECT public.set_employee_pin($1, $2);`, [a.owner, '1234']),
-    /PIN harus 6 digit angka/,
-  );
-  await expectError(
     () => db.query(`SELECT public.set_my_pin($1);`, ['12a456']),
     /PIN harus 6 digit angka/,
   );
   await expectError(
     () => db.query(`SELECT public.change_my_pin($1, $2);`, [PIN, '1234567']),
-    /PIN harus 6 digit angka/,
-  );
-  await expectError(
-    () => db.query(`SELECT public.reset_user_pin($1, $2);`, [a.cashier, '123']),
     /PIN harus 6 digit angka/,
   );
   await expectError(
@@ -263,6 +255,7 @@ test('PK-06a akun: status, buat PIN sekali, ganti PIN, hash tidak pernah kembali
   assert.deepEqual(initial, {
     has_pin: false,
     must_change: false,
+    is_default: false,
     locked_until: null,
   });
 

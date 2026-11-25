@@ -907,7 +907,7 @@ test('PK-04a E: rekap absensi lewat policy hari ini', async (t) => {
   async function addEmployee(name) {
     await actAs(db, ids.owner);
     const created = await db.query(
-      `SELECT public.create_employee($1, '123456') AS payload;`,
+      `SELECT public.create_employee($1, '246810') AS payload;`,
       [name],
     );
     return created.rows[0].payload;
@@ -1502,12 +1502,12 @@ test('PK-04a I: audit aksi yang belum tercatat', async (t) => {
   await t.test('employee created, pin_set, branch_assigned diaudit tanpa PIN', async () => {
     await actAs(db, ids.owner);
     const created = await db.query(
-      `SELECT public.create_employee('Sari', '123456') AS payload;`,
+      `SELECT public.create_employee('Sari', '246810') AS payload;`,
     );
     const employee = created.rows[0].payload;
     await seedPin(db, ids.owner, '998877');
     await grantPinProof(db, ids.owner, 'reset_pin');
-    await db.query(`SELECT public.set_employee_pin($1, '654321');`, [employee.id]);
+    await db.query(`SELECT public.set_employee_pin($1, '864209');`, [employee.id]);
     await db.query(
       `SELECT public.assign_employee_branch($1, $2, TRUE);`,
       [employee.id, ids.store],
@@ -1525,7 +1525,7 @@ test('PK-04a I: audit aksi yang belum tercatat', async (t) => {
       ['employee.created', 'employee.pin_set', 'employee.branch_assigned'],
     );
     const serialized = JSON.stringify(rows.rows);
-    assert.ok(!/123456|654321/.test(serialized), 'detail tidak memuat PIN');
+    assert.ok(!/246810|864209/.test(serialized), 'detail tidak memuat PIN');
     assert.equal(rows.rows[0].detail.name, 'Sari');
   });
 

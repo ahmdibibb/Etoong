@@ -314,7 +314,7 @@ test('create_employee_account: sukses buat karyawan baru', async () => {
 
   await db.exec('SET ROLE service_role;');
   const r = await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7) AS result;`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE) AS result;`,
     [ids.owner, ids.store, 'Kasir Baru', 'cashier', EMP_01, AUTH_01, 'hashed-pin'],
   );
   await db.exec('RESET ROLE;');
@@ -323,7 +323,7 @@ test('create_employee_account: sukses buat karyawan baru', async () => {
   assert.equal(result.employee_id, EMP_01);
   assert.equal(result.name, 'Kasir Baru');
   assert.equal(result.role, 'cashier');
-  assert.equal(result.must_change_pin, true);
+  assert.equal(result.must_change_pin, false);
 });
 
 test('create_employee_account: izin ditolak via service_role (p_actor tanpa staff.manage)', async () => {
@@ -338,7 +338,7 @@ test('create_employee_account: izin ditolak via service_role (p_actor tanpa staf
   await db.exec('SET ROLE service_role;');
   const err = await expectError(() =>
     db.query(
-      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7) AS result;`,
+      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE) AS result;`,
       [ids.cashier, ids.store, 'Test', 'staff', EMP_01, AUTH_01, 'hashed'],
     ),
   );
@@ -360,7 +360,7 @@ test('create_employee_account: D-08 manajer tidak boleh buat manajer', async () 
   await db.exec('SET ROLE service_role;');
   const err = await expectError(() =>
     db.query(
-      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7) AS result;`,
+      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE) AS result;`,
       [ids.manager, ids.store, 'Manager Baru', 'manager', EMP_01, AUTH_01, 'hashed'],
     ),
   );
@@ -380,7 +380,7 @@ test('create_employee_account: D-08 owner boleh buat semua role', async () => {
 
   await db.exec('SET ROLE service_role;');
   const r = await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7) AS result;`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE) AS result;`,
     [ids.owner, ids.store, 'Manager Baru', 'manager', EMP_01, AUTH_01, 'hashed'],
   );
   await db.exec('RESET ROLE;');
@@ -400,7 +400,7 @@ test('create_employee_account: bukti reset_pin tidak ada → 42501', async () =>
   await db.exec('SET ROLE service_role;');
   const err = await expectError(() =>
     db.query(
-      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7) AS result;`,
+      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE) AS result;`,
       [ids.owner, ids.store, 'Test', 'cashier', EMP_01, AUTH_01, 'hashed'],
     ),
   );
@@ -421,7 +421,7 @@ test('create_employee_account: idempotensi (replay dengan data sama berhasil)', 
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   const r1 = await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7) AS result;`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE) AS result;`,
     [ids.owner, ids.store, 'Kasir', 'cashier', EMP_01, AUTH_01, 'hashed'],
   );
   await db.exec('RESET ROLE;');
@@ -429,7 +429,7 @@ test('create_employee_account: idempotensi (replay dengan data sama berhasil)', 
   // Replay: bukti tidak perlu karena idempotensi lewat employee_id match + user_id match
   await db.exec('SET ROLE service_role;');
   const r2 = await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7) AS result;`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE) AS result;`,
     [ids.owner, ids.store, 'Kasir', 'cashier', EMP_01, AUTH_01, 'hashed'],
   );
   await db.exec('RESET ROLE;');
@@ -451,7 +451,7 @@ test('deactivate_employee_account: sukses nonaktifkan, snapshot tersimpan', asyn
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Kasir', 'cashier', EMP_01, AUTH_01, 'hashed'],
   );
   // Nonaktifkan
@@ -483,7 +483,7 @@ test('deactivate_employee_account: Manajer tidak bisa nonaktifkan Manajer/Owner'
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Manager Baru', 'manager', EMP_01, AUTH_01, 'hashed'],
   );
   // ids.manager mencoba nonaktifkan ids.manager lain (EMP_01)
@@ -508,7 +508,7 @@ test('deactivate_employee_account: tidak bisa nonaktifkan diri sendiri', async (
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Kasir', 'cashier', EMP_01, AUTH_01, 'hashed'],
   );
   // AUTH_01 mencoba nonaktifkan dirinya sendiri (via EMP_01)
@@ -536,7 +536,7 @@ test('activate_employee_account: pulihkan snapshot cabang, is_active kembali tru
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Staf', 'staff', EMP_01, AUTH_01, 'hashed'],
   );
   await db.query(`SELECT public.deactivate_employee_account($1, $2, $3);`, [ids.owner, EMP_01, ids.store]);
@@ -563,7 +563,7 @@ test('activate_employee_account: Manajer tidak bisa aktifkan Manajer/Owner', asy
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Manager 2', 'manager', EMP_01, AUTH_01, 'hashed'],
   );
   await db.query(`SELECT public.deactivate_employee_account($1, $2, $3);`, [ids.owner, EMP_01, ids.store]);
@@ -593,13 +593,13 @@ test('link_employee_account: sukses tautkan karyawan lama', async () => {
 
   await db.exec('SET ROLE service_role;');
   const r = await db.query(
-    `SELECT public.link_employee_account($1, $2, $3, $4, $5) AS result;`,
+    `SELECT public.link_employee_account($1, $2, $3, $4, $5, FALSE) AS result;`,
     [ids.owner, EMP_02, AUTH_02, 'hashed-new-pin', ids.store],
   );
   await db.exec('RESET ROLE;');
 
   assert.equal(r.rows[0].result.linked, true);
-  assert.equal(r.rows[0].result.must_change_pin, true);
+  assert.equal(r.rows[0].result.must_change_pin, false);
 
   // Cek employees.user_id terisi, pin_hash NULL
   const emp = await db.query(`SELECT user_id, pin_hash FROM public.employees WHERE id = $1;`, [EMP_02]);
@@ -609,7 +609,7 @@ test('link_employee_account: sukses tautkan karyawan lama', async () => {
   // Cek user_pins terbuat
   const up = await db.query(`SELECT must_change FROM public.user_pins WHERE user_id = $1;`, [AUTH_02]);
   assert.equal(up.rows.length, 1);
-  assert.equal(up.rows[0].must_change, true);
+  assert.equal(up.rows[0].must_change, false);
 });
 
 test('link_employee_account: sudah ditautkan → {already_linked: true}', async () => {
@@ -627,7 +627,7 @@ test('link_employee_account: sudah ditautkan → {already_linked: true}', async 
 
   await db.exec('SET ROLE service_role;');
   const r = await db.query(
-    `SELECT public.link_employee_account($1, $2, $3, $4, $5) AS result;`,
+    `SELECT public.link_employee_account($1, $2, $3, $4, $5, FALSE) AS result;`,
     [ids.owner, EMP_02, AUTH_02, 'hashed', ids.store],
   );
   await db.exec('RESET ROLE;');
@@ -649,7 +649,7 @@ test('link_employee_account: tanpa izin tidak membocorkan already_linked', async
   await db.exec('SET ROLE service_role;');
   const err = await expectError(() =>
     db.query(
-      `SELECT public.link_employee_account($1, $2, $3, $4, $5) AS result;`,
+      `SELECT public.link_employee_account($1, $2, $3, $4, $5, FALSE) AS result;`,
       [ids.cashier, EMP_02, AUTH_02, 'hashed', ids.store],
     ),
   );
@@ -704,7 +704,7 @@ test('list_team_members: tanpa email sintetis di output', async () => {
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Kasir Int', 'cashier', EMP_01, AUTH_01, 'hashed'],
   );
   await db.exec('RESET ROLE;');
@@ -735,7 +735,7 @@ test('list_team_members: karyawan belum ditautkan muncul dengan has_account=fals
   assert.equal(legacy.name, 'Karyawan Legacy');
 });
 
-test('list_team_members: status linked mengikuti PIN akun setelah PIN awal diganti', async () => {
+test('list_team_members: status linked mengikuti tanda wajib ganti PIN', async () => {
   const { db } = await createDb();
   const ids = await seedStore(db);
   await seedTeam(db, ids, { employeeId: EMP_01, authId: AUTH_01, role: 'staff' });
@@ -744,6 +744,8 @@ test('list_team_members: status linked mengikuti PIN akun setelah PIN awal digan
     `SELECT status FROM public.list_team_members($1) WHERE employee_id = $2;`,
     [ids.store, EMP_01],
   )).rows[0].status;
+  assert.equal(await readStatus(), 'active');
+  await db.query(`UPDATE public.user_pins SET must_change = TRUE WHERE user_id = $1;`, [AUTH_01]);
   assert.equal(await readStatus(), 'must_change_pin');
   await db.query(`UPDATE public.user_pins SET must_change = FALSE WHERE user_id = $1;`, [AUTH_01]);
   assert.equal(await readStatus(), 'active');
@@ -802,7 +804,7 @@ test('employee_clock_in: karyawan ditautkan (user_id NOT NULL) pakai user_pins',
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Kasir Int', 'cashier', EMP_01, AUTH_01, 'hashed'],
   );
   await db.exec('RESET ROLE;');
@@ -847,7 +849,7 @@ async function seedTeam(db, ids, { employeeId, authId, role, storeId }) {
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, storeId ?? ids.store, 'Anggota', role, employeeId, authId, 'hashed'],
   );
   await db.exec('RESET ROLE;');
@@ -1141,7 +1143,7 @@ test('review PK06b: Manajer tidak memperoleh status migrasi akun Manajer', async
   await db.exec('SET ROLE service_role');
   for (const query of [
     `SELECT public.employee_link_state($1, $2, $3)`,
-    `SELECT public.link_employee_account($1, $3, '${AUTH_01}', 'hashed', $2)`,
+    `SELECT public.link_employee_account($1, $3, '${AUTH_01}', 'hashed', $2, FALSE)`,
   ]) {
     const err = await expectError(() => db.query(query, [ids.manager, ids.store, EMP_01]));
     assert.equal(err.code, '42501');
@@ -1189,7 +1191,7 @@ test('check_employee_exists: kembalikan true bila sudah ada dengan user_id teris
   await grantPinProof(db, ids.owner, 'reset_pin');
   await db.exec('SET ROLE service_role;');
   await db.query(
-    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+    `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
     [ids.owner, ids.store, 'Kasir', 'cashier', EMP_01, AUTH_01, 'hashed'],
   );
   const r = await db.query(
@@ -1241,7 +1243,7 @@ test('create_employee_account tidak bisa dipanggil oleh authenticated', async ()
   await db.exec('SET ROLE authenticated;');
   const err = await expectError(() =>
     db.query(
-      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7);`,
+      `SELECT public.create_employee_account($1, $2, $3, $4, $5, $6, $7, FALSE);`,
       [ids.owner, ids.store, 'X', 'cashier', EMP_01, AUTH_01, 'h'],
     ),
   );

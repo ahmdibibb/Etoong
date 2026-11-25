@@ -180,7 +180,7 @@ const expectFns = [
   'guard_expense_fund_source','guard_expense_drawer_refund',
   'private_check_pin','private_consume_pin_proof','get_my_pin_status',
   'set_my_pin','change_my_pin','verify_my_pin','recover_my_pin',
-  'reset_user_pin','set_employee_pin',
+  'reset_user_pin','set_employee_pin','ensure_owner_default_pin',
   'private_build_shift_close_report','close_cash_shift_v3',
   'preview_shift_close','get_shift_close_report','guard_shift_close_rpc',
   'void_transaction_v2','guard_product_price_permission',

@@ -384,7 +384,7 @@ Belum buka ──(Buka Kasir)──▶ Berjalan ──(Tutup Kasir)──▶ Dit
 |---|---|
 | Pemicu | Dua pintu ke **satu sheet yang sama**: popup "Halo Bob, sudah siap menerima pesanan? **Buka Kasir**" di POS, dan tombol **Buka Kasir** di drawer (3.6). Menu Shift Kasir hanya untuk riwayat |
 | Register | Otomatis dari register perangkat **[D3]**. Dropdown hanya untuk Manajer |
-| Isi | Form sudah mengisi modal awal Rp0 (`open_shift_sheet.dart:46`). [PO, 25 November 2026] Modal awal opsional, dengan nilai awal Rp0 jika tidak ada serah terima. Belum diimplementasi; dikerjakan di H3. Catatan opsional. |
+| Isi | Form sudah mengisi modal awal Rp0 (`open_shift_sheet.dart:46`). Modal awal opsional dengan nilai awal Rp0 sudah berjalan. Isi otomatis dari serah terima belum diimplementasi; dikerjakan di H3. Catatan opsional. |
 | Validasi server | Register milik cabang ini dan aktif; register belum punya shift terbuka; orang ini belum punya shift terbuka di cabang ini **[D2]** |
 | Hasil | POS terbuka, header menampilkan "Shift berjalan" |
 

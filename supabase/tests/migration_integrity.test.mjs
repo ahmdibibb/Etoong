@@ -82,6 +82,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261121000000_phase2_17_auto_lock_grant.sql',
     '20261122000000_phase2_18_business_types.sql',
     '20261123000000_phase2_19_product_lifecycle.sql',
+    '20261124000000_phase2_20_default_pin.sql',
   ];
   assert.deepEqual(files, expected);
 
@@ -219,7 +220,7 @@ test('fresh migrations: grant kolom dan RLS untuk kunci otomatis', async (t) => 
     assert.equal(acl.auto_lock_update, true, 'grant auto_lock_minutes belum ada');
     assert.deepEqual(acl.writable_columns, [
       'address', 'auto_lock_minutes', 'inventory_enabled', 'name', 'phone',
-      'tax_enabled', 'tax_rate', 'updated_at',
+      'show_owner_in_pos', 'tax_enabled', 'tax_rate', 'updated_at',
     ]);
   });
 

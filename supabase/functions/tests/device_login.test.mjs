@@ -96,6 +96,7 @@ function successRpc(name) {
         eligible: true,
         email: "emp-1@etoong.internal",
         must_change: false,
+        pin_is_default: false,
       },
       error: null,
     };
@@ -147,6 +148,7 @@ test("sukses: sesi server + store + must_change, tanpa token_hash", async () => 
       expires_at: 1766000000,
       store_id: STORE,
       must_change_pin: false,
+      pin_is_default: false,
     },
   });
   assert.ok(!("token_hash" in result.body));
@@ -674,6 +676,38 @@ test("must_change diteruskan dan toko diselaraskan", async () => {
   );
 });
 
+test("pin_is_default diteruskan di respons masuk", async () => {
+  const hash = await realHash();
+  const admin = fakeAdmin({
+    rpc: (name) => {
+      if (name === "private_device_lookup") {
+        return {
+          data: { id: DEVICE, store_id: STORE, token_hash: hash, revoked: false },
+          error: null,
+        };
+      }
+      if (name === "private_device_login_subject") {
+        return {
+          data: {
+            eligible: true,
+            email: "a@b.c",
+            must_change: false,
+            pin_is_default: true,
+          },
+          error: null,
+        };
+      }
+      return successRpc(name);
+    },
+  });
+  const result = await login(
+    { body: loginBody(), request: request() },
+    deps(admin),
+  );
+  assert.equal(result.body.pin_is_default, true);
+  assert.equal(result.body.must_change_pin, false);
+});
+
 test("daftar nama: hanya employee_id, name, locked", async () => {
   const hash = await realHash();
   const admin = fakeAdmin({
@@ -687,8 +721,8 @@ test("daftar nama: hanya employee_id, name, locked", async () => {
       if (name === "private_device_employees") {
         return {
           data: [
-            { employee_id: EMP, name: "Kasir", locked: false, user_id: "x" },
-            { employee_id: "y", name: "Gudang", locked: true },
+            { employee_id: EMP, name: "Kasir", locked: false, pin_is_default: true },
+            { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false },
           ],
           error: null,
         };
@@ -701,8 +735,8 @@ test("daftar nama: hanya employee_id, name, locked", async () => {
     status: 200,
     body: {
       employees: [
-        { employee_id: EMP, name: "Kasir", locked: false },
-        { employee_id: "y", name: "Gudang", locked: true },
+        { employee_id: EMP, name: "Kasir", locked: false, pin_is_default: true },
+        { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false },
       ],
     },
   });

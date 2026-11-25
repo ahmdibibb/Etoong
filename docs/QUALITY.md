@@ -940,6 +940,72 @@ Temuan maintenance 23 November 2026 yang sengaja belum dikerjakan:
 - **Konsistensi kode.** 79 file Dart belum sesuai `dart format` (sengaja tidak diformat massal). Ada 1.083 literal `Color(0x…)` dengan 159 nilai di luar `AppColors`.
 - **Repo.** `design-saya.zip` (49,6 MB) dan `referensi_design.zip` (4,5 MB) ter-track; menghapusnya tidak mengecilkan history. History Git memuat JWT `anon` dari dua project Supabase lama (`okuvxjxstvafytlpczpe`, `fxytkkgbxurqxwgqhewm`), bukan project aktif dan bukan `service_role`; periksa RLS atau hapus project lama itu bila masih hidup.
 
+## H1a PIN bawaan 123456 (lokal, 25 November 2026)
+
+Status: `implemented` dan `verified locally` untuk server dan Edge Function.
+Flutter (H1b) belum dikerjakan. Migration:
+`20261124000000_phase2_20_default_pin.sql`, SHA-256 saat ini
+`2908139497A792EB658E890A9F3C59C07217B5653AA5EE4465AAEF2926A07602`.
+Tidak ada commit, push, deploy, atau akses hosted.
+
+### Verifikasi H1a pertama
+
+| Gate | Hasil |
+|---|---|
+| `flutter analyze` | `No issues found!` (86,3 detik) |
+| `flutter test` | 1.316 lulus, 0 gagal, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 525 lulus, 0 gagal (baseline 513) |
+| `npm run test:functions` | 62 lulus, 0 gagal (baseline 56) |
+| `npm --prefix supabase/tests run build:fresh` | PASS, 42 tabel, 205 fungsi (baseline 202) |
+| `npm --prefix supabase/tests run smoke:fresh` | PASS: shift, penjualan, saved order, stok 10→7, ledger |
+| `git diff --check` | Exit 0; hanya peringatan CRLF Git di Windows |
+| `npm test` (`tool/verify.sh`) | Tidak dapat dijalankan di lingkungan ini: `/mnt/c/flutter/bin/internal/shared.sh` berisi CRLF sehingga `flutter analyze`/`flutter test` di dalam skrip gagal sebelum menguji kode. Gate yang sama dijalankan langsung dari PowerShell dan lulus di atas. |
+
+Bukti merah lalu hijau:
+
+- `phase2_20_default_pin.test.mjs` awalnya 12 gagal, 0 lulus. Setelah migration
+  dan Edge diubah: 10 lulus, 2 gagal (`private_device_employees` masih
+  menampilkan Owner tersembunyi; fixture transaksi melewati trigger
+  register/shift). Setelah perbaikan query dan fixture: 12/12 lulus.
+- `phase2_pin_server.test.mjs` merah karena `get_my_pin_status` menambah
+  `is_default`, `set_employee_pin` berhenti memakai PIN pilihan, dan replay
+  migration lama bentrok dengan parameter default baru. Signature
+  dipertahankan tanpa default, ekspektasi status diperbarui, dan reset diuji
+  dengan 123456: 23/23 lulus.
+- `phase2_15_employee_accounts.test.mjs` merah karena overload 7/5 argumen
+  dihapus dan `must_change_pin` kini `false`. Test memakai 8/6 argumen dengan
+  `FALSE`; status `list_team_members` diuji dengan mengubah `must_change`.
+- `migration_integrity.test.mjs` merah karena daftar urutan belum memuat
+  migration baru; ditambahkan di akhir.
+- `phase2_role_enforcement.test.mjs` merah karena `create_employee` menolak
+  PIN lemah; PIN uji diganti `246810`.
+
+Test baru mencakup: PIN awal karyawan tanpa PIN, PIN ketikan Owner tidak wajib
+ganti, tujuh pola PIN lemah, ganti/pulihkan PIN, reset akun dan karyawan tanpa
+akun, `ensure_owner_default_pin` idempoten dan menolak non-Owner, daftar
+perangkat dengan `pin_is_default` dan `show_owner_in_pos`, serta log
+`pin.default_used` saat bukti PIN bawaan dikonsumsi.
+
+### Revisi reset PIN
+
+Sebelum revisi SQL: 14 lulus, 5 gagal. Reset kosong dan panggilan bernama
+kedua RPC akun sebagai `service_role` tanpa `p_is_default` sudah lulus.
+Yang gagal: reset dengan PIN kuat dan penolakan PIN lemah pada kedua RPC
+reset, serta warning saat log `pin.default_used` gagal. Setelah revisi:
+19 lulus, 0 gagal. Uji warning juga memastikan reset berhasil dan bukti PIN
+tetap dikonsumsi.
+
+Putaran pertama suite penuh: 528 lulus, 4 gagal, termasuk dua kegagalan
+induk. Daftar grant kolom belum memuat `show_owner_in_pos` dan fixture audit
+reset memakai PIN berurutan. Ekspektasi grant dan PIN fixture diperbarui;
+tidak ada perubahan aturan SQL karena dua kegagalan itu. Hasil pengulangan:
+532 lulus, 0 gagal, naik dari 525 pada laporan H1a pertama.
+
+Gate lain pada revisi ini: `flutter analyze` tanpa isu (5,8 detik);
+`flutter test` 1.316 lulus, 0 gagal, 18 dilewati; `test:functions` 62 lulus,
+0 gagal; `build:fresh` lulus (42 tabel, 205 fungsi), `smoke:fresh` lulus
+(stok 10 → 7), dan `git diff --check` lulus. Tidak ada perubahan Flutter.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.

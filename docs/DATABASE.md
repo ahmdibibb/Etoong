@@ -369,6 +369,44 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
 - Keterbatasan: verifikasi hosted di atas adalah test SQL/HTTP langsung. Klik nyata pada perangkat Android belum dilakukan.
 - Smoke jalur tulis M2C/M3 hosted sudah dijalankan 2026-11-12: buka shift, penjualan tunai 110000, pengeluaran 25000, kas masuk 50000, tutup shift dengan selisih -1000. Semua trigger insert/close berhasil, rekonsiliasi shift `balanced = true`, isolasi tenant runtime terbukti (tenant lain 0 baris), dan non-member ditolak `42501`. Sisa data permanen: 1 transaksi, 1 item, 1 shift, 1 movement, 1 pengeluaran, 6 entri ledger, 4 baris idempotency, 7 baris activity log. Trigger void dan delete pengeluaran belum dijalankan pada smoke.
 
+### PIN bawaan 123456 (H1a, 25 November 2026)
+
+`20261124000000_phase2_20_default_pin.sql` menambahkan:
+
+- `user_pins.is_default BOOLEAN NOT NULL DEFAULT FALSE`: penanda PIN masih
+  bawaan 123456. Baris lama tetap `FALSE`, tanpa backfill (K2).
+- `pin_proofs.used_default_pin` dan `pin_proofs.store_id`: PIN yang diverifikasi
+  saat bukti dibuat dan cabang aktif saat itu. `private_consume_pin_proof`
+  menulis `pin.default_used` bila `used_default_pin` benar dan `store_id` tidak
+  NULL. Kegagalan log memunculkan warning dengan SQLSTATE dan SQLERRM tanpa
+  menggagalkan aksi utama.
+- `stores.show_owner_in_pos BOOLEAN NOT NULL DEFAULT TRUE`: kolom pengaturan
+  (pola `auto_lock_minutes`), grant `UPDATE` kolom, dan trigger log
+  `store.settings_updated`. `private_device_employees` menyembunyikan Owner bila
+  `FALSE`.
+- `private_is_weak_pin(text)`: menolak enam angka sama dan urutan naik/turun.
+  Berlaku untuk PIN yang dipilih di `set_my_pin`, `change_my_pin`,
+  `recover_my_pin`, `create_employee`, `set_employee_pin`, dan `reset_user_pin`.
+- `get_my_pin_status()` mengembalikan `is_default`; `verify_my_pin` menyimpan
+  penanda bawaan dan `current_store_id()` ke bukti.
+- `ensure_owner_default_pin()`: idempoten, hanya Owner toko aktif, hanya bila
+  belum ada hash, tidak menimpa PIN yang ada.
+- `create_employee(p_name, p_pin)`: PIN kosong/NULL menjadi 123456,
+  `pin_must_change = FALSE`. Kedua argumen tetap wajib dikirim.
+- `set_employee_pin` dan `reset_user_pin` tetap memerlukan bukti `reset_pin`.
+  PIN kosong/NULL memakai 123456; PIN yang diisi harus 6 digit dan tidak lemah.
+  Reset selalu menetapkan `must_change = TRUE`. Respons dan log menandai
+  `is_default` sesuai PIN yang dipakai; untuk akun, penanda juga disimpan di
+  `user_pins`.
+- `create_employee_account` menjadi 8 argumen dan `link_employee_account`
+  6 argumen, dengan `p_is_default BOOLEAN DEFAULT FALSE`; overload lama dihapus.
+  Default `FALSE` menjaga pemanggil lama yang tidak mengirim penanda.
+- `private_device_login_subject` mengembalikan `pin_is_default`;
+  `private_device_employees` mengembalikan kolom `pin_is_default`.
+- Edge Function `create-employee` dan `migrate-employee`: `initial_pin` opsional
+  (kosong → hash 123456, `p_is_default = true`), PIN ketikan lemah ditolak
+  `400` sebelum Auth/RPC. `device-login` meneruskan `pin_is_default`.
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

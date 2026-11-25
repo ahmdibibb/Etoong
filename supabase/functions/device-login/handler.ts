@@ -214,6 +214,7 @@ export async function handler(
       expires_at: session.expires_at,
       store_id: storeId,
       must_change_pin: subjectData.must_change === true,
+      pin_is_default: subjectData.pin_is_default === true,
     },
   };
 }

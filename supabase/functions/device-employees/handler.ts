@@ -50,6 +50,7 @@ export async function handler(
           employee_id: item.employee_id,
           name: item.name,
           locked: item.locked === true,
+          pin_is_default: item.pin_is_default === true,
         };
       }),
     },

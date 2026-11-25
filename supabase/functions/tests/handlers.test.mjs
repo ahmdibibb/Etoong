@@ -50,7 +50,7 @@ function createBody(extra = {}) {
     employee_id: EMP,
     full_name: "Kasir Baru",
     role: "cashier",
-    initial_pin: "123456",
+    initial_pin: "246810",
     ...extra,
   };
 }
@@ -277,6 +277,59 @@ test("create: bukti PIN yang ditolak tidak menghapus akun internal yang dipakai 
   assert.ok(!admin.calls.some((call) => call.kind === "deleteUser"));
 });
 
+test("create: initial_pin kosong memakai 123456 dan p_is_default true", async () => {
+  const hashed = [];
+  const admin = fakeAdmin({
+    rpc(name) {
+      if (name === "check_employee_exists") return { data: false, error: null };
+      if (name === "create_employee_account") {
+        return { data: { employee_id: EMP }, error: null };
+      }
+      return { data: null, error: null };
+    },
+  });
+  const result = await create(
+    { actorId: ACTOR, body: createBody({ initial_pin: undefined }) },
+    { admin, hashPin: async (pin) => { hashed.push(pin); return "hashed"; } },
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual(hashed, ["123456"]);
+  const rpc = admin.calls.find((call) => call.name === "create_employee_account");
+  assert.equal(rpc.payload.p_is_default, true);
+  assert.ok(!JSON.stringify(result.body).includes("123456"));
+});
+
+test("create: PIN ketikan Owner tidak ditandai bawaan", async () => {
+  const hashed = [];
+  const admin = fakeAdmin({
+    rpc(name) {
+      if (name === "check_employee_exists") return { data: false, error: null };
+      if (name === "create_employee_account") {
+        return { data: { employee_id: EMP }, error: null };
+      }
+      return { data: null, error: null };
+    },
+  });
+  await create(
+    { actorId: ACTOR, body: createBody({ initial_pin: "246810" }) },
+    { admin, hashPin: async (pin) => { hashed.push(pin); return "hashed"; } },
+  );
+  assert.deepEqual(hashed, ["246810"]);
+  const rpc = admin.calls.find((call) => call.name === "create_employee_account");
+  assert.equal(rpc.payload.p_is_default, false);
+});
+
+test("create: PIN lemah ketikan Owner ditolak sebelum Auth", async () => {
+  const admin = fakeAdmin();
+  const result = await create(
+    { actorId: ACTOR, body: createBody({ initial_pin: "123456" }) },
+    deps(admin),
+  );
+  assert.equal(result.status, 400);
+  assert.match(result.body.error, /terlalu mudah/i);
+  assert.equal(admin.calls.length, 0);
+});
+
 test("create: validasi klien menolak PIN dan employee_id salah", async () => {
   const admin = fakeAdmin();
   const badPin = await create(
@@ -324,7 +377,7 @@ test("migrate: izin diperiksa sebelum data karyawan dibaca", async () => {
     },
   });
   const result = await migrate(
-    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP, initial_pin: "123456" } },
+    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP, initial_pin: "246810" } },
     deps(admin),
   );
   assert.equal(result.status, 403);
@@ -342,12 +395,46 @@ test("migrate: already_linked baru dijawab setelah izin lolos", async () => {
     },
   });
   const result = await migrate(
-    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP, initial_pin: "123456" } },
+    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP, initial_pin: "246810" } },
     deps(admin),
   );
   assert.equal(result.status, 200);
   assert.equal(result.body.already_linked, true);
   assert.equal(admin.calls.filter((c) => c.kind === "createUser").length, 0);
+});
+
+test("migrate: initial_pin kosong memakai 123456 dan p_is_default true", async () => {
+  const hashed = [];
+  const admin = fakeAdmin({
+    rpc(name) {
+      if (name === "employee_link_state") {
+        return { data: { already_linked: false, name: "Lama" }, error: null };
+      }
+      if (name === "link_employee_account") {
+        return { data: { employee_id: EMP }, error: null };
+      }
+      return { data: null, error: null };
+    },
+  });
+  const result = await migrate(
+    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP } },
+    { admin, hashPin: async (pin) => { hashed.push(pin); return "hashed"; } },
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual(hashed, ["123456"]);
+  const rpc = admin.calls.find((call) => call.name === "link_employee_account");
+  assert.equal(rpc.payload.p_is_default, true);
+});
+
+test("migrate: PIN lemah ketikan Owner ditolak sebelum RPC", async () => {
+  const admin = fakeAdmin();
+  const result = await migrate(
+    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP, initial_pin: "123456" } },
+    deps(admin),
+  );
+  assert.equal(result.status, 400);
+  assert.match(result.body.error, /terlalu mudah/i);
+  assert.equal(admin.calls.length, 0);
 });
 
 test("migrate: kegagalan link menghapus akun baru", async () => {
@@ -363,7 +450,7 @@ test("migrate: kegagalan link menghapus akun baru", async () => {
     },
   });
   const result = await migrate(
-    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP, initial_pin: "123456" } },
+    { actorId: ACTOR, body: { store_id: STORE, employee_id: EMP, initial_pin: "246810" } },
     deps(admin),
   );
   assert.equal(result.status, 404);

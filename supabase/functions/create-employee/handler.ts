@@ -1,10 +1,13 @@
 import { isEmailExists, mapDbError } from "../_shared/errors.ts";
 import { deleteNewAuthUser } from "../_shared/compensation.ts";
 import {
+  DEFAULT_PIN,
   internalEmail,
   isPin,
   isUuid,
+  isWeakPin,
   randomPassword,
+  WEAK_PIN_MESSAGE,
   type EdgeResponse,
 } from "../_shared/http.ts";
 import {
@@ -28,7 +31,10 @@ export async function handler(
   const employeeId = body.employee_id;
   const fullName = typeof body.full_name === "string" ? body.full_name.trim() : "";
   const role = typeof body.role === "string" ? body.role.trim().toLowerCase() : "";
-  const initialPin = body.initial_pin;
+  const rawPin = typeof body.initial_pin === "string"
+    ? body.initial_pin.trim()
+    : "";
+  const useDefaultPin = rawPin.length === 0;
 
   if (!isUuid(storeId)) return { status: 400, body: { error: "store_id tidak valid" } };
   if (!isUuid(employeeId)) {
@@ -37,8 +43,11 @@ export async function handler(
   if (fullName.length === 0 || fullName.length > 100) {
     return { status: 400, body: { error: "Nama karyawan wajib 1-100 karakter" } };
   }
-  if (!isPin(initialPin)) {
+  if (!useDefaultPin && !isPin(rawPin)) {
     return { status: 400, body: { error: "PIN awal harus 6 digit" } };
+  }
+  if (!useDefaultPin && isWeakPin(rawPin)) {
+    return { status: 400, body: { error: WEAK_PIN_MESSAGE } };
   }
 
   const authorization = await deps.admin.rpc("authorize_employee_creation", {
@@ -98,7 +107,7 @@ export async function handler(
       app_metadata: { etoong_internal: true },
     });
     if (marked.error) throw marked.error;
-    pinHash = await deps.hashPin(initialPin);
+    pinHash = await deps.hashPin(useDefaultPin ? DEFAULT_PIN : rawPin);
   } catch {
     if (createdThisCall) await deleteNewAuthUser(deps.admin, authUserId);
     return { status: 500, body: { error: "Gagal menyiapkan akun karyawan" } };
@@ -112,6 +121,7 @@ export async function handler(
     p_employee_id: employeeId,
     p_auth_user_id: authUserId,
     p_initial_pin_hash: pinHash,
+    p_is_default: useDefaultPin,
   });
   if (rpc.error) {
     if (createdThisCall) await deleteNewAuthUser(deps.admin, authUserId);
