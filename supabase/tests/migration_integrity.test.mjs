@@ -86,6 +86,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261125000000_phase2_21_ensure_owner_pin_grant.sql',
     '20261126000000_phase2_22_device_auto_register.sql',
     '20261127000000_phase2_23_device_supervisor_flag.sql',
+    '20261128000000_phase2_24_shared_register_shift.sql',
   ];
   assert.deepEqual(files, expected);
 

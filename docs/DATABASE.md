@@ -134,6 +134,8 @@ Konsekuensi test: PGlite default kini memakai state final (Enforce aktif). Test 
 
 ## Koreksi shift dan sumber dana M2D
 
+Uraian ini mencatat kontrak awal M2D. Untuk pemilihan laci dan izin baca terbaru, lihat [laci bersama](#laci-bersama-h3r-a).
+
 `20261114000000_phase2_10_shift_correction_and_expense_source.sql` aktif di
 `migrations/` dan **sudah diterapkan** ke hosted `Etoong Dev` pada 15 November
 2026. SHA-256:
@@ -148,6 +150,8 @@ Paket bukti: `docs/PK01_M2D_DB_PUSH_REVIEW.md`.
 - `get_financial_report` dan `get_financial_day_summary` menambah `drawer_expenses`, `non_drawer_expenses`, dan `cash_remaining`; pembatalan menempel ke shift tempat dibukukan.
 
 ## Laporan tutup kasir PK-02
+
+Uraian ini mencatat kontrak awal PK-02. Syarat pembuka, alasan tambahan, dan pemilihan bukti PIN diperbarui di [laci bersama](#laci-bersama-h3r-a).
 
 `20261117000000_phase2_13_shift_close_report.sql` (Fase A dan Fase B,
 17 November 2026; **sudah di-push ke hosted `Etoong Dev`**). 906 baris. SHA-256:
@@ -446,9 +450,45 @@ memakai `service_role`. Tidak ada DML, tabel baru, perubahan RLS, atau fungsi ba
 
 `device-employees` meneruskan boolean itu dan `store_id` hasil pemeriksaan
 token. K5-email menggunakan `store_id` untuk memeriksa `stores.owner_id`
-dengan sesi terpisah, sebelum mengganti sesi aktif. K17 hanya memakai status
-register terpilih; D2 tetap ditangani oleh aturan satu shift terbuka per
-pengguna saat `open_cash_shift_v2`. Lihat [paket review H3](H3_DB_PUSH_REVIEW.md).
+dengan sesi terpisah, sebelum mengganti sesi aktif. Pada H3, K17 hanya memakai
+status register terpilih, dan D2 masih membatasi satu shift terbuka per
+pengguna. D20 mengganti aturan ini. Lihat [paket review H3](H3_DB_PUSH_REVIEW.md).
+
+### Laci bersama (H3R-a)
+
+`20261128000000_phase2_24_shared_register_shift.sql` menerapkan D20 secara lokal,
+belum diterapkan di hosted. Satu shift terbuka per register; indeks per pembuka
+dihapus. Login, cabang aktif, register aktif, dan `pos.sell` tetap diperiksa saat
+jual; `transactions.cashier_id` tetap orang yang login. `opened_by` dan
+`closed_by` tetap dicatat. Kas masuk/keluar tetap perlu `shift.cash_movement`.
+
+- `preview_shift_close` dan `close_cash_shift_v3`: `shift.close` di cabang
+  aktif. Penutupan memakai bukti `close_shift` sekali pakai, atau
+  `force_close_shift` bila bukti biasa tidak tersedia. Alasan tambahan lama
+  opsional dan tetap dicatat bila diisi. Alasan selisih tetap wajib bila ada
+  selisih; laporan tutup tetap beku. `closed_at` diambil setelah kunci laci
+  diperoleh agar pengeluaran yang masuk laporan tidak dihitung sebagai
+  koreksi setelah tutup.
+- `get_active_cash_shift_v2`, `get_cash_shift_summary_v2`, dan
+  `get_shift_close_report`: data lengkap bagi `shift.open`, `shift.close`,
+  `reports.view`, atau `shift.manage`. Status aktif menambah `is_stale` bila
+  tanggal buka di Asia/Jakarta sebelum tanggal server hari ini. Pengguna tanpa
+  izin baca lengkap masih mendapat payload status minimal pada RPC aktif.
+  `ledger_check` hanya untuk `reports.view`.
+- `record_expense_v1` punya satu signature dengan `p_register_id UUID DEFAULT
+  NULL` di akhir; panggilan lama tetap cocok. Kedua sumber dana butuh laci
+  terbuka: register yang diminta, atau tepat satu laci terbuka di cabang bila
+  register tidak dikirim. Helper `resolve_expense_shift` tetap privat.
+- Penghapusan pengeluaran laci mengembalikan kas ke shift asal bila terbuka,
+  lalu ke shift terbuka di register asal, lalu ke satu-satunya laci terbuka di
+  cabang. Izin `expenses.manage` tetap. Void pasca-tutup mendahulukan laci
+  transaksi, bukan laci pembuka atau pelaku void.
+- Ledger dan trigger ledger, RLS tabel, snapshot laporan, dan
+  `get_cash_shift_summary` versi lama tidak berubah. `can_supervise` masih
+  tersedia untuk klien lama dan tidak lagi diperlukan oleh alur D20.
+
+Lihat [paket review `db push`](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md) untuk
+ACL sebelum/sesudah dan urutan rilis.
 
 ## Backup dan recovery
 

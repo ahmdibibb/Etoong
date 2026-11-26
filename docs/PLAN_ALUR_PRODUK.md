@@ -1,7 +1,7 @@
 # Plan dan Task Alur Produk Etoong
 
-**Versi:** 1.0, 25 November 2026
-**Sumber:** [docs/ALUR_PRODUK.md](ALUR_PRODUK.md), Revisi 3 (24 November 2026) dan Revisi 4 (25 November 2026). Pemeriksaan kode awal memakai `master` `28d79ae`; baseline P0 adalah `6594abb`.
+**Versi:** 1.1, 26 November 2026
+**Sumber:** [docs/ALUR_PRODUK.md](ALUR_PRODUK.md), Revisi 3–5. Pemeriksaan kode awal memakai `master` `28d79ae`; baseline P0 adalah `6594abb`.
 **Menggantikan:** `docs/plan_n_tasks.md` (master plan PK-01 sampai PK-08), dihapus di commit `6594abb`. Isinya masih bisa dibaca dengan `git show 28d79ae:docs/plan_n_tasks.md`. Pekerjaan yang belum selesai dari file itu dipindahkan ke bagian 6.
 
 Dokumen ini menjadi acuan saat mengerjakan alur produk baru. Isinya: aturan paket, keputusan yang dipakai, urutan paket, task per paket, keputusan yang masih terbuka, format laporan, dan tabel pelacakan. Alasan produk (apa dan mengapa) ada di draf alur produk. Dokumen ini merujuk nomor bagiannya, misalnya "draf 3.4".
@@ -39,7 +39,7 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 1. **Satu paket, satu tujuan.** Kerjakan hanya task paket itu. Temuan lain dicatat di laporan, tidak dikerjakan.
 2. **HP dan tablet wajib.** Setiap layar yang dibuat atau diubah harus lolos HP dan tablet, portrait dan landscape, text scale 1.0, 1.5, dan 2.0, tanpa overflow. Tambahkan test layout di `test/layout/`. Target sentuh minimal 48 dp.
 3. **Skill wajib:** `brainstorming` sebelum merancang, `ponytail` untuk perubahan terkecil yang menyelesaikan task, `antislop` untuk kode, komentar, dan teks layar, serta `ui-ux-pro-max` untuk setiap layar atau komponen. Sebutkan di laporan skill mana yang dipakai di task mana.
-4. **Database:** paling banyak satu migration baru per paket atau sub-paket, forward-only. Dilarang mengubah migration yang sudah ada. Nama file melanjutkan urutan terakhir (`20261126000000_phase2_22_device_auto_register.sql`), jadi migration berikutnya `20261127000000_phase2_23_<nama>.sql`. Perbarui array `expected` di `supabase/tests/migration_integrity.test.mjs` dan daftar objek di `supabase/tests/build_fresh_setup.mjs`. File test baru ditambahkan ke `test:phase2` dan `test:pglite` di `supabase/tests/package.json`.
+4. **Database:** paling banyak satu migration baru per paket atau sub-paket, forward-only. Nama migration melanjutkan timestamp dan nomor migration terakhir. Dilarang mengubah migration yang sudah ada. Perbarui array `expected` di `supabase/tests/migration_integrity.test.mjs` dan daftar objek di `supabase/tests/build_fresh_setup.mjs`. File test baru ditambahkan ke `test:phase2` dan `test:pglite` di `supabase/tests/package.json`.
 5. **Fungsi yang didefinisikan ulang** harus mulai dari versi terakhirnya, bukan versi lama. Cari dengan `Select-String -Path supabase\migrations\*.sql -Pattern "FUNCTION public\.<nama>\("`, lalu pakai file dengan timestamp terbesar. Pertahankan `REVOKE` dan `GRANT`.
 6. **Hosted:** dilarang `db push`, `migration repair`, `db reset`, deploy Edge Function, mengubah secret atau pengaturan Auth, dan mutasi data hosted tanpa approval eksplisit PO untuk tindakan itu. Urutan database: backup, preflight, dry-run, approval, push, verifikasi. Urutan rilis: database dulu, lalu Edge Function, lalu build aplikasi.
 7. **Izin** selaras di empat tempat: matriks Blueprint 3.4, seed migration, `lib/config/permissions.dart`, dan test (`supabase/tests/role_permissions_parity.test.mjs`).
@@ -52,29 +52,27 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 14. **Referensi desain:** ikuti alur dan praktik UX majoo (screenshot PO). Jangan salin merek, aset, atau teks promosinya.
 15. **Ambiguitas produk:** tanya PO, jangan menebak. Keputusan teknis kecil boleh diambil; catat alasannya di laporan.
 16. **Jangan mengklaim** `deployed`, `device tested`, `UAT passed`, atau `production ready` sebelum terbukti.
+17. **Nama file baru (H3R dan seterusnya):** jelaskan isinya, bukan nama paket atau ID task. Contoh: `20261128000000_phase2_24_shared_register_shift.sql`, `phase2_24_shared_register_shift.test.mjs`, dan `SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md`. Jangan ganti nama migration atau test lama.
 
 ---
 
 ## 3. Keputusan yang dipakai
 
-### 3.1 Keputusan PO dari alur produk (Revisi 3 dan 4)
+### 3.1 Keputusan PO dari alur produk (Revisi 3–5)
 
 | ID | Keputusan | Draf |
 |---|---|---|
 | D1 | Owner tetap ada dan bisa berjualan. [PO, 25 November 2026] Owner tampil di daftar PIN cabang secara default dan bisa mematikan "Tampilkan saya di kasir". Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Owner masuk ke dashboard dengan tombol ke POS; Kasir langsung ke POS. Belum diimplementasi; dikerjakan di L1. | 1, 2, 3.2 |
 | D4 | [PO, 25 November 2026] Tanpa serah terima. Setelah tutup dan cetak, Keluar Kasir kembali ke Pilih Karyawan + PIN; modal awal berikutnya tetap Rp0 dan diisi sendiri. K6 tidak berlaku. | 5.5 |
-| D2 | [PO, 25 November 2026] Saat Buka Kasir, satu orang hanya boleh punya satu shift terbuka di seluruh usaha. Tidak mengubah perilaku server. | 4.2, 5.3 |
+| D20 | [PO, 26 November 2026] Model B: satu shift terbuka per laci, bukan per orang. Pemegang `pos.sell` di cabang bisa menjual dengan identitas sendiri. Pemegang `shift.close` termasuk Kasir boleh Tutup Kasir. Keluar dan gantian tidak menutup laci. Kasir kemarin tetap terbuka dan diberi banner, memakai tanggal Jakarta dari server. Buka Kasir tetap popup satu ketukan; kas masuk/keluar pindah ke Rekap Kas. K7 opsi b; K15 tetap berlaku. | 3.5, 3.6, 4.2, 5.3–5.5 |
+| Gugur | D2 (batas per usaha), D17, D18 Opsi C, K5, K5-impl, K5-email, dan K17 diganti D20. | Revisi 5 |
 | D9 | PIN bawaan 123456 tidak wajib diganti; aturan PIN lemah hanya untuk PIN baru | 3.4 |
 | D9b | Owner juga memakai 123456 | 3.4 |
 | D12 | Perangkat yang dipakai Owner untuk Masuk selalu terhubung otomatis; bisa dicabut | 3.3 |
 | D16 | Outlet tambahan dipasang dengan kode pasang (6 karakter, 48 jam) | 4.1 |
-| D17 | Keluar Kasir tidak bisa melewati tutup kasir. Untuk kasus pengguna yang tidak hadir, lihat K5. | 3.6 |
-| D18 | Opsi C: kunci layar untuk istirahat; tutup kasir untuk gantian. D4 membatalkan serah terima. | 3.5, 3.6, 5.4, 5.5 |
 | — | Nama perangkat "Perangkat N · [nama usaha]" | 3.3 |
 | — | Void boleh dengan PIN bawaan asal alasan diisi | 3.4 |
 | — | Modal awal opsional, default 0 | 5.3 |
-| — | Shift milik orang yang masuk dengan PIN | 5.3 |
-| — | Batas 24 jam hanya untuk pengingat, bukan penutupan otomatis | 5.3 |
 | K0 | [PO, 25 November 2026] Alur dan plan pindah ke `docs/ALUR_PRODUK.md` dan `docs/PLAN_ALUR_PRODUK.md` agar tercatat di git. | 14 |
 | D9c | [PO, 25 November 2026] Reset memakai 123456 bila PIN dikosongkan, atau memakai PIN 6 digit yang dipilih bila tidak lemah. Pengguna harus mengganti PIN saat masuk berikutnya. Server: H1a; aplikasi: H1b. | 3.4, 3.7 |
 | K1 | [PO, 25 November 2026] PIN awal yang diketik Owner tidak memaksa pengguna mengganti PIN. Hanya reset yang memaksa ganti PIN. Belum diimplementasi; dikerjakan di H1. | 3.4 |
@@ -82,9 +80,7 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 | K3 | [PO, 25 November 2026] Perangkat pertama terhubung tanpa kata sandi ulang hanya jika pemanggil adalah Owner, usaha belum punya perangkat aktif, dan setup cabang selesai kurang dari 30 menit. Di luar itu disyaratkan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Direvisi K14: lingkupnya per usaha, bukan per cabang. Diimplementasi lokal di H2. | 3.3 |
 | K14 | [PO, 25 November 2026] Pengecualian kata sandi K3 berlaku untuk seluruh usaha: bila usaha sudah punya perangkat aktif di cabang mana pun, perangkat baru di cabang lain tetap butuh kata sandi segar. Diimplementasi lokal di H2. | 3.3 |
 | K4 | [PO, 25 November 2026] Setelah perangkat terhubung, tutup sesi email lalu buka Pilih Karyawan + PIN. Diimplementasi lokal di H2. | 3.3 |
-| K5 + K5-impl | [PO, 25 November 2026] PIN pengguna aktif membuka kunci. Bila shift di register ini masih terbuka, **Bukan [nama]?** menerima PIN Pemilik atau peran dengan `shift.manage`. Pengawas langsung masuk sebagai dirinya; shift lama tetap terbuka dan bisa ditutup paksa. Tanpa shift sendiri di register ini, pergantian tetap bebas. | 3.5, 3.6 |
 | K15 | [PO, 25 November 2026] Sesi yang dipulihkan saat aplikasi dibuka di perangkat bertoken langsung terkunci. Saat offline, tunggu online untuk membuka kunci. Login baru dan sesi tanpa token tidak ikut dikunci. | 3.5 |
-| K17 | [PO, 25 November 2026] Keluar Kasir hanya memeriksa shift di laci perangkat ini. Shift di register atau cabang lain tidak menghalangi keluar dan tetap terbuka. | 3.6 |
 | D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dengan PIN yang sama. Server masih membatasi Kasir ke satu cabang. Belum diimplementasi; dikerjakan di H6a. | 4.1, 12 |
 | K2 | [PO, 25 November 2026] Baris `user_pins` lama tidak ditandai PIN bawaan; semua baris lama `is_default = false`. Belum diimplementasi; dikerjakan di H1. | 7 |
 | K13 | [PO, 25 November 2026] Setelah reset, pengguna masuk dengan PIN hasil reset lalu langsung mengikuti gate `needsPinChange` ke `/change-pin`, tanpa pengingat Ganti/Nanti. Gate dikerjakan di H1b. | 3.4, 3.7 |
@@ -113,7 +109,7 @@ P0.T1 menyelaraskan Blueprint dan PRD dengan keputusan ini. Perilaku saat ini ti
 | PIN awal ditetapkan Pemilik dan wajib diganti saat pertama masuk (D-13) | Blueprint v0.19 baris 86, 206, 231, 496; matriks baris 46 | D9, D9b, K1. Wajib ganti hanya setelah reset (D9c) |
 | Owner membuat PIN sendiri di `/set-pin` saat setup | PK-05b.T6 | D9b: Owner otomatis 123456 |
 | Perangkat didaftarkan manual oleh Pemilik dengan kata sandi | master plan bagian 3, PK-06c.T1 | D12: terhubung otomatis setelah setup atau Masuk (H2), dan kode pasang (H5) |
-| Layar kunci menampilkan "Ganti pengguna" | PK-06c.T5 | D18 C: layar kunci untuk orang yang sama (H3, dengan K5) |
+| Pergantian orang mensyaratkan tutup kasir atau izin pengawas | H3, D18 C dan K5 | D20: sesi pengguna dan laci dipisahkan. K15 tetap berlaku. |
 | Kasir hanya boleh ditugaskan di satu cabang (D-08) | PK-06b | D15 (H6a); batas server tetap berlaku sampai H6a |
 
 ---
@@ -121,7 +117,7 @@ P0.T1 menyelaraskan Blueprint dan PRD dengan keputusan ini. Perilaku saat ini ti
 ## 4. Peta paket dan urutan
 
 ```text
-P0 -> H1 -> H2 -> H3 -> H4 -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
+P0 -> H1 -> H2 -> H3 -> H3R-a -> H3R-b -> H4 -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
 ```
 
 Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu, selagi data masih data uji. PO boleh menukar urutan selama kolom "Bergantung pada" dihormati. Contohnya, L1 bisa dikerjakan sebelum H5, karena L1 tidak bergantung pada H5.
@@ -132,7 +128,9 @@ Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu,
 | **H1** | PIN bawaan 123456 | 3.4, 3.7 | Migration + Edge Function | P0 | Besar |
 | **H2** | Perangkat terhubung otomatis | 3.1–3.3, 3.7, 11 | Migration | H1 | Sedang |
 | **H3** | Sesi kasir: drawer, Keluar Kasir, kunci layar | 3.5, 3.6, 5.4, 5.5 | Migration + Edge `device-employees` | H2 | Besar |
-| **H4** | Register per perangkat dan pesan shift terbuka | 4.2, 5.3 | Migration + Edge Function | H3 | Sedang |
+| **H3R-a** | Laci bersama di server | 4.2, 5.3–5.5 | Migration | H3 | Sedang |
+| **H3R-b** | Alur laci bersama di aplikasi | 3.5, 3.6, 5.3–5.5 | Tidak | H3R-a | Sedang |
+| **H4** | Register per perangkat dan satu pintu Buka Kasir | 4.2, 5.3 | Migration + Edge Function | H3R-b | Sedang |
 | **H5** | Kode pasang perangkat | 4.1 tahap B | Migration + Edge Function baru | H2 | Besar |
 | **H6a** | Kasir di lebih dari satu cabang | 4.1, 12 (D15) | Migration | H4 | Sedang |
 | **H6b** | Wizard cabang baru dan salin katalog | 4.1 tahap A | Migration | H6a, H5 | Besar |
@@ -261,6 +259,8 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 
 ### H3: Sesi kasir: drawer, Keluar Kasir, kunci layar
 
+Riwayat H3. Untuk aturan aktif setelah D20, lihat H3R. K15 tetap berlaku.
+
 **Tujuan:** istirahat mengunci layar tanpa menutup shift. Keluar Kasir wajib menutup shift sendiri pada laci perangkat ini; setelah tutup tidak ada serah terima.
 **Draf:** 3.5, 3.6, 5.4, 5.5. **Keputusan:** D2, D4, D17, D18 Opsi C, K5-impl, K5-email, K15, K17. K6 tidak berlaku.
 
@@ -281,32 +281,38 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 
 ---
 
-### H4: Register per perangkat dan pesan shift terbuka
+### H3R: Laci bersama (D20)
 
-**Tujuan:** register ditentukan perangkat, bukan dipilih ulang. Bila Buka Kasir ditolak karena D2, pesan menunjukkan lokasi shift sebelumnya dan cara menutupnya.
-**Draf:** 4.2, 4.4, 5.3, D2, D3.
-**Keputusan sebelum mulai:** D3, K7. D2 sudah diputuskan: satu shift terbuka per orang di seluruh usaha.
+**Tujuan:** buka dan tutup sekali per laci. Ganti orang tanpa memutus penjualan atau menghilangkan nama pelaku transaksi.
 
-**Kondisi sekarang:**
-- `open_cash_shift_v2` menolak bila orang itu punya shift terbuka di mana pun (`phase3_register_expand.sql:848-852`).
-- Unique index `idx_cash_shifts_one_open_per_cashier ON cash_shifts (opened_by) WHERE status = 'open' AND opened_by IS NOT NULL` (`phase3_register_foundation.sql:282`) menegakkan hal yang sama di tingkat tabel.
-- `registered_devices` tidak punya `register_id`. Register dipilih per perangkat lewat `selectedRegisterProvider` (`register_provider.dart`).
-- `resolve_active_shift_v2` sudah memfilter cabang, register, dan pemilik shift, jadi tidak perlu diubah.
+**H3R-a: server**
 
-**Server: migration setelah `phase2_23_device_supervisor_flag`**
-- [ ] **H4.T1** Pesan penolakan Buka Kasir menyebut cabang dan jam buka shift yang masih terbuka, plus arahan Tutup paksa oleh Manajer atau Pemilik. Aturan dan indeks satu shift per orang tetap.
-- [ ] **H4.T3** `registered_devices.register_id UUID NULL`, dengan FK ke register di cabang yang sama (trigger atau FK komposit). `register_device` mengisinya sesuai K7.
-- [ ] **H4.T4** RPC `set_device_register(p_device_id, p_register_id)` untuk Owner dan Manajer. Pilih izin yang sudah ada (usulan `shift.manage`), lalu selaraskan di empat tempat (aturan 7).
-- [ ] **H4.T5** `private_device_lookup` dan respons `device-login` membawa `register_id`. Perbarui Edge Function dan test-nya.
+Implementasi dan gate lokal tercatat di [QUALITY](QUALITY.md#h3r-a-laci-bersama-di-server-fase-a); kotak centang menunggu review PO.
 
-**Flutter**
-- [ ] **H4.T6** `selectedRegisterProvider` memakai register perangkat bila ada. Dropdown register hanya untuk `shift.manage`; peran lain melihat nama register saja. Bila perangkat belum punya register (K7), sheet Buka Kasir meminta pilih register sekali, lalu Manajer atau Owner bisa menetapkannya di Pengaturan › Perangkat.
-- [ ] **H4.T7** Satu pintu buka kasir: kartu buka shift di menu Shift Kasir (`cash_shift_screen.dart:82`, `cash_shift_open_card.dart`) diganti tautan "Buka kasir dari POS". Menu Shift Kasir menjadi riwayat dan tutup paksa.
-- [ ] **H4.T8** Pengaturan › Perangkat: tampilkan dan ubah register perangkat.
-- [ ] **H4.T9** Test PGlite: shift kedua orang yang sama ditolak di cabang yang sama maupun cabang lain; register beda cabang ditolak di FK; `set_device_register` per peran. Test Edge untuk `register_id`. Test Flutter untuk pesan penolakan, dropdown per peran, dan satu pintu. Test layout.
-- [ ] **H4.T10** Dokumen dan paket review `db push` (migration lalu `device-login`).
+- [ ] **H3R-a.T1** Checkout dan kas masuk/keluar mengikuti laci, bukan pembuka. Pertahankan `cashier_id` pelaku, isolasi cabang, dan indeks satu shift per register; lepas indeks per orang.
+- [ ] **H3R-a.T2** Baca ringkasan dan laporan sesuai izin cabang. Hitung `is_stale` dari tanggal Jakarta. Tutup dengan `shift.close` dan bukti PIN; terima `force_close_shift` untuk build lama.
+- [ ] **H3R-a.T3** Pengeluaran memilih register yang dikirim atau satu-satunya laci terbuka; void dan pengembalian kas mendahulukan laci asal. Ledger tidak berubah.
+- [ ] **H3R-a.T4** Uji PGlite merah lalu hijau, perbarui regresi lama dan ekspektasi skrip hosted (cek sintaks saja). Jalankan gate lokal.
+- [ ] **H3R-a.T5** Selaraskan dokumen dan siapkan [paket review `db push`](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md). Fase A tanpa akses hosted. Rilis migration sebelum build H3R-b.
 
-**Syarat selesai:** penolakan D2 menyebut cabang dan jam buka beserta arahan tutup paksa. Kasir tidak memilih register sendiri di perangkat yang sudah punya register.
+**H3R-b: Flutter (belum dikerjakan)**
+- [ ] **H3R-b.T1** POS dan drawer memakai status laci. Pertahankan popup Buka Kasir satu ketukan dan tampilkan banner bila kasir kemarin belum ditutup.
+- [ ] **H3R-b.T2** Keluar Kasir dan ganti pengguna tidak memerlukan penutupan atau pengawas. K15 tetap. Tutup Kasir sekali dengan PIN bagi pemegang `shift.close`, tanpa alur Tutup Paksa terpisah.
+- [ ] **H3R-b.T3** Pindahkan kas masuk/keluar ke Rekap Kas dan teruskan register terpilih saat mencatat pengeluaran. Uji HP dan tablet sesuai bagian 2.
+
+**Di luar lingkup H3R:** register per perangkat (H4) dan dashboard shift menggantung (L2).
+
+---
+
+### H4: Register per perangkat dan satu pintu Buka Kasir
+
+**Draf:** 4.2, 4.4, 5.3, D3, K7 opsi b. Tidak ada lagi pembatasan per orang atau pesan D2.
+
+- [ ] **H4.T3** Server: `registered_devices.register_id` mengacu ke register cabang yang sama. `register_device` mengikuti K7 opsi b.
+- [ ] **H4.T4** Server: RPC `set_device_register(p_device_id, p_register_id)` untuk Owner dan Manajer; pakai izin yang sudah ada.
+- [ ] **H4.T5** `private_device_lookup` dan respons `device-login` membawa `register_id`.
+- [ ] **H4.T7** Satu pintu Buka Kasir. Kartu di menu Shift Kasir mengarahkan ke Buka Kasir di POS; menu itu untuk riwayat.
+- [ ] **H4.T9–T10** Uji FK dan izin penetapan, respons Edge, dan satu pintu (HP/tablet). Siapkan review `db push` sebelum deploy `device-login`.
 
 ---
 
@@ -316,7 +322,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 **Draf:** 4.1 tahap B, D16.
 **Keputusan sebelum mulai:** K8.
 
-**Server: migration `phase2_24_device_pairing_codes`**
+**Server: migration `device_pairing_codes`, nomor mengikuti migration terakhir**
 - [ ] **H5.T1** Tabel `device_pairing_codes`: `id`, `store_id`, `code_hash`, `created_by`, `created_at`, `expires_at` (48 jam), `consumed_at`, `consumed_device_id`, `revoked_at`. RLS tertutup; akses hanya lewat RPC dan Edge Function.
 - [ ] **H5.T2** RPC `create_pairing_code(p_store_id)`: hanya Owner, dengan kata sandi segar bila K8 = ya. Kode 6 karakter dari alfabet tanpa huruf atau angka yang mirip (tanpa 0, O, 1, I, L), tidak peka huruf besar-kecil. Kode mentah dikembalikan sekali dan hanya hash-nya yang disimpan. Paling banyak 5 kode aktif per cabang. Ditambah RPC `list_pairing_codes` dan `revoke_pairing_code`.
 - [ ] **H5.T3** Fungsi privat untuk menukar kode: cek hash, belum kedaluwarsa, belum dipakai, belum dicabut, cabang aktif. Lalu buat perangkat (pakai ulang inti `register_device`, nama otomatis dari H2.T2, register dari H4), tandai kode terpakai dalam transaksi yang sama, dan catat di `store_activity_log`.
@@ -379,13 +385,12 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 
 ### L2: Shift menggantung dan dashboard Owner
 
-**Tujuan:** shift yang lupa ditutup terlihat oleh pemiliknya dan oleh Owner atau Manajer.
-**Draf:** 5.3 "Soal per 24 jam", 5.5, 10.
+**Tujuan:** Owner dan Manajer dapat melihat laci yang belum ditutup pada dashboard.
+**Draf:** 5.3 "Kasir kemarin belum ditutup", 5.5, 10.
 
-- [ ] **L2.T1** Migration `phase2_27_open_shift_overview`: RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pemilik shift, `opened_at`, dan `is_stale` yang dihitung di server (lebih dari 24 jam, atau dibuka sebelum tanggal hari ini Asia/Jakarta). Jangan memakai jam perangkat; jam emulator pernah mundur 10 hari.
-- [ ] **L2.T2** POS: bila shift milik pengguna `is_stale`, tampilkan banner "Shift kemarin belum ditutup" dengan tombol **Tutup Kasir**.
-- [ ] **L2.T3** Dashboard Owner dan Manajer: kartu "Shift berjalan" per cabang, yang menggantung ditandai merah, dengan tautan ke tutup paksa.
-- [ ] **L2.T4** Test PGlite (batas 24 jam, lewat tengah malam Jakarta, izin per peran, banyak cabang). Test Flutter dan layout.
+- [ ] **L2.T1** RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pembuka, `opened_at`, dan `is_stale` menurut tanggal server di Asia/Jakarta. Banner POS masuk H3R-b.
+- [ ] **L2.T3** Dashboard Owner dan Manajer: kartu laci yang masih terbuka per cabang dengan penanda bila dibuka sebelum hari ini dan tautan Tutup Kasir.
+- [ ] **L2.T4** Test PGlite (tengah malam Jakarta, izin, banyak cabang). Test Flutter dan layout.
 
 ---
 
@@ -421,7 +426,7 @@ Setiap paket berisi: tujuan, keputusan sebelum mulai, task, test, syarat selesai
 
 | ID | Isi | Kapan |
 |---|---|---|
-| **UAT** | Real-device smoke dan UAT per peran (T1 daftar perangkat dan printer acuan; T2 smoke per perangkat; T3 skenario per peran; T4 ukur kinerja; T5 uji identitas di perangkat; T6 catat temuan). Skenario: setup sampai PIN, Keluar Kasir, kunci layar, pergantian pengawas, kode pasang | Setelah H1–H4 dan L1, minimal |
+| **UAT** | Real-device smoke dan UAT per peran (T1 daftar perangkat dan printer acuan; T2 smoke per perangkat; T3 skenario per peran; T4 ukur kinerja; T5 uji identitas di perangkat; T6 catat temuan). Skenario: setup sampai PIN, Keluar Kasir, kunci layar, gantian di laci terbuka, kode pasang. | Setelah H1–H4 (termasuk H3R) dan L1, minimal |
 | **PK-09** | Offline cash POS (M4). [PO, 25 November 2026] Sejak H3 (K15), aplikasi yang dibuka saat offline tetap terkunci sampai online karena buka kunci memakai `verify_my_pin`. PK-09 mencakup buka kunci dan ganti pengguna offline dengan verifikasi PIN lokal (draf 3.5). | Setelah UAT |
 | **OPS-ROLLOUT.T1** | Rencana rollout per client (migration, Edge Function, pengaturan Auth) | Sebelum client pertama |
 | **PK-06b.T7 sisa** | [PO, 25 November 2026] Setuju: uji lama "Owner tanpa PIN harus membuat PIN" diganti dengan uji Owner lama tanpa PIN mendapat PIN bawaan tanpa menimpa PIN yang sudah ada. Jalur cadangan diuji terpisah bila dipertahankan. Uji hosted hanya setelah izin PO. Belum diimplementasi; dikerjakan di H1. | Sebelum verifikasi H1 |
@@ -449,14 +454,12 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K14 | Pengecualian kata sandi K3 dihitung per cabang atau per usaha? | Per usaha: satu perangkat aktif di cabang mana pun menutup pengecualian untuk cabang lain. | Bila per cabang, satu sesi Owner yang dicuri bisa mendaftarkan satu perangkat di setiap cabang dalam 30 menit. | H2 | PO, 25 Nov 2026: per usaha. Perangkat aktif di cabang nonaktif tetap menutup pengecualian. |
 | K4 | Setelah perangkat terhubung, Owner langsung ke layar PIN atau tetap dalam sesi email? | Tutup sesi email dan buka Pilih Karyawan + PIN. | Satu langkah tambahan tepat setelah setup; Owner sudah tahu 123456 | H2 | PO, 25 Nov 2026: sesuai usulan |
 | K11 | Nomor "Perangkat N" dihitung per cabang atau per usaha? Apa pengganti nama usaha yang kosong? | Nomor per cabang, sesuai draf 3.3. Jika nama usaha kosong, pakai `stores.name`. | Dua cabang bisa sama-sama punya "Perangkat 1 · Toko Bib". Nama cabang tampil di samping nama perangkat di daftar | H2 | PO, 25 Nov 2026: `stores.name` cukup sebagai pengganti nama usaha. |
-| K5-impl | Bagaimana jika pengguna aktif tidak hadir? | "Bukan [nama]?" memuat pengawas dari roster perangkat (Pemilik atau pemegang `shift.manage`). PIN yang benar langsung memindahkan sesi ke pengawas. | Shift awal tetap terbuka dan bisa ditutup paksa. Tanpa shift sendiri di laci ini, pergantian tetap bebas. | H3 | PO, 25 Nov 2026: disetujui. |
-| K5-email | Bagaimana bila shift masih terbuka dan daftar pengawas kosong? | Verifikasi email dan kata sandi di klien Supabase terpisah tanpa simpan sesi atau penyegaran otomatis. Hanya jika ID cocok dengan `owner_id` cabang perangkat, pindahkan sesi utama ke Pemilik dengan `setSession`. | Shift sebelumnya tetap terbuka. Akun lain, verifikasi gagal, dan batal tidak mengubah sesi utama atau membuka layar kunci. | H3 | PO, 25 Nov 2026: disetujui; lepas perangkat dan keluar tanpa token tetap wajib menutup shift sendiri. |
+| D20 | Bagaimana membuka, memakai, dan menutup laci bersama? | Model B, satu shift per laci dengan identitas masing-masing pelaku. | Selisih mengikuti laporan laci, bukan satu orang. Pembuka dan penutup tetap dicatat. | H3R | PO, 26 Nov 2026: Kasir dengan `shift.close` boleh Tutup Kasir; kasir kemarin tetap terbuka dengan banner; Buka Kasir tetap popup satu ketukan; kas masuk/keluar pindah ke Rekap Kas. |
+| D2, D17, D18 Opsi C, K5, K5-impl, K5-email, K17 | Aturan lama berdasarkan pembuka shift | Diganti D20 | Pergantian dan keluar tidak menutup laci. | H3R | Gugur; K15 tetap. |
 | K15 | Bagaimana layar pertama setelah aplikasi dibuka dari keadaan mati? | Kunci sesi pertama yang dipulihkan pada perangkat bertoken; tidak berlaku untuk login baru atau sesi email tanpa token. | Buka kunci menunggu internet sampai PK-09. | H3 | PO, 25 Nov 2026: disetujui. |
 | K6 | Di mana pilihan serah terima disimpan? | Tidak ada pilihan atau penyimpanan serah terima. | Modal awal tetap diketik sendiri. | H3 | Tidak berlaku setelah revisi D4. |
-| K17 | Shift mana yang menghalangi Keluar Kasir? | Keluar Kasir hanya memeriksa shift di laci perangkat ini. | Shift lain tetap terbuka; tutup paksa di laci itu atau pantau di L2. | H3 | PO, 25 Nov 2026: disetujui. Tidak ada fungsi baca lintas cabang. |
-| D2 | Cakupan larangan shift kedua saat Buka Kasir? | Per usaha, bukan per cabang. | Pengguna harus menutup shift sebelumnya sebelum membuka laci lain. | H4 | PO, 25 Nov 2026: per usaha. Satu orang hanya boleh punya satu shift terbuka di seluruh usaha. |
 | D3 | Perangkat terikat satu register? | Ya | — | H4 | |
-| K7 | Perangkat kedua di cabang yang sama (misalnya HP Owner) memakai register apa? | Perangkat pertama REG-01; perangkat berikutnya tanpa register, memilih saat buka kasir, dan bisa ditetapkan Owner atau Manajer | Bila semua perangkat REG-01, HP Owner yang membuka kasir akan menghalangi tablet | H4 | |
+| K7 | Perangkat kedua di cabang yang sama memakai register apa? | Usulan H4 sebelum D20: perangkat pertama REG-01; perangkat berikutnya belum diberi register sampai dipilih atau ditetapkan. | Penetapan tidak diubah di H3R. | H4 | PO, 26 Nov 2026: opsi b. Konfirmasi rincian opsi sebelum mengerjakan H4. |
 | K8 | Membuat kode pasang butuh kata sandi segar? | Ya, sama dengan aksi perangkat lain | Owner mengetik kata sandi setiap membuat kode | H5 | |
 | D15 | Kasir boleh di lebih dari satu cabang? | Ya, dengan PIN yang sama | Mengubah aturan D-08 yang dikunci di PK-06b | H6a | PO, 25 Nov 2026: sesuai usulan |
 | D5 | Cabang baru boleh beda jenis usaha? | Boleh, default sama | — | H6b | |
@@ -504,6 +507,8 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H1 | Selesai (server + Flutter lokal; migration + Edge deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1347 lulus/18 dilewati; `test:pglite` 536/536; `test:functions` 62/62; `build:fresh` 42 tabel/205 fungsi; `smoke:fresh` lulus; hosted `h1` 7/7, `pk06a` 9/9, `pk06b` 13/13 (1 dilewati), `pk06c` 9/9, `pk04a` 10/10 | Ya: `20261124000000`, `20261125000000` | 25 November 2026 | H1a server dan H1b Flutter terverifikasi lokal. Migration PIN bawaan + tambalan grant dan empat Edge Function sudah di `Etoong Dev`; hosted smoke dan regresi lulus. **Build aplikasi H1b belum dirilis** dan wajib dirilis setelah migration karena `lib/services/store_service.dart` membaca `stores.show_owner_in_pos`. Belum UAT perangkat. Lihat `docs/H1_DB_PUSH_REVIEW.md`. |
 | H2 | Selesai (server + Flutter lokal; migration deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1388 lulus/18 dilewati; `test:pglite` 547/547; `test:functions` 62/62; `build:fresh` 42 tabel/206 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout `/device-connect` 12/12 + selesai setup 12/12; hosted `h2` 7/7, `pk06c` 9/9 (run 1 jendela bersih; run 2 8/9 artefak kuota GoTrue), `h1` 7/7, `pk06a` 9/9, `pk04a` 10/10, `pk06b` 13/14 | Ya: `20261126000000` | 25 November 2026 | H2.T1–T10 selesai lokal. Migration forward-only `20261126000000_phase2_22_device_auto_register.sql` sudah di `Etoong Dev`; smoke hosted 7/7 dan regresi lulus (`pk06b` 13/14 dengan butir terbuka signup publik). **Build aplikasi H2 belum dirilis** dan wajib dirilis setelah migration karena klien membaca `name` dari respons `register_device` dan layar `/device-connect` bergantung pada pengecualian K3/K14 server. Belum device tested dan belum UAT. Lihat `docs/H2_DB_PUSH_REVIEW.md`. |
 | H3 | Selesai (server + Flutter lokal; migration + Edge deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1420 lulus/18 dilewati; `test:pglite` 550/550; `test:functions` 62/62; `build:fresh` 42 tabel/206 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout sesi kasir 12/12; hosted `h3` 6/6, `pk06c` 9/9, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 9/10 (batas tengah malam UTC/Jakarta, bukan regresi H3) | Ya: `20261127000000` | 26 November 2026 | Migration `20261127000000_phase2_23_device_supervisor_flag.sql` (roster lima kolom + `can_supervise`) dan Edge `device-employees` v3 sudah di `Etoong Dev`; smoke hosted 6/6 dan cleanup bersih. **Build aplikasi H3 belum dirilis** dan wajib dirilis setelah Edge karena klien membaca `can_supervise` dan `store_id` dari respons `device-employees`. Belum device tested dan belum UAT. Lihat `docs/H3_DB_PUSH_REVIEW.md`. |
+| H3R-a | Terverifikasi lokal, menunggu review | [Bukti lokal](QUALITY.md#h3r-a-laci-bersama-di-server-fase-a) | Belum | 26 November 2026 | [Paket review](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md); migration dulu sebelum H3R-b. |
+| H3R-b | Belum | | n/a | | Flutter tidak berubah di H3R-a. |
 | H4 | Belum | | Belum | | |
 | H5 | Belum | | Belum | | |
 | H6a | Belum | | Belum | | |

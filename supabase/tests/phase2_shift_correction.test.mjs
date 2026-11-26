@@ -159,14 +159,17 @@ test('M2D angka shift: get_active_cash_shift_v2 memuat angka server (P-08)', asy
   assert.equal(viaSummary.expected_cash, active.expected_cash);
 });
 
-test('M2D angka shift: kasir lain hanya melihat identitas shift, bukan angka uang', async () => {
+test('M2D angka shift: kasir lain melihat angka, Gudang hanya melihat identitas', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '92' });
   await openShift(db, ids, ids.manager, 40000, 'm2d-open-92');
   const seenByCashier = await activeShift(db, ids, ids.cashier);
   assert.equal(seenByCashier.opening_cash, 40000);
-  assert.equal(seenByCashier.expected_cash, undefined);
-  assert.equal(seenByCashier.cash_sales, undefined);
+  assert.equal(seenByCashier.expected_cash, 40000);
+  assert.equal(seenByCashier.cash_sales, 0);
+  const seenByWarehouse = await activeShift(db, ids, ids.warehouse);
+  assert.equal(seenByWarehouse.expected_cash, undefined);
+  assert.equal(seenByWarehouse.cash_sales, undefined);
 });
 
 test('M2D rekonsiliasi: shift yang pernah punya void sebelum tutup tetap seimbang', async () => {
@@ -414,7 +417,7 @@ test('M2D pengeluaran: menghapus pengeluaran drawer mengembalikan kas lewat kas 
   assert.equal((await reconciliation(db, shift.id, ids)).balanced, true);
 });
 
-test('M2D pengeluaran: pengembalian kas drawer memeriksa pemilik shift tujuan', async () => {
+test('M2D pengeluaran: pengembalian kas perlu expenses.manage, bukan menjadi pembuka laci', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '86' });
   const cashierB = ids.staff;
@@ -492,21 +495,14 @@ test('M2D pengeluaran: aturan shift dan izin untuk sumber dana laci', async (t) 
     }
   });
 
-  await t.test('kasir tanpa shift sendiri ditolak, pemegang shift.manage memakai shift tunggal', async () => {
+  await t.test('Kasir dapat memakai satu laci terbuka yang dibuka Manajer', async () => {
     const managerShift = await openShift(db, ids, ids.manager, 30000, 'm2d-open-99');
     for (const source of ['drawer', 'non_drawer']) {
-      await expectError(
-        () =>
-          recordExpense(
-            db,
-            ids.cashier,
-            category,
-            5000,
-            source,
-            `m2d-exp-99-other-${source}`,
-          ),
-        /shift milik pengguna lain|shift\.manage/i,
+      const expense = await recordExpense(
+        db, ids.cashier, category, 5000, source, `m2d-exp-99-other-${source}`,
       );
+      assert.equal(expense.shift_id, managerShift.id);
+      assert.equal(expense.register_id, ids.store);
     }
     const byOwner = await recordExpense(db, ids.owner, category, 5000, 'drawer', 'm2d-exp-99-d');
     assert.equal(byOwner.shift_id, managerShift.id);
@@ -566,20 +562,20 @@ test('M2D pengeluaran: aturan shift dan izin untuk sumber dana laci', async (t) 
     }
   });
 
-  await t.test('lebih dari satu shift terbuka tanpa shift sendiri ditolak', async () => {
+  await t.test('lebih dari satu laci terbuka mewajibkan register, termasuk untuk pembuka', async () => {
     const register2 = await addRegister(db, ids, 'REG-02');
     await openShiftAt(db, ids.cashier, register2, 10000, 'm2d-open-99-2');
     await expectError(
       () =>
         recordExpense(
           db,
-          ids.owner,
+          ids.cashier,
           category,
           1000,
           'non_drawer',
           'm2d-exp-99-multiple',
         ),
-      /Ada lebih dari satu shift terbuka; buka kasir sendiri dulu/i,
+      /Ada lebih dari satu laci terbuka\. Catat pengeluaran dari perangkat di laci yang dimaksud\./i,
     );
   });
 });

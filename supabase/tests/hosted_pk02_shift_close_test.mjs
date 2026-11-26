@@ -1,7 +1,7 @@
 // Smoke tulis hosted PK-02 (M2E) Fase B pada project Etoong Dev.
 //
 // Membuktikan di database hosted (bukan PGlite) bahwa setelah migration
-// 20261117000000_phase2_13_shift_close_report.sql terpasang:
+// 20261128000000_phase2_24_shared_register_shift.sql terpasang:
 //
 //  1. PIN salah tidak menerbitkan bukti; tujuan verifikasi yang tidak dikenal
 //     ditolak; bukti tujuan lain tidak dipakai untuk tutup shift.
@@ -15,7 +15,7 @@
 //     dengan key sama ditolak 23505.
 //  7. Dua penutupan paralel: tepat satu yang menutup.
 //  8. Dua pemakai satu bukti PIN paralel: bukti hanya terpakai sekali.
-//  9. Tutup paksa oleh manajer + penolakan kasir atas shift orang lain.
+//  9. Kasir menutup laci yang dibuka Owner; bukti lama tutup paksa masih berlaku.
 // 10. Stub 0A000 (close_cash_shift_v2 & wrapper 5-arg) dan UPDATE langsung
 //     pada cash_shifts ditolak trigger guard.
 // 11. TTL bukti 10 menit untuk close_shift/force_close_shift, 60 detik untuk
@@ -725,41 +725,40 @@ async function main() {
     console.log(`  sukses=${succeeded.length} gagal=${failed.length} receipts=${rows.receipts}`);
   });
 
-  // ── 9. Penolakan kasir + tutup paksa oleh manajer ────────────────────────
-  await check('9a. Kasir ditolak menutup shift milik pengguna lain (42501)', async () => {
+  await check('9a. Kasir mempratinjau dan menutup laci yang dibuka Owner', async () => {
     const shift = await rpcOk(jwtOwner, 'open_cash_shift_v2', {
       p_register_id: registers[3],
       p_opening_cash: 0,
       p_notes: 'PK02 smoke shift owner',
       p_idempotency_key: `open-s4-${runId}`,
     }, 'open shift S4');
-    await rpcOk(jwtCashier, 'verify_my_pin', { p_pin: PIN_CASHIER, p_purpose: 'force_close_shift' });
-    await rpcError(jwtCashier, 'close_cash_shift_v3', {
+    const preview = await rpcOk(jwtCashier, 'preview_shift_close', {
       p_shift_id: shift.id,
       p_closing_cash: 0,
-      p_difference_reason: null,
-      p_closing_notes: 'kasir coba tutup',
-      p_idempotency_key: `close-s4-cashier-${runId}`,
-      p_manager_override_reason: 'coba paksa',
-    }, { code: '42501', pattern: /Akses ditolak|shift bukan milik pengguna aktif/ });
+    });
+    assert.equal(preview.expected_cash, 0);
     const row = readOnlySql(
       `SELECT status FROM public.cash_shifts WHERE id = '${shift.id}';`,
     )[0];
-    assert.equal(row.status, 'open', 'shift tetap open setelah penolakan');
-    // Owner menutup normal (dia pembuka shift).
-    await rpcOk(jwtOwner, 'verify_my_pin', { p_pin: PIN_OWNER, p_purpose: 'close_shift' });
-    const closed = await rpcOk(jwtOwner, 'close_cash_shift_v3', {
+    assert.equal(row.status, 'open', 'pratinjau tidak menutup kasir');
+    await rpcOk(jwtCashier, 'verify_my_pin', { p_pin: PIN_CASHIER, p_purpose: 'close_shift' });
+    const closed = await rpcOk(jwtCashier, 'close_cash_shift_v3', {
       p_shift_id: shift.id,
       p_closing_cash: 0,
       p_difference_reason: null,
-      p_closing_notes: 'owner tutup normal',
-      p_idempotency_key: `close-s4-owner-${runId}`,
+      p_closing_notes: 'kasir tutup',
+      p_idempotency_key: `close-s4-cashier-${runId}`,
       p_manager_override_reason: null,
     }, 'close S4');
     assert.equal(closed.status, 'closed');
+    assert.equal(closed.close_report.shift.opened_by, owner);
+    assert.equal(closed.close_report.shift.closed_by, cashier);
+    const reprint = await rpcOk(jwtCashier, 'get_shift_close_report', { p_shift_id: shift.id });
+    assert.deepEqual(reprint.close_report, closed.close_report);
+    assert.equal(reprint.ledger_check, null);
   });
 
-  await check('9b. Tutup paksa oleh manajer mencatat pin_purpose force_close_shift', async () => {
+  await check('9b. Bukti lama tutup paksa oleh Owner masih diterima dan tercatat', async () => {
     const shift = await rpcOk(jwtCashier, 'open_cash_shift_v2', {
       p_register_id: registers[4],
       p_opening_cash: 0,
@@ -771,11 +770,12 @@ async function main() {
       p_shift_id: shift.id,
       p_closing_cash: 0,
       p_difference_reason: null,
-      p_closing_notes: 'tutup paksa manajer',
+      p_closing_notes: 'tutup paksa dari build lama',
       p_idempotency_key: `close-s5-force-${runId}`,
       p_manager_override_reason: 'Kasir pulang lebih awal (smoke PK02)',
     }, 'force close S5');
     assert.equal(closed.status, 'closed');
+    assert.equal(closed.close_report.shift.closed_by, owner);
     const log = readOnlySql(`
       SELECT detail->>'pin_purpose' AS purpose, detail->>'manager_override_reason' AS reason
       FROM public.store_activity_log
@@ -796,7 +796,7 @@ async function main() {
       p_idempotency_key: `open-s6-${runId}`,
     }, 'open shift S6');
     await rpcOk(jwtCashier, 'verify_my_pin', { p_pin: PIN_CASHIER, p_purpose: 'close_shift' });
-    await rpcOk(jwtOwner, 'verify_my_pin', { p_pin: PIN_OWNER, p_purpose: 'force_close_shift' });
+    await rpcOk(jwtOwner, 'verify_my_pin', { p_pin: PIN_OWNER, p_purpose: 'close_shift' });
 
     const [kasirRes, ownerRes] = await Promise.all([
       rpc(jwtCashier, 'close_cash_shift_v3', {
@@ -811,20 +811,17 @@ async function main() {
         p_shift_id: shift.id,
         p_closing_cash: 0,
         p_difference_reason: null,
-        p_closing_notes: 'manajer tutup paksa',
+        p_closing_notes: 'owner tutup',
         p_idempotency_key: `close-s6-owner-${runId}`,
-        p_manager_override_reason: 'Tutup paksa paralel (smoke PK02)',
+        p_manager_override_reason: null,
       }),
     ]);
     const succeeded = [kasirRes, ownerRes].filter((res) => res.ok);
     const failed = [kasirRes, ownerRes].filter((res) => !res.ok);
     assert.equal(succeeded.length, 1, 'tepat satu penutupan berhasil');
     assert.equal(failed.length, 1, 'tepat satu penutupan gagal');
-    assert.match(
-      JSON.stringify(safeResult(failed[0].data)),
-      /sudah ditutup|Verifikasi PIN diperlukan|Akses ditolak/i,
-      `penolakan tidak sesuai: ${JSON.stringify(safeResult(failed[0].data))}`,
-    );
+    assert.equal(failed[0].data?.code, '0A000');
+    assert.match(failed[0].data?.message ?? '', /sudah ditutup/i);
     const rows = readOnlySql(`
       SELECT (SELECT status FROM public.cash_shifts WHERE id = '${shift.id}') AS status,
              (SELECT count(*)::int FROM public.rpc_idempotency
@@ -842,13 +839,13 @@ async function main() {
 
   // ── 12. Penjualan bersamaan penutupan ────────────────────────────────────
   await check('12. Penjualan bersamaan tutup shift: tidak ada penjualan yang hilang', async () => {
-    const shift = await rpcOk(jwtCashier, 'open_cash_shift_v2', {
+    const shift = await rpcOk(jwtOwner, 'open_cash_shift_v2', {
       p_register_id: registers[6],
       p_opening_cash: 0,
       p_notes: 'PK02 smoke balapan jual-tutup',
       p_idempotency_key: `open-s7-${runId}`,
     }, 'open shift S7');
-    await rpcOk(jwtCashier, 'verify_my_pin', { p_pin: PIN_CASHIER, p_purpose: 'close_shift' });
+    await rpcOk(jwtOwner, 'verify_my_pin', { p_pin: PIN_OWNER, p_purpose: 'close_shift' });
 
     const saleBody = {
       p_register_id: registers[6],
@@ -872,7 +869,7 @@ async function main() {
     };
     const [saleRes, closeRes] = await Promise.all([
       rpc(jwtCashier, 'create_transaction_with_items_v2', saleBody),
-      rpc(jwtCashier, 'close_cash_shift_v3', closeBody),
+      rpc(jwtOwner, 'close_cash_shift_v3', closeBody),
     ]);
 
     assert.equal(closeRes.ok, true, `penutupan harus berhasil: ${JSON.stringify(safeResult(closeRes.data))}`);
@@ -884,6 +881,7 @@ async function main() {
     `)[0];
     const storedTx = Number(counts.tx);
     if (saleRes.ok) {
+      assert.equal(saleRes.data.cashier_id, cashier);
       assert.equal(report.cash.transaction_count, 1, 'penjualan yang menang balapan harus masuk laporan');
       assert.equal(report.cash.cash_sales, 40000);
       assert.equal(storedTx, 1);
@@ -891,7 +889,7 @@ async function main() {
     } else {
       assert.match(
         JSON.stringify(safeResult(saleRes.data)),
-        /sudah ditutup|tidak cocok/i,
+        /Buka kasir dulu di laci ini|kasir sudah ditutup|tidak cocok/i,
         `penolakan penjualan tidak sesuai: ${JSON.stringify(safeResult(saleRes.data))}`,
       );
       assert.equal(report.cash.transaction_count, 0, 'laporan tidak boleh menghitung penjualan yang ditolak');

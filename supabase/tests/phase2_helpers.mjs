@@ -211,8 +211,8 @@ export async function seedPin(db, userId, pin = '246810') {
  *
  * Bukti PIN disiapkan otomatis untuk pelaku aktif (lihat `grantPinProof`)
  * supaya test lama yang menguji angka/izin shift tidak perlu tahu detail PIN.
- * `pinPurpose: null` (default) memilih tujuan sesuai pemilik shift:
- * `close_shift` bila shift milik pelaku, `force_close_shift` bila bukan.
+  * `pinPurpose: null` tidak menyiapkan bukti. Aplikasi lama memakai
+  * `force_close_shift`; tujuan biasa adalah `close_shift`.
  * Test kontrak PIN memakai `db.query` langsung agar tidak dibantu helper ini.
  */
 export async function closeShiftV3(
@@ -224,22 +224,13 @@ export async function closeShiftV3(
     closingNotes = null,
     key = `close-${crypto.randomUUID()}`,
     managerOverrideReason = null,
-    pinPurpose = 'auto',
+    pinPurpose = 'close_shift',
   } = {},
 ) {
-  let purpose = pinPurpose;
   await asFixtureOwner(db, async () => {
-    if (purpose === 'auto') {
-      const row = await db.query(
-        `SELECT cs.opened_by = auth.uid() AS mine
-         FROM public.cash_shifts cs WHERE cs.id = $1;`,
-        [shiftId],
-      );
-      purpose = row.rows[0]?.mine ? 'close_shift' : 'force_close_shift';
-    }
-    if (purpose) {
+    if (pinPurpose) {
       const actor = await db.query(`SELECT auth.uid() AS uid;`);
-      await grantPinProof(db, actor.rows[0].uid, purpose);
+      await grantPinProof(db, actor.rows[0].uid, pinPurpose);
     }
   });
   return db.query(

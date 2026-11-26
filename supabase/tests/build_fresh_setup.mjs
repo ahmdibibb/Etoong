@@ -164,6 +164,7 @@ const expectFns = [
   'open_cash_shift_v2','get_active_cash_shift_v2','create_transaction_with_items_v2',
   'convert_held_order_to_sale_v2','record_cash_movement_v2',
   'get_cash_shift_summary_v2','close_cash_shift_v2',
+  'resolve_active_shift_v2','create_transaction_with_items_internal','enforce_phase3_transaction_context',
   'current_organization_id','employee_assigned_to_store',
   'assign_employee_branch','list_employee_branches',
   'get_financial_report','get_financial_day_summary',
@@ -336,9 +337,27 @@ if (!dataHardeningOk) {
   console.log(`HARDENING PK-03 TIDAK LENGKAP: ${JSON.stringify(dataHardening)}`);
 }
 
+const sharedRegister = (await db.query(`
+  SELECT
+    to_regclass('public.idx_cash_shifts_one_open_per_cashier') IS NULL AS cashier_index_gone,
+    to_regclass('public.idx_cash_shifts_one_open_per_register') IS NOT NULL AS register_index_kept,
+    to_regprocedure('public.record_expense_v1(uuid,integer,text,text,text,text)') IS NULL
+      AND to_regprocedure('public.record_expense_v1(uuid,integer,text,text,text,text,uuid)') IS NOT NULL
+      AS record_signature_ok,
+    to_regprocedure('public.resolve_expense_shift(uuid,uuid)') IS NULL
+      AND to_regprocedure('public.resolve_expense_shift(uuid,uuid,uuid)') IS NOT NULL
+      AS resolver_signature_ok,
+    NOT has_function_privilege('anon', to_regprocedure('public.resolve_expense_shift(uuid,uuid,uuid)'), 'EXECUTE')
+      AND NOT has_function_privilege('authenticated', to_regprocedure('public.resolve_expense_shift(uuid,uuid,uuid)'), 'EXECUTE')
+      AS resolver_private;
+`)).rows[0];
+const sharedRegisterOk = Object.values(sharedRegister).every(Boolean);
+console.log(sharedRegisterOk ? 'OK   indeks, signature, dan ACL laci bersama'
+  : `LACI BERSAMA TIDAK LENGKAP: ${JSON.stringify(sharedRegister)}`);
+
 if (
   missingT.length || missingF.length || missingRpc.length ||
-  missingTable.length || !savedOrdersRlsOk || !dataHardeningOk
+  missingTable.length || !savedOrdersRlsOk || !dataHardeningOk || !sharedRegisterOk
 ) {
   process.exit(1);
 }

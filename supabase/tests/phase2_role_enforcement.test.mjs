@@ -1579,9 +1579,12 @@ test('PK-04a I: audit aksi yang belum tercatat', async (t) => {
 // ── J. Replay migration + preflight ────────────────────────────────────────
 
 test('PK-04a J: migration idempoten (replay dua kali) dan preflight aman', async () => {
-  // PK-04a's preflight is tied to its own permission counts.
+  // Preflight PK-04a memakai jumlah izin dan signature pengeluaran saat itu.
   const { db } = await createDb({
-    skipFiles: ['20261123000000_phase2_19_product_lifecycle.sql'],
+    skipFiles: [
+      '20261123000000_phase2_19_product_lifecycle.sql',
+      '20261128000000_phase2_24_shared_register_shift.sql',
+    ],
   });
   const migration = await readFile(new URL(MIGRATION_FILE, migrationsUrl), 'utf8');
 

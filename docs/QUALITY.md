@@ -1242,6 +1242,75 @@ Status: `implemented`, `verified locally`, `deployed ke Etoong Dev`, dan
 **Build aplikasi H3 belum dirilis** (rilis setelah Edge). Bukan
 `device tested`, `UAT passed`, atau `production ready`.
 
+## H3R-a laci bersama di server (Fase A)
+
+D20, 26 November 2026. `implemented` dan `verified locally`; tidak ada akses
+hosted, perubahan Flutter/Edge, commit, atau push. Bukti awal memakai HEAD H3
+`5ca6884`. Paket rilis: [Laci bersama](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md).
+
+| Gate | Baseline H3 | Hasil H3R-a |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 1.420 lulus, 18 dilewati | 1.420 lulus, 18 dilewati, 0 gagal |
+| `npm --prefix supabase/tests run test:pglite` | 550/550 | 565/565, 0 gagal dan 0 dilewati |
+| `npm --prefix supabase/tests run build:fresh` | 51 sumber, 42 tabel, 206 nama fungsi | Lulus: 52 sumber, 42 tabel, 206 nama fungsi; signature, ACL, dan indeks laci terverifikasi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus: buka, status aktif, jual, Saved Order, stok, ledger |
+| `npm run test:functions` | 62/62 | 62/62 |
+| `npm test` melalui Git Bash | Lulus | Exit 0: analyzer, redaction guard, 1.420 lulus dan 18 dilewati |
+| `git diff --check` | Bersih | Exit 0; peringatan normalisasi LF/CRLF di Windows |
+| `node --check` pada dua skrip hosted yang diubah | Tidak diulang | Kedua skrip exit 0, tidak dijalankan |
+
+**Merah lalu hijau.** `phase2_24_shared_register_shift.test.mjs` sebelum
+migration: 13 gagal, 1 lulus. Yang sudah lulus adalah prioritas bukti biasa saat
+pembuka menutup lacinya dan dua jenis bukti tersedia. Kegagalan mencakup jual
+dan mutasi kas lintas pembuka, batas per orang, pratinjau dan tutup, pengeluaran,
+kas balik atau void yang jatuh ke laci pelaku, data aktif tanpa `is_stale`,
+pesan checkout tanpa laci, signature, dan indeks. Sesudah migration:
+**14/14**. Cek upgrade merekam pengeluaran lewat signature lama lalu mengulang
+permintaan itu setelah migration dan setelah laci ditutup; respons tersimpan
+identik. ACL 14 fungsi sama sebelum/sesudah dan setelah replay. Simulasi
+default ACL Supabase mempertahankan grant `service_role` untuk
+`record_expense_v1` dan tetap menutup `resolve_expense_shift`; 23 definisi
+fungsi/trigger ledger di katalog sama sebelum dan sesudah.
+
+**Regresi temuan review.** Dua asersi tambahan awalnya merah: laci yang sudah
+terbuka masih menyebut “shift” dan mengirim UUID; pengeluaran Rp1.000 yang masuk
+laporan tutup malah muncul sebagai satu koreksi setelah tutup. Sesudah
+perbaikan pesan dan pengambilan waktu setelah kunci laci diperoleh: **15/15**.
+Tes `d2` menirukan urutan waktu dalam satu transaksi, bukan uji dua koneksi.
+Hasil laporan menunjukkan Rp1.000 kas keluar, nol koreksi, dan ledger seimbang.
+Katalog lokal juga mengonfirmasi definisi `private_build_shift_close_report`
+dan `get_cash_shift_summary` lama tidak berubah.
+Suite penuh sempat merah karena satu subtes lama masih mencocokkan pesan
+“shift aktif”. Subtes itu kini memastikan percobaan buka lagi ditolak di
+laci yang sama dengan pesan baru.
+
+**Perubahan pada uji lama**
+
+| Berkas dan kasus | Asersi atau fixture yang berubah, dan alasannya |
+|---|---|
+| `phase2_shift_close_report.test.mjs`, A5 | Bukti pelaku lain tetap ditolak tanpa perlu mengirim alasan override. |
+| D16, D17, D18 | D16 menegaskan Staf tanpa `shift.close` ditolak meski punya bukti sah, dan laci tetap terbuka. D17 mengubah penolakan tanpa alasan menjadi sukses dengan bukti lama dan `closed_by` Manajer. D18 tetap memeriksa `force_close_shift` di audit dan memeriksa alasan yang dikirim juga tersimpan. |
+| D19, F34, F34b, F35 | D19 Kasir membaca laporan laci yang dibuka Manajer tanpa blok ledger; Staf tetap ditolak. F34/F34b menguji pratinjau oleh Kasir bukan pembuka dan mempertahankan asersi snapshot/selisih. F35 pratinjau laci tertutup oleh Manajer tetap `0A000`. |
+| `phase2_shift_correction.test.mjs` | Ringkasan aktif Kasir lain kini lengkap; pembatasan angka diuji pada Gudang. Refund tetap menolak Kasir tanpa `expenses.manage`, mengembalikan kas untuk aktor berizin bukan pembuka. Kasir boleh mencatat kedua sumber dana di satu laci yang dibuka Manajer. Jika dua laci terbuka, bahkan pembuka ditolak tanpa register dengan pesan baru. |
+| `phase2_pin_server.test.mjs` dan `phase2_helpers.mjs` | Reset PIN menolak kedua tujuan bukti tutup, bukan hanya `close_shift`. Helper tutup memakai `close_shift` tanpa membaca pembuka; bisa meminta tujuan lama atau tanpa bukti secara eksplisit. |
+| `phase2_cash_shift.test.mjs` | Kasir tercatat sebagai pembuka, bukan pemilik. Percobaan buka lagi tetap ditolak di laci yang sama dengan pesan baru. Penolakan Staf menguji izin `shift.close`, bukan kepemilikan. Manajer tutup laci Kasir tanpa alasan tambahan. Coba tutup lagi dengan kunci baru dan coba mutasi kas sesudah tutup tetap ditolak dengan pesan “Kasir sudah ditutup”. Dua checkout tanpa laci tetap ditolak dengan pesan baru pada kedua nilai flag legacy. |
+| `phase3_multi_register.test.mjs` | B2 menerima dua laci untuk pembuka yang sama, tetap menolak register di cabang lain. B2 checkout dan P0-01/P0-02 tetap menolak transaksi tanpa laci (empat asersi pesan). Kasus checkout lintas cabang tetap negatif, lalu laci yang dibuka orang lain berhasil dengan `cashier_id` benar dan nol transaksi di cabang lain. B3 mengganti penolakan tanpa override dengan penolakan tanpa PIN; penutupan berikutnya membuktikan bukti lama serta audit alasannya. Tes preflight historis per kasir tidak berubah. |
+| `phase2_role_enforcement.test.mjs`, J | Replay PK-04a memakai signature yang ada pada waktunya, tanpa migration laci bersama. Asersi jumlah izin, policy, dan trigger tidak berubah. |
+| `hosted_pk02_shift_close_test.mjs`, 9a/9b/7/12 | 9a membuktikan pratinjau dan tutup oleh Kasir bukan pembuka, atribusi dan cetak ulang; 9b tetap menguji bukti lama dengan alasan. 7 memakai dua bukti biasa dari pelaku berbeda, tanpa override; penutupan yang kalah harus `0A000`. 12 menjual sebagai Kasir di laci yang dibuka Owner dan menyesuaikan pesan bila penutupan menang. |
+| `hosted_h3_smoke_test.mjs`, d | Manajer diganti Kasir tanpa jalur pengawas. Sesi lama dicabut dan Kasir mendapat bukti `close_shift`. Tetap tidak membuka laci agar tidak meninggalkan ledger uji. Asersi kompatibilitas roster tidak berubah. |
+
+**Pemeriksaan pesan (`ui-ux-pro-max`).** Panduan *Error Recovery* dan *Error
+Feedback*: pesan baru menyebut kasir atau laci, bukan "shift". Pesan checkout
+meminta buka kasir di laci ini. Pesan pengeluaran membedakan belum buka,
+laci tujuan belum buka, dan beberapa laci terbuka, lalu mengarahkan pengguna ke
+perangkat laci yang dimaksud. Jika laci sudah terbuka, pesan meminta muat ulang
+tanpa mengirim UUID. Pesan trigger membedakan konteks laci tidak sah atau kasir
+sudah tutup. Tidak ada layar yang diubah atau diuji layout khusus.
+
+Belum diverifikasi: PostgREST hosted, JWT nyata, konkurensi dua koneksi,
+perangkat fisik, printer, dan UAT. Dua skrip hosted hanya lolos cek sintaks.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.

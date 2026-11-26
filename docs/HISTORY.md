@@ -33,6 +33,9 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   definer dan grant karyawan sesuai kontrak, serta row count 33/33 tidak
   berubah. Smoke tulis dan uji JWT/RLS hosted dengan sesi pengguna belum
   dijalankan.
+- H3R-a (D20, 26 November 2026) memindahkan aturan shift dari pembuka ke
+  register. Server terverifikasi lokal; Flutter dan hosted tidak berubah.
+  Lihat [paket review laci bersama](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md).
 
 ## Phase 3
 

@@ -370,11 +370,13 @@ test('PK-06a bukti: tujuan berbeda dan milik pengguna lain ditolak', async () =>
   await actAs(db, a.owner);
   await db.query(`SELECT public.set_my_pin($1);`, [PIN]);
 
-  await verifyProof(db, PIN, 'close_shift');
-  await expectError(
-    () => db.query(`SELECT public.reset_user_pin($1, $2);`, [a.cashier, OTHER_PIN]),
-    /Verifikasi PIN diperlukan/,
-  );
+  for (const purpose of ['close_shift', 'force_close_shift']) {
+    await verifyProof(db, PIN, purpose);
+    await expectError(
+      () => db.query(`SELECT public.reset_user_pin($1, $2);`, [a.cashier, OTHER_PIN]),
+      /Verifikasi PIN diperlukan/,
+    );
+  }
 
   await verifyProof(db, PIN, 'reset_pin');
   await actAs(db, a.manager);

@@ -197,14 +197,13 @@ test('PK-02 A5: bukti milik pengguna lain tidak berlaku', async () => {
   await actAs(db, ids.cashier);
   await verifyPin(db, PIN, 'close_shift');
 
-  // Manager punya shift.manage tetapi tidak punya bukti force_close_shift.
+  // Izin tutup laci tidak membuat bukti PIN orang lain berlaku.
   await actAs(db, ids.manager);
   await expectError(
     () =>
       rawCloseV3(db, shift.id, {
         closingCash: 50000,
         key: 'pk02-close-05',
-        managerOverrideReason: 'Ambil alih',
       }),
     /Verifikasi PIN diperlukan/i,
   );
@@ -655,22 +654,23 @@ test('PK-02 C15: dua penutupan dengan key sama menjadi satu replay', async () =>
 
 // ── D. Izin ─────────────────────────────────────────────────────────────────
 
-test('PK-02 D16: shift orang lain tanpa shift.manage ditolak', async () => {
+test('PK-02 D16: Staf tanpa shift.close tetap ditolak meski punya bukti PIN', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '31' });
   const shift = await openShift(db, ids, ids.cashier, 50000, 'pk02-open-31');
   await seedPin(db, ids.staff, PIN);
   await actAs(db, ids.staff);
-  await verifyPin(db, PIN, 'close_shift');
+  assert.equal((await verifyPin(db, PIN, 'close_shift')).ok, true);
 
   const error = await expectError(
     () => rawCloseV3(db, shift.id, { closingCash: 50000, key: 'pk02-close-31' }),
     /Akses ditolak/i,
   );
   assert.equal(error.code, '42501');
+  assert.equal((await shiftRow(db, shift.id)).status, 'open');
 });
 
-test('PK-02 D17: shift.manage tanpa alasan override ditolak 23514', async () => {
+test('PK-02 D17: bukti tutup paksa lama tidak mensyaratkan alasan override', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '32' });
   const shift = await openShift(db, ids, ids.cashier, 50000, 'pk02-open-32');
@@ -678,11 +678,11 @@ test('PK-02 D17: shift.manage tanpa alasan override ditolak 23514', async () => 
   await actAs(db, ids.manager);
   await verifyPin(db, PIN, 'force_close_shift');
 
-  const error = await expectError(
-    () => rawCloseV3(db, shift.id, { closingCash: 50000, key: 'pk02-close-32' }),
-    /override/i,
-  );
-  assert.equal(error.code, '23514');
+  const closed = (await rawCloseV3(db, shift.id, {
+    closingCash: 50000, key: 'pk02-close-32',
+  })).rows[0].payload;
+  assert.equal(closed.status, 'closed');
+  assert.equal(closed.close_report.shift.closed_by, ids.manager);
 });
 
 test('PK-02 D18: tutup paksa mencatat pin_purpose force_close_shift', async () => {
@@ -709,26 +709,28 @@ test('PK-02 D18: tutup paksa mencatat pin_purpose force_close_shift', async () =
     [shift.id],
   );
   assert.equal(audit.rows[0].detail.pin_purpose, 'force_close_shift');
+  assert.equal(audit.rows[0].detail.manager_override_reason, 'Kasir pulang');
   assert.equal(audit.rows[0].detail.report_version, 1);
 });
 
 test('PK-02 D19: izin get_shift_close_report tiga arah', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '34' });
-  const shift = await openShift(db, ids, ids.cashier, 50000, 'pk02-open-34');
+  const shift = await openShift(db, ids, ids.manager, 50000, 'pk02-open-34');
   await actAs(db, ids.cashier);
   await closeV3(db, shift.id, { closingCash: 50000, key: 'pk02-close-34' });
 
   await actAs(db, ids.staff);
   await expectError(
     () => getCloseReport(db, shift.id),
-    /Akses laporan tutup shift ditolak/i,
+    /Akses laporan tutup kasir ditolak/i,
   );
 
   await actAs(db, ids.cashier);
-  const ownerView = (await getCloseReport(db, shift.id)).rows[0].payload;
-  assert.equal(ownerView.report_available, true);
-  assert.equal(ownerView.ledger_check, null);
+  const cashierView = (await getCloseReport(db, shift.id)).rows[0].payload;
+  assert.equal(cashierView.report_available, true);
+  assert.equal(cashierView.close_report.shift.opened_by, ids.manager);
+  assert.equal(cashierView.ledger_check, null);
 
   await actAs(db, ids.manager);
   const managerView = (await getCloseReport(db, shift.id)).rows[0].payload;
@@ -1120,7 +1122,7 @@ test('PK-02 F33: transaction_count sama dengan transaksi completed', async () =>
 test('PK-02 F34: preview tidak menulis apa pun dan angkanya sama dengan final', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '58' });
-  const shift = await openShift(db, ids, ids.cashier, 10000, 'pk02-open-58');
+  const shift = await openShift(db, ids, ids.manager, 10000, 'pk02-open-58');
   await sale(db, ids, 'pk02-sale-58');
   await actAs(db, ids.cashier);
 
@@ -1158,7 +1160,7 @@ test('PK-02 F34: preview tidak menulis apa pun dan angkanya sama dengan final', 
 test('PK-02 F34b: preview menandai alasan selisih wajib saat selisih != 0', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '59' });
-  const shift = await openShift(db, ids, ids.cashier, 10000, 'pk02-open-59');
+  const shift = await openShift(db, ids, ids.manager, 10000, 'pk02-open-59');
   await actAs(db, ids.cashier);
   const preview = (await previewClose(db, shift.id, 9000)).rows[0].payload;
   assert.equal(preview.cash_difference, -1000);
@@ -1179,6 +1181,7 @@ test('PK-02 F35: preview untuk shift tertutup ditolak 0A000', async () => {
   await actAs(db, ids.cashier);
   await closeV3(db, shift.id, { closingCash: 0, key: 'pk02-close-60' });
 
+  await actAs(db, ids.manager);
   const error = await expectError(
     () => previewClose(db, shift.id, 0),
     /sudah ditutup/i,

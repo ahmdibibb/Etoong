@@ -1,0 +1,53 @@
+# Laci bersama: paket review `db push`
+
+H3R-a, Fase A. **Belum dijalankan:** tidak ada akses hosted, backup, dry-run, push, deploy, atau smoke hosted.
+
+| Item | Nilai |
+|---|---|
+| Migration | [`20261128000000_phase2_24_shared_register_shift.sql`](../supabase/migrations/20261128000000_phase2_24_shared_register_shift.sql) |
+| SHA-256 | `6A0C0DFC52CF27273044E66A951E7968904DB6F55F5772DEEECC7ED89FCC60AC` |
+| Perubahan skema | 14 fungsi, dua signature diganti tanpa overload ganda, indeks `idx_cash_shifts_one_open_per_cashier` dihapus. `idx_cash_shifts_one_open_per_register` tetap. |
+| Data | Tidak ada DML di tingkat migration dan tidak ada backfill. Semua shift dan laporan lama tetap ada. Ledger keuangan, fungsi dan trigger ledger, RLS, grant tabel, matriks izin, dan `can_supervise` tidak berubah. |
+| Aplikasi dan Edge | Tidak berubah. `can_supervise` tetap dikirim untuk build lama, tetapi tidak diperlukan oleh alur D20. |
+| Bukti | [Gate lokal dan daftar perubahan test](QUALITY.md#h3r-a-laci-bersama-di-server-fase-a). |
+
+## Fungsi dan ACL
+
+ACL lokal diperiksa di katalog PGlite sebelum dan sesudah migration, termasuk setelah replay. `Klien` = `EXECUTE` untuk `postgres` dan `authenticated`; `Privat` = hanya `postgres`. Di PGlite, ke-14 fungsi tidak memberi `EXECUTE` ke PUBLIC, `anon`, atau `service_role`. Hosted bisa memiliki grant `service_role` bawaan pada fungsi klien; bandingkan ACL aktual sebelum dan sesudah di Fase B, jangan gunakan ACL PGlite sebagai baseline hosted.
+
+| Fungsi | Sumber terakhir sebelum migration | Dampak | ACL lokal sebelum → sesudah |
+|---|---|---|---|
+| `resolve_active_shift_v2(uuid, uuid, uuid)` | `phase3_register_expand:182` | Sesi, cabang, register aktif, dan status terbuka tetap wajib; pembuka tidak diperiksa. | Privat → Privat |
+| `create_transaction_with_items_internal` | `phase2_14_role_enforcement:654` | Shift tervalidasi per laci; `pos.sell` dan `cashier_id = actor` tetap. | Privat → Privat |
+| `enforce_phase3_transaction_context()` | `phase3_register_enforce:19` | Menolak konteks laci tidak valid atau kasir sudah tutup, tanpa membandingkan pembuka. | Privat → Privat |
+| `open_cash_shift_v2(uuid, integer, text, text)` | `phase3_register_expand:779` | Menghapus batas satu shift per pembuka. Cek laci dan kuncinya tetap. Konflik laci terbuka tetap `P0001`, dengan pesan tanpa UUID yang bisa ditampilkan build lama. | Klien → Klien |
+| `preview_shift_close(uuid, integer)` | `phase2_13_shift_close_report:711` | Pemegang `shift.close` di cabang aktif boleh pratinjau. Tetap read-only. | Klien → Klien |
+| `close_cash_shift_v3(uuid, integer, text, text, text, text)` | `phase2_13_shift_close_report:526` | `shift.close`, bukti `close_shift` atau cadangan `force_close_shift`, alasan tambahan opsional. Waktu tutup diambil setelah memperoleh kunci laci agar pengeluaran yang sudah masuk laporan tidak terbaca sebagai koreksi pasca-tutup. Susunan laporan dan audit tetap. | Klien → Klien |
+| `record_cash_movement_v2(uuid, text, integer, text, text)` | `phase3_register_expand:1161` | `shift.cash_movement` di cabang aktif tetap wajib; pembuka tidak diperiksa. | Klien → Klien |
+| `resolve_expense_shift(uuid, uuid[, uuid])` | `phase2_10_shift_correction_and_expense_source:223` | Dua argumen diganti signature tiga argumen dengan register opsional. Pilih laci terbuka yang diminta atau tepat satu di cabang. | Privat → Privat |
+| `record_expense_v1(uuid, integer, text, text, text, text[, uuid])` | `phase2_14_role_enforcement:263` | Enam argumen diganti signature tujuh argumen. `p_register_id` opsional; tanpa register hash lama tetap cocok. | Klien → Klien |
+| `guard_expense_drawer_refund()` | `phase2_10_shift_correction_and_expense_source:1108` | Kembalikan kas ke shift asal, lalu laci asal, lalu satu laci terbuka di cabang. Tidak mengubah izin hapus pengeluaran. | Privat → Privat |
+| `resolve_correction_shift(uuid, uuid, uuid)` | `phase2_10_shift_correction_and_expense_source:146` | Void pasca-tutup mengikuti register transaksi. Tanpa register, urutan lama per cabang tetap. | Privat → Privat |
+| `get_active_cash_shift_v2(uuid)` | `phase2_10_shift_correction_and_expense_source:478` | Ringkasan lengkap sesuai izin baca; `is_stale` memakai tanggal Jakarta dari server. | Klien → Klien |
+| `get_cash_shift_summary_v2(uuid)` | `phase2_10_shift_correction_and_expense_source:448` | Baca ringkasan dengan `shift.open`, `shift.close`, `reports.view`, atau `shift.manage` di cabang aktif. | Klien → Klien |
+| `get_shift_close_report(uuid)` | `phase2_13_shift_close_report:785` | Izin baca sama dengan ringkasan v2; rekonsiliasi ledger tetap khusus `reports.view`. | Klien → Klien |
+
+Untuk fungsi lama yang signature-nya tetap, `CREATE OR REPLACE` mempertahankan ACL. Dua signature lama pengeluaran dihapus. Signature privat baru mencabut `EXECUTE` dari PUBLIC, `anon`, `authenticated`, dan `service_role`; RPC pengeluaran mencabut PUBLIC dan `anon`, lalu memberi `EXECUTE` ke `authenticated`, mengikuti migration asal. Simulasi default ACL Supabase di PGlite mempertahankan `service_role` pada RPC pengeluaran dan tidak membukanya pada resolver privat.
+
+## Dampak, risiko, dan urutan rilis
+
+1. **Migration dulu, lalu build H3R-b.** Build H3R-b membutuhkan kontrak laci bersama, `is_stale`, dan parameter `p_register_id`. Tidak ada Edge Function yang perlu di-deploy ulang untuk H3R-a.
+2. **Build aplikasi lama tetap jalan dengan server baru, lebih ketat dari perlu.** Kontrak jual, tutup biasa, dan tutup paksa yang sudah memakai RPC v2/v3 tetap diterima. UI lama masih bisa menghalangi jual di laci pembuka lain, meminta penutupan sebelum keluar, atau meminta alasan tutup paksa. Pengeluaran baru dari build lama yang tidak mengirim register hanya bisa dicatat jika tepat satu laci terbuka. Selama masih memakai build lama, jalankan maksimal satu laci terbuka di cabang yang perlu mencatat pengeluaran melalui aplikasi. Build sangat lama yang sudah ditolak stubs `0A000` tidak didukung kembali.
+3. **Data baca antarorang di satu cabang bertambah lewat RPC.** Pengguna pemegang izin kas dapat membaca ringkasan atau laporan laci cabang aktif. RLS tabel dan hak baca ledger tidak ikut dilonggarkan. `get_cash_shift_summary` legacy dan dua mutator internal yang tidak diberikan ke klien tetap membawa aturan lama. Jalur mutasi legacy yang sudah ditutup tetap ditolak.
+4. **Balapan antarpermintaan belum diuji dengan koneksi PostgreSQL terpisah.** Indeks per register dan kunci pembukaan/penutupan tetap ada. Pengeluaran dan pengembalian kas mengunci shift dengan kondisi masih terbuka sebelum mencatat uang. PGlite membuktikan batas waktu laporan pada urutan pengeluaran lalu tutup, bukan perebutan kunci di dua koneksi.
+5. **Jangan pasang ulang indeks per orang sebagai rollback.** Setelah rilis, seseorang bisa memiliki dua laci terbuka, sehingga indeks lama bisa gagal dibuat. Gunakan perbaikan forward-only bila perlu.
+
+## Gate calon Fase B
+
+1. **Lokal:** ulangi perintah gate Fase A dan cocokkan SHA-256. Pastikan perubahan yang siap dirilis tepat satu migration dan tidak mencakup seed, role, atau Edge Function baru.
+2. **Target, backup, dan preflight:** verifikasi target `Etoong Dev` dan history read-only. Bukti terakhir H3 mencatat 36 migration dengan versi terakhir `20261127000000`; ukur lagi sebelum menentukan baseline. Buat dan verifikasi backup di luar repo. Catat signature, owner, `proacl`, dan hak efektif ke-14 fungsi; periksa default ACL `postgres`, indeks register, RLS, trigger serta fingerprint dan jumlah baris `cash_shifts`, `transactions`, `daily_expenses`, `cash_shift_movements`, `financial_ledger_entries`, dan `rpc_idempotency`. Jika grant dua signature yang diganti tidak sesuai kontrak, hentikan sebelum push.
+3. **Dry-run:** daftar pending harus hanya `20261128000000_phase2_24_shared_register_shift.sql`, tanpa seed atau role. Minta persetujuan tertulis PO sebelum push. Jangan menjalankan `db reset` atau `migration repair`.
+4. **Sesudah push, sebelum rilis H3R-b:** satu versi baru, tanpa mismatch. Cocokkan ACL sebelum/sesudah; signature lama hilang, signature baru tunggal, helper tetap tertutup. Cocokkan fingerprint, jumlah baris, trigger ledger, RLS, dan indeks unik per register.
+5. **Smoke dengan persetujuan terpisah:** verifikasi jual lintas pembuka, penutupan biasa dan bukti lama, serta retry pengeluaran via PostgREST. `hosted_h3_smoke_test.mjs` tidak membuka laci; `hosted_pk02_shift_close_test.mjs` dapat meninggalkan residu append-only. Jangan menjalankan skrip PK-02 di target tanpa keputusan PO tentang residu atau lingkungan uji yang boleh dibuang. Uji dua koneksi untuk buka laci yang sama dan jual atau catat pengeluaran bersamaan dengan penutupan.
+
+`hosted_v2_register_test.mjs` masih mengharapkan penolakan per pembuka. Jangan pakai skrip tersebut sebagai gate D20 dalam bentuk sekarang; dua skrip hosted dalam lingkup H3R-a hanya diperiksa sintaksnya.

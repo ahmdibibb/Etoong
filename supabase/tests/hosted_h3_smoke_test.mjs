@@ -13,13 +13,9 @@
 //  b. `device-employees`: can_supervise TRUE untuk Owner/Manajer, FALSE untuk
 //     Kasir/Gudang; `store_id` tingkat atas = UUID cabang fixture.
 //  c. `show_owner_in_pos` FALSE: Owner tidak muncul, Manajer tetap pengawas.
-//  d. Kasir lalu Manajer masuk lewat device-login di perangkat yang sama: sesi
-//     Manajer aktif dan sesi Kasir dicabut; Manajer bisa memulai tutup paksa
-//     lewat `verify_my_pin 'force_close_shift'`. Skrip tidak membuka shift:
-//     INSERT cash_shifts memicu trg_ledger_shift_insert ke
-//     financial_ledger_entries yang append-only, sehingga residu tidak bisa
-//     dibersihkan. "Shift tetap terbuka setelah pengawas masuk" adalah
-//     perilaku Flutter, dibuktikan di test Flutter H3 dan uji perangkat.
+//  d. Kasir menggantikan Manajer di perangkat yang sama dan mendapat bukti
+//     PIN 'close_shift'. Skrip tidak membuka kasir untuk menghindari
+//     residu ledger yang tidak dapat dibersihkan.
 //  e. ACL read-only: `private_device_employees` tertutup untuk anon,
 //     authenticated, dan PUBLIC; service_role bisa.
 import { execFileSync } from 'node:child_process';
@@ -312,40 +308,35 @@ async function run() {
     }), 'hidupkan tampil Owner');
   });
 
-  step = 'd pergantian pengawas di perangkat';
-  await check('d sesi Kasir dicabut oleh Manajer, sesi Manajer aktif, tutup paksa bisa dimulai', async () => {
-    // Tidak membuka shift di sini: INSERT cash_shifts memicu
-    // trg_ledger_shift_insert ke financial_ledger_entries, dan ledger itu
-    // append-only (trg_financial_ledger_immutable menolak DELETE, termasuk
-    // lewat CASCADE), sehingga toko fixture meninggalkan residu permanen
-    // seperti PK-02. "Shift tetap terbuka setelah pengawas masuk" adalah
-    // perilaku Flutter, dibuktikan di test Flutter H3 dan uji perangkat.
-    const cashierLogin = ok(await deviceLogin(deviceToken, cashier.authUserId, manifest.pins.cashier),
-      'masuk Kasir');
-    const cashierSessionId = claims(cashierLogin.access_token).session_id;
-    requireThat(uuid.test(cashierSessionId), 'session_id Kasir tidak valid.');
-
+  step = 'd pergantian sesi dan PIN tutup kasir';
+  await check('d Kasir menggantikan sesi Manajer dan mendapat bukti PIN tutup kasir', async () => {
     const managerLogin = ok(await deviceLogin(deviceToken, manager.authUserId, manifest.pins.manager),
       'masuk Manajer');
     const managerSessionId = claims(managerLogin.access_token).session_id;
-    requireThat(managerSessionId !== cashierSessionId, 'session_id Manajer harus baru.');
+    requireThat(uuid.test(managerSessionId), 'session_id Manajer tidak valid.');
+
+    const cashierLogin = ok(await deviceLogin(deviceToken, cashier.authUserId, manifest.pins.cashier),
+      'masuk Kasir');
+    const cashierSessionId = claims(cashierLogin.access_token).session_id;
+    requireThat(uuid.test(cashierSessionId) && managerSessionId !== cashierSessionId,
+      'session_id Kasir harus baru.');
 
     const old = sqlRows(`SELECT revoked_at FROM public.registered_device_sessions
-      WHERE session_id = '${cashierSessionId}';`);
-    requireThat(old.length === 1 && old[0].revoked_at, 'sesi Kasir harus dicabut.');
-    requireThat(sqlRows(`SELECT id FROM auth.sessions WHERE id = '${cashierSessionId}';`).length === 0,
-      'baris auth.sessions Kasir harus terhapus.');
+      WHERE session_id = '${managerSessionId}';`);
+    requireThat(old.length === 1 && old[0].revoked_at, 'sesi Manajer harus dicabut.');
+    requireThat(sqlRows(`SELECT id FROM auth.sessions WHERE id = '${managerSessionId}';`).length === 0,
+      'baris auth.sessions Manajer harus terhapus.');
 
     const active = sqlRows(`SELECT session_id, user_id FROM public.registered_device_sessions
       WHERE device_id = '${device}' AND revoked_at IS NULL;`);
-    requireThat(active.length === 1 && active[0].session_id === managerSessionId &&
-      active[0].user_id === manager.authUserId, 'hanya sesi Manajer yang boleh aktif.');
+    requireThat(active.length === 1 && active[0].session_id === cashierSessionId &&
+      active[0].user_id === cashier.authUserId, 'hanya sesi Kasir yang boleh aktif.');
 
-    const proof = await rpc(managerLogin.access_token, 'verify_my_pin', {
-      p_pin: manifest.pins.manager, p_purpose: 'force_close_shift',
+    const proof = await rpc(cashierLogin.access_token, 'verify_my_pin', {
+      p_pin: manifest.pins.cashier, p_purpose: 'close_shift',
     });
     requireThat(proof.ok === true && proof.data?.ok === true && uuid.test(String(proof.data?.proof_id)),
-      'Manajer harus bisa memulai tutup paksa.');
+      'Kasir harus mendapat bukti PIN untuk Tutup Kasir.');
   });
 
   step = 'e ACL read-only roster';

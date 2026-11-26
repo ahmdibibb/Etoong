@@ -282,7 +282,7 @@ test('REG-01 upgrade mempertahankan shift dan tidak mengarang atribusi transaksi
   assert.equal(legacyShift.register_id, ids.store);
 });
 
-test('B2 shift v2: dua register independen, satu shift per kasir, dan scope tenant', async () => {
+test('B2 shift v2: satu kasir dapat membuka dua register independen; cabang tetap terisolasi', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '73' });
   const other = await seedStore(db, { suffix: '74' });
@@ -305,15 +305,10 @@ test('B2 shift v2: dua register independen, satu shift per kasir, dan scope tena
     /CONFLICT.*payload/i,
   );
   await expectError(
-    () => openShiftV2(db, registerB.id, 50000, 'open-b-cashier-73'),
-    /kasir.*shift aktif/i,
-  );
-  await expectError(
     () => openShiftV2(db, other.store, 50000, 'cross-tenant-73'),
     /register.*cabang|akses/i,
   );
 
-  await actAs(db, ids.manager);
   const shiftB = await openShiftV2(db, registerB.id, 50000, 'open-b-73');
   assert.equal(shiftB.register_id, registerB.id);
 
@@ -324,8 +319,8 @@ test('B2 shift v2: dua register independen, satu shift per kasir, dan scope tena
   );
   assert.equal(openRows.rows.length, 2);
   assert.deepEqual(
-    new Set(openRows.rows.map((row) => row.opened_by)),
-    new Set([ids.cashier, ids.manager]),
+    openRows.rows.map((row) => row.opened_by),
+    [ids.cashier, ids.cashier],
   );
 
   await actAs(db, ids.owner);
@@ -347,7 +342,7 @@ test('B2 checkout v2: mandatory shift, actor guard, dan payload replay', async (
 
   await expectError(
     () => saleV2(db, ids, registerB.id, 'no-shift-75'),
-    /shift.*belum dibuka/i,
+    /Buka kasir dulu di laci ini/i,
   );
 
   const shift = await openShiftV2(db, ids.store, 100000, 'open-75');
@@ -380,7 +375,7 @@ test('B2 checkout v2: mandatory shift, actor guard, dan payload replay', async (
   assert.equal(replayAfterClose.id, first.id);
   await expectError(
     () => saleV2(db, ids, ids.store, 'after-close-75'),
-    /shift.*belum dibuka/i,
+    /Buka kasir dulu di laci ini/i,
   );
 
 });
@@ -399,7 +394,7 @@ test('P0-01 checkout v2 tidak mengadopsi receipt legacy dengan key phase3 yang b
 
   await assert.rejects(
     () => saleV2(db, ids, ids.store, key, { productId: ids.productTracked2 }),
-    /shift.*belum dibuka/i,
+    /Buka kasir dulu di laci ini/i,
   );
 
   const state = (
@@ -451,7 +446,7 @@ test('P0-02 saved order tidak dikonversi memakai receipt transaksi legacy', asyn
          );`,
         [ids.store, held.id, ids.cashier, items, key],
       ),
-    /shift.*belum dibuka/i,
+    /Buka kasir dulu di laci ini/i,
   );
 
   const state = (
@@ -917,29 +912,30 @@ test('P0-04 key sama dengan payload berbeda conflict tanpa transaksi kedua', asy
   assert.deepEqual(counts, { transactions: 1, receipts: 1 });
 });
 
-test('negative checkout menolak cross-tenant dan register yang shift-nya milik actor lain', async () => {
+test('checkout menolak lintas cabang tetapi menerima laci yang dibuka orang lain', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '84' });
   const other = await seedStore(db, { suffix: '85' });
   const registerB = await addRegister(db, ids.store, ids.owner, 'REG-02', 'Kasir B');
 
   await actAs(db, ids.manager);
-  await openShiftV2(db, registerB.id, 0, 'manager-open-84');
+  const shift = await openShiftV2(db, registerB.id, 0, 'manager-open-84');
   await actAs(db, ids.cashier);
   await expectError(
     () => saleV2(db, ids, other.store, 'cross-tenant-sale-84'),
     /register.*cabang|akses/i,
   );
-  await expectError(
-    () => saleV2(db, ids, registerB.id, 'spoofed-register-84'),
-    /shift.*belum dibuka|bukan milik/i,
-  );
+  const sale = await saleV2(db, ids, registerB.id, 'shared-register-84');
+  assert.equal(sale.shift_id, shift.id);
+  assert.equal(sale.cashier_id, ids.cashier);
 
   const count = await db.query(
-    `SELECT count(*)::int AS count FROM public.transactions WHERE store_id IN ($1, $2);`,
+    `SELECT count(*) FILTER (WHERE store_id = $1)::int AS local,
+            count(*) FILTER (WHERE store_id = $2)::int AS foreign
+     FROM public.transactions;`,
     [ids.store, other.store],
   );
-  assert.equal(count.rows[0].count, 0);
+  assert.deepEqual(count.rows[0], { local: 1, foreign: 0 });
 });
 
 test('B2 saved-order checkout v2 memakai mandatory register dan shift yang sama', async () => {
@@ -972,7 +968,7 @@ test('B2 saved-order checkout v2 memakai mandatory register dan shift yang sama'
   assert.equal(first.register_id, ids.store);
 });
 
-test('B3 reconciliation: kas per register terisolasi, movement idempotent, forced close teraudit', async () => {
+test('B3 reconciliation: kas per laci terisolasi, kas masuk idempoten, bukti PIN lama teraudit', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '77' });
   const registerB = await addRegister(db, ids.store, ids.owner, 'REG-02', 'Kasir B');
@@ -1037,16 +1033,18 @@ test('B3 reconciliation: kas per register terisolasi, movement idempotent, force
   await expectError(
     () =>
       closeShiftV3(db, shiftA.id, {
-        closingCash: 123000,
-        key: 'forced-close-77',
-      }),
-    /alasan.*override|forced close/i,
+         closingCash: 123000,
+         key: 'forced-close-77',
+         pinPurpose: null,
+       }),
+    /Verifikasi PIN diperlukan/i,
   );
   await closeShiftV3(db, shiftA.id, {
     closingCash: 123000,
     closingNotes: 'Dihitung manager',
     key: 'forced-close-77',
     managerOverrideReason: 'Kasir berhalangan',
+    pinPurpose: 'force_close_shift',
   });
 
   const audit = await db.query(
@@ -1056,6 +1054,7 @@ test('B3 reconciliation: kas per register terisolasi, movement idempotent, force
     [shiftA.id],
   );
   assert.equal(audit.rows[0].detail.manager_override_reason, 'Kasir berhalangan');
+  assert.equal(audit.rows[0].detail.pin_purpose, 'force_close_shift');
 
   await actAs(db, ids.owner);
   await voidTransactionV2(db, cashSaleA.id, 'Refund setelah tutup');
