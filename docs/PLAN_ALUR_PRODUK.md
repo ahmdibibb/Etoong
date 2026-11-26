@@ -373,6 +373,8 @@ dan paket H4.
 - [x] **H4.T8** Tampilkan sisa waktu kunci PIN di HP dan tablet serta muat ulang daftar saat waktunya habis. Build server lama tanpa batas waktu tetap mendapat pesan H3R-c. Tampilkan pesan server untuk laci orang lain dan laci aktif terakhir.
 - [x] **H4.T11** Verifikasi lokal, perbarui smoke untuk Fase B, dan siapkan paket review `db push`. Urutan rilis: migration, `device-employees`, build aplikasi.
 
+**Fase B:** migration `20261129000000` dan `device-employees` v4 sudah `deployed ke Etoong Dev` pada 27 November 2026. Verifikasi baca-saja lulus. Smoke hosted PK-06c, QA Laci Bersama, H3, H1 ulang, H2, dan PK-06a lulus. PK-04a 9/10 dengan satu bug tes absensi UTC/Jakarta yang sudah diketahui. Cleanup dan rekonsiliasi akhir selesai. Build aplikasi belum dirilis. [Paket review H4](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md#regresi-hosted-lanjutan)
+
 **Ditunda:** H4.T3–T5 dan bagian penetapan dari H4.T9–T10 (`registered_devices.register_id`, RPC penetapan, respons `device-login`, dan tesnya). H4.T7 dan bagian satu pintu Buka Kasir dari H4.T9–T10 di luar pekerjaan Fase A ini. Nomor migration paket berikutnya mengikuti versi terakhir saat paket itu dimulai.
 
 ---

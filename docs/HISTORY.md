@@ -47,6 +47,15 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   menonaktifkan laci aktif terakhir, daftar perangkat yang memuat Pemilik,
   dan hitung mundur kunci PIN. Penetapan laci perangkat di server ditunda.
   Lihat [paket review H4](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md).
+- H4 Fase B (27 November 2026) memasang migration `20261129000000` ke
+  `Etoong Dev` dan merilis `device-employees` v4. Riwayat 38 migration.
+  ACL ketujuh fungsi, jumlah baris 12 tabel, dan daftar ID register serta
+  perangkat cocok dengan baseline. Smoke hosted PK-06c 9/9, QA Laci Bersama
+  9/9, H3 6/6, H1 ulang 7/7, H2 7/7, dan PK-06a 9/9. PK-04a 9/10 dengan
+  satu bug tes absensi UTC/Jakarta yang sudah diketahui. Cleanup dan
+  rekonsiliasi akhir memastikan hanya QA Laci Bersama meninggalkan residu,
+  termasuk 8 entri ledger dan 1 transaksi. Build aplikasi belum dirilis.
+  [Bukti H4 Fase B](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md#regresi-hosted-lanjutan)
 - H3R-b (26 November 2026) mengimplementasi alur laci bersama di Flutter tanpa
   perubahan server: satu provider status laci untuk POS, pembayaran, dan drawer;
   popup Buka Kasir satu ketukan yang bisa ditutup; banner `is_stale`; kunci

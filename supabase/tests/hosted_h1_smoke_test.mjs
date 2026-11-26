@@ -10,7 +10,7 @@
 //
 // Yang diuji: ensure_owner_default_pin idempoten; tambah karyawan tanpa PIN
 // awal; tolak PIN lemah dan terima PIN kuat; reset bawaan dan reset pilihan;
-// tolak change_my_pin lemah; log pin.default_used; saklar show_owner_in_pos.
+// tolak change_my_pin lemah; log pin.default_used; Owner selalu tampil (H4).
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -166,6 +166,10 @@ async function pinProof(owner) {
 
 async function cleanup() {
   if (!manifest.storeId) return;
+  ok(await admin(table('stores', {
+    id: `eq.${manifest.storeId}`, owner_id: `eq.${manifest.ownerAuthId}`,
+    show_owner_in_pos: 'eq.false',
+  }), { method: 'PATCH', body: { show_owner_in_pos: true } }), 'pulihkan show_owner_in_pos fixture');
   for (const employee of manifest.employees) {
     const rows = await lookup('employees', { id: `eq.${employee.employeeId}` });
     for (const row of rows) {
@@ -408,18 +412,20 @@ async function main() {
   }
   console.log(`PASS f log pin.default_used ${defaultUsed.length} baris`);
 
-  // g. Saklar show_owner_in_pos menyembunyikan dan memunculkan Owner.
-  ok(await http(table('stores', { id: `eq.${store.id}` }), {
+  // H4 (phase2_25) membatalkan D1. Owner tetap tampil pada kedua nilai.
+  const [disabled] = ok(await http(table('stores', { id: `eq.${store.id}` }), {
     method: 'PATCH', jwt: owner.jwt, body: { show_owner_in_pos: false },
-  }), 'matikan tampil Owner');
-  const hidden = ok(await invoke(null, 'device-employees', { device_token: deviceToken }), 'daftar sembunyi');
-  assert.ok(!hidden.employees.some((row) => row.employee_id === owner.id), 'Owner masih tampil');
-  ok(await http(table('stores', { id: `eq.${store.id}` }), {
+  }), 'set show_owner_in_pos ke FALSE');
+  assert.equal(disabled?.show_owner_in_pos, false);
+  const rosterWhenOff = ok(await invoke(null, 'device-employees', { device_token: deviceToken }), 'daftar saat FALSE');
+  assert.ok(rosterWhenOff.employees.some((row) => row.employee_id === owner.id), 'Owner hilang saat show_owner_in_pos FALSE');
+  const [enabled] = ok(await http(table('stores', { id: `eq.${store.id}` }), {
     method: 'PATCH', jwt: owner.jwt, body: { show_owner_in_pos: true },
-  }), 'hidupkan tampil Owner');
-  const shown = ok(await invoke(null, 'device-employees', { device_token: deviceToken }), 'daftar tampil');
-  assert.ok(shown.employees.some((row) => row.employee_id === owner.id), 'Owner hilang dari daftar');
-  console.log('PASS g saklar show_owner_in_pos');
+  }), 'pulihkan show_owner_in_pos ke TRUE');
+  assert.equal(enabled?.show_owner_in_pos, true);
+  const rosterWhenOn = ok(await invoke(null, 'device-employees', { device_token: deviceToken }), 'daftar saat TRUE');
+  assert.ok(rosterWhenOn.employees.some((row) => row.employee_id === owner.id), 'Owner hilang saat show_owner_in_pos TRUE');
+  console.log('PASS g Owner selalu tampil (H4)');
 
   console.log(`\nHasil H1 hosted selesai; manifest ${file}`);
 }

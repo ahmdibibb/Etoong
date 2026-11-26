@@ -1692,6 +1692,31 @@ sempat dicadangkan untuk H6a kini dipakai H4. Nomor paket berikut mengikuti
 urutan aktual saat paket dimulai. Tidak ada keputusan produk tambahan yang
 diperlukan untuk Fase A. Fase A tidak melakukan commit, push, atau akses hosted.
 
+### H4 Fase B di Etoong Dev (27 November 2026)
+
+Gate 0 lulus ulang dengan 1.438 tes Flutter lulus dan 18 dilewati, PGlite
+576/576, serta Edge 62/62. Gate 1 mencatat 37 migration, 11 ID register,
+6 ID perangkat, dan 3 sesi kasir terbuka. Backup memverifikasi 314 checksum
+termasuk salinan Gate 1. Dry-run hanya memuat migration H4.
+
+Dengan persetujuan PO, migration H4 diterapkan pada 01.56.19 WIB dan
+`device-employees` v4 selesai di-deploy pada 01.56.22 WIB. Verifikasi
+baca-saja mencatat 38 migration, `device-employees` `ACTIVE`, dan ACL
+ketujuh fungsi sesuai kontrak. Jumlah baris 12 tabel, seluruh ID register
+dan perangkat, serta fingerprint operasional cocok dengan Gate 1.
+Status `deployed ke Etoong Dev`. Build aplikasi belum dirilis.
+
+Smoke hosted mencatat PK-06c **9/9** sekali setelah 5.514 detik tanpa login
+PIN, QA Laci Bersama **9/9**, dan H3 **6/6**. Run awal berhenti pada assertion
+lama H1 tentang daftar Pemilik. Setelah kasus g diperbarui ke kontrak H4,
+H1 **7/7**, H2 **7/7**, dan PK-06a **9/9**. PK-04a **9/10** dengan satu
+kegagalan tes absensi UTC/Jakarta yang sudah diketahui. Fixture mengharapkan
+26 November (UTC) saat tanggal cabang sudah 27 November (Jakarta). Cleanup
+terverifikasi masing-masing suite. Rekonsiliasi akhir ke Gate 1 menemukan
+11 ID register dan 6 ID perangkat yang sama. Seluruh selisih merupakan
+residu QA Laci Bersama, termasuk 8 entri ledger dan 1 transaksi.
+[Hasil regresi H4](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md#regresi-hosted-lanjutan)
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.
