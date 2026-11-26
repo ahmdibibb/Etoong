@@ -1,10 +1,11 @@
 // Hosted write verification M1C untuk kontrak v2 (register, shift, checkout,
 // Saved Order, RLS, idempotency, dan concurrency) pada project Etoong Dev.
 //
-// Semua data uji memakai runId unik dan dibersihkan kembali di akhir kecuali
-// KEEP_FIXTURE=1. Tidak ada data di luar fixture yang disentuh.
+// Semua data uji memakai runId unik. Setelah ledger ditulis, fixture itu
+// dibiarkan utuh karena ledger append-only. Perlu persetujuan untuk residu v2,
+// terpisah dari toko permanen smoke D20.
 //
-// Jalankan: node hosted_v2_register_test.mjs
+// Jalankan dengan APPROVE_SMOKE_TULIS=1 dan APPROVE_V2_LEDGER_RESIDUE=1.
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -14,15 +15,25 @@ const projectRef = 'yxqfxlcduvbfbfyrpvbg';
 const baseUrl = `https://${projectRef}.supabase.co`;
 const keepFixture = process.env.KEEP_FIXTURE === '1';
 
+if (process.env.APPROVE_SMOKE_TULIS !== '1' || process.env.APPROVE_V2_LEDGER_RESIDUE !== '1') {
+  console.error('Butuh approval smoke tulis dan persetujuan residu ledger fixture v2.');
+  process.exit(2);
+}
+
 function getApiKeys() {
   const stdout = execFileSync(
     supabaseExe,
     ['projects', 'api-keys', '--project-ref', projectRef, '-o', 'json'],
-    { cwd: 'D:\\Etoong', encoding: 'utf8' },
+    { cwd: 'D:\\Etoong', encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
   );
   const jsonMatch = stdout.match(/\[[\s\S]*\]/);
   if (!jsonMatch) throw new Error('Gagal membaca api-keys JSON');
-  const keys = JSON.parse(jsonMatch[0]);
+  let keys;
+  try {
+    keys = JSON.parse(jsonMatch[0]);
+  } catch {
+    throw new Error('Gagal membaca api-keys JSON');
+  }
   const anon = keys.find((k) => k.name === 'anon' || k.tags === 'publishable')?.api_key;
   const service = keys.find((k) => k.name === 'service_role' || k.tags === 'secret')?.api_key;
   if (!anon || !service) throw new Error('anon/service key tidak ditemukan');
@@ -89,7 +100,7 @@ async function signIn(email, password, anon) {
 function readOnlySql(sql) {
   const stdout = execFileSync(
     supabaseExe,
-    ['db', 'query', '--remote', '--read-only', '-o', 'json', sql],
+    ['db', 'query', `--remote=${projectRef}`, '--read-only', '--output-format', 'json', sql],
     { cwd: 'D:\\Etoong', encoding: 'utf8' },
   );
   const json = stdout.match(/\{[\s\S]*\}/);
@@ -106,7 +117,7 @@ async function check(name, fn) {
   } catch (error) {
     results.push({ name, ok: false, error });
     console.log(`FAIL  ${name}`);
-    console.log(String(error?.stack ?? error));
+    throw error;
   }
 }
 
@@ -172,6 +183,7 @@ async function main() {
   const createdUsers = [];
   const fixtureStores = [];
   const fixtureOrgs = [];
+  let completed = false;
 
   console.log(`Target ${projectRef} runId ${runId}`);
   const before = readOnlySql(`
@@ -302,7 +314,7 @@ async function main() {
     assert.equal(shift1.ok, true, JSON.stringify(shift1.data));
     const shiftId1 = shift1.data.id;
 
-    const shift2 = await rpc(jwtCashier, anon, 'open_cash_shift_v2', {
+    const shift2 = await rpc(jwtA, anon, 'open_cash_shift_v2', {
       p_register_id: regA2,
       p_opening_cash: 0,
       p_notes: 'QA shift 2',
@@ -310,6 +322,14 @@ async function main() {
     });
     assert.equal(shift2.ok, true, JSON.stringify(shift2.data));
     const shiftId2 = shift2.data.id;
+
+    await check('laci: satu pembuka boleh membuka dua laci berbeda', async () => {
+      assert.equal(shift1.data.opened_by, ownerA);
+      assert.equal(shift2.data.opened_by, ownerA);
+      assert.equal(shift1.data.register_id, regA1);
+      assert.equal(shift2.data.register_id, regA2);
+      assert.notEqual(shiftId1, shiftId2);
+    });
 
     await check('shift: replay open dengan key sama mengembalikan shift yang sama', async () => {
       const replay = await rpc(jwtA, anon, 'open_cash_shift_v2', {
@@ -337,9 +357,9 @@ async function main() {
       );
     });
 
-    await check('shift: aktor yang sama tidak bisa membuka shift kedua', async () => {
-      await expectRpcError(
-        jwtA,
+    await check('laci: laci yang sudah terbuka menolak pembukaan kedua', async () => {
+      const error = await expectRpcError(
+        jwtCashier,
         anon,
         'open_cash_shift_v2',
         {
@@ -348,8 +368,9 @@ async function main() {
           p_notes: null,
           p_idempotency_key: `open-dupe-${runId}`,
         },
-        /sudah memiliki shift aktif/,
+        /Kasir sudah terbuka di laci ini/,
       );
+      assert.equal(error.data.code, 'P0001');
     });
 
     const movement = await rpc(jwtA, anon, 'record_cash_movement_v2', {
@@ -610,6 +631,8 @@ async function main() {
       p_manager_override_reason: null,
     });
     assert.equal(closed2.ok, true, JSON.stringify(closed2.data));
+    assert.equal(closed2.data.close_report.shift.opened_by, ownerA);
+    assert.equal(closed2.data.close_report.shift.closed_by, cashierA);
 
     await check('shift: tidak ada shift aktif setelah semua ditutup', async () => {
       const active = await rpc(jwtA, anon, 'get_active_cash_shift_v2', { p_register_id: regA1 });
@@ -634,12 +657,21 @@ async function main() {
       assert.equal(Number(rows[0].stock), 46);
       assert.ok(Number(rows[0].receipts) >= 5);
     });
+    completed = true;
   } finally {
-    if (keepFixture) {
-      console.log(`KEEP_FIXTURE=1, data dibiarkan: stores=${fixtureStores.join(',')}`);
-    } else if (fixtureStores.length > 0) {
-      console.log('Cleanup fixture...');
-      await cleanupFixture(adminCall, service, fixtureStores, fixtureOrgs, createdUsers);
+    if (fixtureStores.length > 0) {
+      assert.ok(fixtureStores.every((id) => /^[0-9a-f-]{36}$/.test(id)));
+      const stores = fixtureStores.map((id) => `'${id}'`).join(',');
+      const [residue] = readOnlySql(`
+        SELECT (SELECT count(*) FROM public.financial_ledger_entries
+                  WHERE store_id IN (${stores}))::int AS ledger,
+               (SELECT count(*) FROM public.transactions
+                  WHERE store_id IN (${stores}))::int AS transactions;`);
+      if (keepFixture || residue.ledger > 0) {
+        console.log(`Fixture v2 dipertahankan: stores=${fixtureStores.join(',')} ledger=${residue.ledger} transaksi=${residue.transactions}`);
+      } else if (completed) {
+        await cleanupFixture(adminCall, service, fixtureStores, fixtureOrgs, createdUsers);
+      }
       const after = readOnlySql(`
         SELECT
           (SELECT count(*) FROM public.transactions) AS transactions,
