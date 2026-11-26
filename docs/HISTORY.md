@@ -34,7 +34,14 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   berubah. Smoke tulis dan uji JWT/RLS hosted dengan sesi pengguna belum
   dijalankan.
 - H3R-a (D20, 26 November 2026) memindahkan aturan shift dari pembuka ke
-  register. Server terverifikasi lokal; Flutter dan hosted tidak berubah.
+  register. Server terverifikasi lokal, lalu di-push ke `Etoong Dev`
+  (`20261128000000`): history 37, indeks per orang hilang dan indeks per laci
+  aktif, ACL 14 fungsi cocok, row count sama. Smoke hosted
+  `test:hosted:shared-register-shift` 9/9 di toko permanen `QA Laci Bersama`
+  (residu append-only: 8 ledger, 1 transaksi, 2 shift tertutup, 8 idempotensi).
+  Regresi `pk06c` 9/9, `h3` 6/6, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 10/10;
+  `hosted_v2_register_test.mjs` disimpan hanya untuk database uji sekali pakai.
+  Flutter dan Edge tidak berubah; build H3R-b belum dikerjakan.
   Lihat [paket review laci bersama](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md).
 
 ## Phase 3

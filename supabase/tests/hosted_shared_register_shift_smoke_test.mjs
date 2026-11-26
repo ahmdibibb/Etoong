@@ -175,15 +175,16 @@ function verifyCatalog() {
       has_function_privilege('anon', oid, 'EXECUTE') AS anon,
       has_function_privilege('authenticated', oid, 'EXECUTE') AS authenticated,
       has_function_privilege('service_role', oid, 'EXECUTE') AS service,
-      ARRAY(SELECT CASE WHEN grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(grantee) END
+      coalesce(to_jsonb(ARRAY(SELECT CASE WHEN grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(grantee) END
             FROM aclexplode(coalesce(proacl, acldefault('f', proowner)))
-            WHERE privilege_type='EXECUTE' ORDER BY 1) AS grants
+            WHERE privilege_type='EXECUTE' ORDER BY 1)), '[]'::jsonb) AS grants
     FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN (${Object.keys(expected).map((name) => `'${name}'`).join(',')});`);
   check(functions.length === Object.keys(expected).length &&
     new Set(functions.map(({ name }) => name)).size === functions.length, 'Jumlah signature D20 keliru.');
   for (const f of functions) {
     const [types, client] = expected[f.name];
+    check(Array.isArray(f.grants), `Daftar grant ${f.name} bukan larik.`);
     check(f.types === types && f.owner === 'postgres' && f.definer && !f.anon &&
       f.authenticated === client && f.service === client &&
       f.grants.join(',') === (client ? 'authenticated,postgres,service_role' : 'postgres'),
@@ -523,16 +524,18 @@ console.log(`Manifest D20: ${path}`);
 try {
   await run();
 } catch (error) {
-  // Jangan cetak respons Auth/RPC mentah; bisa memuat token, PIN, atau bukti.
+  // Catat hanya jenis dan pesan; jangan cetak respons Auth/RPC mentah (token, PIN,
+  // bukti) dan jangan pernah tulis isi rahasia fixture ke manifest atau log.
   manifest.status = 'failed';
   manifest.failedStep = step;
-  if (error instanceof SmokeError) manifest.failure = error.message;
+  const detail = `${error?.name ?? 'Error'}: ${error?.message ?? String(error)}`;
+  manifest.failure = (secret ? detail.split(secret).join('[rahasia]') : detail).slice(0, 400);
   try {
     save();
     recordResidue();
   } catch {
     console.error('Gagal mencatat residu; periksa lewat kueri baca-saja.');
   }
-  console.error(`FAIL ${step ?? 'inisialisasi'}${manifest.failure ? `: ${manifest.failure}` : ''}. Tidak ada perbaikan otomatis.`);
+  console.error(`FAIL ${step ?? 'inisialisasi'}: ${manifest.failure}. Tidak ada perbaikan otomatis.`);
   process.exitCode = 1;
 }

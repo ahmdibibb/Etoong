@@ -1308,13 +1308,59 @@ perangkat laci yang dimaksud. Jika laci sudah terbuka, pesan meminta muat ulang
 tanpa mengirim UUID. Pesan trigger membedakan konteks laci tidak sah atau kasir
 sudah tutup. Tidak ada layar yang diubah atau diuji layout khusus.
 
-Belum diverifikasi: PostgREST hosted, JWT nyata, konkurensi dua koneksi,
-perangkat fisik, printer, dan UAT. Dua skrip hosted hanya lolos cek sintaks.
+Belum diverifikasi: konkurensi dua koneksi PostgreSQL terpisah, perangkat fisik,
+printer, dan UAT. PostgREST hosted, JWT nyata, dan jalur laci bersama sudah
+dibuktikan hosted di bawah.
+
+### H3R-a hosted, Etoong Dev (26 November 2026)
+
+Fase B: push migration, verifikasi read-only, smoke hosted, dan regresi. Bukti
+lengkap di [paket review laci bersama](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md).
+
+| Langkah | Hasil |
+|---|---|
+| `db push` | Exit 0; tepat `20261128000000_phase2_24_shared_register_shift.sql`; `seeds`/`roles` kosong; `--skip-vault` |
+| history hosted | 37, terakhir `20261128000000` |
+| indeks | per orang hilang; `idx_cash_shifts_one_open_per_register` unik dan valid |
+| ACL 14 fungsi | 8 RPC klien (`authenticated`+`service_role`), 6 privat (hanya `postgres`); tanpa `anon`/`PUBLIC`; owner `postgres`, SECURITY DEFINER |
+| row count publik | Sama dengan Gate 1 (push tidak mengubah data) |
+| `test:hosted:shared-register-shift` | 9/9 lulus (a–i) pada percobaan ulang |
+| `test:hosted:pk06c` | 9/9 |
+| `test:hosted:h3` | 6/6 |
+| `test:hosted:h1` | 7/7 (cleanup lulus) |
+| `test:hosted:h2` | 7/7 |
+| `test:hosted:pk06a` | 9/9 |
+| `test:hosted:pk04a` | 10/10; bug tanggal UTC vs `Asia/Jakarta` tidak terpicu hari ini |
+| `test:hosted:v2` | Tidak dijalankan; hanya untuk database uji sekali pakai |
+
+**Cacat skrip tes.** Run pertama smoke D20 gagal di langkah katalog sebelum
+menulis apa pun: `ARRAY(...) AS grants` diserialkan CLI `--output-format json`
+sebagai teks, sehingga `f.grants.join(',')` melempar `TypeError`. Diperbaiki
+dengan `to_jsonb` dan `check(Array.isArray(...))`; catch utama kini mencatat
+semua jenis galat. Setelah perbaikan smoke lulus 9/9.
+
+**Residu.** Toko permanen `QA Laci Bersama` (`ce49e89b-…`) menerima 8 entri
+ledger, 1 transaksi (Rp2.000), 2 shift `closed`, dan 8 baris idempotensi. Cleanup
+sesi/bukti PIN/bucket bersih; fixture regresi h1–h3 dan pk06a/pk04a terhapus.
+Residu lain di luar toko QA: nol.
+
+**Rekonsiliasi register.** Total 11 register: 2 milik toko QA — `ce49e89b-…`
+(`REG-01`, `2026-11-26T08:10:37.036Z`, dari trigger register bawaan) dan
+`2dbb23b5-…` (`REG-02`, `08:10:42.066Z`, dari `create_register`) — dan 9 `REG-01`
+lama (`2026-11-10`–`2026-11-26 05:36`) yang toko-tokonya ada di Gate 1. Gate 1 =
+9, akhir 11, delta **+2**; laporan “+1” sebelumnya keliru. `preflight.json` Gate 1
+tidak menyimpan daftar register, hanya `open_by_register`/`open_by_store`, jadi
+bukti bersifat tidak langsung.
+
+**Perangkat.** Tiga: dua sudah ada sebelum fase (`cb363800-…` “Tab Kasir”,
+`2026-11-24`; `27ff8e8d-…` “Perangkat 1 · Laut Meriah”, `2026-11-26 05:38`) dan
+satu milik smoke (`d5e7921b-…`, `08:10:42`).
 
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.
 - Jangan menyatakan pass bila command tidak dijalankan pada perubahan terakhir.
 - Catat blocker serta risiko sisa.
+- Setiap suite hosted menjalankan cleanup-nya sendiri sebelum suite berikutnya dimulai.
 - Jangan mengubah hosted database, mengaktifkan Enforce, atau menghapus data operasional tanpa approval khusus.
 - Jangan menyatakan UI lulus hanya karena widget test hijau bila masih ada diagnostic overflow.
