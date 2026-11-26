@@ -8,7 +8,7 @@ import '../models/cash_shift.dart';
 import '../models/shift_close_report.dart';
 
 /// Akses shift kasir. Semua aksi lewat RPC agar:
-/// - hanya satu shift terbuka per register dan per kasir,
+/// - hanya satu sesi kasir terbuka per laci,
 /// - tutup shift dihitung server dari transaksi sebenarnya,
 /// - retry aman (idempotency key).
 class CashShiftRepository {
@@ -38,7 +38,7 @@ class CashShiftRepository {
       return CashShift.fromJson(map);
     } catch (e, stackTrace) {
       AppLogger.error(
-        'Error fetching active shift',
+        'Gagal membaca status kasir',
         tag: 'CashShiftRepository',
         error: e,
         stackTrace: stackTrace,
@@ -66,7 +66,7 @@ class CashShiftRepository {
     return Map<String, dynamic>.from(response as Map);
   }
 
-  /// Ringkasan shift (hanya pemilik shift, `reports.view`, atau `shift.manage`).
+  /// Ringkasan kasir dibatasi izin di cabang aktif.
   Future<CashShift> fetchSummary(String shiftId) async {
     final response = await _client.rpc(
       'get_cash_shift_summary_v2',
@@ -99,7 +99,7 @@ class CashShiftRepository {
   /// Tutup shift (kontrak v3): server menghitung expected dari transaksi,
   /// menyimpan laporan beku, dan mengembalikan `close_report` yang dipakai UI
   /// untuk pratinjau akhir + cetak. PIN wajib sudah diverifikasi lebih dulu
-  /// (`verify_my_pin` dengan tujuan `close_shift`/`force_close_shift`).
+  /// (`verify_my_pin` dengan tujuan `close_shift`).
   Future<Map<String, dynamic>> closeShift({
     required String shiftId,
     required int closingCash,
@@ -131,7 +131,9 @@ class CashShiftRepository {
       'preview_shift_close',
       params: {'p_shift_id': shiftId, 'p_closing_cash': closingCash},
     );
-    return ShiftClosePreview.fromJson(Map<String, dynamic>.from(response as Map));
+    return ShiftClosePreview.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   /// Cetak ulang: baca laporan beku yang tersimpan saat shift ditutup.
@@ -159,7 +161,7 @@ class CashShiftRepository {
           .toList();
     } catch (e, stackTrace) {
       AppLogger.error(
-        'Error fetching shift history',
+        'Gagal membaca riwayat kasir',
         tag: 'CashShiftRepository',
         error: e,
         stackTrace: stackTrace,

@@ -19,6 +19,8 @@ import '../dashboard/widgets/transaction_detail_sheet.dart';
 import '../dashboard/widgets/transaction_tile.dart';
 import 'widgets/report_date_filter.dart';
 import 'widgets/report_dimension_filter.dart';
+import 'widgets/close_report_history_tile.dart';
+import '../../features/cash_shift/providers/cash_shift_providers.dart';
 import 'widgets/report_empty.dart';
 import 'widgets/report_error.dart';
 import 'widgets/report_expenses_section.dart';
@@ -104,6 +106,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     },
                   ),
                 ),
+                _buildCloseHistory(),
               ],
             ),
           ),
@@ -118,6 +121,43 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   // dan text scale besar, label teks di samping judul tidak muat. Tombol
   // berlabel lengkap tetap tersedia di footer ("Unduh PDF"/"Unduh Excel"),
   // jadi tidak ada aksi yang hilang.
+  Widget _buildCloseHistory() {
+    final history = ref.watch(shiftHistoryProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Tutup Kasir', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          ...history.when<List<Widget>>(
+            loading: () => [const Text('Memuat riwayat tutup kasir…')],
+            error: (_, _) => [
+              const Text('Riwayat tutup kasir gagal dimuat.'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => ref.invalidate(shiftHistoryProvider),
+                  child: const Text('Coba lagi'),
+                ),
+              ),
+            ],
+            data: (rows) {
+              final closed = rows.where((row) => !row.isOpen);
+              return closed.isEmpty
+                  ? [const Text('Belum ada riwayat tutup kasir.')]
+                  : [
+                      for (final row in closed)
+                        CloseReportHistoryTile(shift: row),
+                    ];
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),

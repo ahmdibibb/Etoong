@@ -4,17 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
+import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
 import 'package:etoong/features/rekap_kas/models/expense_category.dart';
 import 'package:etoong/features/rekap_kas/providers/rekap_kas_providers.dart';
 import 'package:etoong/features/rekap_kas/repositories/rekap_kas_repository.dart';
 import 'package:etoong/features/rekap_kas/screens/add_expense_screen.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/models/register.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 
-const _serverMessage =
-    'Buka kasir dulu sebelum mencatat pengeluaran.';
+const _serverMessage = 'Buka kasir dulu sebelum mencatat pengeluaran.';
 
 class _FakeActiveShift extends ActiveShiftNotifier {
   _FakeActiveShift(this.shift);
@@ -40,6 +41,7 @@ class _FakeRekapRepository implements RekapKasRepository {
 
   @override
   Future<Map<String, dynamic>> addExpense({
+    required String registerId,
     required String categoryId,
     required int amount,
     String? description,
@@ -53,6 +55,7 @@ class _FakeRekapRepository implements RekapKasRepository {
       );
     }
     calls.add({
+      'registerId': registerId,
       'categoryId': categoryId,
       'amount': amount,
       'description': description,
@@ -70,12 +73,21 @@ class _FakeRekapRepository implements RekapKasRepository {
 CashShift _openShift() => CashShift(
   id: 'sh1',
   storeId: 'st1',
+  registerId: 'laci-perangkat',
   shiftNumber: 'SHIFT-1',
   status: 'open',
   openingCash: 100000,
   expectedCash: 150000,
-  openedBy: 'user1',
+  openedBy: 'kasir-lain',
   openedAt: DateTime(2026, 11, 13, 8),
+);
+
+const _register = Register(
+  id: 'laci-perangkat',
+  storeId: 'st1',
+  code: 'REG-01',
+  name: 'Kasir Utama',
+  isActive: true,
 );
 
 Future<void> _pump(
@@ -97,10 +109,17 @@ Future<void> _pump(
         rekapKasRepositoryProvider.overrideWithValue(repository),
         expenseCategoriesProvider.overrideWith(_FakeCategories.new),
         activeShiftProvider.overrideWith(() => _FakeActiveShift(shift)),
+        cashRegisterStatusProvider.overrideWithValue(
+          CashRegisterStatus(
+            shift == null ? CashRegisterMode.closed : CashRegisterMode.open,
+            register: _register,
+            shift: shift,
+          ),
+        ),
+        canProvider(Perm.shiftOpen).overrideWithValue(true),
+        canProvider(Perm.storeSettings).overrideWithValue(canManageShift),
         currentUserIdProvider.overrideWithValue('user1'),
-        canProvider(
-          Perm.shiftManage,
-        ).overrideWithValue(canManageShift),
+        canProvider(Perm.shiftManage).overrideWithValue(canManageShift),
       ],
       child: MaterialApp(
         builder: (context, child) => MediaQuery(
@@ -139,7 +158,9 @@ Future<void> _fillAndSubmit(
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('default uang laci bila ada shift terbuka', (tester) async {
+  testWidgets('pengeluaran memakai laci yang dibuka orang lain', (
+    tester,
+  ) async {
     final repository = _FakeRekapRepository();
     await _pump(tester, repository: repository, shift: _openShift());
 
@@ -147,6 +168,7 @@ void main() {
 
     expect(repository.calls, hasLength(1));
     expect(repository.calls.single['fundSource'], 'drawer');
+    expect(repository.calls.single['registerId'], 'laci-perangkat');
     expect(repository.calls.single['categoryId'], 'c1');
     expect(repository.calls.single['amount'], 25000);
     expect(
@@ -157,13 +179,14 @@ void main() {
     );
   });
 
-  testWidgets('default di luar laci bila tidak ada shift', (tester) async {
+  testWidgets('pengelola juga perlu laci terbuka untuk pengeluaran', (
+    tester,
+  ) async {
     final repository = _FakeRekapRepository();
     await _pump(tester, repository: repository, canManageShift: true);
 
-    await _fillAndSubmit(tester);
-
-    expect(repository.calls.single['fundSource'], 'non_drawer');
+    expect(find.text('Simpan Pengeluaran'), findsNothing);
+    expect(repository.calls, isEmpty);
   });
 
   testWidgets('keterangan sumber dana terkirim dan memperbarui isian RPC', (
@@ -197,7 +220,7 @@ void main() {
     await _pump(tester, repository: repository);
 
     expect(
-      find.text('Buka kasir dulu sebelum mencatat pengeluaran'),
+      find.text('Buka kasir dulu sebelum mencatat pengeluaran.'),
       findsOneWidget,
     );
     expect(find.text('Buka Kasir'), findsOneWidget);

@@ -8,9 +8,8 @@ import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/models/shift_close_report.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
-import 'package:etoong/features/cash_shift/providers/open_shift_gate_provider.dart';
-import 'package:etoong/features/cash_shift/screens/shift_close_flow_sheet.dart';
-import 'package:etoong/features/cash_shift/widgets/cashier_session_actions.dart';
+import 'package:etoong/features/cash_shift/screens/close_cash_register_flow_sheet.dart';
+import 'package:etoong/features/cash_shift/widgets/cash_register_actions.dart';
 import 'package:etoong/features/pin/models/pin_models.dart';
 import 'package:etoong/features/pin/providers/pin_providers.dart';
 import 'package:etoong/features/pin/repositories/pin_repository.dart';
@@ -19,7 +18,6 @@ import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
-import 'package:etoong/screens/pos/widgets/open_shift_gate.dart';
 
 const _expectedCash = 300000;
 
@@ -151,7 +149,6 @@ Future<_FakeActions> _pump(
   CashShift? shift,
   StoreAccessNotifier Function()? access,
   _ExitAuth? exitAuth,
-  bool startWithoutShift = false,
 }) async {
   tester.view.physicalSize = const Size(430, 1200);
   tester.view.devicePixelRatio = 1.0;
@@ -170,17 +167,7 @@ Future<_FakeActions> _pump(
         shiftSummaryProvider('sh-1').overrideWith((ref) async => _shift()),
         cashShiftActionsProvider.overrideWith(() => fakeActions),
         isOfflineProvider.overrideWithValue(false),
-        if (exitAuth != null) ...[
-          authNotifierProvider.overrideWith(() => exitAuth),
-          openShiftGateProvider.overrideWithValue(
-            OpenShiftGateState(
-              mode: startWithoutShift
-                  ? OpenShiftGateMode.needsOpen
-                  : OpenShiftGateMode.hidden,
-              ownShift: startWithoutShift ? null : sheetShift,
-            ),
-          ),
-        ],
+        if (exitAuth != null) authNotifierProvider.overrideWith(() => exitAuth),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -192,7 +179,8 @@ Future<_FakeActions> _pump(
                     : () => showModalBottomSheet<void>(
                         context: context,
                         isScrollControlled: true,
-                        builder: (_) => ShiftCloseFlowSheet(shift: sheetShift),
+                        builder: (_) =>
+                            CloseCashRegisterFlowSheet(shift: sheetShift),
                       ),
                 child: const Text('buka'),
               ),
@@ -269,64 +257,55 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  testWidgets(
-    'Keluar Kasir dengan shift: membatalkan sheet tidak mengakhiri sesi',
-    (tester) async {
-      final auth = _ExitAuth();
-      await _pump(tester, exitAuth: auth);
-      expect(find.text('Keluar'), findsNothing);
-      await tester.tap(find.text('Tutup Kasir'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ShiftCloseFlowSheet), findsOneWidget);
-      Navigator.of(tester.element(find.byType(ShiftCloseFlowSheet))).pop();
-      await tester.pumpAndSettle();
-      expect(auth.exits, 0);
-    },
-  );
+  testWidgets('Keluar Kasir membatalkan tanpa membuka alur tutup', (
+    tester,
+  ) async {
+    final auth = _ExitAuth();
+    await _pump(tester, exitAuth: auth);
+    expect(find.text('Yakin mau keluar?'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CloseCashRegisterFlowSheet), findsNothing);
+    expect(auth.exits, 0);
+  });
 
   testWidgets('Keluar Kasir tanpa shift: konfirmasi mengakhiri sesi', (
     tester,
   ) async {
     final auth = _ExitAuth();
-    await _pump(tester, exitAuth: auth, startWithoutShift: true);
+    await _pump(tester, exitAuth: auth);
     expect(find.text('Yakin mau keluar?'), findsOneWidget);
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(auth.exits, 1);
   });
 
-  testWidgets(
-    'Keluar Kasir menunggu hasil tutup yang berhasil dan laporan selesai',
-    (tester) async {
-      final auth = _ExitAuth();
-      final report = _report(
+  testWidgets('Keluar Kasir mengakhiri sesi meski laci masih terbuka', (
+    tester,
+  ) async {
+    final auth = _ExitAuth();
+    final report = _report(
+      expectedCash: _expectedCash,
+      closingCash: _expectedCash,
+    );
+    final actions = _FakeActions(
+      preview: ShiftClosePreview(
+        shiftId: 'sh-1',
         expectedCash: _expectedCash,
         closingCash: _expectedCash,
-      );
-      final actions = _FakeActions(
-        preview: ShiftClosePreview(
-          shiftId: 'sh-1',
-          expectedCash: _expectedCash,
-          closingCash: _expectedCash,
-          cashDifference: 0,
-          differenceReasonRequired: false,
-          report: report,
-        ),
-        outcome: ShiftCloseOutcome(payload: const {}, report: report),
-      );
-      await _pump(tester, actions: actions, exitAuth: auth);
-      await tester.tap(find.text('Tutup Kasir'));
-      await tester.pumpAndSettle();
-      await _enterPin(tester);
-      await _fillAndPreview(tester, closingCash: '$_expectedCash');
-      await tester.tap(find.text('Tutup Kasir'));
-      await tester.pumpAndSettle();
-      expect(auth.exits, 0);
-      await tester.tap(find.text('Selesai'));
-      await tester.pumpAndSettle();
-      expect(auth.exits, 1);
-    },
-  );
+        cashDifference: 0,
+        differenceReasonRequired: false,
+        report: report,
+      ),
+      outcome: ShiftCloseOutcome(payload: const {}, report: report),
+    );
+    await _pump(tester, actions: actions, exitAuth: auth);
+    expect(find.text('Yakin mau keluar?'), findsOneWidget);
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CloseCashRegisterFlowSheet), findsNothing);
+    expect(auth.exits, 1);
+  });
 
   group('Alur tutup shift 4 langkah', () {
     testWidgets('langkah 1 meminta PIN dengan tujuan close_shift', (
@@ -346,34 +325,31 @@ void main() {
       expect(find.text('Hitung uang laci'), findsOneWidget);
     });
 
-    testWidgets('shift milik kasir lain memakai tujuan force_close_shift', (
+    testWidgets('laci yang dibuka orang lain memakai tujuan close_shift', (
       tester,
     ) async {
       final pin = _FakePinRepository();
       await _pump(tester, pin: pin, userId: 'user-2');
 
-      expect(find.textContaining('Penutupan paksa'), findsOneWidget);
+      expect(find.textContaining('Penutupan paksa'), findsNothing);
       await _enterPin(tester);
 
-      expect(pin.lastPurpose, 'force_close_shift');
+      expect(pin.lastPurpose, 'close_shift');
     });
 
-    testWidgets(
-      'shift tanpa pemilik tercatat memakai tujuan force_close_shift',
-      (tester) async {
-        // Server memakai `opened_by IS NOT DISTINCT FROM actor`; NULL berarti
-        // bukan milik sendiri, jadi PIN harus bertujuan `force_close_shift`.
-        final pin = _FakePinRepository();
-        await _pump(tester, pin: pin, shift: _shift(openedBy: null));
+    testWidgets('laci tanpa pembuka tercatat juga memakai tujuan close_shift', (
+      tester,
+    ) async {
+      final pin = _FakePinRepository();
+      await _pump(tester, pin: pin, shift: _shift(openedBy: null));
 
-        expect(find.textContaining('Penutupan paksa'), findsOneWidget);
-        await _enterPin(tester);
+      expect(find.textContaining('Penutupan paksa'), findsNothing);
+      await _enterPin(tester);
 
-        expect(pin.lastPurpose, 'force_close_shift');
-      },
-    );
+      expect(pin.lastPurpose, 'close_shift');
+    });
 
-    testWidgets('kasir tanpa shift.manage tidak bisa menutup paksa', (
+    testWidgets('kasir tanpa shift.manage bisa menutup dengan PIN biasa', (
       tester,
     ) async {
       final pin = _FakePinRepository();
@@ -384,12 +360,9 @@ void main() {
         access: _CashierAccess.new,
       );
 
-      expect(find.byType(PinPad), findsNothing);
-      expect(
-        find.textContaining('memerlukan izin mengelola semua shift'),
-        findsOneWidget,
-      );
-      expect(pin.verifyCalls, 0);
+      expect(find.byType(PinPad), findsOneWidget);
+      await _enterPin(tester);
+      expect(pin.lastPurpose, 'close_shift');
     });
 
     testWidgets('PIN salah tetap di langkah PIN dan menampilkan pesan', (
@@ -459,7 +432,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(actions.closeCalls, 1);
-      expect(find.text('Shift ditutup'), findsOneWidget);
+      expect(find.text('Kasir ditutup'), findsOneWidget);
       expect(find.textContaining('Angka final berbeda'), findsNothing);
     });
 

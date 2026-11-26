@@ -2,7 +2,6 @@ import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
-import 'package:etoong/features/cash_shift/screens/cash_shift_screen.dart';
 import 'package:etoong/features/inventory/screens/stock_movement_screen.dart';
 import 'package:etoong/features/pin/models/pin_models.dart';
 import 'package:etoong/features/pin/providers/pin_providers.dart';
@@ -182,7 +181,6 @@ final _screens = <String, Widget>{
   'Pembelian': const PurchaseListScreen(),
   'Stok Opname': const StockOpnameListScreen(),
   'Mutasi Stok': const StockMovementScreen(),
-  'Shift Kasir': const CashShiftScreen(),
   'Hak Akses': const ManageAccessScreen(),
 };
 
@@ -267,7 +265,9 @@ void main() {
         }
       });
 
-      testWidgets('${entry.key}: tablet tingkat atas memakai tombol menu', (tester) async {
+      testWidgets('${entry.key}: tablet tingkat atas memakai tombol menu', (
+        tester,
+      ) async {
         for (final width in tabletWidths) {
           for (final scale in scales) {
             await _pump(

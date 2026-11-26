@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
-import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/idempotency.dart';
@@ -15,8 +14,8 @@ import '../../pin/widgets/pin_pad.dart';
 import '../models/cash_shift.dart';
 import '../models/shift_close_report.dart';
 import '../providers/cash_shift_providers.dart';
-import '../widgets/shift_close_report_view.dart';
-import '../widgets/shift_closed_dialog.dart';
+import '../widgets/close_report_view.dart';
+import '../widgets/cash_register_closed_dialog.dart';
 
 /// Alur tutup shift 4 langkah: **PIN → Hitung uang → Konfirmasi → Pratinjau**.
 ///
@@ -29,23 +28,23 @@ import '../widgets/shift_closed_dialog.dart';
 ///   ke langkah hitung uang;
 /// - bila bukti PIN ditolak (`42501`), alur kembali ke langkah PIN **tanpa
 ///   menghapus** angka, alasan, atau catatan yang sudah diisi.
-class ShiftCloseFlowSheet extends ConsumerStatefulWidget {
-  const ShiftCloseFlowSheet({super.key, required this.shift});
+class CloseCashRegisterFlowSheet extends ConsumerStatefulWidget {
+  const CloseCashRegisterFlowSheet({super.key, required this.shift});
 
   final CashShift shift;
 
   @override
-  ConsumerState<ShiftCloseFlowSheet> createState() =>
-      _ShiftCloseFlowSheetState();
+  ConsumerState<CloseCashRegisterFlowSheet> createState() =>
+      _CloseCashRegisterFlowSheetState();
 }
 
 enum _Step { pin, count, confirm, preview }
 
-class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
+class _CloseCashRegisterFlowSheetState
+    extends ConsumerState<CloseCashRegisterFlowSheet> {
   final _closingController = TextEditingController();
   final _reasonController = TextEditingController();
   final _notesController = TextEditingController();
-  final _overrideController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   /// Dibuat sekali saat sheet dibuka supaya retry memakai kunci yang sama.
@@ -66,20 +65,8 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
     _closingController.dispose();
     _reasonController.dispose();
     _notesController.dispose();
-    _overrideController.dispose();
     super.dispose();
   }
-
-  /// Shift tanpa pemilik tercatat juga penutupan paksa: server memakai
-  /// `opened_by IS NOT DISTINCT FROM actor`, sehingga `NULL` tidak pernah
-  /// dianggap milik sendiri dan wajib `shift.manage`.
-  bool get _isForcedClose {
-    final openedBy = widget.shift.openedBy;
-    return openedBy == null || openedBy != ref.read(currentUserIdProvider);
-  }
-
-  String get _pinPurpose =>
-      _isForcedClose ? 'force_close_shift' : 'close_shift';
 
   int? get _closing => int.tryParse(_closingController.text.trim());
 
@@ -97,11 +84,6 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    // Penutupan paksa shift orang lain hanya untuk `shift.manage`. Layar
-    // pemanggil sudah menyembunyikan tombolnya; guard ini menjaga sheet agar
-    // tidak bisa dibuka lewat jalur lain.
-    final forceCloseDenied =
-        _isForcedClose && !canWidget(ref, Perm.shiftManage);
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
       child: ConstrainedBox(
@@ -116,11 +98,8 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
             children: [
               _header(),
               const SizedBox(height: 8),
-              if (forceCloseDenied)
-                _bannerBox(
-                  'Menutup shift milik kasir lain memerlukan izin mengelola '
-                  'semua shift. Minta manajer menutup shift ini.',
-                )
+              if (!canWidget(ref, Perm.shiftClose))
+                _bannerBox('Anda tidak punya izin menutup kasir.')
               else ...[
                 if (_banner != null) ...[
                   _bannerBox(_banner!),
@@ -149,12 +128,9 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Tutup Shift · ${widget.shift.shiftNumber}',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: const Text(
+                'Tutup kasir',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
             const SizedBox(width: 8),
@@ -219,35 +195,10 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_isForcedClose) ...[
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.warningSurface,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text(
-              'Shift ini dibuka oleh kasir lain. Penutupan paksa memerlukan '
-              'PIN Anda dan alasan manager.',
-              style: TextStyle(fontSize: 11, color: AppColors.warningOn),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextFormField(
-            controller: _overrideController,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Alasan manager menutup shift kasir',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ],
         const SizedBox(height: 8),
-        Text(
-          _isForcedClose
-              ? 'Masukkan PIN Anda untuk menutup paksa shift ini.'
-              : 'Masukkan PIN Anda untuk menutup shift.',
-          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+        const Text(
+          'Masukkan PIN Anda untuk menutup kasir.',
+          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
         ),
         const SizedBox(height: 12),
         PinPad(
@@ -270,7 +221,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
     try {
       result = await ref
           .read(pinRepositoryProvider)
-          .verify(pin, purpose: _pinPurpose);
+          .verify(pin, purpose: 'close_shift');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -312,7 +263,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
           _row('Kas masuk', shift.cashInTotal),
           _row('Kas keluar', -shift.cashOutTotal),
           if (shift.priorShiftVoidCash > 0)
-            _row('Pembatalan dari shift lain', -shift.priorShiftVoidCash),
+            _row('Pembatalan dari sesi kasir lain', -shift.priorShiftVoidCash),
           const Divider(),
           _row('Kas seharusnya', shift.computedExpectedCash, bold: true),
           const SizedBox(height: 12),
@@ -464,21 +415,9 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
               ),
             ),
           ),
-        if (_isForcedClose)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              'Penutupan paksa: ${_overrideController.text.trim()}',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
         const SizedBox(height: 8),
         const Text(
-          'Belum ada yang ditulis ke server. Shift baru tertutup setelah '
-          'Anda menekan Tutup Kasir di langkah pratinjau.',
+          'Kasir masih terbuka. Tutup Kasir di langkah pratinjau untuk menyimpan laporan.',
           style: TextStyle(fontSize: 11, color: AppColors.textMuted),
         ),
         const SizedBox(height: 16),
@@ -554,7 +493,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
             style: TextStyle(fontSize: 12, color: AppColors.error),
           )
         else
-          ShiftCloseReportView(report: report, compact: true),
+          CloseReportView(report: report, compact: true),
         const SizedBox(height: 12),
         CheckboxListTile(
           value: _printReport,
@@ -637,9 +576,6 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
               ? null
               : _notesController.text.trim(),
           idempotencyKey: _idempotencyKey,
-          managerOverrideReason: _overrideController.text.trim().isEmpty
-              ? null
-              : _overrideController.text.trim(),
         );
 
     if (!mounted) return;
@@ -696,7 +632,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => ShiftClosedDialog(
+      builder: (dialogContext) => CashRegisterClosedDialog(
         shift: widget.shift,
         report: report,
         finalDiffersFromPreview: changed,
@@ -709,7 +645,7 @@ class _ShiftCloseFlowSheetState extends ConsumerState<ShiftCloseFlowSheet> {
     Navigator.of(context).pop(true);
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Shift ditutup')));
+    ).showSnackBar(const SnackBar(content: Text('Kasir ditutup')));
   }
 
   Widget _bannerBox(String message) {

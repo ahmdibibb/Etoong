@@ -162,20 +162,6 @@ const appDestinations = <AppDestination>[
     group: AppDestinationGroup.main,
   ),
   AppDestination(
-    icon: Icons.lock_clock_outlined,
-    activeIcon: Icons.lock_clock_rounded,
-    label: 'Shift',
-    route: '/cash-shift',
-    patterns: [RoutePattern('/cash-shift')],
-    anyOf: {
-      Perm.shiftOpen,
-      Perm.shiftClose,
-      Perm.shiftManage,
-      Perm.shiftCashMovement,
-    },
-    group: AppDestinationGroup.main,
-  ),
-  AppDestination(
     icon: Icons.account_balance_wallet_outlined,
     activeIcon: Icons.account_balance_wallet_rounded,
     label: 'Rekap Kas',
@@ -315,18 +301,6 @@ const dashboardShortcutCatalog = <DashboardShortcut>[
     icon: Icons.inventory_2_rounded,
     label: 'Katalog',
     route: '/products',
-  ),
-  DashboardShortcut(
-    icon: Icons.lock_clock_rounded,
-    label: 'Shift Kasir',
-    route: '/cash-shift',
-    roles: {StoreRole.owner, StoreRole.manager, StoreRole.cashier},
-    anyOf: {
-      Perm.shiftOpen,
-      Perm.shiftClose,
-      Perm.shiftManage,
-      Perm.shiftCashMovement,
-    },
   ),
   DashboardShortcut(
     icon: Icons.receipt_long_rounded,

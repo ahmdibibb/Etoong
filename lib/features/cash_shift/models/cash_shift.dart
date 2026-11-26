@@ -14,6 +14,7 @@ class CashShift {
   final String? registerId;
   final String shiftNumber;
   final String status;
+  final bool isStale;
   final int openingCash;
   final int? expectedCash;
   final int? closingCash;
@@ -41,6 +42,7 @@ class CashShift {
     this.registerId,
     required this.shiftNumber,
     required this.status,
+    this.isStale = false,
     required this.openingCash,
     this.expectedCash,
     this.closingCash,
@@ -72,6 +74,7 @@ class CashShift {
       registerId: json['register_id'] as String?,
       shiftNumber: json['shift_number'] as String,
       status: json['status'] as String,
+      isStale: json['is_stale'] == true,
       openingCash: (json['opening_cash'] as num?)?.toInt() ?? 0,
       expectedCash: (json['expected_cash'] as num?)?.toInt(),
       closingCash: (json['closing_cash'] as num?)?.toInt(),

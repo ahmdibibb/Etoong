@@ -485,7 +485,7 @@ void main() {
       expect(
         summaryTexts.any(
           (text) => text.contains(
-            'memuat pengeluaran yang tercatat pada dimensi tersebut',
+            'hanya memuat pengeluaran yang tercatat di laci atau sesi tersebut',
           ),
         ),
         isTrue,

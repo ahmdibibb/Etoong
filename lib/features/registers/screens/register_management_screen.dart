@@ -149,7 +149,7 @@ class _ScreenHeader extends StatelessWidget {
                   if (constraints.maxWidth >= 600) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Kelola titik kasir dan lihat shift yang masih terbuka '
+                      'Kelola laci dan lihat kasir yang masih terbuka '
                       'pada cabang aktif.',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
@@ -166,7 +166,7 @@ class _ScreenHeader extends StatelessWidget {
                   titleRow,
                   const SizedBox(height: 8),
                   Text(
-                    'Kelola titik kasir dan lihat shift yang masih terbuka '
+                    'Kelola laci dan lihat kasir yang masih terbuka '
                     'pada cabang aktif.',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
@@ -334,7 +334,7 @@ class _RegisterRow extends StatelessWidget {
           tone: register.isActive ? _StatusTone.positive : _StatusTone.neutral,
         ),
         if (register.hasOpenShift)
-          const _StatusLabel(text: 'Shift terbuka', tone: _StatusTone.warning),
+          const _StatusLabel(text: 'Kasir terbuka', tone: _StatusTone.warning),
         if (selected)
           const _StatusLabel(text: 'Perangkat ini', tone: _StatusTone.accent),
       ],
@@ -366,7 +366,7 @@ class _RegisterRow extends StatelessWidget {
                 ),
                 child: Text(
                   register.hasOpenShift && register.isActive
-                      ? 'Tutup shift dahulu'
+                      ? 'Tutup kasir dahulu'
                       : register.isActive
                       ? 'Nonaktifkan'
                       : 'Aktifkan',
@@ -553,7 +553,7 @@ class _EmptyState extends StatelessWidget {
             Text(
               canMutate
                   ? 'Tambahkan register pertama sebelum perangkat kasir '
-                        'membuka shift.'
+                        'membuka kasir.'
                   : 'Perubahan register memerlukan izin pengaturan toko.',
             ),
           ],

@@ -8,14 +8,15 @@ import '../../../services/shift_close_report_pdf_service.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
-import '../models/cash_shift.dart';
-import '../models/shift_close_report.dart';
-import '../providers/cash_shift_providers.dart';
+import '../../../features/cash_shift/models/cash_shift.dart';
+import '../../../features/cash_shift/models/shift_close_report.dart';
+import '../../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../../features/cash_shift/widgets/close_report_view.dart';
 
 /// Detail shift dari ringkasan server, termasuk koreksi setelah tutup.
 /// Snapshot shift tertutup tidak berubah; koreksi tampil sebagai blok terpisah.
-class CashShiftDetailSheet extends ConsumerWidget {
-  const CashShiftDetailSheet({super.key, required this.shift});
+class CloseReportDetailSheet extends ConsumerWidget {
+  const CloseReportDetailSheet({super.key, required this.shift});
 
   final CashShift shift;
 
@@ -35,7 +36,7 @@ class CashShiftDetailSheet extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              shift.shiftNumber,
+              'No. tutup kasir: ${shift.shiftNumber}',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 2),
@@ -54,7 +55,7 @@ class CashShiftDetailSheet extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
                     errorCode(error) == '42501'
-                        ? 'Anda tidak punya izin melihat ringkasan shift ini'
+                        ? 'Anda tidak punya izin melihat ringkasan kasir ini.'
                         : userMessage(error),
                     style: const TextStyle(color: AppColors.error),
                   ),
@@ -98,41 +99,47 @@ class CashShiftDetailSheet extends ConsumerWidget {
           ),
           error: (error, _) => Text(
             errorCode(error) == '42501'
-                ? 'Anda tidak punya izin mencetak laporan shift ini'
+                ? 'Anda tidak punya izin mencetak laporan ini.'
                 : userMessage(error),
             style: const TextStyle(fontSize: 11, color: AppColors.error),
           ),
           data: (envelope) {
             if (!envelope.reportAvailable || envelope.report == null) {
               return const Text(
-                'Shift ini ditutup sebelum laporan tutup kasir tersedia, jadi '
-                'laporan tidak dapat dicetak ulang.',
+                'Laporan belum tersedia saat kasir ini ditutup. Tidak bisa dicetak ulang.',
                 style: TextStyle(fontSize: 11, color: AppColors.textMuted),
               );
             }
             final report = envelope.report!;
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                OutlinedButton.icon(
-                  onPressed: () => _printThermal(context, ref, envelope),
-                  icon: const Icon(Icons.print_outlined, size: 16),
-                  label: const Text('Cetak ulang laporan'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => ShiftCloseReportPdfService.export(
-                    report,
-                    corrections: envelope.postCloseCorrections,
-                  ),
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-                  label: const Text('PDF laporan'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      ShiftCloseReportPdfService.exportItemsSold(report),
-                  icon: const Icon(Icons.list_alt_outlined, size: 16),
-                  label: const Text('PDF barang terjual'),
+                CloseReportView(report: report, compact: true),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _printThermal(context, ref, envelope),
+                      icon: const Icon(Icons.print_outlined, size: 16),
+                      label: const Text('Cetak ulang laporan'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => ShiftCloseReportPdfService.export(
+                        report,
+                        corrections: envelope.postCloseCorrections,
+                      ),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+                      label: const Text('PDF laporan'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          ShiftCloseReportPdfService.exportItemsSold(report),
+                      icon: const Icon(Icons.list_alt_outlined, size: 16),
+                      label: const Text('PDF barang terjual'),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -176,7 +183,7 @@ class CashShiftDetailSheet extends ConsumerWidget {
         CashShiftDetailRow('Kas keluar', -summary.cashOutTotal),
         if (summary.priorShiftVoidCash > 0)
           CashShiftDetailRow(
-            'Pembatalan dari shift lain',
+            'Pembatalan dari sesi kasir lain',
             -summary.priorShiftVoidCash,
           ),
         const Divider(),
@@ -191,7 +198,7 @@ class CashShiftDetailSheet extends ConsumerWidget {
           const Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
-              'Rincian shift tidak tersedia dari server.',
+              'Rincian kasir tidak tersedia.',
               style: TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ),

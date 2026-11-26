@@ -100,7 +100,7 @@ void main() {
       for (final role in [StoreRole.owner, StoreRole.manager]) {
         expect(
           dashboardShortcutsFor(_accessFor(role)).map((item) => item.label),
-          ['Kasir POS', 'Katalog', 'Shift Kasir', 'Riwayat'],
+          ['Kasir POS', 'Katalog', 'Riwayat'],
         );
       }
     });
@@ -110,7 +110,7 @@ void main() {
         dashboardShortcutsFor(
           _accessFor(StoreRole.cashier),
         ).map((item) => item.label),
-        ['Kasir POS', 'Katalog', 'Shift Kasir', 'Riwayat'],
+        ['Kasir POS', 'Katalog', 'Riwayat'],
       );
     });
 

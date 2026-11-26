@@ -127,7 +127,9 @@ bool _isClean(String text) {
     'pgrst',
   ];
   final lower = text.toLowerCase();
-  if (banned.any(lower.contains)) return false;
+  if (banned.any(lower.contains) || _oldCashierTerm.hasMatch(lower)) {
+    return false;
+  }
   if (text.contains('_') ||
       text.contains('{') ||
       text.contains('}') ||
@@ -140,3 +142,5 @@ bool _isClean(String text) {
 final _uuid = RegExp(
   r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
 );
+
+final _oldCashierTerm = RegExp(r'\bshift\b');

@@ -1356,7 +1356,104 @@ bukti bersifat tidak langsung.
 `2026-11-24`; `27ff8e8d-…` “Perangkat 1 · Laut Meriah”, `2026-11-26 05:38`) dan
 satu milik smoke (`d5e7921b-…`, `08:10:42`).
 
-## Aturan completion
+## H3R-b laci bersama di Flutter
+
+D20, 26 November 2026. `implemented` dan `verified locally`; tanpa perubahan
+migration, SQL, Edge Function, hosted, commit, atau push. Server memakai paket
+H3R-a yang sudah di `Etoong Dev`. Flutter hanya berubah di `lib/` dan `test/`.
+
+| Gate | Baseline H3 | Hasil H3R-b |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 1.420 lulus, 18 dilewati | 1.385 lulus, 18 dilewati, 0 gagal |
+| `npm --prefix supabase/tests run test:pglite` | 550/550 | 565/565 (kontrak H3R-a; H3R-b tidak mengubah SQL) |
+| `npm --prefix supabase/tests run build:fresh` | 51 sumber, 42 tabel, 206 fungsi | Lulus di salinan luar repo: 52 sumber, 42 tabel, 206 fungsi; 79 RPC dipakai `lib/` dan 23 konstanta tabel `SupaTables`; snapshot cocok setelah normalisasi CRLF |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus: buka, status aktif (`is_stale`), jual, Saved Order, stok, ledger |
+| `npm run test:functions` | 62/62 | 62/62 |
+| `npm test` melalui Git Bash | Lulus | Exit 0: analyzer, redaction guard, dan seluruh tes Flutter |
+| `git diff --check` | Bersih | Exit 0 pada working tree dan index; peringatan normalisasi LF/CRLF di Windows |
+| SHA-256 `20261128000000_phase2_24_shared_register_shift.sql` | n/a | `6A0C0DFC52CF27273044E66A951E7968904DB6F55F5772DEEECC7ED89FCC60AC` (tidak diubah) |
+
+Angka `flutter test` lebih kecil daripada baseline karena tiga berkas tes khusus
+fitur yang dihapus ikut hilang (lihat tabel di bawah); penggantinya menambah 15
+kasus unit `cashRegisterStatusProvider`, 3 kasus guard/teks, matriks layout 12
+kombinasi, dan tes HTTP kontrak pengeluaran.
+
+**Merah lalu hijau.**
+
+- Binding perangkat dan guard checkout: **6 merah → 16 lulus**.
+- Keluar Kasir dan kunci layar tanpa menutup laci: perubahan terlihat merah lalu
+  **5 lulus**.
+- Tiga skenario tutup (lintas pembuka, tanpa pembuka, tanpa `shift.manage`):
+  **3 merah → 3 lulus**.
+- Rute lama: **7 berkas** masih merujuk `/cash-shift` sampai perbaikan.
+- Checkout pengeluaran lintas pembuka: merah sebelum `p_register_id` selalu
+  dikirim, hijau sesudah.
+- `cashRegisterStatusProvider`: unit test baru menutup turunan mode
+  (loading, error, noPermission, noActive, unselected, closed, open) termasuk
+  kasir terbuka di laci/cabang lain dan pesan nol laci per izin.
+
+**Perubahan pada uji lama**
+
+| Berkas dan kasus | Asersi atau fixture yang berubah, dan alasannya |
+|---|---|
+| `test/features/cash_shift/cash_shift_screen_test.dart` | Dihapus; layar kasir lama dan kartu shift dihapus, digantikan provider status dan Laporan › Tutup Kasir. |
+| `test/layout/h3_cashier_session_layout_test.dart` | Dihapus; layout kartu shift lama. Diganti matriks `shared_cash_register_layout_test.dart`. |
+| `test/screens/pos/pos_open_shift_gate_test.dart` | Dihapus; gate lama diganti `cashRegisterStatusProvider`. Turunan mode kini diuji oleh `cash_register_status_provider_test.dart`. |
+| `test/features/cash_shift/cash_shift_provider_test.dart` | Pesan konflik baru; bukti PIN kedaluwarsa (42501 “Verifikasi PIN diperlukan”) memetakan `pinRejected`, bukan `permissionDenied`. |
+| `test/features/cash_shift/shift_close_flow_test.dart` | Penutupan memakai `close_shift` dengan `p_manager_override_reason: null`, tanpa Tutup Paksa terpisah. |
+| `test/features/devices/device_service_test.dart` | Kasus K5-email (`loginBranchOwner`) dihapus; jalur pengawas/email di layar kunci tidak ada lagi. |
+| `test/features/devices/device_settings_screen_test.dart` | Pilihan laci per instalasi dan Lepaskan perangkat dengan kata sandi tetap. |
+| `test/features/devices/lock_host_test.dart` | Ganti pengguna mengakhiri sesi tanpa memeriksa laci atau pengawas. |
+| `test/features/registers/register_dialogs_test.dart` | Pesan “kasir masih terbuka” menggantikan istilah lama. |
+| `test/features/registers/register_management_screen_test.dart` | “Tutup kasir dahulu” menggantikan istilah lama. |
+| `test/features/rekap_kas/add_expense_screen_test.dart` | Gate pengeluaran memakai `cashRegisterStatusProvider`. |
+| `test/layout/phase3_responsive_test.dart` | Tambahan kasus POS: popup muncul saat laci belum dibuka, tidak muncul saat sudah dibuka, dapat ditutup tanpa mengunci POS, dan nol laci tanpa popup. |
+| `test/layout/pk04b_permission_layout_test.dart`, `pk07_layout_test.dart`, `phase2_layout_test.dart`, `report_screen_layout_test.dart` | Penyesuaian nama/istilah dan matriks layout Rekap Kas, laporan, dan pengaturan. |
+| `test/providers/register_provider_test.dart` | Binding per instalasi dan cabang; pesan “kasir masih terbuka”. |
+| `test/screens/dashboard/dashboard_permission_test.dart` | Menu Shift dihapus. |
+| `test/screens/pos/cart_checkout_characterization_test.dart` | Checkout lintas pembuka, belum memilih laci, dan nol laci untuk dua izin. |
+| `test/screens/pos/pos_shift_guard_test.dart` | Guard tombol Bayar mengikuti status laci bersama. |
+| `test/config/route_access_policy_test.dart` | Rute lama dihapus dari kebijakan akses. |
+| `test/screens/reports/report_dimension_filter_test.dart`, `test/services/report_excel_service_test.dart` | Filter laci/sesi dan cakupan pengeluaran; ekspor bebas istilah lama. |
+| `test/widgets/app_navigation_catalog_test.dart` | Entri menu Shift dihapus. |
+
+**Berkas tes baru.** `test/screens/pos/cash_register_navigation_test.dart`
+(guard rute `/cash-shift` nol rujukan dan teks ekspor tanpa istilah lama),
+`test/features/rekap_kas/expense_register_rpc_test.dart` (HTTP: `record_expense_v1`
+selalu mengirim `p_register_id`), `test/layout/shared_cash_register_layout_test.dart`
+(matriks layout), dan `test/features/cash_shift/cash_register_status_provider_test.dart`
+(15 kasus mode).
+
+**Bukti HP dan tablet.** `shared_cash_register_layout_test.dart` menjalankan
+4 ukuran — 360×800, 800×360, 800×1280, 1280×800 — pada text scale 1.0, 1.5, dan
+2.0 (12 kombinasi). Tiap target diperiksa tidak overflow dan berukuran minimal
+48×48 dp. Yang dicakup: popup Buka Kasir dan lembar Isi modal awal, banner kasir
+kemarin, pesan nol laci untuk dua izin, drawer, layar kunci, form kas masuk/keluar,
+tile laporan Tutup Kasir, serta pengaturan dan pemilih laci. `phase3_responsive_test.dart`
+menambah kasus POS 390×844. `flutter test` lulus tanpa diagnostic overflow.
+
+**Audit alur.**
+
+- Popup tepat `lib/screens/pos/widgets/open_cash_register_popup.dart`, kelas
+  `OpenCashRegisterPopup`; nol laci tidak memicu popup, POS tetap dibuka dan
+  hanya `Bayar` ditahan.
+- `SH-...` hanya tampil sebagai “No. tutup kasir” di
+  `close_report_detail_sheet.dart`, yang hanya dijangkau dari Laporan › Tutup
+  Kasir bagi pemegang `reports.view`. Laporan cetak/PDF memakai “Dibuka oleh”
+  dan “Ditutup oleh”, tanpa `SH-`.
+- Tombol “Kelola laci” menuju `/settings/registers` dengan izin yang sudah ada.
+- ID perangkat tetap lokal; Lepaskan perangkat memakai kata sandi, tanpa
+  memeriksa laci.
+
+**Belum diverifikasi.** Hosted, perangkat nyata, printer, konkurensi, dan UAT.
+Token JWT nyata dan PostgREST hosted tidak dijalankan.
+
+**Temuan di luar lingkup.** Untuk H4: server belum menolak penonaktifan laci
+aktif terakhir di sebuah cabang. 14 cabang tanpa laci di `Etoong Dev` adalah
+residu cleanup uji (register terhapus, toko tertahan ledger), tidak diperbaiki.
+
+
 
 - Tampilkan command dan hasil aktual.
 - Jangan menyatakan pass bila command tidak dijalankan pada perubahan terakhir.

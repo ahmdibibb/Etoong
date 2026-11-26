@@ -295,10 +295,28 @@ Implementasi, gate lokal, push `20261128000000`, dan smoke hosted 9/9 tercatat d
 - [x] **H3R-a.T4** Uji PGlite merah lalu hijau, perbarui regresi lama dan ekspektasi skrip hosted (cek sintaks saja). Jalankan gate lokal.
 - [x] **H3R-a.T5** Selaraskan dokumen dan siapkan [paket review `db push`](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md). Fase A tanpa akses hosted. Rilis migration sebelum build H3R-b.
 
-**H3R-b: Flutter (belum dikerjakan)**
-- [ ] **H3R-b.T1** POS dan drawer memakai status laci. Pertahankan popup Buka Kasir satu ketukan dan tampilkan banner bila kasir kemarin belum ditutup.
-- [ ] **H3R-b.T2** Keluar Kasir dan ganti pengguna tidak memerlukan penutupan atau pengawas. K15 tetap. Tutup Kasir sekali dengan PIN bagi pemegang `shift.close`, tanpa alur Tutup Paksa terpisah.
-- [ ] **H3R-b.T3** Pindahkan kas masuk/keluar ke Rekap Kas dan teruskan register terpilih saat mencatat pengeluaran. Uji HP dan tablet sesuai bagian 2.
+**H3R-b: Flutter (diimplementasi lokal, belum dirilis)**
+
+- [x] **H3R-b.T1–T4** POS, pembayaran, dan drawer memakai status laci yang sama. Popup Buka Kasir satu ketukan dengan modal Rp0, bisa ditutup. Banner kasir kemarin mengikuti `is_stale` dari server.
+- [x] **H3R-b.T5–T7** Keluar Kasir dan Ganti pengguna tidak menutup laci dan tidak memerlukan pengawas. K15 dan Lepaskan perangkat ini tetap. Tutup Kasir memakai satu alur PIN `close_shift`; laporan mencatat pembuka dan penutup.
+- [x] **H3R-b.T8** Pilihan laci disimpan per instalasi dan cabang. Satu laci aktif dipakai otomatis; pilih bila lebih dari satu. Pengaturan › Perangkat dapat mengubah pilihan. Nol laci tetap membuka POS tetapi menahan pembayaran.
+- [x] **H3R-b.T9–T12** Kas masuk/keluar di Rekap Kas, pengeluaran mengirim ID laci, riwayat di Laporan › Tutup Kasir, menu dan rute lama dihapus, serta istilah tampilan dan ekspor diperbarui.
+
+Nama file yang diganti:
+
+| Semula | Sekarang |
+|---|---|
+| `open_shift_gate_provider.dart` | `cash_register_status_provider.dart` |
+| `open_shift_gate.dart` | `open_cash_register_popup.dart` |
+| `cashier_session_actions.dart` | `cash_register_actions.dart` |
+| `open_shift_sheet.dart` | `opening_cash_sheet.dart` |
+| `shift_close_flow_sheet.dart` | `close_cash_register_flow_sheet.dart` |
+| `shift_closed_dialog.dart` | `cash_register_closed_dialog.dart` |
+| `shift_close_report_view.dart` | `close_report_view.dart` |
+| `cash_shift_movement_sheet.dart` | `features/rekap_kas/widgets/cash_in_out_sheet.dart` |
+| `cash_shift_history_tile.dart` | `screens/reports/widgets/close_report_history_tile.dart` |
+| `cash_shift_detail_sheet.dart` | `screens/reports/widgets/close_report_detail_sheet.dart` |
+| `rekap_kas_shift_hint.dart` | `rekap_kas_open_register_hint.dart` |
 
 **Di luar lingkup H3R:** register per perangkat (H4) dan dashboard shift menggantung (L2).
 
@@ -459,7 +477,7 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K15 | Bagaimana layar pertama setelah aplikasi dibuka dari keadaan mati? | Kunci sesi pertama yang dipulihkan pada perangkat bertoken; tidak berlaku untuk login baru atau sesi email tanpa token. | Buka kunci menunggu internet sampai PK-09. | H3 | PO, 25 Nov 2026: disetujui. |
 | K6 | Di mana pilihan serah terima disimpan? | Tidak ada pilihan atau penyimpanan serah terima. | Modal awal tetap diketik sendiri. | H3 | Tidak berlaku setelah revisi D4. |
 | D3 | Perangkat terikat satu register? | Ya | — | H4 | |
-| K7 | Perangkat kedua di cabang yang sama memakai register apa? | Usulan H4 sebelum D20: perangkat pertama REG-01; perangkat berikutnya belum diberi register sampai dipilih atau ditetapkan. | Penetapan tidak diubah di H3R. | H4 | PO, 26 Nov 2026: opsi b. Konfirmasi rincian opsi sebelum mengerjakan H4. |
+| K7 | Perangkat memakai laci mana? | Satu laci aktif dipakai otomatis; jika lebih dari satu, pilih sekali untuk perangkat di cabang itu. | Penetapan server dan larangan menonaktifkan laci aktif terakhir menunggu H4. | H3R-b, H4 | PO, 26 Nov 2026: opsi b. Jika nol laci aktif, POS tetap terbuka tanpa popup, pembayaran ditahan. Pengelola diarahkan ke pengelolaan laci; peran lain menghubungi Pemilik atau Manajer. |
 | K8 | Membuat kode pasang butuh kata sandi segar? | Ya, sama dengan aksi perangkat lain | Owner mengetik kata sandi setiap membuat kode | H5 | |
 | D15 | Kasir boleh di lebih dari satu cabang? | Ya, dengan PIN yang sama | Mengubah aturan D-08 yang dikunci di PK-06b | H6a | PO, 25 Nov 2026: sesuai usulan |
 | D5 | Cabang baru boleh beda jenis usaha? | Boleh, default sama | — | H6b | |
@@ -507,8 +525,8 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H1 | Selesai (server + Flutter lokal; migration + Edge deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1347 lulus/18 dilewati; `test:pglite` 536/536; `test:functions` 62/62; `build:fresh` 42 tabel/205 fungsi; `smoke:fresh` lulus; hosted `h1` 7/7, `pk06a` 9/9, `pk06b` 13/13 (1 dilewati), `pk06c` 9/9, `pk04a` 10/10 | Ya: `20261124000000`, `20261125000000` | 25 November 2026 | H1a server dan H1b Flutter terverifikasi lokal. Migration PIN bawaan + tambalan grant dan empat Edge Function sudah di `Etoong Dev`; hosted smoke dan regresi lulus. **Build aplikasi H1b belum dirilis** dan wajib dirilis setelah migration karena `lib/services/store_service.dart` membaca `stores.show_owner_in_pos`. Belum UAT perangkat. Lihat `docs/H1_DB_PUSH_REVIEW.md`. |
 | H2 | Selesai (server + Flutter lokal; migration deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1388 lulus/18 dilewati; `test:pglite` 547/547; `test:functions` 62/62; `build:fresh` 42 tabel/206 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout `/device-connect` 12/12 + selesai setup 12/12; hosted `h2` 7/7, `pk06c` 9/9 (run 1 jendela bersih; run 2 8/9 artefak kuota GoTrue), `h1` 7/7, `pk06a` 9/9, `pk04a` 10/10, `pk06b` 13/14 | Ya: `20261126000000` | 25 November 2026 | H2.T1–T10 selesai lokal. Migration forward-only `20261126000000_phase2_22_device_auto_register.sql` sudah di `Etoong Dev`; smoke hosted 7/7 dan regresi lulus (`pk06b` 13/14 dengan butir terbuka signup publik). **Build aplikasi H2 belum dirilis** dan wajib dirilis setelah migration karena klien membaca `name` dari respons `register_device` dan layar `/device-connect` bergantung pada pengecualian K3/K14 server. Belum device tested dan belum UAT. Lihat `docs/H2_DB_PUSH_REVIEW.md`. |
 | H3 | Selesai (server + Flutter lokal; migration + Edge deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1420 lulus/18 dilewati; `test:pglite` 550/550; `test:functions` 62/62; `build:fresh` 42 tabel/206 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout sesi kasir 12/12; hosted `h3` 6/6, `pk06c` 9/9, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 9/10 (batas tengah malam UTC/Jakarta, bukan regresi H3) | Ya: `20261127000000` | 26 November 2026 | Migration `20261127000000_phase2_23_device_supervisor_flag.sql` (roster lima kolom + `can_supervise`) dan Edge `device-employees` v3 sudah di `Etoong Dev`; smoke hosted 6/6 dan cleanup bersih. **Build aplikasi H3 belum dirilis** dan wajib dirilis setelah Edge karena klien membaca `can_supervise` dan `store_id` dari respons `device-employees`. Belum device tested dan belum UAT. Lihat `docs/H3_DB_PUSH_REVIEW.md`. |
-| H3R-a | Selesai (server; migration deployed; hosted smoke) | [Bukti lokal](QUALITY.md#h3r-a-laci-bersama-di-server-fase-a); hosted `shared-register-shift` 9/9, `pk06c` 9/9, `h3` 6/6, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 10/10 | Ya: `20261128000000` | 26 November 2026 | [Paket review](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md); migration server sudah di `Etoong Dev`, smoke hosted 9/9 di toko permanen `QA Laci Bersama` (residu append-only dicatat). **Build aplikasi H3R-b belum dikerjakan.** `hosted_v2_register_test.mjs` disimpan hanya untuk database uji sekali pakai. |
-| H3R-b | Belum | | n/a | | Flutter tidak berubah di H3R-a. |
+| H3R-a | Selesai (server; migration deployed; hosted smoke) | [Bukti lokal](QUALITY.md#h3r-a-laci-bersama-di-server-fase-a); hosted `shared-register-shift` 9/9, `pk06c` 9/9, `h3` 6/6, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 10/10 | Ya: `20261128000000` | 26 November 2026 | [Paket review](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md); migration server sudah di `Etoong Dev`, smoke hosted 9/9 di toko permanen `QA Laci Bersama` (residu append-only dicatat). **Build aplikasi H3R-b diimplementasi lokal, belum dirilis.** `hosted_v2_register_test.mjs` disimpan hanya untuk database uji sekali pakai. |
+| H3R-b | Diimplementasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-b-laci-bersama-di-flutter) | n/a | 26 November 2026 | Fase A saja. Rilis setelah migration H3R-a yang sudah terpasang di `Etoong Dev`. |
 | H4 | Belum | | Belum | | |
 | H5 | Belum | | Belum | | |
 | H6a | Belum | | Belum | | |

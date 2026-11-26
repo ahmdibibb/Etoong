@@ -7,12 +7,12 @@ import '../../../services/receipt/shift_close_report_printer.dart';
 import '../../../services/shift_close_report_pdf_service.dart';
 import '../models/cash_shift.dart';
 import '../models/shift_close_report.dart';
-import 'shift_close_report_view.dart';
+import 'close_report_view.dart';
 
 /// Dialog hasil akhir. Semua angka & cetakan berasal dari `close_report` yang
 /// dikembalikan server pada respons final.
-class ShiftClosedDialog extends ConsumerWidget {
-  const ShiftClosedDialog({
+class CashRegisterClosedDialog extends ConsumerWidget {
+  const CashRegisterClosedDialog({
     super.key,
     required this.shift,
     required this.report,
@@ -35,7 +35,7 @@ class ShiftClosedDialog extends ConsumerWidget {
     final printable = report != null;
 
     return AlertDialog(
-      title: const Text('Shift ditutup'),
+      title: const Text('Kasir ditutup'),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -68,11 +68,11 @@ class ShiftClosedDialog extends ConsumerWidget {
               if (report == null)
                 const Text(
                   'Server tidak mengembalikan laporan. Gunakan "Cetak ulang" '
-                  'dari riwayat shift setelah aplikasi dimuat ulang.',
+                  'di Laporan > Tutup Kasir setelah aplikasi dimuat ulang.',
                   style: TextStyle(fontSize: 12),
                 )
               else
-                ShiftCloseReportView(report: report!, compact: true),
+                CloseReportView(report: report!, compact: true),
               if (!printable) const SizedBox.shrink(),
             ],
           ),
@@ -90,8 +90,7 @@ class ShiftClosedDialog extends ConsumerWidget {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                      'Cetak gagal. Shift tetap tertutup — cetak ulang dari '
-                      'riwayat shift.',
+                      'Cetak gagal. Kasir tetap tertutup. Cetak ulang di Laporan > Tutup Kasir.',
                     ),
                   ),
                 );

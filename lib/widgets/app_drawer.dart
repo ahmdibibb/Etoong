@@ -7,9 +7,8 @@ import '../config/app_navigation.dart';
 import '../config/app_theme.dart';
 import '../config/feature_flags.dart';
 import '../config/permissions.dart';
-import '../features/cash_shift/providers/cash_shift_providers.dart';
-import '../features/cash_shift/providers/open_shift_gate_provider.dart';
-import '../features/cash_shift/widgets/cashier_session_actions.dart';
+import '../features/cash_shift/providers/cash_register_status_provider.dart';
+import '../features/cash_shift/widgets/cash_register_actions.dart';
 import '../features/employees/providers/team_providers.dart';
 import '../features/lock/providers/lock_provider.dart';
 import '../providers/auth_provider.dart';
@@ -18,8 +17,7 @@ import '../providers/cart_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/rbac_provider.dart';
-import '../providers/register_provider.dart';
-import '../screens/pos/widgets/open_shift_gate.dart';
+import '../screens/pos/widgets/open_cash_register_popup.dart';
 
 class AppDrawer extends ConsumerWidget {
   final String? currentRoute;
@@ -476,9 +474,10 @@ class AppDrawer extends ConsumerWidget {
   }
 
   Widget _buildDrawerFooter(BuildContext context, WidgetRef ref) {
-    final gate = ref.watch(openShiftGateProvider);
+    final status = ref.watch(cashRegisterStatusProvider);
     final offline = ref.watch(isOfflineProvider);
     final canOpen = ref.watch(canProvider(Perm.shiftOpen));
+    final canClose = ref.watch(canProvider(Perm.shiftClose));
     Widget item(
       IconData icon,
       String label, [
@@ -492,51 +491,37 @@ class AppDrawer extends ConsumerWidget {
       enabled: onTap != null,
       onTap: onTap,
     );
-    final cashItem = switch (gate.mode) {
-      OpenShiftGateMode.needsOpen => item(
+    final cashItem = switch (status.mode) {
+      CashRegisterMode.closed ||
+      CashRegisterMode.unselected when canOpen => item(
         Icons.point_of_sale_outlined,
         'Buka Kasir',
         offline ? null : () => showOpenCashier(context, ref),
       ),
-      OpenShiftGateMode.hidden when gate.ownShift != null => item(
-        Icons.point_of_sale_outlined,
-        'Tutup Kasir',
-        offline ? null : () => showCloseCashier(context, gate.ownShift!),
-      ),
-      OpenShiftGateMode.otherCashier => item(
-        Icons.point_of_sale_outlined,
-        'Kasir dipakai ${gate.otherCashierName ?? 'kasir lain'}',
-      ),
-      OpenShiftGateMode.registerProblem || OpenShiftGateMode.mismatch => item(
-        Icons.point_of_sale_outlined,
-        'Periksa register kasir',
-        () => _navigate(context, '/cash-shift'),
-      ),
-      OpenShiftGateMode.loading when canOpen => item(
+      CashRegisterMode.open when canClose && status.shift?.isStale != true =>
+        item(
+          Icons.point_of_sale_outlined,
+          'Tutup Kasir',
+          offline ? null : () => showCloseCashier(context, status.shift!),
+        ),
+      CashRegisterMode.loading when canOpen => item(
         Icons.point_of_sale_outlined,
         'Memuat status kasir…',
       ),
-      OpenShiftGateMode.error when canOpen => item(
-        Icons.refresh,
-        'Status kasir gagal dimuat',
-        offline
-            ? null
-            : () {
-                ref.invalidate(selectedRegisterProvider);
-                ref.invalidate(activeShiftProvider);
-              },
-        offline ? null : 'Ketuk untuk memuat ulang.',
+      CashRegisterMode.error ||
+      CashRegisterMode.noActive when canOpen => Padding(
+        padding: const EdgeInsets.all(16),
+        child: CashRegisterNotice(status: status),
       ),
       _ => null,
     };
     return Column(
       children: [
         ?cashItem,
-        if (gate.mode == OpenShiftGateMode.otherCashier && gate.canForceClose)
-          item(
-            Icons.lock_open_outlined,
-            'Tutup paksa',
-            offline ? null : () => showCloseCashier(context, gate.shift!),
+        if (status.shift?.isStale == true)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: CashRegisterNotice(status: status),
           ),
         item(
           Icons.lock_outline,

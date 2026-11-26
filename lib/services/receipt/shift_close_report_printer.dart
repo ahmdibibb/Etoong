@@ -49,15 +49,13 @@ class ShiftCloseReportPrinter {
         _centered(bluetooth, cols, storeName, size: 1);
       }
       _centered(bluetooth, cols, 'BARANG & JASA TERJUAL', size: 1);
-      _centered(bluetooth, cols, 'Shift ${report.shift.shiftNumber}');
       _line(bluetooth, cols);
 
       if (report.itemsSold.isEmpty) {
         bluetooth.printCustom('Belum ada barang terjual', 0, 1);
       } else {
         for (final line in report.itemsSold.lines) {
-          final label =
-              '${line.productName}${line.isService ? ' (jasa)' : ''}';
+          final label = '${line.productName}${line.isService ? ' (jasa)' : ''}';
           final qty = '${line.quantity}x';
           for (final row in ThermalText.row(
             label,
@@ -109,11 +107,10 @@ class ShiftCloseReportPrinter {
     _centered(bluetooth, cols, 'LAPORAN TUTUP KASIR', size: 1);
     _line(bluetooth, cols);
 
-    _row(bluetooth, cols, 'No. Shift', shift.shiftNumber);
     if ((shift.registerName ?? '').isNotEmpty) {
-      _row(bluetooth, cols, 'Register', shift.registerName!);
+      _row(bluetooth, cols, 'Laci', shift.registerName!);
     }
-    _row(bluetooth, cols, 'Kasir', shift.openedByName ?? '-');
+    _row(bluetooth, cols, 'Dibuka oleh', shift.openedByName ?? '-');
     if ((shift.closedByName ?? '').isNotEmpty) {
       _row(bluetooth, cols, 'Ditutup oleh', shift.closedByName!);
     }
@@ -150,7 +147,7 @@ class ShiftCloseReportPrinter {
       _row(
         bluetooth,
         cols,
-        'Void shift lain',
+        'Pembatalan dari sesi lain',
         ThermalText.money(cash.priorShiftVoidCash),
       );
     }
@@ -201,12 +198,7 @@ class ShiftCloseReportPrinter {
         ThermalText.money(method.gross),
       );
     }
-    _row(
-      bluetooth,
-      cols,
-      'Pajak',
-      ThermalText.money(report.payments.totalTax),
-    );
+    _row(bluetooth, cols, 'Pajak', ThermalText.money(report.payments.totalTax));
   }
 
   static void _printExpenses(
@@ -286,13 +278,13 @@ class ShiftCloseReportPrinter {
     _row(
       bluetooth,
       cols,
-      'Dari shift lain',
+      'Dari sesi kasir lain',
       ThermalText.money(report.voids.priorShiftVoidCash),
     );
     for (final item in report.voids.items) {
       final label =
           '- ${item.invoiceNumber}'
-          '${item.carried ? ' (shift lain)' : ''}';
+          '${item.carried ? ' (sesi kasir lain)' : ''}';
       for (final line in ThermalText.wrap(label, cols)) {
         bluetooth.printCustom(line, 0, 0);
       }

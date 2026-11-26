@@ -42,49 +42,41 @@ void main() {
         checkout: () async => checkoutCalls += 1,
       );
 
-      expect(reason, contains('Pilih register'));
+      expect(
+        reason,
+        'Pilih laci untuk perangkat ini di Pengaturan > Perangkat.',
+      );
       expect(proceeded, isFalse);
       expect(checkoutCalls, 0);
     },
   );
 
-  test('checkout diblokir bila shift register atau pemilik tidak cocok', () {
+  test('checkout diblokir bila sesi kasir berasal dari laci lain', () {
     expect(
       checkoutRegisterShiftBlockReason(
         register: register(),
         shift: shift(registerId: 'register-b'),
         userId: 'user-a',
       ),
-      contains('register yang dipilih'),
-    );
-    expect(
-      checkoutRegisterShiftBlockReason(
-        register: register(),
-        shift: shift(openedBy: 'user-b'),
-        userId: 'user-a',
-      ),
-      contains('kasir lain'),
+      'Buka kasir dulu sebelum menerima pembayaran.',
     );
   });
 
-  test(
-    'checkout berjalan untuk register dan shift milik kasir aktif',
-    () async {
-      var checkoutCalls = 0;
-      final reason = checkoutRegisterShiftBlockReason(
-        register: register(),
-        shift: shift(),
-        userId: 'user-a',
-      );
+  test('checkout berjalan di laci yang dibuka orang lain', () async {
+    var checkoutCalls = 0;
+    final reason = checkoutRegisterShiftBlockReason(
+      register: register(),
+      shift: shift(openedBy: 'user-b'),
+      userId: 'user-a',
+    );
 
-      final proceeded = await runCheckoutWhenAuthorized(
-        blockReason: reason,
-        checkout: () async => checkoutCalls += 1,
-      );
+    final proceeded = await runCheckoutWhenAuthorized(
+      blockReason: reason,
+      checkout: () async => checkoutCalls += 1,
+    );
 
-      expect(reason, isNull);
-      expect(proceeded, isTrue);
-      expect(checkoutCalls, 1);
-    },
-  );
+    expect(reason, isNull);
+    expect(proceeded, isTrue);
+    expect(checkoutCalls, 1);
+  });
 }

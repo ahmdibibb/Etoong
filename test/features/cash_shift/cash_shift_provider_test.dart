@@ -52,6 +52,24 @@ class _RejectingOpenRepository extends CashShiftRepository {
   }
 }
 
+class _ExpiredPinRepository extends CashShiftRepository {
+  @override
+  Future<Map<String, dynamic>> closeShift({
+    required String shiftId,
+    required int closingCash,
+    String? differenceReason,
+    String? closingNotes,
+    required String idempotencyKey,
+    String? managerOverrideReason,
+  }) async {
+    expect(managerOverrideReason, isNull);
+    throw const PostgrestException(
+      message: 'Verifikasi PIN diperlukan',
+      code: '42501',
+    );
+  }
+}
+
 Future<String?> _openWith(String serverMessage) async {
   final container = ProviderContainer(
     overrides: [
@@ -69,32 +87,29 @@ Future<String?> _openWith(String serverMessage) async {
 }
 
 void main() {
-  group('buka shift ditolak server', () {
-    const blockingShift = '7f1c2a9e-4b3d-4e8f-9a21-0c5d6e7f8a9b';
-
-    test(
-      'kasir yang masih punya shift terbuka diberi tahu alasannya',
-      () async {
-        final message = await _openWith(
-          'Kasir sudah memiliki shift aktif ($blockingShift)',
-        );
-        expect(message, isNot('Terjadi kesalahan. Coba lagi.'));
-        expect(message, contains('shift terbuka'));
-        expect(message, isNot(contains(blockingShift)));
-      },
+  test('bukti PIN kedaluwarsa kembali ke langkah PIN', () async {
+    final container = ProviderContainer(
+      overrides: [
+        cashShiftRepositoryProvider.overrideWithValue(_ExpiredPinRepository()),
+      ],
     );
-
-    test(
-      'register yang sudah punya shift terbuka diberi tahu alasannya',
-      () async {
-        final message = await _openWith(
-          'Register sudah memiliki shift aktif ($blockingShift)',
+    addTearDown(container.dispose);
+    final result = await container
+        .read(cashShiftActionsProvider.notifier)
+        .closeShiftDetailed(
+          shiftId: 'kasir-uji',
+          closingCash: 0,
+          idempotencyKey: 'tutup-uji',
         );
-        expect(message, isNot('Terjadi kesalahan. Coba lagi.'));
-        expect(message, contains('Register ini'));
-        expect(message, isNot(contains(blockingShift)));
-      },
-    );
+    expect(result.failure, ShiftCloseFailureKind.pinRejected);
+  });
+  group('buka kasir ditolak server', () {
+    test('konflik laci terbuka menampilkan pesan pendek', () async {
+      final message = await _openWith(
+        'Kasir sudah terbuka di laci ini. Muat ulang untuk melihatnya.',
+      );
+      expect(message, 'Kasir sudah terbuka di laci ini.');
+    });
 
     test('pesan bisnis lain yang bersih tetap diteruskan apa adanya', () async {
       final message = await _openWith(

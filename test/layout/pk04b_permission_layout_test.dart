@@ -1,8 +1,5 @@
 import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
-import 'package:etoong/features/cash_shift/models/cash_shift.dart';
-import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
-import 'package:etoong/features/cash_shift/screens/cash_shift_screen.dart';
 import 'package:etoong/features/rekap_kas/models/daily_expense.dart';
 import 'package:etoong/features/rekap_kas/models/daily_summary.dart';
 import 'package:etoong/features/rekap_kas/providers/rekap_kas_providers.dart';
@@ -124,16 +121,6 @@ StoreMember _member(String userId, String role) => StoreMember(
   fullName: userId,
   email: '$userId@example.com',
 );
-
-class _EmptyActiveShift extends ActiveShiftNotifier {
-  @override
-  Future<CashShift?> build() async => null;
-}
-
-class _EmptyShiftHistory extends ShiftHistoryNotifier {
-  @override
-  Future<List<CashShift>> build() async => const [];
-}
 
 class _FakeRekapRepository implements RekapKasRepository {
   _FakeRekapRepository(this.summary);
@@ -487,28 +474,4 @@ void main() {
       );
     }
   }
-
-  testWidgets('shift Kasir dengan akses kosong tidak menawarkan aksi tulis', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const CashShiftScreen(),
-      size: const Size(360, 800),
-      scale: 2.0,
-      overrides: _commonOverrides(
-        role: StoreRole.cashier,
-        permissions: const {},
-        extra: [
-          activeShiftProvider.overrideWith(_EmptyActiveShift.new),
-          shiftHistoryProvider.overrideWith(_EmptyShiftHistory.new),
-        ],
-      ),
-      wrapInScaffold: false,
-    );
-
-    _expectNoOverflow(tester);
-    expect(find.text('Tutup shift'), findsNothing);
-    expect(find.text('Tutup paksa'), findsNothing);
-  });
 }

@@ -131,7 +131,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('shift masih terbuka'), findsOneWidget);
+    expect(find.textContaining('kasir masih terbuka'), findsOneWidget);
     expect(find.text('Nonaktifkan'), findsNothing);
     expect(find.text('Tutup'), findsOneWidget);
   });

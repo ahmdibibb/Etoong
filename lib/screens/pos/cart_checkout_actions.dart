@@ -22,18 +22,14 @@ String? checkoutRegisterShiftBlockReason({
   if (userId == null) {
     return 'Sesi login telah berakhir. Silakan login ulang.';
   }
-  if (register == null) {
-    return 'Pilih register di menu Shift Kasir sebelum menerima pembayaran.';
+  if (register == null || !register.isActive) {
+    return 'Pilih laci untuk perangkat ini di Pengaturan > Perangkat.';
   }
-  if (!register.isActive) return 'Register yang dipilih sudah tidak aktif.';
-  if (shift == null || !shift.isOpen) {
-    return 'Buka shift pada register yang dipilih sebelum menerima pembayaran.';
-  }
-  if (shift.registerId != register.id) {
-    return 'Shift aktif tidak sesuai dengan register yang dipilih.';
-  }
-  if (shift.openedBy != userId) {
-    return 'Shift register ini dibuka oleh kasir lain.';
+  if (shift == null ||
+      !shift.isOpen ||
+      shift.registerId != register.id ||
+      shift.storeId != register.storeId) {
+    return 'Buka kasir dulu sebelum menerima pembayaran.';
   }
   return null;
 }

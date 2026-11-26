@@ -341,7 +341,7 @@ void main() {
 
     expect(
       find.textContaining(
-        'Filter register atau shift memuat pengeluaran yang tercatat',
+        'Filter laci atau sesi kasir hanya memuat pengeluaran',
       ),
       findsOneWidget,
     );

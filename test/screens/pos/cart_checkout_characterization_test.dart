@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:etoong/config/permissions.dart';
+import 'package:etoong/providers/rbac_provider.dart';
+
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
 import 'package:etoong/models/cart_item.dart';
@@ -225,8 +228,10 @@ Future<ProviderContainer> _pumpCart(
   _Sales sales, {
   _SavedOrders? saved,
   Register? register = _register,
-  String openedBy = 'kasir-1',
+  String openedBy = 'kasir-lain',
   bool canDiscount = false,
+  bool hasRegisters = true,
+  bool canManageRegisters = false,
 }) async {
   tester.view.physicalSize = const Size(1000, 1600);
   tester.view.devicePixelRatio = 1;
@@ -237,6 +242,11 @@ Future<ProviderContainer> _pumpCart(
     canDiscount: canDiscount,
     overrides: [
       selectedRegisterProvider.overrideWith(() => _SelectedRegister(register)),
+      authorizedRegistersProvider.overrideWith(
+        (_) async => [if (hasRegisters) _register],
+      ),
+      canProvider(Perm.shiftManage).overrideWithValue(canManageRegisters),
+      canProvider(Perm.storeSettings).overrideWithValue(canManageRegisters),
       activeShiftProvider.overrideWith(() => _ActiveShift(openedBy)),
       profileProvider.overrideWith((_) async => null),
       transactionServiceProvider.overrideWithValue(sales),
@@ -244,6 +254,7 @@ Future<ProviderContainer> _pumpCart(
     ],
   );
   await container.read(selectedRegisterProvider.future);
+  await container.read(authorizedRegistersProvider.future);
   await container.read(activeShiftProvider.future);
   await container.read(profileProvider.future);
   if (saved?.initial case final order?) {
@@ -360,22 +371,23 @@ void main() {
     expect(find.text('Rp 14.000'), findsNothing);
   });
 
-  testWidgets('C0.1 struk menampilkan kekurangan jika total server lebih tinggi', (
-    tester,
-  ) async {
-    await _pumpCart(tester, _Sales());
-    await _enterCash(tester, '66000');
+  testWidgets(
+    'C0.1 struk menampilkan kekurangan jika total server lebih tinggi',
+    (tester) async {
+      await _pumpCart(tester, _Sales());
+      await _enterCash(tester, '66000');
 
-    await tester.tap(_pay);
-    await tester.pumpAndSettle();
+      await tester.tap(_pay);
+      await tester.pumpAndSettle();
 
-    expect(_receipt, findsOneWidget);
-    expect(find.text('Kekurangan'), findsOneWidget);
-    expect(find.text('Rp 2.200'), findsOneWidget);
-    expect(find.text('Kurang Bayar'), findsOneWidget);
-    expect(find.text('Kembali'), findsNothing);
-    expect(find.textContaining('LUNAS'), findsNothing);
-  });
+      expect(_receipt, findsOneWidget);
+      expect(find.text('Kekurangan'), findsOneWidget);
+      expect(find.text('Rp 2.200'), findsOneWidget);
+      expect(find.text('Kurang Bayar'), findsOneWidget);
+      expect(find.text('Kembali'), findsNothing);
+      expect(find.textContaining('LUNAS'), findsNothing);
+    },
+  );
 
   for (final cash in ['80000', '55000']) {
     testWidgets('C0 diskon sebelum pajak saat uang diterima $cash', (
@@ -415,7 +427,8 @@ void main() {
         find.descendant(of: _receipt, matching: finder);
     final taxRow = onBill(
       find.byWidgetPredicate(
-        (widget) => widget is MockupReceiptRow && widget.label.endsWith('(10%)'),
+        (widget) =>
+            widget is MockupReceiptRow && widget.label.endsWith('(10%)'),
       ),
     );
     expect(onBill(find.text('TOTAL TAGIHAN')), findsOneWidget);
@@ -424,35 +437,56 @@ void main() {
     expect(
       find.descendant(of: taxRow, matching: find.text('Rp 5.000')),
       findsOneWidget,
-      reason: 'Baris pajak berisi ${tester.widget<MockupReceiptRow>(taxRow).value}',
+      reason:
+          'Baris pajak berisi ${tester.widget<MockupReceiptRow>(taxRow).value}',
     );
     expect(onBill(find.text('Rp 55.000')), findsOneWidget);
   });
 
-  for (final (register, openedBy, message) in [
-    (
-      null,
-      'kasir-1',
-      'Pilih register di menu Shift Kasir sebelum menerima pembayaran.',
-    ),
-    (_register, 'kasir-lain', 'Shift register ini dibuka oleh kasir lain.'),
-  ]) {
-    testWidgets('C0.2 ditolak: $message', (tester) async {
+  testWidgets('C0.2 pembayaran ditolak jika belum memilih laci', (
+    tester,
+  ) async {
+    final sales = _Sales();
+    final container = await _pumpCart(tester, sales, register: null);
+    await _enterCash(tester, '80000');
+
+    await tester.tap(_pay);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Pilih laci untuk perangkat ini di Pengaturan > Perangkat.'),
+      findsOneWidget,
+    );
+    expect(sales.calls, isEmpty);
+    expect(container.read(cartProvider), cartFixtureItems);
+  });
+
+  for (final manage in [true, false]) {
+    testWidgets('nol laci aktif menahan pembayaran, pengelola=$manage', (
+      tester,
+    ) async {
       final sales = _Sales();
-      final container = await _pumpCart(
+      await _pumpCart(
         tester,
         sales,
-        register: register,
-        openedBy: openedBy,
+        register: null,
+        hasRegisters: false,
+        canManageRegisters: manage,
       );
       await _enterCash(tester, '80000');
-
       await tester.tap(_pay);
       await tester.pumpAndSettle();
-
-      expect(find.text(message), findsOneWidget);
+      expect(
+        find.text(
+          manage
+              ? 'Belum ada laci aktif di cabang ini.'
+              : 'Belum ada laci aktif. Hubungi Pemilik atau Manajer.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Kelola laci'), manage ? findsOneWidget : findsNothing);
+      expect(find.text('Buka Kasir'), findsNothing);
       expect(sales.calls, isEmpty);
-      expect(container.read(cartProvider), cartFixtureItems);
     });
   }
 

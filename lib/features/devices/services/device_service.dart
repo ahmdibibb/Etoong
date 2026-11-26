@@ -5,7 +5,6 @@ import 'package:crypto/crypto.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/supabase_config.dart';
-import '../../../services/branch_service.dart';
 import '../models/device_models.dart';
 import 'device_storage.dart';
 
@@ -42,41 +41,6 @@ class DeviceService {
     SupabaseConfig.supabaseAnonKey,
     authOptions: const AuthClientOptions(autoRefreshToken: false),
   );
-
-  Future<String> loginBranchOwner({
-    required String storeId,
-    required String email,
-    required String password,
-    required bool Function() isStillActive,
-  }) async {
-    final isolated = _createIsolatedClient();
-    try {
-      final auth = await isolated.auth.signInWithPassword(
-        email: email.trim(),
-        password: password,
-      );
-      final user = auth.user;
-      final refresh = auth.session?.refreshToken;
-      if (user == null || refresh == null || user.emailConfirmedAt == null) {
-        throw const AuthException('Email Pemilik belum terverifikasi.');
-      }
-      final branch = await isolated
-          .from('stores')
-          .select('owner_id')
-          .eq('id', storeId)
-          .maybeSingle();
-      if (branch?['owner_id'] != user.id) {
-        throw const AuthException('Gunakan akun Pemilik cabang perangkat ini.');
-      }
-      if (!isStillActive()) throw const AuthException('Sesi kasir berubah.');
-      await BranchService(client: isolated).switchActiveBranch(storeId);
-      if (!isStillActive()) throw const AuthException('Sesi kasir berubah.');
-      await _client.auth.setSession(refresh);
-      return user.id;
-    } finally {
-      await isolated.dispose();
-    }
-  }
 
   Future<void> verifyCurrentPassword(String password) async {
     final current = _client.auth.currentUser;

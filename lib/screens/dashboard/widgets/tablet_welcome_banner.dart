@@ -38,12 +38,12 @@ class TabletWelcomeBanner extends ConsumerWidget {
     final isShiftUnavailable =
         activeShiftAsync.isLoading || activeShiftAsync.hasError;
     final shiftLabel = activeShiftAsync.isLoading
-        ? 'Memuat Shift'
+        ? 'Memuat status kasir'
         : activeShiftAsync.hasError
         ? 'Status Tidak Tersedia'
         : isShiftOpen
-        ? '${activeShift!.shiftNumber} Aktif'
-        : 'Shift Ditutup';
+        ? 'Kasir terbuka'
+        : 'Kasir belum dibuka';
 
     final now = DateRange.nowJakarta();
     final formattedDate = AppDateFormat.dayDateLongNId.format(now);
@@ -114,7 +114,7 @@ class TabletWelcomeBanner extends ConsumerWidget {
                   ),
                   // Shift badge
                   InkWell(
-                    onTap: () => context.push('/cash-shift'),
+                    onTap: () => context.go('/pos'),
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -228,10 +228,10 @@ class TabletWelcomeBanner extends ConsumerWidget {
             children: [
               // Button 1: Shift Kasir
               ElevatedButton.icon(
-                onPressed: () => context.push('/cash-shift'),
+                onPressed: () => context.go('/rekap-kas'),
                 icon: const Icon(Icons.lock_clock_outlined, size: 18),
                 label: Text(
-                  'Shift Kasir',
+                  'Rekap Kas',
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,

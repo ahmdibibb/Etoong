@@ -118,12 +118,6 @@ class RouteAccessPolicy {
 const _rekapKasAnyOf = {Perm.reportsView, Perm.expensesRecord};
 const _purchasingAnyOf = {Perm.purchasingManage, Perm.purchasingReceive};
 const productCategoriesRoute = '/products/categories';
-const _shiftAnyOf = {
-  Perm.shiftOpen,
-  Perm.shiftClose,
-  Perm.shiftManage,
-  Perm.shiftCashMovement,
-};
 
 final defaultRouteAccessPolicy = RouteAccessPolicy(const [
   RouteAccessRule(pattern: RoutePattern('/dashboard')),
@@ -208,7 +202,6 @@ final defaultRouteAccessPolicy = RouteAccessPolicy(const [
     pattern: RoutePattern('/inventory'),
     anyOf: {Perm.inventoryView},
   ),
-  RouteAccessRule(pattern: RoutePattern('/cash-shift'), anyOf: _shiftAnyOf),
   RouteAccessRule(pattern: RoutePattern('/access'), anyOf: {Perm.staffManage}),
   RouteAccessRule(
     pattern: RoutePattern('/branches'),

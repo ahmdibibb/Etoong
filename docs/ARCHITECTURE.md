@@ -59,7 +59,7 @@ Karyawan memakai dua tingkat scope: `employees.organization_id` sebagai identita
 
 ## Alur checkout online
 
-1. Client memastikan register dipilih dan shift aktif dimiliki kasir.
+1. Client memastikan perangkat mempunyai laci aktif yang terbuka di cabangnya. Pembuka tidak harus sama dengan kasir yang menjual.
 2. Client mengirim item, pembayaran, diskon, tax exemption, dan idempotency key.
 3. RPC v2 memvalidasi actor, store, register, shift, produk, harga, stok, diskon, dan pajak.
 4. Server membuat transaction dan items secara atomik.
@@ -80,10 +80,11 @@ Client tidak boleh mengganti total final dengan kalkulasi lokal setelah server m
 ## Register dan shift
 
 - Satu register hanya memiliki satu shift terbuka.
-- Satu kasir tidak boleh memiliki lebih dari satu shift terbuka.
+- Pilihan laci tersimpan lokal per instalasi dan cabang, bukan per orang. Penetapan di server menunggu H4.
 - Checkout v2 memerlukan pasangan register dan shift yang valid.
 - Expected cash dihitung server dari transaksi dan cash movement.
 - Penutupan shift online bersifat final.
+- `cashRegisterStatusProvider` menyatukan status POS, drawer, pembayaran, dan Rekap Kas. Rute lama dihapus; kas masuk/keluar ada di `/rekap-kas` dan riwayat penutupan ada di `/reports`.
 - Penutupan offline nantinya provisional sampai operasi dependen tersinkronisasi.
 
 ## Karyawan dan absensi

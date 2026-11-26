@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../utils/app_logger.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../config/supabase_config.dart';
@@ -8,7 +10,10 @@ import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 
 class RekapKasRepository {
-  final _supabase = SupabaseConfig.client;
+  RekapKasRepository({SupabaseClient? client})
+    : _supabase = client ?? SupabaseConfig.client;
+
+  final SupabaseClient _supabase;
 
   // ============================================
   // HELPERS
@@ -96,10 +101,11 @@ class RekapKasRepository {
 
   /// Catat pengeluaran lewat RPC server.
   ///
-  /// Server memutuskan sumber dana (`drawer`/`non_drawer`), memilih shift bila
-  /// sumbernya laci, dan membuat kas keluar otomatis. Kunci idempotensi dibuat
+  /// Server memilih sesi kasir dari laci perangkat dan mencatat kas keluar
+  /// bila sumbernya uang laci. Kunci idempotensi dibuat
   /// sekali per isian form supaya kiriman ulang tidak menggandakan pengeluaran.
   Future<Map<String, dynamic>> addExpense({
+    required String registerId,
     required String categoryId,
     required int amount,
     String? description,
@@ -112,6 +118,7 @@ class RekapKasRepository {
         'record_expense_v1',
         params: {
           'p_category_id': categoryId,
+          'p_register_id': registerId,
           'p_amount': amount,
           'p_description': description,
           'p_fund_source': fundSource,

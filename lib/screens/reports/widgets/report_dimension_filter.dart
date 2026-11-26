@@ -71,8 +71,9 @@ class ReportDimensionFilter extends ConsumerWidget {
                 SizedBox(
                   height: 44,
                   child: TextButton(
-                    onPressed: () =>
-                        ref.read(reportFilterProvider.notifier).resetDimensions(),
+                    onPressed: () => ref
+                        .read(reportFilterProvider.notifier)
+                        .resetDimensions(),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.accent,
                       minimumSize: const Size(44, 44),
@@ -156,9 +157,13 @@ class ReportDimensionFilter extends ConsumerWidget {
       final name = _firstWhere<String>(
         shifts
             .where((shift) => shift.id == filter.shiftId)
-            .map((shift) => shift.shiftNumber),
+            .map(
+              (shift) => AppDateFormat.dateTimeShortId.format(
+                shift.openedAt.toLocal(),
+              ),
+            ),
       );
-      chips.add('Shift: ${name ?? 'terpilih'}');
+      chips.add('Sesi kasir: ${name ?? 'terpilih'}');
     }
     if (filter.paymentMethod != null) {
       chips.add('Metode: ${PaymentMethods.toUiLabel(filter.paymentMethod!)}');
@@ -177,7 +182,8 @@ class ReportDimensionFilter extends ConsumerWidget {
     final filter = ref.read(reportFilterProvider);
     final branches = ref.read(branchesProvider).asData?.value ?? const [];
     final registers =
-        ref.read(authorizedRegistersProvider).asData?.value ?? const <Register>[];
+        ref.read(authorizedRegistersProvider).asData?.value ??
+        const <Register>[];
     final shifts =
         ref.read(shiftHistoryProvider).asData?.value ?? const <CashShift>[];
 
@@ -190,14 +196,16 @@ class ReportDimensionFilter extends ConsumerWidget {
       builder: (ctx) => ReportFilterSheet(
         initial: filter,
         branches: branches
-            .map((branch) => ReportFilterOption(id: branch.id, label: branch.name))
+            .map(
+              (branch) => ReportFilterOption(id: branch.id, label: branch.name),
+            )
             .toList(growable: false),
         registers: registers
             .map(
               (register) => ReportFilterOption(
                 id: register.id,
                 label: register.label,
-                subtitle: register.hasOpenShift ? 'Shift terbuka' : null,
+                subtitle: register.hasOpenShift ? 'Kasir terbuka' : null,
               ),
             )
             .toList(growable: false),
@@ -205,9 +213,10 @@ class ReportDimensionFilter extends ConsumerWidget {
             .map(
               (shift) => ReportFilterOption(
                 id: shift.id,
-                label: shift.shiftNumber,
-                subtitle:
-                    '${AppDateFormat.dateShortId.format(shift.openedAt.toLocal())} · ${shift.status == 'closed' ? 'Tutup' : 'Terbuka'}',
+                label: AppDateFormat.dateTimeShortId.format(
+                  shift.openedAt.toLocal(),
+                ),
+                subtitle: shift.status == 'closed' ? 'Ditutup' : 'Terbuka',
               ),
             )
             .toList(growable: false),

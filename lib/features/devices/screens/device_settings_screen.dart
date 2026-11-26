@@ -8,10 +8,12 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../providers/register_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../../../utils/date_format.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
-import '../../cash_shift/widgets/cashier_session_actions.dart';
+import '../../cash_shift/widgets/cash_register_actions.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 
@@ -70,6 +72,8 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final settings = ref.watch(settingsProvider);
     final minutes = settings.autoLockMinutes;
     final canChangeVisibility = ref.watch(canProvider(Perm.storeSettings));
+    final register = ref.watch(selectedRegisterProvider);
+    final registers = ref.watch(authorizedRegistersProvider);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     var branchName = '';
     for (final branch in branches) {
@@ -94,6 +98,55 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
         children: [
           if (offline)
             const Text('Sambungkan ke internet untuk mengubah perangkat.'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            minTileHeight: 48,
+            title: const Text('Laci perangkat ini'),
+            subtitle: Text(
+              register.when(
+                data: (value) =>
+                    value?.name ??
+                    (registers.value?.isEmpty == true
+                        ? 'Belum ada laci aktif.'
+                        : 'Belum dipilih.'),
+                loading: () => 'Memuat pilihan laci…',
+                error: (_, _) =>
+                    'Pilihan laci gagal dimuat. Ketuk untuk mencoba lagi.',
+              ),
+            ),
+            onTap: offline || !canChangeVisibility
+                ? null
+                : () async {
+                    if (register.hasError || registers.hasError) {
+                      ref.invalidate(authorizedRegistersProvider);
+                      return;
+                    }
+                    final list = registers.asData?.value;
+                    if (list == null || list.isEmpty) return;
+                    final user = ref.read(currentUserIdProvider);
+                    final selected = await pickCashRegister(context, list);
+                    if (selected == null ||
+                        !context.mounted ||
+                        user != ref.read(currentUserIdProvider)) {
+                      return;
+                    }
+                    try {
+                      await ref
+                          .read(selectedRegisterProvider.notifier)
+                          .select(selected);
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Pilihan laci gagal disimpan. Coba lagi.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+          ),
           if (token.asData != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -213,11 +266,6 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final container = ProviderScope.containerOf(context);
     setState(() => _detaching = true);
     try {
-      if (!await confirmCashierExit(context, ref, confirmWithoutShift: false) ||
-          !mounted ||
-          ref.read(currentUserIdProvider) != user) {
-        return;
-      }
       final password = await _askInput(
         context,
         title: 'Lepaskan perangkat ini',
@@ -312,11 +360,6 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
       final id = await ref.read(deviceStorageProvider).readDeviceId();
       if (!context.mounted) return;
       if (device.id == id) return _detach();
-      if (id == null &&
-          !await confirmCashierExit(context, ref, confirmWithoutShift: false)) {
-        return;
-      }
-      if (!context.mounted) return;
     }
     final password = await _askInput(
       context,

@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../features/cash_shift/providers/open_shift_gate_provider.dart';
+import '../../config/permissions.dart';
+import '../../features/cash_shift/providers/cash_register_status_provider.dart';
+import '../../features/cash_shift/widgets/cash_register_actions.dart';
 import '../../features/lock/providers/lock_provider.dart';
 import '../../models/cart_item.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../providers/product_provider.dart';
+import '../../providers/rbac_provider.dart';
 import '../../providers/saved_order_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../utils/app_error_message.dart';
@@ -18,7 +21,7 @@ import '../../utils/responsive.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
 import 'widgets/cart_panel.dart';
-import 'widgets/open_shift_gate.dart';
+import 'widgets/open_cash_register_popup.dart';
 import 'widgets/product_card.dart';
 import 'widgets/saved_orders_sheet.dart';
 
@@ -31,6 +34,7 @@ class PosScreen extends ConsumerStatefulWidget {
 
 class _PosScreenState extends ConsumerState<PosScreen> {
   late final TextEditingController _searchController;
+  String? _promptedRegisterId;
 
   /// Tambah ke keranjang dengan pembatasan sisa stok (hanya bila toko
   /// mengaktifkan inventaris DAN produk melacak stok).
@@ -77,7 +81,31 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shiftGate = ref.watch(openShiftGateProvider);
+    final status = ref.watch(cashRegisterStatusProvider);
+    final canOpen = ref.watch(canProvider(Perm.shiftOpen));
+    final offline = ref.watch(isOfflineProvider);
+    final registerId = status.register?.id;
+    if (canOpen &&
+        !offline &&
+        status.mode == CashRegisterMode.closed &&
+        registerId != null &&
+        registerId != _promptedRegisterId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            ModalRoute.of(context)?.isCurrent != true ||
+            _promptedRegisterId == registerId) {
+          return;
+        }
+        final latest = ref.read(cashRegisterStatusProvider);
+        if (latest.mode != CashRegisterMode.closed ||
+            latest.register?.id != registerId) {
+          return;
+        }
+        _promptedRegisterId = registerId;
+        showOpenCashier(context, ref);
+      });
+    }
+    if (status.mode == CashRegisterMode.open) _promptedRegisterId = null;
     final cart = ref.watch(cartProvider);
     final cartItemCount = ref.watch(cartItemCountProvider);
     final cartTotal = ref.watch(cartTotalProvider);
@@ -92,21 +120,43 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           backgroundColor: const Color(0xFFF7F9FB),
           drawer: isTablet ? null : const AppDrawer(),
           body: SafeArea(
-            child: hasPermanentCart
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _buildCatalogPanel(
+            child: Column(
+              children: [
+                if (status.mode == CashRegisterMode.noActive ||
+                    status.shift?.isStale == true)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: CashRegisterNotice(status: status),
+                    ),
+                  ),
+                Expanded(
+                  child: hasPermanentCart
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _buildCatalogPanel(
+                                context,
+                                cart,
+                                hasPermanentCart: true,
+                              ),
+                            ),
+                            CartPanel(width: cartWidth),
+                          ],
+                        )
+                      : _buildCatalogPanel(
                           context,
                           cart,
-                          hasPermanentCart: true,
+                          hasPermanentCart: false,
                         ),
-                      ),
-                      CartPanel(width: cartWidth),
-                    ],
-                  )
-                : _buildCatalogPanel(context, cart, hasPermanentCart: false),
+                ),
+              ],
+            ),
           ),
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerFloat,
@@ -115,7 +165,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               : _buildMobileCartBar(context, cartItemCount, cartTotal),
         );
 
-        return OpenShiftGate(state: shiftGate, child: pos);
+        return pos;
       },
     );
   }

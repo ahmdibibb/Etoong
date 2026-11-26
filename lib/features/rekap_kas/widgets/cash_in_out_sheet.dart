@@ -4,26 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../utils/idempotency.dart';
-import '../models/cash_shift.dart';
-import '../providers/cash_shift_providers.dart';
+import '../../cash_shift/models/cash_shift.dart';
+import '../../cash_shift/providers/cash_shift_providers.dart';
 
-class CashShiftMovementSheet extends ConsumerStatefulWidget {
-  const CashShiftMovementSheet({
-    super.key,
-    required this.shift,
-    required this.type,
-  });
+class CashInOutSheet extends ConsumerStatefulWidget {
+  const CashInOutSheet({super.key, required this.shift, required this.type});
 
   final CashShift shift;
   final String type;
 
   @override
-  ConsumerState<CashShiftMovementSheet> createState() =>
-      _CashShiftMovementSheetState();
+  ConsumerState<CashInOutSheet> createState() => _CashInOutSheetState();
 }
 
-class _CashShiftMovementSheetState
-    extends ConsumerState<CashShiftMovementSheet> {
+class _CashInOutSheetState extends ConsumerState<CashInOutSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _reasonController = TextEditingController();
@@ -42,7 +36,7 @@ class _CashShiftMovementSheetState
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
       child: Form(
         key: _formKey,
@@ -51,7 +45,7 @@ class _CashShiftMovementSheetState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _isCashIn ? 'Kas Masuk' : 'Kas Keluar',
+              _isCashIn ? 'Kas masuk' : 'Kas keluar',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
@@ -85,6 +79,7 @@ class _CashShiftMovementSheetState
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: _saving ? null : _submit,
               icon: _saving
                   ? const SizedBox(

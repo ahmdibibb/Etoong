@@ -144,7 +144,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Shift hanya berlaku untuk satu cabang.'),
+      find.text('Sesi kasir hanya berlaku untuk satu cabang.'),
       findsOneWidget,
     );
 
@@ -154,7 +154,10 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ReportDimensionFilter)),
     );
-    expect(container.read(reportFilterProvider).scope, ReportScope.organization);
+    expect(
+      container.read(reportFilterProvider).scope,
+      ReportScope.organization,
+    );
   });
 
   testWidgets('chip filter aktif muncul setelah menerapkan filter', (

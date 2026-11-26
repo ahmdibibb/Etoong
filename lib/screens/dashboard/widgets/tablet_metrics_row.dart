@@ -86,12 +86,12 @@ class TabletMetricsRow extends ConsumerWidget {
       iconColor: const Color(0xFF006877),
       bottomWidget: Text(
         activeShiftAsync.isLoading
-            ? 'Memuat shift...'
+            ? 'Memuat status kasir…'
             : activeShiftAsync.hasError
-            ? 'Status shift tidak tersedia'
+            ? 'Status kasir tidak tersedia'
             : activeShift == null
-            ? 'Tidak ada shift aktif'
-            : 'Saldo berdasarkan shift aktif',
+            ? 'Kasir belum dibuka'
+            : 'Saldo laci yang sedang terbuka',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),

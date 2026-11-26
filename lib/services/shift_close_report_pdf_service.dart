@@ -54,7 +54,7 @@ class ShiftCloseReportPdfService {
                   ),
                 pw.SizedBox(height: 6),
                 pw.Text(
-                  'Laporan Tutup Kasir · ${shift.shiftNumber}',
+                  'Laporan Tutup Kasir',
                   style: pw.TextStyle(
                     fontSize: 14,
                     fontWeight: pw.FontWeight.bold,
@@ -72,7 +72,7 @@ class ShiftCloseReportPdfService {
           _kv('Kas keluar', formatCurrency(cash.cashOutTotal)),
           if (cash.priorShiftVoidCash > 0)
             _kv(
-              'Pembatalan dari shift lain',
+              'Pembatalan dari sesi kasir lain',
               formatCurrency(cash.priorShiftVoidCash),
             ),
           pw.Divider(),
@@ -91,7 +91,10 @@ class ShiftCloseReportPdfService {
           pw.SizedBox(height: 10),
           _sectionTitle('Pendapatan per metode'),
           for (final method in report.payments.methods)
-            _kv('${method.method} (${method.count}x)', formatCurrency(method.gross)),
+            _kv(
+              '${method.method} (${method.count}x)',
+              formatCurrency(method.gross),
+            ),
           _kv('Total pajak', formatCurrency(report.payments.totalTax)),
           pw.SizedBox(height: 10),
           _sectionTitle('Pengeluaran'),
@@ -106,7 +109,7 @@ class ShiftCloseReportPdfService {
           pw.SizedBox(height: 10),
           _sectionTitle('Kas masuk / keluar'),
           if (report.cashMovements.isEmpty)
-            _note('Tidak ada kas masuk atau keluar pada shift ini.')
+            _note('Tidak ada kas masuk atau keluar pada sesi ini.')
           else
             for (final movement in report.cashMovements)
               _sub(
@@ -117,10 +120,13 @@ class ShiftCloseReportPdfService {
           pw.SizedBox(height: 10),
           _sectionTitle('Pembatalan'),
           _kv('Tunai dibatalkan', formatCurrency(report.voids.voidedCashTotal)),
-          _kv('Dari shift lain', formatCurrency(report.voids.priorShiftVoidCash)),
+          _kv(
+            'Dari sesi kasir lain',
+            formatCurrency(report.voids.priorShiftVoidCash),
+          ),
           for (final item in report.voids.items)
             _sub(
-              '${item.invoiceNumber}${item.carried ? ' (shift lain)' : ''}'
+              '${item.invoiceNumber}${item.carried ? ' (sesi kasir lain)' : ''}'
               '${(item.voidReason ?? '').isEmpty ? '' : ' · ${item.voidReason}'}',
               formatCurrency(item.totalAmount),
             ),
@@ -128,7 +134,7 @@ class ShiftCloseReportPdfService {
             pw.SizedBox(height: 10),
             _sectionTitle('Barang & jasa terjual'),
             if (report.itemsSold.isEmpty)
-              _note('Belum ada barang terjual pada shift ini.')
+              _note('Belum ada barang terjual pada sesi ini.')
             else ...[
               for (final line in report.itemsSold.lines)
                 _sub(
@@ -143,11 +149,7 @@ class ShiftCloseReportPdfService {
             ],
           ],
           pw.SizedBox(height: 10),
-          _kv(
-            'Transaksi selesai',
-            '${cash.transactionCount}',
-            bold: true,
-          ),
+          _kv('Transaksi selesai', '${cash.transactionCount}', bold: true),
           _kv(
             'Pesanan tersimpan (${report.savedOrders.label})',
             '${report.savedOrders.syncedCount}',
@@ -193,7 +195,7 @@ class ShiftCloseReportPdfService {
     final doc = await build(report, corrections: corrections);
     await Printing.layoutPdf(
       onLayout: (format) async => doc.save(),
-      name: 'Laporan_Tutup_Kasir_${report.shift.shiftNumber}',
+      name: 'Laporan_Tutup_Kasir',
     );
   }
 
@@ -220,7 +222,7 @@ class ShiftCloseReportPdfService {
                   ),
                 ),
                 pw.Text(
-                  'Barang & Jasa Terjual · Shift ${report.shift.shiftNumber}',
+                  'Barang dan Jasa Terjual',
                   style: pw.TextStyle(
                     fontSize: 13,
                     fontWeight: pw.FontWeight.bold,
@@ -230,7 +232,7 @@ class ShiftCloseReportPdfService {
             ),
           ),
           if (report.itemsSold.isEmpty)
-            pw.Text('Belum ada barang terjual pada shift ini.')
+            pw.Text('Belum ada barang terjual pada sesi ini.')
           else
             pw.TableHelper.fromTextArray(
               headers: const ['Nama', 'Qty', 'Subtotal'],
@@ -264,14 +266,14 @@ class ShiftCloseReportPdfService {
     );
     await Printing.layoutPdf(
       onLayout: (format) async => doc.save(),
-      name: 'Barang_Terjual_${report.shift.shiftNumber}',
+      name: 'Barang_Terjual',
     );
   }
 
   static pw.Widget _metaTable(ShiftCloseHeader shift) {
     final rows = <List<String>>[
-      ['Register', shift.registerName ?? '-'],
-      ['Kasir', shift.openedByName ?? '-'],
+      ['Laci', shift.registerName ?? '-'],
+      ['Dibuka oleh', shift.openedByName ?? '-'],
       ['Ditutup oleh', shift.closedByName ?? '-'],
       if (shift.openedAt != null)
         ['Buka', AppDateFormat.dateTimeShortId.format(shift.openedAt!)],
@@ -286,15 +288,9 @@ class ShiftCloseReportPdfService {
             children: [
               pw.SizedBox(
                 width: 110,
-                child: pw.Text(
-                  row[0],
-                  style: const pw.TextStyle(fontSize: 9),
-                ),
+                child: pw.Text(row[0], style: const pw.TextStyle(fontSize: 9)),
               ),
-              pw.Text(
-                ': ${row[1]}',
-                style: const pw.TextStyle(fontSize: 9),
-              ),
+              pw.Text(': ${row[1]}', style: const pw.TextStyle(fontSize: 9)),
             ],
           ),
       ],
@@ -341,10 +337,7 @@ class ShiftCloseReportPdfService {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Expanded(
-            child: pw.Text(
-              label,
-              style: const pw.TextStyle(fontSize: 8.5),
-            ),
+            child: pw.Text(label, style: const pw.TextStyle(fontSize: 8.5)),
           ),
           pw.Text(value, style: const pw.TextStyle(fontSize: 8.5)),
         ],

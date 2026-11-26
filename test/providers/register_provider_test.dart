@@ -128,7 +128,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test(
-    'binding bertahan setelah provider dibuat ulang pada scope yang sama',
+    'orang kedua memakai laci yang dipilih di perangkat dan cabang yang sama',
     () async {
       final service = FakeRegisterService()
         ..snapshot = [register('register-a'), register('register-b')];
@@ -151,7 +151,7 @@ void main() {
       first.dispose();
       final restarted = containerFor(
         service: service,
-        userId: 'user-a',
+        userId: 'user-b',
         storeId: 'store-a',
       );
       addTearDown(restarted.dispose);
@@ -163,47 +163,24 @@ void main() {
     },
   );
 
-  test(
-    'binding terisolasi per akun dan cabang pada instalasi yang sama',
-    () async {
-      final binding = RegisterBindingStore();
-      await binding.saveBinding(
-        userId: 'user-a',
-        storeId: 'store-a',
-        registerId: 'register-a',
-      );
-      await binding.saveBinding(
-        userId: 'user-a',
-        storeId: 'store-b',
-        registerId: 'register-b',
-      );
+  test('binding terisolasi per cabang, bukan per akun', () async {
+    final binding = RegisterBindingStore();
+    await binding.saveBinding(storeId: 'store-a', registerId: 'register-a');
+    await binding.saveBinding(storeId: 'store-b', registerId: 'register-b');
 
-      expect(
-        await binding.readBinding(userId: 'user-a', storeId: 'store-a'),
-        'register-a',
-      );
-      expect(
-        await binding.readBinding(userId: 'user-a', storeId: 'store-b'),
-        'register-b',
-      );
-      expect(
-        await binding.readBinding(userId: 'user-b', storeId: 'store-a'),
-        isNull,
-      );
-    },
-  );
+    expect(await binding.readBinding(storeId: 'store-a'), 'register-a');
+    expect(await binding.readBinding(storeId: 'store-b'), 'register-b');
+    expect(await binding.readBinding(storeId: 'store-c'), isNull);
+  });
 
   test('binding stale dibersihkan tanpa menghapus saved-order scope', () async {
     SharedPreferences.setMockInitialValues({
       'u_user-a_s_store-a_saved_orders': '[{"id":"pending-1"}]',
     });
-    final service = FakeRegisterService()..snapshot = [register('register-a')];
+    final service = FakeRegisterService()
+      ..snapshot = [register('register-a'), register('register-b')];
     final binding = RegisterBindingStore();
-    await binding.saveBinding(
-      userId: 'user-a',
-      storeId: 'store-a',
-      registerId: 'register-gone',
-    );
+    await binding.saveBinding(storeId: 'store-a', registerId: 'register-gone');
     final container = containerFor(
       service: service,
       userId: 'user-a',
@@ -212,14 +189,30 @@ void main() {
     addTearDown(container.dispose);
 
     expect(await container.read(selectedRegisterProvider.future), isNull);
-    expect(
-      await binding.readBinding(userId: 'user-a', storeId: 'store-a'),
-      isNull,
-    );
+    expect(await binding.readBinding(storeId: 'store-a'), isNull);
     final prefs = await SharedPreferences.getInstance();
     expect(
       prefs.getString('u_user-a_s_store-a_saved_orders'),
       '[{"id":"pending-1"}]',
+    );
+  });
+
+  test('satu laci aktif langsung dipakai tanpa pilihan manual', () async {
+    final service = FakeRegisterService()
+      ..snapshot = [
+        register('register-a'),
+        register('register-b', active: false),
+      ];
+    final container = containerFor(
+      service: service,
+      userId: 'user-a',
+      storeId: 'store-a',
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      (await container.read(selectedRegisterProvider.future))?.id,
+      'register-a',
     );
   });
 
@@ -275,7 +268,7 @@ void main() {
           reason: 'Perawatan',
         );
 
-    expect(error, contains('shift masih terbuka'));
+    expect(error, contains('kasir masih terbuka'));
     expect(service.deactivatedIds, isEmpty);
   });
 

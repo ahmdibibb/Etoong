@@ -51,7 +51,7 @@ class _RegisterStatusDialogState extends State<RegisterStatusDialog> {
           child: _blocked
               ? Text(
                   '${widget.register.label} tidak dapat dinonaktifkan karena '
-                  'shift masih terbuka. Tutup shift lebih dahulu.',
+                  'kasir masih terbuka. Tutup kasir lebih dahulu.',
                 )
               : Form(
                   key: _formKey,
@@ -64,7 +64,7 @@ class _RegisterStatusDialogState extends State<RegisterStatusDialog> {
                             ? '${widget.register.label} akan tersedia kembali '
                                   'untuk dipilih pada perangkat kasir.'
                             : '${widget.register.label} tidak lagi dapat dipilih '
-                                  'untuk membuka shift baru.',
+                                  'untuk membuka kasir lagi.',
                       ),
                       if (!_activating) ...[
                         const SizedBox(height: 20),

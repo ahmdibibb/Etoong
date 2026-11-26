@@ -186,7 +186,7 @@ class ReportExpensesSection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            'Pengeluaran tidak mengurangi kas fisik laci; kas fisik shift '
+            'Pengeluaran tidak mengurangi kas fisik laci; kas sesi ini '
             'hanya dihitung dari penjualan tunai dan kas masuk/keluar.',
             style: GoogleFonts.inter(
               fontSize: 10.5,
@@ -280,9 +280,8 @@ class _ExpensesFilterNotice extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Filter register atau shift memuat pengeluaran yang tercatat '
-              'pada register atau shift tersebut. Pengeluaran lama sebelum '
-              'M2D yang belum memiliki atribusi shift tidak ikut.',
+              'Filter laci atau sesi kasir hanya memuat pengeluaran yang '
+              'tercatat di laci atau sesi tersebut.',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 color: AppColors.ink,

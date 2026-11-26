@@ -15,8 +15,8 @@ import '../models/shift_close_report.dart';
 /// Widget ini tidak pernah menghitung ulang nominal: semua angka berasal dari
 /// [report]. Dengan begitu tampilan dan cetakan tidak bisa menyimpang dari
 /// angka yang disimpan server.
-class ShiftCloseReportView extends StatelessWidget {
-  const ShiftCloseReportView({
+class CloseReportView extends StatelessWidget {
+  const CloseReportView({
     super.key,
     required this.report,
     this.postCloseCorrections,
@@ -59,7 +59,7 @@ class ShiftCloseReportView extends StatelessWidget {
         _row('Kas masuk', cash.cashInTotal),
         _row('Kas keluar', -cash.cashOutTotal),
         if (cash.priorShiftVoidCash > 0)
-          _row('Pembatalan dari shift lain', -cash.priorShiftVoidCash),
+          _row('Pembatalan dari sesi kasir lain', -cash.priorShiftVoidCash),
         const Divider(height: 16),
         _row('Kas seharusnya', cash.expectedCash, bold: true),
         _row('Kas dihitung', cash.closingCash, bold: true),
@@ -89,13 +89,15 @@ class ShiftCloseReportView extends StatelessWidget {
               '${(item.description ?? '').isEmpty ? '' : ' · ${item.description}'}',
               item.amount,
             ),
-          if (report.expenses.unattributedNote != null)
-            _note(report.expenses.unattributedNote!),
+          if (report.expenses.attributedOnly)
+            _note(
+              'Hanya pengeluaran yang dicatat pada sesi kasir ini yang dihitung.',
+            ),
         ],
         SizedBox(height: gap),
         _sectionTitle('Kas masuk / keluar'),
         if (report.cashMovements.isEmpty)
-          _note('Tidak ada kas masuk atau keluar pada shift ini.')
+          _note('Tidak ada kas masuk atau keluar pada sesi ini.')
         else
           for (final movement in report.cashMovements)
             _subRow(
@@ -108,14 +110,14 @@ class ShiftCloseReportView extends StatelessWidget {
           SizedBox(height: gap),
           _sectionTitle('Pembatalan'),
           _row('Tunai dibatalkan', report.voids.voidedCashTotal),
-          _row('Dari shift lain', report.voids.priorShiftVoidCash),
+          _row('Dari sesi kasir lain', report.voids.priorShiftVoidCash),
           if (report.voids.items.isEmpty)
             _note('Tidak ada pembatalan.')
           else
             for (final item in report.voids.items)
               _subRow(
                 '${item.invoiceNumber}'
-                '${item.carried ? ' (shift lain)' : ''}'
+                '${item.carried ? ' (sesi kasir lain)' : ''}'
                 '${(item.voidReason ?? '').isEmpty ? '' : ' · ${item.voidReason}'}',
                 -item.totalAmount,
               ),
@@ -124,7 +126,7 @@ class ShiftCloseReportView extends StatelessWidget {
           SizedBox(height: gap),
           _sectionTitle('Barang & jasa terjual'),
           if (report.itemsSold.isEmpty)
-            _note('Belum ada barang terjual pada shift ini.')
+            _note('Belum ada barang terjual pada sesi ini.')
           else ...[
             for (final line in report.itemsSold.lines)
               _subRow(
@@ -155,13 +157,12 @@ class ShiftCloseReportView extends StatelessWidget {
           SizedBox(height: gap),
           for (final note in report.notes) _note(note),
         ],
-        if (postCloseCorrections != null &&
-            !postCloseCorrections!.isEmpty) ...[
+        if (postCloseCorrections != null && !postCloseCorrections!.isEmpty) ...[
           SizedBox(height: gap),
           const Divider(),
           _sectionTitle('Koreksi setelah tutup'),
           _note(
-            'Terjadi setelah shift ditutup. Tidak mengubah laporan beku di atas.',
+            'Terjadi setelah kasir ditutup. Angka laporan di atas tidak berubah.',
           ),
           for (final item in postCloseCorrections!.items)
             _subRow(
@@ -169,7 +170,11 @@ class ShiftCloseReportView extends StatelessWidget {
               '${(item.reason ?? '').isEmpty ? '' : ' · ${item.reason}'}',
               item.cashImpact,
             ),
-          _row('Efek kas koreksi', postCloseCorrections!.cashEffect, bold: true),
+          _row(
+            'Efek kas koreksi',
+            postCloseCorrections!.cashEffect,
+            bold: true,
+          ),
         ],
       ],
     );
@@ -196,31 +201,36 @@ class ShiftCloseReportView extends StatelessWidget {
             style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
         const SizedBox(height: 6),
-        Text(
-          'Laporan tutup kasir · ${shift.shiftNumber}',
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        const Text(
+          'Laporan tutup kasir',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
         if ((shift.registerName ?? '').isNotEmpty)
           Text(
-            'Register: ${shift.registerName}'
+            'Laci: ${shift.registerName}'
             '${(shift.registerCode ?? '').isEmpty ? '' : ' (${shift.registerCode})'}',
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
-        if ((shift.openedByName ?? '').isNotEmpty ||
-            (shift.closedByName ?? '').isNotEmpty)
-          Text(
-            'Kasir: ${shift.openedByName ?? '-'} → ${shift.closedByName ?? '-'}',
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-          ),
+        Text('Dibuka oleh: ${shift.openedByName ?? 'Tidak tercatat'}'),
+        Text('Ditutup oleh: ${shift.closedByName ?? 'Tidak tercatat'}'),
         if (shift.openedAt != null)
           Text(
             'Buka: ${AppDateFormat.dateTimeShortId.format(shift.openedAt!)}',
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
         if (shift.closedAt != null)
           Text(
             'Tutup: ${AppDateFormat.dateTimeShortId.format(shift.closedAt!)}',
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
       ],
     );
@@ -289,7 +299,10 @@ class ShiftCloseReportView extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
           if (trailing != null) ...[

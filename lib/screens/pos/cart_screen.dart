@@ -28,8 +28,8 @@ import 'widgets/cart_save_order_sheet.dart';
 import 'widgets/cart_clear_confirm_dialog.dart';
 import 'widgets/cart_colors.dart';
 import '../../features/rekap_kas/providers/rekap_kas_providers.dart';
-import '../../features/cash_shift/providers/cash_shift_providers.dart';
-import '../../providers/register_provider.dart';
+import '../../features/cash_shift/providers/cash_register_status_provider.dart';
+import 'widgets/open_cash_register_popup.dart';
 import '../../utils/date_range.dart';
 import '../../utils/idempotency.dart';
 import '../../services/receipt_service.dart';
@@ -377,7 +377,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 decoration: const BoxDecoration(
                   color: CartColors.surface,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                  border: Border(top: BorderSide(color: CartColors.border, width: 1.5)),
+                  border: Border(
+                    top: BorderSide(color: CartColors.border, width: 1.5),
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Color(0x0C0F172A),
@@ -406,7 +408,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             CartPaymentMethodTab(
                               label: PaymentMethods.tunaiLabel,
                               icon: Icons.payments_rounded,
-                              isSelected: _selectedPaymentMethod ==
+                              isSelected:
+                                  _selectedPaymentMethod ==
                                   PaymentMethods.tunaiLabel,
                               onSelected: selectPaymentMethod,
                             ),
@@ -414,7 +417,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             CartPaymentMethodTab(
                               label: PaymentMethods.edcLabel,
                               icon: Icons.credit_card_rounded,
-                              isSelected: _selectedPaymentMethod ==
+                              isSelected:
+                                  _selectedPaymentMethod ==
                                   PaymentMethods.edcLabel,
                               onSelected: selectPaymentMethod,
                             ),
@@ -422,7 +426,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                             CartPaymentMethodTab(
                               label: PaymentMethods.transferLabel,
                               icon: Icons.account_balance_rounded,
-                              isSelected: _selectedPaymentMethod ==
+                              isSelected:
+                                  _selectedPaymentMethod ==
                                   PaymentMethods.transferLabel,
                               onSelected: selectPaymentMethod,
                             ),
@@ -529,7 +534,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: const Color(0xFFF8FAFC),
                                   foregroundColor: CartColors.navyPrimary,
-                                  side: const BorderSide(color: CartColors.border),
+                                  side: const BorderSide(
+                                    color: CartColors.border,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                   ),
@@ -618,11 +625,15 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(color: CartColors.border),
+                                borderSide: const BorderSide(
+                                  color: CartColors.border,
+                                ),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(color: CartColors.border),
+                                borderSide: const BorderSide(
+                                  color: CartColors.border,
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -939,10 +950,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             onPreset: (preset) {
               setModalState(() {
                 tableController.text = preset;
-                tableController.selection =
-                    TextSelection.fromPosition(
-                      TextPosition(offset: preset.length),
-                    );
+                tableController.selection = TextSelection.fromPosition(
+                  TextPosition(offset: preset.length),
+                );
               });
             },
             onChanged: (_) => setModalState(() {}),
@@ -1090,18 +1100,22 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       );
       return;
     }
-    final register = ref.read(selectedRegisterProvider).asData?.value;
-    final activeShift = ref.read(activeShiftProvider).asData?.value;
+    final cashRegister = ref.read(cashRegisterStatusProvider);
+    final register = cashRegister.register;
     final blockReason = checkoutRegisterShiftBlockReason(
       register: register,
-      shift: activeShift,
+      shift: cashRegister.shift,
       userId: userId,
     );
     if (blockReason != null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(blockReason), backgroundColor: AppTheme.error),
-        );
+        if (userId == null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(blockReason)));
+        } else {
+          _showCashRegisterPaymentNotice();
+        }
       }
       return;
     }
@@ -1243,7 +1257,36 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     }
   }
 
+  void _showCashRegisterPaymentNotice() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Consumer(
+        builder: (context, ref, _) {
+          final status = ref.watch(cashRegisterStatusProvider);
+          return AlertDialog(
+            scrollable: true,
+            title: const Text('Pembayaran'),
+            content: status.mode == CashRegisterMode.open
+                ? const Text('Kasir sudah terbuka. Coba bayar lagi.')
+                : CashRegisterNotice(status: status),
+            actions: [
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Kembali'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   void _handlePaymentSubmit(SettingsState settings) {
+    if (ref.read(cashRegisterStatusProvider).mode != CashRegisterMode.open) {
+      _showCashRegisterPaymentNotice();
+      return;
+    }
     // Validate discount amount
     if (_discountAmount < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1323,7 +1366,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              style: TextButton.styleFrom(foregroundColor: CartColors.textSecondary),
+              style: TextButton.styleFrom(
+                foregroundColor: CartColors.textSecondary,
+              ),
               child: const Text('Batal'),
             ),
             ElevatedButton(

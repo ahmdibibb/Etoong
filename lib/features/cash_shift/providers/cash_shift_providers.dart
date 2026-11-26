@@ -89,22 +89,11 @@ final activeShiftProvider =
       ActiveShiftNotifier.new,
     );
 
-/// Pesan untuk dua penolakan `open_cash_shift_v2` yang teksnya memuat UUID
-/// shift penghalang. `userMessage` sengaja menolak teks ber-UUID, sehingga
-/// tanpa pemetaan ini pengguna hanya melihat pesan umum.
-///
-/// Pengecekan kasir di server tidak dibatasi cabang: shift yang masih terbuka
-/// di cabang lain juga menghalangi, padahal tidak tampil di riwayat cabang ini.
 String? _openShiftConflictMessage(Object error) {
-  if (error is! PostgrestException) return null;
-  final text = error.message;
-  if (text.startsWith('Kasir sudah memiliki shift aktif')) {
-    return 'Anda masih punya shift terbuka di register atau cabang lain. '
-        'Tutup shift itu dulu, lalu buka shift baru di sini.';
-  }
-  if (text.startsWith('Register sudah memiliki shift aktif')) {
-    return 'Register ini sudah punya shift terbuka. '
-        'Muat ulang halaman untuk melihatnya.';
+  if (error is PostgrestException &&
+      error.message ==
+          'Kasir sudah terbuka di laci ini. Muat ulang untuk melihatnya.') {
+    return 'Kasir sudah terbuka di laci ini.';
   }
   return null;
 }
@@ -142,7 +131,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
   }) async {
     try {
       final register = ref.read(selectedRegisterProvider).asData?.value;
-      if (register == null) return 'Pilih register sebelum membuka shift.';
+      if (register == null) return 'Pilih laci sebelum membuka kasir.';
       await ref
           .read(cashShiftRepositoryProvider)
           .openShift(
@@ -154,7 +143,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       _invalidateAll();
       return null;
     } catch (e) {
-      AppLogger.error('Error opening shift: $e', tag: 'CashShiftProvider');
+      AppLogger.error('Gagal membuka kasir: $e', tag: 'CashShiftProvider');
       final conflict = _openShiftConflictMessage(e);
       if (conflict != null) {
         // Shift penghalang mungkin belum tampil di layar; muat ulang data shift.
@@ -242,7 +231,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
         idempotentReplay: payload['idempotent_replay'] == true,
       );
     } catch (e) {
-      AppLogger.error('Error closing shift: $e', tag: 'CashShiftProvider');
+      AppLogger.error('Gagal menutup kasir: $e', tag: 'CashShiftProvider');
       return _failure(e);
     }
   }
@@ -259,7 +248,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       return (preview: preview, error: null);
     } catch (e) {
       AppLogger.error(
-        'Error previewing shift close: $e',
+        'Gagal memuat pratinjau tutup kasir: $e',
         tag: 'CashShiftProvider',
       );
       return (preview: null, error: userMessage(e));
@@ -292,10 +281,15 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     final message = userMessage(error);
 
     if (code == '42501') {
+      if (error is PostgrestException &&
+          error.message == 'Verifikasi PIN diperlukan') {
+        return const ShiftCloseOutcome(
+          failure: ShiftCloseFailureKind.pinRejected,
+          message: 'Verifikasi PIN lagi untuk menutup kasir.',
+        );
+      }
       return ShiftCloseOutcome(
-        failure: message.toLowerCase().contains('pin')
-            ? ShiftCloseFailureKind.pinRejected
-            : ShiftCloseFailureKind.permissionDenied,
+        failure: ShiftCloseFailureKind.permissionDenied,
         message: message,
       );
     }
@@ -310,7 +304,11 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     if (code == '0A000') {
       return ShiftCloseOutcome(
         failure: ShiftCloseFailureKind.conflict,
-        message: message,
+        message:
+            error is PostgrestException &&
+                error.message.startsWith('Kasir sudah ditutup')
+            ? 'Kasir sudah ditutup. Muat ulang status kasir.'
+            : message,
       );
     }
 

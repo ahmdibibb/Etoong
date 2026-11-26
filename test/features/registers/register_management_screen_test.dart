@@ -189,7 +189,7 @@ void main() {
     expect(find.text('Register kasir'), findsOneWidget);
     expect(find.text('3 register · 2 aktif'), findsOneWidget);
     expect(find.text('Perangkat ini'), findsOneWidget);
-    expect(find.text('Shift terbuka'), findsOneWidget);
+    expect(find.text('Kasir terbuka'), findsOneWidget);
     expect(find.text('Tambah register'), findsOneWidget);
     expect(find.text('Ubah'), findsNWidgets(3));
     expect(find.text('Aktifkan'), findsOneWidget);
@@ -202,7 +202,7 @@ void main() {
 
     final row = find.byKey(const ValueKey('register-row-register-b'));
     expect(
-      find.descendant(of: row, matching: find.text('Tutup shift dahulu')),
+      find.descendant(of: row, matching: find.text('Tutup kasir dahulu')),
       findsOneWidget,
     );
     final action = tester.widget<TextButton>(
@@ -221,7 +221,7 @@ void main() {
     expect(find.text('Tambah register'), findsNothing);
     expect(find.text('Ubah'), findsNothing);
     expect(find.text('Aktifkan'), findsNothing);
-    expect(find.text('Tutup shift dahulu'), findsNothing);
+    expect(find.text('Tutup kasir dahulu'), findsNothing);
   });
 
   testWidgets('owner tanpa store.settings juga read-only', (tester) async {

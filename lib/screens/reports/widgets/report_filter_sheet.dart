@@ -165,13 +165,13 @@ class _ReportFilterSheetState extends State<ReportFilterSheet> {
               ),
               const SizedBox(height: 14),
               _DropdownField(
-                label: 'Shift',
-                hint: 'Semua shift',
+                label: 'Sesi kasir',
+                hint: 'Semua sesi kasir',
                 value: _shiftId,
                 options: _isOrganization ? const [] : widget.shifts,
                 enabled: !_isOrganization,
                 disabledNote: _isOrganization
-                    ? 'Shift hanya berlaku untuk satu cabang.'
+                    ? 'Sesi kasir hanya berlaku untuk satu cabang.'
                     : null,
                 onChanged: (value) => setState(() => _shiftId = value),
               ),

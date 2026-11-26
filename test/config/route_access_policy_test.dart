@@ -97,7 +97,6 @@ void main() {
       '/purchasing/invoice-1/edit': ownerManagerWarehouse,
       '/purchasing/invoice-1': ownerManagerWarehouse,
       '/inventory': all,
-      '/cash-shift': ownerManagerCashier,
       '/access': ownerManager,
       '/reports': ownerManager,
       '/settings': all,

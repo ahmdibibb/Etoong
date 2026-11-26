@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/app_error_message.dart';
-import '../../cash_shift/widgets/cashier_session_actions.dart';
+import '../../cash_shift/widgets/cash_register_actions.dart';
 import '../providers/pin_providers.dart';
 import '../widgets/pin_pad.dart';
 

@@ -6,8 +6,7 @@ import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/business_onboarding/providers/business_onboarding_provider.dart';
 import '../features/branches/screens/branch_management_screen.dart';
-import '../features/cash_shift/screens/cash_shift_screen.dart';
-import '../features/cash_shift/widgets/cashier_session_actions.dart';
+import '../features/cash_shift/widgets/cash_register_actions.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
 import '../features/devices/screens/device_connect_screen.dart';
 import '../features/devices/screens/device_login_screen.dart';
@@ -236,11 +235,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/inventory',
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: StockMovementScreen()),
-          ),
-          GoRoute(
-            path: '/cash-shift',
-            pageBuilder: (_, _) =>
-                const NoTransitionPage(child: CashShiftScreen()),
           ),
           GoRoute(
             path: '/access',

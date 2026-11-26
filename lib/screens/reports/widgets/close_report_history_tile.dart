@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
-import '../models/cash_shift.dart';
-import 'cash_shift_detail_sheet.dart';
+import '../../../features/cash_shift/models/cash_shift.dart';
+import 'close_report_detail_sheet.dart';
 
-class CashShiftHistoryTile extends StatelessWidget {
-  const CashShiftHistoryTile({super.key, required this.shift});
+class CloseReportHistoryTile extends StatelessWidget {
+  const CloseReportHistoryTile({super.key, required this.shift});
 
   final CashShift shift;
 
@@ -21,8 +21,9 @@ class CashShiftHistoryTile extends StatelessWidget {
         onTap: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
+          useSafeArea: true,
           showDragHandle: true,
-          builder: (_) => CashShiftDetailSheet(shift: shift),
+          builder: (_) => CloseReportDetailSheet(shift: shift),
         ),
         child: Container(
           padding: const EdgeInsets.all(12),
@@ -37,12 +38,12 @@ class CashShiftHistoryTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      shift.shiftNumber,
+                      'Ditutup ${AppDateFormat.dateTimeShortId.format(shift.closedAt ?? shift.openedAt)}',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      AppDateFormat.dateTimeShortId.format(shift.openedAt),
+                      'Dibuka ${AppDateFormat.dateTimeShortId.format(shift.openedAt)}',
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textMuted,

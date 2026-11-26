@@ -71,9 +71,9 @@ class Perm {
     opnameApprove: 'Menyetujui stok opname',
     opnamePost: 'Memposting stok opname',
     opnameException: 'Mengizinkan selisih tanpa hitung ulang',
-    shiftOpen: 'Membuka shift kasir',
-    shiftClose: 'Menutup shift kasir',
-    shiftManage: 'Mengelola semua shift',
+    shiftOpen: 'Membuka kasir',
+    shiftClose: 'Menutup kasir',
+    shiftManage: 'Mengelola laci kasir',
     shiftCashMovement: 'Mencatat kas masuk/keluar',
     attendanceView: 'Melihat data absensi',
     attendanceManage: 'Mengelola karyawan & cabang',
@@ -196,8 +196,8 @@ class StoreRole {
 
   static const Map<String, String> descriptions = {
     owner: 'Akses penuh termasuk pengaturan, pajak, dan kelola staf.',
-    manager: 'Operasional harian: kasir, produk, pembelian, opname, shift.',
-    cashier: 'Kasir: jual, diskon, buka/tutup shift sendiri.',
+    manager: 'Operasional harian: kasir, produk, pembelian, dan opname.',
+    cashier: 'Kasir: jual, beri diskon, buka dan tutup kasir.',
     warehouse: 'Gudang: produk, pembelian, penerimaan, hitung opname.',
     staff: 'Staf: lihat stok dan bantu hitung opname.',
   };

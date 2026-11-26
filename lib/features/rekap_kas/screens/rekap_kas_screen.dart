@@ -14,6 +14,7 @@ import '../../../utils/responsive.dart';
 import '../../../widgets/app_drawer.dart';
 import '../../../widgets/permission_gate_screen.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
+import '../../cash_shift/providers/cash_register_status_provider.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
@@ -27,7 +28,8 @@ import '../widgets/rekap_kas_expense_header.dart';
 import '../widgets/rekap_kas_expense_panel.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_expense_tile.dart';
-import '../widgets/rekap_kas_shift_hint.dart';
+import '../widgets/rekap_kas_open_register_hint.dart';
+import '../widgets/cash_in_out_sheet.dart';
 import '../widgets/rekap_kas_top_bar.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
@@ -130,6 +132,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               showManageCategory: canManage,
               showHistory: access.can(Perm.reportsView),
             ),
+            if (access.can(Perm.shiftCashMovement)) _cashMovementActions(),
 
             // ─── Date Navigator Strip ───
             Padding(
@@ -191,6 +194,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               showManageCategory: false,
               showHistory: false,
             ),
+            if (ref.watch(canProvider(Perm.shiftCashMovement)))
+              _cashMovementActions(),
             Expanded(
               child: expensesAsync.when(
                 data: (expenses) => RekapKasCompactContent(
@@ -270,10 +275,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         children: [
           RekapKasExpenseSummaryCard(summary: summary),
 
-          if (ref.watch(activeShiftProvider).asData?.value == null) ...[
-            const SizedBox(height: 10),
-            const RekapKasShiftHint(),
-          ],
+          if (canRecord && isToday) const RekapKasOpenRegisterHint(),
 
           const SizedBox(height: 18),
 
@@ -307,6 +309,38 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     );
   }
 
+  Widget _cashMovementActions() {
+    final status = ref.watch(cashRegisterStatusProvider);
+    final shift = status.shift;
+    if (status.mode != CashRegisterMode.open || shift == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final (type, label) in const [
+            ('cash_in', 'Kas masuk'),
+            ('cash_out', 'Kas keluar'),
+          ])
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                showDragHandle: true,
+                builder: (_) => CashInOutSheet(shift: shift, type: type),
+              ),
+              child: Text(label),
+            ),
+        ],
+      ),
+    );
+  }
+
   void _openAddExpense(DateTime normalizedDate, {bool compact = false}) async {
     final result = await context.push<bool>('/rekap-kas/tambah');
     if (result != true) return;
@@ -333,10 +367,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               RekapKasExpenseSummaryCard(summary: summary),
-              if (ref.watch(activeShiftProvider).asData?.value == null) ...[
-                const SizedBox(height: 10),
-                const RekapKasShiftHint(),
-              ],
+              if (canRecord && isToday) const RekapKasOpenRegisterHint(),
             ],
           ),
         ),

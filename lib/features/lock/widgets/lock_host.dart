@@ -6,18 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../providers/auth_provider.dart';
-import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
-import '../../../providers/register_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../../screens/pos/widgets/open_shift_gate.dart';
-import '../../cash_shift/providers/open_shift_gate_provider.dart';
-import '../../devices/models/device_models.dart';
 import '../../devices/providers/device_providers.dart';
 import '../../pin/providers/pin_providers.dart';
 import '../../pin/widgets/pin_pad.dart';
 import '../providers/lock_provider.dart';
-import 'supervisor_sheet.dart';
 
 /// Menutup shell dengan gembok setelah tidak ada interaksi.
 ///
@@ -267,134 +261,10 @@ class _LockOverlayState extends ConsumerState<_LockOverlay> {
     }
   }
 
-  Future<void> _chooseSupervisor() async {
-    final token = ref.read(deviceTokenProvider).value;
-    final gate = ref.read(openShiftGateProvider);
-    final shift = gate.ownShift;
-    if (_loading ||
-        token == null ||
-        shift == null ||
-        ref.read(isOfflineProvider)) {
-      return;
-    }
-    final userId = ref.read(currentUserIdProvider);
-    setState(() {
-      _loading = true;
-      _status = null;
-    });
-    try {
-      final people = (await ref.read(deviceEmployeesProvider.future))
-          .where((person) => person.canSupervise && person.employeeId != userId)
-          .toList();
-      if (!mounted) return;
-      final service = ref.read(deviceServiceProvider);
-      final storage = ref.read(registerBindingStoreProvider);
-      final registerId = shift.registerId;
-      final epoch = ref.read(authEpochProvider.notifier);
-      final unlock = widget.onUnlocked;
-      bool stillActive() =>
-          mounted &&
-          ref.read(currentUserIdProvider) == userId &&
-          ref.read(deviceTokenProvider).value == token &&
-          !ref.read(isOfflineProvider);
-      Future<void> finish(String id) async {
-        try {
-          if (registerId != null) {
-            await storage.saveBinding(
-              userId: id,
-              storeId: shift.storeId,
-              registerId: registerId,
-            );
-          }
-        } catch (_) {
-          // Sesi sudah pindah. Pilihan register bisa diperbaiki di menu Shift Kasir.
-        }
-        epoch.bump();
-        unlock();
-      }
-
-      setState(() => _loading = false);
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        isDismissible: false,
-        enableDrag: false,
-        showDragHandle: true,
-        builder: (_) => SupervisorSheet(
-          people: people,
-          loginWithPin: (person, pin) async {
-            if (!stillActive()) return 'Sesi berubah atau internet terputus.';
-            try {
-              await service.login(
-                token: token,
-                employeeId: person.employeeId,
-                pin: pin,
-              );
-              await finish(person.employeeId);
-              return null;
-            } on DeviceApiException catch (error) {
-              return error.unauthorized
-                  ? 'PIN atau akun tidak dapat diverifikasi.'
-                  : error.message;
-            } catch (_) {
-              return 'Tidak dapat masuk. Periksa koneksi dan coba lagi.';
-            }
-          },
-          loginWithEmail: (email, password) async {
-            try {
-              final roster = await ref.read(deviceRosterProvider.future);
-              final branch = roster.storeId;
-              if (branch == null || branch != shift.storeId) {
-                return 'Cabang perangkat tidak dapat dipastikan.';
-              }
-              if (!stillActive()) return 'Sesi berubah atau internet terputus.';
-              final ownerId = await service.loginBranchOwner(
-                storeId: branch,
-                email: email,
-                password: password,
-                isStillActive: stillActive,
-              );
-              await finish(ownerId);
-              return null;
-            } on AuthException catch (error) {
-              return error.message ==
-                      'Gunakan akun Pemilik cabang perangkat ini.'
-                  ? error.message
-                  : 'Tidak dapat masuk. Periksa email dan kata sandi.';
-            } catch (_) {
-              return 'Tidak dapat memeriksa akun Pemilik. Coba lagi.';
-            }
-          },
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _status = 'Daftar pengawas tidak dapat dimuat. Coba lagi.',
-        );
-        ref.invalidate(deviceRosterProvider);
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final name = ref.watch(profileProvider).value?.fullName ?? 'Pengguna';
     final offline = ref.watch(isOfflineProvider);
-    final gate = ref.watch(openShiftGateProvider);
-    final deviceToken = ref.watch(deviceTokenProvider);
-    final ownsShift = gate.ownShift != null;
-    if (ownsShift && deviceToken.value != null && !offline) {
-      ref.watch(deviceEmployeesProvider);
-    }
-    final unknown =
-        gate.mode == OpenShiftGateMode.loading ||
-        gate.mode == OpenShiftGateMode.error ||
-        deviceToken.isLoading;
-    final canSwitch = !unknown && (!ownsShift || deviceToken.value != null);
     final until = _lockedUntil;
     final seconds = until?.difference(DateTime.now()).inSeconds ?? 0;
 
@@ -439,32 +309,12 @@ class _LockOverlayState extends ConsumerState<_LockOverlay> {
                 const SizedBox(height: 12),
                 TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: offline || _loading || !canSwitch
-                      ? null
-                      : ownsShift
-                      ? _chooseSupervisor
-                      : _switchUser,
-                  child: Text(
-                    ownsShift && deviceToken.value != null
-                        ? 'Bukan $name?'
-                        : 'Ganti pengguna',
-                  ),
+                  onPressed: offline || _loading ? null : _switchUser,
+                  child: const Text('Ganti pengguna'),
                 ),
                 if (offline)
                   const Text(
                     'Ganti pengguna butuh koneksi.',
-                    textAlign: TextAlign.center,
-                  )
-                else if (ownsShift &&
-                    deviceToken.value == null &&
-                    !deviceToken.isLoading)
-                  const Text(
-                    'Buka layar dan tutup kasir sebelum ganti pengguna.',
-                    textAlign: TextAlign.center,
-                  )
-                else if (unknown)
-                  const Text(
-                    'Status kasir belum diketahui.',
                     textAlign: TextAlign.center,
                   ),
               ],

@@ -39,7 +39,7 @@ class ReportExcelContext {
     'Cakupan: ${scopeLabel ?? 'Cabang ini'}',
     'Cabang: $storeLabel',
     'Register: ${registerLabel ?? 'Semua register'}',
-    'Shift: ${shiftLabel ?? 'Semua shift'}',
+    'Sesi kasir: ${shiftLabel ?? 'Semua sesi kasir'}',
     'Metode bayar: ${paymentMethodLabel ?? 'Semua metode'}',
   ];
 
@@ -208,7 +208,7 @@ class ReportExcelBuilder {
     money('Subtotal produk', totals.productSubtotal);
     number('Jumlah produk terjual', totals.productQuantity);
     money('Perubahan kas fisik (ledger)', totals.cashLedgerNet);
-    money('Kas awal shift', totals.openingCashTotal);
+    money('Modal awal kasir', totals.openingCashTotal);
 
     sheet.appendRow([TextCellValue('')]);
     sheet.appendRow([
@@ -224,8 +224,8 @@ class ReportExcelBuilder {
       sheet.appendRow([
         TextCellValue('Catatan pengeluaran'),
         TextCellValue(
-          'Filter register/shift memuat pengeluaran yang tercatat pada dimensi '
-          'tersebut. Pengeluaran lama tanpa atribusi shift tidak ikut.',
+          'Filter laci atau sesi kasir hanya memuat pengeluaran yang tercatat '
+          'di laci atau sesi tersebut.',
         ),
       ]);
     }
@@ -233,7 +233,7 @@ class ReportExcelBuilder {
     sheet.appendRow([
       TextCellValue(
         'Sisa kas tunai laporan = penjualan tunai − pengeluaran uang laci. '
-        'Kas shift juga memperhitungkan modal awal dan kas masuk/keluar.',
+        'Kas sesi ini juga memperhitungkan modal awal dan kas masuk/keluar.',
       ),
     ]);
     _styleCell(sheet, 0, sheet.maxRows - 1, _noteStyle);

@@ -22,44 +22,41 @@ class RegisterBindingStore {
 
   Future<String> _loadInstallationId() async {
     final prefs = await SharedPreferences.getInstance();
-    final existing = prefs.getString(_installationIdKey);
-    if (existing != null && existing.isNotEmpty) return existing;
-    final created = Idempotency.newKey('installation');
-    await prefs.setString(_installationIdKey, created);
-    return created;
+    var id = prefs.getString(_installationIdKey);
+    if (id == null || id.isEmpty) {
+      id = Idempotency.newKey('installation');
+      await prefs.setString(_installationIdKey, id);
+    }
+    // Pilihan lama bisa berbeda antarorang, jadi jangan pilih salah satunya.
+    for (final key in prefs.getKeys()) {
+      if (key.startsWith('etoong.register_binding.v1.$id.')) {
+        await prefs.remove(key);
+      }
+    }
+    return id;
   }
 
-  Future<String> _key({required String userId, required String storeId}) async {
+  Future<String> _key(String storeId) async {
     final deviceId = await installationId();
-    return 'etoong.register_binding.v1.$deviceId.$userId.$storeId';
+    return 'etoong.register_binding.v2.$deviceId.$storeId';
   }
 
-  Future<String?> readBinding({
-    required String userId,
-    required String storeId,
-  }) async {
+  Future<String?> readBinding({required String storeId}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(await _key(userId: userId, storeId: storeId));
+    return prefs.getString(await _key(storeId));
   }
 
   Future<void> saveBinding({
-    required String userId,
     required String storeId,
     required String registerId,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      await _key(userId: userId, storeId: storeId),
-      registerId,
-    );
+    await prefs.setString(await _key(storeId), registerId);
   }
 
-  Future<void> clearBinding({
-    required String userId,
-    required String storeId,
-  }) async {
+  Future<void> clearBinding({required String storeId}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(await _key(userId: userId, storeId: storeId));
+    await prefs.remove(await _key(storeId));
   }
 }
 
@@ -140,7 +137,7 @@ class RegisterManagementNotifier extends AsyncNotifier<List<Register>> {
     String? reason,
   }) async {
     if (!isActive && register.hasOpenShift) {
-      return 'Register tidak dapat dinonaktifkan karena shift masih terbuka.';
+      return 'Laci tidak dapat dinonaktifkan saat kasir masih terbuka.';
     }
     final normalizedReason = reason?.trim();
     if (!isActive && (normalizedReason == null || normalizedReason.isEmpty)) {
@@ -222,17 +219,15 @@ class SelectedRegisterNotifier extends AsyncNotifier<Register?> {
 
     final registers = await ref.watch(authorizedRegistersProvider.future);
     final bindings = ref.watch(registerBindingStoreProvider);
-    final boundId = await bindings.readBinding(
-      userId: userId,
-      storeId: storeId,
-    );
-    if (boundId == null) return null;
-
-    for (final register in registers) {
-      if (register.id == boundId && register.isActive) return register;
+    final boundId = await bindings.readBinding(storeId: storeId);
+    final active = registers.where((r) => r.isActive && r.storeId == storeId);
+    if (boundId != null) {
+      for (final register in active) {
+        if (register.id == boundId) return register;
+      }
+      await bindings.clearBinding(storeId: storeId);
     }
-    await bindings.clearBinding(userId: userId, storeId: storeId);
-    return null;
+    return active.length == 1 ? active.single : null;
   }
 
   Future<void> select(Register? register) async {
@@ -245,8 +240,8 @@ class SelectedRegisterNotifier extends AsyncNotifier<Register?> {
 
     final bindings = ref.read(registerBindingStoreProvider);
     if (register == null) {
-      await bindings.clearBinding(userId: userId, storeId: storeId);
-      state = const AsyncValue.data(null);
+      await bindings.clearBinding(storeId: storeId);
+      ref.invalidateSelf();
       return;
     }
 
@@ -258,16 +253,10 @@ class SelectedRegisterNotifier extends AsyncNotifier<Register?> {
           candidate.isActive,
     );
     if (!authorized) {
-      await bindings.clearBinding(userId: userId, storeId: storeId);
-      state = const AsyncValue.data(null);
-      throw StateError('Register tidak aktif atau bukan milik cabang ini');
+      throw StateError('Laci tidak aktif atau bukan milik cabang ini.');
     }
 
-    await bindings.saveBinding(
-      userId: userId,
-      storeId: storeId,
-      registerId: register.id,
-    );
+    await bindings.saveBinding(storeId: storeId, registerId: register.id);
     state = AsyncValue.data(register);
   }
 

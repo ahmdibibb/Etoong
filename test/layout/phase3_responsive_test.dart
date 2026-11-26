@@ -14,12 +14,15 @@ import 'package:etoong/models/cart_item.dart';
 import 'package:etoong/models/financial_report.dart';
 import 'package:etoong/models/product.dart';
 import 'package:etoong/models/profile.dart';
+import 'package:etoong/models/register.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/models/transaction.dart';
 import 'package:etoong/models/transaction_item.dart';
 import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/product_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/report_provider.dart';
 import 'package:etoong/providers/saved_order_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
@@ -27,6 +30,7 @@ import 'package:etoong/providers/transaction_provider.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
 import 'package:etoong/screens/pos/pos_screen.dart';
 import 'package:etoong/screens/pos/widgets/cart_panel.dart';
+import 'package:etoong/screens/pos/widgets/open_cash_register_popup.dart';
 import 'package:etoong/screens/reports/report_screen.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 
@@ -228,20 +232,43 @@ FinancialReport _fakeFinancialReport() {
 }
 
 class _FakeActiveShiftNotifier extends ActiveShiftNotifier {
+  _FakeActiveShiftNotifier({this.open = true});
+
+  final bool open;
+
   @override
-  Future<CashShift?> build() async => CashShift(
-    id: 'sh1',
-    storeId: 'st1',
-    shiftNumber: 'Shift 1',
-    status: 'open',
-    openingCash: 100000,
-    cashSales: 43000,
-    nonCashSales: 36000,
-    cashInTotal: 0,
-    cashOutTotal: 0,
-    transactionCount: 2,
-    openedAt: DateTime(2026, 11, 4, 8, 0),
-  );
+  Future<CashShift?> build() async => !open
+      ? null
+      : CashShift(
+          id: 'sh1',
+          storeId: 'st1',
+          registerId: _posRegister.id,
+          openedBy: 'kasir-a',
+          shiftNumber: 'Shift 1',
+          status: 'open',
+          openingCash: 100000,
+          cashSales: 43000,
+          nonCashSales: 36000,
+          cashInTotal: 0,
+          cashOutTotal: 0,
+          transactionCount: 2,
+          openedAt: DateTime(2026, 11, 4, 8, 0),
+        );
+}
+
+const _posRegister = Register(
+  id: 'laci-st1',
+  storeId: 'st1',
+  code: 'REG-01',
+  name: 'Laci Utama',
+  isActive: true,
+);
+
+class _PosRegisterNotifier extends SelectedRegisterNotifier {
+  _PosRegisterNotifier(this.value);
+  final Register? value;
+  @override
+  Future<Register?> build() async => value;
 }
 
 class _FakeAccessNotifier extends StoreAccessNotifier {
@@ -300,6 +327,8 @@ Future<void> _pumpWidgetWithViewport({
   required Widget widget,
   required Size size,
   required double fontScale,
+  bool? hasRegisters,
+  bool registerOpen = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -318,7 +347,18 @@ Future<void> _pumpWidgetWithViewport({
         productsProvider.overrideWith(_FakeProductsNotifier.new),
         settingsProvider.overrideWith(_FakeSettingsNotifier.new),
         savedOrdersProvider.overrideWith(_FakeSavedOrdersNotifier.new),
-        activeShiftProvider.overrideWith(_FakeActiveShiftNotifier.new),
+        activeShiftProvider.overrideWith(
+          () => _FakeActiveShiftNotifier(open: registerOpen),
+        ),
+        if (hasRegisters != null) ...[
+          isOfflineProvider.overrideWithValue(false),
+          authorizedRegistersProvider.overrideWith(
+            (_) async => [if (hasRegisters) _posRegister],
+          ),
+          selectedRegisterProvider.overrideWith(
+            () => _PosRegisterNotifier(hasRegisters ? _posRegister : null),
+          ),
+        ],
         storeAccessProvider.overrideWith(_FakeAccessNotifier.new),
         profileProvider.overrideWith(
           (ref) async => Profile(
@@ -408,7 +448,7 @@ void main() {
             // Verifies specific adaptive layout requirements
             if (size.width >= 600) {
               // Tablet Header rendered
-              expect(find.textContaining('Shift 1'), findsWidgets);
+              expect(find.textContaining('Kasir terbuka'), findsWidgets);
               expect(find.textContaining('Ahmad Kasir'), findsOneWidget);
               expect(find.text('—'), findsWidgets);
               expect(find.textContaining('143.000'), findsNothing);
@@ -430,6 +470,36 @@ void main() {
   });
 
   group('P3-07 Viewport & Responsive QA: PosScreen (Adaptive Layout)', () {
+    for (final (hasRegisters, registerOpen, popup) in [
+      (true, true, false),
+      (true, false, true),
+      (false, false, false),
+    ]) {
+      testWidgets(
+        'POS: ada laci=$hasRegisters, sudah dibuka Kasir A=$registerOpen',
+        (tester) async {
+          await _pumpWidgetWithViewport(
+            tester: tester,
+            widget: const PosScreen(),
+            size: const Size(390, 844),
+            fontScale: 1.0,
+            hasRegisters: hasRegisters,
+            registerOpen: registerOpen,
+          );
+          expect(
+            find.byType(OpenCashRegisterPopup),
+            popup ? findsOneWidget : findsNothing,
+          );
+          if (popup) {
+            await tester.tap(find.text('Nanti'));
+            await tester.pumpAndSettle();
+            expect(find.byType(OpenCashRegisterPopup), findsNothing);
+          }
+          expect(find.byType(PosScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
     for (final size in _viewports) {
       testWidgets(
         'PosScreen ${size.width.toInt()}x${size.height.toInt()} adapts cart layout cleanly',

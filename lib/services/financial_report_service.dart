@@ -94,9 +94,7 @@ class FinancialReportService {
             )
             .toList(growable: false),
         reconciliation: FinancialReconciliation.fromJson(
-          Map<String, dynamic>.from(
-            json['reconciliation'] as Map? ?? const {},
-          ),
+          Map<String, dynamic>.from(json['reconciliation'] as Map? ?? const {}),
         ),
       );
     } catch (e, stackTrace) {
@@ -124,7 +122,7 @@ class FinancialReportService {
       );
     } catch (e, stackTrace) {
       AppLogger.error(
-        'Error fetching shift reconciliation',
+        'Gagal membaca rekonsiliasi kasir',
         tag: 'FinancialReportService',
         error: e,
         stackTrace: stackTrace,

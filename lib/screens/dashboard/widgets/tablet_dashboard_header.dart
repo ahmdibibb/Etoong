@@ -57,19 +57,19 @@ class TabletDashboardHeader extends ConsumerWidget {
     final isShiftUnavailable =
         activeShiftAsync.isLoading || activeShiftAsync.hasError;
     final shiftTitle = activeShiftAsync.isLoading
-        ? 'Memuat Shift'
+        ? 'Memuat status kasir'
         : activeShiftAsync.hasError
-        ? 'Status Shift'
+        ? 'Status kasir'
         : isShiftOpen
-        ? activeShift!.shiftNumber
-        : 'Shift Tutup';
+        ? 'Kasir terbuka'
+        : 'Kasir belum dibuka';
     final shiftTimeDisplay = activeShiftAsync.isLoading
         ? 'Memuat...'
         : activeShiftAsync.hasError
         ? 'Tidak tersedia'
         : isShiftOpen
         ? '${AppDateFormat.timeHm.format(activeShift!.openedAt)} - Aktif'
-        : 'Buka Shift';
+        : 'Buka Kasir';
 
     final lowStockCount =
         productsAsync.value?.where((product) => product.isLowStock).length ?? 0;
@@ -155,7 +155,7 @@ class TabletDashboardHeader extends ConsumerWidget {
 
               // ─── Shift Status Pill (Wired to Real Active Shift) ───
               InkWell(
-                onTap: () => context.push('/cash-shift'),
+                onTap: () => context.go('/pos'),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   padding: const EdgeInsets.symmetric(

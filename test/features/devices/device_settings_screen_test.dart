@@ -3,7 +3,6 @@ import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
-import 'package:etoong/features/cash_shift/providers/open_shift_gate_provider.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/auth_provider.dart';
@@ -11,7 +10,7 @@ import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
-import 'package:etoong/screens/pos/widgets/open_shift_gate.dart';
+import 'package:etoong/providers/register_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,9 +158,7 @@ Future<_Devices> _pump(
         deviceTokenProvider.overrideWith((_) async => storage?.token),
         currentUserIdProvider.overrideWithValue('pemilik-uji'),
         if (auth != null) authNotifierProvider.overrideWith(() => auth),
-        openShiftGateProvider.overrideWithValue(
-          const OpenShiftGateState(mode: OpenShiftGateMode.needsOpen),
-        ),
+        authorizedRegistersProvider.overrideWith((_) async => const []),
       ],
       child: const MaterialApp(home: DeviceSettingsScreen()),
     ),

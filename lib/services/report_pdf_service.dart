@@ -170,8 +170,8 @@ class ReportPdfService {
           if (report.meta.expensesScope == 'shift_filtered') ...[
             pw.SizedBox(height: 10),
             pw.Text(
-              'Catatan: filter register/shift memuat pengeluaran yang tercatat '
-              'pada dimensi tersebut. Pengeluaran lama tanpa atribusi shift '
+              'Catatan: filter laci atau sesi kasir memuat pengeluaran yang tercatat '
+              'di laci atau sesi tersebut. Pengeluaran lama tanpa atribusi '
               'tidak ikut.',
               style: const pw.TextStyle(fontSize: 9),
             ),
@@ -392,7 +392,7 @@ class ReportPdfService {
   static String _scopeLine(FinancialReport report) {
     final parts = <String>['Cabang: ${report.meta.storeLabel}'];
     if (report.meta.registerId != null) parts.add('Filter register aktif');
-    if (report.meta.shiftId != null) parts.add('Filter shift aktif');
+    if (report.meta.shiftId != null) parts.add('Filter sesi kasir aktif');
     if (report.meta.paymentMethod != null) {
       parts.add(
         'Metode: ${PaymentMethods.toUiLabel(report.meta.paymentMethod!)}',

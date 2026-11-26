@@ -41,8 +41,16 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   (residu append-only: 8 ledger, 1 transaksi, 2 shift tertutup, 8 idempotensi).
   Regresi `pk06c` 9/9, `h3` 6/6, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 10/10;
   `hosted_v2_register_test.mjs` disimpan hanya untuk database uji sekali pakai.
-  Flutter dan Edge tidak berubah; build H3R-b belum dikerjakan.
+  Flutter dan Edge tidak berubah pada H3R-a.
   Lihat [paket review laci bersama](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md).
+- H3R-b (26 November 2026) mengimplementasi alur laci bersama di Flutter tanpa
+  perubahan server: satu provider status laci untuk POS, pembayaran, dan drawer;
+  popup Buka Kasir satu ketukan yang bisa ditutup; banner `is_stale`; kunci
+  layar dan Ganti pengguna tanpa pengawas; Tutup Kasir lewat `close_shift` tanpa
+  Tutup Paksa; binding laci per instalasi dan cabang; kas masuk/keluar di Rekap
+  Kas; riwayat di Laporan › Tutup Kasir; serta menu dan rute lama dihapus.
+  Diimplementasi dan terverifikasi lokal; build belum dirilis. Lihat
+  [QUALITY](QUALITY.md#h3r-b-laci-bersama-di-flutter).
 
 ## Phase 3
 

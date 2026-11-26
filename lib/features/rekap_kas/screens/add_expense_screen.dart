@@ -6,13 +6,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../providers/report_provider.dart';
-import '../../../providers/auth_provider.dart';
-import '../../../providers/rbac_provider.dart';
-import '../../../config/permissions.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/idempotency.dart';
+import '../../../screens/pos/widgets/open_cash_register_popup.dart';
+import '../../cash_shift/providers/cash_register_status_provider.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../models/expense_category.dart';
 import '../providers/rekap_kas_providers.dart';
@@ -87,7 +86,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     final newAmount = _currentAmount + preset;
     final formatted = NumberFormat('#,###', 'id_ID').format(newAmount);
     _amountController.text = formatted;
-    _amountController.selection = TextSelection.collapsed(offset: formatted.length);
+    _amountController.selection = TextSelection.collapsed(
+      offset: formatted.length,
+    );
     _renewIdempotencyKey();
     setState(() {});
   }
@@ -100,6 +101,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
   Future<void> _submit() async {
     if (!_canSubmit) return;
+    final status = ref.read(cashRegisterStatusProvider);
+    final registerId = status.register?.id;
+    if (status.mode != CashRegisterMode.open || registerId == null) return;
 
     setState(() => _isSubmitting = true);
 
@@ -108,6 +112,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
       final repository = ref.read(rekapKasRepositoryProvider);
       await repository.addExpense(
+        registerId: registerId,
         categoryId: _selectedCategory!.id,
         amount: _currentAmount,
         description: _descriptionController.text.trim().isNotEmpty
@@ -130,7 +135,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -142,14 +151,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             ),
             backgroundColor: const Color(0xFF16A34A),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
         );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
-      setState(() => _isSubmitting = false);
       if (mounted) {
+        setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(RekapKasRepository.serverMessage(e)),
@@ -165,16 +176,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(expenseCategoriesProvider);
-    final activeShiftAsync = ref.watch(activeShiftProvider);
-    final currentUserId = ref.watch(currentUserIdProvider);
-    final canManageShift = ref.watch(canProvider(Perm.shiftManage));
-    final activeShift = activeShiftAsync.asData?.value;
-    final hasOwnOpenShift =
-        activeShift?.isOpen == true &&
-        activeShift?.openedBy != null &&
-        activeShift?.openedBy == currentUserId;
-    final blocked =
-        !activeShiftAsync.isLoading && !canManageShift && !hasOwnOpenShift;
+    final status = ref.watch(cashRegisterStatusProvider);
+    final blocked = status.mode != CashRegisterMode.open;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -187,96 +190,53 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             // ─── Form Body ───
             Expanded(
               child: blocked
-                  ? _buildShiftRequired()
+                  ? Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(24),
+                        child: CashRegisterNotice(
+                          status: status,
+                          closedMessage:
+                              'Buka kasir dulu sebelum mencatat pengeluaran.',
+                        ),
+                      ),
+                    )
                   : SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Card 1: Input Nominal & Preset Chips ──
-                    _buildAmountCard(),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // ── Card 1: Input Nominal & Preset Chips ──
+                          _buildAmountCard(),
 
-                    const SizedBox(height: 18),
+                          const SizedBox(height: 18),
 
-                    // ── Card 2: Sumber Dana ──
-                    _buildFundSourceCard(),
+                          // ── Card 2: Sumber Dana ──
+                          _buildFundSourceCard(),
 
-                    const SizedBox(height: 18),
+                          const SizedBox(height: 18),
 
-                    _buildFundSourceNoteCard(),
+                          _buildFundSourceNoteCard(),
 
-                    const SizedBox(height: 18),
+                          const SizedBox(height: 18),
 
-                    // ── Card 3: Kategori Biaya ──
-                    _buildCategorySection(categoriesAsync),
+                          // ── Card 3: Kategori Biaya ──
+                          _buildCategorySection(categoriesAsync),
 
-                    const SizedBox(height: 18),
+                          const SizedBox(height: 18),
 
-                    // ── Card 4: Catatan / Keterangan ──
-                    _buildDescriptionCard(),
+                          // ── Card 4: Catatan / Keterangan ──
+                          _buildDescriptionCard(),
 
-                    const SizedBox(height: 24),
+                          const SizedBox(height: 24),
 
-                    // ── Submit Button ──
-                    _buildSubmitButton(),
-                  ],
-                ),
-              ),
+                          // ── Submit Button ──
+                          _buildSubmitButton(),
+                        ],
+                      ),
+                    ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildShiftRequired() {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 480),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.point_of_sale_outlined,
-                size: 36,
-                color: Color(0xFF0F172A),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Buka kasir dulu sebelum mencatat pengeluaran',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Setiap pengeluaran harus dicatat ke shift yang sedang terbuka.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => context.go('/cash-shift'),
-                icon: const Icon(Icons.lock_open_rounded, size: 18),
-                label: const Text('Buka Kasir'),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -386,7 +346,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   onTap: _resetAmount,
                   borderRadius: BorderRadius.circular(4),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     child: Text(
                       'Hapus',
                       style: GoogleFonts.inter(
@@ -525,8 +488,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             icon: Icons.point_of_sale_rounded,
             title: 'Uang laci',
             subtitle: hasOpenShift
-                ? 'Mengurangi kas laci shift yang sedang terbuka'
-                : 'Butuh shift terbuka; server menolak bila belum ada',
+                ? 'Mengurangi uang di laci yang sedang terbuka.'
+                : 'Buka kasir dulu untuk memakai uang laci.',
           ),
           const SizedBox(height: 8),
           _fundSourceOption(
@@ -640,7 +603,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   // ─── Category Selection Section ───
-  Widget _buildCategorySection(AsyncValue<List<ExpenseCategory>> categoriesAsync) {
+  Widget _buildCategorySection(
+    AsyncValue<List<ExpenseCategory>> categoriesAsync,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -701,7 +666,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             ),
             child: Text(
               userMessage(err),
-              style: GoogleFonts.inter(color: const Color(0xFFEF4444), fontSize: 12),
+              style: GoogleFonts.inter(
+                color: const Color(0xFFEF4444),
+                fontSize: 12,
+              ),
             ),
           ),
         ),
@@ -721,7 +689,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         ),
         child: Column(
           children: [
-            const Icon(Icons.category_outlined, size: 36, color: Color(0xFF94A3B8)),
+            const Icon(
+              Icons.category_outlined,
+              size: 36,
+              color: Color(0xFF94A3B8),
+            ),
             const SizedBox(height: 10),
             Text(
               'Belum Ada Kategori Biaya',
@@ -735,7 +707,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             Text(
               'Buat kategori (misal: Bahan Baku, Operasional, Transport) untuk mulai mencatat.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                color: const Color(0xFF64748B),
+              ),
             ),
             const SizedBox(height: 14),
             ElevatedButton.icon(
@@ -743,12 +718,17 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               icon: const Icon(Icons.add_rounded, size: 16),
               label: Text(
                 'Buat Kategori Pertama',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12.5),
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0F172A),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ],
@@ -773,7 +753,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 width: itemWidth,
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected ? const Color(0xFFF1F5F9) : Colors.white,
                   borderRadius: BorderRadius.circular(12),
@@ -790,7 +773,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: isSelected ? Colors.white : const Color(0xFFF8FAFC),
+                        color: isSelected
+                            ? Colors.white
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
@@ -805,7 +790,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         cat.name,
                         style: GoogleFonts.inter(
                           fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                           color: const Color(0xFF0F172A),
                         ),
                         maxLines: 1,
@@ -860,7 +847,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               color: const Color(0xFF0F172A),
             ),
             decoration: InputDecoration(
-              hintText: 'misal: Beli es batu kristal, gas 3kg, atau plastik kresek',
+              hintText:
+                  'misal: Beli es batu kristal, gas 3kg, atau plastik kresek',
               hintStyle: GoogleFonts.inter(
                 fontSize: 13,
                 color: const Color(0xFF94A3B8),
@@ -877,9 +865,15 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFF0F172A), width: 1.5),
+                borderSide: const BorderSide(
+                  color: Color(0xFF0F172A),
+                  width: 1.5,
+                ),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               counterText: '',
             ),
           ),

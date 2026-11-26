@@ -1,7 +1,6 @@
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
-import 'package:etoong/features/cash_shift/screens/cash_shift_screen.dart';
 import 'package:etoong/features/inventory/screens/stock_movement_screen.dart';
 import 'package:etoong/features/purchasing/models/purchase_invoice.dart';
 import 'package:etoong/features/purchasing/providers/purchasing_providers.dart';
@@ -195,7 +194,6 @@ void main() {
   });
 
   final screens = <String, Widget>{
-    'Shift Kasir': const CashShiftScreen(),
     'Akun Email': const ManageAccessScreen(),
     'Mutasi Stok': const StockMovementScreen(),
     'Pembelian': const PurchaseListScreen(),
