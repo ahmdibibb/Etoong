@@ -60,21 +60,19 @@ Revisi 3 (catatan PO, 24 November 2026):
 | Pilihan laci perangkat (K7) | Satu laci aktif dipakai otomatis, beberapa laci meminta pilihan yang disimpan per instalasi dan cabang. Bila nol, POS tetap terbuka tanpa popup; pembayaran ditahan. Pengelola diarahkan ke pengelolaan laci, peran lain menghubungi Pemilik atau Manajer. | 5.3, 11 |
 | Gugur | D17, D18 Opsi C, K5, K5-impl, K5-email, K17, dan D2 (batas per usaha). K15 tetap berlaku. | 3.5, 3.6, 4.2 |
 
-Aturan server H3R-a sudah terpasang di Etoong Dev. Perubahan layar dan sesi **Diimplementasi lokal (H3R-b)**; build belum dirilis. Penetapan register perangkat di server menunggu H4.
+Aturan server H3R-a sudah terpasang di Etoong Dev. Perubahan layar dan sesi **diimplementasi lokal (H3R-b)**. Penetapan laci perangkat di server ditunda.
 
 ### Revisi 6 (keputusan PO, 26 November 2026)
 
 | Butir | Keputusan PO | Bagian |
 |---|---|---|
 | Masuk perangkat | Pilih Karyawan dan PIN pad dalam satu layar; digit keenam langsung dikirim. Daftar dimuat ulang saat kembali ke layar masuk dan bisa ditarik. Tidak ada tautan masuk dengan email. | 3.2, 3.5 |
-| D1 dibatalkan | Pengaturan sembunyikan Pemilik dihapus. Sampai H4, layar tetap mengikuti daftar server: Pemilik yang tidak dikirim tidak ditambahkan oleh aplikasi. Akun terkunci mendapat pesan tanpa hitung mundur. | 3.5 |
+| D1 dibatalkan | Pengaturan sembunyikan Pemilik dihapus. H4 memasukkan Pemilik ke daftar server serta menampilkan sisa waktu kunci PIN. | 3.5 |
 | D17 dalam bentuk baru | Keluar Kasir harus menutup laci perangkat jika pengguna aktif pembukanya. Saat luring, pilih Kunci layar atau Batal. Ganti pengguna dari layar kunci tetap bebas. | 3.5, 3.6 |
 | Laci dibuka orang lain | Pengguna berikutnya tidak bisa berjualan atau memakai kas laci. Pemegang `shift.close` dapat menutup laci itu, lalu membuka sesi baru. Pembuka dan penutup tetap tercatat. | 3.6, 5.5 |
 | Keluar usaha | Khusus Pemilik di Pengaturan › Keluar; bila perangkat bertoken, lepas dengan kata sandi. | 3.6 |
 
-H3R-c mengubah Flutter saja. Penjagaan tulis di server mengikuti keputusan
-H4 opsi (ii). Rekam waktu akhir kunci akun dan perilaku roster Pemilik juga
-menunggu H4.
+H3R-c membatasi operasi baru di aplikasi. H4 Fase A menerapkan pembatasan yang sama di server. Hanya pembuka laci boleh menjual, mencatat kas masuk/keluar, dan mencatat pengeluaran baru. Pemegang `shift.manage` mengikuti aturan yang sama. Void dan hapus pengeluaran mengikuti laci asal sesuai izin masing-masing dan mencatat pelaku koreksi. Pemegang `shift.close` tetap bisa menutup laci orang lain.
 
 ---
 
@@ -121,7 +119,7 @@ Kesimpulan:
 
 | Peran | Fokus | Melayani transaksi / shift? |
 |---|---|---|
-| Owner | Pemilik akun: setup usaha dan outlet, perangkat, karyawan dan akses, langganan, laporan, log. **Bukan peran yang bisa dipilih untuk karyawan** dan tidak bisa dikurangi haknya | Bisa. Owner tampil di daftar PIN secara default sesuai D1, Revisi 4. |
+| Owner | Pemilik akun: setup usaha dan outlet, perangkat, karyawan dan akses, langganan, laporan, log. **Bukan peran yang bisa dipilih untuk karyawan** dan tidak bisa dikurangi haknya | Bisa. Pemilik masuk daftar PIN perangkat sesuai D1, Revisi 6 dan H4. |
 | Manajer | Operasional harian: produk, harga, pembelian, opname, pengeluaran, mengawasi shift, void | Ya |
 | Kasir | Jual, Buka/Tutup Kasir pada laci cabang, kas masuk/keluar, catat pengeluaran laci | Ya |
 | Gudang | Produk, pembelian, penerimaan barang, penyesuaian stok, hitung opname | Tidak |
@@ -216,7 +214,7 @@ Aturan:
 - Pergantian pengguna dan buka kunci masih butuh koneksi (`verify_my_pin`). Buka kunci offline masuk PK-09.
 - **Kunci layar** tidak menutup laci. Untuk kembali ke sesi yang sama, masukkan PIN orang yang sedang masuk.
 - **Ganti pengguna** dari layar kunci tidak memerlukan pengawas atau penutupan. Pengguna berikutnya masuk dengan PIN sendiri, tetapi harus menutup laci orang lain sebelum bisa memakainya.
-- PIN terkirim saat digit keenam. Bila PIN salah, isian kosong dan bisa diketik lagi. Akun terkunci menampilkan “Terkunci. Coba lagi beberapa saat lagi.” Tidak ada hitung mundur sampai H4.
+- PIN terkirim saat digit keenam. Bila PIN salah, isian kosong dan bisa diketik lagi. Akun terkunci menampilkan “Terkunci. Coba lagi dalam mm:ss.” Daftar dimuat ulang saat waktu habis. PIN pad aktif setelah server menyatakan akun bisa masuk. Bila server tidak mengirim batas waktu, tampilkan “Terkunci. Coba lagi beberapa saat lagi.”
 - Saat aplikasi dibuka kembali, sesi yang dipulihkan di perangkat bertoken langsung terkunci (K15). Jika offline, buka kunci setelah tersambung kembali. Kunci otomatis saat diam tetap tidak berjalan ketika offline.
 - Lima PIN salah: orang itu terkunci 15 menit (sudah ada).
 - Masuk dengan email tetap tersedia untuk pemulihan atau perangkat baru dari Selamat datang, bukan dari layar masuk PIN atau layar kunci.
@@ -248,7 +246,7 @@ Mengikuti referensi majoo: drawer punya **satu tombol kasir yang berganti sesuai
 
 | Status | Label | Aksi |
 |---|---|---|
-| Laci belum dibuka | **Buka Kasir** | Popup satu ketukan di POS; H4 menyisakan satu pintu. |
+| Laci belum dibuka | **Buka Kasir** | Popup satu ketukan di POS. |
 | Laci terbuka, siapa pun pembukanya | **Tutup Kasir** | Untuk pemegang `shift.close`, ikuti alur 5.5. |
 | Laci dibuka orang lain, tanpa izin `shift.close` | Tidak ada tombol kasir | Nama pembuka tampil dengan arahan meminta Kasir, Manajer, atau Pemilik menutupnya. |
 
@@ -367,7 +365,7 @@ Di layar Selamat datang muncul tombol ketiga: **"Punya kode pasang?"**
 | Daftar di layar PIN | Hanya karyawan yang ditugaskan ke cabang perangkat |
 | Laporan | Per cabang, plus gabungan untuk Owner |
 
-[PO, 26 November 2026] D20 menggantikan D2: laci lain boleh tetap terbuka, baik di cabang yang sama maupun cabang lain. Penjualan, pengeluaran, dan tutup mengikuti laci dan izin di cabang aktif. Pengaitan register ke perangkat tetap lingkup H4 (K7 opsi b).
+[PO, 26 November 2026] D20 menggantikan D2. Orang yang sama boleh membuka beberapa laci. Operasi baru mengikuti pembuka dan izin di cabang aktif. Koreksi mengikuti laci asal dan `shift.close` mengizinkan penutupan lintas pembuka. Pilihan laci tetap per instalasi dan cabang (K7 opsi b).
 
 ### 4.3 Owner dengan banyak cabang
 
@@ -409,11 +407,11 @@ Belum buka ──(Buka Kasir)──▶ Berjalan ──(Tutup Kasir)──▶ Dit
 
 | Langkah | Aturan |
 |---|---|
-| Pemicu | Popup satu ketukan di POS: "Halo Bob, sudah siap menerima pesanan? **Buka Kasir**". Satu pintu masuk Buka Kasir diselesaikan di H4. |
+| Pemicu | Popup satu ketukan di POS: "Halo Bob, sudah siap menerima pesanan? **Buka Kasir**". |
 | Laci perangkat | Satu laci aktif dipakai langsung. Jika ada beberapa, pilih sekali ketika membuka kasir; Pemilik dapat mengubahnya di Pengaturan › Perangkat. Tanpa laci aktif, tidak ada popup dan pembayaran ditahan. |
 | Isi | Modal awal opsional dengan nilai awal Rp0. Kasir mengetik sendiri bila ada modal. Catatan opsional. |
 | Validasi server | Register aktif milik cabang ini dan belum punya shift terbuka. Pembuka boleh membuka laci lain bila berizin. |
-| Hasil | Pembuka dengan `pos.sell` bisa berjualan di laci itu. `cashier_id` tetap orang yang login. Penjagaan tulis oleh server menunggu H4. |
+| Hasil | H4 memeriksa di server bahwa pembuka yang menjalankan operasi baru. Izin `pos.sell` tetap wajib dan `cashier_id` adalah orang yang masuk. |
 
 **Kasir kemarin belum ditutup:** laci tidak ditutup otomatis. POS dan drawer menampilkan banner berdasarkan `is_stale` dari server (tanggal Asia/Jakarta). Pembuka dapat lanjut berjualan; pengguna lain harus menutupnya dahulu bila berizin. Dashboard lintas cabang menyusul di L2.
 
@@ -421,10 +419,10 @@ Belum buka ──(Buka Kasir)──▶ Berjalan ──(Tutup Kasir)──▶ Dit
 
 | Kejadian | Aturan |
 |---|---|
-| Karyawan lain ingin memakai perangkat | Masuk dengan nama dan PIN sendiri. Jika laci masih dibuka orang lain, aplikasi menahan penjualan dan pencatatan kas/pengeluaran sampai laci ditutup. |
+| Karyawan lain ingin memakai perangkat | Masuk dengan nama dan PIN sendiri. Aplikasi dan server menahan penjualan, kas masuk/keluar, dan pengeluaran baru di laci pembuka lain. Pemegang `shift.close` boleh menutup laci itu lalu membuka sesi baru sesuai izin. |
 | Kunci layar | Laci tetap terbuka. PIN orang yang sama membuka sesi lama; Ganti pengguna memulai sesi baru. |
 | Keluar Kasir | Laci sendiri ditutup sebelum sesi berakhir; laci orang lain tidak ditutup otomatis. |
-| Kas masuk / keluar | Dicatat dari Rekap Kas (H3R-b). Alasan wajib, angka masuk laporan tutup. |
+| Kas masuk / keluar | Dicatat dari Rekap Kas oleh pembuka dengan `shift.cash_movement`. Alasan wajib dan angka masuk laporan tutup. |
 | Aplikasi ditutup | Shift tetap terbuka di server |
 
 ### 5.5 Tutup kasir
@@ -472,6 +470,9 @@ Sudah ada, 4 langkah: PIN → hitung uang → konfirmasi selisih (alasan bila se
 | Manajer, Owner | Ringkasan harian, riwayat 30 hari, kelola kategori, hapus pengeluaran hari ini, dan catat kas masuk/keluar (H3R-b). |
 
 Hari yang sudah lewat hanya-baca. Angka dari server.
+Pengeluaran baru hanya dicatat oleh pembuka laci. Pemegang `expenses.manage`
+boleh menghapus pengeluaran hari ini. Pengembalian kas mengikuti laci asal
+dan mencatat orang yang menghapus.
 
 ---
 
@@ -507,13 +508,17 @@ Hari yang sudah lewat hanya-baca. Angka dari server.
 | Cabut | Owner | Sesi di perangkat itu berakhir |
 | Buka blokir massal | Owner | Bila banyak PIN salah |
 
+Penetapan laci perangkat disimpan di aplikasi per cabang. Server H4 menolak
+penonaktifan laci aktif terakhir. Jika cabang lama belum punya laci aktif,
+POS tetap terbuka dan pembayaran ditahan sesuai K7.
+
 ---
 
 ## 12. Keputusan yang dibutuhkan
 
 | ID | Pertanyaan | Usulan | Dampak |
 |---|---|---|---|
-| D1 | Owner tetap dipakai? Owner bisa jual dan buka kasir? | Pemilik tetap bisa membuka kasir dan menjual. Pengaturan sembunyikan Pemilik dibatalkan pada Revisi 6; kontrak roster lama tetap sampai H4. | H3R-c, H4 |
+| D1 | Owner tetap dipakai? Owner bisa jual dan buka kasir? | Pemilik tetap bisa membuka kasir dan menjual. H4 selalu memasukkan Pemilik ke daftar perangkat dan mengabaikan pengaturan lama. | H3R-c, H4 |
 | D13 | Tambah peran **Admin** (seperti majoo: wakil Owner dengan akses penuh kecuali langganan dan hapus usaha)? | Tunda. Manajer sudah mencakup operasional, dan Admin bisa ditambah setelah ada pengguna yang memintanya | Migration matriks izin bila ditambah |
 | D15 | Kasir boleh bertugas di lebih dari satu outlet? | **Diputuskan PO:** boleh, dengan PIN yang sama (Revisi 4). Server masih membatasi Kasir ke satu outlet sampai H6a. | Server: ubah batas penugasan Kasir; sesuaikan form Karyawan |
 | D16 | Perlu kode pasang tablet (tanpa Owner datang ke lokasi)? | Ya, setelah alur B1 berjalan | Server: tabel kode + fungsi penukaran |
@@ -556,7 +561,7 @@ Opsi C sempat dipilih, lalu digantikan D20. Model B pada D20 bukan opsi B di tab
 | 1 | Merge `fix/open-shift-error` (pesan buka kasir, persiapan perangkat per cabang) | Tidak |
 | 2 | **Alur masuk baru:** PIN, perangkat terhubung otomatis, drawer dan kunci layar (H1–H3). Laci bersama dan Keluar Kasir tanpa tutup mengikuti D20 (H3R-a lalu H3R-b). | Sebagian |
 | 3 | Form daftar: usulan tambah WhatsApp dan pindahkan Nama Lengkap ke setup 1/2; centang syarat sudah ada | Ketentuan WhatsApp dan OTP masih terbuka (D10) |
-| 5 | Register terikat perangkat (D3), satu pintu Buka Kasir (H4) | Ya |
+| 5 | Penjagaan laci, laci aktif terakhir, dan daftar masuk (H4). Penetapan laci perangkat di server ditunda. | Ya |
 | 6 | Dashboard laci yang belum ditutup (L2) | Sebagian |
 | 7 | Log aktivitas Owner | Mungkin (RPC baca) |
 | 8 | Cabang baru: salin katalog (D6) | Ya |

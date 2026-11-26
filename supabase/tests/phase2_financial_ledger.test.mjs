@@ -288,9 +288,9 @@ test('M2C pengeluaran: mengurangi hasil operasional, tidak menggeser kas laci', 
   const shiftId = shift.rows[0].payload.id;
   await sale(db, ids, { qty: 2, key: 'fin-sale-83' });
 
-  await actAs(db, ids.owner);
   const day = await addExpense(db, ids, 7000);
 
+  await actAs(db, ids.owner);
   const payload = await report(db, day, day);
   assert.equal(payload.totals.expenses, 7000);
   assert.equal(payload.totals.net_sales, 36000);
@@ -625,7 +625,9 @@ test('M3 laporan: filter register/shift/metode dan rentang harian lengkap', asyn
   assert.equal(multiDay.reconciliation.balanced, true);
 
   // M2D menyimpan atribusi shift/register untuk semua sumber pengeluaran.
+  await actAs(db, ids.cashier);
   await addExpense(db, ids, 4000);
+  await actAs(db, ids.owner);
   const withExpense = await report(db, day, day);
   assert.equal(withExpense.totals.expenses, 4000);
   assert.equal(withExpense.totals.operating_result, 3 * KOPI_HARGA - 4000);
@@ -643,9 +645,9 @@ test('M3 laporan: Rekap Kas memakai definisi angka yang sama', async () => {
   await openDefaultRegisterShift(db, ids, { key: 'fin-open-88' });
   await sale(db, ids, { qty: 2, key: 'fin-88-sale' });
 
-  await actAs(db, ids.owner);
   const day = await addExpense(db, ids, 5000);
 
+  await actAs(db, ids.owner);
   const payload = await db.query(
     `SELECT public.get_financial_day_summary($1::date) AS payload;`,
     [day],

@@ -39,6 +39,7 @@ String userMessage(
 
   switch (code) {
     case '42501':
+      if (serverText == _otherRegisterOpener) return _otherRegisterOpener;
       return permissionDenied ?? 'Anda tidak berhak melakukan tindakan ini.';
     case '23505':
       return _isClean(serverText) ? serverText : 'Data ini sudah ada.';
@@ -66,6 +67,8 @@ String userMessage(
 const _sessionExpired = 'Sesi Anda berakhir. Masuk lagi.';
 const _invalidInput = 'Periksa kembali isian Anda, lalu simpan lagi.';
 const _generic = 'Terjadi kesalahan. Coba lagi.';
+const _otherRegisterOpener =
+    'Laci ini dibuka oleh kasir lain. Tutup kasir dulu untuk mulai kasir baru.';
 const _weakPinMessage =
     'PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama.';
 

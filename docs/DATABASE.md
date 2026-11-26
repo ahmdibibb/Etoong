@@ -386,8 +386,8 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
   menggagalkan aksi utama.
 - `stores.show_owner_in_pos BOOLEAN NOT NULL DEFAULT TRUE`: kolom pengaturan
   (pola `auto_lock_minutes`), grant `UPDATE` kolom, dan trigger log
-  `store.settings_updated`. `private_device_employees` menyembunyikan Owner bila
-  `FALSE`.
+  `store.settings_updated`. H1 menyembunyikan Pemilik dari daftar saat nilainya
+  `FALSE`. H4 membatalkan perilaku itu dan mempertahankan kolomnya.
 - `private_is_weak_pin(text)`: menolak enam angka sama dan urutan naik/turun.
   Berlaku untuk PIN yang dipilih di `set_my_pin`, `change_my_pin`,
   `recover_my_pin`, `create_employee`, `set_employee_pin`, dan `reset_user_pin`.
@@ -456,8 +456,8 @@ pengguna. D20 mengganti aturan ini. Lihat [paket review H3](H3_DB_PUSH_REVIEW.md
 
 ### Laci bersama (H3R-a)
 
-`20261128000000_phase2_24_shared_register_shift.sql` menerapkan D20 secara lokal,
-belum diterapkan di hosted. Satu shift terbuka per register; indeks per pembuka
+`20261128000000_phase2_24_shared_register_shift.sql` menerapkan D20 dan sudah
+terpasang di Etoong Dev. Satu shift terbuka per register; indeks per pembuka
 dihapus. Login, cabang aktif, register aktif, dan `pos.sell` tetap diperiksa saat
 jual; `transactions.cashier_id` tetap orang yang login. `opened_by` dan
 `closed_by` tetap dicatat. Kas masuk/keluar tetap perlu `shift.cash_movement`.
@@ -489,6 +489,31 @@ jual; `transactions.cashier_id` tetap orang yang login. `opened_by` dan
 
 Lihat [paket review `db push`](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md) untuk
 ACL sebelum/sesudah dan urutan rilis.
+
+### Penjagaan laci dan daftar perangkat (H4)
+
+`20261129000000_phase2_25_register_opener_guard.sql` terverifikasi lokal di
+Fase A. Server memeriksa `cash_shifts.opened_by` saat membuat penjualan baru,
+membayar pesanan tersimpan, mencatat kas masuk/keluar, dan memilih laci untuk
+pengeluaran baru. Izin tiap operasi tetap wajib. Tanpa `p_register_id`,
+`record_expense_v1` memakai satu-satunya laci terbuka yang dibuka pelaku di
+cabang aktif. Dua laci milik pelaku memerlukan register. Kedua sumber dana
+memakai resolver yang sama. Pengulangan permintaan lama dengan bukti
+idempotensi yang cocok tetap bisa membaca hasilnya tanpa pencatatan ulang.
+
+Pemegang `shift.close` tetap bisa melihat status, ringkasan, pratinjau, dan
+laporan serta menutup laci orang lain di cabang aktif. Penghapusan pengeluaran
+dan void mengikuti laci asal sesuai izin koreksi serta mencatat pelaku.
+Indeks unik per register tetap berlaku dan satu orang boleh membuka beberapa
+laci berbeda. `set_register_active` menyerialkan perubahan status per cabang
+dan menolak penonaktifan laci aktif terakhir dengan `23514`.
+
+`private_device_employees(uuid)` memasukkan Pemilik ke daftar tanpa membaca
+`show_owner_in_pos`. Fungsi mengirim `locked_until TIMESTAMPTZ` dari
+`user_pins` selama kunci masih berlaku, dan `NULL` setelahnya. ACL fungsi
+dibuat ulang untuk `service_role` dengan hak klien tetap tertutup. Edge
+`device-employees` meneruskan batas waktu sebagai ISO 8601 atau `null`.
+Penetapan laci perangkat di server ditunda. Lihat [paket review H4](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md).
 
 ## Backup dan recovery
 

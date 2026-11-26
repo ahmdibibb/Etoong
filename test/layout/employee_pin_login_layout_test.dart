@@ -111,6 +111,38 @@ void main() {
         expect(tester.widget<MenuItemButton>(locked).onPressed, isNull);
         expect(find.text('Terkunci'), findsOneWidget);
 
+        await DeviceStorage().saveLastEmployee(_locked.employeeId);
+        await pump([
+          _employee,
+          DeviceEmployee.fromJson({
+            'employee_id': _locked.employeeId,
+            'name': _locked.name,
+            'locked': true,
+            'locked_until': DateTime.now()
+                .add(const Duration(minutes: 2))
+                .toUtc()
+                .toIso8601String(),
+          }),
+        ]);
+        final countdown = find.textContaining(
+          RegExp(r'^Terkunci\. Coba lagi dalam \d{2}:\d{2}\.$'),
+        );
+        await tester.ensureVisible(countdown);
+        await tester.pumpAndSettle();
+        final viewport = tester.getRect(find.byType(ListView));
+        final message = tester.getRect(countdown);
+        expect(message.top, greaterThanOrEqualTo(viewport.top));
+        expect(message.bottom, lessThanOrEqualTo(viewport.bottom));
+        expect(tester.widget<PinPad>(pin).enabled, isFalse);
+        await target(
+          find.widgetWithText(OutlinedButton, _locked.name),
+          tap: true,
+        );
+        await target(locked);
+        expect(tester.widget<MenuItemButton>(locked).onPressed, isNull);
+        expect(countdown, findsWidgets);
+        await DeviceStorage().saveLastEmployee(null);
+
         await pump([
           _employee,
           for (var i = 0; i < 20; i++)

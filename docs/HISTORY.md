@@ -43,6 +43,10 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   `hosted_v2_register_test.mjs` disimpan hanya untuk database uji sekali pakai.
   Flutter dan Edge tidak berubah pada H3R-a.
   Lihat [paket review laci bersama](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md).
+- H4 Fase A menyiapkan penjagaan operasi baru oleh pembuka, larangan
+  menonaktifkan laci aktif terakhir, daftar perangkat yang memuat Pemilik,
+  dan hitung mundur kunci PIN. Penetapan laci perangkat di server ditunda.
+  Lihat [paket review H4](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md).
 - H3R-b (26 November 2026) mengimplementasi alur laci bersama di Flutter tanpa
   perubahan server: satu provider status laci untuk POS, pembayaran, dan drawer;
   popup Buka Kasir satu ketukan yang bisa ditutup; banner `is_stale`; kunci

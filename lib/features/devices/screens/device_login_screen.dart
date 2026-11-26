@@ -13,6 +13,20 @@ import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import '../../pin/widgets/pin_pad.dart';
 
+const _lockedMessage = 'Terkunci. Coba lagi beberapa saat lagi.';
+
+String? _lockCountdown(DeviceEmployee employee, DateTime now) {
+  final remaining = employee.lockedUntil?.difference(now);
+  if (!employee.locked || remaining == null || remaining <= Duration.zero) {
+    return null;
+  }
+  final seconds = (remaining.inMicroseconds / Duration.microsecondsPerSecond)
+      .ceil();
+  final minutesText = (seconds ~/ 60).toString().padLeft(2, '0');
+  final secondsText = (seconds % 60).toString().padLeft(2, '0');
+  return 'Terkunci. Coba lagi dalam $minutesText:$secondsText.';
+}
+
 /// Masuk dengan nama + PIN pada perangkat yang sudah terdaftar.
 class DeviceLoginScreen extends ConsumerStatefulWidget {
   const DeviceLoginScreen({super.key});
@@ -22,7 +36,6 @@ class DeviceLoginScreen extends ConsumerStatefulWidget {
 }
 
 class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
-  static const _lockedMessage = 'Terkunci. Coba lagi beberapa saat lagi.';
   String? _selectedId;
   final _pinFocus = FocusNode(debugLabel: 'Digit pertama PIN');
   int _selectionVersion = 0;
@@ -31,6 +44,8 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
   bool _restoring = true;
   String? _status;
   bool _loading = false;
+  Timer? _lockTimer;
+  DateTime? _lastLockRefresh;
 
   @override
   void initState() {
@@ -44,6 +59,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
 
   @override
   void dispose() {
+    _lockTimer?.cancel();
     _pinFocus.dispose();
     super.dispose();
   }
@@ -90,6 +106,54 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
     } catch (_) {
       // Galat ditangani oleh tampilan daftar.
     }
+  }
+
+  void _scheduleLockTick(
+    List<DeviceEmployee> employees,
+    DateTime now, {
+    required bool offline,
+  }) {
+    _lockTimer?.cancel();
+    DateTime? nextRefresh;
+    var hasCountdown = false;
+    final lastRefresh = _lastLockRefresh;
+    for (final employee in employees) {
+      final until = employee.lockedUntil;
+      if (!employee.locked || until == null) continue;
+      final pending = until.isAfter(now);
+      if (offline && !pending) continue;
+      hasCountdown |= pending;
+      // Jam perangkat bisa mencapai batas waktu lebih dulu dari server.
+      final refreshAt = lastRefresh != null && !until.isAfter(lastRefresh)
+          ? lastRefresh.add(const Duration(seconds: 5))
+          : until;
+      if (nextRefresh == null || refreshAt.isBefore(nextRefresh)) {
+        nextRefresh = refreshAt;
+      }
+    }
+    final refreshAt = nextRefresh;
+    if (refreshAt == null) return;
+    final remaining = refreshAt.difference(now);
+    const second = Duration(seconds: 1);
+    final interval = hasCountdown && remaining > second ? second : remaining;
+    _lockTimer = Timer(interval, () {
+      final tick = DateTime.now();
+      final refresh = !offline && !tick.isBefore(refreshAt);
+      setState(() {
+        if (refresh) {
+          _lastLockRefresh = tick;
+          if (employees.any(
+            (employee) =>
+                employee.employeeId == _selectedId &&
+                employee.locked &&
+                employee.lockedUntil?.isAfter(tick) == false,
+          )) {
+            _status = null;
+          }
+        }
+      });
+      if (refresh) unawaited(_reload());
+    });
   }
 
   Future<void> _submitPin(String pin) async {
@@ -140,7 +204,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
             ? 'PIN atau akun tidak dapat diverifikasi.'
             : error.message,
       );
-      if (error.throttled) unawaited(_reload());
+      if (error.throttled || error.unauthorized) unawaited(_reload());
     } catch (_) {
       if (mounted) {
         setState(
@@ -198,6 +262,12 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
       if (error is DeviceApiException && error.unauthorized) _forgetDevice();
     });
     final offline = ref.watch(isOfflineProvider);
+    final now = DateTime.now();
+    _scheduleLockTick(
+      roster.isLoading ? const [] : roster.asData?.value.employees ?? const [],
+      now,
+      offline: offline,
+    );
     final label = _branchLabel;
     final storeId = roster.value?.storeId;
     final hasLabel =
@@ -222,7 +292,12 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
       data: (data) {
         final list = data.employees;
         if (!roster.isLoading) _checkLastEmployee(list);
-        return _buildForm(list, offline: offline, refreshing: roster.isLoading);
+        return _buildForm(
+          list,
+          now,
+          offline: offline,
+          refreshing: roster.isLoading,
+        );
       },
     );
     final tablet = context.isTablet;
@@ -264,7 +339,8 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
   }
 
   Widget _buildForm(
-    List<DeviceEmployee> list, {
+    List<DeviceEmployee> list,
+    DateTime now, {
     required bool offline,
     required bool refreshing,
   }) {
@@ -291,6 +367,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
         _EmployeePicker(
           employees: list,
           selected: selected,
+          now: now,
           onSelected: _loading || refreshing
               ? null
               : (employee) {
@@ -306,7 +383,7 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
         ),
         if (selected?.pinIsDefault == true) const Text('PIN awal: 123456'),
         if (selected?.locked == true) ...[
-          const Text(_lockedMessage),
+          Text(_lockCountdown(selected!, now) ?? _lockedMessage),
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: offline || refreshing ? null : _reload,
@@ -363,11 +440,13 @@ class _EmployeePicker extends StatefulWidget {
   const _EmployeePicker({
     required this.employees,
     required this.selected,
+    required this.now,
     required this.onSelected,
   });
 
   final List<DeviceEmployee> employees;
   final DeviceEmployee? selected;
+  final DateTime now;
   final ValueChanged<DeviceEmployee>? onSelected;
 
   @override
@@ -465,7 +544,8 @@ class _EmployeePickerState extends State<_EmployeePicker> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(employee.name),
-                  if (employee.locked) const Text('Terkunci'),
+                  if (employee.locked)
+                    Text(_lockCountdown(employee, widget.now) ?? 'Terkunci'),
                 ],
               ),
             ),

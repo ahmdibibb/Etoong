@@ -29,11 +29,11 @@ test('roster perangkat membedakan pengawas dari peran lain di cabang perangkat',
   );
 });
 
-test('Pemilik tersembunyi tidak muncul; urutan nama tetap', async () => {
+test('Pemilik tetap muncul saat show_owner_in_pos salah; urutan nama tetap', async () => {
   await db.query('UPDATE public.stores SET show_owner_in_pos = false WHERE id = $1', [ids.store]);
   assert.deepEqual(
     (await roster()).map((row) => row.employee_id),
-    [ids.cashier, ids.manager, ids.staff, ids.warehouse],
+    [ids.cashier, ids.manager, ids.owner, ids.staff, ids.warehouse],
   );
 });
 

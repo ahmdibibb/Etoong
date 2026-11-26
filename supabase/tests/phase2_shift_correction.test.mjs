@@ -344,7 +344,7 @@ test('M2D pengeluaran: semua sumber tercatat ke shift, hanya drawer mengurangi k
 
   const nonDrawer = await recordExpense(
     db,
-    ids.owner,
+    ids.cashier,
     category,
     200000,
     'non_drawer',
@@ -495,19 +495,21 @@ test('M2D pengeluaran: aturan shift dan izin untuk sumber dana laci', async (t) 
     }
   });
 
-  await t.test('Kasir dapat memakai satu laci terbuka yang dibuka Manajer', async () => {
+  await t.test('Kasir dan Pemilik tidak dapat memakai laci yang dibuka Manajer', async () => {
     const managerShift = await openShift(db, ids, ids.manager, 30000, 'm2d-open-99');
     for (const source of ['drawer', 'non_drawer']) {
-      const expense = await recordExpense(
-        db, ids.cashier, category, 5000, source, `m2d-exp-99-other-${source}`,
+      await expectError(
+        () => recordExpense(db, ids.cashier, category, 5000, source, `m2d-exp-99-other-${source}`),
+        /Laci ini dibuka oleh kasir lain/,
       );
-      assert.equal(expense.shift_id, managerShift.id);
-      assert.equal(expense.register_id, ids.store);
     }
-    const byOwner = await recordExpense(db, ids.owner, category, 5000, 'drawer', 'm2d-exp-99-d');
-    assert.equal(byOwner.shift_id, managerShift.id);
+    await expectError(
+      () => recordExpense(db, ids.owner, category, 5000, 'drawer', 'm2d-exp-99-d'),
+      /Laci ini dibuka oleh kasir lain/,
+    );
     const byManager = await recordExpense(db, ids.manager, category, 2000, 'drawer', 'm2d-exp-99-e');
     assert.equal(byManager.shift_id, managerShift.id);
+    assert.equal(byManager.register_id, ids.store);
   });
 
   await t.test('peran tanpa shift.cash_movement ditolak untuk drawer', async () => {
@@ -518,8 +520,8 @@ test('M2D pengeluaran: aturan shift dan izin untuk sumber dana laci', async (t) 
   });
 
   await t.test('retry idempoten dan payload berbeda memakai kunci sama ditolak', async () => {
-    const first = await recordExpense(db, ids.owner, category, 3000, 'drawer', 'm2d-exp-99-g');
-    const replay = await recordExpense(db, ids.owner, category, 3000, 'drawer', 'm2d-exp-99-g');
+    const first = await recordExpense(db, ids.manager, category, 3000, 'drawer', 'm2d-exp-99-g');
+    const replay = await recordExpense(db, ids.manager, category, 3000, 'drawer', 'm2d-exp-99-g');
     assert.equal(replay.id, first.id);
     const count = await db.query(
       `SELECT
@@ -529,7 +531,7 @@ test('M2D pengeluaran: aturan shift dan izin untuk sumber dana laci', async (t) 
     assert.equal(count.rows[0].expenses, 1);
     assert.equal(count.rows[0].movements, 1);
     await expectError(
-      () => recordExpense(db, ids.owner, category, 3500, 'drawer', 'm2d-exp-99-g'),
+      () => recordExpense(db, ids.manager, category, 3500, 'drawer', 'm2d-exp-99-g'),
       /CONFLICT/i,
     );
   });
@@ -562,14 +564,14 @@ test('M2D pengeluaran: aturan shift dan izin untuk sumber dana laci', async (t) 
     }
   });
 
-  await t.test('lebih dari satu laci terbuka mewajibkan register, termasuk untuk pembuka', async () => {
+  await t.test('lebih dari satu laci milik pembuka mewajibkan register', async () => {
     const register2 = await addRegister(db, ids, 'REG-02');
-    await openShiftAt(db, ids.cashier, register2, 10000, 'm2d-open-99-2');
+    await openShiftAt(db, ids.manager, register2, 10000, 'm2d-open-99-2');
     await expectError(
       () =>
         recordExpense(
           db,
-          ids.cashier,
+          ids.manager,
           category,
           1000,
           'non_drawer',
@@ -630,7 +632,7 @@ test('M2D ringkasan harian: sumber, catatan, sisa kas, dan sinkron laporan', asy
   await recordExpense(db, ids.cashier, category, 15000, 'drawer', 'm2d-exp-89-c', 'Bensin');
   await recordExpense(
     db,
-    ids.owner,
+    ids.cashier,
     category,
     200000,
     'non_drawer',
@@ -713,7 +715,7 @@ test('M2D laporan per shift memuat pengeluaran shift itu dan tetap seimbang', as
   );
   await recordExpense(
     db,
-    ids.owner,
+    ids.cashier,
     category,
     4000,
     'non_drawer',

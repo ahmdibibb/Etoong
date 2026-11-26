@@ -330,7 +330,7 @@ test('B2 shift v2: satu kasir dapat membuka dua register independen; cabang teta
         `SELECT public.set_register_active($1, FALSE, 'Perawatan');`,
         [registerB.id],
       ),
-    /shift.*aktif/i,
+    /Tutup kasir di laci ini sebelum menonaktifkannya\./,
   );
 });
 
@@ -912,7 +912,7 @@ test('P0-04 key sama dengan payload berbeda conflict tanpa transaksi kedua', asy
   assert.deepEqual(counts, { transactions: 1, receipts: 1 });
 });
 
-test('checkout menolak lintas cabang tetapi menerima laci yang dibuka orang lain', async () => {
+test('checkout menolak lintas cabang dan laci yang dibuka orang lain', async () => {
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '84' });
   const other = await seedStore(db, { suffix: '85' });
@@ -925,9 +925,14 @@ test('checkout menolak lintas cabang tetapi menerima laci yang dibuka orang lain
     () => saleV2(db, ids, other.store, 'cross-tenant-sale-84'),
     /register.*cabang|akses/i,
   );
-  const sale = await saleV2(db, ids, registerB.id, 'shared-register-84');
+  await expectError(
+    () => saleV2(db, ids, registerB.id, 'shared-register-84-denied'),
+    /Laci ini dibuka oleh kasir lain/,
+  );
+  await actAs(db, ids.manager);
+  const sale = await saleV2(db, ids, registerB.id, 'shared-register-84', { cashierId: ids.manager });
   assert.equal(sale.shift_id, shift.id);
-  assert.equal(sale.cashier_id, ids.cashier);
+  assert.equal(sale.cashier_id, ids.manager);
 
   const count = await db.query(
     `SELECT count(*) FILTER (WHERE store_id = $1)::int AS local,

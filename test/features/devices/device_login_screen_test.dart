@@ -304,6 +304,89 @@ void main() {
     expect(tester.widget<PinPad>(find.byType(PinPad)).enabled, isFalse);
   });
 
+  testWidgets('PIN aktif kembali setelah server mengonfirmasi kunci berakhir', (
+    tester,
+  ) async {
+    await DeviceStorage().saveLastEmployee('user');
+    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    var loads = 0;
+    var expiryLoads = 0;
+    final refreshed = Completer<void>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          isOfflineProvider.overrideWithValue(false),
+          deviceRosterProvider.overrideWith((_) async {
+            loads++;
+            if (!DateTime.now().isBefore(deadline) && ++expiryLoads > 1) {
+              await refreshed.future;
+              return (
+                storeId: null,
+                employees: const [
+                  DeviceEmployee(
+                    employeeId: 'user',
+                    name: 'Nina',
+                    locked: false,
+                  ),
+                ],
+              );
+            }
+            return (
+              storeId: null,
+              employees: [
+                DeviceEmployee.fromJson({
+                  'employee_id': 'user',
+                  'name': 'Nina',
+                  'locked': true,
+                  'locked_until': deadline.toUtc().toIso8601String(),
+                }),
+              ],
+            );
+          }),
+        ],
+        child: const MaterialApp(home: DeviceLoginScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final beforeExpiry = loads;
+    final keypad = find.byType(PinPad);
+    final countdown = find.textContaining('Terkunci. Coba lagi dalam 00:');
+    expect(countdown, findsOneWidget);
+    final firstLabel = tester.widget<Text>(countdown).data;
+    expect(tester.widget<PinPad>(keypad).enabled, isFalse);
+
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<Text>(countdown).data, isNot(firstLabel));
+    await tester.runAsync(() async {
+      final remaining = deadline
+          .add(const Duration(milliseconds: 30))
+          .difference(DateTime.now());
+      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+    });
+    await tester.pump(const Duration(seconds: 2));
+    expect(loads, beforeExpiry + 1);
+    expect(tester.widget<PinPad>(keypad).enabled, isFalse);
+    expect(
+      find.text('Terkunci. Coba lagi beberapa saat lagi.'),
+      findsOneWidget,
+    );
+
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5100)),
+    );
+    await tester.pump(const Duration(seconds: 5));
+    expect(loads, beforeExpiry + 2);
+    expect(tester.widget<PinPad>(keypad).enabled, isFalse);
+    refreshed.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Terkunci.'), findsNothing);
+    expect(tester.widget<PinPad>(keypad).enabled, isTrue);
+    expect(loads, beforeExpiry + 2);
+  });
+
   testWidgets('rejected PIN keeps the registered device and shows a retry', (
     tester,
   ) async {

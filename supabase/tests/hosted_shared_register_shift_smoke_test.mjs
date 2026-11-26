@@ -449,6 +449,38 @@ async function run() {
     p_discount_amount: 0, p_is_tax_exempt: false, p_tax_exempt_reason: null,
     p_idempotency_key: `${runId}:${label}`,
   });
+  const movementBody = (label) => ({ p_shift_id: shift, p_type: 'cash_in',
+    p_amount: 300, p_reason: runId, p_idempotency_key: `${runId}:${label}` });
+  const expenses = [['register', 100, { p_register_id: reg }], ['legacy', 200, {}]];
+  const expenseBody = (label, amount, registerArgs, actor) => ({
+    p_category_id: category, p_amount: amount, p_fund_source: 'drawer',
+    p_idempotency_key: `${runId}:expense:${actor}:${label}`, p_description: `${runId} ${label}`,
+    p_fund_source_note: null, ...registerArgs,
+  });
+  const otherOpener = 'Laci ini dibuka oleh kasir lain. Tutup kasir dulu untuk mulai kasir baru.';
+  const checkOpenerDenied = (result, code, action) => check(
+    !result.ok && result.data?.code === code && result.data.message === otherOpener,
+    `Kasir B harus ditolak saat ${action} di laci Kasir A.`,
+  );
+
+  step = 'Kasir A menjual dan mencatat kas masuk di lacinya';
+  const sold = await rpc(a, 'create_transaction_with_items_v2', saleBody(aId, 'sale'));
+  check(sold.shift_id === shift && sold.cashier_id === aId && sold.total_amount === 2000,
+    'Penjualan tidak teratribusi ke laci dan Kasir A.');
+  const movement = await rpc(a, 'record_cash_movement_v2', movementBody('cash-in'));
+  check(movement.shift_id === shift && movement.amount === 300, 'Kas masuk tidak cocok.');
+
+  step = 'Kasir A mencatat pengeluaran dengan dan tanpa register';
+  const active = await rows('cash_shifts', { store_id: eq(store), status: 'eq.open', select: 'id' });
+  check(active.length === 1 && active[0].id === shift, 'Laci Kasir A harus tetap terbuka.');
+  const expenseIds = [];
+  for (const [label, amount, registerArgs] of expenses) {
+    const expense = await rpc(a, 'record_expense_v1', expenseBody(label, amount, registerArgs, 'a'));
+    check(expense.shift_id === shift && expense.register_id === reg && expense.cash_movement_id,
+      `Pengeluaran ${label} tidak masuk laci yang benar.`);
+    expenseIds.push(uuid(expense.id));
+  }
+  check(expenseIds[0] !== expenseIds[1], 'Kedua pengeluaran harus tercatat terpisah.');
 
   step = 'e. Staf tidak punya izin jual atau tutup';
   const staff = await login('Staf', staffId);
@@ -461,34 +493,22 @@ async function run() {
       `Staf tidak ditolak dengan izin ${permission}.`);
   }
   pass(step);
-  step = 'a. Kasir B menjual di laci yang dibuka Kasir A';
+  step = 'a. Kasir A berhasil menjual, Kasir B ditolak';
   const b = await login('Kasir B', bId);
-  const sold = await rpc(b, 'create_transaction_with_items_v2', saleBody(bId, 'sale'));
-  check(sold.shift_id === shift && sold.cashier_id === bId && sold.total_amount === 2000,
-    'Penjualan tidak teratribusi ke laci dan Kasir B.');
+  checkOpenerDenied(await call(b, 'create_transaction_with_items_v2', saleBody(bId, 'b-sale')),
+    'P0001', 'menjual');
   pass(step);
 
-  step = 'b. Kasir B mencatat kas masuk';
-  const movement = await rpc(b, 'record_cash_movement_v2', { p_shift_id: shift,
-    p_type: 'cash_in', p_amount: 300, p_reason: runId, p_idempotency_key: `${runId}:cash-in` });
-  check(movement.shift_id === shift && movement.amount === 300, 'Kas masuk tidak cocok.');
+  step = 'b. Kasir A berhasil mencatat kas masuk, Kasir B ditolak';
+  checkOpenerDenied(await call(b, 'record_cash_movement_v2', movementBody('b-cash-in')),
+    '42501', 'mencatat kas masuk');
   pass(step);
 
-  step = 'c. Pengeluaran dengan dan tanpa register';
-  const active = await rows('cash_shifts', { store_id: eq(store), status: 'eq.open', select: 'id' });
-  check(active.length === 1 && active[0].id === shift, 'Panggilan build lama perlu tepat satu laci terbuka.');
-  const expenseIds = [];
-  for (const [label, amount, registerArgs] of [['register', 100, { p_register_id: reg }], ['legacy', 200, {}]]) {
-    const expense = await rpc(b, 'record_expense_v1', {
-      p_category_id: category, p_amount: amount, p_fund_source: 'drawer',
-      p_idempotency_key: `${runId}:expense:${label}`, p_description: `${runId} ${label}`,
-      p_fund_source_note: null, ...registerArgs,
-    });
-    check(expense.shift_id === shift && expense.register_id === reg && expense.cash_movement_id,
-      `Pengeluaran ${label} tidak masuk laci yang benar.`);
-    expenseIds.push(uuid(expense.id));
+  step = 'c. Kasir A berhasil mencatat pengeluaran, Kasir B ditolak dengan dan tanpa register';
+  for (const [label, amount, registerArgs] of expenses) {
+    checkOpenerDenied(await call(b, 'record_expense_v1', expenseBody(label, amount, registerArgs, 'b')),
+      'P0001', `mencatat pengeluaran ${label}`);
   }
-  check(expenseIds[0] !== expenseIds[1], 'Kedua pengeluaran harus tercatat terpisah.');
   pass(step);
 
   step = 'd. Ringkasan aktif lengkap dan tidak basi';

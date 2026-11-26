@@ -51,6 +51,7 @@ export async function handler(
           employee_id: item.employee_id,
           name: item.name,
           locked: item.locked === true,
+          locked_until: typeof item.locked_until === "string" ? item.locked_until : null,
           pin_is_default: item.pin_is_default === true,
           can_supervise: item.can_supervise === true,
         };

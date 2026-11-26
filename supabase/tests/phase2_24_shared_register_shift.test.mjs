@@ -17,6 +17,8 @@ import {
 } from './phase2_helpers.mjs';
 
 const migration = '20261128000000_phase2_24_shared_register_shift.sql';
+const openerGuard = '20261129000000_phase2_25_register_opener_guard.sql';
+const otherOpener = 'Laci ini dibuka oleh kasir lain. Tutup kasir dulu untuk mulai kasir baru.';
 const pin = '246810';
 const { db } = await createPhase2Database();
 after(() => db.close());
@@ -78,16 +80,20 @@ function recordExpense(categoryId, registerId, key = `expense-${crypto.randomUUI
   return rpc('public.record_expense_v1($1,$2,$3,$4,$5,$6,$7)', [...args, registerId]);
 }
 
-test('a. Kasir B menjual di laci yang dibuka Kasir A tanpa mengubah identitas kasir', async () => {
+test('a. Kasir B ditolak di laci Kasir A; penjualan pembuka tetap mencatat identitas', async () => {
   const ids = await fixture('a1');
   const shift = await open(ids);
   await asClient(ids.cashierB, async () => {
-    const sale = payload(await checkoutV2(db, ids, { cashierId: ids.cashierB }));
-    assert.equal(sale.shift_id, shift.id);
-    assert.equal(sale.register_id, ids.store);
-    assert.equal(sale.cashier_id, ids.cashierB);
+    await assert.rejects(() => checkoutV2(db, ids, { cashierId: ids.cashierB }),
+      { code: 'P0001', message: otherOpener });
     await assert.rejects(() => checkoutV2(db, ids, { cashierId: ids.cashier }),
       { code: 'P0001', message: /cashier_id/ });
+  });
+  await asClient(ids.cashier, async () => {
+    const sale = payload(await checkoutV2(db, ids));
+    assert.equal(sale.shift_id, shift.id);
+    assert.equal(sale.register_id, ids.store);
+    assert.equal(sale.cashier_id, ids.cashier);
   });
 });
 
@@ -105,10 +111,16 @@ test('b. Orang yang sama dapat membuka dua laci, tetapi satu laci hanya boleh bu
     { code: '23505', constraint: 'idx_cash_shifts_one_open_per_register' });
 });
 
-test('c. Kasir lain boleh mencatat kas masuk dan keluar, tercatat atas namanya', async () => {
+test('c. Kasir lain ditolak saat mencatat kas masuk dan keluar', async () => {
   const ids = await fixture('a3');
   const shift = await open(ids);
   await asClient(ids.cashierB, async () => {
+    for (const type of ['cash_in', 'cash_out']) {
+      await assert.rejects(() => recordCashMovementV2(db, shift.id, type, 500, 'Uang laci'),
+        { code: '42501', message: otherOpener });
+    }
+  });
+  await asClient(ids.cashier, async () => {
     for (const [type, amount] of [['cash_in', 2000], ['cash_out', 500]]) {
       await recordCashMovementV2(db, shift.id, type, amount, 'Uang laci');
     }
@@ -116,8 +128,8 @@ test('c. Kasir lain boleh mencatat kas masuk dan keluar, tercatat atas namanya',
   assert.deepEqual((await db.query(`
     SELECT created_by, movement_type, amount FROM public.cash_shift_movements
     WHERE shift_id = $1 ORDER BY movement_type`, [shift.id])).rows, [
-    { created_by: ids.cashierB, movement_type: 'cash_in', amount: 2000 },
-    { created_by: ids.cashierB, movement_type: 'cash_out', amount: 500 },
+    { created_by: ids.cashier, movement_type: 'cash_in', amount: 2000 },
+    { created_by: ids.cashier, movement_type: 'cash_out', amount: 500 },
   ]);
 });
 
@@ -197,7 +209,7 @@ test('e2. Bila dua bukti berlaku, server hanya memakai close_shift', async () =>
   ]);
 });
 
-test('f1. Tanpa register Kasir memakai satu laci terbuka, atau diminta membuka kasir', async () => {
+test('f1. Tanpa register Kasir hanya memakai laci yang ia buka', async () => {
   const ids = await fixture('a6');
   const cat = await category(ids);
   await asClient(ids.cashierB, async () => {
@@ -207,6 +219,9 @@ test('f1. Tanpa register Kasir memakai satu laci terbuka, atau diminta membuka k
   });
   const shift = await open(ids);
   await asClient(ids.cashierB, async () => {
+    await assert.rejects(() => recordExpense(cat), { code: 'P0001', message: otherOpener });
+  });
+  await asClient(ids.cashier, async () => {
     assert.equal((await recordExpense(cat)).shift_id, shift.id);
   });
 });
@@ -214,13 +229,15 @@ test('f1. Tanpa register Kasir memakai satu laci terbuka, atau diminta membuka k
 test('f2. Register eksplisit menentukan laci dan menjadi bagian dari kunci ulang pengeluaran', async () => {
   const ids = await fixture('b6');
   const cat = await category(ids);
-  await open(ids);
+  const first = await open(ids);
   await asClient(ids.cashierB, async () => {
     await assert.rejects(() => recordExpense(cat, ids.reg2), {
       code: 'P0001', message: 'Buka kasir dulu di laci ini sebelum mencatat pengeluaran.',
     });
   });
-  const second = await open(ids, ids.manager, ids.reg2);
+  const second = await open(ids, ids.cashier, ids.reg2);
+  await asClient(ids.manager, () => assert.rejects(() => recordExpense(cat, ids.reg2),
+    { code: 'P0001', message: otherOpener }));
   await asClient(ids.cashier, async () => {
     await assert.rejects(() => recordExpense(cat), {
       code: 'P0001',
@@ -231,6 +248,7 @@ test('f2. Register eksplisit menentukan laci dan menjadi bagian dari kunci ulang
     assert.equal(expense.register_id, ids.reg2);
     assert.deepEqual(await recordExpense(cat, ids.reg2, 'chosen-drawer'), expense);
     await assert.rejects(() => recordExpense(cat, ids.store, 'chosen-drawer'), { code: '23505' });
+    assert.equal((await recordExpense(cat, ids.store)).shift_id, first.id);
   });
 });
 
@@ -323,7 +341,7 @@ test('j. Penjualan tetap memeriksa izin, cabang, dan register aktif', async () =
 });
 
 test('k. Hak EXECUTE sama sebelum dan sesudah, dan tidak ada overload pengeluaran lama', async (t) => {
-  const { db: before } = await createPhase2Database({ skipFiles: [migration] });
+  const { db: before } = await createPhase2Database({ skipFiles: [migration, openerGuard] });
   t.after(() => before.close());
   const names = [
     'resolve_active_shift_v2', 'create_transaction_with_items_internal',
@@ -371,8 +389,8 @@ test('k. Hak EXECUTE sama sebelum dan sesudah, dan tidak ada overload pengeluara
   assert.deepEqual(await queryAcl(before), acl);
   await closeShiftV3(before, legacyShift.id, { closingCash: 0, differenceReason: 'Uji replay' });
   assert.deepEqual(payload(await oldExpense()), receipt);
-  await db.exec(sql);
-  assert.deepEqual(await queryAcl(db), acl);
+  await before.exec(sql);
+  assert.deepEqual(await queryAcl(before), acl);
 });
 
 test('l. Unik per laci, bukan per pembuka kasir', async () => {

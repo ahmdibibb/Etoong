@@ -721,8 +721,9 @@ test("daftar perangkat: cabang dan kemampuan mengawasi tanpa email atau hash", a
       if (name === "private_device_employees") {
         return {
           data: [
-             { employee_id: EMP, name: "Manajer", locked: false, pin_is_default: true, can_supervise: true },
-            { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false },
+            { employee_id: EMP, name: "Manajer", locked: false, pin_is_default: true, can_supervise: true, locked_until: null },
+            { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false, locked_until: "2026-11-27T12:03:04.000Z" },
+            { employee_id: "z", name: "Staf", locked: true },
           ],
           error: null,
         };
@@ -736,8 +737,9 @@ test("daftar perangkat: cabang dan kemampuan mengawasi tanpa email atau hash", a
     body: {
       store_id: STORE,
       employees: [
-        { employee_id: EMP, name: "Manajer", locked: false, pin_is_default: true, can_supervise: true },
-        { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false, can_supervise: false },
+        { employee_id: EMP, name: "Manajer", locked: false, pin_is_default: true, can_supervise: true, locked_until: null },
+        { employee_id: "y", name: "Gudang", locked: true, pin_is_default: false, can_supervise: false, locked_until: "2026-11-27T12:03:04.000Z" },
+        { employee_id: "z", name: "Staf", locked: true, pin_is_default: false, can_supervise: false, locked_until: null },
       ],
     },
   });

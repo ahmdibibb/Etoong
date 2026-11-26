@@ -168,6 +168,22 @@ void main() {
   });
 
   group('pesan bisnis server diteruskan', () {
+    const otherOpener =
+        'Laci ini dibuka oleh kasir lain. Tutup kasir dulu untuk mulai kasir baru.';
+
+    test('penolakan laci orang lain tampil di jual, kas, dan pengeluaran', () {
+      for (final code in ['P0001', '42501']) {
+        final message = userMessage(_pg(code, otherOpener));
+        expect(message, otherOpener);
+        _expectNoLeak(message);
+      }
+    });
+
+    test('pengelola mendapat pesan saat menonaktifkan laci terakhir', () {
+      const lastRegister = 'Cabang harus punya minimal satu laci aktif.';
+      expect(userMessage(_pg('23514', lastRegister)), lastRegister);
+    });
+
     final cases = <String, String>{
       '23514': 'Stok tidak cukup untuk produk Kopi Susu',
       '22023': 'Nama usaha wajib diisi.',

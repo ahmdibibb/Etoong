@@ -377,6 +377,12 @@ test('PK-04a A: pengeluaran memakai izin expenses.record/expenses.manage', async
       'non_drawer',
       'pk04a-exp-71-own',
     );
+    await actAs(db, ids.owner);
+    const { rows: [second] } = await db.query(
+      `SELECT public.create_register('REG-02', 'Laci Manajer') AS payload;`,
+    );
+    await actAs(db, ids.manager);
+    await openDefaultRegisterShift(db, ids, { registerId: second.payload.id });
     const managerExpense = await recordExpense(
       db,
       ids.manager,

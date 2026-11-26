@@ -1607,6 +1607,91 @@ antarklien. Tidak ada commit, push, atau akses hosted pada paket ini.
 `antislop` untuk teks Indonesia polos; `ui-ux-pro-max` untuk menu berjangkar,
 susunan PIN pad, dan panel responsif.
 
+## H4 penjagaan laci dan daftar karyawan (Fase A)
+
+**Status:** `implemented` dan `verified locally`.
+
+| Task | Pekerjaan | Skill |
+|---|---|---|
+| H4.T1 | Jual, kas masuk/keluar, dan pengeluaran baru hanya oleh pembuka. Koreksi mencatat pelaku dan tetap mengikuti laci asal. Pemegang `shift.close` tetap bisa tutup. | `brainstorming`, `ponytail`, `antislop`, `test-driven-development`, `supabase`, `supabase-postgres-best-practices` |
+| H4.T2 | Cabang menyisakan minimal satu laci aktif. Pemeriksaan diserialkan per cabang sebelum mengubah status. | `brainstorming`, `ponytail`, `antislop`, `test-driven-development`, `supabase-postgres-best-practices` |
+| H4.T6 | Pemilik masuk daftar perangkat meski `show_owner_in_pos = FALSE`. SQL dan Edge membawa `locked_until`. | `ponytail`, `antislop`, `test-driven-development`, `supabase` |
+| H4.T8 | Hitung mundur PIN, muat ulang, dan pesan galat sesuai operasi. | `ponytail`, `antislop`, `ui-ux-pro-max`, `test-driven-development`, `systematic-debugging` |
+| H4.T11 | Gate lokal, penyesuaian smoke Fase B, review kode, dan paket review `db push`. | `writing-plans`, `requesting-code-review`, `verification-before-completion` |
+
+### Gate lokal
+
+| Perintah | Baseline | H4 |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 1.435 lulus, 18 dilewati | 1.438 lulus, 18 dilewati, 0 gagal |
+| `npm --prefix supabase/tests run test:pglite` | 565 lulus | 576 lulus, 0 gagal, 0 dilewati |
+| `npm --prefix supabase/tests run build:fresh` | Lulus | Lulus, 53 file sumber, 42 tabel, 206 fungsi publik |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus, termasuk penjualan, checkout pesanan tersimpan, stok, dan ledger |
+| `npm run test:functions` | 62 lulus | 62 lulus, 0 gagal, 0 dilewati |
+| `npm test` lewat Git Bash | Lulus | Exit 0. Analyzer 0 isu, redaction guard lulus, 1.438 lulus dan 18 dilewati |
+| `node --check` untuk tiga skrip smoke hosted | Lulus | 3/3 lulus |
+| `git diff --check` | Lulus | Exit 0 |
+
+**Merah lalu hijau.** Sebelum migration, enam kasus H4 gagal. Jual, fungsi
+jual internal, kas, pengeluaran, dan penonaktifan laci terakhir masih
+diterima. Daftar menyembunyikan Pemilik dan belum mengembalikan waktu kunci.
+Empat kasus kompatibilitas sudah lulus dan perbandingan ACL menunggu migration.
+Setelah migration, 11/11 lulus, termasuk ACL sebelum/sesudah dan replay.
+Edge merah 61/62 karena `locked_until` hilang, lalu 62/62. Tes widget awal
+merah karena pesan hitung mundur belum ada. Review juga mereproduksi kasus
+daftar pertama masih terkunci setelah batas waktu lokal, lalu menambahkan
+retry lima detik dan pengujian bahwa PIN pad tetap menunggu konfirmasi server.
+
+**Layout widget.** Tes layar masuk memeriksa pesan hitung mundur dan PIN pad
+nonaktif pada HP dan tablet, masing-masing portrait dan landscape. Ukuran
+360×800, 800×360, 800×1280, dan 1280×800 diuji pada skala teks 1.0, 1.5, dan
+2.0. Lulus 12/12 tanpa overflow. Target pemilih yang diuji minimal 48×48 dp.
+Tes widget memastikan PIN kembali aktif setelah daftar terbaru menyatakan
+akun tidak terkunci.
+
+### Perubahan assertion dan fixture lama
+
+| Test | Perubahan dan alasan |
+|---|---|
+| `phase2_24_shared_register_shift` a | Jual oleh B di laci A berubah dari sukses ke `P0001` dengan pesan pembuka lain. A membuktikan `shift_id`, `register_id`, dan `cashier_id` yang benar. Percobaan B mengaku sebagai A tetap ditolak. |
+| `phase2_24_shared_register_shift` c | Kas masuk dan keluar oleh B berubah dari sukses ke `42501`. Dua baris sukses berjumlah sama kini dibuat oleh A dan diperiksa `created_by`-nya. |
+| `phase2_24_shared_register_shift` f1 | Pengeluaran lama tanpa register oleh B berubah dari memilih laci A ke `P0001`. A memilih lacinya sendiri, dan cabang tanpa laci terbuka tetap mendapat pesan Buka Kasir. |
+| `phase2_24_shared_register_shift` f2 | Dua laci yang memicu pesan ambigu sekarang dibuka A. Manajer ditolak memakai laci A secara eksplisit. A masih membuktikan pilihan register, replay, dan konflik kunci lintas register. |
+| `phase2_24_shared_register_shift` k | Baseline untuk ACL H3R-a melewati H4. Replay kedua memakai database pembanding agar fungsi H4 pada fixture utama tetap berlaku. Assertion ACL dan idempotensi H3R-a dipertahankan. |
+| `phase2_20_default_pin` H1.T6 dan `phase2_23_device_supervisor_flag` | Pemilik berubah dari absen ke hadir saat `show_owner_in_pos = FALSE`. Urutan nama, status pengawas, dan `pin_is_default` tetap diperiksa. |
+| `phase3_multi_register` | Jual lintas pembuka berubah dari sukses ke penolakan. Penjualan sukses dan `cashier_id` memakai Manajer yang membuka laci. Isolasi cabang dan jumlah transaksi tetap. Penolakan untuk laci yang sedang buka memakai teks Indonesia baru. |
+| `phase2_shift_correction` | Kasir dan Pemilik ditolak mencatat di laci Manajer. Manajer menjadi pelaku sukses dan replay. Kasus register ambigu memakai dua laci Manajer. Tiga fixture laporan dan saldo mencatat `non_drawer` dengan Kasir pembuka. Assertion uang, sumber dana, dan idempotensi tetap. |
+| `phase2_financial_ledger`, `phase2_role_enforcement`, `phase2_shift_close_report` | Tiga fixture laporan mencatat sebagai pembuka dan membaca sebagai Pemilik. Fixture RLS memakai laci kedua agar Manajer mencatat sendiri. F34 menjual sebagai Manajer pembuka, lalu Kasir tetap melakukan pratinjau dan penutupan. Assertion angka dan izin tetap. |
+| `migration_integrity` dan `build_fresh_setup` | Tambah migration, objek `registered_devices` dan fungsi roster, tipe `locked_until`, serta hak eksekusi roster ke pemeriksaan snapshot. |
+| Tes Edge dan smoke PK-06c/H3 | Daftar field memasukkan `locked_until`. Tes Edge mencakup tanggal, `null`, dan respons dari SQL versi lama tanpa field. Smoke H3 kini mewajibkan Pemilik tetap terlihat saat nilai lama `FALSE`. |
+| Smoke laci bersama | Jual, kas masuk, dan pengeluaran B memeriksa penolakan. A melakukan operasi sukses sebelum login pengguna lain mengganti sesi perangkat. B masih membaca, mempratinjau, dan menutup dengan PIN. Angka laporan dan jumlah transaksi tetap. |
+
+### Berkas dan keputusan teknis
+
+- **SQL dan snapshot:** `supabase/migrations/20261129000000_phase2_25_register_opener_guard.sql`,
+  `supabase/complete_fresh_setup.sql`. `record_expense_v1` sudah meneruskan kedua
+  sumber dana ke resolver. Hasil idempoten lama dilayani tanpa catatan baru.
+- **Server dan tes:** `supabase/functions/device-employees/handler.ts`,
+  `supabase/functions/tests/device_login.test.mjs`, paket npm dan build snapshot
+  di `supabase/tests/`, tes baru `phase2_25_register_opener_guard.test.mjs`, serta
+  regresi dan tiga skrip smoke pada tabel di atas.
+- **Flutter:** `device_models.dart`, `device_login_screen.dart`,
+  `app_error_message.dart`, `device_login_screen_test.dart`,
+  `employee_pin_login_layout_test.dart`, dan `app_error_message_test.dart`.
+  Pembayaran, Rekap Kas, dan pengelolaan laci memakai pemetaan galat yang
+  sama. Hanya pesan pembuka lain yang diteruskan khusus untuk `42501`.
+- **Dokumen:** `PLAN_ALUR_PRODUK.md`, `ALUR_PRODUK.md`, `PRODUCT_BLUEPRINT.md`,
+  `DATABASE.md`, `HISTORY.md`, catatan ini, dan
+  [paket review `db push`](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md).
+
+**Belum diverifikasi.** Hosted, perangkat fisik, UAT, dan balapan dua koneksi
+PostgreSQL. Penetapan laci perangkat di server ditunda. Detail karyawan, L2,
+dan PIN offline PK-09 tetap di paket masing-masing. Nomor migration yang
+sempat dicadangkan untuk H6a kini dipakai H4. Nomor paket berikut mengikuti
+urutan aktual saat paket dimulai. Tidak ada keputusan produk tambahan yang
+diperlukan untuk Fase A. Fase A tidak melakukan commit, push, atau akses hosted.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.

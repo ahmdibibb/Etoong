@@ -12,7 +12,7 @@
 //  a. Satu cabang fixture: Owner, Manajer, Kasir, Gudang (PIN kuat) + 1 perangkat.
 //  b. `device-employees`: can_supervise TRUE untuk Owner/Manajer, FALSE untuk
 //     Kasir/Gudang; `store_id` tingkat atas = UUID cabang fixture.
-//  c. `show_owner_in_pos` FALSE: Owner tidak muncul, Manajer tetap pengawas.
+//  c. `show_owner_in_pos` FALSE: Pemilik tetap muncul, Manajer tetap pengawas.
 //  d. Kasir menggantikan Manajer di perangkat yang sama dan mendapat bukti
 //     PIN 'close_shift'. Skrip tidak membuka kasir untuk menghindari
 //     residu ledger yang tidak dapat dibersihkan.
@@ -288,24 +288,30 @@ async function run() {
     ]) {
       const row = byId.get(id);
       requireThat(row, `${label} tidak ada di daftar.`);
+      requireThat(Object.keys(row).sort().join(',') ===
+        'can_supervise,employee_id,locked,locked_until,name,pin_is_default',
+      `${label} memiliki kunci daftar yang berbeda.`);
+      requireThat(row.locked
+        ? typeof row.locked_until === 'string' && Number.isFinite(Date.parse(row.locked_until))
+        : row.locked_until === null, `${label} memiliki batas waktu kunci yang tidak sesuai.`);
       requireThat(row.can_supervise === expected,
         `${label} can_supervise harus ${expected}, dapat ${row.can_supervise}.`);
     }
   });
 
   step = 'c saklar show_owner_in_pos';
-  await check('c show_owner_in_pos FALSE menyembunyikan Owner, Manajer tetap pengawas', async () => {
+  await check('c Pemilik tetap tampil saat show_owner_in_pos FALSE', async () => {
     ok(await admin(table('stores', { id: eq(owner.fixture.id) }), {
       method: 'PATCH', body: { show_owner_in_pos: false },
-    }), 'matikan tampil Owner');
-    const hidden = ok(await edge(null, 'device-employees', { device_token: deviceToken }), 'daftar sembunyi');
-    requireThat(!hidden.employees.some((row) => row.employee_id === owner.fixture.id),
-      'Owner masih tampil saat show_owner_in_pos FALSE.');
-    const mgr = hidden.employees.find((row) => row.employee_id === manager.authUserId);
+    }), 'set pengaturan lama ke FALSE');
+    const roster = ok(await edge(null, 'device-employees', { device_token: deviceToken }), 'daftar perangkat');
+    requireThat(roster.employees.some((row) => row.employee_id === owner.fixture.id),
+      'Pemilik hilang saat show_owner_in_pos FALSE.');
+    const mgr = roster.employees.find((row) => row.employee_id === manager.authUserId);
     requireThat(mgr?.can_supervise === true, 'Manajer harus tetap pengawas.');
     ok(await admin(table('stores', { id: eq(owner.fixture.id) }), {
       method: 'PATCH', body: { show_owner_in_pos: true },
-    }), 'hidupkan tampil Owner');
+    }), 'pulihkan pengaturan lama ke TRUE');
   });
 
   step = 'd pergantian sesi dan PIN tutup kasir';

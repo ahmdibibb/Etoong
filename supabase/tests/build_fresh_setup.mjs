@@ -140,6 +140,7 @@ const expectTables = [
   'financial_ledger_entries','user_pins','pin_proofs',
   'business_group_templates','business_types',
   'business_template_product_categories','business_template_expense_categories',
+  'registered_devices',
 ];
 const expectFns = [
   'create_transaction_with_items','void_transaction','get_daily_summaries',
@@ -183,6 +184,7 @@ const expectFns = [
   'set_my_pin','change_my_pin','verify_my_pin','recover_my_pin',
   'reset_user_pin','set_employee_pin','ensure_owner_default_pin',
   'private_has_fresh_password_amr',
+  'private_device_employees',
   'private_build_shift_close_report','close_cash_shift_v3',
   'preview_shift_close','get_shift_close_report','guard_shift_close_rpc',
   'void_transaction_v2','guard_product_price_permission',
@@ -349,7 +351,13 @@ const sharedRegister = (await db.query(`
       AS resolver_signature_ok,
     NOT has_function_privilege('anon', to_regprocedure('public.resolve_expense_shift(uuid,uuid,uuid)'), 'EXECUTE')
       AND NOT has_function_privilege('authenticated', to_regprocedure('public.resolve_expense_shift(uuid,uuid,uuid)'), 'EXECUTE')
-      AS resolver_private;
+      AS resolver_private,
+    (SELECT pg_get_function_result(oid) LIKE '%locked_until timestamp with time zone%'
+       AND NOT has_function_privilege('anon', oid, 'EXECUTE')
+       AND NOT has_function_privilege('authenticated', oid, 'EXECUTE')
+       AND has_function_privilege('service_role', oid, 'EXECUTE')
+     FROM pg_proc WHERE oid = to_regprocedure('public.private_device_employees(uuid)'))
+      AS roster_contract_ok;
 `)).rows[0];
 const sharedRegisterOk = Object.values(sharedRegister).every(Boolean);
 console.log(sharedRegisterOk ? 'OK   indeks, signature, dan ACL laci bersama'

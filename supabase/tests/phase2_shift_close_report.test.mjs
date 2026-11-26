@@ -1123,7 +1123,7 @@ test('PK-02 F34: preview tidak menulis apa pun dan angkanya sama dengan final', 
   const { db } = await createPhase2Database();
   const ids = await seedStore(db, { suffix: '58' });
   const shift = await openShift(db, ids, ids.manager, 10000, 'pk02-open-58');
-  await sale(db, ids, 'pk02-sale-58');
+  await sale(db, ids, 'pk02-sale-58', { cashierId: ids.manager });
   await actAs(db, ids.cashier);
 
   const snapshot = async () => ({

@@ -592,7 +592,7 @@ test('H1.T4 Owner tanpa baris mendapat PIN bawaan dan non-Owner ditolak', async 
   assert.equal((await accountPin(db, a.cashier)).pin_hash, '');
 });
 
-test('H1.T6 daftar perangkat membawa pin_is_default dan menghormati show_owner_in_pos', async () => {
+test('H1.T6 daftar perangkat membawa pin_is_default dan selalu memuat Pemilik', async () => {
   const { db } = await createPhase2Database();
   const a = await seedStore(db, { suffix: '80' });
   const device = '90000000-0000-0000-0000-000000000080';
@@ -628,12 +628,12 @@ test('H1.T6 daftar perangkat membawa pin_is_default dan menghormati show_owner_i
     `UPDATE public.stores SET show_owner_in_pos = FALSE WHERE id = $1;`,
     [a.store],
   );
-  const hidden = await db.query(
+  const roster = await db.query(
     `SELECT * FROM public.private_device_employees($1);`,
     [device],
   );
-  assert.equal(hidden.rows.some((row) => row.employee_id === a.owner), false);
-  assert.equal(hidden.rows.some((row) => row.employee_id === a.cashier), true);
+  assert.equal(roster.rows.some((row) => row.employee_id === a.owner), true);
+  assert.equal(roster.rows.some((row) => row.employee_id === a.cashier), true);
 });
 
 test('H1.T7 void dengan PIN bawaan menulis used_default_pin', async () => {

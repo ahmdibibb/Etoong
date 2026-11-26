@@ -316,10 +316,16 @@ async function main() {
       assert.equal(res.status, 200, brief(res));
       assert.ok(Array.isArray(res.data.employees));
       assert.ok(res.data.employees.length >= 2, 'daftar nama terlalu pendek');
-      // Kontrak berubah di H3: kunci daftar persis (bukan subset) + can_supervise.
       for (const row of res.data.employees) {
-        assert.deepEqual(Object.keys(row).sort(), ['can_supervise', 'employee_id', 'locked', 'name', 'pin_is_default']);
+        assert.deepEqual(Object.keys(row).sort(),
+          ['can_supervise', 'employee_id', 'locked', 'locked_until', 'name', 'pin_is_default']);
         assert.equal(typeof row.locked, 'boolean');
+        if (row.locked) {
+          assert.equal(typeof row.locked_until, 'string');
+          assert.ok(Number.isFinite(Date.parse(row.locked_until)));
+        } else {
+          assert.equal(row.locked_until, null);
+        }
         assert.equal(typeof row.pin_is_default, 'boolean');
         assert.equal(typeof row.can_supervise, 'boolean');
       }
