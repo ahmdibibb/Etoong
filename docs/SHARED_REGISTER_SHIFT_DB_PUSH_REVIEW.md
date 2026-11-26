@@ -1,6 +1,6 @@
 # Laci bersama: paket review `db push`
 
-H3R-a, Fase A. **Belum dijalankan:** tidak ada akses hosted, backup, dry-run, push, deploy, atau smoke hosted.
+H3R-a. Fase A terverifikasi lokal. Fase B mengikuti persetujuan bertahap di bawah; backup dan dry-run bukan persetujuan push.
 
 | Item | Nilai |
 |---|---|
@@ -48,6 +48,20 @@ Untuk fungsi lama yang signature-nya tetap, `CREATE OR REPLACE` mempertahankan A
 2. **Target, backup, dan preflight:** verifikasi target `Etoong Dev` dan history read-only. Bukti terakhir H3 mencatat 36 migration dengan versi terakhir `20261127000000`; ukur lagi sebelum menentukan baseline. Buat dan verifikasi backup di luar repo. Catat signature, owner, `proacl`, dan hak efektif ke-14 fungsi; periksa default ACL `postgres`, indeks register, RLS, trigger serta fingerprint dan jumlah baris `cash_shifts`, `transactions`, `daily_expenses`, `cash_shift_movements`, `financial_ledger_entries`, dan `rpc_idempotency`. Jika grant dua signature yang diganti tidak sesuai kontrak, hentikan sebelum push.
 3. **Dry-run:** daftar pending harus hanya `20261128000000_phase2_24_shared_register_shift.sql`, tanpa seed atau role. Minta persetujuan tertulis PO sebelum push. Jangan menjalankan `db reset` atau `migration repair`.
 4. **Sesudah push, sebelum rilis H3R-b:** satu versi baru, tanpa mismatch. Cocokkan ACL sebelum/sesudah; signature lama hilang, signature baru tunggal, helper tetap tertutup. Cocokkan fingerprint, jumlah baris, trigger ledger, RLS, dan indeks unik per register.
-5. **Smoke dengan persetujuan terpisah:** verifikasi jual lintas pembuka, penutupan biasa dan bukti lama, serta retry pengeluaran via PostgREST. `hosted_h3_smoke_test.mjs` tidak membuka laci; `hosted_pk02_shift_close_test.mjs` dapat meninggalkan residu append-only. Jangan menjalankan skrip PK-02 di target tanpa keputusan PO tentang residu atau lingkungan uji yang boleh dibuang. Uji dua koneksi untuk buka laci yang sama dan jual atau catat pengeluaran bersamaan dengan penutupan.
+5. **Smoke dengan persetujuan terpisah:** verifikasi `test:hosted:shared-register-shift` di satu toko QA permanen. Uji konkurensi dua koneksi belum termasuk smoke ini.
 
-`hosted_v2_register_test.mjs` masih mengharapkan penolakan per pembuka. Jangan pakai skrip tersebut sebagai gate D20 dalam bentuk sekarang; dua skrip hosted dalam lingkup H3R-a hanya diperiksa sintaksnya.
+## Keputusan PO untuk Fase B (26 November 2026)
+
+- Selama transisi build lama, maksimal satu laci terbuka per cabang yang mencatat pengeluaran dari build tersebut.
+- `hosted_pk02_shift_close_test.mjs` dan `hosted_v2_register_test.mjs` hanya untuk database uji sekali pakai. Keduanya tidak dijalankan di `Etoong Dev` karena meninggalkan ledger di toko baru setiap run.
+- Urutan regresi di `Etoong Dev`: `test:hosted:pk06c` sekali, setelah minimal lima menit tanpa login PIN; lalu `test:hosted:shared-register-shift`, `test:hosted:h3`, `test:hosted:h1`, `test:hosted:h2`, `test:hosted:pk06a`, dan `test:hosted:pk04a`.
+- Smoke D20 memakai ulang toko `QA Laci Bersama`. REG-01 menolak pembukaan kedua tanpa entri ledger baru. Kasir A membuka REG-02 saat REG-01 masih terbuka, lalu menutup REG-02 dengan PIN lewat RPC resmi. Modal awal uji Rp1 menghasilkan satu entri ledger REG-02; tidak ada selisih saat tutup. REG-02 ditutup sebelum uji pengeluaran build lama. Manifest memuat ID toko, jumlah dan rincian baris ledger serta transaksi baru, termasuk yang tersisa bila run gagal.
+- Rahasia fixture 32 byte berada di `%LOCALAPPDATA%\Etoong\qa\h3r_qa_secret`, di luar repo, dengan ACL hanya untuk pengguna Windows saat ini. Skrip memakai file tersebut atau `H3R_QA_SECRET` dari environment proses. Nilai rahasia tidak dicetak dan tidak disimpan di manifest atau log.
+
+## Fase B Tahap 2: backup dan dry-run (26 November 2026)
+
+Persetujuan PO: `approve backup dan dry-run H3R-a`.
+
+- **Backup:** `D:\Etoong-db-backups\20261126_144549_pra_h3r_a`, target `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`). SHA-256 **313/313 cocok**, tanpa file hilang. Ada 257 file skema `public` dan `auth`, 42 file JSONL tabel `public`, dan 36 versi history sampai `20261127000000`. Validasi encoding, jumlah baris, dan JSON: nol masalah. Jumlah baris publik yang dicatat di Gate 1 tetap sama. Data akun Auth dan objek Storage tidak tercakup; ini bukan bukti restore hosted penuh.
+- **Dry-run:** exit 0, `dryRun: true`, target `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`), hanya `20261128000000_phase2_24_shared_register_shift.sql`, `seeds: []`, `roles: []`, dan `--skip-vault`. Kueri baca-saja setelahnya masih menunjukkan 36 versi, terakhir `20261127000000`, dan belum ada versi H3R-a.
+- **Skrip:** `node --check` lulus untuk smoke D20 dan regresi v2. Guard smoke D20 keluar kode 2 tanpa approval. Belum ada smoke tulis, toko QA belum dibuat, dan persetujuan Tahap 3 masih ditunggu.

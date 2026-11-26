@@ -1,9 +1,9 @@
 // Smoke tulis D20: satu toko QA permanen di Etoong Dev. Jangan jalankan sebelum
-// approval PO. H3R_QA_SECRET adalah rahasia fixture base64url 32 byte yang sama
-// untuk setiap run. Simpan terpisah dari repo, log, dan manifest.
+// approval PO. Pakai rahasia fixture yang sama dari H3R_QA_SECRET atau
+// %LOCALAPPDATA%\Etoong\qa\h3r_qa_secret. Jangan masukkan ke log atau manifest.
 import { execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -11,9 +11,17 @@ if (process.env.APPROVE_SMOKE_TULIS !== '1') {
   console.error('Butuh approval PO dan APPROVE_SMOKE_TULIS=1.');
   process.exit(2);
 }
-const secret = process.env.H3R_QA_SECRET ?? '';
+let secret = process.env.H3R_QA_SECRET ?? '';
+if (!secret && process.env.LOCALAPPDATA) {
+  try {
+    secret = readFileSync(join(process.env.LOCALAPPDATA, 'Etoong', 'qa', 'h3r_qa_secret'), 'utf8').trim();
+  } catch {
+    console.error('File rahasia fixture H3R tidak dapat dibaca.');
+    process.exit(2);
+  }
+}
 if (!/^[A-Za-z0-9_-]{43}$/.test(secret) || Buffer.from(secret, 'base64url').length !== 32) {
-  console.error('H3R_QA_SECRET harus berisi 32 byte acak dalam bentuk base64url.');
+  console.error('Rahasia fixture H3R harus berisi 32 byte acak dalam bentuk base64url.');
   process.exit(2);
 }
 
@@ -269,8 +277,9 @@ function recordResidue() {
     const existing = new Set(baseline[key].map((row) => row.id));
     manifest.added[key] = after[key].filter((row) => !existing.has(row.id));
   }
+  manifest.addedCounts = { ledger: manifest.added.ledger.length, transactions: manifest.added.transactions.length };
   save();
-  console.log(`Residu ${runId}: ${JSON.stringify(manifest.added)}`);
+  console.log(`Residu ${runId}: ${JSON.stringify(manifest.addedCounts)}; baris: ${JSON.stringify(manifest.added)}`);
 }
 
 const bucketId = (row) => `${row.kind}/${row.key}/${row.window_seconds}/${row.window_start}`;
@@ -342,6 +351,12 @@ async function run() {
   const [register] = await rows('registers', { store_id: eq(store), code: 'eq.REG-01', select: 'id,is_active' });
   check(register?.is_active, 'REG-01 fixture tidak aktif.');
   const reg = uuid(register.id);
+  const second = await rows('registers', { store_id: eq(store), code: 'eq.REG-02', select: 'id,is_active' });
+  check(second.length <= 1 && (!second.length || second[0].is_active), 'REG-02 fixture ambigu atau tidak aktif.');
+  const reg2 = uuid(second[0]?.id ?? (await rpc(owner, 'create_register', {
+    p_code: 'REG-02', p_name: 'Laci Kedua QA',
+  })).id);
+  check(reg2 !== reg, 'Kedua register fixture harus berbeda.');
   const devices = await rows('registered_devices', { store_id: eq(store), name: eq(deviceName),
     revoked_at: 'is.null', select: 'id,token_hash' });
   check(devices.length <= 1 && (!devices.length || devices[0].token_hash === deviceHash),
@@ -364,15 +379,15 @@ async function run() {
   const category = uuid(categories[0]?.id ?? (await rpc(owner, 'create_expense_category_v1', {
     p_name: storeName,
   })).id);
-  Object.assign(manifest, { registerId: reg, deviceId: device, productId: product, categoryId: category,
+  Object.assign(manifest, { registerId: reg, register2Id: reg2, deviceId: device, productId: product, categoryId: category,
     actorIds: { a: aId, b: bId, staff: staffId } });
   save();
 
   step = 'pulihkan laci QA dari run sebelumnya';
   const open = await rows('cash_shifts', { store_id: eq(store), status: 'eq.open', select: 'id,register_id,notes' });
+  check(open.every((shift) => [reg, reg2].includes(shift.register_id) &&
+    /^H3R-[0-9a-f-]{36}$/.test(shift.notes ?? '')), 'Ditemukan laci terbuka yang bukan milik run smoke D20.');
   for (const shift of open) {
-    check(shift.register_id === reg && /^H3R-[0-9a-f-]{36}$/.test(shift.notes ?? ''),
-      'Ditemukan laci terbuka yang bukan milik run smoke D20.');
     const id = uuid(shift.id);
     const preview = await rpc(owner, 'preview_shift_close', { p_shift_id: id, p_closing_cash: 0 });
     check(Number.isSafeInteger(preview.expected_cash) && preview.expected_cash >= 0,
@@ -392,6 +407,41 @@ async function run() {
   const shift = uuid(opened.id);
   manifest.shiftId = shift;
   save();
+
+  step = 'h. REG-01 menolak pembukaan kedua tanpa menulis ledger';
+  const beforeDuplicate = residue(store).ledger.map(({ id }) => id).join(',');
+  const duplicate = await call(a, 'open_cash_shift_v2', { p_register_id: reg, p_opening_cash: 1,
+    p_notes: runId, p_idempotency_key: `${runId}:duplicate-reg01` });
+  check(!duplicate.ok && duplicate.data?.code === 'P0001' &&
+    duplicate.data.message?.startsWith('Kasir sudah terbuka di laci ini'),
+  'Pembukaan kedua pada REG-01 tidak ditolak dengan alasan laci terbuka.');
+  check(residue(store).ledger.map(({ id }) => id).join(',') === beforeDuplicate,
+    'Pembukaan yang ditolak mengubah daftar entri ledger.');
+  manifest.duplicateOpenLedgerAdded = 0;
+  pass(step);
+
+  step = 'i. Kasir A membuka dan menutup REG-02 sementara REG-01 tetap terbuka';
+  const opened2 = await rpc(a, 'open_cash_shift_v2', { p_register_id: reg2, p_opening_cash: 1,
+    p_notes: runId, p_idempotency_key: `${runId}:open-reg02` });
+  const shift2 = uuid(opened2.id);
+  manifest.reg02ShiftId = shift2;
+  save();
+  check(shift2 !== shift && opened2.opened_by === aId && opened2.register_id === reg2,
+    'Pembukaan atau atribusi REG-02 tidak cocok.');
+  const openTogether = await rows('cash_shifts', { store_id: eq(store), status: 'eq.open', select: 'id,opened_by' });
+  check(openTogether.length === 2 && [shift, shift2].every((id) =>
+    openTogether.some((row) => row.id === id && row.opened_by === aId)), 'Dua laci tidak terbuka bersamaan oleh Kasir A.');
+  await prove(a, pin('Kasir A'), 'close_shift');
+  const closed2 = await rpc(a, 'close_cash_shift_v3', closeBody(shift2, 1, 'close-reg02'));
+  check(closed2.status === 'closed' && closed2.cash_difference === 0 &&
+    closed2.close_report?.shift?.closed_by === aId, 'Penutupan resmi REG-02 tidak cocok.');
+  const secondLedger = residue(store).ledger.filter((row) => row.shift_id === shift2);
+  check(secondLedger.length === 1 && secondLedger[0].source_type === 'shift_open' &&
+    secondLedger[0].account === 'opening_cash' && secondLedger[0].amount === 1,
+  'REG-02 harus menambah tepat satu entri modal awal Rp1.');
+  manifest.reg02LedgerIds = secondLedger.map(({ id }) => id);
+  pass(step);
+
   const saleBody = (actor, label) => ({
     p_register_id: reg, p_invoice_number: `${runId}-${label}`, p_total_amount: 2000,
     p_payment_method: 'Cash', p_cashier_id: actor, p_items: [{ product_id: product, quantity: 1 }],
@@ -462,7 +512,7 @@ async function run() {
   await cleanup(store, device, oldBuckets);
   recordResidue();
   check(manifest.added.transactions.length === 1 && manifest.added.transactions[0].id === sold.id &&
-    manifest.added.ledger.length > 0 && manifest.passed.length === 7,
+    manifest.added.ledger.length > 0 && manifest.passed.length === 9,
   'Jumlah atau atribusi residu transaksi smoke tidak cocok.');
   manifest.status = 'passed';
   save();
