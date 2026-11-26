@@ -24,6 +24,8 @@ class DeviceLoginScreen extends ConsumerStatefulWidget {
 class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
   static const _lockedMessage = 'Terkunci. Coba lagi beberapa saat lagi.';
   String? _selectedId;
+  final _pinFocus = FocusNode(debugLabel: 'Digit pertama PIN');
+  int _selectionVersion = 0;
   String? _lastId;
   List<String>? _branchLabel;
   bool _restoring = true;
@@ -38,6 +40,12 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
       unawaited(_restore());
       if (!ref.read(deviceRosterProvider).isLoading) unawaited(_reload());
     });
+  }
+
+  @override
+  void dispose() {
+    _pinFocus.dispose();
+    super.dispose();
   }
 
   Future<void> _restore() async {
@@ -280,15 +288,21 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: _loading ? null : () => _pickEmployee(list),
-          child: Row(
-            children: [
-              Expanded(child: Text(selected?.name ?? 'Pilih Karyawan')),
-              const Icon(Icons.arrow_drop_down),
-            ],
-          ),
+        _EmployeePicker(
+          employees: list,
+          selected: selected,
+          onSelected: _loading || refreshing
+              ? null
+              : (employee) {
+                  setState(() {
+                    _selectedId = employee.employeeId;
+                    _selectionVersion++;
+                    _status = null;
+                  });
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && !offline) _pinFocus.requestFocus();
+                  });
+                },
         ),
         if (selected?.pinIsDefault == true) const Text('PIN awal: 123456'),
         if (selected?.locked == true) ...[
@@ -303,7 +317,13 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
           const Text('Sambungkan perangkat ke internet untuk masuk.'),
         const SizedBox(height: 16),
         PinPad(
-          key: ValueKey((selected?.employeeId, offline, selected?.locked)),
+          key: ValueKey((
+            selected?.employeeId,
+            offline,
+            selected?.locked,
+            _selectionVersion,
+          )),
+          firstDigitFocus: _pinFocus,
           enabled:
               !offline && !refreshing && selected != null && !selected.locked,
           submitOnComplete: true,
@@ -314,62 +334,6 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
         ),
       ],
     );
-  }
-
-  Future<void> _pickEmployee(List<DeviceEmployee> employees) async {
-    var query = '';
-    final selected = await showDialog<DeviceEmployee>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setQuery) {
-          final matches = employees.where(
-            (e) => e.name.toLowerCase().contains(query),
-          );
-          return AlertDialog(
-            scrollable: true,
-            title: const Text('Pilih Karyawan'),
-            content: SizedBox(
-              width: 360,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (employees.length > 8)
-                    TextField(
-                      decoration: const InputDecoration(
-                        labelText: 'Cari karyawan',
-                      ),
-                      onChanged: (text) =>
-                          setQuery(() => query = text.trim().toLowerCase()),
-                    ),
-                  if (matches.isEmpty)
-                    const Text('Tidak ada karyawan yang cocok.'),
-                  for (final employee in matches)
-                    ListTile(
-                      minTileHeight: 48,
-                      selected: employee.employeeId == _selectedId,
-                      title: Text(employee.name),
-                      subtitle: employee.locked ? const Text('Terkunci') : null,
-                      onTap: () => Navigator.of(context).pop(employee),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Batal'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (!mounted || selected == null) return;
-    setState(() {
-      _selectedId = selected.employeeId;
-      _status = null;
-    });
   }
 
   Widget _buildError(Object error) {
@@ -393,4 +357,120 @@ class _DeviceLoginScreenState extends ConsumerState<DeviceLoginScreen> {
       ],
     );
   }
+}
+
+class _EmployeePicker extends StatefulWidget {
+  const _EmployeePicker({
+    required this.employees,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<DeviceEmployee> employees;
+  final DeviceEmployee? selected;
+  final ValueChanged<DeviceEmployee>? onSelected;
+
+  @override
+  State<_EmployeePicker> createState() => _EmployeePickerState();
+}
+
+class _EmployeePickerState extends State<_EmployeePicker> {
+  final _field = GlobalKey();
+  String _query = '';
+  double _anchorBottom = 0;
+
+  double get _viewportBottom =>
+      MediaQuery.sizeOf(context).height -
+      MediaQuery.viewInsetsOf(context).bottom -
+      MediaQuery.viewPaddingOf(context).bottom;
+
+  Future<void> _toggle(MenuController controller) async {
+    if (controller.isOpen) {
+      controller.close();
+      return;
+    }
+    final field = _field.currentContext!;
+    final box = field.findRenderObject()! as RenderBox;
+    if (_viewportBottom - box.localToGlobal(Offset(0, box.size.height)).dy <
+        144) {
+      await Scrollable.ensureVisible(field, alignment: 0.05);
+    }
+    if (!mounted || !field.mounted || widget.onSelected == null) return;
+    final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+    setState(() {
+      _anchorBottom = bottom;
+      _query = '';
+    });
+    controller.open(position: Offset(0, box.size.height));
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final height = (_viewportBottom - _anchorBottom - 8).clamp(96.0, 240.0);
+      final matches = widget.employees.where(
+        (employee) => employee.name.toLowerCase().contains(_query),
+      );
+      return MenuAnchor(
+        crossAxisUnconstrained: false,
+        style: MenuStyle(
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+          maximumSize: WidgetStatePropertyAll(Size(width, height)),
+        ),
+        builder: (context, controller, _) => OutlinedButton(
+          key: _field,
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: widget.onSelected == null
+              ? null
+              : () => _toggle(controller),
+          child: Row(
+            children: [
+              Expanded(child: Text(widget.selected?.name ?? 'Pilih Karyawan')),
+              const Icon(Icons.arrow_drop_down),
+            ],
+          ),
+        ),
+        menuChildren: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: TextField(
+              decoration: const InputDecoration(labelText: 'Cari karyawan'),
+              onChanged: (text) =>
+                  setState(() => _query = text.trim().toLowerCase()),
+            ),
+          ),
+          if (matches.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('Tidak ada karyawan yang cocok.'),
+            ),
+          for (final employee in matches)
+            MenuItemButton(
+              style: MenuItemButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+              ),
+              trailingIcon: employee.employeeId == widget.selected?.employeeId
+                  ? const Icon(Icons.check, semanticLabel: 'Terpilih')
+                  : null,
+              onPressed: employee.locked || widget.onSelected == null
+                  ? null
+                  : () => widget.onSelected!(employee),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(employee.name),
+                  if (employee.locked) const Text('Terkunci'),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }

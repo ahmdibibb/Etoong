@@ -106,12 +106,36 @@ Future<void> _choose(
 }) async {
   await tester.tap(find.widgetWithText(OutlinedButton, current));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(ListTile, name));
+  final item = find.widgetWithText(MenuItemButton, name);
+  await tester.ensureVisible(item);
+  await tester.tap(item);
   await tester.pumpAndSettle();
 }
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('daftar terbuka di bawah field dan bukan dialog', (tester) async {
+    await _pump(tester, const [
+      DeviceEmployee(employeeId: '1', name: 'Nina', locked: false),
+      DeviceEmployee(employeeId: '2', name: 'Budi', locked: true),
+    ]);
+    final field = find.widgetWithText(OutlinedButton, 'Pilih Karyawan');
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      tester.getTopLeft(find.byType(TextField)).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(field).dy),
+    );
+    await tester.enterText(find.byType(TextField), 'Budi');
+    await tester.pumpAndSettle();
+    expect(find.text('Nina'), findsNothing);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Budi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Terkunci'), findsOneWidget);
+    expect(tester.widget<PinPad>(find.byType(PinPad)).enabled, isFalse);
+  });
 
   testWidgets('batas percobaan PIN tidak menampilkan hitung mundur', (
     tester,
@@ -269,10 +293,10 @@ void main() {
   testWidgets('locked account is labelled without showing an active keypad', (
     tester,
   ) async {
+    await DeviceStorage().saveLastEmployee('user');
     await _pump(tester, const [
       DeviceEmployee(employeeId: 'user', name: 'Nina', locked: true),
     ]);
-    await _choose(tester, 'Nina');
     expect(
       find.text('Terkunci. Coba lagi beberapa saat lagi.'),
       findsOneWidget,

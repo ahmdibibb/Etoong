@@ -522,7 +522,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(PinPad),
-            matching: find.byIcon(Icons.check_rounded),
+            matching: find.widgetWithText(FilledButton, 'Lanjut'),
           ),
         );
       }

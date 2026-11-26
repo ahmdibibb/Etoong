@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
+import '../../../utils/date_range.dart';
 import '../../../utils/idempotency.dart';
-import '../../../utils/responsive.dart';
 import '../../pin/models/pin_models.dart';
 import '../../pin/providers/pin_providers.dart';
 import '../../pin/widgets/pin_pad.dart';
@@ -28,27 +30,30 @@ import '../widgets/cash_register_closed_dialog.dart';
 ///   ke langkah hitung uang;
 /// - bila bukti PIN ditolak (`42501`), alur kembali ke langkah PIN **tanpa
 ///   menghapus** angka, alasan, atau catatan yang sudah diisi.
-class CloseCashRegisterFlowSheet extends ConsumerStatefulWidget {
-  const CloseCashRegisterFlowSheet({super.key, required this.shift});
+class CloseCashRegisterPanel extends ConsumerStatefulWidget {
+  const CloseCashRegisterPanel({super.key, required this.shift});
 
   final CashShift shift;
 
   @override
-  ConsumerState<CloseCashRegisterFlowSheet> createState() =>
-      _CloseCashRegisterFlowSheetState();
+  ConsumerState<CloseCashRegisterPanel> createState() =>
+      _CloseCashRegisterPanelState();
 }
 
 enum _Step { pin, count, confirm, preview }
 
-class _CloseCashRegisterFlowSheetState
-    extends ConsumerState<CloseCashRegisterFlowSheet> {
+class _CloseCashRegisterPanelState
+    extends ConsumerState<CloseCashRegisterPanel> {
   final _closingController = TextEditingController();
   final _reasonController = TextEditingController();
   final _notesController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  /// Dibuat sekali saat sheet dibuka supaya retry memakai kunci yang sama.
+  /// Percobaan ulang dalam satu panel memakai kunci yang sama.
   final String _idempotencyKey = Idempotency.newKey('shift-close');
+  final _closingAt = DateRange.nowJakarta();
+  bool _hasPinInput = false;
+  bool _confirmingExit = false;
 
   _Step _step = _Step.pin;
   bool _verifyingPin = false;
@@ -83,35 +88,141 @@ class _CloseCashRegisterFlowSheetState
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomInset),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-          maxWidth: context.isTablet ? 560 : double.infinity,
-        ),
-        child: SingleChildScrollView(
+    final name = ref.watch(profileProvider).value?.fullName.trim() ?? '';
+    return PopScope<bool>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _requestClose();
+      },
+      child: Scaffold(
+        body: SafeArea(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _header(),
-              const SizedBox(height: 8),
-              if (!canWidget(ref, Perm.shiftClose))
-                _bannerBox('Anda tidak punya izin menutup kasir.')
-              else ...[
-                if (_banner != null) ...[
-                  _bannerBox(_banner!),
-                  const SizedBox(height: 8),
-                ],
-                _body(),
-              ],
+              Material(
+                color: AppColors.surfaceLight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Tutup panel',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: _submitting ? null : _requestClose,
+                        icon: const Icon(Icons.close),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          name.isEmpty ? 'Tutup Kasir' : 'Tutup Kasir • $name',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _timeLabel(
+                                  'Buka Kasir',
+                                  DateRange.toJakarta(widget.shift.openedAt),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _timeLabel('Tutup Kasir', _closingAt),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 24),
+                          _header(),
+                          const SizedBox(height: 12),
+                          if (!canWidget(ref, Perm.shiftClose))
+                            _bannerBox('Anda tidak punya izin menutup kasir.')
+                          else ...[
+                            if (_banner != null) ...[
+                              _bannerBox(_banner!),
+                              const SizedBox(height: 8),
+                            ],
+                            _body(),
+                          ],
+                          const SizedBox(height: 8),
+                          Align(
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
+                              onPressed: _submitting ? null : _requestClose,
+                              child: const Text('Batal'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _timeLabel(String label, DateTime date) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Text('${AppDateFormat.dateTimeShortId.format(date)} WIB'),
+    ],
+  );
+
+  Future<void> _requestClose() async {
+    if (_submitting || _confirmingExit) return;
+    if (_hasPinInput ||
+        _closingController.text.isNotEmpty ||
+        _reasonController.text.isNotEmpty ||
+        _notesController.text.isNotEmpty) {
+      _confirmingExit = true;
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: const Text('Batalkan Tutup Kasir?'),
+          content: const Text('Isian yang sudah diketik tidak akan disimpan.'),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Lanjutkan'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Buang isian'),
+            ),
+          ],
+        ),
+      );
+      _confirmingExit = false;
+      if (discard != true) return;
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   Widget _header() {
@@ -125,28 +236,9 @@ class _CloseCashRegisterFlowSheetState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: const Text(
-                'Tutup kasir',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Fleksibel: pada skala teks 2.0 label ini bisa lebih lebar dari
-            // sisa ruang dan dulu menjepit judul sampai beberapa baris.
-            Flexible(
-              child: Text(
-                'Langkah $stepIndex dari 4',
-                textAlign: TextAlign.end,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-          ],
+        Text(
+          'Langkah $stepIndex dari 4',
+          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
         ),
         const SizedBox(height: 2),
         Text(
@@ -197,11 +289,12 @@ class _CloseCashRegisterFlowSheetState
       children: [
         const SizedBox(height: 8),
         const Text(
-          'Masukkan PIN Anda untuk menutup kasir.',
-          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          'Masukkan PIN untuk verifikasi',
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
         PinPad(
+          onHasInputChanged: (value) => _hasPinInput = value,
           submitOnComplete: true,
           isLoading: _verifyingPin,
           statusMessage: _pinError,
@@ -315,6 +408,9 @@ class _CloseCashRegisterFlowSheetState
             children: [
               Expanded(
                 child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   onPressed: () => setState(() {
                     _step = _Step.pin;
                     _banner = null;
@@ -326,6 +422,9 @@ class _CloseCashRegisterFlowSheetState
               Expanded(
                 flex: 2,
                 child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   onPressed: _toConfirm,
                   child: const Text('Lanjut ke konfirmasi'),
                 ),

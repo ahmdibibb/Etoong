@@ -1531,6 +1531,82 @@ pad (T1–T8). `antislop` dan `ui-ux-pro-max` dipakai untuk tampilan T2–T3 dan
 T5–T8: hierarki satu/dua kolom, keadaan kosong/galat, label pencarian, dan
 konfirmasi sebelum tindakan yang mengakhiri sesi.
 
+## H3R-d tampilan pemilih karyawan, PIN pad, dan panel Tutup Kasir
+
+Fase A, 27 November 2026. Diimplementasi dan diverifikasi lokal; build belum
+dirilis. Flutter, tes, dan dokumen saja. Migration, SQL, Edge Function, dan alur
+bisnis tidak diubah.
+
+| Gate lokal | Baseline H3R-c | Hasil H3R-d |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 1.428 lulus, 18 dilewati | 1.435 lulus, 18 dilewati, 0 gagal |
+| `npm test` melalui Git Bash | Exit 0 | Exit 0: analyzer 0 isu, redaction guard lulus, 1.435 lulus, 18 dilewati. |
+| `npm --prefix supabase/tests run test:pglite` | 565/565 | 565/565, 0 gagal atau dilewati |
+| `npm run test:functions` | 62/62 | 62/62, 0 gagal atau dilewati |
+| `npm --prefix supabase/tests run build:fresh` | 52 sumber, 42 tabel, 206 fungsi | Sama; cek 79 RPC Flutter dan 23 konstanta tabel. Snapshot identik setelah normalisasi CRLF. |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus: buka, status aktif, jual, pesanan tersimpan, stok, ledger. |
+| `git diff --check` | Bersih | Exit 0. |
+
+`build:fresh` dan `smoke:fresh` dijalankan di salinan di luar repo. Tidak ada
+perubahan di `supabase/`.
+
+**Pemilih karyawan.** `showDialog` diganti `MenuAnchor` berjangkar tepat di
+bawah field, selebar field, bertinggi terbatas, dan bisa digulir. Pencarian
+bisa diketik, pilihan ditandai ikon centang, dan akun Terkunci tampil tetapi
+tidak bisa dipilih. Memilih nama mengosongkan PIN dan memindahkan fokus ke
+digit pertama. Pilihan terakhir, teks PIN awal, daftar kosong, dan muat ulang
+tetap seperti H3R-c.
+
+**PIN pad.** Baris bawah selalu `C | 0 | ⌫`. Hapus semua dan hapus digit
+nonaktif saat PIN kosong atau loading. Mode `submitOnComplete` tidak lagi
+memakai tombol kirim dan menampilkan loading di area status. Mode manual
+memakai tombol lebar Lanjut yang aktif saat PIN lengkap. Pemakai `PinPad(`
+yang diperiksa: `device_login_screen.dart`, `close_cash_register_panel.dart`,
+`lock_host.dart`, `void_pin_prompt.dart`, `attendance_clock_sheet.dart`, dan
+`pin_pad_sheet.dart`. Mode otomatis tetap untuk masuk, buka kunci, Tutup Kasir,
+void, dan bukti PIN aktor.
+
+**Panel Tutup Kasir.** `showCloseCashier` sekarang memakai panel yang sama
+untuk semua pintu. Tablet lebar ≥600 memakai dialog tengah maksimal 720,
+tinggi hampir penuh, sudut membulat; HP memakai halaman penuh. Tidak bisa
+ditutup dengan geser atau ketuk luar. X dan Batal menutup; Back Android
+meminta konfirmasi bila sudah ada isian. Panel menampilkan X di kiri,
+`Tutup Kasir • [nama pengguna aktif]`, kolom Buka Kasir/Tutup Kasir dengan
+tanggal dan jam Indonesia, prompt PIN, PIN pad terpusat, dan indikator langkah.
+Langkah PIN, hitung uang, konfirmasi, pratinjau, dan hasil sukses `true` tetap.
+Rename: `close_cash_register_flow_sheet.dart` → `close_cash_register_panel.dart`,
+kelas `CloseCashRegisterFlowSheet` → `CloseCashRegisterPanel`. Tidak ada rename
+lain.
+
+**Bukti merah.** Uji pertama gagal pada lima skenario: pemilih masih membuka
+dialog, baris bawah PIN pad belum `C | 0 | ⌫`, tombol manual belum lebar, panel
+masih bottom sheet, dan judul/waktu panel belum ada. Gate akhir juga menangkap
+dua regresi: PIN pad manual meluber 18 px pada 844×390 skala 2.0 saat tombol
+Lanjut ditambahkan, dan scroll internal PIN pad memicu assertion semantik pada
+dialog void. Keduanya diperbaiki dengan mempertahankan host scroll yang sudah
+ada, bukan menambah scroll di dalam PIN pad.
+
+**Hijau.** Tes baru memeriksa posisi menu di bawah field, pencarian, akun
+Terkunci nonaktif, reset PIN saat memilih nama, urutan `C | 0 | ⌫`, keadaan
+nonaktif saat kosong/loading, kedua mode kirim, panel HP/tablet, ukuran dialog,
+judul dan dua kolom waktu, geser dan ketuk luar tidak menutup, X/Batal, Back
+dengan konfirmasi, serta hasil `true` setelah penutupan berhasil.
+
+**Layout widget.** `employee_pin_login_layout_test.dart`,
+`h1b_pin_layout_test.dart`, dan `cashier_session_exit_layout_test.dart`
+masing-masing memeriksa 360×800, 800×360, 800×1280, dan 1280×800 pada skala
+teks 1.0, 1.5, dan 2.0. Lulus 36/36 tanpa overflow. Tes panel juga memakai
+390×844 dan 800×1280. Target sentuh yang diuji minimal 48×48 dp.
+
+**Belum diverifikasi.** Hosted, perangkat nyata, printer, UAT, dan konkurensi
+antarklien. Tidak ada commit, push, atau akses hosted pada paket ini.
+
+**Skill.** `brainstorming` untuk memastikan brief tampilan tidak mengubah alur;
+`ponytail` untuk diff terkecil dan memakai ulang roster/dialog yang ada;
+`antislop` untuk teks Indonesia polos; `ui-ux-pro-max` untuk menu berjangkar,
+susunan PIN pad, dan panel responsif.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.

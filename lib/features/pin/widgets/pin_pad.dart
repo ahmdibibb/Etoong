@@ -15,6 +15,8 @@ class PinPad extends StatefulWidget {
   final bool submitOnComplete;
   final String? statusMessage;
   final VoidCallback? onStatusShown;
+  final FocusNode? firstDigitFocus;
+  final ValueChanged<bool>? onHasInputChanged;
 
   const PinPad({
     super.key,
@@ -26,6 +28,8 @@ class PinPad extends StatefulWidget {
     this.submitOnComplete = false,
     this.statusMessage,
     this.onStatusShown,
+    this.firstDigitFocus,
+    this.onHasInputChanged,
   });
 
   @override
@@ -57,7 +61,9 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(covariant PinPad oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.statusMessage != null && oldWidget.statusMessage == null) {
+    if (widget.statusMessage != null &&
+        oldWidget.statusMessage == null &&
+        !MediaQuery.disableAnimationsOf(context)) {
       _triggerShake();
     }
   }
@@ -80,6 +86,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
     // Pesan lama hilang begitu pengguna mulai mengetik lagi.
     if (widget.statusMessage != null) widget.onStatusShown?.call();
     setState(() => _pin += digit);
+    widget.onHasInputChanged?.call(true);
     if (widget.submitOnComplete && _pin.length == widget.maxLength) {
       _onSubmitPressed();
     }
@@ -89,6 +96,13 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
     if (!_acceptsInput) return;
     if (_pin.isEmpty) return;
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
+    widget.onHasInputChanged?.call(_pin.isNotEmpty);
+  }
+
+  void _clear() {
+    if (!_acceptsInput || _pin.isEmpty) return;
+    setState(() => _pin = '');
+    widget.onHasInputChanged?.call(false);
   }
 
   Future<void> _onSubmitPressed() async {
@@ -99,6 +113,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
       _pin = '';
       _submitting = true;
     });
+    widget.onHasInputChanged?.call(false);
     try {
       await widget.onPinSubmitted(pin);
     } finally {
@@ -119,6 +134,21 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             _buildStatus(),
             const SizedBox(height: 16),
             _buildKeypad(),
+            if (!widget.submitOnComplete) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: _acceptsInput && _pin.length >= widget.minLength
+                      ? _onSubmitPressed
+                      : null,
+                  child: const Text('Lanjut'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -182,7 +212,16 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
     final message = widget.statusMessage;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 20),
-      child: message != null
+      child: _busy
+          ? Semantics(
+              label: 'Memeriksa PIN',
+              liveRegion: true,
+              child: const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : message != null
           ? Semantics(
               liveRegion: true,
               child: Text(
@@ -208,7 +247,8 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   }
 
   Widget _buildKeypad() {
-    final canSubmit = _pin.length >= widget.minLength && _acceptsInput;
+    final canErase = _pin.isNotEmpty && _acceptsInput;
+    final eraseColor = canErase ? AppColors.textPrimary : AppColors.textMuted;
 
     return Column(
       children: [
@@ -222,16 +262,13 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
           children: [
             Expanded(
               child: _buildKeypadButton(
-                label: 'Hapus digit',
-                onTap: _pin.isNotEmpty && _acceptsInput
-                    ? _onDeletePressed
-                    : null,
-                child: Icon(
-                  Icons.backspace_outlined,
-                  color: _pin.isNotEmpty
-                      ? AppColors.textSecondary
-                      : AppColors.textMuted,
-                  size: 22,
+                label: 'Hapus semua',
+                onTap: canErase ? _clear : null,
+                child: ExcludeSemantics(
+                  child: Text(
+                    'C',
+                    style: TextStyle(fontSize: 20, color: eraseColor),
+                  ),
                 ),
               ),
             ),
@@ -239,33 +276,15 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             Expanded(child: _buildDigitButton('0')),
             const SizedBox(width: 10),
             Expanded(
-              child: widget.submitOnComplete
-                  ? (_busy
-                        ? const Center(child: CircularProgressIndicator())
-                        : const SizedBox.shrink())
-                  : _buildKeypadButton(
-                      label: 'Kirim PIN',
-                      onTap: canSubmit ? _onSubmitPressed : null,
-                      backgroundColor: canSubmit
-                          ? AppColors.goldBase
-                          : AppColors.surfaceLight,
-                      child: _busy
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              Icons.check_rounded,
-                              color: canSubmit
-                                  ? Colors.white
-                                  : AppColors.textMuted,
-                              size: 26,
-                            ),
-                    ),
+              child: _buildKeypadButton(
+                label: 'Hapus digit',
+                onTap: canErase ? _onDeletePressed : null,
+                child: Icon(
+                  Icons.backspace_outlined,
+                  color: eraseColor,
+                  size: 22,
+                ),
+              ),
             ),
           ],
         ),
@@ -288,6 +307,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
   Widget _buildDigitButton(String digit) {
     return _buildKeypadButton(
+      focusNode: digit == '1' ? widget.firstDigitFocus : null,
       onTap: _acceptsInput ? () => _onDigitPressed(digit) : null,
       child: Text(
         digit,
@@ -303,16 +323,18 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   Widget _buildKeypadButton({
     required VoidCallback? onTap,
     required Widget child,
-    Color? backgroundColor,
+    FocusNode? focusNode,
     String? label,
   }) {
     final button = Material(
-      color: backgroundColor ?? AppColors.surface,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: InkWell(
         onTap: onTap,
+        focusNode: focusNode,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         splashColor: AppColors.goldBase.withValues(alpha: 0.1),
+        focusColor: AppTheme.primarySurface,
         child: Container(
           height: 56,
           decoration: BoxDecoration(

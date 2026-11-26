@@ -117,7 +117,7 @@ P0.T1 menyelaraskan Blueprint dan PRD dengan keputusan ini. Perilaku saat ini ti
 ## 4. Peta paket dan urutan
 
 ```text
-P0 -> H1 -> H2 -> H3 -> H3R-a -> H3R-b -> H3R-c -> Detail karyawan -> H4 -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
+P0 -> H1 -> H2 -> H3 -> H3R-a -> H3R-b -> H3R-c -> H3R-d -> Detail karyawan -> H4 -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
 ```
 
 Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu, selagi data masih data uji. PO boleh menukar urutan selama kolom "Bergantung pada" dihormati. Contohnya, L1 bisa dikerjakan sebelum H5, karena L1 tidak bergantung pada H5.
@@ -131,6 +131,7 @@ Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu,
 | **H3R-a** | Laci bersama di server | 4.2, 5.3–5.5 | Migration | H3 | Sedang |
 | **H3R-b** | Alur laci bersama di aplikasi | 3.5, 3.6, 5.3–5.5 | Tidak | H3R-a | Sedang |
 | **H3R-c** | Masuk PIN dan Keluar Kasir | Revisi 6, 3.2, 3.5, 3.6 | Tidak | H3R-b | Sedang |
+| **H3R-d** | Tampilan pemilih karyawan, PIN pad, dan panel Tutup Kasir | Revisi 6, 3.2, 3.5, 3.6 | Tidak | H3R-c | Sedang |
 | **Detail karyawan** | Posisi, no. ponsel, NIP otomatis, email kontak | Dipaketkan setelah H3R-c | Belum ditentukan | H3R-c | Belum ditentukan |
 | **H4** | Register per perangkat, penjagaan tulis laci, dan daftar masuk | 4.2, 5.3 | Migration + Edge Function | H3R-c | Sedang |
 | **H5** | Kode pasang perangkat | 4.1 tahap B | Migration + Edge Function baru | H2 | Besar |
@@ -337,6 +338,28 @@ Dialog input Perangkat dipakai ulang dari `device_input_dialog.dart`.
 **Di luar lingkup H3R-c:** perubahan server H4, dashboard lintas cabang L2,
 PIN luring PK-09, dan paket berikutnya, **Detail karyawan**: posisi, no. ponsel,
 NIP otomatis, dan email kontak.
+
+**H3R-d: Flutter, tampilan pemilih karyawan, PIN pad, dan panel Tutup Kasir (diimplementasi lokal, belum dirilis)**
+
+Fase A. Flutter, tes, dan dokumen saja. Tidak ada migration, SQL, Edge Function,
+atau perubahan alur bisnis.
+
+- [x] **H3R-d.T1** Pemilih karyawan menjadi menu berjangkar tepat di bawah field, selebar field, bertinggi terbatas, dan bisa digulir. Pencarian bisa diketik; pilihan ditandai; akun Terkunci tampil tetapi tidak bisa dipilih. Memilih nama memindahkan fokus ke PIN pad dan mengosongkan PIN. Pilihan terakhir, teks PIN awal, daftar kosong, dan muat ulang tetap.
+- [x] **H3R-d.T2** Baris bawah PIN pad selalu `C | 0 | ⌫`. Hapus semua dan hapus digit nonaktif saat PIN kosong atau loading. Mode `submitOnComplete` tanpa tombol kirim, loading di area status; mode manual memakai tombol lebar Lanjut yang aktif saat PIN lengkap.
+- [x] **H3R-d.T3** Semua pintu Tutup Kasir memakai panel yang sama lewat `showCloseCashier`. Tablet lebar ≥600 memakai dialog tengah maksimal 720 dengan tinggi hampir penuh dan sudut membulat; HP memakai halaman penuh. Tidak bisa ditutup dengan geser atau ketuk luar; X/Batal menutup, Back Android meminta konfirmasi bila sudah ada isian. Panel menampilkan X di kiri, `Tutup Kasir • [nama pengguna aktif]`, kolom Buka Kasir/Tutup Kasir dengan tanggal dan jam Indonesia, prompt PIN, PIN pad terpusat, dan indikator langkah. Langkah PIN, hitung uang, konfirmasi, pratinjau, dan hasil sukses `true` tetap.
+
+Rename: `close_cash_register_flow_sheet.dart` → `close_cash_register_panel.dart`,
+kelas `CloseCashRegisterFlowSheet` → `CloseCashRegisterPanel`. Perannya bukan lagi
+sheet. Tidak ada rename lain.
+
+**Pemakai `PinPad(` yang diperiksa:** `device_login_screen.dart`,
+`close_cash_register_panel.dart`, `lock_host.dart`, `void_pin_prompt.dart`,
+`attendance_clock_sheet.dart`, dan `pin_pad_sheet.dart`. Mode otomatis tetap
+untuk masuk, buka kunci, Tutup Kasir, void, dan bukti PIN aktor; pembuatan,
+penggantian, dan pemulihan PIN tetap manual.
+
+**Di luar lingkup H3R-d:** status laci, aturan Keluar Kasir, payload, server,
+dan paket H4.
 
 ---
 
@@ -553,6 +576,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H3R-a | Selesai (server; migration deployed; hosted smoke) | [Bukti lokal](QUALITY.md#h3r-a-laci-bersama-di-server-fase-a); hosted `shared-register-shift` 9/9, `pk06c` 9/9, `h3` 6/6, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 10/10 | Ya: `20261128000000` | 26 November 2026 | [Paket review](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md); migration server sudah di `Etoong Dev`, smoke hosted 9/9 di toko permanen `QA Laci Bersama` (residu append-only dicatat). **Build aplikasi H3R-b diimplementasi lokal, belum dirilis.** `hosted_v2_register_test.mjs` disimpan hanya untuk database uji sekali pakai. |
 | H3R-b | Diimplementasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-b-laci-bersama-di-flutter) | n/a | 26 November 2026 | Fase A saja. Rilis setelah migration H3R-a yang sudah terpasang di `Etoong Dev`. |
 | H3R-c | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-c-masuk-pin-dan-keluar-kasir) | n/a | 26 November 2026 | 1.428 lulus, 18 dilewati; 24 kombinasi layout baru lulus. Kontrak H3R-a tetap. |
+| H3R-d | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-d-tampilan-pemilih-karyawan-pin-pad-dan-panel-tutup-kasir) | n/a | 27 November 2026 | 1.435 lulus, 18 dilewati; 36 kombinasi layout lulus. Flutter, tes, dan dokumen saja. Rename panel Tutup Kasir. |
 | Detail karyawan | Berikutnya setelah H3R-c | | | | Posisi, no. ponsel, NIP otomatis, email kontak. |
 | H4 | Belum | | Belum | | |
 | H5 | Belum | | Belum | | |

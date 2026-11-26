@@ -13,7 +13,7 @@ import '../../lock/providers/lock_provider.dart';
 import '../models/cash_shift.dart';
 import '../providers/cash_register_status_provider.dart';
 import '../providers/cash_shift_providers.dart';
-import '../screens/close_cash_register_flow_sheet.dart';
+import '../screens/close_cash_register_panel.dart';
 
 Future<void> showOpenCashier(BuildContext context, WidgetRef ref) async {
   if (!ref.read(canProvider(Perm.shiftOpen)) || ref.read(isOfflineProvider)) {
@@ -53,12 +53,28 @@ Future<void> showOpenCashier(BuildContext context, WidgetRef ref) async {
 }
 
 Future<bool> showCloseCashier(BuildContext context, CashShift shift) async {
-  return await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
-        builder: (_) => CloseCashRegisterFlowSheet(shift: shift),
+  final panel = CloseCashRegisterPanel(shift: shift);
+  if (MediaQuery.sizeOf(context).width >= 600) {
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => Dialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 16,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              width: 720,
+              height: MediaQuery.sizeOf(context).height - 32,
+              child: panel,
+            ),
+          ),
+        ) ==
+        true;
+  }
+  return await Navigator.of(context, rootNavigator: true).push<bool>(
+        MaterialPageRoute(fullscreenDialog: true, builder: (_) => panel),
       ) ==
       true;
 }

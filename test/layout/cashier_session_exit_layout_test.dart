@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import '../widgets/branch_navigation_test.dart' show navigationOverrides;
 
@@ -25,7 +26,10 @@ final _open = CashShift(
 );
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await initializeDateFormatting('id_ID');
+  });
   for (final size in const [
     Size(360, 800),
     Size(800, 360),
@@ -132,6 +136,32 @@ void main() {
           await target(find.widgetWithText(FilledButton, action));
           await target(find.widgetWithText(TextButton, 'Batal'), tap: true);
         }
+
+        await pump(
+          Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showCloseCashier(context, _open),
+                child: const Text('Buka panel'),
+              ),
+            ),
+          ),
+          CashRegisterMode.open,
+        );
+        await tester.tap(find.text('Buka panel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tutup Kasir • Pemilik Toko'), findsOneWidget);
+        expect(find.text('Buka Kasir'), findsOneWidget);
+        expect(find.text('Tutup Kasir'), findsOneWidget);
+        expect(find.text('Masukkan PIN untuk verifikasi'), findsOneWidget);
+        await target(find.byTooltip('Tutup panel'));
+        await target(find.widgetWithText(InkWell, '0'));
+        await target(find.byTooltip('Hapus semua'));
+        await target(find.byTooltip('Hapus digit'));
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byTooltip('Tutup panel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tutup Kasir • Pemilik Toko'), findsNothing);
 
         await pump(const SettingsScreen(), CashRegisterMode.closed);
         await target(find.widgetWithText(ListTile, 'Keluar'), tap: true);

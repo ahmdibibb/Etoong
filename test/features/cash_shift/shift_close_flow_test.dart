@@ -9,7 +9,7 @@ import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/models/shift_close_report.dart';
 import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
-import 'package:etoong/features/cash_shift/screens/close_cash_register_flow_sheet.dart';
+import 'package:etoong/features/cash_shift/screens/close_cash_register_panel.dart';
 import 'package:etoong/features/cash_shift/widgets/cash_register_actions.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/pin/models/pin_models.dart';
@@ -17,6 +17,7 @@ import 'package:etoong/features/pin/providers/pin_providers.dart';
 import 'package:etoong/features/pin/repositories/pin_repository.dart';
 import 'package:etoong/features/pin/widgets/pin_pad.dart';
 import 'package:etoong/models/store_member.dart';
+import 'package:etoong/models/profile.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
@@ -152,8 +153,10 @@ Future<_FakeActions> _pump(
   StoreAccessNotifier Function()? access,
   _ExitAuth? exitAuth,
   bool registerOpen = false,
+  Size size = const Size(430, 1200),
+  ValueChanged<bool>? onResult,
 }) async {
-  tester.view.physicalSize = const Size(430, 1200);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -166,6 +169,14 @@ Future<_FakeActions> _pump(
       overrides: [
         storeAccessProvider.overrideWith(access ?? _OwnerAccess.new),
         currentUserIdProvider.overrideWithValue(userId),
+        profileProvider.overrideWith(
+          (_) async => Profile(
+            id: userId,
+            fullName: 'Nina Kasir',
+            email: '',
+            createdAt: DateTime(2026),
+          ),
+        ),
         pinRepositoryProvider.overrideWithValue(pin ?? _FakePinRepository()),
         shiftSummaryProvider('sh-1').overrideWith((ref) async => _shift()),
         cashShiftActionsProvider.overrideWith(() => fakeActions),
@@ -187,12 +198,13 @@ Future<_FakeActions> _pump(
               child: ElevatedButton(
                 onPressed: exitAuth != null
                     ? () => leaveCashier(context, ref)
-                    : () => showModalBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (_) =>
-                            CloseCashRegisterFlowSheet(shift: sheetShift),
-                      ),
+                    : () async {
+                        final result = await showCloseCashier(
+                          context,
+                          sheetShift,
+                        );
+                        onResult?.call(result);
+                      },
                 child: const Text('buka'),
               ),
             ),
@@ -268,6 +280,59 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
+  for (final size in [const Size(390, 844), const Size(800, 1280)]) {
+    testWidgets('Tutup Kasir memakai panel pada $size', (tester) async {
+      bool? result;
+      await _pump(tester, size: size, onResult: (value) => result = value);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        find.byType(Dialog),
+        size.width >= 600 ? findsOneWidget : findsNothing,
+      );
+      final panelSize = tester.getSize(find.byType(CloseCashRegisterPanel));
+      if (size.width >= 600) {
+        expect(panelSize.width, lessThanOrEqualTo(720));
+        expect(panelSize.height, greaterThanOrEqualTo(size.height * 0.9));
+      } else {
+        expect(panelSize.width, size.width);
+      }
+      expect(find.text('Tutup Kasir • Nina Kasir'), findsOneWidget);
+      expect(find.text('Buka Kasir'), findsOneWidget);
+      expect(find.text('Tutup Kasir'), findsOneWidget);
+      expect(find.textContaining('WIB'), findsNWidgets(2));
+      await tester.drag(
+        find.text('Tutup Kasir • Nina Kasir'),
+        const Offset(0, 300),
+      );
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+      await tester.tap(find.byTooltip('Tutup panel'));
+      await tester.pumpAndSettle();
+      expect(result, isFalse);
+    });
+  }
+
+  testWidgets('Back meminta konfirmasi setelah ada isian', (tester) async {
+    bool? result;
+    await _pump(tester, onResult: (value) => result = value);
+    await tester.tap(find.widgetWithText(InkWell, '1'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Batalkan Tutup Kasir?'), findsOneWidget);
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CloseCashRegisterPanel), findsOneWidget);
+    expect(result, isNull);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buang isian'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CloseCashRegisterPanel), findsNothing);
+    expect(result, isFalse);
+  });
+
   testWidgets('Keluar Kasir membatalkan tanpa membuka alur tutup', (
     tester,
   ) async {
@@ -276,7 +341,7 @@ void main() {
     expect(find.text('Yakin mau keluar?'), findsOneWidget);
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
-    expect(find.byType(CloseCashRegisterFlowSheet), findsNothing);
+    expect(find.byType(CloseCashRegisterPanel), findsNothing);
     expect(auth.exits, 0);
   });
 
@@ -313,17 +378,17 @@ void main() {
       find.textContaining('Tutup kasir dulu sebelum keluar.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Tutup Kasir'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
     await tester.pumpAndSettle();
     expect(auth.exits, 0);
     await _enterPin(tester);
     await _fillAndPreview(tester, closingCash: '300000');
-    await tester.tap(find.text('Tutup Kasir'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
     await tester.pumpAndSettle();
     expect(auth.exits, 0);
     await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
-    expect(find.byType(CloseCashRegisterFlowSheet), findsNothing);
+    expect(find.byType(CloseCashRegisterPanel), findsNothing);
     expect(auth.exits, 1);
   });
 
@@ -421,7 +486,7 @@ void main() {
       expect(actions.previewCalls, 1);
       expect(actions.closeCalls, 0);
       expect(find.text('Pratinjau laporan'), findsOneWidget);
-      expect(find.text('Tutup Kasir'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Tutup Kasir'), findsOneWidget);
     });
   });
 
@@ -448,7 +513,7 @@ void main() {
 
       await _enterPin(tester);
       await _fillAndPreview(tester, closingCash: '$_expectedCash');
-      await tester.tap(find.text('Tutup Kasir'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
       await tester.pumpAndSettle();
 
       expect(actions.closeCalls, 1);
@@ -483,7 +548,7 @@ void main() {
 
       await _enterPin(tester);
       await _fillAndPreview(tester, closingCash: '$_expectedCash');
-      await tester.tap(find.text('Tutup Kasir'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Angka final berbeda'), findsOneWidget);
@@ -512,7 +577,7 @@ void main() {
 
       await _enterPin(tester);
       await _fillAndPreview(tester, closingCash: '$_expectedCash');
-      await tester.tap(find.text('Tutup Kasir'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
       await tester.pumpAndSettle();
 
       expect(find.text('Cetak thermal'), findsNothing);
@@ -550,7 +615,7 @@ void main() {
         closingCash: '290000',
         reason: 'Uang kurang',
       );
-      await tester.tap(find.text('Tutup Kasir'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
       await tester.pumpAndSettle();
 
       // Kembali ke langkah hitung uang; angka tidak dihapus.
@@ -593,7 +658,7 @@ void main() {
         closingCash: '290000',
         reason: 'Uang kurang',
       );
-      await tester.tap(find.text('Tutup Kasir'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
       await tester.pumpAndSettle();
 
       expect(find.text('Verifikasi PIN'), findsOneWidget);
@@ -633,7 +698,7 @@ void main() {
 
       await _enterPin(tester);
       await _fillAndPreview(tester, closingCash: '$_expectedCash');
-      await tester.tap(find.text('Tutup Kasir'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tutup Kasir'));
       await tester.pumpAndSettle();
 
       expect(find.text('Pratinjau laporan'), findsOneWidget);

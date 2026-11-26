@@ -228,7 +228,11 @@ Future<void> _tapDigits(
     await tester.tap(find.text(digit).last);
     await tester.pump();
   }
-  if (!automatic) await tester.tap(find.byIcon(Icons.check_rounded).last);
+  if (!automatic) {
+    final next = find.widgetWithText(FilledButton, 'Lanjut').last;
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -402,7 +406,7 @@ void main() {
         for (final scale in _scales) {
           await _pump(
             tester,
-            PinPad(onPinSubmitted: (_) {}),
+            SingleChildScrollView(child: PinPad(onPinSubmitted: (_) {})),
             size,
             textScale: scale,
           );

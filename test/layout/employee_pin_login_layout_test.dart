@@ -96,19 +96,20 @@ void main() {
         }
 
         await target(picker, tap: true);
-        await target(find.widgetWithText(ListTile, _employee.name), tap: true);
+        await target(
+          find.widgetWithText(MenuItemButton, _employee.name),
+          tap: true,
+        );
         expect(find.text('PIN awal: 123456'), findsOneWidget);
         await target(find.widgetWithText(InkWell, '6'));
         await target(
           find.widgetWithText(OutlinedButton, _employee.name),
           tap: true,
         );
-        await target(find.widgetWithText(ListTile, _locked.name), tap: true);
-        expect(
-          find.text('Terkunci. Coba lagi beberapa saat lagi.'),
-          findsOneWidget,
-        );
-        expect(tester.widget<PinPad>(pin).enabled, isFalse);
+        final locked = find.widgetWithText(MenuItemButton, _locked.name);
+        await target(locked);
+        expect(tester.widget<MenuItemButton>(locked).onPressed, isNull);
+        expect(find.text('Terkunci'), findsOneWidget);
 
         await pump([
           _employee,
@@ -124,7 +125,10 @@ void main() {
         await target(search);
         await tester.enterText(search, 'Karyawan 19');
         await tester.pumpAndSettle();
-        await target(find.widgetWithText(ListTile, 'Karyawan 19'), tap: true);
+        await target(
+          find.widgetWithText(MenuItemButton, 'Karyawan 19'),
+          tap: true,
+        );
 
         await pump([]);
         expect(find.text('Belum ada karyawan di cabang ini.'), findsOneWidget);
@@ -132,7 +136,10 @@ void main() {
 
         await pump([_employee], offline: true);
         await target(picker, tap: true);
-        await target(find.widgetWithText(ListTile, _employee.name), tap: true);
+        await target(
+          find.widgetWithText(MenuItemButton, _employee.name),
+          tap: true,
+        );
         expect(
           find.text('Sambungkan perangkat ke internet untuk masuk.'),
           findsOneWidget,

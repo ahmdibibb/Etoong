@@ -114,8 +114,10 @@ void _keypadTargets(WidgetTester tester) {
     of: find.byType(PinPad),
     matching: find.byType(InkWell),
   );
-  final automatic = tester.widget<PinPad>(find.byType(PinPad)).submitOnComplete;
-  final count = automatic ? 11 : 12;
+  final count =
+      tester.widget<PinPad>(find.byType(PinPad).first).submitOnComplete
+      ? 12
+      : 13;
   expect(targets, findsNWidgets(count));
   for (var i = 0; i < count; i++) {
     _target(tester, targets.at(i));
@@ -251,7 +253,7 @@ void main() {
         final picker = find.widgetWithText(OutlinedButton, 'Pilih Karyawan');
         _target(tester, picker);
         await _open(tester, picker);
-        await _open(tester, find.widgetWithText(ListTile, _name));
+        await _open(tester, find.widgetWithText(MenuItemButton, _name));
         expect(find.text('PIN awal: 123456'), findsOneWidget);
         _keypadTargets(tester);
         expect(find.text('Pilih nama lain'), findsNothing);
