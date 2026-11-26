@@ -31,6 +31,9 @@ String? checkoutRegisterShiftBlockReason({
       shift.storeId != register.storeId) {
     return 'Buka kasir dulu sebelum menerima pembayaran.';
   }
+  if (shift.openedBy != userId) {
+    return 'Tutup kasir dulu untuk mulai kasir baru.';
+  }
   return null;
 }
 

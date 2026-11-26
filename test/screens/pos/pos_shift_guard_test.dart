@@ -62,7 +62,7 @@ void main() {
     );
   });
 
-  test('checkout berjalan di laci yang dibuka orang lain', () async {
+  test('checkout tidak berjalan di laci yang dibuka orang lain', () async {
     var checkoutCalls = 0;
     final reason = checkoutRegisterShiftBlockReason(
       register: register(),
@@ -75,8 +75,8 @@ void main() {
       checkout: () async => checkoutCalls += 1,
     );
 
-    expect(reason, isNull);
-    expect(proceeded, isTrue);
-    expect(checkoutCalls, 1);
+    expect(reason, isNotNull);
+    expect(proceeded, isFalse);
+    expect(checkoutCalls, 0);
   });
 }

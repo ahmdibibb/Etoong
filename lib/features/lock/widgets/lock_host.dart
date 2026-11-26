@@ -22,11 +22,13 @@ class LockHost extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     this.enabled = true,
+    this.allowManualLock = false,
     this.guardRestoredSession = false,
   });
 
   final Widget child;
   final bool enabled;
+  final bool allowManualLock;
   final bool guardRestoredSession;
 
   @override
@@ -124,7 +126,7 @@ class _LockHostState extends ConsumerState<LockHost>
     final pending = startup.isLoading || startup.hasError;
     final locked =
         (startup.value == true && !_startupUnlocked) ||
-        (ref.watch(lockProvider) && widget.enabled);
+        (ref.watch(lockProvider) && (widget.enabled || widget.allowManualLock));
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _restart(),
@@ -197,6 +199,7 @@ class _LockOverlayState extends ConsumerState<_LockOverlay> {
   }
 
   Future<void> _unlock(String pin) async {
+    if (_loading) return;
     setState(() {
       _loading = true;
       _status = null;
@@ -235,7 +238,7 @@ class _LockOverlayState extends ConsumerState<_LockOverlay> {
           // Still sign out. A revoked device token cannot fetch the roster.
         }
         container.invalidate(deviceTokenProvider);
-        await _switchUser();
+        await _switchUser(revoked: true);
       } else {
         setState(() => _status = 'Tidak dapat memeriksa PIN. Coba lagi.');
       }
@@ -248,8 +251,14 @@ class _LockOverlayState extends ConsumerState<_LockOverlay> {
     }
   }
 
-  Future<void> _switchUser() async {
-    if (!mounted) return;
+  Future<void> _switchUser({bool revoked = false}) async {
+    if (!mounted ||
+        (!revoked &&
+            (_loading ||
+                ref.read(isOfflineProvider) ||
+                ref.read(deviceTokenProvider).asData?.value == null))) {
+      return;
+    }
     setState(() => _loading = true);
     try {
       await ref.read(authNotifierProvider.notifier).signOut();
@@ -265,6 +274,7 @@ class _LockOverlayState extends ConsumerState<_LockOverlay> {
   Widget build(BuildContext context) {
     final name = ref.watch(profileProvider).value?.fullName ?? 'Pengguna';
     final offline = ref.watch(isOfflineProvider);
+    final canSwitch = ref.watch(deviceTokenProvider).asData?.value != null;
     final until = _lockedUntil;
     final seconds = until?.difference(DateTime.now()).inSeconds ?? 0;
 
@@ -301,22 +311,27 @@ class _LockOverlayState extends ConsumerState<_LockOverlay> {
                 else
                   PinPad(
                     onPinSubmitted: _unlock,
+                    submitOnComplete: true,
                     isLoading: _loading,
                     statusMessage: _status,
                   ),
                 if (_status != null && (offline || until != null))
                   Text(_status!, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: offline || _loading ? null : _switchUser,
-                  child: const Text('Ganti pengguna'),
-                ),
-                if (offline)
-                  const Text(
-                    'Ganti pengguna butuh koneksi.',
-                    textAlign: TextAlign.center,
+                if (canSwitch) ...[
+                  const SizedBox(height: 12),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: offline || _loading ? null : _switchUser,
+                    child: const Text('Ganti pengguna'),
                   ),
+                  if (offline)
+                    const Text(
+                      'Ganti pengguna butuh koneksi.',
+                      textAlign: TextAlign.center,
+                    ),
+                ],
               ],
             ),
           ),

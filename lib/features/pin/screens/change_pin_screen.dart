@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/app_error_message.dart';
 import '../../cash_shift/widgets/cash_register_actions.dart';
+import '../../devices/providers/device_providers.dart';
 import '../providers/pin_providers.dart';
 import '../widgets/pin_pad.dart';
 
@@ -101,11 +102,16 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
                   statusMessage: _status,
                   onStatusShown: () => setState(() => _status = null),
                 ),
-                TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: _loading ? null : () => leaveCashier(context, ref),
-                  child: const Text('Keluar akun'),
-                ),
+                if (ref.watch(deviceTokenProvider).asData?.value != null)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _loading
+                        ? null
+                        : () => leaveCashier(context, ref),
+                    child: const Text('Keluar Kasir'),
+                  ),
               ],
             ),
           ),

@@ -27,6 +27,7 @@ Future<ProviderContainer> _pump(
   bool offline = false,
   AuthChangeEvent? firstEvent,
   String? deviceToken,
+  bool autoLockEnabled = true,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -63,6 +64,8 @@ Future<ProviderContainer> _pump(
       container: container,
       child: MaterialApp(
         home: LockHost(
+          enabled: autoLockEnabled,
+          allowManualLock: !autoLockEnabled,
           guardRestoredSession: firstEvent != null,
           child: const Scaffold(body: Center(child: Text('Keranjang'))),
         ),
@@ -73,6 +76,34 @@ Future<ProviderContainer> _pump(
 }
 
 void main() {
+  testWidgets('kunci manual bekerja saat timer otomatis dinonaktifkan', (
+    tester,
+  ) async {
+    final container = await _pump(
+      tester,
+      1,
+      deviceToken: 'token',
+      autoLockEnabled: false,
+    );
+    await tester.pump(const Duration(minutes: 2));
+    expect(container.read(lockProvider), isFalse);
+    container.read(lockProvider.notifier).lock();
+    await tester.pumpAndSettle();
+    expect(find.text('Keranjang'), findsNothing);
+  });
+  testWidgets('layar kunci tanpa perangkat tidak menjadi pintu keluar usaha', (
+    tester,
+  ) async {
+    final container = await _pump(tester, 0);
+    container.read(lockProvider.notifier).lock();
+    await tester.pumpAndSettle();
+    expect(find.text('Ganti pengguna'), findsNothing);
+    expect(
+      find.textContaining('Masukkan PIN untuk melanjutkan.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('layar kunci menawarkan ganti pengguna tanpa pengawas', (
     tester,
   ) async {
@@ -131,12 +162,13 @@ void main() {
     testWidgets('locks after $minutes minutes and preserves the screen', (
       tester,
     ) async {
-      final container = await _pump(tester, minutes);
+      final container = await _pump(tester, minutes, deviceToken: 'token');
       final idle = Duration(minutes: minutes);
       await tester.pump(idle - const Duration(seconds: 1));
       expect(container.read(lockProvider), isFalse);
       await tester.pump(const Duration(seconds: 1));
       expect(container.read(lockProvider), isTrue);
+      await tester.pumpAndSettle();
       expect(find.text('Keranjang'), findsNothing);
       expect(find.text('Ganti pengguna'), findsOneWidget);
       expect(find.text('Keranjang', skipOffstage: false), findsOneWidget);

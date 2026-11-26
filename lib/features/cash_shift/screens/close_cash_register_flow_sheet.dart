@@ -202,6 +202,7 @@ class _CloseCashRegisterFlowSheetState
         ),
         const SizedBox(height: 12),
         PinPad(
+          submitOnComplete: true,
           isLoading: _verifyingPin,
           statusMessage: _pinError,
           onStatusShown: () => setState(() => _pinError = null),

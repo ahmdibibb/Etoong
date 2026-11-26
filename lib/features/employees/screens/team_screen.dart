@@ -264,6 +264,7 @@ class _TeamBody extends ConsumerWidget {
       context: context,
       title: 'PIN Anda',
       subtitle: 'Konfirmasi reset PIN',
+      submitOnComplete: true,
     );
     if (actorPin == null || !context.mounted) return;
     await _run(

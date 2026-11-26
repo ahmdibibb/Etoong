@@ -62,6 +62,20 @@ Revisi 3 (catatan PO, 24 November 2026):
 
 Aturan server H3R-a sudah terpasang di Etoong Dev. Perubahan layar dan sesi **Diimplementasi lokal (H3R-b)**; build belum dirilis. Penetapan register perangkat di server menunggu H4.
 
+### Revisi 6 (keputusan PO, 26 November 2026)
+
+| Butir | Keputusan PO | Bagian |
+|---|---|---|
+| Masuk perangkat | Pilih Karyawan dan PIN pad dalam satu layar; digit keenam langsung dikirim. Daftar dimuat ulang saat kembali ke layar masuk dan bisa ditarik. Tidak ada tautan masuk dengan email. | 3.2, 3.5 |
+| D1 dibatalkan | Pengaturan sembunyikan Pemilik dihapus. Sampai H4, layar tetap mengikuti daftar server: Pemilik yang tidak dikirim tidak ditambahkan oleh aplikasi. Akun terkunci mendapat pesan tanpa hitung mundur. | 3.5 |
+| D17 dalam bentuk baru | Keluar Kasir harus menutup laci perangkat jika pengguna aktif pembukanya. Saat luring, pilih Kunci layar atau Batal. Ganti pengguna dari layar kunci tetap bebas. | 3.5, 3.6 |
+| Laci dibuka orang lain | Pengguna berikutnya tidak bisa berjualan atau memakai kas laci. Pemegang `shift.close` dapat menutup laci itu, lalu membuka sesi baru. Pembuka dan penutup tetap tercatat. | 3.6, 5.5 |
+| Keluar usaha | Khusus Pemilik di Pengaturan › Keluar; bila perangkat bertoken, lepas dengan kata sandi. | 3.6 |
+
+H3R-c mengubah Flutter saja. Penjagaan tulis di server mengikuti keputusan
+H4 opsi (ii). Rekam waktu akhir kunci akun dan perilaku roster Pemilik juga
+menunggu H4.
+
 ---
 
 ## 1. Istilah
@@ -143,9 +157,9 @@ Kesimpulan:
 | 4 | **Setup usaha 1/2** | Nama pemilik, nama usaha, jenis usaha (cari), lama beroperasi, lokasi | Ada | Tidak ada |
 | 5 | **Setup usaha 2/2** | Stok on/off, pajak | Ada | Tidak ada |
 | 6 | Persiapan sistem | Progres singkat | Ada | Di belakang layar, sekaligus menghubungkan perangkat (3.3) dan membuat entri karyawan Owner (3.4) |
-| 7 | **Pilih Karyawan + PIN** | Kiri: logo dan nama cabang. Kanan: pilih nama (dropdown), PIN pad, teks "PIN awal: 123456" bila PIN belum diganti | Ada sebagai `/device-login` (daftar nama + PIN), tetapi hanya muncul bila perangkat sudah didaftarkan manual | Jadikan satu-satunya pintu masuk harian (3.5) |
+| 7 | **Pilih Karyawan + PIN** | HP satu kolom; tablet menempatkan logo, usaha, dan cabang di kiri, pilihan nama dan PIN di kanan. Teks “PIN awal: 123456” hanya untuk PIN bawaan. | `/device-login` pada perangkat terhubung | PIN dikirim pada digit keenam. Tarik untuk memuat ulang daftar. |
 | 8 | Ganti PIN | PIN awal tidak memaksa ganti PIN (D9, K1). Setelah reset, pengguna harus mengganti PIN saat masuk berikutnya (D9c). | Ada (`/change-pin`, `must_change_pin`) | Pengingat dan aturan reset mengikuti 3.4. |
-| 9 | **Aplikasi** | Header: "Nama cabang · Nama karyawan", ikon gembok. Kasir langsung ke POS dengan popup "Halo Bob, sudah siap menerima pesanan? **Buka Kasir**" | Popup Buka Kasir sudah ada | Tujuan awal per peran mengikuti D1 di Revisi 4. |
+| 9 | **Aplikasi** | Header dengan nama cabang, karyawan, dan ikon gembok. Di POS, laci tertutup menawarkan Buka Kasir; laci orang lain menawarkan Tutup Kasir sesuai izin. | Popup Buka Kasir sudah ada | Perubahan tujuan awal per peran tetap di L1. |
 
 ### 3.3 Perangkat terhubung otomatis
 
@@ -187,29 +201,29 @@ Kesimpulan:
 - Form tambah karyawan: PIN awal opsional dengan default 123456. Sekarang wajib diisi lewat PIN pad, ditambah PIN aktor.
 - Server: `must_change_pin` tidak dinyalakan untuk PIN awal, baik PIN bawaan maupun PIN yang diketik Owner (D9, K1). Reset kembali ke 123456 dan menyalakan `must_change_pin` (D9c). Aturan PIN lemah berlaku saat pengguna memilih PIN baru. Penanda PIN bawaan dipakai untuk pengingat (a) dan log (c).
 
-### 3.5 Satu layar untuk masuk, kunci, dan ganti karyawan
+### 3.5 Masuk dengan PIN, kunci layar, dan ganti karyawan
 
-**Sekarang ada tiga layar:** `/device-login` (daftar nama + PIN), overlay kunci (PIN pengguna yang sama + "Ganti pengguna"), dan `/login` email.
-
-**Target: satu layar "Pilih Karyawan + PIN"**, dipakai di tiga situasi:
+Di perangkat terhubung, `/device-login` menyatukan pilihan karyawan dan PIN.
+Layar kunci tetap terpisah agar membuka kunci melanjutkan sesi yang sama.
 
 | Situasi | Nama terpilih | Setelah PIN benar |
 |---|---|---|
-| Buka aplikasi | Karyawan terakhir yang memakai perangkat | Langsung lanjut, layar dan keranjang tetap seperti terakhir |
+| Buka layar masuk | Karyawan terakhir yang berhasil masuk, bila masih ada di daftar | Buka sesi atas nama karyawan terpilih |
 | Kunci layar (gembok atau kunci otomatis) | Karyawan yang sedang aktif | Kembali ke layar terakhir, keranjang tetap |
-| Setelah Keluar Kasir | Kosong, pilih nama | Masuk sebagai orang yang dipilih |
+| Setelah Keluar Kasir atau Ganti pengguna | Karyawan terakhir, dapat diganti dari dropdown | Masuk sebagai orang yang dipilih |
 
 Aturan:
 - Pergantian pengguna dan buka kunci masih butuh koneksi (`verify_my_pin`). Buka kunci offline masuk PK-09.
 - **Kunci layar** tidak menutup laci. Untuk kembali ke sesi yang sama, masukkan PIN orang yang sedang masuk.
-- **Ganti pengguna** atau **Keluar Kasir** tidak memerlukan PIN pengawas atau Tutup Kasir. Pengguna berikutnya masuk dengan PIN sendiri. Ia bisa melanjutkan jualan di laci yang sama bila memiliki `pos.sell`.
+- **Ganti pengguna** dari layar kunci tidak memerlukan pengawas atau penutupan. Pengguna berikutnya masuk dengan PIN sendiri, tetapi harus menutup laci orang lain sebelum bisa memakainya.
+- PIN terkirim saat digit keenam. Bila PIN salah, isian kosong dan bisa diketik lagi. Akun terkunci menampilkan “Terkunci. Coba lagi beberapa saat lagi.” Tidak ada hitung mundur sampai H4.
 - Saat aplikasi dibuka kembali, sesi yang dipulihkan di perangkat bertoken langsung terkunci (K15). Jika offline, buka kunci setelah tersambung kembali. Kunci otomatis saat diam tetap tidak berjalan ketika offline.
 - Lima PIN salah: orang itu terkunci 15 menit (sudah ada).
-- Masuk dengan email tetap tersedia untuk pemulihan atau perangkat baru di layar masuk, bukan dari layar kunci.
+- Masuk dengan email tetap tersedia untuk pemulihan atau perangkat baru dari Selamat datang, bukan dari layar masuk PIN atau layar kunci.
 
 ### 3.6 Drawer: Buka/Tutup Kasir dan Keluar Kasir
 
-Mengikuti referensi majoo (screenshot PO): drawer punya **satu tombol kasir yang berganti sesuai status shift**, dan **Keluar Kasir** di paling bawah.
+Mengikuti referensi majoo: drawer punya **satu tombol kasir yang berganti sesuai status laci**, dan **Keluar Kasir** di paling bawah pada perangkat terhubung.
 
 **Susunan drawer:**
 
@@ -224,7 +238,7 @@ Mengikuti referensi majoo (screenshot PO): drawer punya **satu tombol kasir yang
   Inventori
   Pengaturan
   Bantuan
-  Buka Kasir   ← bila belum ada shift
+  Buka Kasir   ← bila laci belum dibuka
   Tutup Kasir  ← bila laci sedang terbuka dan orang ini berizin
 ─────────────────────────
   Keluar Kasir
@@ -236,35 +250,39 @@ Mengikuti referensi majoo (screenshot PO): drawer punya **satu tombol kasir yang
 |---|---|---|
 | Laci belum dibuka | **Buka Kasir** | Popup satu ketukan di POS; H4 menyisakan satu pintu. |
 | Laci terbuka, siapa pun pembukanya | **Tutup Kasir** | Untuk pemegang `shift.close`, ikuti alur 5.5. |
-| Peran tanpa izin shift (Gudang, Staf) | Tidak tampil | |
+| Laci dibuka orang lain, tanpa izin `shift.close` | Tidak ada tombol kasir | Nama pembuka tampil dengan arahan meminta Kasir, Manajer, atau Pemilik menutupnya. |
 
 **Keluar Kasir (keluar sesi)**
 
-**Keluar Kasir** mengakhiri sesi orang itu tanpa menyentuh laci. Pengguna bisa menutup laci terlebih dahulu bila memang selesai jualan, tetapi itu tindakan terpisah.
+**Keluar Kasir** mengakhiri sesi pengguna tanpa melepas perangkat. Jika
+pengguna membuka laci di perangkat ini, ia harus berhasil menutupnya dahulu.
 
 | Kondisi saat menekan Keluar Kasir | Yang muncul |
 |---|---|
-| Laci terbuka atau tertutup | Konfirmasi "Yakin mau keluar?" → **Keluar** → Pilih Karyawan + PIN. Tanpa token, kembali ke Masuk. |
-| Mau istirahat sebentar | Bukan Keluar Kasir. Pakai **Kunci layar** (ikon gembok); shift tetap berjalan |
-| Offline | Keluar tidak mensyaratkan tutup. Masuk dengan PIN, ganti pengguna, dan Tutup Kasir perlu koneksi. |
+| Laci sendiri terbuka | **Tutup Kasir** atau **Batal**. Setelah penutupan berhasil, kembali ke Pilih Karyawan + PIN. |
+| Laci sendiri terbuka, luring | **Kunci layar** atau **Batal**. Masuk PIN, ganti pengguna, dan Tutup Kasir butuh koneksi. |
+| Status belum diketahui | **Muat ulang** atau **Batal**. Tidak boleh keluar. |
+| Laci tertutup, dibuka orang lain, atau tidak ada laci | “Yakin mau keluar?” → **Keluar** atau **Batal**. |
 
 **Kunci layar tetap ada**, terpisah dari Keluar Kasir:
 
-| Aksi | Untuk | Shift | Tempat |
+| Aksi | Untuk | Laci | Tempat |
 |---|---|---|---|
 | Kunci layar | Istirahat sebentar, meninggalkan meja | Tetap berjalan | Ikon gembok di header, dan kunci otomatis setelah N menit |
-| Keluar Kasir | Selesai bertugas, gantian dengan kasir lain | Tidak berubah | Drawer bawah |
+| Keluar Kasir | Selesai bertugas | Laci sendiri wajib ditutup | Drawer bawah pada perangkat terhubung |
 
 **Kasus yang perlu ditangani**
 
 | Kasus | Penanganan |
 |---|---|
-| Kasir pulang tanpa keluar, atau aplikasi ditutup paksa | Laci tetap terbuka di server. Orang berikutnya masuk dengan PIN sendiri dan melanjutkan penjualan atau Tutup Kasir sesuai izin. |
+| Kasir pulang tanpa keluar, atau aplikasi ditutup paksa | Laci tetap terbuka. Orang berikutnya hanya dapat menutupnya bila punya izin. Setelah tutup, popup Buka Kasir kembali tampil. |
 | HP mati / baterai habis | Sama seperti di atas |
 | Pesanan tersimpan yang belum dibayar | Tidak menghalangi tutup kasir. Pesanan tetap ada untuk shift berikutnya (perilaku sekarang) |
 | Antrean sinkronisasi lokal | Antrean hanya berisi pesanan tersimpan (`lib/local/app_database.dart:47`), bukan penjualan. Penjualan offline baru masuk PK-09. |
 
-**Lepaskan perangkat ini** ada di Pengaturan › Perangkat, khusus Pemilik bertoken, dengan kata sandi. Tanpa token, gunakan **Keluar**. Keduanya tidak menutup laci.
+**Pengaturan › Keluar** hanya untuk Pemilik. Penuhi aturan tutup laci dahulu.
+Bila ada token, masukkan kata sandi untuk melepas perangkat. Tanpa token,
+keluar biasa. Setelah keluar dari akun usaha, aplikasi kembali ke Selamat datang.
 
 Tampilan di atas **Diimplementasi lokal (H3R-b)**. Server tetap memakai `close_cash_shift_v3`; `can_supervise` tetap ada untuk kompatibilitas build lama.
 
@@ -395,17 +413,17 @@ Belum buka ──(Buka Kasir)──▶ Berjalan ──(Tutup Kasir)──▶ Dit
 | Laci perangkat | Satu laci aktif dipakai langsung. Jika ada beberapa, pilih sekali ketika membuka kasir; Pemilik dapat mengubahnya di Pengaturan › Perangkat. Tanpa laci aktif, tidak ada popup dan pembayaran ditahan. |
 | Isi | Modal awal opsional dengan nilai awal Rp0. Kasir mengetik sendiri bila ada modal. Catatan opsional. |
 | Validasi server | Register aktif milik cabang ini dan belum punya shift terbuka. Pembuka boleh membuka laci lain bila berizin. |
-| Hasil | Orang yang punya `pos.sell` bisa langsung berjualan di laci itu. `cashier_id` tetap orang yang login. |
+| Hasil | Pembuka dengan `pos.sell` bisa berjualan di laci itu. `cashier_id` tetap orang yang login. Penjagaan tulis oleh server menunggu H4. |
 
-**Kasir kemarin belum ditutup:** laci tidak ditutup otomatis. POS dan drawer menampilkan banner berdasarkan `is_stale` dari server (tanggal Asia/Jakarta), tanpa memblokir jualan. Tombol Tutup Kasir hanya untuk pengguna yang berizin. Dashboard lintas cabang menyusul di L2.
+**Kasir kemarin belum ditutup:** laci tidak ditutup otomatis. POS dan drawer menampilkan banner berdasarkan `is_stale` dari server (tanggal Asia/Jakarta). Pembuka dapat lanjut berjualan; pengguna lain harus menutupnya dahulu bila berizin. Dashboard lintas cabang menyusul di L2.
 
 ### 5.4 Selama shift
 
 | Kejadian | Aturan |
 |---|---|
-| Karyawan lain ingin memakai perangkat | Masuk dengan nama dan PIN sendiri; lanjutkan pada laci terbuka bila punya `pos.sell`. |
+| Karyawan lain ingin memakai perangkat | Masuk dengan nama dan PIN sendiri. Jika laci masih dibuka orang lain, aplikasi menahan penjualan dan pencatatan kas/pengeluaran sampai laci ditutup. |
 | Kunci layar | Laci tetap terbuka. PIN orang yang sama membuka sesi lama; Ganti pengguna memulai sesi baru. |
-| Keluar Kasir | Sesi berakhir; laci tetap terbuka. |
+| Keluar Kasir | Laci sendiri ditutup sebelum sesi berakhir; laci orang lain tidak ditutup otomatis. |
 | Kas masuk / keluar | Dicatat dari Rekap Kas (H3R-b). Alasan wajib, angka masuk laporan tutup. |
 | Aplikasi ditutup | Shift tetap terbuka di server |
 
@@ -495,7 +513,7 @@ Hari yang sudah lewat hanya-baca. Angka dari server.
 
 | ID | Pertanyaan | Usulan | Dampak |
 |---|---|---|---|
-| D1 | Owner tetap dipakai? Owner bisa jual dan buka kasir? | **Diputuskan PO:** Owner tetap bisa membuka kasir dan menjual. Daftar PIN, pengaturan "Tampilkan saya di kasir", dan tujuan awal mengikuti D1 di Revisi 4. | H1 (pengaturan), L1 (tujuan awal) |
+| D1 | Owner tetap dipakai? Owner bisa jual dan buka kasir? | Pemilik tetap bisa membuka kasir dan menjual. Pengaturan sembunyikan Pemilik dibatalkan pada Revisi 6; kontrak roster lama tetap sampai H4. | H3R-c, H4 |
 | D13 | Tambah peran **Admin** (seperti majoo: wakil Owner dengan akses penuh kecuali langganan dan hapus usaha)? | Tunda. Manajer sudah mencakup operasional, dan Admin bisa ditambah setelah ada pengguna yang memintanya | Migration matriks izin bila ditambah |
 | D15 | Kasir boleh bertugas di lebih dari satu outlet? | **Diputuskan PO:** boleh, dengan PIN yang sama (Revisi 4). Server masih membatasi Kasir ke satu outlet sampai H6a. | Server: ubah batas penugasan Kasir; sesuaikan form Karyawan |
 | D16 | Perlu kode pasang tablet (tanpa Owner datang ke lokasi)? | Ya, setelah alur B1 berjalan | Server: tabel kode + fungsi penukaran |
@@ -503,7 +521,7 @@ Hari yang sudah lewat hanya-baca. Angka dari server.
 | D2 | Larangan dua shift terbuka: per cabang atau seluruh usaha? | Gugur. D20 membatasi satu shift terbuka per laci. | H3R-a |
 | D3 | Perangkat terikat satu register? | Ya, REG-01 otomatis; Manajer bisa ganti | Migration `registered_devices.register_id` |
 | D4 | Perlu serah terima shift? | Direvisi PO 25 Nov: tanpa serah terima. | H3 |
-| D17, D18 Opsi C | Apakah orang harus tutup kasir sebelum keluar atau gantian? | Gugur. D20 memisahkan sesi pengguna dari laci. | H3R |
+| D17, D18 Opsi C | Apakah orang harus tutup kasir sebelum keluar atau gantian? | D17 kembali berlaku dalam bentuk Revisi 6: wajib tutup laci sendiri saat Keluar Kasir; Ganti pengguna dari layar kunci tetap bebas. Opsi C lama tidak dihidupkan kembali. | H3R-c |
 | D20 | Bolehkah orang berikutnya jual di laci yang sudah dibuka? | **Diputuskan PO: model B.** Bisa dengan `pos.sell`; tutup dengan `shift.close`. Lihat Revisi 5. | 3.5, 3.6, 5.4, 5.5 |
 | D9b | Owner memakai PIN bawaan 123456 atau mengetik PIN sendiri sekali di akhir setup? | **Diputuskan PO: 123456** (risiko diterima, 3.4) | — |
 | D19 | Pengingat PIN bawaan dan penanda di log aktivitas? | **Diputuskan PO:** (a) pengingat setiap masuk dengan PIN bawaan; (c) penanda untuk void, tutup kasir, tutup paksa, dan reset PIN (Revisi 4). | H1 |

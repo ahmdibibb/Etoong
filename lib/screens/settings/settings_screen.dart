@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../config/app_access.dart';
 import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
 import '../../models/profile.dart';
@@ -11,7 +12,11 @@ import '../../providers/auth_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../features/employees/providers/team_providers.dart';
+import '../../features/cash_shift/widgets/cash_register_actions.dart';
+import '../../features/devices/providers/device_providers.dart';
+import '../../features/devices/widgets/device_input_dialog.dart';
 import '../../features/pin/widgets/pin_settings_sheets.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/app_drawer.dart';
@@ -32,6 +37,104 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _leaving = false;
+
+  Future<void> _leaveBusiness() async {
+    final tokenState = ref.read(deviceTokenProvider);
+    if (_leaving ||
+        !tokenState.hasValue ||
+        tokenState.isLoading ||
+        ref.read(currentRoleProvider) != StoreRole.owner) {
+      return;
+    }
+    final token = tokenState.value;
+    final user = ref.read(currentUserIdProvider);
+    bool sameSession() =>
+        mounted &&
+        ref.read(currentUserIdProvider) == user &&
+        ref.read(currentRoleProvider) == StoreRole.owner &&
+        ref.read(deviceTokenProvider).asData?.value == token;
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.maybeOf(context);
+    setState(() => _leaving = true);
+    try {
+      if (!await confirmCashierExit(
+            context,
+            ref,
+            confirmWhenClosed: token == null,
+          ) ||
+          !mounted ||
+          !sameSession()) {
+        return;
+      }
+      if (token != null) {
+        if (ref.read(isOfflineProvider)) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Sambungkan internet untuk melepaskan perangkat.'),
+            ),
+          );
+          return;
+        }
+        final password = await askDeviceInput(
+          context,
+          title: 'Keluar dari akun usaha',
+          description: 'Perangkat perlu dihubungkan ulang untuk dipakai lagi.',
+          action: 'Keluar',
+          password: true,
+        );
+        if (password == null || !sameSession()) return;
+        final storage = ref.read(deviceStorageProvider);
+        final service = ref.read(deviceServiceProvider);
+        final id = await storage.readDeviceId();
+        if (!mounted || !sameSession()) return;
+        if (!await confirmCashierExit(context, ref, confirmWhenClosed: false) ||
+            !sameSession()) {
+          return;
+        }
+        final bool? sessionsDeleted;
+        if (id == null) {
+          await service.verifyCurrentPassword(password);
+          sessionsDeleted = null;
+        } else {
+          sessionsDeleted = await service.revokeDevice(id, password: password);
+        }
+        await storage.clearToken();
+        container.invalidate(deviceTokenProvider);
+        if (sessionsDeleted != true && messenger.mounted) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                sessionsDeleted == null
+                    ? 'Perangkat dilepas di sini. Cabut juga perangkat ini dari daftar.'
+                    : 'Perangkat dilepas. Sebagian sesi mungkin belum terhapus.',
+              ),
+            ),
+          );
+        }
+      }
+      await container.read(authNotifierProvider.notifier).signOut();
+      if (router != null &&
+          await container.read(appAccessProvider.future) ==
+              AppAccessState.anonymous) {
+        router.go('/onboarding');
+      }
+    } catch (_) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tidak dapat keluar. Periksa kata sandi dan koneksi.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _leaving = false);
+    }
+  }
+
   void _showAccountDetailsSheet(BuildContext context, Profile? profile) {
     showAdaptiveSheet(
       context: context,
@@ -167,6 +270,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final profileAsync = ref.watch(profileProvider);
     final isTablet = context.isTablet;
     final showEmailAccess = ref.watch(hasEmailMembersProvider);
+    final isOwner = ref.watch(currentRoleProvider) == StoreRole.owner;
+    final token = isOwner ? ref.watch(deviceTokenProvider) : null;
 
     const bgColor = Color(0xFFF7F9FB);
 
@@ -496,6 +601,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       },
                     ),
 
+                    if (isOwner) ...[
+                      const SizedBox(height: 16),
+                      ListTile(
+                        minTileHeight: 48,
+                        textColor: AppColors.errorText,
+                        iconColor: AppColors.errorText,
+                        leading: const Icon(Icons.logout_rounded),
+                        title: const Text('Keluar'),
+                        onTap: _leaving || token?.asData == null
+                            ? null
+                            : _leaveBusiness,
+                      ),
+                    ],
                     const SizedBox(height: 32),
                   ],
                 ),

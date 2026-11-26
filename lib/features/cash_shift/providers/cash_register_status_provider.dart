@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/permissions.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../models/register.dart';
+import '../../../utils/date_format.dart';
+import '../../devices/providers/device_providers.dart';
 import '../models/cash_shift.dart';
 import 'cash_shift_providers.dart';
 
@@ -15,21 +18,43 @@ enum CashRegisterMode {
   unselected,
   closed,
   open,
+  openByOther,
 }
 
 class CashRegisterStatus {
-  const CashRegisterStatus(this.mode, {this.register, this.shift});
+  const CashRegisterStatus(
+    this.mode, {
+    this.register,
+    this.shift,
+    this.openerName,
+  });
 
   final CashRegisterMode mode;
   final Register? register;
   final CashShift? shift;
+  final String? openerName;
 
   bool get needsOpening =>
       mode == CashRegisterMode.closed || mode == CashRegisterMode.unselected;
 
+  String occupiedMessage({required bool canClose}) {
+    final name = openerName ?? 'kasir lain';
+    if (!canClose) {
+      return 'Laci masih dibuka oleh $name. '
+          'Minta Kasir, Manajer, atau Pemilik menutup kasir.';
+    }
+    final openedAt = shift?.openedAt;
+    final since = openedAt == null
+        ? ''
+        : ' sejak ${AppDateFormat.timeHm.format(openedAt.toLocal())}';
+    return 'Laci masih dibuka oleh $name$since. '
+        'Tutup kasir dulu untuk mulai kasir baru.';
+  }
+
   String? paymentBlockReason({required bool canManageRegisters}) =>
       switch (mode) {
         CashRegisterMode.open => null,
+        CashRegisterMode.openByOther => occupiedMessage(canClose: true),
         CashRegisterMode.loading => 'Status kasir masih dimuat.',
         CashRegisterMode.error => 'Status kasir gagal dimuat. Coba lagi.',
         CashRegisterMode.noPermission =>
@@ -87,6 +112,25 @@ final cashRegisterStatusProvider = Provider<CashRegisterStatus>((ref) {
       shift.isOpen &&
       shift.registerId == register.id &&
       shift.storeId == register.storeId) {
+    final user = ref.watch(currentUserIdProvider);
+    if (user == null || shift.openedBy != user) {
+      final roster = ref.watch(deviceTokenProvider).value == null
+          ? null
+          : ref.watch(deviceRosterProvider).asData?.value;
+      final name = roster?.storeId == shift.storeId
+          ? roster?.employees
+                .where((e) => e.employeeId == shift.openedBy)
+                .firstOrNull
+                ?.name
+                .trim()
+          : null;
+      return CashRegisterStatus(
+        CashRegisterMode.openByOther,
+        register: register,
+        shift: shift,
+        openerName: name == null || name.isEmpty ? null : name,
+      );
+    }
     return CashRegisterStatus(
       CashRegisterMode.open,
       register: register,

@@ -4,6 +4,8 @@ import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
+import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
@@ -11,9 +13,11 @@ import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
+import 'package:etoong/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _Auth extends AuthNotifier {
@@ -48,15 +52,6 @@ class _Settings extends SettingsNotifier {
   @override
   Future<bool> updateAutoLockMinutes(int minutes) async {
     state = state.copyWith(autoLockMinutes: minutes);
-    return true;
-  }
-
-  bool? lastShowOwner;
-
-  @override
-  Future<bool> updateShowOwnerInPos(bool show) async {
-    lastShowOwner = show;
-    state = state.copyWith(showOwnerInPos: show);
     return true;
   }
 }
@@ -143,6 +138,7 @@ Future<_Devices> _pump(
   _Devices? service,
   _Storage? storage,
   _Auth? auth,
+  bool business = false,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
   await tester.pumpWidget(
@@ -157,10 +153,18 @@ Future<_Devices> _pump(
         if (storage != null) deviceStorageProvider.overrideWithValue(storage),
         deviceTokenProvider.overrideWith((_) async => storage?.token),
         currentUserIdProvider.overrideWithValue('pemilik-uji'),
+        currentUserProvider.overrideWithValue(null),
+        profileProvider.overrideWith((_) async => null),
+        hasEmailMembersProvider.overrideWithValue(false),
+        cashRegisterStatusProvider.overrideWithValue(
+          const CashRegisterStatus(CashRegisterMode.closed),
+        ),
         if (auth != null) authNotifierProvider.overrideWith(() => auth),
         authorizedRegistersProvider.overrideWith((_) async => const []),
       ],
-      child: const MaterialApp(home: DeviceSettingsScreen()),
+      child: MaterialApp(
+        home: business ? const SettingsScreen() : const DeviceSettingsScreen(),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -179,19 +183,36 @@ Future<void> _fillDialog(
 }
 
 void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  testWidgets(
+    'Perangkat tidak menawarkan keluar usaha atau sembunyikan Pemilik',
+    (tester) async {
+      await _pump(tester, storage: _Storage('existing'));
+      expect(find.text('Lepaskan perangkat ini'), findsNothing);
+      expect(find.text('Tampilkan saya di daftar kasir'), findsNothing);
+    },
+  );
+
   for (final (id, password) in [
     ('existing', 'benar'),
     (null, 'benar'),
     ('existing', 'salah'),
     (null, 'salah'),
   ]) {
-    testWidgets('Lepaskan: id=$id sandi=$password', (tester) async {
+    testWidgets('Pengaturan Keluar: id=$id sandi=$password', (tester) async {
       final storage = _Storage(id);
       final auth = _Auth();
-      final devices = await _pump(tester, storage: storage, auth: auth);
-      await tester.tap(find.text('Lepaskan perangkat ini'));
+      final devices = await _pump(
+        tester,
+        storage: storage,
+        auth: auth,
+        business: true,
+      );
+      await tester.ensureVisible(find.text('Keluar'));
+      await tester.tap(find.text('Keluar'));
       await tester.pumpAndSettle();
-      await _fillDialog(tester, password, 'Lepaskan perangkat');
+      expect(find.text('Kata sandi Pemilik'), findsOneWidget);
+      await _fillDialog(tester, password, 'Keluar');
       final success = password == 'benar';
       expect(storage.token, success ? isNull : 'token-uji');
       expect(storage.id, success ? isNull : id);
@@ -207,36 +228,30 @@ void main() {
     });
   }
 
-  testWidgets('Manajer bertoken tidak mendapat Lepaskan perangkat', (
-    tester,
-  ) async {
-    await _pump(tester, role: 'manager', storage: _Storage('existing'));
-    expect(find.text('Lepaskan perangkat ini'), findsNothing);
+  testWidgets('Manajer bertoken tidak mendapat Keluar usaha', (tester) async {
+    await _pump(
+      tester,
+      role: 'manager',
+      storage: _Storage('existing'),
+      business: true,
+    );
+    expect(find.text('Keluar'), findsNothing);
   });
 
-  testWidgets(
-    'switch daftar kasir hanya untuk store.settings dan menyimpan pilihan',
-    (tester) async {
-      await _pump(tester, canChangeSettings: false);
-      final tile = find.widgetWithText(
-        SwitchListTile,
-        'Tampilkan saya di daftar kasir',
-      );
-      expect(tile, findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await _pump(tester);
-      expect(tile, findsOneWidget);
-      final settings =
-          ProviderScope.containerOf(
-                tester.element(tile),
-              ).read(settingsProvider.notifier)
-              as _Settings;
-      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
-      await tester.tap(tile);
-      await tester.pumpAndSettle();
-      expect(settings.lastShowOwner, isFalse);
-    },
-  );
+  testWidgets('Keluar dari sesi email biasa tidak meminta kata sandi', (
+    tester,
+  ) async {
+    final auth = _Auth();
+    final devices = await _pump(tester, auth: auth, business: true);
+    await tester.ensureVisible(find.text('Keluar'));
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yakin mau keluar?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Keluar'));
+    await tester.pumpAndSettle();
+    expect(auth.exits, 1);
+    expect(devices.verifiedPassword, isFalse);
+  });
 
   testWidgets('Owner sees registered devices and last use', (tester) async {
     await _pump(tester);

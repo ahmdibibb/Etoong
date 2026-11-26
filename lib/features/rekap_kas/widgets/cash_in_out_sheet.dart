@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/idempotency.dart';
 import '../../cash_shift/models/cash_shift.dart';
+import '../../cash_shift/providers/cash_register_status_provider.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 
 class CashInOutSheet extends ConsumerStatefulWidget {
@@ -97,7 +98,21 @@ class _CashInOutSheetState extends ConsumerState<CashInOutSheet> {
   }
 
   Future<void> _submit() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
+    final status = ref.read(cashRegisterStatusProvider);
+    if (status.mode != CashRegisterMode.open ||
+        status.shift?.id != widget.shift.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            status.paymentBlockReason(canManageRegisters: false) ??
+                'Status laci berubah. Tutup dan coba lagi.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
 
     final error = await ref

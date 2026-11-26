@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -6,10 +7,12 @@ import '../../../config/app_theme.dart';
 /// PIN pad angka 6 digit yang dipakai ulang: buat PIN, ganti PIN, lupa PIN,
 /// dan absensi. Menampilkan titik, tombol angka, hapus, dan pesan status.
 class PinPad extends StatefulWidget {
-  final ValueChanged<String> onPinSubmitted;
+  final FutureOr<void> Function(String) onPinSubmitted;
   final int maxLength;
   final int minLength;
   final bool isLoading;
+  final bool enabled;
+  final bool submitOnComplete;
   final String? statusMessage;
   final VoidCallback? onStatusShown;
 
@@ -19,6 +22,8 @@ class PinPad extends StatefulWidget {
     this.maxLength = 6,
     this.minLength = 6,
     this.isLoading = false,
+    this.enabled = true,
+    this.submitOnComplete = false,
     this.statusMessage,
     this.onStatusShown,
   });
@@ -29,6 +34,10 @@ class PinPad extends StatefulWidget {
 
 class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   String _pin = '';
+  bool _submitting = false;
+
+  bool get _busy => widget.isLoading || _submitting;
+  bool get _acceptsInput => widget.enabled && !_busy;
 
   late final AnimationController _shakeController;
   late final Animation<double> _shakeAnimation;
@@ -66,25 +75,35 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   }
 
   void _onDigitPressed(String digit) {
-    if (widget.isLoading) return;
+    if (!_acceptsInput) return;
     if (_pin.length >= widget.maxLength) return;
     // Pesan lama hilang begitu pengguna mulai mengetik lagi.
     if (widget.statusMessage != null) widget.onStatusShown?.call();
     setState(() => _pin += digit);
+    if (widget.submitOnComplete && _pin.length == widget.maxLength) {
+      _onSubmitPressed();
+    }
   }
 
   void _onDeletePressed() {
-    if (widget.isLoading) return;
+    if (!_acceptsInput) return;
     if (_pin.isEmpty) return;
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
   }
 
-  void _onSubmitPressed() {
-    if (widget.isLoading) return;
+  Future<void> _onSubmitPressed() async {
+    if (!_acceptsInput) return;
     if (_pin.length < widget.minLength) return;
     final pin = _pin;
-    setState(() => _pin = '');
-    widget.onPinSubmitted(pin);
+    setState(() {
+      _pin = '';
+      _submitting = true;
+    });
+    try {
+      await widget.onPinSubmitted(pin);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -189,7 +208,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   }
 
   Widget _buildKeypad() {
-    final canSubmit = _pin.length >= widget.minLength && !widget.isLoading;
+    final canSubmit = _pin.length >= widget.minLength && _acceptsInput;
 
     return Column(
       children: [
@@ -204,7 +223,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             Expanded(
               child: _buildKeypadButton(
                 label: 'Hapus digit',
-                onTap: _pin.isNotEmpty && !widget.isLoading
+                onTap: _pin.isNotEmpty && _acceptsInput
                     ? _onDeletePressed
                     : null,
                 child: Icon(
@@ -220,27 +239,33 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             Expanded(child: _buildDigitButton('0')),
             const SizedBox(width: 10),
             Expanded(
-              child: _buildKeypadButton(
-                label: 'Kirim PIN',
-                onTap: canSubmit ? _onSubmitPressed : null,
-                backgroundColor: canSubmit
-                    ? AppColors.goldBase
-                    : AppColors.surfaceLight,
-                child: widget.isLoading
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Icon(
-                        Icons.check_rounded,
-                        color: canSubmit ? Colors.white : AppColors.textMuted,
-                        size: 26,
-                      ),
-              ),
+              child: widget.submitOnComplete
+                  ? (_busy
+                        ? const Center(child: CircularProgressIndicator())
+                        : const SizedBox.shrink())
+                  : _buildKeypadButton(
+                      label: 'Kirim PIN',
+                      onTap: canSubmit ? _onSubmitPressed : null,
+                      backgroundColor: canSubmit
+                          ? AppColors.goldBase
+                          : AppColors.surfaceLight,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(
+                              Icons.check_rounded,
+                              color: canSubmit
+                                  ? Colors.white
+                                  : AppColors.textMuted,
+                              size: 26,
+                            ),
+                    ),
             ),
           ],
         ),
@@ -263,13 +288,13 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
   Widget _buildDigitButton(String digit) {
     return _buildKeypadButton(
-      onTap: widget.isLoading ? null : () => _onDigitPressed(digit),
+      onTap: _acceptsInput ? () => _onDigitPressed(digit) : null,
       child: Text(
         digit,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 24,
           fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary,
+          color: _acceptsInput ? AppColors.textPrimary : AppColors.textMuted,
         ),
       ),
     );

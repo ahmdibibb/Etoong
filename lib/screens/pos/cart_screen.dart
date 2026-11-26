@@ -1107,12 +1107,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       shift: cashRegister.shift,
       userId: userId,
     );
-    if (blockReason != null) {
+    if (blockReason != null || cashRegister.mode != CashRegisterMode.open) {
       if (mounted) {
         if (userId == null) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(blockReason)));
+          ).showSnackBar(SnackBar(content: Text(blockReason!)));
         } else {
           _showCashRegisterPaymentNotice();
         }

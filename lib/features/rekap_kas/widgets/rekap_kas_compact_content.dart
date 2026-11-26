@@ -12,11 +12,13 @@ class RekapKasCompactContent extends StatelessWidget {
     required this.onRefresh,
     required this.onAdd,
     required this.onDelete,
+    this.notice,
   });
 
   final List<DailyExpense> expenses;
   final RefreshCallback onRefresh;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
+  final Widget? notice;
   final Future<bool?> Function(DailyExpense) onDelete;
 
   @override
@@ -29,11 +31,12 @@ class RekapKasCompactContent extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          ?notice,
           SizedBox(
-            height: 48,
             child: FilledButton.icon(
               onPressed: onAdd,
               style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
                 backgroundColor: const Color(0xFF0F172A),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(

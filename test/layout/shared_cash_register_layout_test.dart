@@ -167,7 +167,10 @@ void main() {
         await show(const Scaffold(body: AppDrawer()), status: stale);
         await tester.scrollUntilVisible(find.text('Keluar Kasir'), 160);
         await target(find.widgetWithText(ListTile, 'Keluar Kasir'), tap: true);
-        expect(find.text('Yakin mau keluar?'), findsOneWidget);
+        expect(
+          find.textContaining('Tutup kasir dulu sebelum keluar.'),
+          findsOneWidget,
+        );
         await target(find.widgetWithText(TextButton, 'Batal'), tap: true);
 
         await show(

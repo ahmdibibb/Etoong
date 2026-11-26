@@ -89,6 +89,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
 
   Future<void> _pickPin({required bool initial}) async {
     final pin = await showPinPadSheet(
+      submitOnComplete: !initial,
       context: context,
       title: initial ? 'PIN awal karyawan' : 'PIN Anda',
       subtitle: initial ? 'Masukkan 6 digit.' : 'Konfirmasi tindakan',

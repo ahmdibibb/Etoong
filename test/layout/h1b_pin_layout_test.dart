@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -113,14 +114,17 @@ void _keypadTargets(WidgetTester tester) {
     of: find.byType(PinPad),
     matching: find.byType(InkWell),
   );
-  expect(targets, findsNWidgets(12));
-  for (var i = 0; i < 12; i++) {
+  final automatic = tester.widget<PinPad>(find.byType(PinPad)).submitOnComplete;
+  final count = automatic ? 11 : 12;
+  expect(targets, findsNWidgets(count));
+  for (var i = 0; i < count; i++) {
     _target(tester, targets.at(i));
   }
 }
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   for (final size in const [
     Size(360, 800),
     Size(800, 360),
@@ -239,17 +243,18 @@ void main() {
         await pump(
           const DeviceLoginScreen(),
           overrides: [
-            deviceEmployeesProvider.overrideWith(
-              (_) async => const [_employee],
+            deviceRosterProvider.overrideWith(
+              (_) async => (storeId: null, employees: const [_employee]),
             ),
           ],
         );
-        final name = find.widgetWithText(OutlinedButton, _name);
-        _target(tester, name);
-        await _open(tester, name);
+        final picker = find.widgetWithText(OutlinedButton, 'Pilih Karyawan');
+        _target(tester, picker);
+        await _open(tester, picker);
+        await _open(tester, find.widgetWithText(ListTile, _name));
         expect(find.text('PIN awal: 123456'), findsOneWidget);
         _keypadTargets(tester);
-        _target(tester, find.widgetWithText(TextButton, 'Pilih nama lain'));
+        expect(find.text('Pilih nama lain'), findsNothing);
         expect(tester.takeException(), isNull, reason: 'PIN perangkat');
 
         final pending = Completer<void>();
@@ -271,9 +276,14 @@ void main() {
         _target(tester, find.widgetWithText(TextButton, 'Coba lagi'));
         expect(tester.takeException(), isNull, reason: 'set PIN cadangan');
 
-        await pump(const ChangePinScreen());
+        await pump(
+          const ChangePinScreen(),
+          overrides: [
+            deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
+          ],
+        );
         _keypadTargets(tester);
-        _target(tester, find.widgetWithText(TextButton, 'Keluar akun'));
+        _target(tester, find.widgetWithText(TextButton, 'Keluar Kasir'));
         expect(tester.takeException(), isNull, reason: 'ganti PIN wajib');
 
         await pump(
@@ -286,14 +296,8 @@ void main() {
             registeredDevicesProvider.overrideWith((_) async => const []),
           ],
         );
-        final visibility = find.byType(SwitchListTile);
         expect(tester.takeException(), isNull, reason: 'pengaturan perangkat');
-        if (visibility.evaluate().isEmpty) {
-          await tester.scrollUntilVisible(visibility, 80);
-        }
-        await tester.ensureVisible(visibility);
-        _target(tester, visibility);
-        expect(tester.takeException(), isNull, reason: 'switch daftar kasir');
+        expect(find.text('Tampilkan saya di daftar kasir'), findsNothing);
 
         final auth = StreamController<AuthState>();
         addTearDown(auth.close);

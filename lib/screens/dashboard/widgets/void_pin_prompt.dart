@@ -56,6 +56,7 @@ class _VoidPinPromptState extends ConsumerState<VoidPinPrompt> {
         ),
         const SizedBox(height: 12),
         PinPad(
+          submitOnComplete: true,
           isLoading: _isLoading,
           statusMessage: _message,
           onStatusShown: () => setState(() => _message = null),

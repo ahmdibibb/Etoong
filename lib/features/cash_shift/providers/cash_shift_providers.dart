@@ -201,10 +201,12 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     return outcome.ok ? null : outcome.message;
   }
 
+  bool _alreadyClosed(Object error) =>
+      error is PostgrestException &&
+      error.code == '0A000' &&
+      error.message.startsWith('Kasir sudah ditutup');
+
   /// Tutup shift dengan hasil terstruktur (laporan final + jenis kegagalan).
-  ///
-  /// Kegagalan tidak dilempar ke UI: layar perlu tahu apakah harus kembali ke
-  /// langkah PIN, kembali ke hitung uang, atau berhenti sama sekali.
   Future<ShiftCloseOutcome> closeShiftDetailed({
     required String shiftId,
     required int closingCash,
@@ -232,6 +234,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
       );
     } catch (e) {
       AppLogger.error('Gagal menutup kasir: $e', tag: 'CashShiftProvider');
+      if (_alreadyClosed(e)) ref.invalidate(activeShiftProvider);
       return _failure(e);
     }
   }
@@ -251,6 +254,10 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
         'Gagal memuat pratinjau tutup kasir: $e',
         tag: 'CashShiftProvider',
       );
+      if (_alreadyClosed(e)) {
+        ref.invalidate(activeShiftProvider);
+        return (preview: null, error: 'Kasir sudah ditutup.');
+      }
       return (preview: null, error: userMessage(e));
     }
   }
@@ -304,11 +311,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
     if (code == '0A000') {
       return ShiftCloseOutcome(
         failure: ShiftCloseFailureKind.conflict,
-        message:
-            error is PostgrestException &&
-                error.message.startsWith('Kasir sudah ditutup')
-            ? 'Kasir sudah ditutup. Muat ulang status kasir.'
-            : message,
+        message: _alreadyClosed(error) ? 'Kasir sudah ditutup.' : message,
       );
     }
 

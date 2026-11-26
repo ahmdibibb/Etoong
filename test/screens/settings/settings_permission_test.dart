@@ -147,6 +147,7 @@ void main() {
       'Akun Email',
       'Perangkat',
       'Ganti PIN',
+      'Keluar',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }

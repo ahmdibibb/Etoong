@@ -228,7 +228,7 @@ Future<ProviderContainer> _pumpCart(
   _Sales sales, {
   _SavedOrders? saved,
   Register? register = _register,
-  String openedBy = 'kasir-lain',
+  String openedBy = 'kasir-1',
   bool canDiscount = false,
   bool hasRegisters = true,
   bool canManageRegisters = false,
@@ -315,6 +315,21 @@ Future<void> _save(WidgetTester tester, {required bool active}) async {
 }
 
 void main() {
+  testWidgets('Bayar tidak menulis transaksi untuk laci orang lain', (
+    tester,
+  ) async {
+    final sales = _Sales();
+    await _pumpCart(tester, sales, openedBy: 'kasir-lain');
+    await _enterCash(tester, '80000');
+    await tester.tap(_pay);
+    await tester.pumpAndSettle();
+    expect(sales.calls, isEmpty);
+    expect(
+      find.textContaining('Laci masih dibuka oleh kasir lain'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('C0.1 bayar tunai mengirim item dan membuka struk server', (
     tester,
   ) async {

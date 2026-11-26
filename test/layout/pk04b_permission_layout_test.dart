@@ -1,5 +1,6 @@
 import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/rekap_kas/models/daily_expense.dart';
 import 'package:etoong/features/rekap_kas/models/daily_summary.dart';
 import 'package:etoong/features/rekap_kas/providers/rekap_kas_providers.dart';
@@ -277,16 +278,19 @@ void main() {
           const AppDrawer(currentRoute: '/dashboard'),
           size: size,
           scale: scale,
-          overrides: _commonOverrides(
-            role: StoreRole.cashier,
-            permissions: {
-              Perm.posSell,
-              Perm.inventoryView,
-              Perm.expensesRecord,
-              Perm.attendanceView,
-              Perm.attendanceClock,
-            },
-          ),
+          overrides: [
+            ..._commonOverrides(
+              role: StoreRole.cashier,
+              permissions: {
+                Perm.posSell,
+                Perm.inventoryView,
+                Perm.expensesRecord,
+                Perm.attendanceView,
+                Perm.attendanceClock,
+              },
+            ),
+            deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
+          ],
         );
 
         _expectNoOverflow(tester);

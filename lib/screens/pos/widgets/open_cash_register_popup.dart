@@ -38,6 +38,17 @@ class _OpenCashRegisterPopupState extends ConsumerState<OpenCashRegisterPopup> {
       setState(() => _error = 'Pilihan laci berubah. Tutup dan coba lagi.');
       return;
     }
+    final status = ref.read(cashRegisterStatusProvider);
+    if (status.mode != CashRegisterMode.closed) {
+      setState(
+        () => _error = status.mode == CashRegisterMode.openByOther
+            ? status.occupiedMessage(
+                canClose: ref.read(canProvider(Perm.shiftClose)),
+              )
+            : 'Status laci berubah. Tutup dan coba lagi.',
+      );
+      return;
+    }
     final input = (amount, notes);
     if (_lastInput != input) {
       _retryKey = Idempotency.newKey('shift-open');
@@ -136,19 +147,23 @@ class CashRegisterNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stale = status.shift?.isStale == true;
+    final occupied = status.mode == CashRegisterMode.openByOther;
+    final canClose = ref.watch(canProvider(Perm.shiftClose));
     final offline = ref.watch(isOfflineProvider);
     final manage =
         ref.watch(canProvider(Perm.shiftManage)) &&
         ref.watch(canProvider(Perm.storeSettings));
-    final text = stale
+    final text = occupied
+        ? status.occupiedMessage(canClose: canClose)
+        : stale
         ? 'Kasir kemarin belum ditutup'
         : status.mode == CashRegisterMode.closed && closedMessage != null
         ? closedMessage
         : status.paymentBlockReason(canManageRegisters: manage);
     if (text == null) return const SizedBox.shrink();
     final (label, action) = switch (status.mode) {
-      CashRegisterMode.open
-          when stale && ref.watch(canProvider(Perm.shiftClose)) =>
+      CashRegisterMode.openByOther || CashRegisterMode.open
+          when (stale || occupied) && canClose =>
         ('Tutup Kasir', () => showCloseCashier(context, status.shift!)),
       CashRegisterMode.noActive when manage => (
         'Kelola laci',
@@ -159,13 +174,7 @@ class CashRegisterNotice extends ConsumerWidget {
         ('Buka Kasir', () => showOpenCashier(context, ref)),
       CashRegisterMode.error => (
         'Coba lagi',
-        () {
-          if (ref.read(storeAccessProvider).hasError) {
-            ref.invalidate(storeAccessProvider);
-          }
-          ref.invalidate(authorizedRegistersProvider);
-          ref.invalidate(activeShiftProvider);
-        },
+        () => refreshCashRegisterStatus(ref),
       ),
       _ => (null, null),
     };
@@ -173,12 +182,70 @@ class CashRegisterNotice extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (occupied && stale) const Text('Kasir kemarin belum ditutup'),
         Text(text),
         if (label != null)
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: offline ? null : action,
             child: Text(label),
+          ),
+        if (occupied)
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: offline
+                ? null
+                : () => ref.invalidate(activeShiftProvider),
+            child: const Text('Muat ulang'),
+          ),
+      ],
+    );
+  }
+}
+
+class OccupiedCashRegisterDialog extends ConsumerWidget {
+  const OccupiedCashRegisterDialog({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(cashRegisterStatusProvider);
+    final canClose = ref.watch(canProvider(Perm.shiftClose));
+    final offline = ref.watch(isOfflineProvider);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(
+        status.shift?.isStale == true
+            ? 'Kasir kemarin belum ditutup'
+            : 'Laci masih terbuka',
+      ),
+      content: Text(
+        status.mode == CashRegisterMode.openByOther
+            ? status.occupiedMessage(canClose: canClose)
+            : 'Status laci berubah. Kembali ke kasir.',
+      ),
+      actions: [
+        if (status.mode == CashRegisterMode.openByOther)
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: offline
+                ? null
+                : () {
+                    Navigator.of(context).pop();
+                    ref.invalidate(activeShiftProvider);
+                  },
+            child: const Text('Muat ulang'),
+          ),
+        if (canClose && status.mode == CashRegisterMode.openByOther)
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: offline ? null : () => Navigator.of(context).pop(true),
+            child: const Text('Tutup Kasir'),
+          )
+        else
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Kembali'),
           ),
       ],
     );

@@ -11,6 +11,7 @@ import '../features/inventory/screens/stock_movement_screen.dart';
 import '../features/devices/screens/device_connect_screen.dart';
 import '../features/devices/screens/device_login_screen.dart';
 import '../features/devices/screens/device_settings_screen.dart';
+import '../features/devices/providers/device_providers.dart';
 import '../features/pin/screens/change_pin_screen.dart';
 import '../features/pin/screens/set_pin_screen.dart';
 import '../features/purchasing/screens/purchase_detail_screen.dart';
@@ -359,7 +360,7 @@ class _AccessErrorScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     body: SafeArea(
       child: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -372,15 +373,20 @@ class _AccessErrorScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
                 onPressed: onRetry,
                 child: const Text('Coba lagi'),
               ),
               const SizedBox(height: 8),
-              TextButton.icon(
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('Keluar akun'),
-                onPressed: () => leaveCashier(context, ref),
-              ),
+              if (ref.watch(deviceTokenProvider).asData?.value != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  icon: const Icon(Icons.logout_rounded),
+                  label: const Text('Keluar Kasir'),
+                  onPressed: () => leaveCashier(context, ref),
+                ),
             ],
           ),
         ),

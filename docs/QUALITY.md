@@ -1453,7 +1453,85 @@ Token JWT nyata dan PostgREST hosted tidak dijalankan.
 aktif terakhir di sebuah cabang. 14 cabang tanpa laci di `Etoong Dev` adalah
 residu cleanup uji (register terhapus, toko tertahan ledger), tidak diperbaiki.
 
+## H3R-c masuk PIN dan keluar kasir
 
+Fase A, 26 November 2026. Diimplementasi dan diverifikasi lokal; build belum
+dirilis. Flutter dan dokumen saja. RPC, ACL, migration, dan Edge Function
+di server tidak diubah. Keputusan H4 ada di
+[rencana alur produk](PLAN_ALUR_PRODUK.md#h4-register-per-perangkat-dan-satu-pintu-buka-kasir).
+
+| Gate lokal | Baseline H3R-b | Hasil H3R-c |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 1.385 lulus, 18 dilewati | 1.428 lulus, 18 dilewati, 0 gagal pada gate Git Bash pascatinjauan |
+| `npm test` melalui Git Bash | Lulus | Exit 0: analyzer, redaction guard, dan 1.428 lulus, 18 dilewati. |
+| `npm --prefix supabase/tests run test:pglite` | 565/565 | 565/565, 0 gagal atau dilewati |
+| `npm run test:functions` | 62/62 | 62/62, 0 gagal atau dilewati |
+| `npm --prefix supabase/tests run build:fresh` | 52 sumber, 42 tabel, 206 fungsi | Sama; cek 79 RPC Flutter dan 23 konstanta tabel. Snapshot identik setelah normalisasi CRLF. |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus: buka, status aktif, jual, pesanan tersimpan, stok, ledger. |
+| `git diff --check` | Bersih | Exit 0, termasuk perubahan terhadap `HEAD`. |
+
+`build:fresh` dan `smoke:fresh` dijalankan di salinan di luar repo. SHA-256
+migration H3R-a tetap `6A0C0DFC52CF27273044E66A951E7968904DB6F55F5772DEEECC7ED89FCC60AC`.
+
+**Kontrak lokal.** Flutter mengikuti daftar `device-employees` tanpa
+menyisipkan Pemilik. Akun terkunci mendapat pesan tanpa hitung mundur.
+`private_device_employees` masih menghormati nilai lama `show_owner_in_pos`;
+tes database yang memeriksanya tidak diubah. Label usaha/cabang disimpan
+per perangkat; pemasangan lama tanpa label memakai nama aplikasi sampai
+label didapat setelah masuk.
+
+**Bukti merah.** Uji pertama memunculkan lima kegagalan yang diharapkan:
+nama karyawan baru tidak muncul setelah kembali, pilihan nama dan PIN
+masih terpisah, digit keenam belum mengirim PIN, status laci orang lain masih
+dianggap terbuka untuk Bayar, dan Perangkat masih menawarkan keluar/menyembunyikan
+Pemilik. Uji kedua memunculkan empat kegagalan: checkout lintas pembuka masih
+diteruskan, Keluar Kasir saat laci sendiri terbuka menawarkan Keluar baik
+daring maupun luring, dan Pengaturan belum menampilkan Keluar untuk Pemilik.
+Tes tambahan menegaskan bahwa layar kunci tanpa token sempat menawarkan
+Ganti pengguna, yang akan keluar dari akun usaha di luar Pengaturan.
+Tinjauan independen menemukan tiga regresi; masing-masing direproduksi
+sebelum perbaikan dan lulus sesudahnya. Penutupan dari perangkat lain
+memuat ulang status laci, layar wajib ganti PIN menerima kunci manual tanpa
+menyalakan timer otomatis, dan respons batas percobaan PIN tidak lagi
+menampilkan durasi atau menggandakan pesan terkunci. Tombol Muat ulang
+di dialog laci juga diperiksa pada matriks layout.
+**Hijau:** semua skenario tersebut lulus di suite penuh. Tes baru juga
+memeriksa simpan/hapus nama terakhir, tanpa kirim PIN ganda, pesan dan izin
+tutup, blokir Bayar dan Rekap Kas, tutup sampai selesai sebelum keluar,
+serta batal atau salah kata sandi tanpa pencabutan perangkat.
+
+**Regresi yang disesuaikan.** Tes tutup, void, dan PIN aktor sekarang
+mengisi enam digit tanpa ketuk centang. Tes pembuatan, penggantian, dan
+pemulihan PIN masih mengetuk tombol. Tes Perangkat tidak lagi mengubah
+toggle Pemilik; tes pelepasan perangkat pindah ke Pengaturan › Keluar.
+Tes pembayaran yang tadinya memakai pembuka berbeda sekarang memakai
+pembuka yang sama untuk jalur sukses dan menguji pembuka berbeda tanpa tulis.
+
+**Layout widget.** `employee_pin_login_layout_test.dart` dan
+`cashier_session_exit_layout_test.dart` masing-masing memeriksa 360×800,
+800×360, 800×1280, dan 1280×800 pada skala teks 1.0, 1.5, dan 2.0.
+Lulus 24/24 tanpa overflow.
+Interaksi yang diperiksa: buka/cari/pilih karyawan, lihat PIN awal, PIN pad
+terkunci/luring, muat ulang daftar kosong, aksi tutup sesuai izin, batal
+keluar, serta buka dan batalkan dialog kata sandi Pemilik. Target yang diuji
+berukuran minimal 48×48 dp. Matriks PIN dan laci bersama dari paket sebelumnya
+dipertahankan untuk layar kunci, ganti PIN, kas masuk/keluar, dan Perangkat.
+Baris Keluar memakai `AppColors.errorText` untuk membedakan tindakan yang
+mengakhiri sesi, dengan kontras 6,13:1 pada latar Pengaturan.
+
+**Belum diverifikasi.** Perangkat nyata, printer, UAT, konkurensi antarklien,
+dan hosted. Penjagaan tulis ini berlaku di Flutter; server masih mengikuti H3R-a
+sampai H4. Pengeluaran yang tidak bersumber dari uang laci pun masih dicatat
+terhadap sesi laci oleh `record_expense_v1`, jadi pencatatan menunggu laci baru.
+
+**Skill.** `brainstorming` menetapkan perubahan kontrak T2 bersama PO;
+`ponytail` dipakai untuk menyatukan status dan memakai ulang dialog serta PIN
+pad (T1–T8). `antislop` dan `ui-ux-pro-max` dipakai untuk tampilan T2–T3 dan
+T5–T8: hierarki satu/dua kolom, keadaan kosong/galat, label pencarian, dan
+konfirmasi sebelum tindakan yang mengakhiri sesi.
+
+## Aturan completion
 
 - Tampilkan command dan hasil aktual.
 - Jangan menyatakan pass bila command tidak dijalankan pada perubahan terakhir.

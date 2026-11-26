@@ -4,8 +4,11 @@ import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
+import 'package:etoong/features/devices/models/device_models.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/models/register.dart';
 import 'package:etoong/models/store_member.dart';
+import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,12 +49,14 @@ CashShift _shift({
   String registerId = 'laci-a',
   String storeId = 'toko-a',
   String status = 'open',
+  String openedBy = 'kasir-aktif',
 }) => CashShift(
   id: 'kasir-a',
   storeId: storeId,
   registerId: registerId,
   shiftNumber: 'SH-001',
   status: status,
+  openedBy: openedBy,
   openingCash: 0,
   openedAt: DateTime(2026, 11, 26),
 );
@@ -85,9 +90,15 @@ ProviderContainer _container({
   Future<List<Register>> Function()? registers,
   Future<Register?> Function()? selection,
   Future<CashShift?> Function()? shift,
+  DeviceRoster? roster,
 }) => ProviderContainer(
   retry: (_, _) => null,
   overrides: [
+    currentUserIdProvider.overrideWithValue('kasir-aktif'),
+    deviceTokenProvider.overrideWith(
+      (_) async => roster == null ? null : 'token-uji',
+    ),
+    if (roster != null) deviceRosterProvider.overrideWith((_) async => roster),
     storeAccessProvider.overrideWith(
       () => _Access(
         access ??
@@ -134,6 +145,38 @@ Future<CashRegisterStatus> _settle(
 }
 
 void main() {
+  test('laci yang dibuka orang lain menahan pembayaran', () async {
+    final container = _container(
+      shift: () async => _shift(openedBy: 'kasir-lain'),
+    );
+    addTearDown(container.dispose);
+    final status = await _settle(container);
+    expect(status.mode.name, 'openByOther');
+    expect(status.needsOpening, isFalse);
+    expect(status.paymentBlockReason(canManageRegisters: false), isNotNull);
+  });
+
+  test('nama pembuka diambil dari roster cabang perangkat', () async {
+    final container = _container(
+      shift: () async => _shift(openedBy: 'kasir-lain'),
+      roster: (
+        storeId: 'toko-a',
+        employees: const [
+          DeviceEmployee(employeeId: 'kasir-lain', name: 'Nina', locked: false),
+        ],
+      ),
+    );
+    addTearDown(container.dispose);
+    await container.read(deviceTokenProvider.future);
+    await container.read(deviceRosterProvider.future);
+    final status = await _settle(container);
+    expect(status.openerName, 'Nina');
+    expect(
+      status.occupiedMessage(canClose: false),
+      'Laci masih dibuka oleh Nina. Minta Kasir, Manajer, atau Pemilik menutup kasir.',
+    );
+  });
+
   test('akses masih dimuat -> loading', () {
     final container = _container(access: () => Completer<StoreAccess>().future);
     addTearDown(container.dispose);

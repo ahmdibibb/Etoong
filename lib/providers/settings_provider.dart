@@ -21,7 +21,6 @@ class SettingsState {
 
   /// stores.auto_lock_minutes — gembok layar diam. 0 = mati.
   final int autoLockMinutes;
-  final bool showOwnerInPos;
 
   // ── Preferensi lokal (SharedPreferences, per toko) ──
   final String taxName;
@@ -57,7 +56,6 @@ class SettingsState {
     this.isLoaded = false,
     this.inventoryEnabled = false,
     this.autoLockMinutes = 5,
-    this.showOwnerInPos = true,
     this.bankName = '',
     this.bankAccount = '',
     this.bankAccountHolder = '',
@@ -92,7 +90,6 @@ class SettingsState {
     double? taxRate,
     bool? inventoryEnabled,
     int? autoLockMinutes,
-    bool? showOwnerInPos,
     String? receiptType,
     String? printerMacAddress,
     String? printerName,
@@ -115,7 +112,6 @@ class SettingsState {
       taxRate: taxRate ?? this.taxRate,
       inventoryEnabled: inventoryEnabled ?? this.inventoryEnabled,
       autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
-      showOwnerInPos: showOwnerInPos ?? this.showOwnerInPos,
       receiptType: receiptType ?? this.receiptType,
       printerMacAddress: printerMacAddress ?? this.printerMacAddress,
       printerName: printerName ?? this.printerName,
@@ -218,7 +214,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
           (store?['inventory_enabled'] as bool?) ??
           boolean('inventoryEnabled', false),
       autoLockMinutes: (store?['auto_lock_minutes'] as num?)?.toInt() ?? 5,
-      showOwnerInPos: store?['show_owner_in_pos'] as bool? ?? true,
       taxName: str('taxName', 'PPN'),
       receiptType: str('receiptType', 'Pembayaran'),
       printerMacAddress: prefs.getString(_scoped(scope, 'printerMacAddress')),
@@ -426,16 +421,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
       );
       return false;
     }
-  }
-
-  Future<bool> updateShowOwnerInPos(bool show) async {
-    final storeId = state.storeId;
-    if (storeId == null) return false;
-    final saved = await _pushStoreChanges({'show_owner_in_pos': show});
-    if (saved && state.storeId == storeId) {
-      state = state.copyWith(showOwnerInPos: show);
-    }
-    return saved;
   }
 
   void updatePrinter(String? mac, String? name) {

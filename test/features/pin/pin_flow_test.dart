@@ -219,12 +219,16 @@ void _noOverflow(WidgetTester tester, String where) {
   );
 }
 
-Future<void> _tapDigits(WidgetTester tester, String pin) async {
+Future<void> _tapDigits(
+  WidgetTester tester,
+  String pin, {
+  bool automatic = false,
+}) async {
   for (final digit in pin.split('')) {
     await tester.tap(find.text(digit).last);
     await tester.pump();
   }
-  await tester.tap(find.byIcon(Icons.check_rounded).last);
+  if (!automatic) await tester.tap(find.byIcon(Icons.check_rounded).last);
   await tester.pumpAndSettle();
 }
 
@@ -422,7 +426,7 @@ void main() {
       overrides: [pinRepositoryProvider.overrideWithValue(pinRepository)],
     );
 
-    await _tapDigits(tester, '123456');
+    await _tapDigits(tester, '123456', automatic: true);
 
     expect(pinRepository.lastPurpose, 'void_transaction');
     expect(verified, isTrue);

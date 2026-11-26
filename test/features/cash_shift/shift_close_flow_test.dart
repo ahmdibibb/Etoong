@@ -7,9 +7,11 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/models/shift_close_report.dart';
+import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
 import 'package:etoong/features/cash_shift/screens/close_cash_register_flow_sheet.dart';
 import 'package:etoong/features/cash_shift/widgets/cash_register_actions.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/pin/models/pin_models.dart';
 import 'package:etoong/features/pin/providers/pin_providers.dart';
 import 'package:etoong/features/pin/repositories/pin_repository.dart';
@@ -149,6 +151,7 @@ Future<_FakeActions> _pump(
   CashShift? shift,
   StoreAccessNotifier Function()? access,
   _ExitAuth? exitAuth,
+  bool registerOpen = false,
 }) async {
   tester.view.physicalSize = const Size(430, 1200);
   tester.view.devicePixelRatio = 1.0;
@@ -167,7 +170,15 @@ Future<_FakeActions> _pump(
         shiftSummaryProvider('sh-1').overrideWith((ref) async => _shift()),
         cashShiftActionsProvider.overrideWith(() => fakeActions),
         isOfflineProvider.overrideWithValue(false),
-        if (exitAuth != null) authNotifierProvider.overrideWith(() => exitAuth),
+        if (exitAuth != null) ...[
+          authNotifierProvider.overrideWith(() => exitAuth),
+          deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
+          cashRegisterStatusProvider.overrideWithValue(
+            registerOpen
+                ? CashRegisterStatus(CashRegisterMode.open, shift: sheetShift)
+                : const CashRegisterStatus(CashRegisterMode.closed),
+          ),
+        ],
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -191,12 +202,19 @@ Future<_FakeActions> _pump(
     ),
   );
 
+  await tester.pumpAndSettle();
+  if (exitAuth != null) {
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('buka')),
+    );
+    await container.read(deviceTokenProvider.future);
+  }
   await tester.tap(find.text('buka'));
   await tester.pumpAndSettle();
   return fakeActions;
 }
 
-/// Isi PIN 6 digit lalu tekan tombol centang.
+/// Digit terakhir mengirim PIN.
 Future<void> _enterPin(WidgetTester tester) async {
   for (final digit in ['1', '2', '3', '4', '5', '6']) {
     final key = find.descendant(
@@ -208,13 +226,6 @@ Future<void> _enterPin(WidgetTester tester) async {
     await tester.tap(key);
     await tester.pump();
   }
-  final submit = find.descendant(
-    of: find.byType(PinPad),
-    matching: find.byIcon(Icons.check_rounded),
-  );
-  await tester.ensureVisible(submit);
-  await tester.pumpAndSettle();
-  await tester.tap(submit);
   await tester.pumpAndSettle();
 }
 
@@ -280,9 +291,7 @@ void main() {
     expect(auth.exits, 1);
   });
 
-  testWidgets('Keluar Kasir mengakhiri sesi meski laci masih terbuka', (
-    tester,
-  ) async {
+  testWidgets('Keluar Kasir menunggu tutup laci berhasil', (tester) async {
     final auth = _ExitAuth();
     final report = _report(
       expectedCash: _expectedCash,
@@ -299,9 +308,20 @@ void main() {
       ),
       outcome: ShiftCloseOutcome(payload: const {}, report: report),
     );
-    await _pump(tester, actions: actions, exitAuth: auth);
-    expect(find.text('Yakin mau keluar?'), findsOneWidget);
-    await tester.tap(find.text('Keluar'));
+    await _pump(tester, actions: actions, exitAuth: auth, registerOpen: true);
+    expect(
+      find.textContaining('Tutup kasir dulu sebelum keluar.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Tutup Kasir'));
+    await tester.pumpAndSettle();
+    expect(auth.exits, 0);
+    await _enterPin(tester);
+    await _fillAndPreview(tester, closingCash: '300000');
+    await tester.tap(find.text('Tutup Kasir'));
+    await tester.pumpAndSettle();
+    expect(auth.exits, 0);
+    await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
     expect(find.byType(CloseCashRegisterFlowSheet), findsNothing);
     expect(auth.exits, 1);

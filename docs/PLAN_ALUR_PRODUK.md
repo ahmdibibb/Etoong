@@ -62,10 +62,10 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 
 | ID | Keputusan | Draf |
 |---|---|---|
-| D1 | Owner tetap ada dan bisa berjualan. [PO, 25 November 2026] Owner tampil di daftar PIN cabang secara default dan bisa mematikan "Tampilkan saya di kasir". Belum diimplementasi; dikerjakan di H1. [PO, 25 November 2026] Owner masuk ke dashboard dengan tombol ke POS; Kasir langsung ke POS. Belum diimplementasi; dikerjakan di L1. | 1, 2, 3.2 |
+| D1 | Pemilik tetap bisa berjualan. Revisi 6 membatalkan pilihan sembunyikan Pemilik; daftar mengikuti respons server sampai H4. Perubahan tujuan awal per peran tetap di L1. | 1, 2, 3.2 |
 | D4 | [PO, 25 November 2026] Tanpa serah terima. Setelah tutup dan cetak, Keluar Kasir kembali ke Pilih Karyawan + PIN; modal awal berikutnya tetap Rp0 dan diisi sendiri. K6 tidak berlaku. | 5.5 |
-| D20 | [PO, 26 November 2026] Model B: satu shift terbuka per laci, bukan per orang. Pemegang `pos.sell` di cabang bisa menjual dengan identitas sendiri. Pemegang `shift.close` termasuk Kasir boleh Tutup Kasir. Keluar dan gantian tidak menutup laci. Kasir kemarin tetap terbuka dan diberi banner, memakai tanggal Jakarta dari server. Buka Kasir tetap popup satu ketukan; kas masuk/keluar pindah ke Rekap Kas. K7 opsi b; K15 tetap berlaku. | 3.5, 3.6, 4.2, 5.3–5.5 |
-| Gugur | D2 (batas per usaha), D17, D18 Opsi C, K5, K5-impl, K5-email, dan K17 diganti D20. | Revisi 5 |
+| D20 | Satu sesi kasir terbuka per laci, bukan per orang. Tanggal server Jakarta menentukan banner kasir kemarin. H3R-c membatasi penulisan di aplikasi ke pembuka laci; `shift.close` tetap mengizinkan orang lain menutup. Keluar Kasir menutup laci sendiri, Ganti pengguna dari layar kunci tidak. K7 opsi b dan K15 tetap. | Revisi 6, 3.5, 3.6 |
+| Gugur | D2 (batas per usaha), D18 Opsi C, K5, K5-impl, K5-email, dan K17 lama tidak dipakai. D17 kembali dalam bentuk baru. | Revisi 6 |
 | D9 | PIN bawaan 123456 tidak wajib diganti; aturan PIN lemah hanya untuk PIN baru | 3.4 |
 | D9b | Owner juga memakai 123456 | 3.4 |
 | D12 | Perangkat yang dipakai Owner untuk Masuk selalu terhubung otomatis; bisa dicabut | 3.3 |
@@ -117,7 +117,7 @@ P0.T1 menyelaraskan Blueprint dan PRD dengan keputusan ini. Perilaku saat ini ti
 ## 4. Peta paket dan urutan
 
 ```text
-P0 -> H1 -> H2 -> H3 -> H3R-a -> H3R-b -> H4 -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
+P0 -> H1 -> H2 -> H3 -> H3R-a -> H3R-b -> H3R-c -> Detail karyawan -> H4 -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
 ```
 
 Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu, selagi data masih data uji. PO boleh menukar urutan selama kolom "Bergantung pada" dihormati. Contohnya, L1 bisa dikerjakan sebelum H5, karena L1 tidak bergantung pada H5.
@@ -130,7 +130,9 @@ Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu,
 | **H3** | Sesi kasir: drawer, Keluar Kasir, kunci layar | 3.5, 3.6, 5.4, 5.5 | Migration + Edge `device-employees` | H2 | Besar |
 | **H3R-a** | Laci bersama di server | 4.2, 5.3–5.5 | Migration | H3 | Sedang |
 | **H3R-b** | Alur laci bersama di aplikasi | 3.5, 3.6, 5.3–5.5 | Tidak | H3R-a | Sedang |
-| **H4** | Register per perangkat dan satu pintu Buka Kasir | 4.2, 5.3 | Migration + Edge Function | H3R-b | Sedang |
+| **H3R-c** | Masuk PIN dan Keluar Kasir | Revisi 6, 3.2, 3.5, 3.6 | Tidak | H3R-b | Sedang |
+| **Detail karyawan** | Posisi, no. ponsel, NIP otomatis, email kontak | Dipaketkan setelah H3R-c | Belum ditentukan | H3R-c | Belum ditentukan |
+| **H4** | Register per perangkat, penjagaan tulis laci, dan daftar masuk | 4.2, 5.3 | Migration + Edge Function | H3R-c | Sedang |
 | **H5** | Kode pasang perangkat | 4.1 tahap B | Migration + Edge Function baru | H2 | Besar |
 | **H6a** | Kasir di lebih dari satu cabang | 4.1, 12 (D15) | Migration | H4 | Sedang |
 | **H6b** | Wizard cabang baru dan salin katalog | 4.1 tahap A | Migration | H6a, H5 | Besar |
@@ -318,7 +320,23 @@ Nama file yang diganti:
 | `cash_shift_detail_sheet.dart` | `screens/reports/widgets/close_report_detail_sheet.dart` |
 | `rekap_kas_shift_hint.dart` | `rekap_kas_open_register_hint.dart` |
 
-**Di luar lingkup H3R:** register per perangkat (H4) dan dashboard shift menggantung (L2).
+**H3R-c: Flutter, masuk PIN dan Keluar Kasir (diimplementasi lokal, belum dirilis)**
+
+- [x] **H3R-c.T1** Muat ulang daftar saat layar masuk tampil, setelah keluar dan mutasi karyawan, serta saat ditarik.
+- [x] **H3R-c.T2** Satu layar pilih karyawan dan PIN: HP satu kolom, tablet dua. Ingat pilihan terakhir; hapus jika tidak lagi ada. Pakai daftar server apa adanya. Akun terkunci menampilkan “Terkunci. Coba lagi beberapa saat lagi.” tanpa hitung mundur.
+- [x] **H3R-c.T3** Kirim saat digit keenam untuk masuk, buka kunci, Tutup Kasir, void, dan bukti PIN aktor. Pembuatan, perubahan, dan pemulihan PIN tetap memakai tombol.
+- [x] **H3R-c.T4** Bedakan laci yang dibuka pengguna aktif dan laci yang dibuka orang lain.
+- [x] **H3R-c.T5** Pada laci yang dibuka orang lain, tahan jual, pembayaran, kas masuk/keluar, dan pencatatan pengeluaran. Tawarkan Tutup Kasir sesuai izin. Banner `is_stale` tetap tampil.
+- [x] **H3R-c.T6** Keluar Kasir harus menunggu penutupan laci sendiri berhasil. Saat luring tawarkan Kunci layar; jika status belum diketahui, tawarkan muat ulang. Ganti pengguna dari layar kunci tidak menutup laci perangkat terhubung.
+- [x] **H3R-c.T7** Hanya Pemilik melihat Pengaturan › Keluar. Perangkat bertoken dilepas dengan kata sandi setelah aturan tutup dipenuhi; sesi email tanpa token keluar biasa.
+- [x] **H3R-c.T8** Hapus pengaturan sembunyikan Pemilik dari Flutter. Kontrak dan tes roster server tidak berubah sampai H4.
+
+Tidak ada rename; `device_login_screen.dart` tetap layar masuk perangkat.
+Dialog input Perangkat dipakai ulang dari `device_input_dialog.dart`.
+
+**Di luar lingkup H3R-c:** perubahan server H4, dashboard lintas cabang L2,
+PIN luring PK-09, dan paket berikutnya, **Detail karyawan**: posisi, no. ponsel,
+NIP otomatis, dan email kontak.
 
 ---
 
@@ -331,6 +349,9 @@ Nama file yang diganti:
 - [ ] **H4.T5** `private_device_lookup` dan respons `device-login` membawa `register_id`.
 - [ ] **H4.T7** Satu pintu Buka Kasir. Kartu di menu Shift Kasir mengarahkan ke Buka Kasir di POS; menu itu untuk riwayat.
 - [ ] **H4.T9–T10** Uji FK dan izin penetapan, respons Edge, dan satu pintu (HP/tablet). Siapkan review `db push` sebelum deploy `device-login`.
+- [ ] **H4: penjagaan tulis laci, opsi (ii).** Satu migration membatasi jual ke sesi laci yang dibuka pengguna aktif (`resolve_active_shift_v2`, `create_transaction_with_items_internal`, `enforce_phase3_transaction_context`), begitu juga kas masuk/keluar (`record_cash_movement_v2`) dan pengeluaran laci (`resolve_expense_shift`, `guard_expense_drawer_refund`). `preview_shift_close`, `close_cash_shift_v3`, `get_active_cash_shift_v2`, `get_cash_shift_summary_v2`, dan `get_shift_close_report` tetap bisa dipakai pemegang `shift.close` sesuai H3R-a. Jangan kembalikan `idx_cash_shifts_one_open_per_cashier`. `resolve_correction_shift` tetap mengikuti laci.
+- [ ] **H4: daftar masuk.** `private_device_employees` mengabaikan `show_owner_in_pos` dan tes roster diperbarui. Fungsi itu dan Edge `device-employees` menambah `locked_until` (ISO 8601 atau `null`); Flutter baru menampilkan hitung mundur setelah kontraknya tersedia.
+- [ ] **H4: laci terakhir.** Tolak penonaktifan laci aktif terakhir di cabang.
 
 ---
 
@@ -393,11 +414,11 @@ Nama file yang diganti:
 **Draf:** 3.2 baris 7 dan 9, 3.5, 4.3, 4.4, D1, D14.
 **Keputusan sebelum mulai:** D14 dan K10. Tujuan awal Owner dan Kasir (D1) sudah diputuskan.
 
-- [ ] **L1.T1** `device_login_screen.dart`: tata letak tablet dua kolom (kiri logo dan nama cabang, kanan pilih nama dan PIN pad); HP satu kolom. Pilih nama memakai dropdown seperti draf. Nama terakhir yang memakai perangkat sudah terpilih (simpan id terakhir di `device_storage.dart`). Tautan kecil "Masuk dengan email".
+- **L1.T1** Dipindah ke H3R-c.T2. Tidak ada tautan masuk dengan email pada layar PIN perangkat.
 - [ ] **L1.T2** Tujuan setelah masuk (`app_access.dart`, `app_router.dart:71`): Kasir ke `/pos`; Owner ke `/dashboard` dengan tombol ke POS (D1). Usulan untuk peran lain: Manajer ke dashboard dengan tombol ke POS; Gudang dan Staf ke layar pertama yang diizinkan.
 - [ ] **L1.T3** Header di semua layar utama: "Nama cabang · Nama karyawan" dan ikon gembok. Saat ini gembok hanya ada di POS (`pos_screen.dart:311`).
 - [ ] **L1.T4** Mode kasir menurut K10. Di mode kasir, blok "Cabang aktif" di drawer (`app_drawer.dart` sekitar baris 300) dan pemilih cabang disembunyikan. Di mode pemilik, pemilih cabang hanya mengubah cabang yang dilihat, termasuk "Semua Outlet" bila laporan mendukungnya.
-- [ ] **L1.T5** Test widget dan layout untuk layar PIN (HP dan tablet, nama terpilih, dropdown panjang), tujuan per peran, dan header.
+- [ ] **L1.T5** Uji tujuan per peran dan header. Uji layar PIN (HP dan tablet, nama terpilih, dropdown panjang) tercakup di H3R-c.
 
 ---
 
@@ -467,13 +488,17 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K1 | PIN awal yang **diketik Owner** untuk karyawan baru: wajib diganti? | Tidak, sama dengan 123456. Hanya reset yang memaksa ganti | Owner tahu PIN karyawan sampai karyawan menggantinya; sama dengan risiko 123456 yang sudah diterima | H1 | PO, 25 Nov 2026: sesuai usulan |
 | K2 | Baris `user_pins` lama yang kebetulan 123456 ditandai PIN bawaan? | Tidak; semua baris lama `is_default = false` | Akun uji lama tidak mendapat teks petunjuk dan pengingat. Hanya data dev | H1 | PO, 25 Nov 2026: sesuai usulan |
 | K13 | Apa yang terjadi setelah reset PIN? | Masuk dengan PIN hasil reset lalu langsung ke `needsPinChange` / `/change-pin`, tanpa pengingat Ganti/Nanti | Pengguna tidak bisa menunda ganti PIN setelah reset | H1 | PO, 25 Nov 2026: wajib ganti, baik PIN bawaan maupun pilihan |
-| D1 | Pengaturan "Tampilkan saya di kasir" dan tujuan awal Owner | Owner tampil secara default dan dapat mematikannya. Owner masuk ke dashboard dengan tombol ke POS; Kasir langsung ke POS. | Pengaturan butuh perubahan `private_device_employees`, jadi masuk migration H1 | H1 (pengaturan), L1 (tujuan) | PO, 25 Nov 2026: sesuai usulan |
+| D1 | Dapatkah Pemilik menyembunyikan namanya? | Tidak; hapus pengaturannya dari aplikasi. | Daftar server masih menghormati nilai lama sampai H4. | H3R-c, H4 | PO, 26 Nov 2026: keputusan sembunyikan Pemilik dibatalkan. Flutter tidak menambah Pemilik ke respons roster. |
 | K3 | Bagaimana perangkat pertama terhubung setelah daftar? | Tanpa kata sandi ulang hanya untuk Owner, usaha tanpa perangkat aktif, dan setup selesai kurang dari 30 menit. Jika tidak, perlu kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini. Lingkup "usaha" mengikuti K14. | Sesi Owner yang dicuri dalam 30 menit itu bisa mendaftarkan perangkat. | H2 | PO, 25 Nov 2026: sesuai usulan. Jendela 30 menit memakai `onboarding_completed_at` cabang tujuan. |
 | K14 | Pengecualian kata sandi K3 dihitung per cabang atau per usaha? | Per usaha: satu perangkat aktif di cabang mana pun menutup pengecualian untuk cabang lain. | Bila per cabang, satu sesi Owner yang dicuri bisa mendaftarkan satu perangkat di setiap cabang dalam 30 menit. | H2 | PO, 25 Nov 2026: per usaha. Perangkat aktif di cabang nonaktif tetap menutup pengecualian. |
 | K4 | Setelah perangkat terhubung, Owner langsung ke layar PIN atau tetap dalam sesi email? | Tutup sesi email dan buka Pilih Karyawan + PIN. | Satu langkah tambahan tepat setelah setup; Owner sudah tahu 123456 | H2 | PO, 25 Nov 2026: sesuai usulan |
 | K11 | Nomor "Perangkat N" dihitung per cabang atau per usaha? Apa pengganti nama usaha yang kosong? | Nomor per cabang, sesuai draf 3.3. Jika nama usaha kosong, pakai `stores.name`. | Dua cabang bisa sama-sama punya "Perangkat 1 · Toko Bib". Nama cabang tampil di samping nama perangkat di daftar | H2 | PO, 25 Nov 2026: `stores.name` cukup sebagai pengganti nama usaha. |
 | D20 | Bagaimana membuka, memakai, dan menutup laci bersama? | Model B, satu shift per laci dengan identitas masing-masing pelaku. | Selisih mengikuti laporan laci, bukan satu orang. Pembuka dan penutup tetap dicatat. | H3R | PO, 26 Nov 2026: Kasir dengan `shift.close` boleh Tutup Kasir; kasir kemarin tetap terbuka dengan banner; Buka Kasir tetap popup satu ketukan; kas masuk/keluar pindah ke Rekap Kas. |
-| D2, D17, D18 Opsi C, K5, K5-impl, K5-email, K17 | Aturan lama berdasarkan pembuka shift | Diganti D20 | Pergantian dan keluar tidak menutup laci. | H3R | Gugur; K15 tetap. |
+| D17 | Kapan Keluar Kasir wajib menutup laci? | Hanya jika pengguna aktif pembukanya. Luring: Kunci layar atau Batal. Jika status belum diketahui, muat ulang. | Ganti pengguna lewat layar kunci tetap bebas; pengguna berikutnya tidak boleh menulis ke laci pembuka. | H3R-c | PO, 26 Nov 2026: D17 kembali berlaku dalam bentuk ini. Pengguna bukan pembuka dengan `shift.close` tetap bisa menutup dan tercatat sebagai penutup. |
+| D2, D18 Opsi C, K5, K5-impl, K5-email, K17 | Aturan lama berdasarkan pembuka shift | Tidak dihidupkan kembali. | Jangan kembalikan indeks per orang atau jalur pengawas/email. | H3R | Gugur; K15 tetap. |
+| Keluar usaha | Siapa boleh melepas perangkat dan keluar dari akun usaha? | Pemilik, hanya dari Pengaturan › Keluar. | Perangkat bertoken perlu kata sandi dan dihubungkan lagi setelah dilepas. | H3R-c | PO, 26 Nov 2026: setuju; sesi email tanpa token keluar biasa. |
+| Kontrak daftar masuk | Apa yang dilakukan sebelum H4? | Pakai respons `device-employees` apa adanya; akun terkunci hanya mendapat pesan tanpa hitung mundur. | Pemilik yang sebelumnya disembunyikan masih tidak dikirim oleh server. | H3R-c, H4 | PO, 26 Nov 2026: H3R-c lanjut. H4 abaikan `show_owner_in_pos` dan tambah `locked_until` (ISO 8601 atau `null`). |
+| Penjagaan tulis laci | Apakah server membatasi tulis ke pembuka? | Opsi (ii), ya. Penutupan tetap lintas pembuka dengan `shift.close`. | Sampai H4, larangan menulis laci orang lain hanya berlaku di build H3R-c, bukan server. | H4 | PO, 26 Nov 2026: opsi (ii). Tidak ada indeks per orang; koreksi void mengikuti laci. Tolak penonaktifan laci aktif terakhir. |
 | K15 | Bagaimana layar pertama setelah aplikasi dibuka dari keadaan mati? | Kunci sesi pertama yang dipulihkan pada perangkat bertoken; tidak berlaku untuk login baru atau sesi email tanpa token. | Buka kunci menunggu internet sampai PK-09. | H3 | PO, 25 Nov 2026: disetujui. |
 | K6 | Di mana pilihan serah terima disimpan? | Tidak ada pilihan atau penyimpanan serah terima. | Modal awal tetap diketik sendiri. | H3 | Tidak berlaku setelah revisi D4. |
 | D3 | Perangkat terikat satu register? | Ya | — | H4 | |
@@ -527,6 +552,8 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H3 | Selesai (server + Flutter lokal; migration + Edge deployed; hosted smoke) | `flutter analyze` 0; `flutter test` 1420 lulus/18 dilewati; `test:pglite` 550/550; `test:functions` 62/62; `build:fresh` 42 tabel/206 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout sesi kasir 12/12; hosted `h3` 6/6, `pk06c` 9/9, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 9/10 (batas tengah malam UTC/Jakarta, bukan regresi H3) | Ya: `20261127000000` | 26 November 2026 | Migration `20261127000000_phase2_23_device_supervisor_flag.sql` (roster lima kolom + `can_supervise`) dan Edge `device-employees` v3 sudah di `Etoong Dev`; smoke hosted 6/6 dan cleanup bersih. **Build aplikasi H3 belum dirilis** dan wajib dirilis setelah Edge karena klien membaca `can_supervise` dan `store_id` dari respons `device-employees`. Belum device tested dan belum UAT. Lihat `docs/H3_DB_PUSH_REVIEW.md`. |
 | H3R-a | Selesai (server; migration deployed; hosted smoke) | [Bukti lokal](QUALITY.md#h3r-a-laci-bersama-di-server-fase-a); hosted `shared-register-shift` 9/9, `pk06c` 9/9, `h3` 6/6, `h1` 7/7, `h2` 7/7, `pk06a` 9/9, `pk04a` 10/10 | Ya: `20261128000000` | 26 November 2026 | [Paket review](SHARED_REGISTER_SHIFT_DB_PUSH_REVIEW.md); migration server sudah di `Etoong Dev`, smoke hosted 9/9 di toko permanen `QA Laci Bersama` (residu append-only dicatat). **Build aplikasi H3R-b diimplementasi lokal, belum dirilis.** `hosted_v2_register_test.mjs` disimpan hanya untuk database uji sekali pakai. |
 | H3R-b | Diimplementasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-b-laci-bersama-di-flutter) | n/a | 26 November 2026 | Fase A saja. Rilis setelah migration H3R-a yang sudah terpasang di `Etoong Dev`. |
+| H3R-c | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-c-masuk-pin-dan-keluar-kasir) | n/a | 26 November 2026 | 1.428 lulus, 18 dilewati; 24 kombinasi layout baru lulus. Kontrak H3R-a tetap. |
+| Detail karyawan | Berikutnya setelah H3R-c | | | | Posisi, no. ponsel, NIP otomatis, email kontak. |
 | H4 | Belum | | Belum | | |
 | H5 | Belum | | Belum | | |
 | H6a | Belum | | Belum | | |

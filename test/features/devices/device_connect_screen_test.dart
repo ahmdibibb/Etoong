@@ -11,6 +11,7 @@ import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -99,8 +100,7 @@ Future<_Harness> _pump(
   final devices = _Devices(onRegister);
   final auth = _Auth();
   final branchesNotifier = _Branches(
-    branches ??
-        [_branch('store-1', 'Cabang Utama', current: true)],
+    branches ?? [_branch('store-1', 'Cabang Utama', current: true)],
   );
 
   final router = GoRouter(
@@ -110,11 +110,7 @@ Future<_Harness> _pump(
         path: '/device-connect',
         builder: (_, _) => const DeviceConnectScreen(),
       ),
-      for (final path in [
-        '/dashboard',
-        '/setup-complete',
-        '/device-login',
-      ])
+      for (final path in ['/dashboard', '/setup-complete', '/device-login'])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('at $path')),
@@ -157,14 +153,11 @@ Future<RegisteredDevice> _success(String? name, String? password) async =>
     RegisteredDevice(id: 'device-1', name: name ?? 'Perangkat 1 · Usaha Uji');
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('jalur setup menyambung lalu berpindah ke masuk perangkat', (
     tester,
   ) async {
-    final harness = await _pump(
-      tester,
-      setup: true,
-      onRegister: _success,
-    );
+    final harness = await _pump(tester, setup: true, onRegister: _success);
 
     expect(harness.devices.calls, 1);
     expect(harness.devices.lastPassword, isNull);
@@ -200,14 +193,8 @@ void main() {
     );
 
     expect(harness.devices.calls, 0);
-    expect(
-      find.text('Perangkat ini dipakai di cabang mana?'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Cabang aktif sekarang: Cabang Utama'),
-      findsOneWidget,
-    );
+    expect(find.text('Perangkat ini dipakai di cabang mana?'), findsOneWidget);
+    expect(find.text('Cabang aktif sekarang: Cabang Utama'), findsOneWidget);
 
     await tester.tap(find.text('Pilih cabang'));
     await tester.pumpAndSettle();
@@ -238,7 +225,10 @@ void main() {
       },
     );
 
-    expect(find.textContaining('Masuk ulang dengan kata sandi'), findsOneWidget);
+    expect(
+      find.textContaining('Masuk ulang dengan kata sandi'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField), 'rahasia');
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
@@ -251,12 +241,11 @@ void main() {
     await _pump(
       tester,
       setup: false,
-      onRegister: (name, password) async =>
-          throw const PostgrestException(
-            message: 'Terlalu banyak aksi perangkat',
-            code: '53400',
-            details: '120',
-          ),
+      onRegister: (name, password) async => throw const PostgrestException(
+        message: 'Terlalu banyak aksi perangkat',
+        code: '53400',
+        details: '120',
+      ),
     );
 
     expect(find.textContaining('Coba lagi dalam 2 menit'), findsOneWidget);

@@ -31,6 +31,39 @@ class _RecordingCashShiftRepository extends CashShiftRepository {
   }
 }
 
+class _AlreadyClosedRepository extends _RecordingCashShiftRepository {
+  int reads = 0;
+
+  @override
+  Future<CashShift?> fetchActiveShift(String registerId) async {
+    reads++;
+    return reads == 1
+        ? CashShift(
+            id: 'kasir-uji',
+            storeId: 'store-a',
+            registerId: registerId,
+            shiftNumber: 'SH-01',
+            status: 'open',
+            openingCash: 0,
+            openedAt: DateTime(2026, 11, 26),
+          )
+        : null;
+  }
+
+  @override
+  Future<Map<String, dynamic>> closeShift({
+    required String shiftId,
+    required int closingCash,
+    String? differenceReason,
+    String? closingNotes,
+    required String idempotencyKey,
+    String? managerOverrideReason,
+  }) async => throw const PostgrestException(
+    message: 'Kasir sudah ditutup.',
+    code: '0A000',
+  );
+}
+
 /// Meniru `RAISE EXCEPTION` di `open_cash_shift_v2`: kode `P0001` dan teks
 /// yang menyertakan UUID shift yang menghalangi.
 class _RejectingOpenRepository extends CashShiftRepository {
@@ -87,6 +120,26 @@ Future<String?> _openWith(String serverMessage) async {
 }
 
 void main() {
+  test('konflik sudah ditutup membuang status aktif lama', () async {
+    final repository = _AlreadyClosedRepository();
+    final container = ProviderContainer(
+      overrides: [
+        cashShiftRepositoryProvider.overrideWithValue(repository),
+        selectedRegisterProvider.overrideWith(_SelectedRegister.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(await container.read(activeShiftProvider.future), isNotNull);
+    final result = await container
+        .read(cashShiftActionsProvider.notifier)
+        .closeShiftDetailed(
+          shiftId: 'kasir-uji',
+          closingCash: 0,
+          idempotencyKey: 'uji',
+        );
+    expect(result.ok, isFalse);
+    expect(await container.read(activeShiftProvider.future), isNull);
+  });
   test('bukti PIN kedaluwarsa kembali ke langkah PIN', () async {
     final container = ProviderContainer(
       overrides: [

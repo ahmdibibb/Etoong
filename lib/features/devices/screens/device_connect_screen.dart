@@ -104,6 +104,21 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
     try {
       await ref.read(deviceServiceProvider).registerDevice(password: password);
       if (!mounted) return;
+      final storage = ref.read(deviceStorageProvider);
+      try {
+        final branches = await ref.read(branchesProvider.future);
+        final branch = branches.where((branch) => branch.isCurrent).firstOrNull;
+        if (branch != null) {
+          await storage.saveBranchLabel(
+            branch.id,
+            branch.organizationName,
+            branch.name,
+          );
+        }
+      } catch (_) {
+        // Nama lokal bersifat pelengkap; gagal menyimpan tidak membatalkan daftar.
+      }
+      if (!mounted) return;
       ref.read(deviceConnectProvider.notifier).clear();
       ref.invalidate(deviceTokenProvider);
       await ref.read(authNotifierProvider.notifier).signOut();
@@ -124,7 +139,8 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
     final code = error is PostgrestException ? error.code : errorCode(error);
     final message = error is PostgrestException ? error.message : '';
     setState(() {
-      if (code == '42501' && message.contains('Masuk ulang dengan kata sandi')) {
+      if (code == '42501' &&
+          message.contains('Masuk ulang dengan kata sandi')) {
         _phase = _Phase.password;
         _errorText = 'Masuk ulang dengan kata sandi untuk perangkat ini.';
       } else if (code == '53400') {
@@ -137,8 +153,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
         ).message;
       } else if (isNetworkError(error)) {
         _phase = _Phase.error;
-        _errorText =
-            'Sambungkan internet untuk menghubungkan perangkat ini.';
+        _errorText = 'Sambungkan internet untuk menghubungkan perangkat ini.';
       } else {
         _phase = _Phase.error;
         _errorText = userMessage(error);
@@ -157,10 +172,8 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => _BranchSheet(
-        branches: active,
-        currentId: current?.id,
-      ),
+      builder: (sheetContext) =>
+          _BranchSheet(branches: active, currentId: current?.id),
     );
     if (selected == null || !mounted) return;
     if (selected == current?.id) {
@@ -232,10 +245,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Icon(
-                            Icons.phonelink_lock_outlined,
-                            size: 56,
-                          ),
+                          const Icon(Icons.phonelink_lock_outlined, size: 56),
                           const SizedBox(height: 16),
                           Text(
                             setup ? 'Sistem siap' : 'Hubungkan perangkat ini',
@@ -279,10 +289,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
-          Text(
-            'Cabang aktif sekarang: $branch',
-            textAlign: TextAlign.center,
-          ),
+          Text('Cabang aktif sekarang: $branch', textAlign: TextAlign.center),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -304,9 +311,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
             enableSuggestions: false,
             textInputAction: TextInputAction.done,
             onSubmitted: (value) => _register(password: value),
-            decoration: const InputDecoration(
-              labelText: 'Kata sandi Pemilik',
-            ),
+            decoration: const InputDecoration(labelText: 'Kata sandi Pemilik'),
           ),
           const SizedBox(height: 16),
           FilledButton(

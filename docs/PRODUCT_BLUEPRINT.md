@@ -1,6 +1,6 @@
 # Etoong Product Blueprint
 
-**Status:** Draf v0.21 mencatat D20 dari [ALUR_PRODUK.md](ALUR_PRODUK.md). Server H3R-a sudah terpasang di Etoong Dev. Alur aplikasi **Diimplementasi lokal (H3R-b)**; build belum dirilis.
+**Status:** Draf v0.22 mengikuti Revisi 6 [ALUR_PRODUK.md](ALUR_PRODUK.md). Server H3R-a sudah terpasang di Etoong Dev. Alur masuk PIN dan Keluar Kasir **diimplementasi lokal (H3R-c)**; build belum dirilis.
 **Tanggal:** 26 November 2026
 **Fungsi:** acuan tunggal untuk alur, fitur, role, dan batas pengerjaan. Dipakai sebagai konteks untuk setiap paket kerja agar pengerjaan tidak keluar batas.
 **Sumber bukti:** pembacaan source client Flutter dan migration Supabase, test lokal, verifikasi katalog dan integritas data hosted PK-03 secara read-only, dokumen aktif di `docs/`, 33 tangkapan layar Majoo (`referensi_design.zip`), dokumentasi dan diskusi publik Supabase (hanya untuk menilai kelayakan `D-17`), dan diskusi dengan PO.
@@ -69,7 +69,7 @@ Label di layar (sudah dipakai di `StoreRole.labels`): **Pemilik, Manajer, Kasir,
 |---|---|---|---|
 | **Owner** | Pemilik usaha. Pembuat akun pertama. | Akses penuh: pengaturan, pajak, tim, cabang, register. | Diberikan otomatis lewat `stores.owner_id`. Tidak bisa ditetapkan dari UI. `has_store_permission` meloloskan owner untuk permission apa pun. [kode] **Satu-satunya yang memakai email dan kata sandi** (untuk daftar, Masuk, dan pemulihan); sehari-hari Owner juga masuk lewat nama + PIN di perangkat terhubung (`D-17`). [PO] |
 | **Manager** | Orang kepercayaan pemilik (setara Admin/Manager di Majoo [ref]). | Operasional harian cabang: kasir, produk, pembelian, opname, shift, laporan, absensi. | Tanpa `store.settings` dan `store.tax`. Memegang `staff.manage` dengan batas di server, hanya boleh mengelola Kasir, Gudang, dan Staf. |
-| **Kasir** | Penjaga kasir. | Menjual, Buka/Tutup Kasir pada laci cabangnya, kas masuk dan keluar. | Tanpa `pos.void`, `reports.view`, `shift.manage`. D20: Diimplementasi lokal (H3R-b). |
+| **Kasir** | Penjaga kasir. | Menjual dan mencatat kas di laci yang ia buka. Boleh menutup laci yang dibuka orang lain di cabangnya. | Tanpa `pos.void`, `reports.view`, `shift.manage`. Penjagaan tulis di server menunggu H4. |
 | **Gudang** | Petugas stok. | Produk, pembelian, penerimaan, koreksi stok, hitung opname. | Tanpa akses kasir. [kode] |
 | **Staf** | Pegawai umum. | Lihat stok, bantu hitung opname, absen. | Paling terbatas. [kode] |
 | Admin organisasi | Peran tingkat organisasi (`organization_members.role = admin`). | Mengelola cabang. | **Dipetakan menjadi `owner` di semua cabang**, tanpa UI dan tanpa audit. Lihat `S-08`, `D-09`. [kode] |
@@ -152,8 +152,8 @@ Legenda: ✔ penuh, ◐ terbatas (lihat catatan), — tidak. Kolom **Sekarang** 
 | 40 | Printer dan format struk (pengaturan **perangkat**) | ✔ | ✔ | ✔ | — | — | - | Disimpan lokal per perangkat. |
 | 41 | Buat, ubah, nonaktifkan cabang | ✔ | — | — | — | — | S | Org owner atau admin. |
 | 42 | Ganti cabang aktif | ✔ | ◐ | — | ◐ | ◐ | S | ◐ = hanya bila punya akses ke beberapa cabang. Server sekarang membatasi penugasan Kasir ke satu cabang sampai H6a; lihat `D-08`. |
-| 43 | Keluar Kasir | ✔ | ✔ | ✔ | ✔ | ✔ | U | Konfirmasi keluar mengakhiri sesi orang itu tanpa menutup laci (H3R-b). **Lepaskan perangkat ini** hanya untuk Pemilik bertoken di Pengaturan → Perangkat, dengan kata sandi. |
-| 44 | Hubungkan dan cabut perangkat | ✔ | — | — | — | — | S,U (manual) | [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk sesuai D12 dan K3/K14. Diimplementasi lokal (H2), belum di-deploy. [PO, 25 November 2026] Untuk memasang perangkat di outlet lain, gunakan kode pasang (D16). Belum diimplementasi; dikerjakan di H5. Cabut perangkat tetap hanya oleh Owner dengan kata sandi. Jumlah perangkat tidak dibatasi; token berlaku sampai dicabut. |
+| 43 | Keluar Kasir (perangkat terhubung) | ✔ | ✔ | ✔ | ✔ | ✔ | U | Pengguna wajib menutup laci perangkat jika ia pembukanya. Luring: Kunci layar atau Batal. Ganti pengguna dari layar kunci tetap bebas. |
+| 44 | Hubungkan dan cabut perangkat; keluar dari akun usaha | ✔ | — | — | — | — | S,U | Perangkat terhubung otomatis sesuai D12 dan K3/K14. Perangkat lain dapat dikelola dengan kata sandi. Untuk keluar dari akun usaha atau melepas perangkat ini, Pemilik memakai Pengaturan → Keluar. Perangkat bertoken memerlukan kata sandi, setelah aturan tutup laci dipenuhi. Kode pasang menunggu H5. |
 | 45 | Atur durasi kunci otomatis | ✔ | — | — | — | — | - | Baru (PK-06c). Per toko, default 5 menit. Memakai `store.settings`. [PO] |
 | 46 | Ganti PIN sendiri | ✔ | ✔ | ✔ | ✔ | ✔ | S,U | Pengguna bisa mengganti PIN kapan saja. [PO, 25 November 2026] PIN bawaan tidak memaksa pengguna mengganti PIN; setelah reset, pengguna harus menggantinya saat masuk berikutnya. PIN baru tidak boleh 123456, 000000, enam angka sama, atau angka berurutan naik atau turun. Diimplementasi lokal (H1), belum di-deploy. |
 
@@ -206,7 +206,7 @@ menjadi jalur pengelolaan akun internal. Jalur lama `/access` berlabel
 | 1 | Owner atau Manager: Pengaturan → **Karyawan** → Tambah karyawan | Nama, role, cabang. **Tanpa email.** [PO, 25 November 2026] PIN awal 6 digit opsional; bila kosong, PIN awalnya 123456. Diimplementasi lokal (H1), belum di-deploy. Owner boleh memilih Manager, Kasir, Gudang, Staf; Manager hanya boleh memilih Kasir, Gudang, Staf dan tidak boleh mengubah atau menonaktifkan Manager lain maupun Owner (`D-08`, PO 13 November; ditegakkan server di PK-04 dan PK-06b). Satu layar ini menggantikan Kelola Akses dan Kelola Karyawan. | ubah |
 | 2 | Server membuat **akun internal** | Akun tanpa email nyata dan tanpa kata sandi yang diketahui siapa pun; keanggotaan toko dengan role itu; `profiles.store_id` menunjuk cabang yang dipilih; baris karyawan terhubung ke akun (`employees.user_id`). **Tidak** membuat toko, organisasi, register, atau kategori placeholder. PIN awal mengikuti langkah 1. | baru |
 | 3 | PIN awal | [PO, 25 November 2026] PIN bawaan atau PIN awal yang diketik Owner tidak memaksa karyawan mengganti PIN. Setiap masuk dengan PIN bawaan, tampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** dan **Nanti** (D19a). Setelah reset, berlaku aturan di `D-13`. Diimplementasi lokal (H1), belum di-deploy. | ubah |
-| 4 | Karyawan masuk | Pilih nama + PIN pada perangkat terhubung (A-03). Menu dan izin mengikuti role. [PO, 25 November 2026] "PIN awal: 123456" hanya tampil untuk orang yang masih memakai PIN bawaan. Diimplementasi lokal (H1), belum di-deploy. | ubah |
+| 4 | Karyawan masuk | Daftar masuk dimuat ulang setelah perubahan tim. Pilih nama di dropdown dan ketik PIN 6 digit pada layar yang sama. “PIN awal: 123456” hanya untuk PIN bawaan. Menu dan izin mengikuti peran. | H3R-c |
 | 5 | Owner (dan Manager dalam batas di atas) mengelola | Daftar dengan status: Aktif, Nonaktif, Belum ganti PIN, Terkunci. Aksi: ubah role dan cabang, reset PIN sesuai aturan pemulihan di bawah, nonaktifkan. Semua tercatat di audit. | ubah |
 | 6 | Nonaktifkan | Sesi yang sedang aktif dicabut dan nama hilang dari daftar masuk. Tidak ada layar buntu. | ubah |
 
@@ -230,19 +230,19 @@ menjadi jalur pengelolaan akun internal. Jalur lama `/access` berlabel
 **Target** [PO: 13 November; mekanisme teknis di `D-17`]
 
 1. **Perangkat terhubung.** [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk sesuai D12 dan K3/K14 (lihat `D-17`). Diimplementasi lokal (H2), belum di-deploy. [PO, 25 November 2026] Perangkat di outlet lain dapat terhubung lewat kode pasang (D16). Belum diimplementasi; dikerjakan di H5. Perangkat menyimpan token terbatas di penyimpanan aman. Owner dapat melihat dan mencabut perangkat di Pengaturan → Perangkat.
-2. **Masuk lewat nama + PIN.** Layar masuk menampilkan daftar orang yang ditugaskan di cabang perangkat. Pengguna memilih namanya dan memasukkan PIN 6 digit. Server memeriksa lalu membuka sesi **atas nama orang itu**.
+2. **Masuk lewat nama + PIN.** Layar menampilkan dropdown dan PIN pad sekaligus. Pilihan terakhir dipulihkan hanya bila masih ada dalam daftar. Daftar bisa dicari jika panjang. Digit keenam langsung dikirim; server membuka sesi **atas nama orang itu**. Tidak ada tautan masuk dengan email dari layar ini.
 3. **Role otomatis.** Role sudah diatur Owner di Pengaturan → Karyawan dan tersimpan di server, sehingga begitu nama dipilih menu dan izin langsung sesuai role itu. Karyawan tidak memilih role sendiri.
 4. **PIN awal.** [PO, 25 November 2026] PIN bawaan 123456 dan PIN awal yang diketik Owner tidak memaksa pengguna mengganti PIN (D9, K1). Hanya reset yang mewajibkan pengguna mengganti PIN saat masuk berikutnya, baik reset ke 123456 maupun ke PIN pilihan (D9c). Diimplementasi lokal (H1), belum di-deploy.
 5. **Kunci layar.** Batas diam diatur Pemilik (default 5 menit; pilihan 1, 2, 5, 10, 15 menit atau mati). Isi keranjang tetap ada. Selain gembok POS, drawer menyediakan **Kunci layar**. Saat startup memulihkan sesi pada perangkat bertoken, layar langsung terkunci (K15). Diimplementasi lokal (H3), belum di-deploy.
-6. **Istirahat dan pergantian pengguna.** Kunci layar, Ganti pengguna, dan Keluar Kasir tidak menutup laci (H3R-b). PIN pengguna aktif membuka sesi yang sama. Orang berikutnya masuk dengan PIN sendiri dan berjualan atas namanya. Layar kunci tidak menawarkan pengawas atau masuk dengan email.
-7. **Batas percobaan.** 5 PIN salah berturut-turut mengunci akun itu 15 menit, dihitung server (berlaku untuk masuk, buka kunci, step-up, dan absensi).
-8. **Step-up.** Tutup Kasir, void, dan reset PIN meminta PIN ulang yang diverifikasi server (`D-13`). Bukti tutup paksa lama masih diterima server.
-9. **Keluar Kasir.** Tidak mencabut perangkat dan tidak mengubah laci. Lihat butir 6 dan matriks baris 43.
+6. **Istirahat dan pergantian pengguna.** Kunci layar dan Ganti pengguna tidak menutup laci. PIN pengguna aktif membuka sesi yang sama. Orang lain masuk dengan PIN sendiri dan harus menutup laci yang masih dibuka atas nama pembuka sebelum memakainya. Tidak ada pengawas atau jalur email di layar kunci.
+7. **Batas percobaan.** Lima PIN salah berturut-turut mengunci akun selama 15 menit, dihitung server. Layar masuk menonaktifkan PIN pad dan menampilkan pesan terkunci; hitung mundur menunggu H4.
+8. **Step-up.** Tutup Kasir, void, dan bukti PIN aktor mengirim PIN saat digit keenam. Buat PIN, ganti PIN, dan lupa PIN tetap memakai tombol (`D-13`). Bukti tutup paksa lama masih diterima server.
+9. **Keluar Kasir.** Tidak mencabut perangkat. Jika laci sendiri terbuka, tunggu penutupan berhasil; luring hanya Kunci layar atau Batal. Jika status belum diketahui, muat ulang. **Keluar dari akun usaha** hanya untuk Pemilik di Pengaturan → Keluar, dengan kata sandi bila melepas perangkat bertoken.
 10. **Absensi.** Layar Pilih Karyawan + PIN pad + Clock In/Clock Out memakai daftar dan PIN yang sama (`D-05`). Server memverifikasi PIN karyawan yang dipilih dan menerapkan batas percobaan; aksi dilakukan dari sesi pengguna aktif yang punya `attendance.clock`.
-11. **Offline.** Hitung waktu diam berhenti dan gembok manual di POS serta drawer tidak aktif saat offline. K15 tetap mengunci sesi perangkat yang baru dipulihkan; sambungkan internet untuk buka kunci. Tutup Kasir perlu koneksi. Verifikasi PIN lokal untuk buka kunci dan ganti pengguna masuk PK-09.
-12. **Owner di daftar PIN dan tujuan awal.** [PO, 25 November 2026] Owner tampil di daftar PIN cabang secara default. Owner dapat menyembunyikan namanya dengan mematikan pengaturan "Tampilkan saya di daftar kasir"; hak jualnya tetap ada (D1). Diimplementasi lokal (H1), belum di-deploy. [PO, 25 November 2026] Setelah masuk, Owner membuka dashboard dengan tombol ke POS, sedangkan Kasir langsung membuka POS (D1). Belum diimplementasi; dikerjakan di L1.
+11. **Offline.** Hitung waktu diam berhenti dan gembok manual di POS serta drawer tidak aktif. Jika laci sendiri masih terbuka, dialog Keluar Kasir tetap menawarkan Kunci layar. K15 tetap mengunci sesi perangkat yang baru dipulihkan. Buka kunci, Ganti pengguna, dan Tutup Kasir perlu koneksi sampai ada dukungan yang sesuai; PIN luring menunggu PK-09.
+12. **Pemilik di daftar PIN.** Revisi 6 membatalkan pengaturan sembunyikan Pemilik. Flutter mengikuti roster dari server apa adanya: jika Pemilik disembunyikan sebelumnya, namanya belum muncul sampai H4. Perubahan tujuan awal per peran tetap di L1.
 
-**HP dan tablet:** Tata letak Pilih Karyawan + PIN tetap lingkup L1. Aturan kunci layar dan drawer Keluar Kasir sama di kedua perangkat (matriks baris 43).
+**HP dan tablet:** Satu kolom di HP. Di tablet, kiri menampilkan logo, usaha, dan cabang; kanan menampilkan dropdown karyawan dan PIN pad. Aturan kunci dan keluar sama di kedua perangkat.
 
 **Pendekatan yang ditolak:** satu akun perangkat bersama milik Owner dengan "profil" karyawan di tingkat aplikasi. Server hanya melihat satu `auth.uid()`, sehingga atribusi penjualan, pembuka, penutup, dan RLS tidak lagi bermakna; siapa pun yang menguasai perangkat juga memegang hak Owner. Ini bertentangan dengan prinsip produk 2 dan 6 di `PRD.md` bagian 2.
 
@@ -260,14 +260,14 @@ Masuk (pilih nama + PIN) -> [Popup "Buka Kasir" bila laci belum terbuka]
        |- Void (Owner/Manager, alasan + PIN)
   -> Tutup Kasir: tekan Tutup -> PIN -> konfirmasi -> Laporan Tutup Kasir
        (centang: Cetak laporan, Cetak barang/jasa terjual) -> Tutup Kasir final -> cetak
-Keluar Kasir kapan saja -> Pilih Karyawan + PIN; laci tidak berubah
+Keluar Kasir -> tutup laci sendiri bila masih terbuka -> Pilih Karyawan + PIN
 ```
 
 | # | Langkah | Aturan | Status |
 |---|---|---|---|
 | 1 | Popup Buka Kasir di POS | Bila laci belum dibuka dan pengguna punya `shift.open`: satu ketukan dengan modal Rp0, atau pilih Isi modal awal. Boleh ditutup dan hanya pembayaran yang ditahan. | Diimplementasi lokal (H3R-b) |
 | 2 | Buka Kasir | Satu shift terbuka per register. Orang yang sama boleh membuka laci lain. Modal awal opsional, mulai Rp0 dan diisi sendiri. | Diimplementasi lokal (H3R-a) |
-| 3 | Jual | Pemegang `pos.sell` di cabang bisa jual pada laci terbuka. `cashier_id` tetap orang yang login. Pajak, stok, harga, dan diskon dihitung server. | Diimplementasi lokal (H3R-a) |
+| 3 | Jual | Flutter hanya membuka penjualan bila pengguna aktif adalah pembuka laci. Jika orang lain yang membuka, minta Tutup Kasir. `cashier_id` tetap orang yang login. Pajak, stok, harga, dan diskon dihitung server. | Penjagaan di Flutter (H3R-c); server menunggu H4 |
 | 4 | Pengeluaran | Semua sumber wajib laci terbuka. Flutter mengirim ID laci perangkat. `drawer` mengurangi kas laci; `non_drawer` hanya mengurangi hasil operasional. | Diimplementasi lokal (H3R-b) |
 | 5 | Void | Sesudah tutup: laci asal yang terbuka, lalu shift terakhir laci asal sebagai koreksi pasca-tutup. Laci yang dibuka pelaku void tidak didahulukan. Snapshot tutup tidak berubah. | Diimplementasi lokal (H3R-a) |
 | 6 | Tutup Kasir | Pemegang `shift.close` boleh menutup sekali per laci, siapa pun pembukanya. PIN biasa, hitung uang dan alasan bila selisih, konfirmasi, pratinjau, tutup final dan cetak. | Diimplementasi lokal (H3R-b) |
@@ -508,7 +508,7 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 - **Reset PIN:** Owner untuk semua karyawan (`staff.manage`); Manager hanya untuk Kasir, Gudang, dan Staf (`attendance.manage`). PIN Owner hanya dapat direset oleh Owner sendiri dengan kata sandi akun. [PO, 25 November 2026] Reset memakai 123456 atau PIN pilihan yang tidak lemah. Pengguna wajib menggantinya saat masuk berikutnya (D9c). Diimplementasi lokal (H1), belum di-deploy.
 - **Ganti PIN sendiri:** pengguna bisa mengganti PIN kapan saja setelah memasukkan PIN lama. [PO, 25 November 2026] Saat memilih PIN baru, sistem menolak 123456, 000000, enam angka sama, dan angka berurutan naik atau turun (D9). Aturan ini tidak menolak penggunaan PIN bawaan. Diimplementasi lokal (H1), belum di-deploy.
 - **Pengingat PIN bawaan:** [PO, 25 November 2026] Setiap sesi baru dengan PIN bawaan menampilkan "PIN Anda masih 123456. Ganti sekarang?" dengan tombol **Ganti** dan **Nanti** (D19a). Setelah reset, pengguna masuk dengan PIN hasil reset dan langsung mengikuti gate `needsPinChange` ke `/change-pin`, tanpa pengingat Ganti/Nanti. Diimplementasi lokal (H1), belum di-deploy.
-- **Owner masuk lewat nama + PIN** setelah perangkat terhubung. Aksi Owner yang paling sensitif (cabut perangkat, ubah email atau kata sandi, reset PIN Owner) tetap meminta **kata sandi akun**, bukan PIN. Sambungan perangkat mengikuti syarat kata sandi di `D-17` (K3); syarat untuk membuat kode pasang masih terbuka (K8 di `PLAN_ALUR_PRODUK.md`).
+- **Pemilik masuk lewat nama + PIN** setelah perangkat terhubung, bila server mengirim namanya. Pengaturan untuk menyembunyikannya dihapus. Pengaturan → Keluar pada perangkat bertoken, cabut perangkat lain, ubah email atau kata sandi, dan reset PIN Pemilik tetap meminta **kata sandi akun**, bukan PIN.
 - **Kunci otomatis saat offline:** hitung waktu diam berhenti saat offline (A-03 butir 11). [PO]
 - **Sekarang [kode]:** router membuka `/set-pin` untuk akun tanpa PIN. Layar menyiapkan PIN bawaan bagi Owner; bila gagal atau PIN belum tersedia, layar menawarkan form cadangan.
 - **Pelaksanaan Fase A PK-06a (16 November 2026, terverifikasi lokal):** PIN akun disimpan di `user_pins` (PK `user_id`, bcrypt, `must_change`, `failed_count`, `locked_until`, `updated_at`); PIN karyawan tanpa akun memakai kolom baru `employees.pin_failed_count`, `pin_locked_until`, `pin_must_change`. Keduanya tanpa grant klien. PIN baru wajib `^[0-9]{6}$`; PIN karyawan lama 4-6 digit tetap dapat diverifikasi dan ditandai wajib ganti. Setiap verifikasi PIN mengembalikan `jsonb {ok, reason, remaining_attempts, locked_until}`; exception hanya untuk otorisasi (`42501`), validasi (`23514`), dan data tidak ditemukan (`P0002`). Step-up memakai `verify_my_pin(p_pin, p_purpose)` dengan bukti `pin_proofs` sekali pakai 60 detik dan tujuan terbatas (`reset_pin`, `close_shift`, `force_close_shift`, `void_transaction`). Pemulihan sendiri lewat `recover_my_pin` hanya bila klaim `amr` metode `password` berumur maksimal 15 menit. `must_change` belum menggerbang router; itu keputusan PK-06b/PK-06c.
@@ -552,9 +552,9 @@ sesi diuji di hosted melalui spike sekali pakai)
 1. **Sambungan perangkat.** [PO, 25 November 2026] Perangkat terhubung otomatis setelah setup atau Masuk (D12). Tanpa kata sandi ulang setelah setup hanya jika pemanggil adalah Owner, **usaha belum punya perangkat aktif di cabang mana pun** (K14), dan setup selesai kurang dari 30 menit yang lalu. Di luar pengecualian itu, server mensyaratkan penggunaan kata sandi dalam 5 menit terakhir; Masuk memenuhi syarat ini (K3). Setelah terhubung, aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN (K4). Diimplementasi lokal (H2), belum di-deploy. [PO, 25 November 2026] Outlet lain dapat memakai kode pasang enam karakter, berlaku 48 jam (D16). Belum diimplementasi; dikerjakan di H5. Server membuat **token perangkat**: rahasia acak, hanya hash-nya yang disimpan, terikat pada satu toko, bernama, mencatat terakhir dipakai, dan dapat dicabut Owner. Token disimpan di penyimpanan aman perangkat. Token ini **hanya** berhak meminta sesi karyawan; ia tidak punya hak lain.
 2. **Tambah karyawan.** Edge Function (butuh sesi Owner dengan `staff.manage`) membuat akun internal lewat `auth.admin.createUser` dengan email sintetis yang tidak bisa dikirimi surat, `email_confirm: true`, sandi acak yang dibuang, dan metadata penanda akun internal. Lalu membuat profil, keanggotaan toko dengan role, baris karyawan, dan hash PIN awal.
 3. **Masuk.** Client memanggil Edge Function dengan token perangkat, id karyawan, dan PIN. Fungsi memeriksa token (hash cocok, belum dicabut, toko sama), karyawan aktif dan anggota toko itu, kunci percobaan, dan PIN (bcrypt). Bila lolos, fungsi menyiapkan token sekali pakai untuk akun itu (pola `admin.generateLink` lalu `verifyOtp` di client) dan client membuka sesi atas nama karyawan itu. Dari sini semua RPC dan RLS yang ada bekerja apa adanya: `auth.uid()` adalah karyawan, dan role serta izin dibaca dari keanggotaan tokonya.
-4. **Satu sesi aktif pada aplikasi.** Aplikasi tidak menyimpan beberapa sesi untuk dipilih. D20 memisahkan pergantian sesi dari laci (H3R-b); lihat A-03 butir 6.
+4. **Satu sesi aktif pada aplikasi.** Aplikasi tidak menyimpan beberapa sesi untuk dipilih. Ganti pengguna dari layar kunci boleh tanpa menutup laci, tetapi Keluar Kasir wajib menutup laci sendiri; lihat A-03 butir 6 dan 9.
 5. **Nonaktifkan.** `is_active = false` ditambah pencabutan sesi aktif karyawan itu.
-6. **Owner masuk lewat nama + PIN.** Fungsi yang sama membuka sesi untuk akun Owner. [PO, 25 November 2026] Owner mendapat PIN bawaan 123456 (D9b). Diimplementasi lokal (H1), belum di-deploy. Aksi Owner yang paling sensitif tetap meminta kata sandi akun (`D-13`).
+6. **Pemilik masuk lewat nama + PIN.** Gunakan fungsi yang sama bila roster server menyertakan Pemilik. Tidak ada pengaturan sembunyikan Pemilik di Flutter. Sampai H4, server masih bisa menyembunyikannya dengan nilai lama `show_owner_in_pos`. Aksi sensitif tetap meminta kata sandi (`D-13`).
 
 **Pendekatan** A (karyawan dengan email) menjadi cadangan; B ditolak. Lihat `D-04`.
 
@@ -701,8 +701,9 @@ Lihat [review PK-06c](PK06C_REGISTERED_DEVICES_DB_PUSH_REVIEW.md).
 - **Gate "Buka Kasir"** hanya untuk peran yang berhak membuka shift
   (`shift.open`: Pemilik, Manajer, Kasir). Peran tanpa hak itu (Gudang, Staf)
   **tidak** terkunci di balik gate; server tetap menolak penjualan tanpa shift.
-  D20: laci terbuka dapat dipakai siapa pun dengan `pos.sell` di cabangnya.
-  Build lama masih menampilkan Tutup Paksa; H3R-b memakai satu alur Tutup Kasir.
+  Di H3R-c, hanya pembuka yang bisa menjual lewat aplikasi. Server H3R-a
+  masih menerima penjualan lintas pembuka sampai H4. Aplikasi memakai satu
+  alur Tutup Kasir, tanpa tombol Tutup Paksa.
 
 ## 9. Rencana paket kerja PK (riwayat)
 
@@ -973,6 +974,7 @@ S4 menghapus fungsi spike dan memindahkan source ke
 | 0.19 | 21 November 2026 | PK-08 Fase A+B selesai; **deployed ke `Etoong Dev`** (migration ke-32, `20261123000000_phase2_19_product_lifecycle.sql`, SHA-256 `5dcef2f777ff1a99e4a497909225897fd4243f9751cbf90c8b403d1bf6ac0fdd`). Hosted **32/32** migration, 42 tabel, 202 fungsi, seed peran 78 (`products.delete` hanya owner/manager), kategori INSERT/UPDATE/DELETE dan produk DELETE tertutup dari klien, 41 dari 42 tabel identik baseline. Backup `20261121_133811_pra_pk08` (300 berkas, checksum cocok), dry-run dan push tepat satu migration (`seeds: []`, `roles: []`), smoke tulis Lapis 2 lima PASS dengan fixture dibersihkan ke 0, Lapis 3 tidak dijalankan karena persetujuan tambahan tidak diberikan. Build aplikasi baru belum dirilis; bukan device tested, UAT passed, atau production ready. |
 | 0.20 | 25 November 2026 | P0 mencatat keputusan alur masuk, PIN bawaan, sesi kasir, kode pasang, dan penugasan Kasir dari `ALUR_PRODUK.md`. Tidak ada perubahan implementasi. |
 | 0.21 | 26 November 2026 | D20: shift milik laci, bukan orang. Server diimplementasi dan diuji lokal (H3R-a); aplikasi dan hosted tidak berubah. |
+| 0.22 | 26 November 2026 | H3R-c: satu layar masuk PIN, penjagaan laci di aplikasi, penutupan laci sendiri sebelum Keluar Kasir, dan Keluar akun usaha di Pengaturan. Kontrak roster lama tetap sampai H4. |
 
 ## Lampiran F. Keputusan yang sudah disepakati untuk PK-01 (M2D) dan PK-02 (M2E)
 

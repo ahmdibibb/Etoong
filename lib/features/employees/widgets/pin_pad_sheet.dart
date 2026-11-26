@@ -10,6 +10,7 @@ Future<String?> showPinPadSheet({
   required BuildContext context,
   required String title,
   String? subtitle,
+  bool submitOnComplete = false,
 }) {
   return showAdaptiveSheet<String>(
     context: context,
@@ -41,7 +42,14 @@ Future<String?> showPinPadSheet({
               ),
             ],
             const SizedBox(height: AppTheme.spacingMd),
-            PinPad(onPinSubmitted: (pin) => Navigator.pop(context, pin)),
+            PinPad(
+              submitOnComplete: submitOnComplete,
+              onPinSubmitted: (pin) {
+                if (ModalRoute.of(context)?.isCurrent == true) {
+                  Navigator.pop(context, pin);
+                }
+              },
+            ),
             TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => Navigator.pop(context),

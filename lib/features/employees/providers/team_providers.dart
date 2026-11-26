@@ -4,6 +4,7 @@ import '../../../config/permissions.dart';
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../devices/providers/device_providers.dart';
 import '../models/team_member.dart';
 import '../services/employee_service.dart';
 
@@ -80,6 +81,11 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
     });
   }
 
+  Future<void> _refreshAfterChange() {
+    ref.invalidate(deviceRosterProvider);
+    return refresh();
+  }
+
   Future<void> createEmployee({
     required String employeeId,
     required String fullName,
@@ -99,7 +105,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
           actorPin: actorPin,
           branchIds: branchIds,
         );
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<void> linkEmployee({
@@ -115,7 +121,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
           initialPin: initialPin,
           actorPin: actorPin,
         );
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<void> updateAccess({
@@ -131,7 +137,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
           role: role,
           branchIds: branchIds,
         );
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<void> resetPin({
@@ -148,7 +154,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
           newPin: newPin,
           actorPin: actorPin,
         );
-    await refresh();
+    await _refreshAfterChange();
   }
 
   Future<void> setActive({
@@ -162,7 +168,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
     } else {
       await service.deactivate(storeId: storeId, employeeId: employeeId);
     }
-    await refresh();
+    await _refreshAfterChange();
   }
 }
 

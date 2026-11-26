@@ -329,6 +329,8 @@ Future<void> _pumpWidgetWithViewport({
   required double fontScale,
   bool? hasRegisters,
   bool registerOpen = true,
+  String posUser = 'kasir-a',
+  bool? canClose,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -340,7 +342,9 @@ Future<void> _pumpWidgetWithViewport({
     ProviderScope(
       overrides: [
         currentUserProvider.overrideWithValue(null),
-        currentUserIdProvider.overrideWithValue(null),
+        currentUserIdProvider.overrideWithValue(
+          hasRegisters == null ? null : posUser,
+        ),
         authStateProvider.overrideWith(
           (ref) => const Stream<AuthState>.empty(),
         ),
@@ -359,6 +363,8 @@ Future<void> _pumpWidgetWithViewport({
             () => _PosRegisterNotifier(hasRegisters ? _posRegister : null),
           ),
         ],
+        if (canClose != null)
+          canProvider(Perm.shiftClose).overrideWithValue(canClose),
         storeAccessProvider.overrideWith(_FakeAccessNotifier.new),
         profileProvider.overrideWith(
           (ref) async => Profile(
@@ -470,6 +476,40 @@ void main() {
   });
 
   group('P3-07 Viewport & Responsive QA: PosScreen (Adaptive Layout)', () {
+    for (final canClose in [true, false]) {
+      testWidgets(
+        'POS laci orang lain menawarkan tutup sesuai izin $canClose',
+        (tester) async {
+          await _pumpWidgetWithViewport(
+            tester: tester,
+            widget: const PosScreen(),
+            size: const Size(390, 844),
+            fontScale: 1,
+            hasRegisters: true,
+            posUser: 'kasir-b',
+            canClose: canClose,
+          );
+          final popup = find.byType(OccupiedCashRegisterDialog);
+          expect(popup, findsOneWidget);
+          expect(find.byType(OpenCashRegisterPopup), findsNothing);
+          expect(find.byType(CartPanel), findsNothing);
+          expect(
+            find.descendant(of: popup, matching: find.text('Tutup Kasir')),
+            canClose ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: popup,
+              matching: find.textContaining(
+                'Minta Kasir, Manajer, atau Pemilik',
+              ),
+            ),
+            canClose ? findsNothing : findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
     for (final (hasRegisters, registerOpen, popup) in [
       (true, true, false),
       (true, false, true),

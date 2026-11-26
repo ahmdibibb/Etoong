@@ -53,6 +53,10 @@ class _AppState extends ConsumerState<App> {
           navigatorKey: router.routerDelegate.navigatorKey,
           child: LockHost(
             enabled: ref.watch(appAccessProvider).value == AppAccessState.ready,
+            allowManualLock:
+                ref.watch(appAccessProvider).hasError ||
+                ref.watch(appAccessProvider).value ==
+                    AppAccessState.needsPinChange,
             guardRestoredSession: true,
             child: child!,
           ),

@@ -1,33 +1,96 @@
+import 'dart:async';
+
 import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_login_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/devices/services/device_storage.dart';
+import 'package:etoong/features/employees/models/team_member.dart';
+import 'package:etoong/features/employees/providers/team_providers.dart';
+import 'package:etoong/features/employees/services/employee_service.dart';
 import 'package:etoong/features/pin/widgets/pin_pad.dart';
+import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _RejectedLogin implements DeviceService {
+  _RejectedLogin([this.status = 401]);
+
+  final int status;
   @override
   Future<void> login({
     required String token,
     required String employeeId,
     required String pin,
-  }) async => throw const DeviceApiException(401);
+  }) async => throw DeviceApiException(status, retryAfter: 120);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> _pump(WidgetTester tester, List<DeviceEmployee> employees) async {
+class _PendingLogin extends _RejectedLogin {
+  final attempt = Completer<void>();
+  final submitted = <String>[];
+
+  @override
+  Future<void> login({
+    required String token,
+    required String employeeId,
+    required String pin,
+  }) {
+    submitted.add('$employeeId:$pin');
+    return attempt.future;
+  }
+}
+
+class _Roster extends _RejectedLogin implements EmployeeService {
+  final employees = <DeviceEmployee>[];
+
+  @override
+  Future<DeviceRoster> fetchRoster(String token) async =>
+      (storeId: 'cabang', employees: [...employees]);
+
+  @override
+  Future<List<TeamMember>> listTeam(String storeId) async => [];
+
+  @override
+  Future<void> createEmployee({
+    required String storeId,
+    required String employeeId,
+    required String fullName,
+    required String role,
+    required String? initialPin,
+    required String actorPin,
+    required List<String> branchIds,
+  }) async {
+    employees.add(
+      DeviceEmployee(employeeId: employeeId, name: fullName, locked: false),
+    );
+  }
+}
+
+class _Settings extends SettingsNotifier {
+  @override
+  SettingsState build() => SettingsState.initial().copyWith(storeId: 'cabang');
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  List<DeviceEmployee> employees, {
+  DeviceService? service,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         deviceTokenProvider.overrideWith((_) async => 'stored-token'),
-        deviceServiceProvider.overrideWithValue(_RejectedLogin()),
-        deviceEmployeesProvider.overrideWith((ref) async {
+        isOfflineProvider.overrideWithValue(false),
+        deviceServiceProvider.overrideWithValue(service ?? _RejectedLogin()),
+        deviceRosterProvider.overrideWith((ref) async {
           await ref.watch(deviceTokenProvider.future);
-          return employees;
+          return (storeId: null, employees: employees);
         }),
       ],
       child: const MaterialApp(home: DeviceLoginScreen()),
@@ -36,7 +99,142 @@ Future<void> _pump(WidgetTester tester, List<DeviceEmployee> employees) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _choose(
+  WidgetTester tester,
+  String name, {
+  String current = 'Pilih Karyawan',
+}) async {
+  await tester.tap(find.widgetWithText(OutlinedButton, current));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(ListTile, name));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('batas percobaan PIN tidak menampilkan hitung mundur', (
+    tester,
+  ) async {
+    await _pump(tester, const [
+      DeviceEmployee(employeeId: 'user', name: 'Nina', locked: false),
+    ], service: _RejectedLogin(429));
+    await _choose(tester, 'Nina');
+    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('123456');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Terkunci. Coba lagi beberapa saat lagi.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('menit'), findsNothing);
+  });
+
+  testWidgets('tambah karyawan lalu kembali: daftar memuat nama baru', (
+    tester,
+  ) async {
+    final roster = _Roster();
+    final showLogin = ValueNotifier(true);
+    addTearDown(showLogin.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        deviceTokenProvider.overrideWith((_) async => 'stored-token'),
+        isOfflineProvider.overrideWithValue(false),
+        deviceServiceProvider.overrideWithValue(roster),
+        employeeServiceProvider.overrideWithValue(roster),
+        settingsProvider.overrideWith(_Settings.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: ValueListenableBuilder<bool>(
+            valueListenable: showLogin,
+            builder: (_, show, _) =>
+                show ? const DeviceLoginScreen() : const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    showLogin.value = false;
+    await tester.pumpAndSettle();
+    await container
+        .read(teamListProvider.notifier)
+        .createEmployee(
+          employeeId: 'baru',
+          fullName: 'Sari Baru',
+          role: 'cashier',
+          initialPin: null,
+          actorPin: '123456',
+          branchIds: ['cabang'],
+        );
+    showLogin.value = true;
+    await tester.pumpAndSettle();
+    expect(
+      container
+          .read(deviceRosterProvider)
+          .requireValue
+          .employees
+          .map((e) => e.name),
+      contains('Sari Baru'),
+    );
+    await _choose(tester, 'Sari Baru');
+  });
+
+  testWidgets('masuk memakai satu pemilih dan PIN pad tanpa jalur email', (
+    tester,
+  ) async {
+    await _pump(tester, const [
+      DeviceEmployee(employeeId: 'user', name: 'Nina', locked: false),
+    ]);
+    expect(find.text('Pilih Karyawan'), findsOneWidget);
+    expect(find.byType(PinPad), findsOneWidget);
+    expect(find.text('Masuk dengan email'), findsNothing);
+    expect(find.text('Pilih nama lain'), findsNothing);
+  });
+
+  testWidgets('digit keenam langsung mengirim PIN', (tester) async {
+    await _pump(tester, const [
+      DeviceEmployee(employeeId: 'user', name: 'Nina', locked: false),
+    ]);
+    await _choose(tester, 'Nina');
+    for (final digit in '123456'.split('')) {
+      await tester.ensureVisible(find.text(digit));
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(
+      find.text('PIN atau akun tidak dapat diverifikasi.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'input cepat tidak mengirim PIN dua kali dan menyimpan ID saat sukses',
+    (tester) async {
+      final service = _PendingLogin();
+      await _pump(tester, const [
+        DeviceEmployee(employeeId: 'user', name: 'Nina', locked: false),
+      ], service: service);
+      await _choose(tester, 'Nina');
+      for (final digit in '123456'.split('')) {
+        await tester.ensureVisible(find.text(digit));
+        await tester.tap(find.text(digit));
+      }
+      for (var i = 0; i < 6; i++) {
+        await tester.tap(find.text('6'));
+      }
+      await tester.pump();
+      expect(service.submitted, ['user:123456']);
+      service.attempt.complete();
+      await tester.pumpAndSettle();
+      expect(await DeviceStorage().readLastEmployee(), 'user');
+    },
+  );
+
   testWidgets('PIN bawaan hanya tampil setelah memilih pemilik PIN bawaan', (
     tester,
   ) async {
@@ -53,19 +251,19 @@ void main() {
       }),
     ]);
     expect(find.text('PIN awal: 123456'), findsNothing);
-    await tester.tap(find.text('Nina'));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'Nina');
     expect(find.text('PIN awal: 123456'), findsOneWidget);
-    await tester.tap(find.text('Pilih nama lain'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Budi'));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'Budi', current: 'Nina');
     expect(find.text('PIN awal: 123456'), findsNothing);
   });
 
-  testWidgets('empty roster still offers email login', (tester) async {
+  testWidgets('daftar kosong menawarkan muat ulang tanpa email', (
+    tester,
+  ) async {
     await _pump(tester, []);
-    expect(find.text('Masuk dengan email'), findsOneWidget);
+    expect(find.text('Belum ada karyawan di cabang ini.'), findsOneWidget);
+    expect(find.text('Muat ulang'), findsOneWidget);
+    expect(find.text('Masuk dengan email'), findsNothing);
   });
 
   testWidgets('locked account is labelled without showing an active keypad', (
@@ -74,10 +272,12 @@ void main() {
     await _pump(tester, const [
       DeviceEmployee(employeeId: 'user', name: 'Nina', locked: true),
     ]);
-    expect(find.text('Terkunci'), findsOneWidget);
-    await tester.tap(find.text('Nina'));
-    await tester.pumpAndSettle();
-    expect(find.byType(PinPad), findsNothing);
+    await _choose(tester, 'Nina');
+    expect(
+      find.text('Terkunci. Coba lagi beberapa saat lagi.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<PinPad>(find.byType(PinPad)).enabled, isFalse);
   });
 
   testWidgets('rejected PIN keeps the registered device and shows a retry', (
@@ -86,8 +286,7 @@ void main() {
     await _pump(tester, const [
       DeviceEmployee(employeeId: 'user', name: 'Nina', locked: false),
     ]);
-    await tester.tap(find.text('Nina'));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'Nina');
     final context = tester.element(find.byType(DeviceLoginScreen));
     final container = ProviderScope.containerOf(context);
     tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('123456');
@@ -97,5 +296,23 @@ void main() {
       find.text('PIN atau akun tidak dapat diverifikasi.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('pilihan terakhir dipulihkan hanya bila masih ada di roster', (
+    tester,
+  ) async {
+    final storage = DeviceStorage();
+    await storage.saveLastEmployee('tersimpan');
+    await _pump(tester, const [
+      DeviceEmployee(employeeId: 'tersimpan', name: 'Nina', locked: false),
+    ]);
+    expect(find.widgetWithText(OutlinedButton, 'Nina'), findsOneWidget);
+    expect(tester.widget<PinPad>(find.byType(PinPad)).enabled, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(tester, const [
+      DeviceEmployee(employeeId: 'lain', name: 'Sari', locked: false),
+    ]);
+    expect(find.text('Pilih Karyawan'), findsOneWidget);
+    expect(await storage.readLastEmployee(), isNull);
   });
 }

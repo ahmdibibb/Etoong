@@ -15,6 +15,7 @@ import '../../../widgets/app_drawer.dart';
 import '../../../widgets/permission_gate_screen.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../../cash_shift/providers/cash_register_status_provider.dart';
+import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
@@ -104,7 +105,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
     final canViewReports = access.can(Perm.reportsView);
     final canRecord = access.can(Perm.expensesRecord);
-
     if (!canViewReports) {
       return canRecord ? _buildCompactScaffold() : const RekapKasNoAccessView();
     }
@@ -117,7 +117,9 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     final isToday = DateRange.isToday(selectedDate);
     final summaryAsync = ref.watch(dailySummaryProvider(normalizedDate));
     final canManage = access.can(Perm.expensesManage);
-    final canRecord = access.can(Perm.expensesRecord);
+    final status = ref.watch(cashRegisterStatusProvider);
+    final occupied = status.mode == CashRegisterMode.openByOther;
+    final canRecord = access.can(Perm.expensesRecord) && !occupied;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -156,6 +158,9 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                   isToday,
                   canDelete: canManage,
                   canRecord: canRecord,
+                  occupiedNotice: occupied
+                      ? CashRegisterNotice(status: status)
+                      : null,
                 ),
                 loading: () => const Center(
                   child: CircularProgressIndicator(color: Color(0xFF0F172A)),
@@ -181,6 +186,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
   Widget _buildCompactScaffold() {
     final today = DateRange.nowJakarta();
     final expensesAsync = ref.watch(todayExpensesProvider);
+    final status = ref.watch(cashRegisterStatusProvider);
+    final occupied = status.mode == CashRegisterMode.openByOther;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -201,7 +208,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
                 data: (expenses) => RekapKasCompactContent(
                   expenses: expenses,
                   onRefresh: () async => ref.invalidate(todayExpensesProvider),
-                  onAdd: () => _openAddExpense(today, compact: true),
+                  onAdd: occupied
+                      ? null
+                      : () => _openAddExpense(today, compact: true),
+                  notice: occupied ? CashRegisterNotice(status: status) : null,
                   onDelete: (expense) => _confirmDelete(expense, today),
                 ),
                 loading: () => const Center(
@@ -225,6 +235,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     bool isToday, {
     required bool canDelete,
     required bool canRecord,
+    Widget? occupiedNotice,
   }) {
     // Tablet: ringkasan dan daftar pengeluaran berdampingan supaya kasir tidak
     // perlu menggulir untuk melihat keduanya.
@@ -236,11 +247,18 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
             flex: 5,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 10, 20),
-              child: _buildSummaryPanel(
-                summary,
-                normalizedDate,
-                isToday,
-                canRecord: canRecord,
+              child: Column(
+                children: [
+                  ?occupiedNotice,
+                  Expanded(
+                    child: _buildSummaryPanel(
+                      summary,
+                      normalizedDate,
+                      isToday,
+                      canRecord: canRecord,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -273,6 +291,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          ?occupiedNotice,
           RekapKasExpenseSummaryCard(summary: summary),
 
           if (canRecord && isToday) const RekapKasOpenRegisterHint(),

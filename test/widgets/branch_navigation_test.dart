@@ -9,6 +9,7 @@ import 'package:etoong/config/app_access.dart';
 import 'package:etoong/config/app_router.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/cart_item.dart';
 import 'package:etoong/models/profile.dart';
@@ -90,7 +91,10 @@ Future<void> pumpNavigationWidget(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: navigationOverrides(),
+      overrides: [
+        ...navigationOverrides(),
+        deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
+      ],
       child: MaterialApp(home: Scaffold(body: child)),
     ),
   );
@@ -228,6 +232,7 @@ void main() {
       overrides: [
         ...navigationOverrides(),
         appAccessProvider.overrideWith((ref) async => AppAccessState.ready),
+        deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
       ],
     );
     addTearDown(container.dispose);
@@ -258,6 +263,7 @@ void main() {
       overrides: [
         ...navigationOverrides(),
         appAccessProvider.overrideWith((ref) async => AppAccessState.ready),
+        deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
       ],
     );
     addTearDown(container.dispose);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
 import 'package:etoong/features/rekap_kas/models/daily_expense.dart';
 import 'package:etoong/features/rekap_kas/models/daily_summary.dart';
 import 'package:etoong/features/rekap_kas/providers/rekap_kas_providers.dart';
@@ -128,6 +129,7 @@ Future<ProviderContainer> _pump(
   double textScale = 1.0,
   StoreAccessNotifier Function()? accessNotifier,
   bool settle = true,
+  CashRegisterStatus? registerStatus,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -140,6 +142,8 @@ Future<ProviderContainer> _pump(
       currentUserIdProvider.overrideWithValue(null),
       cartProvider.overrideWith(_EmptyCartNotifier.new),
       rekapKasRepositoryProvider.overrideWithValue(repository),
+      if (registerStatus != null)
+        cashRegisterStatusProvider.overrideWithValue(registerStatus),
       storeAccessProvider.overrideWith(
         accessNotifier ?? () => _AccessNotifier(role, permissions),
       ),
@@ -177,6 +181,41 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
   });
+
+  for (final canViewReports in [true, false]) {
+    testWidgets(
+      'Rekap Kas tidak menulis laci orang lain, laporan=$canViewReports',
+      (tester) async {
+        await _pump(
+          tester,
+          role: canViewReports ? StoreRole.owner : StoreRole.cashier,
+          permissions: {
+            Perm.expensesRecord,
+            Perm.shiftCashMovement,
+            if (canViewReports) Perm.reportsView,
+          },
+          repository: _FakeRekapRepository(summary: _summary()),
+          registerStatus: const CashRegisterStatus(
+            CashRegisterMode.openByOther,
+            openerName: 'Nina',
+          ),
+        );
+        expect(
+          find.textContaining('Laci masih dibuka oleh Nina'),
+          findsOneWidget,
+        );
+        expect(find.text('Sayur pagi'), findsOneWidget);
+        expect(find.text('Kas masuk'), findsNothing);
+        expect(find.text('Kas keluar'), findsNothing);
+        final add = find.widgetWithText(FilledButton, 'Catat Pengeluaran');
+        if (canViewReports) {
+          expect(add, findsNothing);
+        } else {
+          expect(tester.widget<FilledButton>(add).onPressed, isNull);
+        }
+      },
+    );
+  }
 
   testWidgets(
     'Kasir memakai mode ringkas tanpa menyentuh dailySummaryProvider',

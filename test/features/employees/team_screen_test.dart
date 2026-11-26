@@ -518,12 +518,14 @@ void main() {
         await tester.tap(find.text(digit).last);
         await tester.pump();
       }
-      await tester.tap(
-        find.descendant(
-          of: find.byType(PinPad),
-          matching: find.byIcon(Icons.check_rounded),
-        ),
-      );
+      if (key == 'team-form-initial-pin') {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(PinPad),
+            matching: find.byIcon(Icons.check_rounded),
+          ),
+        );
+      }
       await tester.pumpAndSettle();
     }
     final submit = find.byKey(const Key('team-form-submit'));

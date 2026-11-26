@@ -35,10 +35,15 @@ class PosScreen extends ConsumerStatefulWidget {
 class _PosScreenState extends ConsumerState<PosScreen> {
   late final TextEditingController _searchController;
   String? _promptedRegisterId;
+  String? _promptedOccupiedId;
 
   /// Tambah ke keranjang dengan pembatasan sisa stok (hanya bila toko
   /// mengaktifkan inventaris DAN produk melacak stok).
   void _addToCart(Product product) {
+    if (ref.read(cashRegisterStatusProvider).mode ==
+        CashRegisterMode.openByOther) {
+      return;
+    }
     if (ref.read(blockedCartProductIdsProvider).contains(product.id)) return;
     final inventoryEnabled = ref.read(settingsProvider).inventoryEnabled;
     final added = ref
@@ -84,8 +89,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final status = ref.watch(cashRegisterStatusProvider);
     final canOpen = ref.watch(canProvider(Perm.shiftOpen));
     final offline = ref.watch(isOfflineProvider);
+    final occupied = status.mode == CashRegisterMode.openByOther;
+    final occupiedId = occupied ? status.shift?.id : null;
     final registerId = status.register?.id;
-    if (canOpen &&
+    final isCurrent = ModalRoute.isCurrentOf(context) == true;
+    if (isCurrent &&
+        canOpen &&
         !offline &&
         status.mode == CashRegisterMode.closed &&
         registerId != null &&
@@ -105,7 +114,52 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         showOpenCashier(context, ref);
       });
     }
-    if (status.mode == CashRegisterMode.open) _promptedRegisterId = null;
+    if (status.mode == CashRegisterMode.open || occupied) {
+      _promptedRegisterId = null;
+    }
+    if (status.mode == CashRegisterMode.closed) _promptedOccupiedId = null;
+    if (isCurrent && occupiedId != null && occupiedId != _promptedOccupiedId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted ||
+            ModalRoute.of(context)?.isCurrent != true ||
+            _promptedOccupiedId == occupiedId) {
+          return;
+        }
+        final latest = ref.read(cashRegisterStatusProvider);
+        if (latest.mode != CashRegisterMode.openByOther ||
+            latest.shift?.id != occupiedId) {
+          return;
+        }
+        _promptedOccupiedId = occupiedId;
+        final close = await showDialog<bool>(
+          context: context,
+          builder: (_) => const OccupiedCashRegisterDialog(),
+        );
+        if (!context.mounted || close != true) return;
+        final current = ref.read(cashRegisterStatusProvider);
+        if (current.mode == CashRegisterMode.openByOther &&
+            current.shift?.id == occupiedId &&
+            ref.read(canProvider(Perm.shiftClose)) &&
+            !ref.read(isOfflineProvider)) {
+          await showCloseCashier(context, current.shift!);
+        }
+      });
+    }
+    if (occupied) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Kasir'),
+          leading: const AppHamburgerButton(),
+        ),
+        drawer: context.isTablet ? null : const AppDrawer(),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: CashRegisterNotice(status: status),
+          ),
+        ),
+      );
+    }
     final cart = ref.watch(cartProvider);
     final cartItemCount = ref.watch(cartItemCountProvider);
     final cartTotal = ref.watch(cartTotalProvider);

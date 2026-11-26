@@ -9,6 +9,7 @@ import '../config/feature_flags.dart';
 import '../config/permissions.dart';
 import '../features/cash_shift/providers/cash_register_status_provider.dart';
 import '../features/cash_shift/widgets/cash_register_actions.dart';
+import '../features/devices/providers/device_providers.dart';
 import '../features/employees/providers/team_providers.dart';
 import '../features/lock/providers/lock_provider.dart';
 import '../providers/auth_provider.dart';
@@ -504,6 +505,19 @@ class AppDrawer extends ConsumerWidget {
           'Tutup Kasir',
           offline ? null : () => showCloseCashier(context, status.shift!),
         ),
+      CashRegisterMode.openByOther
+          when canClose && status.shift?.isStale != true =>
+        item(
+          Icons.point_of_sale_outlined,
+          'Tutup Kasir',
+          offline ? null : () => showCloseCashier(context, status.shift!),
+          status.occupiedMessage(canClose: true),
+        ),
+      CashRegisterMode.openByOther when status.shift?.isStale != true =>
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: CashRegisterNotice(status: status),
+        ),
       CashRegisterMode.loading when canOpen => item(
         Icons.point_of_sale_outlined,
         'Memuat status kasir…',
@@ -534,11 +548,12 @@ class AppDrawer extends ConsumerWidget {
                 },
           offline ? 'Butuh internet untuk membuka kunci.' : null,
         ),
-        item(
-          Icons.logout_rounded,
-          'Keluar Kasir',
-          () => leaveCashier(context, ref),
-        ),
+        if (ref.watch(deviceTokenProvider).asData?.value != null)
+          item(
+            Icons.logout_rounded,
+            'Keluar Kasir',
+            () => leaveCashier(context, ref),
+          ),
         const Padding(
           padding: EdgeInsets.only(bottom: 16),
           child: Text('Etoong POS v1.0.0'),

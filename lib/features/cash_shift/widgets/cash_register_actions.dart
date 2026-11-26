@@ -8,6 +8,8 @@ import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../../../utils/app_error_message.dart';
+import '../../devices/providers/device_providers.dart';
+import '../../lock/providers/lock_provider.dart';
 import '../models/cash_shift.dart';
 import '../providers/cash_register_status_provider.dart';
 import '../providers/cash_shift_providers.dart';
@@ -61,35 +63,110 @@ Future<bool> showCloseCashier(BuildContext context, CashShift shift) async {
       true;
 }
 
-Future<bool> confirmCashierExit(BuildContext context) async {
-  return await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          scrollable: true,
-          title: const Text('Keluar Kasir'),
-          content: const Text('Yakin mau keluar?'),
-          actions: [
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Keluar'),
-            ),
-          ],
+enum _ExitAction { exit, close, lock, refresh }
+
+Future<bool> confirmCashierExit(
+  BuildContext context,
+  WidgetRef ref, {
+  bool confirmWhenClosed = true,
+}) async {
+  final status = ref.read(cashRegisterStatusProvider);
+  final userId = ref.read(currentUserIdProvider);
+  final offline = ref.read(isOfflineProvider);
+  final ownsRegister = status.mode == CashRegisterMode.open;
+  final unknown =
+      status.mode == CashRegisterMode.loading ||
+      status.mode == CashRegisterMode.error;
+  if (!ownsRegister && !unknown && !confirmWhenClosed) return true;
+
+  final (message, label, action) = switch ((ownsRegister, unknown, offline)) {
+    (true, _, true) => (
+      'Sambungkan internet untuk menutup kasir.',
+      'Kunci layar',
+      _ExitAction.lock,
+    ),
+    (true, _, false) => (
+      'Tutup kasir dulu sebelum keluar. Laporan kasir harus ditutup supaya '
+          'uang laci bisa dicocokkan.',
+      'Tutup Kasir',
+      _ExitAction.close,
+    ),
+    (_, true, _) => (
+      'Status kasir belum diketahui. Muat ulang sebelum keluar.',
+      'Muat ulang',
+      _ExitAction.refresh,
+    ),
+    _ => ('Yakin mau keluar?', 'Keluar', _ExitAction.exit),
+  };
+  final choice = await showDialog<_ExitAction>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      scrollable: true,
+      title: const Text('Keluar Kasir'),
+      content: Text(message),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Batal'),
         ),
-      ) ==
-      true;
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => Navigator.of(dialogContext).pop(action),
+          child: Text(label),
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted || ref.read(currentUserIdProvider) != userId) {
+    return false;
+  }
+  switch (choice) {
+    case _ExitAction.lock:
+      Scaffold.maybeOf(context)?.closeDrawer();
+      ref.read(lockProvider.notifier).lock();
+      return false;
+    case _ExitAction.refresh:
+      refreshCashRegisterStatus(ref);
+      return false;
+    case _ExitAction.close:
+      final latest = ref.read(cashRegisterStatusProvider);
+      if (latest.mode != CashRegisterMode.open ||
+          latest.shift?.id != status.shift?.id ||
+          latest.shift == null ||
+          ref.read(isOfflineProvider)) {
+        return false;
+      }
+      return showCloseCashier(context, latest.shift!);
+    case _ExitAction.exit:
+      return switch (ref.read(cashRegisterStatusProvider).mode) {
+        CashRegisterMode.open ||
+        CashRegisterMode.loading ||
+        CashRegisterMode.error => false,
+        _ => true,
+      };
+    case null:
+      return false;
+  }
+}
+
+void refreshCashRegisterStatus(WidgetRef ref) {
+  if (ref.read(storeAccessProvider).hasError) {
+    ref.invalidate(storeAccessProvider);
+  }
+  ref.invalidate(authorizedRegistersProvider);
+  ref.invalidate(selectedRegisterProvider);
+  ref.invalidate(activeShiftProvider);
 }
 
 Future<void> leaveCashier(BuildContext context, WidgetRef ref) async {
+  final token = ref.read(deviceTokenProvider).asData?.value;
+  if (token == null) return;
   final userId = ref.read(currentUserIdProvider);
-  if (!await confirmCashierExit(context) ||
+  if (!await confirmCashierExit(context, ref) ||
       !context.mounted ||
-      ref.read(currentUserIdProvider) != userId) {
+      ref.read(currentUserIdProvider) != userId ||
+      ref.read(deviceTokenProvider).asData?.value != token) {
     return;
   }
   Scaffold.maybeOf(context)?.closeDrawer();
