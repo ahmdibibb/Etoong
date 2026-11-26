@@ -1,6 +1,6 @@
 # Paket review db push H4
 
-Fase A lokal. Fase B memerlukan persetujuan PO untuk setiap tindakan hosted.
+Fase A terverifikasi lokal. Fase B mengikuti pemeriksaan baca-saja dan persetujuan PO bertahap.
 
 | Item | Nilai |
 |---|---|
@@ -10,6 +10,7 @@ Fase A lokal. Fase B memerlukan persetujuan PO untuk setiap tindakan hosted.
 | Data | Tanpa DML saat migration. Ledger, RLS, matriks izin, indeks per laci, dan kolom `show_owner_in_pos` tetap ada. Indeks per orang tetap dihapus. |
 | Edge yang perlu di-deploy | `device-employees` dengan konfigurasi `verify_jwt = false` yang sudah berlaku. Respons membawa `locked_until` ISO 8601 atau `null`. |
 | Bukti | [Gate lokal dan perubahan assertion](QUALITY.md#h4-penjagaan-laci-dan-daftar-karyawan-fase-a). |
+| Baseline Gate 1 | [Salinan di folder backup H4](<D:/Etoong-db-backups/20261127_014703_pra_h4/preflight.json>), termasuk seluruh ID register dan perangkat. |
 
 ## Fungsi dan ACL
 
@@ -81,3 +82,29 @@ ulang dalam migration H4.
    tampil walau pengaturan lama `FALSE`, batas waktu sesuai status kunci,
    dan Kasir B dapat menutup laci Kasir A setelah operasi barunya ditolak.
    Build aplikasi dirilis setelah verifikasi Edge.
+
+## Fase B Tahap 2 (27 November 2026)
+
+Persetujuan PO `approve backup dan dry-run H4`.
+
+- **Backup** — `D:\Etoong-db-backups\20261127_014703_pra_h4`, selesai pukul
+  01.47 WIB. Skema `public` dan `auth` terdiri dari 257 file, dengan 42 tabel
+  `public` diekspor ke JSONL. **314/314 checksum SHA-256 cocok**, termasuk
+  salinan baseline Gate 1. Validasi encoding, jumlah baris, dan JSON lulus.
+  Seluruh 11 ID register, 6 ID perangkat, dan 7 fingerprint operasional
+  cocok dengan Gate 1. Backup ini mencakup skema Auth. Data akun Auth,
+  objek Storage, dan uji pemulihan tidak tercakup. [Manifest backup](<D:/Etoong-db-backups/20261127_014703_pra_h4/manifest.json>)
+- **Baseline Gate 1** — `preflight.json` di folder backup menjadi rujukan
+  untuk verifikasi pasca-push. SHA-256
+  `FDAFF2513426D05A0F01712DFF7CE30E2ED255944C16C4E65FBFE8F767A128FD`
+  cocok dengan berkas Gate 1 asli. [Baseline yang disalin](<D:/Etoong-db-backups/20261127_014703_pra_h4/preflight.json>)
+- **Dry-run** — exit 0 dan `dryRun: true`, dengan target bernama `Etoong Dev`
+  dan ref `yxqfxlcduvbfbfyrpvbg`. CLI mencatat `target.environment: production`.
+  Daftar hanya berisi `20261129000000_phase2_25_register_opener_guard.sql`,
+  dengan `seeds: []`, `roles: []`, dan `--skip-vault`. Pemeriksaan baca-saja
+  pukul 01.49 WIB masih menemukan 37 migration sampai `20261128000000`.
+  ACL, RLS, indeks, trigger ledger, sesi kasir terbuka, jumlah baris,
+  daftar ID, dan fingerprint cocok dengan Gate 1. [Bukti dry-run](<D:/Etoong-db-backups/20261127_014703_pra_h4/dry-run.json>)
+
+Tahap 3 menunggu `approve push dan deploy H4`. Push, deploy, dan smoke hosted
+belum dijalankan.
