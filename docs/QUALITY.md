@@ -1872,3 +1872,30 @@ PK06b dilewati sesuai lingkup regresi. Build aplikasi masih menunggu rilis.
 - Setiap suite hosted menjalankan cleanup-nya sendiri sebelum suite berikutnya dimulai.
 - Jangan mengubah hosted database, mengaktifkan Enforce, atau menghapus data operasional tanpa approval khusus.
 - Jangan menyatakan UI lulus hanya karena widget test hijau bila masih ada diagnostic overflow.
+
+## Uji perangkat build gabungan, 27 November 2026
+
+Build `cfa3197` memakai Etoong Dev (`yxqfxlcduvbfbfyrpvbg`). Siapkan data
+uji pada toko selain “QA Laci Bersama”. Isi kolom Hasil dan Catatan setelah
+uji manual. Untuk tiap skenario, cek Xiaomi M2101K7BNY dan Pixel Tablet dalam
+portrait dan landscape dengan font sistem normal, besar, dan terbesar
+(skala teks 1,0 / 1,5 / 2,0). Cek target sentuh minimal 48 dp.
+
+| No | Skenario | Perangkat | Orientasi/Font | Langkah | Hasil yang diharapkan | Hasil | Catatan |
+|---|---|---|---|---|---|---|---|
+| A | Setup usaha dan PIN Pemilik | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Setup usaha baru dengan email asli. Buka pemilih karyawan dan masuk sebagai Pemilik dengan PIN 123456. Ulangi masuk untuk memeriksa pengingat. | Perangkat terhubung otomatis dan membuka `/device-login`. Pemilik ada di dropdown, PIN diterima, dan pengingat “PIN Anda masih 123456. Ganti sekarang?” muncul sekali. | | |
+| B | Detail karyawan dan izin Manajer | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Buat Kasir dan Manajer dengan posisi, ponsel, dan email kontak. Ubah data, coba NIP duplikat, lalu masuk sebagai Manajer untuk mengubah Kasir dan mencoba mengubah Manajer lain. | NIP otomatis tampil. Perubahan valid tersimpan dan NIP ganda mendapat pesan jelas. Manajer bisa mengubah Kasir. Perubahan pada Manajer lain ditolak. | | |
+| C | Pemilih karyawan dan PIN | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Buka layar masuk dan dropdown, amati keypad, lalu masukkan lima PIN salah pada akun uji. | Dropdown berlabel “Pilih Karyawan”, PIN terkirim di digit ke-6, dan baris bawah `C 0 ⌫`. Setelah lima PIN salah tampil “Terkunci. Coba lagi beberapa saat lagi.” | | |
+| D | Buka Kasir dan transaksi tunai | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Coba Buka Kasir lewat popup satu ketuk dan modal input manual. Lakukan jual tunai, kas masuk, kas keluar, dan catat pengeluaran. | Kedua cara Buka Kasir berfungsi. Penjualan tunai dan setiap mutasi kas tercatat. | | |
+| E | Pergantian Kasir pada laci bersama | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Kasir A buka laci dan kunci layar. Kasir B masuk, coba jual, tutup laci lewat panel, lalu buka laci atas namanya. | B hanya ditawari Tutup Kasir dan penjualan tertahan. Panel tampil sebagai dialog tengah di tablet dan halaman penuh di HP. B dapat membuka laci sendiri setelah laci A ditutup. | | |
+| F | Keluar Kasir dan keadaan offline | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Saat laci terbuka, coba Keluar Kasir. Ulangi saat offline. | Keluar Kasir mensyaratkan laci ditutup. Saat offline aplikasi menawarkan Kunci layar. | | |
+| G | Kunci otomatis | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Atur kunci otomatis ke 1 menit, diamkan, lalu buka dengan PIN orang yang sama. | Aplikasi terkunci setelah 1 menit dan terbuka dengan PIN yang benar. | | |
+| H | Pengaturan dan menu Keluar | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Bandingkan Pengaturan saat masuk sebagai Pemilik, Manajer, dan Kasir. | Pengaturan › Keluar hanya terlihat untuk Pemilik. | | |
+| I | Tata letak dan target sentuh | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Periksa seluruh layar A–H di keenam kombinasi. | Tata letak bebas overflow dan teks terpotong. Semua target sentuh minimal 48 dp. | | |
+| J | UAT.T7 waktu masuk sampai POS | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Saat ganti karyawan, ukur lima kali dari digit PIN ke-6 sampai POS siap. Jika muncul “terlalu banyak percobaan”, catat jam dan jumlah login sebelumnya. | Lima waktu tercatat. Pesan pembatasan percobaan dicatat untuk pemeriksaan kuota GoTrue di OPS-ROLLOUT.T2. | | |
+| K | Kelancaran, ukuran, dan memori | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Gunakan aplikasi 10 menit. Catat kelancaran, ukuran aplikasi terpasang, dan memori dari `adb shell dumpsys meminfo com.etoong.etoong`. | Ketiga pengamatan tercatat untuk kedua perangkat. | | |
+
+### Temuan kosmetik build
+
+- Flutter memperingatkan aset font `packages/cupertino_icons/CupertinoIcons`
+  tidak ditemukan saat build release. Build menghasilkan tiga APK.
