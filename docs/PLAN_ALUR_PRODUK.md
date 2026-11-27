@@ -132,7 +132,7 @@ Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu,
 | **H3R-b** | Alur laci bersama di aplikasi | 3.5, 3.6, 5.3–5.5 | Tidak | H3R-a | Sedang |
 | **H3R-c** | Masuk PIN dan Keluar Kasir | Revisi 6, 3.2, 3.5, 3.6 | Tidak | H3R-b | Sedang |
 | **H3R-d** | Tampilan pemilih karyawan, PIN pad, dan panel Tutup Kasir | Revisi 6, 3.2, 3.5, 3.6 | Tidak | H3R-c | Sedang |
-| **Detail karyawan** | Posisi, no. ponsel, NIP otomatis, email kontak | Dipaketkan setelah H3R-c | Belum ditentukan | H3R-c | Belum ditentukan |
+| **Detail karyawan** | Posisi, no. ponsel, NIP otomatis, email kontak | Dipaketkan setelah H3R-c | Migration + Edge `create-employee` | H3R-c | Sedang |
 | **H4** | Penjagaan laci di server dan daftar masuk | 3.5, 4.2, 5.3–5.5 | Migration + `device-employees` + Flutter | H3R-c | Sedang |
 | **H3R-e** | Satu layar masuk dan kunci | 3.5 | Tidak | H3R-d, H4 | Sedang |
 | **H5** | Kode pasang perangkat | 4.1 tahap B | Migration + Edge Function baru | H2 | Besar |
@@ -376,6 +376,22 @@ yang sama. Fase A mencakup Flutter, tes, dan dokumen.
 
 **Bukti:** [gate lokal dan matriks HP/tablet](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci).
 
+**Detail karyawan: Fase A, posisi, no. ponsel, NIP, email kontak**
+
+**Keputusan PO, 27 November 2026:** kolom detail karyawan ditambahkan tanpa
+mengubah alur masuk. Email kontak hanya untuk kontak, bukan email Auth.
+
+- [x] **Detail karyawan.T1** Migration `20261130000000`: empat kolom opsional, CHECK format, unique NIP per organisasi tanpa melihat kapital, helper nomor otomatis, trigger, backfill, `update_employee_profile`, dan `list_team_members` dengan `home_store_id`.
+- [x] **Detail karyawan.T2** NIP otomatis `2 huruf + 2 digit tahun Jakarta + 4 digit urut` per organisasi, contoh `BO260001`. NIP kosong saat tambah memakai nomor otomatis; NIP kosong saat ubah mempertahankan nomor lama.
+- [x] **Detail karyawan.T3** Edge `create-employee` memvalidasi dan menormalkan posisi, no. ponsel, NIP, dan email kontak, lalu mengirim named argument. Email Auth tetap email internal.
+- [x] **Detail karyawan.T4** Form tambah dan Ubah data memakai validasi yang sama; daftar menampilkan NIP dan posisi bila ada.
+- [x] **Detail karyawan.T5** Ubah data hanya untuk karyawan yang berkantor di cabang aktif; detail karyawan lintas cabang tetap terlihat.
+- [x] **Detail karyawan.T6** Layar `/settings/karyawan` membuka landscape di HP seperti layar PIN; orientasi lain tidak berubah.
+
+**Bukti:** [gate lokal dan matriks layout](QUALITY.md#detail-karyawan-fase-a-27-november-2026).
+Paket review `db push`: [EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md).
+Urutan rilis: migration, Edge `create-employee`, build aplikasi.
+
 ---
 
 ### H4: Penjagaan laci di server dan daftar karyawan
@@ -593,7 +609,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H3R-b | Diimplementasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-b-laci-bersama-di-flutter) | n/a | 26 November 2026 | Fase A saja. Rilis setelah migration H3R-a yang sudah terpasang di `Etoong Dev`. |
 | H3R-c | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-c-masuk-pin-dan-keluar-kasir) | n/a | 26 November 2026 | 1.428 lulus, 18 dilewati; 24 kombinasi layout baru lulus. Kontrak H3R-a tetap. |
 | H3R-d | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-d-tampilan-pemilih-karyawan-pin-pad-dan-panel-tutup-kasir) | n/a | 27 November 2026 | 1.435 lulus, 18 dilewati; 36 kombinasi layout lulus. Flutter, tes, dan dokumen saja. Rename panel Tutup Kasir. |
-| Detail karyawan | Berikutnya setelah H3R-c | | | | Posisi, no. ponsel, NIP otomatis, email kontak. |
+| Detail karyawan | Diimplementasi dan diverifikasi lokal; migration + Edge belum di-deploy; build belum dirilis | [Gate lokal](QUALITY.md#detail-karyawan-fase-a-27-november-2026): 1.548 lulus, 18 dilewati; `test:pglite` 587/587; `test:functions` 86/86; layout 12/12 | Belum | 27 November 2026 | Fase A. Migration `20261130000000`, Edge `create-employee`, Flutter, tes, dan dokumen. Lihat [paket review](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md). |
 | H4 | Belum | | Belum | | |
 | H3R-e | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate lokal](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci): 1.500 lulus, 18 dilewati; layout kunci 48/48 | n/a | 27 November 2026 | Fase A Flutter. Masuk, kunci, dan ganti karyawan memakai satu panel. |
 | H5 | Belum | | Belum | | |

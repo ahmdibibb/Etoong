@@ -17,9 +17,16 @@ import {
 } from "../_shared/types.ts";
 
 const allowedRoles = new Set(["manager", "cashier", "warehouse", "staff"]);
+const duplicateEmployeeNumberMessage = "NIP sudah dipakai karyawan lain.";
+
+function trimOptionalText(value: unknown): string | null | undefined {
+  if (value == null) return null;
+  if (typeof value !== "string") return undefined;
+  return value.trim() || null;
+}
 
 /**
- * Buat karyawan tanpa email. `employee_id` berasal dari klien (satu kali per
+ * Buat karyawan dengan akun Auth internal. `employee_id` berasal dari klien (satu kali per
  * isian) dan menjadi kunci idempotensi. Akun Auth yatim dari percobaan
  * sebelumnya dipakai ulang hanya bila penanda internal terverifikasi.
  */
@@ -48,6 +55,28 @@ export async function handler(
   }
   if (!useDefaultPin && isWeakPin(rawPin)) {
     return { status: 400, body: { error: WEAK_PIN_MESSAGE } };
+  }
+
+  const position = trimOptionalText(body.position);
+  if (position === undefined || (position !== null && [...position].length > 60)) {
+    return { status: 400, body: { error: "Jabatan harus berupa teks, maksimal 60 karakter." } };
+  }
+  const rawPhone = trimOptionalText(body.phone);
+  const phone = rawPhone?.replace(/[\s-]/g, "") ?? null;
+  if (rawPhone === undefined || (phone !== null && !/^(?:08|\+?62)\d{8,13}$/.test(phone))) {
+    return { status: 400, body: { error: "Nomor HP harus 10-15 digit dan diawali 08, 62, atau +62." } };
+  }
+  const employeeNumber = trimOptionalText(body.employee_number);
+  if (employeeNumber === undefined ||
+    (employeeNumber !== null && !/^[A-Za-z0-9]{4,20}$/.test(employeeNumber))) {
+    return { status: 400, body: { error: "NIP harus 4-20 karakter, hanya huruf A-Z dan angka." } };
+  }
+  const rawContactEmail = trimOptionalText(body.contact_email);
+  const contactEmail = rawContactEmail?.toLowerCase() ?? null;
+  if (rawContactEmail === undefined ||
+    (contactEmail !== null &&
+      ([...contactEmail].length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(contactEmail)))) {
+    return { status: 400, body: { error: "Email kontak tidak valid. Panjang maksimal 254 karakter." } };
   }
 
   const authorization = await deps.admin.rpc("authorize_employee_creation", {
@@ -122,9 +151,16 @@ export async function handler(
     p_auth_user_id: authUserId,
     p_initial_pin_hash: pinHash,
     p_is_default: useDefaultPin,
+    p_position: position,
+    p_phone: phone,
+    p_employee_number: employeeNumber?.toUpperCase() ?? null,
+    p_contact_email: contactEmail,
   });
   if (rpc.error) {
     if (createdThisCall) await deleteNewAuthUser(deps.admin, authUserId);
+    if (rpc.error.code === "23514" && rpc.error.message === duplicateEmployeeNumberMessage) {
+      return { status: 400, body: { error: duplicateEmployeeNumberMessage } };
+    }
     return mapDbError(rpc.error, "Gagal membuat karyawan");
   }
 

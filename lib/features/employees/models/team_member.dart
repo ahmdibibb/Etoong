@@ -1,7 +1,6 @@
 /// Anggota tim dari RPC `list_team_members`.
 ///
-/// Email sintetis `@etoong.internal` tidak pernah dimodelkan: server tidak
-/// mengirimkannya dan UI tidak boleh menampilkannya.
+/// [contactEmail] hanya untuk kontak. Email akun tidak dikirim oleh RPC.
 class TeamMember {
   final String? employeeId;
   final String? userId;
@@ -13,6 +12,11 @@ class TeamMember {
   final String status;
   final bool isInternal;
   final bool hasAccount;
+  final String? position;
+  final String? phone;
+  final String? employeeNumber;
+  final String? contactEmail;
+  final String? homeStoreId;
 
   const TeamMember({
     required this.employeeId,
@@ -25,6 +29,11 @@ class TeamMember {
     required this.status,
     required this.isInternal,
     required this.hasAccount,
+    this.position,
+    this.phone,
+    this.employeeNumber,
+    this.contactEmail,
+    this.homeStoreId,
   });
 
   factory TeamMember.fromJson(Map<String, dynamic> json) {
@@ -47,6 +56,11 @@ class TeamMember {
       status: json['status'] as String? ?? 'inactive',
       isInternal: json['is_internal'] as bool? ?? false,
       hasAccount: json['has_account'] as bool? ?? false,
+      position: json['position'] as String?,
+      phone: json['phone'] as String?,
+      employeeNumber: json['employee_number'] as String?,
+      contactEmail: json['contact_email'] as String?,
+      homeStoreId: json['home_store_id'] as String?,
     );
   }
 }

@@ -174,6 +174,7 @@ Future<ProviderContainer> _pump(
   bool useStoredToken = false,
   bool failTokenClear = false,
   Object? startupError,
+  bool wideLayoutVisible = false,
 }) async {
   final container = ProviderContainer(
     retry: (_, _) => null,
@@ -272,6 +273,7 @@ Future<ProviderContainer> _pump(
     allowManualLock: !autoLockEnabled,
     guardRestoredSession: firstEvent != null || startupError != null,
     backButtonDispatcher: dispatcher,
+    wideLayoutVisible: wideLayoutVisible,
     child: child,
   );
   final Widget app;
@@ -378,6 +380,33 @@ void main() {
       expect(calls.last, ['DeviceOrientation.portraitUp']);
     },
   );
+
+  testWidgets(
+    'HP membuka landscape saat layar detail karyawan aktif',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(tester.view.reset);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <Object?>[];
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setPreferredOrientations') {
+          calls.add(call.arguments);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await _pump(tester, 0, deviceToken: 'token', wideLayoutVisible: true);
+      expect(calls.lastOrNull, [
+        'DeviceOrientation.portraitUp',
+        'DeviceOrientation.landscapeLeft',
+        'DeviceOrientation.landscapeRight',
+      ]);
+    },
+  );
+
 
   testWidgets('kunci manual bekerja saat timer otomatis dinonaktifkan', (
     tester,

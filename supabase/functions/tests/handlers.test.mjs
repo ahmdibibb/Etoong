@@ -99,7 +99,111 @@ test("create: sukses tanpa email/PIN di respons", async () => {
   const text = JSON.stringify(result.body);
   assert.ok(!text.includes("@etoong.internal"));
   assert.ok(!text.includes("123456"));
+  const rpc = admin.calls.find((call) => call.name === "create_employee_account");
+  assert.deepEqual(rpc.payload, {
+    p_actor: ACTOR,
+    p_store_id: STORE,
+    p_name: "Kasir Baru",
+    p_role: "cashier",
+    p_employee_id: EMP,
+    p_auth_user_id: AUTH,
+    p_initial_pin_hash: "hashed-pin",
+    p_is_default: false,
+    p_position: null,
+    p_phone: null,
+    p_employee_number: null,
+    p_contact_email: null,
+  });
 });
+
+test("create: detail dinormalisasi untuk RPC, Auth tetap memakai email internal", async () => {
+  const admin = fakeAdmin();
+  const position = "📦".repeat(60);
+  const result = await create({
+    actorId: ACTOR,
+    body: createBody({
+      position: ` ${position} `,
+      phone: " +62\t812-345-67 ",
+      employee_number: " ab12 ",
+      contact_email: " KASIR+TOKO@CONTOH.CO.ID ",
+    }),
+  }, deps(admin));
+  assert.equal(result.status, 200);
+  const rpc = admin.calls.find((call) => call.name === "create_employee_account");
+  assert.deepEqual(
+    [rpc.payload.p_position, rpc.payload.p_phone, rpc.payload.p_employee_number, rpc.payload.p_contact_email],
+    [position, "+6281234567", "AB12", "kasir+toko@contoh.co.id"],
+  );
+  const created = admin.calls.find((call) => call.kind === "createUser");
+  assert.equal(created.payload.email, `emp-${EMP}@etoong.internal`);
+  assert.doesNotMatch(JSON.stringify(created.payload), /kasir\+toko/i);
+  const updated = admin.calls.find((call) => call.kind === "updateUserById");
+  assert.deepEqual(updated.payload, { id: AUTH, attrs: { app_metadata: { etoong_internal: true } } });
+});
+
+for (const [label, value] of [["null", null], ["teks kosong", " \t\n "]]) {
+  test(`create: detail ${label} dikirim sebagai null`, async () => {
+    const admin = fakeAdmin();
+    const result = await create({
+      actorId: ACTOR,
+      body: createBody({ position: value, phone: value, employee_number: value, contact_email: value }),
+    }, deps(admin));
+    assert.equal(result.status, 200);
+    const { payload } = admin.calls.find((call) => call.name === "create_employee_account");
+    assert.deepEqual(
+      [payload.p_position, payload.p_phone, payload.p_employee_number, payload.p_contact_email],
+      [null, null, null, null],
+    );
+  });
+}
+
+for (const [phone, expected] of [
+  ["08 123-456-789", "08123456789"],
+  ["62 812-3456-789012", "628123456789012"],
+]) {
+  test(`create: nomor HP ${phone} diterima`, async () => {
+    const admin = fakeAdmin();
+    const result = await create({
+      actorId: ACTOR,
+      body: createBody({ phone }),
+    }, deps(admin));
+    assert.equal(result.status, 200);
+    const { payload } = admin.calls.find((call) => call.name === "create_employee_account");
+    assert.equal(payload.p_phone, expected);
+  });
+}
+
+for (const [field, value, label, message] of [
+  ["position", 42, "tipe salah", /Jabatan/],
+  ["position", "📦".repeat(61), "lebih dari 60 karakter", /Jabatan/],
+  ["phone", false, "tipe salah", /Nomor HP/],
+  ["phone", "07123456789", "awalan salah", /Nomor HP/],
+  ["phone", "081234567", "kurang dari 10 digit", /Nomor HP/],
+  ["phone", "+6281234567890123", "lebih dari 15 digit", /Nomor HP/],
+  ["phone", "+62(812)3456789", "tanda kurung", /Nomor HP/],
+  ["employee_number", [], "tipe salah", /NIP/],
+  ["employee_number", "a12", "kurang dari 4 karakter", /NIP/],
+  ["employee_number", "a".repeat(21), "lebih dari 20 karakter", /NIP/],
+  ["employee_number", "ab-12", "tanda hubung", /NIP/],
+  ["employee_number", "aß12", "huruf non-ASCII", /NIP/],
+  ["contact_email", {}, "tipe salah", /Email kontak/],
+  ["contact_email", `${"a".repeat(245)}@contoh.id`, "lebih dari 254 karakter", /Email kontak/],
+  ["contact_email", "kasir@toko@contoh.id", "dua tanda @", /Email kontak/],
+  ["contact_email", "kasir@toko..contoh.id", "label domain kosong", /Email kontak/],
+  ["contact_email", "kasir@contoh", "domain tanpa titik", /Email kontak/],
+  ["contact_email", "ka sir@contoh.id", "spasi di tengah", /Email kontak/],
+]) {
+  test(`create: ${field} dengan ${label} ditolak sebelum RPC atau Auth`, async () => {
+    const admin = fakeAdmin();
+    const result = await create({
+      actorId: ACTOR,
+      body: createBody({ [field]: value }),
+    }, deps(admin));
+    assert.equal(result.status, 400);
+    assert.match(result.body.error, message);
+    assert.deepEqual(admin.calls, []);
+  });
+}
 
 test("create: check_employee_exists true bersifat replay tanpa createUser", async () => {
   const admin = fakeAdmin({
@@ -252,6 +356,26 @@ test("create: kegagalan RPC menghapus akun baru dan memetakan kode", async () =>
   assert.equal(result.body.error, "Akses ditolak");
   assert.ok(!JSON.stringify(result.body).includes("raw db text"));
   assert.equal(admin.calls.filter((c) => c.kind === "deleteUser").length, 1);
+});
+
+test("create: NIP ganda dari RPC memberi pesan khusus dan menghapus akun baru", async () => {
+  const admin = fakeAdmin({
+    rpc: (name) => name === "create_employee_account"
+      ? { data: null, error: { code: "23514", message: "NIP sudah dipakai karyawan lain." } }
+      : { data: false, error: null },
+  });
+  const result = await create({
+    actorId: ACTOR,
+    body: createBody({ employee_number: "AB12" }),
+  }, deps(admin));
+  assert.deepEqual(result, {
+    status: 400,
+    body: { error: "NIP sudah dipakai karyawan lain." },
+  });
+  assert.deepEqual(
+    admin.calls.filter((call) => call.kind === "deleteUser").map((call) => call.payload),
+    [AUTH],
+  );
 });
 
 test("create: bukti PIN yang ditolak tidak menghapus akun internal yang dipakai ulang", async () => {

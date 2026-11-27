@@ -185,6 +185,8 @@ const expectFns = [
   'reset_user_pin','set_employee_pin','ensure_owner_default_pin',
   'private_has_fresh_password_amr',
   'private_device_employees',
+  'private_employee_number_prefix','private_next_employee_number','private_assign_employee_number',
+  'private_normalize_employee_profile','create_employee_account','update_employee_profile','list_team_members',
   'private_build_shift_close_report','close_cash_shift_v3',
   'preview_shift_close','get_shift_close_report','guard_shift_close_rpc',
   'void_transaction_v2','guard_product_price_permission',

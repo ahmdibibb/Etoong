@@ -472,6 +472,14 @@ test('Edge lama: named notation tanpa p_is_default tetap berhasil', async () => 
   );
   await db.exec('RESET ROLE;');
   assert.equal(created.rows[0].payload.employee_id, employeeId);
+  const { rows: [details] } = await db.query(`
+    SELECT position, phone, employee_number, contact_email
+    FROM public.employees WHERE id = $1`, [employeeId]);
+  assert.deepEqual(
+    [details.position, details.phone, details.contact_email],
+    [null, null, null],
+  );
+  assert.match(details.employee_number, /^TO[0-9]{2}0001$/);
   const stored = await accountPin(db, authId);
   assert.equal(stored.pin_hash, 'hashed-lama');
   assert.equal(stored.must_change, false);

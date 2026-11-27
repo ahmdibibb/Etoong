@@ -25,6 +25,7 @@ class LockHost extends ConsumerStatefulWidget {
     this.guardRestoredSession = false,
     this.backButtonDispatcher,
     this.deviceLoginVisible = false,
+    this.wideLayoutVisible = false,
   });
 
   final Widget child;
@@ -33,6 +34,7 @@ class LockHost extends ConsumerStatefulWidget {
   final bool guardRestoredSession;
   final BackButtonDispatcher? backButtonDispatcher;
   final bool deviceLoginVisible;
+  final bool wideLayoutVisible;
 
   @override
   ConsumerState<LockHost> createState() => _LockHostState();
@@ -44,17 +46,17 @@ class _LockHostState extends ConsumerState<LockHost>
   bool _inForeground = true;
   bool _startupUnlocked = false;
   bool _blocksBack = false;
-  bool _pinEntryOrientation = false;
+  bool _landscapeOrientation = false;
   ChildBackButtonDispatcher? _backGuard;
 
   Future<bool> _handleBack() async => _blocksBack;
 
-  void _setPinEntryOrientation(bool pinEntry) {
-    if (_pinEntryOrientation == pinEntry) return;
-    _pinEntryOrientation = pinEntry;
+  void _setLandscapeOrientation(bool landscape) {
+    if (_landscapeOrientation == landscape) return;
+    _landscapeOrientation = landscape;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _pinEntryOrientation != pinEntry) return;
-      unawaited(OrientationPolicy.apply(View.of(context), pinEntry: pinEntry));
+      if (!mounted || _landscapeOrientation != landscape) return;
+      unawaited(OrientationPolicy.apply(View.of(context), landscape: landscape));
     });
   }
 
@@ -176,7 +178,9 @@ class _LockHostState extends ConsumerState<LockHost>
     final locked =
         (startup.value == true && !_startupUnlocked) ||
         (ref.watch(lockProvider) && (widget.enabled || widget.allowManualLock));
-    _setPinEntryOrientation(locked || widget.deviceLoginVisible);
+    _setLandscapeOrientation(
+      locked || widget.deviceLoginVisible || widget.wideLayoutVisible,
+    );
     _blocksBack = pending || locked;
     return PopScope(
       canPop: !_blocksBack,

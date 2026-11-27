@@ -93,6 +93,10 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
     required String? initialPin,
     required String actorPin,
     required List<String> branchIds,
+    String? position,
+    String? phone,
+    String? employeeNumber,
+    String? contactEmail,
   }) async {
     await ref
         .read(employeeServiceProvider)
@@ -104,8 +108,32 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
           initialPin: initialPin,
           actorPin: actorPin,
           branchIds: branchIds,
+          position: position,
+          phone: phone,
+          employeeNumber: employeeNumber,
+          contactEmail: contactEmail,
         );
     await _refreshAfterChange();
+  }
+
+  Future<void> updateProfile({
+    required String employeeId,
+    required String? position,
+    required String? phone,
+    required String? employeeNumber,
+    required String? contactEmail,
+  }) async {
+    await ref
+        .read(employeeServiceProvider)
+        .updateProfile(
+          storeId: _requireStore(),
+          employeeId: employeeId,
+          position: position,
+          phone: phone,
+          employeeNumber: employeeNumber,
+          contactEmail: contactEmail,
+        );
+    await refresh();
   }
 
   Future<void> linkEmployee({

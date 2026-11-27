@@ -21,11 +21,13 @@ String userMessage(
   if (error is AuthException) {
     return _sessionExpired;
   }
-  if (error is FunctionException &&
-      error.status == 400 &&
-      error.details is Map &&
-      (error.details as Map)['error'] == _weakPinMessage) {
-    return _weakPinMessage;
+  if (error case FunctionException(
+    status: 400,
+    details: {'error': final String message},
+  )) {
+    if (message == _weakPinMessage || message == _duplicateEmployeeNumber) {
+      return message;
+    }
   }
 
   final code = errorCode(error);
@@ -71,6 +73,7 @@ const _otherRegisterOpener =
     'Laci ini dibuka oleh kasir lain. Tutup kasir dulu untuk mulai kasir baru.';
 const _weakPinMessage =
     'PIN terlalu mudah ditebak. Hindari angka berurutan atau angka yang sama.';
+const _duplicateEmployeeNumber = 'NIP sudah dipakai karyawan lain.';
 
 const _networkMarkers = <String>[
   'SocketException',

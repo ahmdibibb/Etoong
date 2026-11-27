@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../models/branch.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../providers/settings_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
@@ -70,8 +72,12 @@ class TeamScreen extends ConsumerWidget {
               fullName: values.name,
               role: values.role,
               initialPin: values.initialPin,
-              actorPin: values.actorPin,
+              actorPin: values.actorPin!,
               branchIds: values.branchIds,
+              position: values.position,
+              phone: values.phone,
+              employeeNumber: values.employeeNumber,
+              contactEmail: values.contactEmail,
             ),
       ),
     );
@@ -93,11 +99,17 @@ class TeamScreen extends ConsumerWidget {
 class _TeamBody extends ConsumerWidget {
   const _TeamBody();
 
+  static const _addButtonClearance = 88.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final members = ref.watch(filteredTeamProvider);
     final filter = ref.watch(teamStatusFilterProvider);
     final actorRole = ref.watch(currentRoleProvider);
+    final actorId = ref.watch(currentUserIdProvider);
+    final activeStoreId = ref.watch(
+      settingsProvider.select((state) => state.storeId),
+    );
 
     return Column(
       children: [
@@ -150,7 +162,12 @@ class _TeamBody extends ConsumerWidget {
               return RefreshIndicator(
                 onRefresh: () => ref.read(teamListProvider.notifier).refresh(),
                 child: ListView.separated(
-                  padding: const EdgeInsets.all(AppTheme.spacingMd),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.spacingMd,
+                    AppTheme.spacingMd,
+                    AppTheme.spacingMd,
+                    _addButtonClearance,
+                  ),
                   itemCount: list.length,
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: AppTheme.spacingSm),
@@ -159,11 +176,33 @@ class _TeamBody extends ConsumerWidget {
                     final canManageTarget =
                         member.role != 'owner' &&
                         (actorRole != 'manager' || member.role != 'manager');
+                    final canEditProfile =
+                        member.employeeId != null &&
+                        (member.homeStoreId == null ||
+                            member.homeStoreId == activeStoreId) &&
+                        canManageTarget &&
+                        (member.userId == null ||
+                            (member.userId != actorId && member.isInternal)) &&
+                        (actorRole == StoreRole.owner ||
+                            (actorRole == StoreRole.manager &&
+                                member.userId != null &&
+                                const {
+                                  StoreRole.cashier,
+                                  StoreRole.warehouse,
+                                  StoreRole.staff,
+                                }.contains(member.role)));
                     return TeamMemberTile(
                       key: ValueKey(member.employeeId ?? member.name),
                       member: member,
                       canManage: canManageTarget,
                       onLink: () => _openLink(context, ref, member),
+                      onEditProfile: canEditProfile
+                          ? () => _editProfile(
+                              context,
+                              ref.read(teamListProvider.notifier),
+                              member,
+                            )
+                          : null,
                       onEditAccess: () =>
                           _editAccess(context, ref, member, actorRole),
                       onResetPin: () => _resetPin(context, ref, member),
@@ -176,6 +215,31 @@ class _TeamBody extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _editProfile(
+    BuildContext context,
+    TeamListNotifier team,
+    TeamMember member,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final values = await showAdaptiveSheet<TeamMemberFormValues>(
+      context: context,
+      builder: (_) => TeamMemberForm.edit(
+        member: member,
+        onSubmit: (values) => team.updateProfile(
+          employeeId: values.employeeId,
+          position: values.position,
+          phone: values.phone,
+          employeeNumber: values.employeeNumber,
+          contactEmail: values.contactEmail,
+        ),
+      ),
+    );
+    if (values == null || !messenger.mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Data karyawan disimpan')),
     );
   }
 
@@ -201,7 +265,7 @@ class _TeamBody extends ConsumerWidget {
             .linkEmployee(
               employeeId: employeeId,
               initialPin: values.initialPin,
-              actorPin: values.actorPin,
+              actorPin: values.actorPin!,
             ),
       ),
     );

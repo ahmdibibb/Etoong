@@ -35,6 +35,7 @@ class TeamMemberTile extends StatelessWidget {
     required this.onResetPin,
     required this.onToggleActive,
     required this.onLink,
+    this.onEditProfile,
   });
 
   final TeamMember member;
@@ -43,6 +44,7 @@ class TeamMemberTile extends StatelessWidget {
   final VoidCallback onResetPin;
   final VoidCallback onToggleActive;
   final VoidCallback onLink;
+  final VoidCallback? onEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +61,15 @@ class TeamMemberTile extends StatelessWidget {
         .take(2)
         .map((part) => part[0].toUpperCase())
         .join();
+    final position = member.position?.trim() ?? '';
+    final details = [
+      '$role · $branches',
+      if (member.role != 'owner') ...[
+        if (member.employeeNumber case final number? when number.isNotEmpty)
+          'NIP $number',
+        if (position.isNotEmpty) position,
+      ],
+    ];
 
     return Semantics(
       container: true,
@@ -100,13 +111,14 @@ class TeamMemberTile extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        '$role · $branches',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
+                      for (final detail in details)
+                        Text(
+                          detail,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -135,8 +147,13 @@ class TeamMemberTile extends StatelessWidget {
     return PopupMenuButton<String>(
       tooltip: 'Aksi ${member.name}',
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        visualDensity: VisualDensity.standard,
+      ),
       icon: const Icon(Icons.more_vert, semanticLabel: 'Aksi karyawan'),
       onSelected: (value) => switch (value) {
+        'profile' => onEditProfile?.call(),
         'link' => onLink(),
         'access' => onEditAccess(),
         'pin' => onResetPin(),
@@ -144,6 +161,8 @@ class TeamMemberTile extends StatelessWidget {
         _ => null,
       },
       itemBuilder: (context) => [
+        if (onEditProfile != null)
+          const PopupMenuItem(value: 'profile', child: Text('Ubah data')),
         if (!member.hasAccount)
           const PopupMenuItem(value: 'link', child: Text('Buat akun')),
         if (member.hasAccount)

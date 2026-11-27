@@ -34,11 +34,14 @@ class OrientationPolicy {
       view.physicalSize.shortestSide / view.devicePixelRatio;
 
   /// Menerapkan aturan orientasi ke sistem.
-  static Future<void> apply(FlutterView view, {bool pinEntry = false}) {
+  ///
+  /// [landscape] membuka landscape pada ponsel untuk layar yang butuh ruang
+  /// lebar, misalnya masuk perangkat, kunci PIN, dan detail karyawan.
+  static Future<void> apply(FlutterView view, {bool landscape = false}) {
     final side = deviceShortestSide(view);
     final orientations = orientationsForSide(side);
     return SystemChrome.setPreferredOrientations(
-      pinEntry && side < AppTheme.kTabletBreakpoint
+      landscape && side < AppTheme.kTabletBreakpoint
           ? const [
               DeviceOrientation.portraitUp,
               DeviceOrientation.landscapeLeft,

@@ -64,6 +64,9 @@ class _AppState extends ConsumerState<App> {
               deviceLoginVisible:
                   router.routerDelegate.currentConfiguration.uri.path ==
                   '/device-login',
+              wideLayoutVisible:
+                  router.routerDelegate.currentConfiguration.uri.path ==
+                  '/settings/karyawan',
               child: child!,
             ),
           ),

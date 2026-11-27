@@ -209,6 +209,8 @@ menjadi jalur pengelolaan akun internal. Jalur lama `/access` berlabel
 | 4 | Karyawan masuk | Daftar masuk dimuat ulang setelah perubahan tim. Pilih nama di dropdown dan ketik PIN 6 digit pada layar yang sama. “PIN awal: 123456” hanya untuk PIN bawaan. Menu dan izin mengikuti peran. | H3R-c |
 | 5 | Owner (dan Manager dalam batas di atas) mengelola | Daftar dengan status: Aktif, Nonaktif, Belum ganti PIN, Terkunci. Aksi: ubah role dan cabang, reset PIN sesuai aturan pemulihan di bawah, nonaktifkan. Semua tercatat di audit. | ubah |
 | 6 | Nonaktifkan | Sesi yang sedang aktif dicabut dan nama hilang dari daftar masuk. Tidak ada layar buntu. | ubah |
+| 7 | Detail karyawan saat tambah | [PO, 27 November 2026] Posisi opsional (maksimal 60 karakter, petunjuk "Pekerja Lepas"), no. ponsel opsional (`08`, `62`, atau `+62`; 10–15 digit), NIP opsional (4–20 huruf/angka), email kontak opsional. NIP kosong diisi otomatis: 2 huruf nama usaha + 2 digit tahun Jakarta + 4 digit urut per organisasi, contoh `BO260001`. Email kontak tidak dipakai untuk masuk; akun tetap memakai email internal. | baru |
+| 8 | Ubah detail | [PO, 27 November 2026] Owner dan Manager (sesuai batas peran di atas) dapat mengubah keempat detail lewat "Ubah data". NIP kosong mempertahankan NIP lama. NIP ganda ditolak dengan pesan "NIP sudah dipakai karyawan lain.". Aksi tercatat di audit dengan nama field, tanpa nilai ponsel atau email. Karyawan lintas cabang hanya dapat diubah dari cabang asalnya; detailnya tetap terlihat di cabang lain. | baru |
 
 **Aturan**
 
@@ -218,7 +220,7 @@ menjadi jalur pengelolaan akun internal. Jalur lama `/access` berlabel
 - Toggle "Kamera Absensi" dan foto absensi: kelas 3 (tidak dibuat sekarang).
 - Undangan email untuk orang yang sudah punya akun sendiri: kelas 2.
 
-**HP dan tablet:** form Tambah Karyawan muncul dari bawah dengan lebar layar di HP dan lebar terbatas di tablet. Isian PIN awal dan aturan pemulihan sama di kedua perangkat.
+**HP dan tablet:** form Tambah Karyawan muncul dari bawah dengan lebar layar di HP dan lebar terbatas di tablet. Isian PIN awal dan aturan pemulihan sama di kedua perangkat. Sejak Detail karyawan, layar `/settings/karyawan` boleh mendatar di HP; form dan daftar menggulir tanpa overflow sampai skala teks 2×.
 
 **Celah yang ditutup:** `P-05`, `P-06`, `S-05`, `S-13`. `P-04` tidak berlaku lagi untuk karyawan tanpa email.
 

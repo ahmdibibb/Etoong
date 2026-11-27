@@ -51,6 +51,10 @@ class EmployeeService {
     required String? initialPin,
     required String actorPin,
     required List<String> branchIds,
+    String? position,
+    String? phone,
+    String? employeeNumber,
+    String? contactEmail,
   }) async {
     await _verifyActor(actorPin);
     await _invoke('create-employee', {
@@ -58,6 +62,10 @@ class EmployeeService {
       'employee_id': employeeId,
       'full_name': fullName,
       'role': role,
+      'position': position,
+      'phone': phone,
+      'employee_number': employeeNumber,
+      'contact_email': contactEmail,
       if (initialPin != null && initialPin.isNotEmpty)
         'initial_pin': initialPin,
     });
@@ -69,6 +77,27 @@ class EmployeeService {
         branchIds: branchIds,
       );
     }
+  }
+
+  Future<void> updateProfile({
+    required String storeId,
+    required String employeeId,
+    required String? position,
+    required String? phone,
+    required String? employeeNumber,
+    required String? contactEmail,
+  }) async {
+    await _client.rpc(
+      'update_employee_profile',
+      params: {
+        'p_store_id': storeId,
+        'p_employee_id': employeeId,
+        'p_position': position,
+        'p_phone': phone,
+        'p_employee_number': employeeNumber,
+        'p_contact_email': contactEmail,
+      },
+    );
   }
 
   Future<void> linkEmployee({

@@ -52,6 +52,44 @@ Migration resmi mencakup onboarding, RBAC, member backfill, product metadata, st
 - Sejak PK-06a (deployed 16 November 2026), `create_employee` dan `set_employee_pin` memakai bcrypt server-side dengan PIN baru 6 digit; `verify_employee_pin` sudah dihapus dan digantikan `employee_clock_in/out(p_employee_id, p_pin)`.
 - Feature flag Absensi sudah `true` per 2026-11-11; rute `/absensi` dijaga `attendance.view` di `permissionForLocation`. Gate yang belum lulus hanya real-device smoke dan UAT.
 
+### Detail karyawan (Fase A, 27 November 2026)
+
+`20261130000000_phase2_26_employee_profile_details.sql` menambahkan detail
+profil tanpa menyentuh email Auth. Fase A terverifikasi lokal; **belum
+diterapkan ke hosted**.
+
+- Empat kolom opsional di `employees`: `position` (1–60 karakter tanpa spasi
+  tepi), `phone` (`08`, `62`, atau `+62`; 10–15 digit), `employee_number`
+  (4–20 huruf A–Z/angka), `contact_email` (huruf kecil, maksimal 254 karakter).
+  CHECK menjaga format; spasi dan tanda hubung ponsel dibersihkan RPC.
+- `employees_organization_number_unique` unik pada
+  `(organization_id, upper(employee_number))` untuk baris yang punya NIP.
+  Benturan dipetakan ke `23514` dengan pesan `NIP sudah dipakai karyawan lain.`
+- `private_employee_number_prefix(name)`, `private_next_employee_number(org)`,
+  dan trigger `zz_assign_employee_number` mengisi NIP otomatis
+  `2 huruf + 2 digit tahun Jakarta + 4 digit urut`. Nomor dihitung per
+  organisasi dan diserialisasi `pg_advisory_xact_lock`. Batas 9999 per tahun
+  menghasilkan `23514`.
+- `private_normalize_employee_profile` memvalidasi dan menormalkan keempat
+  nilai untuk `create_employee_account` dan `update_employee_profile`.
+  Helper internal ini tanpa EXECUTE klien.
+- `create_employee_account` mendapat empat parameter default tambahan
+  (`p_position`, `p_phone`, `p_employee_number`, `p_contact_email`). Signature
+  8-arg dihapus; ACL tetap hanya `service_role`. ID karyawan dari cabang atau
+  organisasi lain ditolak `P0002` agar baris tidak tertimpa.
+- `update_employee_profile(p_store_id, p_employee_id, p_position, p_phone,
+  p_employee_number, p_contact_email)` untuk `authenticated`. Owner boleh
+  semua karyawan yang memenuhi syarat; Manager hanya Kasir, Gudang, dan Staf.
+  Diri sendiri, Pemilik, dan karyawan noninternal ditolak `42501`. NIP kosong
+  mempertahankan nilai lama. Audit `employee.profile_updated` hanya memuat
+  `changed_fields`.
+- `list_team_members` mengembalikan `position`, `phone`, `employee_number`,
+  `contact_email`, dan `home_store_id`. Baris Pemilik atau non-karyawan
+  bernilai `null`. Guard `staff.manage` dan ACL tidak berubah.
+- Backfill memakai tahun saat migration dijalankan (`Asia/Jakarta`) dan urutan
+  `created_at` lalu `id` per organisasi. Empat kolom tidak membuka grant
+  kolom baru untuk `anon`/`authenticated`; nilai hanya dibaca lewat RPC.
+
 ### PIN server-side (PK-06a, 16 November 2026)
 
 `20261116000000_phase2_12_pin_server_side.sql` menambahkan objek berikut. Fase A

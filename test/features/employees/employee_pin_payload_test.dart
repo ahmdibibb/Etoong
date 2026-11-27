@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/services/employee_service.dart';
 import 'package:etoong/features/pin/models/pin_models.dart';
 import 'package:etoong/features/pin/repositories/pin_repository.dart';
@@ -42,6 +43,44 @@ void main() {
   });
   tearDownAll(() => Supabase.instance.dispose());
 
+  test('daftar membaca detail karyawan dan menerima baris lama', () {
+    final member = TeamMember.fromJson({
+      'name': 'Budi',
+      'position': 'Pekerja Lepas',
+      'phone': '+628123456789',
+      'employee_number': 'AB12',
+      'contact_email': 'budi@example.com',
+    });
+    final legacy = TeamMember.fromJson({'name': 'Lama'});
+    expect(member.employeeNumber, 'AB12');
+    expect(member.position, 'Pekerja Lepas');
+    expect(member.phone, '+628123456789');
+    expect(member.contactEmail, 'budi@example.com');
+    expect(legacy.employeeNumber, isNull);
+  });
+
+  test('ubah detail hanya mengirim parameter profil ke RPC', () async {
+    requests.clear();
+    final service = EmployeeService(pinRepository: _Proof());
+    await service.updateProfile(
+      storeId: 'a',
+      employeeId: 'e',
+      position: 'Pekerja Lepas',
+      phone: '628123456789',
+      employeeNumber: null,
+      contactEmail: null,
+    );
+    expect(requests.single.url.path, '/rest/v1/rpc/update_employee_profile');
+    expect(jsonDecode(requests.single.body), {
+      'p_store_id': 'a',
+      'p_employee_id': 'e',
+      'p_position': 'Pekerja Lepas',
+      'p_phone': '628123456789',
+      'p_employee_number': null,
+      'p_contact_email': null,
+    });
+  });
+
   for (final pin in <String?>[null, '864209']) {
     test('tambah dan tautkan mengirim PIN pilihan saja ($pin)', () async {
       requests.clear();
@@ -54,6 +93,10 @@ void main() {
         initialPin: pin,
         actorPin: '246810',
         branchIds: [],
+        position: pin == null ? null : 'Pekerja Lepas',
+        phone: pin == null ? null : '+628123456789',
+        employeeNumber: pin == null ? null : 'AB12',
+        contactEmail: pin == null ? null : 'budi@example.com',
       );
       await service.linkEmployee(
         storeId: 'a',
@@ -65,6 +108,18 @@ void main() {
         '/functions/v1/create-employee',
         '/functions/v1/migrate-employee',
       ]);
+      final create = jsonDecode(requests.first.body) as Map<String, dynamic>;
+      final link = jsonDecode(requests.last.body) as Map<String, dynamic>;
+      final profile = {
+        'position': 'Pekerja Lepas',
+        'phone': '+628123456789',
+        'employee_number': 'AB12',
+        'contact_email': 'budi@example.com',
+      };
+      for (final MapEntry(key: field, value: value) in profile.entries) {
+        expect(create, containsPair(field, pin == null ? null : value));
+        expect(link, isNot(contains(field)));
+      }
       for (final request in requests) {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         if (pin == null) {

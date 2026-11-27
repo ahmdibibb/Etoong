@@ -1778,7 +1778,52 @@ berasal dari `verify_my_pin`. Untuk sesi email tanpa daftar, akhir hitung
 mundur hanya mengaktifkan tombol PIN. Layar hanya terbuka setelah
 `verify_my_pin` menerima PIN.
 
-## Aturan completion
+## Detail karyawan (Fase A, 27 November 2026)
+
+Fase A. Migration, Edge `create-employee`, Flutter, tes, dan dokumen. Tidak ada
+deploy hosted, commit, atau push. Email kontak tidak pernah dikirim ke Supabase
+Auth.
+
+| Task | File dan perilaku | Skill |
+|---|---|---|
+| Detail karyawan.T1 | `supabase/migrations/20261130000000_phase2_26_employee_profile_details.sql`: empat kolom, CHECK, unique NIP per organisasi tanpa melihat kapital, helper nomor otomatis, trigger, backfill, `update_employee_profile`, `list_team_members` dengan `home_store_id`. | `brainstorming`, `ponytail`, `test-driven-development` |
+| Detail karyawan.T2 | `private_next_employee_number` dan `private_assign_employee_number`: `2 huruf + 2 digit tahun Jakarta + 4 digit urut`, serialisasi per organisasi, batas 9999. Backfill memakai tahun migration dan urutan `created_at` lalu `id`. | `ponytail`, `test-driven-development` |
+| Detail karyawan.T3 | `supabase/functions/create-employee/handler.ts`: validasi dan normalisasi posisi, ponsel, NIP, email kontak; named argument RPC; `23514` NIP ganda menjadi 400 `NIP sudah dipakai karyawan lain.`. `_shared/errors.ts` tetap generik untuk kode lain. | `ponytail`, `antislop`, `test-driven-development` |
+| Detail karyawan.T4 | `team_member.dart`, `team_providers.dart`, `employee_service.dart`, `team_member_form.dart`, `team_member_tile.dart`, `team_screen.dart`: form tambah dan Ubah data, tampilan NIP/posisi, pesan galat. | `ponytail`, `antislop`, `ui-ux-pro-max`, `test-driven-development` |
+| Detail karyawan.T5 | `team_screen.dart` menyembunyikan Ubah data bila `home_store_id` diketahui berbeda dari cabang aktif; detail tetap tampil. `orientation.dart`, `lock_host.dart`, `app.dart` membuka landscape di HP untuk `/settings/karyawan`. | `ponytail`, `antislop`, `test-driven-development` |
+
+**Merah lalu hijau.** Tes PGlite baru mencatat merah sebelum migration:
+`create_employee_account` 12-arg tidak ada, lalu dua tes lanjutan gagal karena
+`home_store_id` belum dikembalikan dan pembuatan akun masih dapat menimpa baris
+karyawan dari usaha lain. Setelah migration diperbaiki, 11/11 lulus. Edge
+`handlers.test.mjs` merah 61 lulus/25 gagal, lalu 86/86 lulus. Flutter merah
+dikonfirmasi sebelum implementasi; 136 tes terarah lulus, termasuk 45 tes baru.
+Tes layout menangkap kontrol yang tidak terjangkau pada skala 2×.
+
+**Bukti HP dan tablet.** `test/layout/employee_details_form_and_list_layout_test.dart`
+menguji 12 kombinasi: 360×800, 800×360, 800×1280, 1280×800 dp; skala teks 1.0,
+1.5, 2.0. Semua lulus: form tambah, Ubah data, dan daftar tanpa overflow,
+target sentuh minimal 48×48 dp, dan kolom aktif tetap di atas keyboard
+simulasi. `lock_host_test.dart` memeriksa permintaan landscape untuk
+`/settings/karyawan` dan portrait kembali untuk layar lain.
+
+| Gate lokal | Baseline H3R-e | Detail karyawan |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 1.500 lulus, 18 dilewati | 1.548 lulus, 18 dilewati, 0 gagal |
+| `npm test` lewat Git Bash | Exit 0 | Exit 0; analyzer dan redaction guard lulus; 1.548 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 576 lulus | 587 lulus, 0 gagal, 0 dilewati |
+| `npm run test:functions` | 62 lulus | 86 lulus, 0 gagal, 0 dilewati |
+| `npm --prefix supabase/tests run build:fresh` | 42 tabel/206 fungsi | 42 tabel/211 fungsi, snapshot berjalan |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `git diff --check` | Exit 0 | Exit 0 |
+
+**Batas verifikasi.** Tidak ada uji hosted, perangkat fisik, UAT, atau
+konkurensi dua penulis NIP. Edge diuji dengan pengganti Supabase, sehingga
+integrasi SQL–Edge hanya dibuktikan PGlite terhadap kontrak RPC. NIP otomatis
+memakai jam transaksi database; tahun mengikuti `Asia/Jakarta` saat migration
+dijalankan. Aplikasi lama tetap dapat menambah karyawan tanpa empat detail
+karena parameter RPC baru punya nilai default.
 
 - Tampilkan command dan hasil aktual.
 - Jangan menyatakan pass bila command tidak dijalankan pada perubahan terakhir.

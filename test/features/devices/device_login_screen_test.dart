@@ -65,6 +65,10 @@ class _Roster extends _RejectedLogin implements EmployeeService {
     required String? initialPin,
     required String actorPin,
     required List<String> branchIds,
+    String? position,
+    String? phone,
+    String? employeeNumber,
+    String? contactEmail,
   }) async {
     employees.add(
       DeviceEmployee(employeeId: employeeId, name: fullName, locked: false),

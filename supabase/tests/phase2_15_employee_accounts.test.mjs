@@ -712,8 +712,10 @@ test('list_team_members: tanpa email sintetis di output', async () => {
   await actAs(db, ids.owner);
   const r = await db.query(`SELECT * FROM public.list_team_members($1);`, [ids.store]);
   for (const row of r.rows) {
-    // Tidak boleh ada kolom email yang mengandung @etoong.internal
-    const vals = Object.values(row).map(String);
+    // Email kontak berasal dari isian terpisah, bukan alamat login Auth.
+    assert.equal(row.contact_email, null);
+    const { contact_email, ...account } = row;
+    const vals = Object.values(account).map(String);
     assert.ok(
       !vals.some((v) => v.includes('@etoong.internal')),
       `Email sintetis muncul di output: ${JSON.stringify(row)}`,
