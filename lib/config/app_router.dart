@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
-import '../features/business_onboarding/providers/business_onboarding_provider.dart';
 import '../features/branches/screens/branch_management_screen.dart';
 import '../features/cash_shift/widgets/cash_register_actions.dart';
 import '../features/inventory/screens/stock_movement_screen.dart';
@@ -51,6 +50,7 @@ import '../screens/products/product_form_screen.dart';
 import '../screens/products/product_list_screen.dart';
 import '../screens/reports/report_screen.dart';
 import '../widgets/permission_gate_screen.dart';
+import '../widgets/startup_status.dart';
 import '../screens/settings/receipt_display_settings_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/tax_settings_screen.dart';
@@ -144,12 +144,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/access-error',
-        builder: (_, _) => _AccessErrorScreen(
-          onRetry: () {
-            ref.invalidate(businessOnboardingProvider);
-            ref.invalidate(appAccessProvider);
-          },
-        ),
+        builder: (_, _) => const _AccessErrorScreen(),
       ),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
@@ -348,13 +343,11 @@ class _LoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+      const Scaffold(body: StartupStatus(message: 'Memeriksa status akun…'));
 }
 
 class _AccessErrorScreen extends ConsumerWidget {
-  const _AccessErrorScreen({required this.onRetry});
-
-  final VoidCallback onRetry;
+  const _AccessErrorScreen();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
@@ -376,7 +369,7 @@ class _AccessErrorScreen extends ConsumerWidget {
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(48, 48),
                 ),
-                onPressed: onRetry,
+                onPressed: () => retryAppAccess(ref),
                 child: const Text('Coba lagi'),
               ),
               const SizedBox(height: 8),

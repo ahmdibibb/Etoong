@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../utils/app_logger.dart';
+
 /// Token perangkat di penyimpanan aman.
 ///
 /// Token dan ID perangkat disimpan bersama. Sesi Auth tetap milik
@@ -40,11 +42,21 @@ class DeviceStorage {
 
   Future<({String? token, String? id})> _read() async {
     if (_ignoreRevokedToken) return (token: null, id: null);
-    final value = await _storage.read(key: _tokenKey);
-    if (value == null || value.isEmpty) return (token: null, id: null);
-    if (!value.startsWith('{')) return (token: value, id: null);
-    final data = jsonDecode(value) as Map<String, dynamic>;
-    return (token: data['token'] as String, id: data['id'] as String);
+    try {
+      final value = await _storage.read(key: _tokenKey);
+      if (_ignoreRevokedToken || value == null || value.isEmpty) {
+        return (token: null, id: null);
+      }
+      if (!value.startsWith('{')) return (token: value, id: null);
+      final data = jsonDecode(value) as Map<String, dynamic>;
+      return (token: data['token'] as String, id: data['id'] as String);
+    } catch (error) {
+      AppLogger.warning(
+        'deviceToken.read failed (${error.runtimeType})',
+        tag: 'Startup',
+      );
+      return (token: null, id: null);
+    }
   }
 
   Future<String?> readToken() async => (await _read()).token;

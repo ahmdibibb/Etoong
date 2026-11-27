@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:go_router/go_router.dart';
 import 'config/app_access.dart';
 import 'config/app_theme.dart';
 import 'config/app_router.dart';
@@ -20,6 +23,8 @@ class App extends ConsumerStatefulWidget {
 
 class _AppState extends ConsumerState<App> {
   late final SavedOrderSyncLifecycleObserver _savedOrderSyncLifecycle;
+  GoRouterDelegate? _routeDelegate;
+  String? _landscapeRoute;
 
   @override
   void initState() {
@@ -35,14 +40,36 @@ class _AppState extends ConsumerState<App> {
 
   @override
   void dispose() {
+    _routeDelegate?.removeListener(_onRouteChanged);
     _savedOrderSyncLifecycle.dispose();
     super.dispose();
+  }
+
+  void _onRouteChanged() {
+    // GoRouter can notify its listeners while Flutter builds the first route.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      final path = _routeDelegate?.currentConfiguration.uri.path;
+      final landscapeRoute = switch (path) {
+        '/device-login' || '/settings/karyawan' => path,
+        _ => null,
+      };
+      if (_landscapeRoute != landscapeRoute) {
+        setState(() => _landscapeRoute = landscapeRoute);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final access = ref.watch(appAccessProvider);
+    final delegate = router.routerDelegate;
+    if (_routeDelegate != delegate) {
+      _routeDelegate?.removeListener(_onRouteChanged);
+      _routeDelegate = delegate..addListener(_onRouteChanged);
+      _onRouteChanged();
+    }
 
     return PermissionRefreshHost(
       child: MaterialApp.router(
@@ -51,24 +78,18 @@ class _AppState extends ConsumerState<App> {
         theme: AppTheme.lightTheme,
         routerConfig: router,
         builder: (_, child) => DefaultPinReminder(
-          navigatorKey: router.routerDelegate.navigatorKey,
-          child: ListenableBuilder(
-            listenable: router.routerDelegate,
-            builder: (_, _) => LockHost(
-              enabled: access.value == AppAccessState.ready,
-              allowManualLock:
-                  access.hasError ||
-                  access.value == AppAccessState.needsPinChange,
-              guardRestoredSession: true,
-              backButtonDispatcher: router.backButtonDispatcher,
-              deviceLoginVisible:
-                  router.routerDelegate.currentConfiguration.uri.path ==
-                  '/device-login',
-              wideLayoutVisible:
-                  router.routerDelegate.currentConfiguration.uri.path ==
-                  '/settings/karyawan',
-              child: child!,
-            ),
+          navigatorKey: delegate.navigatorKey,
+          child: LockHost(
+            enabled: access.value == AppAccessState.ready,
+            allowManualLock:
+                access.hasError ||
+                access.value == AppAccessState.needsPinChange,
+            guardRestoredSession: true,
+            accessCheckFailed: access.hasError && !access.isLoading,
+            backButtonDispatcher: router.backButtonDispatcher,
+            deviceLoginVisible: _landscapeRoute == '/device-login',
+            wideLayoutVisible: _landscapeRoute == '/settings/karyawan',
+            child: child!,
           ),
         ),
         localizationsDelegates: const [

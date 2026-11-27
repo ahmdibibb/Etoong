@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../config/app_access.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/orientation.dart';
+import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
 import '../../devices/widgets/employee_pin_entry_panel.dart';
 import '../providers/lock_provider.dart';
@@ -23,6 +25,7 @@ class LockHost extends ConsumerStatefulWidget {
     this.enabled = true,
     this.allowManualLock = false,
     this.guardRestoredSession = false,
+    this.accessCheckFailed = false,
     this.backButtonDispatcher,
     this.deviceLoginVisible = false,
     this.wideLayoutVisible = false,
@@ -32,6 +35,7 @@ class LockHost extends ConsumerStatefulWidget {
   final bool enabled;
   final bool allowManualLock;
   final bool guardRestoredSession;
+  final bool accessCheckFailed;
   final BackButtonDispatcher? backButtonDispatcher;
   final bool deviceLoginVisible;
   final bool wideLayoutVisible;
@@ -56,7 +60,9 @@ class _LockHostState extends ConsumerState<LockHost>
     _landscapeOrientation = landscape;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _landscapeOrientation != landscape) return;
-      unawaited(OrientationPolicy.apply(View.of(context), landscape: landscape));
+      unawaited(
+        OrientationPolicy.apply(View.of(context), landscape: landscape),
+      );
     });
   }
 
@@ -175,9 +181,11 @@ class _LockHostState extends ConsumerState<LockHost>
         ref.watch(currentUserIdProvider) == null) {
       _startupUnlocked = true;
     }
+    final restoredLocked = startup.value == true && !_startupUnlocked;
     final locked =
-        (startup.value == true && !_startupUnlocked) ||
+        restoredLocked ||
         (ref.watch(lockProvider) && (widget.enabled || widget.allowManualLock));
+    final accessError = restoredLocked && widget.accessCheckFailed;
     _setLandscapeOrientation(
       locked || widget.deviceLoginVisible || widget.wideLayoutVisible,
     );
@@ -189,40 +197,37 @@ class _LockHostState extends ConsumerState<LockHost>
         onPointerDown: (_) => _restart(),
         onPointerSignal: (_) => _restart(),
         child: Stack(
+          fit: StackFit.expand,
           children: [
             ExcludeFocus(
               excluding: pending || locked,
               child: Offstage(offstage: pending || locked, child: widget.child),
             ),
-            if (startup.hasError)
+            if (pending)
               Positioned.fill(
                 child: Material(
-                  child: Center(
-                    child: SafeArea(
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
+                  child: startup.isLoading
+                      ? const StartupStatus(message: 'Memeriksa sesi…')
+                      : StartupStatus(
+                          message: 'Sesi belum dapat diperiksa.',
+                          onRetry: () {
+                            final auth = ref.read(authStateProvider);
+                            if (auth.isLoading || auth.hasError) {
+                              ref.invalidate(authStateProvider);
+                            }
+                            ref.invalidate(deviceTokenProvider);
+                            ref.invalidate(restoredDeviceSessionProvider);
+                          },
                         ),
-                        onPressed: () {
-                          if (ref.read(authStateProvider).hasError) {
-                            ref.invalidate(authStateProvider);
-                          }
-                          ref.invalidate(deviceTokenProvider);
-                          ref.invalidate(restoredDeviceSessionProvider);
-                        },
-                        child: const Text(
-                          'Sesi belum dapat diperiksa. Coba lagi.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
               )
-            else if (pending)
-              const Positioned.fill(
+            else if (accessError)
+              Positioned.fill(
                 child: Material(
-                  child: Center(child: CircularProgressIndicator()),
+                  child: StartupStatus(
+                    message: 'Status akun belum dapat dimuat. Periksa koneksi.',
+                    onRetry: () => retryAppAccess(ref),
+                  ),
                 ),
               )
             else if (locked)

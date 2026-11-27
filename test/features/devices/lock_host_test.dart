@@ -629,36 +629,28 @@ void main() {
   testWidgets('K15 tetap menutup sesi bila pemeriksaan gagal', (tester) async {
     await _pump(tester, 0, startupError: StateError('tidak terhubung'));
     await tester.pumpAndSettle();
-    expect(find.text('Sesi belum dapat diperiksa. Coba lagi.'), findsOneWidget);
+    expect(find.text('Sesi belum dapat diperiksa.'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
     expect(find.text('Keranjang'), findsNothing);
     expect(find.byType(PinPad), findsNothing);
   });
 
-  testWidgets(
-    'K15 menahan sesi bila token tidak terbaca dan memeriksa ulang saat dicoba',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({
-        'device_storage_installed': true,
-      });
-      FlutterSecureStorage.setMockInitialValues({'device_token': '{rusak'});
-      await _pump(
-        tester,
-        0,
-        firstEvent: AuthChangeEvent.initialSession,
-        useStoredToken: true,
-      );
-      await tester.pumpAndSettle();
-      final retry = find.text('Sesi belum dapat diperiksa. Coba lagi.');
-      expect(retry, findsOneWidget);
-      expect(find.text('Keranjang'), findsNothing);
-      await DeviceStorage().saveToken('token-pulih');
-      await tester.tap(retry);
-      await tester.pumpAndSettle();
-      expect(retry, findsNothing);
-      expect(_picker, findsOneWidget);
-      expect(find.text('Keranjang'), findsNothing);
-    },
-  );
+  testWidgets('K15 memperlakukan token yang rusak sebagai token tidak ada', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'device_storage_installed': true});
+    FlutterSecureStorage.setMockInitialValues({'device_token': '{rusak'});
+    await _pump(
+      tester,
+      0,
+      firstEvent: AuthChangeEvent.initialSession,
+      useStoredToken: true,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Coba lagi'), findsNothing);
+    expect(_picker, findsNothing);
+    expect(find.text('Keranjang'), findsOneWidget);
+  });
 
   testWidgets('K15 membuka layar masuk ketika sesi yang dipulihkan berakhir', (
     tester,

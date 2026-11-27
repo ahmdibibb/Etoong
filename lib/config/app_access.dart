@@ -10,6 +10,7 @@ import '../features/pin/providers/pin_providers.dart';
 import '../providers/auth_epoch_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/rbac_provider.dart';
+import '../utils/startup_timeout.dart';
 
 enum AppAccessState {
   anonymous,
@@ -34,14 +35,20 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
   }
   final user = ref.watch(currentUserProvider);
   if (user == null) {
-    final token = await ref.watch(deviceTokenProvider.future);
+    final token = await withStartupTimeout(
+      'deviceToken',
+      ref.watch(deviceTokenProvider.future),
+    );
     return token == null
         ? AppAccessState.anonymous
         : AppAccessState.needsDeviceLogin;
   }
   if (user.emailConfirmedAt == null) return AppAccessState.emailUnverified;
 
-  final onboarding = await ref.watch(businessOnboardingProvider.future);
+  final onboarding = await withStartupTimeout(
+    'businessOnboarding',
+    ref.watch(businessOnboardingProvider.future),
+  );
   if (onboarding == null) {
     throw StateError('Status onboarding tidak ditemukan');
   }
@@ -53,14 +60,18 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
     case BusinessSetupStep.needsInitialSync:
       return AppAccessState.needsInitialSync;
     case BusinessSetupStep.ready:
-      final deviceReady = await ref
-          .read(bootstrapServiceProvider)
-          .isReady(user.id, onboarding.storeId);
+      final deviceReady = await withStartupTimeout(
+        'bootstrap.isReady',
+        ref.read(bootstrapServiceProvider).isReady(user.id, onboarding.storeId),
+      );
       // Onboarding toko sudah selesai, hanya perangkat ini yang belum mengunduh
       // data. Ini bukan langkah wizard, jadi tidak boleh menampilkan layar 2/2.
       if (!deviceReady) return AppAccessState.needsDeviceSync;
       // Akun email wajib punya PIN 6 digit sebelum memakai aplikasi.
-      final pinStatus = await ref.watch(myPinStatusProvider.future);
+      final pinStatus = await withStartupTimeout(
+        'myPinStatus',
+        ref.watch(myPinStatusProvider.future),
+      );
       if (!pinStatus.hasPin) return AppAccessState.needsPin;
       if (pinStatus.mustChange) return AppAccessState.needsPinChange;
       // Penyambungan perangkat hanya untuk sesi email milik Owner pada
@@ -68,15 +79,29 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
       // lain tidak pernah melewati layar ini.
       final connect = ref.watch(deviceConnectProvider);
       if (connect.pending) {
-        final access = await ref.watch(storeAccessProvider.future);
+        final access = await withStartupTimeout(
+          'storeAccess',
+          ref.watch(storeAccessProvider.future),
+        );
         if (access.role == 'owner') {
-          final token = await ref.watch(deviceTokenProvider.future);
+          final token = await withStartupTimeout(
+            'deviceToken',
+            ref.watch(deviceTokenProvider.future),
+          );
           if (token == null) return AppAccessState.needsDeviceConnect;
         }
       }
       return AppAccessState.ready;
   }
-});
+}, retry: (_, _) => null);
+
+void retryAppAccess(WidgetRef ref) {
+  ref.invalidate(deviceTokenProvider);
+  ref.invalidate(businessOnboardingProvider);
+  ref.invalidate(myPinStatusProvider);
+  ref.invalidate(storeAccessProvider);
+  ref.invalidate(appAccessProvider);
+}
 
 String? redirectForAccess({
   required AppAccessState access,

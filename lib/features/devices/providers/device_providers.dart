@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../../utils/app_logger.dart';
 import '../models/device_models.dart';
 import '../services/device_service.dart';
 import '../services/device_storage.dart';
@@ -15,8 +16,16 @@ final deviceServiceProvider = Provider<DeviceService>(
 /// Token perangkat tersimpan, atau `null` bila perangkat belum terdaftar.
 final deviceTokenProvider = FutureProvider<String?>((ref) async {
   final storage = ref.watch(deviceStorageProvider);
-  await storage.ensureInstalled();
-  return storage.readToken();
+  try {
+    await storage.ensureInstalled();
+    return await storage.readToken();
+  } catch (error) {
+    AppLogger.warning(
+      'deviceToken unavailable (${error.runtimeType})',
+      tag: 'Startup',
+    );
+    return null;
+  }
 });
 
 final currentDeviceIdProvider = FutureProvider<String?>((ref) async {
