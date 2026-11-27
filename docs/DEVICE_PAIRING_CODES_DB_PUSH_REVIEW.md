@@ -170,3 +170,24 @@ pair_global 4, pair_ip 4.
 Regresi berurutan, semua exit 0: PK-06c 9/9, shared-register-shift,
 H2 7/7, H3 6/6, H1, PK-06a 9/9, employee-profile-details, PK-04a 10/10.
 `pk06b` tidak dijalankan.
+
+### Operasional suite (pemulihan residu)
+
+`hosted_device_pairing_codes_smoke_test.mjs` menunggu beberapa jendela pairing
+dan butuh ~40 menit. Jalankan di latar belakang dengan batas waktu panjang;
+jangan lewat perintah interaktif berbatas waktu karena proses bisa terpotong
+sebelum cleanup.
+
+Setiap ID yang dibuat dicatat ke `%LOCALAPPDATA%\Etoong\qa\runs\<runId>.json`
+(tanpa kode mentah atau token): kode, perangkat, sesi, dan bucket. SIGINT/SIGTERM
+menjalankan cleanup sebelum keluar. Bila proses mati mendadak, bersihkan hanya
+ID run itu dengan:
+
+```
+APPROVE_SMOKE_TULIS=1 node hosted_device_pairing_codes_smoke_test.mjs --cleanup-run=<runId>
+```
+
+Residu run yang terinterupsi 27 November 2026 dibersihkan dengan
+`hosted_device_pairing_codes_orphan_cleanup.mjs`: 3 kode aktif dicabut, 2
+perangkat hasil pasang dihapus, sesi Pemilik 0, bucket kandidat 0; hanya 2
+`pair_global` dibiarkan sampai jendelanya habis.

@@ -209,3 +209,56 @@ Dev B1 & Dev B2 di B) beserta satu Kasir uji internal:
 6. **Cleanup:** tutup/bersihkan transaksi/laci uji bila memakai toko uji sekali pakai,
    cabut perangkat & hapus binding sesi uji, kembalikan status/hapus karyawan uji,
    dan catat sisa audit append-only.
+
+## Hasil Fase B di Etoong Dev, 27 November 2026
+
+Backup `D:\Etoong-db-backups\20261127_224843_pra_h6a`: 325 checksum cocok.
+Dry-run dan push ke `yxqfxlcduvbfbfyrpvbg` masing-masing mencantumkan tepat
+`20261202000000_phase2_28_employee_multi_branch_access.sql`. Tidak ada deploy Edge.
+
+Verifikasi baca-saja pasca-push: 41 migration, terakhir `20261202000000`, dan
+218 fungsi publik. Pemilik, ACL, dan hak EXECUTE keenam fungsi yang dibuat ulang
+sama dengan baseline. Kedua fungsi privat baru tidak memberi EXECUTE kepada
+`anon`, `authenticated`, atau `service_role`. Backfill K23 tidak mengubah baris:
+jumlah dan fingerprint `store_members` (25), `employee_branch_assignments` (9),
+`employees` (9), `registered_devices` (13), `registered_device_sessions` (20),
+dan `user_pins` (22) tetap. Hitungan `store_activity_log` tetap 136 sebelum smoke.
+
+### Smoke tulis
+
+| Kasus | Hasil run terakhir |
+| --- | --- |
+| a | Lulus: penugasan Kasir dan akses A/B tersinkron. |
+| b | Lulus: roster B memuat Kasir, login B1 mengatur `profiles.store_id` ke B. |
+| c | Lulus: sesi sesama cabang bertahan; login Kasir dan Pemilik lintas cabang mencabut sesi cabang lama. |
+| d | Lulus: pencabutan akses B mencabut sesi B dan menghapus Kasir dari roster B; laci B tetap `open` dan akses A tetap aktif. |
+| e | Lulus: peran tersinkron di A/B; Manajer yang hanya berwenang di A ditolak `42501`. |
+| f | Lulus: nonaktif menutup akses kedua cabang; aktivasi memulihkannya. |
+| g | Lulus untuk dua perangkat di B: 2/2 sesi bertahan dengan binding, tanpa HTTP 500. Login serentak lintas cabang belum diuji. |
+| h | Hitungan cleanup run: 0 cabang, karyawan, akun Auth, keanggotaan, penugasan, sesi Auth, binding, dan bukti PIN. SQL baca-saja mengonfirmasi Pemilik kembali ke A dan cabang B hilang. |
+
+Run terakhir menyisakan 15 baris audit di A. `product_categories` organisasi QA
+tetap 2 pada run terakhir, dengan residu +1 dari percobaan awal (1 menjadi 2).
+`expense_categories` A tetap 1; empat baris yang dibuat di B tersisa 0.
+Skrip mencatat 8 bucket rate limit baru pada run terakhir. Angka itu adalah
+jumlah bucket; jumlah hit pada bucket lama dan kuota Auth tidak diukur.
+
+### Regresi hosted (status parsial)
+
+| Suite | Hasil |
+| --- | --- |
+| `pk06c` | 9/9 lulus; cleanup selesai. |
+| `shared-register-shift` | 9/9 lulus; 0 sesi tersisa, dengan residu fixture QA 8 entri ledger dan 1 transaksi. |
+| `h2` | 7/7 lulus; sembilan hitungan kembali ke baseline setelah cleanup. |
+| `h3` | 6/6 lulus; sepuluh hitungan kembali ke baseline setelah cleanup. |
+| `h1` | Lulus; fixture hilang dan hitungan kembali ke baseline. |
+| `pk06a` | 9/9 lulus; cleanup dijalankan. |
+| `employee-profile-details` | Lulus a–i; semua hitungan residu yang diperiksa bernilai 0. |
+| `device-pairing-codes` | Terinterupsi saat menunggu jendela kasus i, setelah a–h lulus. Kasus i/j dan cleanup belum selesai. |
+| `pk04a` | Belum dijalankan untuk H6a: ditunda, jendela 00:00-07:00 WIB. |
+| `pk06b` | Tidak dijalankan. |
+
+SQL baca-saja setelah interupsi menemukan 6 kode dari run pairing (3 aktif,
+2 dikonsumsi, 1 dicabut pada saat dicek), 2 perangkat hasil pairing dengan
+0 binding, dan 1 sesi Auth Pemilik QA dari jendela run tersebut.
+Fase B masih terbuka sampai regresi pairing beserta cleanup terverifikasi.

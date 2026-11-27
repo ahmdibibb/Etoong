@@ -17,11 +17,15 @@
 //   h. cleanup fixture QA (cabang, perangkat, karyawan, sesi, bucket) selesai.
 //
 // Tidak ada PIN/hash/token/email yang dicetak. Bukti berupa status, kode, count.
+// Catatan keadaan run (tanpa kode/token) ditulis ke
+// %LOCALAPPDATA%\Etoong\qa\runs\<runId>.json saat ID dibuat; SIGINT/SIGTERM
+// menjalankan cleanup sebelum keluar.
 import { execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { initRunState, recordRunState } from './hosted_run_state.mjs';
 
 const args = process.argv.slice(2);
 const dryRun = args.length === 1 && args[0] === '--dry-run';
@@ -47,7 +51,8 @@ const digest = (value) => createHash('sha256').update(value).digest('hex');
 const sessions = [];
 const employees = [];
 const extraDevices = [];
-let ownerSession, fixture, branch, bucketBaseline, resourceBaseline, branchExpenseCreated = 0;
+const proofIds = new Set();
+let ownerSession, fixture, branch, bucketBaseline, resourceBaseline, branchExpenseCreated = 0, ownerPin, activityBaseline, rateLimitUsed = 0;
 let step = 'preflight';
 
 class SmokeError extends Error {}
@@ -71,6 +76,11 @@ function countCategories() {
 function branchExpenses(branchId) {
   const [row] = sql(`SELECT count(*)::int AS c FROM public.expense_categories
     WHERE store_id='${branchId}'`);
+  return row.c;
+}
+function auditCount(storeId) {
+  const [row] = sql(`SELECT count(*)::int AS c FROM public.store_activity_log
+    WHERE store_id='${storeId}'`);
   return row.c;
 }
 function branchIdFromName() {
@@ -143,6 +153,7 @@ function remember(auth, userId, deviceId, label) {
     deviceId, closed: false,
   };
   sessions.push(session);
+  recordRunState(runId, { sessions: [session.id] });
   return session;
 }
 
@@ -200,7 +211,16 @@ async function signInOwner(credentialsValue) {
     method: 'POST', body: { email: ownerEmail, password: credentialsValue.password },
   }), 'login pemilik QA');
   ownerSession = remember(auth, fixture.owner, null, 'login pemilik QA');
+  ownerPin = credentialsValue.ownerPin;
   return ownerSession;
+}
+
+async function consumeResetProof() {
+  const proof = expectOk(await rpc(ownerSession.jwt, 'verify_my_pin', {
+    p_pin: ownerPin, p_purpose: 'reset_pin',
+  }), 'verify_my_pin');
+  check(proof?.ok === true, 'Bukti PIN pemilik QA gagal.');
+  proofIds.add(uuid(proof.proof_id));
 }
 
 async function switchBranch(jwt, storeId, label) {
@@ -214,6 +234,7 @@ async function registerDeviceOnBranch(token) {
   }), 'register_device');
   const device = { id: uuid(result.device_id), token };
   extraDevices.push(device);
+  recordRunState(runId, { devices: [device.id] });
   return device;
 }
 
@@ -234,6 +255,11 @@ function bindingActive(session) {
       AND revoked_at IS NULL) AS active`);
   return row?.active === true;
 }
+function bindingExists(session) {
+  const [row] = sql(`SELECT EXISTS (SELECT FROM public.registered_device_sessions
+    WHERE session_id='${session.id}' AND user_id='${session.userId}') AS present`);
+  return row?.present === true;
+}
 function sessionAlive(session) {
   const [row] = sql(`SELECT EXISTS (SELECT FROM auth.sessions WHERE id='${session.id}'
     AND user_id='${session.userId}') AS present`);
@@ -248,6 +274,7 @@ function bindingRevoked(session) {
 
 async function createEmployee(role, name) {
   const employeeId = randomUUID();
+  await consumeResetProof();
   const result = expectOk(await edgeCall('create-employee', {
     store_id: fixture.store, employee_id: employeeId,
     full_name: name, role,
@@ -256,6 +283,7 @@ async function createEmployee(role, name) {
   const [row] = sql(`SELECT user_id, is_active FROM public.employees WHERE id='${employeeId}'`);
   check(row?.is_active && row.user_id, `create-employee ${role}: baris karyawan tidak ada.`);
   employees.push({ id: employeeId, userId: uuid(row.user_id), name, role });
+  recordRunState(runId, { employees: [employeeId] });
   return employees.at(-1);
 }
 
@@ -304,7 +332,7 @@ async function exercise(qa) {
 
   const devB1 = extraDevices[0];
   const devB2 = extraDevices[1];
-  let sessionA, sessionB1, sessionB2, ownerA, ownerB1;
+  let sessionA, sessionB1, sessionB2, sessionBd, ownerA, ownerB1;
 
   await runCase('b. roster cabang B dan login PIN kasir di Dev B1', async () => {
     const listB = expectOk(await roster(devB1.token), 'device-employees B');
@@ -313,32 +341,38 @@ async function exercise(qa) {
     'Roster B tidak memuat kasir.');
     sessionB1 = await loginDevice(devB1.id, devB1.token, cashier.userId, defaultEmployeePin,
       branch.id, 'login kasir Dev B1');
+    const [profile] = sql(`SELECT store_id FROM public.profiles WHERE id='${cashier.userId}'`);
+    check(uuid(profile.store_id) === branch.id, 'profiles.store_id kasir bukan cabang B.');
   });
 
-  await runCase('c. K24 mencabut sesi cabang lain, bukan cabang sama', async () => {
-    sessionA = await loginDevice(fixture.device, qa.deviceToken, cashier.userId, defaultEmployeePin,
-      fixture.store, 'login kasir Dev A');
-    check(!bindingActive(sessionA), 'Sesi Dev A masih aktif setelah login Dev B1.');
-    check(bindingActive(sessionB1), 'Sesi Dev B1 ikut tercabut oleh login Dev B1.');
+  await runCase('c. K24 cabang sama tidak mencabut, cabang lain dicabut', async () => {
     sessionB2 = await loginDevice(devB2.id, devB2.token, cashier.userId, defaultEmployeePin,
       branch.id, 'login kasir Dev B2');
-    check(bindingActive(sessionB1), 'Sesi Dev B1 tercabut oleh login sesama cabang Dev B2.');
-    check(bindingRevoked(sessionA) && !sessionAlive(sessionA),
-      'Sesi kasir di Dev A tidak dicabut.');
+    check(bindingActive(sessionB1) && bindingActive(sessionB2),
+      'Login sesama cabang Dev B2 mencabut sesi Dev B1.');
+
+    sessionA = await loginDevice(fixture.device, qa.deviceToken, cashier.userId, defaultEmployeePin,
+      fixture.store, 'login kasir Dev A');
+    check(bindingActive(sessionA), 'Sesi kasir Dev A tidak aktif setelah login.');
+    check(bindingRevoked(sessionB1) && !sessionAlive(sessionB1) &&
+      bindingRevoked(sessionB2) && !sessionAlive(sessionB2),
+    'Login cabang A tidak mencabut sesi kasir di cabang B.');
 
     ownerA = await loginDevice(fixture.device, qa.deviceToken, fixture.owner, qa.ownerPin,
       fixture.store, 'login Pemilik Dev A');
     ownerB1 = await loginDevice(devB1.id, devB1.token, fixture.owner, qa.ownerPin,
       branch.id, 'login Pemilik Dev B1');
+    check(bindingActive(ownerB1), 'Sesi Pemilik Dev B1 tidak aktif.');
     check(bindingRevoked(ownerA) && !sessionAlive(ownerA),
       'Sesi Pemilik di Dev A tidak dicabut oleh login lintas cabang.');
-    check(bindingActive(sessionB2), 'Sesi kasir Dev B2 terganggu login Pemilik.');
   });
 
   let shiftId;
 
   await runCase('d. K26 laci B tetap open saat cabang B dicabut (K25)', async () => {
-    const shift = expectOk(await rpc(sessionB2.jwt, 'open_cash_shift_v2', {
+    sessionBd = await loginDevice(devB1.id, devB1.token, cashier.userId, defaultEmployeePin,
+      branch.id, 'login kasir Dev B1 untuk laci');
+    const shift = expectOk(await rpc(sessionBd.jwt, 'open_cash_shift_v2', {
       p_register_id: branch.id, p_opening_cash: 0, p_notes: null,
       p_idempotency_key: `h6a-open-${runId}`,
     }), 'open_cash_shift_v2 B');
@@ -348,8 +382,8 @@ async function exercise(qa) {
     check(membership(branch.id, cashier.userId)?.is_active === false &&
       assignment(branch.id, cashier.id)?.is_active === false,
     'Akses B tetap aktif setelah dicabut.');
-    check(bindingRevoked(sessionB1) && bindingRevoked(sessionB2),
-      'Sesi perangkat kasir di B tidak dicabut.');
+    check(bindingRevoked(sessionBd) && !sessionAlive(sessionBd),
+      'Sesi perangkat kasir di B tidak dicabut saat cabang B dicabut.');
     const listB = expectOk(await roster(devB1.token), 'device-employees B setelah cabut');
     check(!listB.employees.some((row) => row.employee_id === cashier.userId),
       'Nama kasir masih ada di roster B.');
@@ -404,7 +438,30 @@ async function exercise(qa) {
     'Aktif kembali tidak memulihkan semua cabang.');
   });
 
-  await runCase('g. audit mencatat cabang diberikan dan dicabut', async () => {
+  await runCase('g. login serentak dua perangkat cabang sama + audit cabang', async () => {
+    const [left, right] = await Promise.all([
+      edgeCall('device-login', {
+        device_token: devB1.token, employee_id: cashier.userId, pin: defaultEmployeePin,
+      }),
+      edgeCall('device-login', {
+        device_token: devB2.token, employee_id: cashier.userId, pin: defaultEmployeePin,
+      }),
+    ]);
+    const burst = [
+      { res: left, device: devB1.id },
+      { res: right, device: devB2.id },
+    ];
+    check(burst.every(({ res }) => res.ok),
+      `Login serentak gagal: HTTP ${burst.map(({ res }) => res.status).join('/')}`);
+    const concurrent = burst.map(({ res, device }) =>
+      remember(res.data, cashier.userId, device, 'login serentak'));
+    const alive = concurrent.filter((session) => bindingActive(session));
+    check(alive.length === concurrent.length,
+      `Login serentak cabang sama saling mencabut (${alive.length}/${concurrent.length} bertahan).`);
+    check(concurrent.every((session) => bindingExists(session)),
+      'Sesi yatim tanpa binding setelah login serentak.');
+    console.log(`   login serentak cabang B: ${alive.length}/${concurrent.length} sesi bertahan, semua punya binding`);
+
     const rows = sql(`SELECT action, detail FROM public.store_activity_log
       WHERE store_id='${fixture.store}' AND target_id='${cashier.id}'
       AND action IN ('employee.access_updated','employee.deactivated','employee.activated')`);
@@ -416,8 +473,23 @@ async function exercise(qa) {
   });
 }
 
+function recordBuckets() {
+  if (!bucketBaseline || !fixture) return;
+  const keys = [fixture.device, fixture.store,
+    ...(branch ? [branch.id] : []), ...extraDevices.map((device) => device.id)];
+  const rows = sql(`SELECT kind, key, window_seconds, window_start
+    FROM public.security_rate_limits WHERE key IN (${sqlList(keys)})`)
+    .filter((row) => !bucketBaseline.has(
+      `${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`));
+  recordRunState(runId, {
+    buckets: rows.map(({ kind, key, window_seconds, window_start }) =>
+      ({ kind, key, window_seconds, window_start })),
+  });
+}
+
 async function cleanup(resolvedBranchId) {
   const errors = [];
+  recordBuckets();
   const attempt = async (label, run) => {
     try { await run(); } catch { errors.push(label); }
   };
@@ -443,6 +515,18 @@ async function cleanup(resolvedBranchId) {
       await request('/auth/v1/logout?scope=local', { method: 'POST', jwt: session.jwt });
     });
   }
+  await attempt('binding sesi perangkat', async () => {
+    for (const session of sessions) {
+      if (sessionAlive(session)) continue;
+      await remove('registered_device_sessions', { session_id: eq(session.id) });
+    }
+    const live = new Set(sql('SELECT id FROM auth.sessions').map((row) => row.id));
+    for (const row of sql(`SELECT id, session_id FROM public.registered_device_sessions
+      WHERE device_id='${fixture.device}'`)) {
+      if (live.has(row.session_id)) continue;
+      await remove('registered_device_sessions', { id: eq(uuid(row.id)) });
+    }
+  });
   await attempt('hapus bucket QA baru', async () => {
     for (const row of sql(`SELECT kind, key, window_seconds, window_start
       FROM public.security_rate_limits WHERE key IN ('${fixture.device}','${fixture.store}')`)) {
@@ -453,6 +537,9 @@ async function cleanup(resolvedBranchId) {
       });
     }
   });
+  for (const id of proofIds) {
+    await attempt('bukti PIN', () => remove('pin_proofs', { id: eq(id) }));
+  }
   for (const employee of employees) {
     await attempt('karyawan/penugasan', async () => {
       await remove('employee_branch_assignments', { employee_id: eq(employee.id) });
@@ -488,17 +575,31 @@ async function cleanup(resolvedBranchId) {
   const employeeIds = sqlList(employees.map(({ id }) => id));
   const userIds = sqlList(employees.map(({ userId }) => userId));
   const sessionIds = sqlList(sessions.map(({ id }) => id));
+  const proofList = sqlList(proofIds);
   const [remaining] = sql(`SELECT
     (SELECT count(*) FROM public.stores WHERE id=${branchId ? `'${branchId}'` : 'NULL'}) AS branch,
     (SELECT count(*) FROM public.employees WHERE id IN (${employeeIds})) AS employees,
     (SELECT count(*) FROM auth.users WHERE id IN (${userIds})) AS auth_users,
     (SELECT count(*) FROM public.store_members WHERE user_id IN (${userIds})) AS members,
     (SELECT count(*) FROM public.employee_branch_assignments WHERE employee_id IN (${employeeIds})) AS assignments,
+    (SELECT count(*) FROM public.pin_proofs WHERE id IN (${proofList})) AS pin_proofs,
+    (SELECT count(*) FROM public.registered_device_sessions WHERE session_id IN (${sessionIds})) AS bindings,
     (SELECT count(*) FROM auth.sessions WHERE user_id IN (${userIds}) OR id IN (${sessionIds})) AS sessions`);
   console.log(`Sisa cleanup ${JSON.stringify(remaining)}`);
   check(errors.length === 0 && Object.values(remaining).every((value) => Number(value) === 0),
   `Cleanup belum bersih (${[...new Set(errors)].join(', ') || 'lihat hitungan sisa'}).`);
 }
+
+let stopping = false;
+async function onSignal(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`Menerima ${signal}; menjalankan cleanup sebelum keluar...`);
+  try { await cleanup(branch?.id ?? branchIdFromName()); } catch {}
+  process.exit(signal === 'SIGINT' ? 130 : 143);
+}
+process.once('SIGINT', () => onSignal('SIGINT'));
+process.once('SIGTERM', () => onSignal('SIGTERM'));
 
 try {
   const qa = credentials();
@@ -508,10 +609,12 @@ try {
   } else {
     check(fixture.migrated, 'Migration H6a belum tercatat.');
     getKeys();
+    initRunState({ runId, suite: 'employee-multi-branch-access', startedAt: new Date().toISOString() });
     bucketBaseline = new Set(sql(`SELECT kind, key, window_seconds, window_start
       FROM public.security_rate_limits WHERE key IN ('${fixture.device}','${fixture.store}')`)
       .map((row) => `${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`));
     resourceBaseline = countCategories();
+    activityBaseline = auditCount(fixture.store);
     console.log(`Fixture ${branchName}`);
     try {
       await signInOwner(qa);
@@ -519,6 +622,7 @@ try {
         p_name: branchName,
       }), 'create_branch B');
       branch = { id: uuid(branch.id) };
+      recordRunState(runId, { branch: branch.id });
       branchExpenseCreated = branchExpenses(branch.id);
       await switchBranch(ownerSession.jwt, branch.id, 'switch B');
       const tokens = [newDeviceToken(), newDeviceToken()];
@@ -529,6 +633,13 @@ try {
       await exercise(qa);
     } finally {
       const cleanupBranchId = branch?.id ?? branchIdFromName();
+      const rateKeys = [fixture.device, fixture.store,
+        ...(branch ? [branch.id] : []), ...(cleanupBranchId ? [cleanupBranchId] : []),
+        ...extraDevices.map((device) => device.id)];
+      rateLimitUsed = sql(`SELECT kind, key, window_seconds, window_start FROM public.security_rate_limits
+        WHERE key IN (${sqlList(rateKeys)})`)
+        .filter((row) => !bucketBaseline.has(`${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`))
+        .length;
       try {
         await cleanup(cleanupBranchId);
         console.log('PASS h. cleanup fixture QA');
@@ -539,9 +650,11 @@ try {
       const after = countCategories();
       const branchExpenseAfter = cleanupBranchId ? branchExpenses(cleanupBranchId) : 0;
       const orgResidue = after.orgProduct - resourceBaseline.orgProduct;
+      const auditResidue = auditCount(fixture.store) - activityBaseline;
       console.log(`Kategori: product organisasi ${resourceBaseline.orgProduct}->${after.orgProduct} ` +
         `(residu ${orgResidue}); expense cabang A ${resourceBaseline.storeExpense}->${after.storeExpense}; ` +
         `expense cabang B dibuat ${branchExpenseCreated}, sisa ${branchExpenseAfter}`);
+      console.log(`Audit residu cabang A: ${auditResidue}; jatah rate limit terpakai: ${rateLimitUsed}`);
       check(branchExpenseAfter === 0, 'expense_categories cabang B tersisa setelah cleanup.');
       const keys = [fixture.device, fixture.store,
         ...(branch ? [branch.id] : []), ...(cleanupBranchId ? [cleanupBranchId] : []),

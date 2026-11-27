@@ -1,18 +1,35 @@
+// Smoke tulis hosted device-pairing-codes (H5).
+//
+// Suite ini butuh ~40 menit dan menunggu beberapa jendela pairing. Jalankan di
+// latar belakang dengan batas waktu panjang, bukan lewat perintah interaktif
+// berbatas waktu. Setiap ID yang dibuat dicatat ke
+// %LOCALAPPDATA%\Etoong\qa\runs\<runId>.json (tanpa kode/token) agar residu
+// dapat dibersihkan bila run terinterupsi:
+//   APPROVE_SMOKE_TULIS=1 node hosted_device_pairing_codes_smoke_test.mjs --cleanup-run=<runId>
+// SIGINT/SIGTERM menjalankan cleanup sebelum keluar.
 import { execFileSync } from 'node:child_process';
-import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { bucketId, newPairIpKeys, windowSeconds } from './device_pairing_bucket_filter.mjs';
+import { initRunState, readRunState, recordRunState } from './hosted_run_state.mjs';
 
 const args = process.argv.slice(2);
+const cleanupRunId = args.find((arg) => arg.startsWith('--cleanup-run='))?.slice('--cleanup-run='.length);
 const dryRun = args.length === 1 && args[0] === '--dry-run';
-if (!dryRun && (args.length || process.env.APPROVE_SMOKE_TULIS !== '1')) {
+if (cleanupRunId) {
+  if (args.length !== 1 || process.env.APPROVE_SMOKE_TULIS !== '1') {
+    console.error('Mode --cleanup-run=<runId> butuh APPROVE_SMOKE_TULIS=1 dan tanpa argumen lain.');
+    process.exit(2);
+  }
+} else if (!dryRun && (args.length || process.env.APPROVE_SMOKE_TULIS !== '1')) {
   console.error('Jalankan dengan --dry-run atau setelah persetujuan PO dengan APPROVE_SMOKE_TULIS=1.');
   process.exit(2);
 }
+const runId = randomUUID();
 
 const project = 'yxqfxlcduvbfbfyrpvbg';
 const ownerEmail = 'qa-laci-bersama-owner@example.com';
@@ -154,6 +171,7 @@ function remember(auth, user, device = null) {
     closed: false,
   };
   sessions.push(session);
+  recordRunState(runId, { sessions: [session.id] });
   return session;
 }
 
@@ -209,7 +227,9 @@ function denied(response, code, message) {
 async function issue() {
   const started = Date.now();
   const row = ok(await create(owner), 'create_pairing_code');
-  issued.add(uuid(row?.id));
+  const codeId = uuid(row?.id);
+  issued.add(codeId);
+  recordRunState(runId, { codes: [codeId] });
   const expires = Date.parse(row.expires_at) - started;
   check(row.store_id === fixture.store && /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}$/.test(row.code)
     && Math.abs(expires - 48 * 3600_000) < 120_000, 'Format atau masa berlaku kode tidak cocok.');
@@ -241,6 +261,7 @@ const devices = () => sql(`SELECT id, name, token_hash FROM public.registered_de
 function checkPaired(response, codeId, token) {
   const row = ok(response, 'device-pair');
   const id = uuid(row?.device_id);
+  recordRunState(runId, { devices: [id] });
   const device = devices().find((device) => device.id === id);
   const registered = auditsOf(id, 'device.registered');
   const consumed = auditsOf(codeId, 'pairing_code.consumed');
@@ -258,6 +279,18 @@ const qaBuckets = () => sql(`SELECT kind,key,window_seconds,window_start,count
     OR (kind IN ('device','device_fail') AND (key='${fixture.device}' OR
       split_part(key,':',1) IN (SELECT id::text FROM public.registered_devices
         WHERE store_id='${fixture.store}' AND token_hash IN (${sqlList(tokens)}))))`);
+
+function recordBuckets() {
+  if (!bucketBaseline || !pairBaseline) return;
+  const rows = [
+    ...qaBuckets().filter((row) => !bucketBaseline.has(bucketId(row))),
+    ...sharedBuckets().filter((row) => !pairBaseline.has(bucketId(row))),
+  ];
+  recordRunState(runId, {
+    buckets: rows.map(({ kind, key, window_seconds, window_start }) =>
+      ({ kind, key, window_seconds, window_start })),
+  });
+}
 
 function windowState() {
   const [row] = sql(`WITH clock AS (
@@ -286,6 +319,7 @@ async function pairGroup(label, count, exercise) {
   const after = windowState();
   check(after.slot === current.slot && after.hits === count, `Jendela atau hit global berubah: ${label}.`);
   console.log(`pair_global ${label}: ${after.hits} hit.`);
+  recordBuckets();
 }
 
 async function exercise({ password, ownerPin, cashierPin, token }) {
@@ -301,6 +335,7 @@ async function exercise({ password, ownerPin, cashierPin, token }) {
   check(!preflight.has_codes && !preflight.has_session && preflight.admin_hits <= 4,
     'Fixture QA sedang dipakai atau jatah admin tidak cukup.');
   runStarted = new Date(preflight.started_at).toISOString();
+  initRunState({ runId, suite: 'device-pairing-codes', startedAt: runStarted });
   bucketBaseline = bucketCounts(qaBuckets());
   pairBaseline = bucketCounts(sharedBuckets());
 
@@ -436,6 +471,7 @@ async function exercise({ password, ownerPin, cashierPin, token }) {
 
 async function cleanup() {
   const errors = [];
+  recordBuckets();
   const attempt = async (label, run) => {
     try { await run(); } catch { errors.push(label); }
   };
@@ -514,11 +550,91 @@ async function cleanup() {
   `Cleanup belum bersih (${[...new Set(errors)].join(', ') || 'lihat hitungan sisa'}).`);
 }
 
+function deleteAuthSessions(ids) {
+  if (!ids.length) return true;
+  try {
+    execFileSync(process.env.SUPABASE_EXE ?? 'supabase', [
+      'db', 'query', `--remote=${project}`, '--workdir', workdir, '--yes',
+      '--output-format', 'json',
+      `DELETE FROM auth.sessions WHERE id IN (${sqlList(ids)}) RETURNING id;`,
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000 });
+    return true;
+  } catch {
+    console.log('Sesi Auth belum terhapus: database_write tidak tersedia atau sesi sudah hilang.');
+    return false;
+  }
+}
+
+async function cleanupRun(runIdToClean) {
+  const state = readRunState(runIdToClean);
+  check(Array.isArray(state.codes) && Array.isArray(state.devices) &&
+    Array.isArray(state.sessions) && Array.isArray(state.buckets), 'Berkas keadaan run tidak lengkap.');
+  loadKeys();
+  for (const sessionId of state.sessions) {
+    await remove('registered_device_sessions', { session_id: eq(sessionId) });
+  }
+  for (const deviceId of state.devices) {
+    await remove('registered_device_sessions', { device_id: eq(deviceId) });
+  }
+  if (state.codes.length) {
+    const qa = credentials();
+    const auth = ok(await request('/auth/v1/token?grant_type=password',
+      { body: { email: ownerEmail, password: qa.password } }), 'login Pemilik QA');
+    for (const codeId of state.codes) {
+      const [row] = sql(`SELECT consumed_at IS NULL AND revoked_at IS NULL AND expires_at>now() AS active
+        FROM public.device_pairing_codes WHERE id='${uuid(codeId)}' AND store_id='${fixture.store}'`);
+      if (row?.active) {
+        ok(await rpc(auth.access_token, 'revoke_pairing_code', { p_code_id: codeId }), 'cabut kode run');
+      }
+    }
+    await request('/auth/v1/logout?scope=local', { jwt: auth.access_token });
+  }
+  for (const deviceId of state.devices) {
+    const [row] = sql(`SELECT token_hash, name FROM public.registered_devices
+      WHERE id='${uuid(deviceId)}' AND store_id='${fixture.store}'`);
+    if (!row || row.name === 'Perangkat QA Laci Bersama') continue;
+    await remove('registered_devices', {
+      id: eq(deviceId), store_id: eq(fixture.store), token_hash: eq(row.token_hash),
+    });
+  }
+  for (const bucket of state.buckets) {
+    if (bucket.kind === 'pair_global') continue;
+    await remove('security_rate_limits', {
+      kind: eq(bucket.kind), key: eq(bucket.key), window_seconds: eq(bucket.window_seconds),
+      window_start: eq(bucket.window_start),
+    });
+  }
+  const sessionsDeleted = deleteAuthSessions(state.sessions);
+  const [left] = sql(`SELECT
+    (SELECT count(*)::int FROM public.device_pairing_codes WHERE store_id='${fixture.store}'
+      AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>now()) AS active_codes,
+    (SELECT count(*)::int FROM public.registered_devices WHERE id IN (${sqlList(state.devices)})) AS devices,
+    (SELECT count(*)::int FROM public.registered_device_sessions
+      WHERE session_id IN (${sqlList(state.sessions)})) AS bindings`);
+  console.log(`Sisa run ${runIdToClean}: ${JSON.stringify({ ...left, sessions_deleted: sessionsDeleted })}`);
+  check(left.active_codes === 0 && left.devices === 0 && left.bindings === 0 && sessionsDeleted,
+    'Cleanup run belum bersih.');
+  console.log('PASS cleanup run');
+}
+
+let stopping = false;
+async function onSignal(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`Menerima ${signal}; menjalankan cleanup sebelum keluar...`);
+  try { await cleanup(); } catch {}
+  process.exit(signal === 'SIGINT' ? 130 : 143);
+}
+process.once('SIGINT', () => onSignal('SIGINT'));
+process.once('SIGTERM', () => onSignal('SIGTERM'));
+
 try {
   const qa = credentials();
   fixture = findFixture(qa.token);
   if (dryRun) {
     console.log(`PASS dry-run baca-saja: toko, Pemilik, Kasir, status PIN, dan hash perangkat QA cocok; migration ${version} ${fixture.migrated ? 'tercatat' : 'belum tercatat'}.`);
+  } else if (cleanupRunId) {
+    await cleanupRun(cleanupRunId);
   } else {
     check(fixture.migrated, 'Migration H5 belum tercatat.');
     const deployed = cli(['functions', 'list', `--remote=${project}`, '-o', 'json'], 'Daftar Edge gagal.');
