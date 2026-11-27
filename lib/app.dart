@@ -51,7 +51,11 @@ class _AppState extends ConsumerState<App> {
       if (!mounted) return;
       final path = _routeDelegate?.currentConfiguration.uri.path;
       final landscapeRoute = switch (path) {
-        '/device-login' || '/settings/karyawan' => path,
+        '/device-login' ||
+        '/device-pair' ||
+        '/onboarding' ||
+        '/settings/perangkat' ||
+        '/settings/karyawan' => path,
         _ => null,
       };
       if (_landscapeRoute != landscapeRoute) {
@@ -88,7 +92,8 @@ class _AppState extends ConsumerState<App> {
             accessCheckFailed: access.hasError && !access.isLoading,
             backButtonDispatcher: router.backButtonDispatcher,
             deviceLoginVisible: _landscapeRoute == '/device-login',
-            wideLayoutVisible: _landscapeRoute == '/settings/karyawan',
+            wideLayoutVisible:
+                _landscapeRoute != null && _landscapeRoute != '/device-login',
             child: child!,
           ),
         ),

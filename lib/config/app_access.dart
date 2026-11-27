@@ -112,6 +112,7 @@ String? redirectForAccess({
       location == '/onboarding' ||
       location == '/login' ||
       location == '/register' ||
+      location == '/device-pair' ||
       location.startsWith('/verify-email');
   final setup =
       location == '/business-type' ||

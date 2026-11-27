@@ -15,9 +15,11 @@ import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _Auth extends AuthNotifier {
@@ -64,6 +66,44 @@ class _Devices implements DeviceService {
   String? lastPassword;
   String? revokedId;
   bool verifiedPassword = false;
+  String? pairingStore;
+  String? revokedCode;
+  Object? createPairingError;
+  final pairingCodes = <PairingCode>[];
+
+  @override
+  Future<List<PairingCode>> listPairingCodes(String storeId) async => [
+    ...pairingCodes,
+  ];
+
+  @override
+  Future<CreatedPairingCode> createPairingCode(
+    String storeId,
+    String password,
+  ) async {
+    if (createPairingError case final error?) throw error;
+    pairingStore = storeId;
+    final expiresAt = DateTime(2026, 12, 4, 13, 30);
+    pairingCodes.add(
+      PairingCode(
+        id: 'pair-id',
+        createdAt: DateTime(2026, 12, 2, 13, 30),
+        expiresAt: expiresAt,
+      ),
+    );
+    return (
+      id: 'pair-id',
+      code: 'ABC-DEF',
+      expiresAt: expiresAt,
+      storeId: storeId,
+    );
+  }
+
+  @override
+  Future<void> revokePairingCode(String id) async {
+    revokedCode = id;
+    pairingCodes.removeWhere((code) => code.id == id);
+  }
 
   final devices = [
     RegisteredDevice(
@@ -113,9 +153,13 @@ class _Devices implements DeviceService {
 }
 
 class _Branches extends BranchesNotifier {
+  _Branches({this.multiple = false});
+
+  final bool multiple;
+
   @override
-  Future<List<Branch>> build() async => const [
-    Branch(
+  Future<List<Branch>> build() async => [
+    const Branch(
       id: 'store',
       organizationId: 'org',
       organizationName: 'Usaha Uji',
@@ -126,6 +170,18 @@ class _Branches extends BranchesNotifier {
       isCurrent: true,
       canManage: true,
     ),
+    if (multiple)
+      const Branch(
+        id: 'outlet',
+        organizationId: 'org',
+        organizationName: 'Usaha Uji',
+        name: 'Cabang Kedua',
+        inventoryEnabled: true,
+        isActive: true,
+        role: 'owner',
+        isCurrent: false,
+        canManage: true,
+      ),
   ];
 }
 
@@ -139,6 +195,7 @@ Future<_Devices> _pump(
   _Storage? storage,
   _Auth? auth,
   bool business = false,
+  bool multiple = false,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
   await tester.pumpWidget(
@@ -148,7 +205,7 @@ Future<_Devices> _pump(
         canProvider(Perm.storeSettings).overrideWithValue(canChangeSettings),
         settingsProvider.overrideWith(_Settings.new),
         isOfflineProvider.overrideWithValue(offline),
-        branchesProvider.overrideWith(_Branches.new),
+        branchesProvider.overrideWith(() => _Branches(multiple: multiple)),
         deviceServiceProvider.overrideWithValue(devices),
         if (storage != null) deviceStorageProvider.overrideWithValue(storage),
         deviceTokenProvider.overrideWith((_) async => storage?.token),
@@ -183,7 +240,116 @@ Future<void> _fillDialog(
 }
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await initializeDateFormatting('id_ID');
+  });
+
+  testWidgets('non-Pemilik tidak melihat bagian kode pasang', (tester) async {
+    await _pump(tester, role: 'manager');
+    expect(find.text('Buat kode pasang'), findsNothing);
+    expect(find.text('Kode pasang aktif'), findsNothing);
+  });
+
+  for (final multiple in [false, true]) {
+    testWidgets(
+      'buat kode: pemilih cabang hanya untuk beberapa cabang ($multiple)',
+      (tester) async {
+        final service = await _pump(tester, multiple: multiple);
+        final create = find.text('Buat kode pasang');
+        await tester.scrollUntilVisible(create, 180);
+        await tester.tap(create);
+        await tester.pumpAndSettle();
+        if (multiple) {
+          expect(find.text('Kata sandi Pemilik'), findsNothing);
+          await tester.tap(find.text('Cabang Kedua').last);
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('Kata sandi Pemilik'), findsOneWidget);
+        await _fillDialog(tester, 'benar', 'Buat kode');
+        expect(service.pairingStore, multiple ? 'outlet' : 'store');
+        expect(find.text('ABC-DEF'), findsOneWidget);
+        final messenger = tester.binding.defaultBinaryMessenger;
+        const share = MethodChannel('dev.fluttercommunity.plus/share');
+        String? copied;
+        String? shared;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        });
+        messenger.setMockMethodCallHandler(share, (call) async {
+          shared = (call.arguments as Map)['text'] as String;
+          return 'shared';
+        });
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+          messenger.setMockMethodCallHandler(share, null);
+        });
+        await tester.tap(find.text('Salin'));
+        await tester.pumpAndSettle();
+        expect(copied, 'ABC-DEF');
+        await tester.tap(find.text('Bagikan'));
+        await tester.pumpAndSettle();
+        expect(shared, contains('ABC-DEF'));
+        expect(shared, contains('WIB'));
+        expect(shared, contains('Punya kode pasang?'));
+        await tester.tap(find.text('Selesai'));
+        await tester.pumpAndSettle();
+        expect(find.text('ABC-DEF'), findsNothing);
+
+        final revoke = find.text('Cabut');
+        await tester.scrollUntilVisible(revoke, 160);
+        await tester.tap(revoke);
+        await tester.pumpAndSettle();
+        expect(service.revokedCode, isNull);
+        expect(find.text('Kata sandi Pemilik'), findsNothing);
+        await tester.tap(find.widgetWithText(FilledButton, 'Cabut kode'));
+        await tester.pumpAndSettle();
+        expect(service.revokedCode, 'pair-id');
+        expect(find.text('Cabut'), findsNothing);
+      },
+    );
+  }
+
+  for (final (error, message) in [
+    (
+      const AuthException(
+        'Invalid login credentials',
+        code: 'invalid_credentials',
+      ),
+      'Kata sandi salah.',
+    ),
+    (
+      const PostgrestException(
+        message: 'Maksimal 5 kode pasang aktif',
+        code: '23514',
+      ),
+      'Maksimal 5 kode pasang aktif',
+    ),
+    (
+      const PostgrestException(
+        message: 'Terlalu banyak aksi perangkat',
+        code: '53400',
+      ),
+      'Terlalu banyak aksi perangkat. Coba lagi nanti.',
+    ),
+  ]) {
+    testWidgets('galat buat kode ditampilkan: $message', (tester) async {
+      await _pump(tester, service: _Devices()..createPairingError = error);
+      final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
+      await tester.scrollUntilVisible(create, 180);
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      await _fillDialog(tester, 'sandi', 'Buat kode');
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Kode pasang siap'), findsNothing);
+    });
+  }
+
   testWidgets(
     'Perangkat tidak menawarkan keluar usaha atau sembunyikan Pemilik',
     (tester) async {

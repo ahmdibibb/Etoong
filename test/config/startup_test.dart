@@ -297,6 +297,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Selamat datang dan kode pasang mengizinkan lanskap di HP', (
+    tester,
+  ) async {
+    final calls = <MethodCall>[];
+    final container = await _startApp(tester, platformCalls: calls);
+    await tester.pumpAndSettle();
+    final router = container.read(routerProvider);
+    List<dynamic> getOrientations() => calls
+        .where((call) => call.method == 'SystemChrome.setPreferredOrientations')
+        .map((call) => call.arguments)
+        .toList();
+
+    for (final path in ['/onboarding', '/device-pair']) {
+      router.go(path);
+      await tester.pumpAndSettle();
+      expect(getOrientations().lastOrNull, [
+        'DeviceOrientation.portraitUp',
+        'DeviceOrientation.landscapeLeft',
+        'DeviceOrientation.landscapeRight',
+      ], reason: path);
+    }
+    router.go('/login');
+    await tester.pumpAndSettle();
+    expect(getOrientations().last, ['DeviceOrientation.portraitUp']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'redirect awal dan orientasi login perangkat tidak memicu rebuild berulang',
     (tester) async {

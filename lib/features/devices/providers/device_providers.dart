@@ -47,3 +47,9 @@ final registeredDevicesProvider = FutureProvider<List<RegisteredDevice>>((
   ref.watch(settingsProvider.select((settings) => settings.storeId));
   return ref.watch(deviceServiceProvider).listDevices();
 });
+
+final pairingCodesProvider = FutureProvider.autoDispose
+    .family<List<PairingCode>, String>((ref, storeId) {
+      ref.watch(authEpochProvider);
+      return ref.watch(deviceServiceProvider).listPairingCodes(storeId);
+    }, retry: (_, _) => null);

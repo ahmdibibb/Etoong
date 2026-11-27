@@ -1,0 +1,275 @@
+import 'dart:io';
+
+import 'package:etoong/config/app_theme.dart';
+import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/devices/models/device_models.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
+import 'package:etoong/features/devices/screens/device_pairing_code_entry_screen.dart';
+import 'package:etoong/features/devices/screens/device_settings_screen.dart';
+import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/models/branch.dart';
+import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/branch_provider.dart';
+import 'package:etoong/providers/connectivity_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/providers/register_provider.dart';
+import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/screens/auth/onboarding_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+const _evidenceFont = String.fromEnvironment('H5B_SCREENSHOT_FONT');
+
+class _Branches extends BranchesNotifier {
+  @override
+  Future<List<Branch>> build() async => const [
+    Branch(
+      id: 'main',
+      organizationId: 'org',
+      organizationName: 'Kedai Etoong',
+      name: 'Cabang Pasar Kota',
+      inventoryEnabled: true,
+      isActive: true,
+      role: 'owner',
+      isCurrent: true,
+      canManage: true,
+    ),
+    Branch(
+      id: 'outlet',
+      organizationId: 'org',
+      organizationName: 'Kedai Etoong',
+      name: 'Cabang Jalan Merdeka',
+      inventoryEnabled: true,
+      isActive: true,
+      role: 'owner',
+      isCurrent: false,
+      canManage: true,
+    ),
+  ];
+}
+
+class _Settings extends SettingsNotifier {
+  @override
+  SettingsState build() => SettingsState.initial().copyWith(storeId: 'main');
+}
+
+class _Devices implements DeviceService {
+  final expires = DateTime.utc(2026, 12, 8, 5, 15);
+
+  @override
+  Future<List<RegisteredDevice>> listDevices() async => const [];
+
+  @override
+  Future<List<PairingCode>> listPairingCodes(String storeId) async => [
+    PairingCode(
+      id: 'existing',
+      createdAt: expires.subtract(const Duration(days: 2)),
+      expiresAt: expires,
+    ),
+  ];
+
+  @override
+  Future<CreatedPairingCode> createPairingCode(
+    String storeId,
+    String password,
+  ) async => (id: 'new', code: 'ABC-DEF', expiresAt: expires, storeId: storeId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void _target(WidgetTester tester, Finder finder) {
+  final size = tester.getSize(finder);
+  expect(size.width, greaterThanOrEqualTo(48), reason: '$finder');
+  expect(size.height, greaterThanOrEqualTo(48), reason: '$finder');
+}
+
+void main() {
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await initializeDateFormatting('id_ID');
+    if (const bool.fromEnvironment('H5B_SCREENSHOTS')) {
+      const mono = String.fromEnvironment('H5B_SCREENSHOT_MONOSPACE');
+      for (final (family, path) in [
+        ('PairingEvidenceSans', _evidenceFont),
+        ('monospace', mono),
+      ]) {
+        if (path.isNotEmpty) {
+          final bytes = await File(path).readAsBytes();
+          await (FontLoader(
+            family,
+          )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+        }
+      }
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    }
+  });
+  const sizes = [
+    Size(360, 800),
+    Size(800, 360),
+    Size(800, 1280),
+    Size(1280, 800),
+  ];
+  for (final size in sizes) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets(
+        'pasang perangkat ${size.width}×${size.height}, skala $scale',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = size;
+          addTearDown(tester.view.reset);
+          final router = GoRouter(
+            initialLocation: '/onboarding',
+            routes: [
+              GoRoute(
+                path: '/onboarding',
+                builder: (_, _) => const OnboardingScreen(),
+              ),
+              GoRoute(
+                path: '/device-pair',
+                builder: (_, _) => const DevicePairingCodeEntryScreen(),
+              ),
+              GoRoute(
+                path: '/settings/perangkat',
+                builder: (_, _) => const DeviceSettingsScreen(),
+              ),
+            ],
+          );
+          addTearDown(router.dispose);
+          final appTheme = AppTheme.lightTheme;
+          final theme = _evidenceFont.isEmpty
+              ? appTheme
+              : appTheme.copyWith(
+                  textTheme: appTheme.textTheme.apply(
+                    fontFamily: 'PairingEvidenceSans',
+                  ),
+                  primaryTextTheme: appTheme.primaryTextTheme.apply(
+                    fontFamily: 'PairingEvidenceSans',
+                  ),
+                  appBarTheme: appTheme.appBarTheme.copyWith(
+                    titleTextStyle: appTheme.appBarTheme.titleTextStyle
+                        ?.copyWith(fontFamily: 'PairingEvidenceSans'),
+                  ),
+                );
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                isOfflineProvider.overrideWithValue(false),
+                currentUserIdProvider.overrideWithValue('owner'),
+                profileProvider.overrideWith((_) async => null),
+                currentRoleProvider.overrideWithValue('owner'),
+                deviceServiceProvider.overrideWithValue(_Devices()),
+                deviceTokenProvider.overrideWith((_) async => null),
+                branchesProvider.overrideWith(_Branches.new),
+                authorizedRegistersProvider.overrideWith((_) async => []),
+                settingsProvider.overrideWith(_Settings.new),
+                canProvider(Perm.storeSettings).overrideWithValue(true),
+              ],
+              child: MaterialApp.router(
+                routerConfig: router,
+                theme: theme,
+                builder: (context, child) => RepaintBoundary(
+                  key: const Key('pairing-screenshot'),
+                  child: MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(scale)),
+                    child: child!,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          for (final button in [
+            find.byType(ElevatedButton),
+            find.byType(OutlinedButton),
+            find.widgetWithText(TextButton, 'Punya kode pasang?'),
+          ]) {
+            await tester.ensureVisible(button);
+            await tester.pumpAndSettle();
+            _target(tester, button);
+          }
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text('Punya kode pasang?'));
+          await tester.pumpAndSettle();
+          final input = find.byKey(const Key('pairing-code-input'));
+          _target(tester, input);
+          _target(
+            tester,
+            find.ancestor(
+              of: find.text('Tempel'),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is TextButton,
+              ),
+            ),
+          );
+          await tester.enterText(input, 'abc-def');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pumpAndSettle();
+          _target(tester, find.widgetWithText(FilledButton, 'Pasang'));
+          expect(tester.takeException(), isNull);
+
+          Future<void> snapshot(String screen) async {
+            if (!const bool.fromEnvironment('H5B_SCREENSHOTS') ||
+                scale != 1 ||
+                size.width > size.height) {
+              return;
+            }
+            final device = size.width == 360 ? 'hp' : 'tablet';
+            await expectLater(
+              find.byKey(const Key('pairing-screenshot')),
+              matchesGoldenFile(
+                '../../.dart_tool/h5b-screenshots/$screen-$device.png',
+              ),
+            );
+          }
+
+          await snapshot('isi-kode');
+          router.go('/settings/perangkat');
+          await tester.pumpAndSettle();
+          final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
+          await tester.scrollUntilVisible(create, 140);
+          _target(tester, create);
+          final revoke = find.widgetWithText(TextButton, 'Cabut');
+          await tester.scrollUntilVisible(revoke, 140);
+          _target(tester, revoke);
+          expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(create);
+          await tester.pumpAndSettle();
+          await tester.tap(create);
+          await tester.pumpAndSettle();
+          final branch = find.widgetWithText(ListTile, 'Cabang Jalan Merdeka');
+          _target(tester, branch);
+          await tester.tap(branch);
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
+          await tester.pump();
+          final confirm = find.widgetWithText(FilledButton, 'Buat kode');
+          _target(tester, confirm);
+          await tester.tap(confirm);
+          await tester.pumpAndSettle();
+          expect(find.text('ABC-DEF'), findsOneWidget);
+          for (final label in ['Salin', 'Bagikan']) {
+            _target(tester, find.widgetWithText(TextButton, label));
+          }
+          final done = find.widgetWithText(FilledButton, 'Selesai');
+          _target(tester, done);
+          expect(tester.takeException(), isNull);
+          await snapshot('hasil-kode');
+          await tester.tap(done);
+          await tester.pumpAndSettle();
+          expect(find.text('ABC-DEF'), findsNothing);
+        },
+      );
+    }
+  }
+}

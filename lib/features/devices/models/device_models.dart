@@ -53,6 +53,36 @@ class RegisteredDevice {
       );
 }
 
+const pairingCodeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+String normalizePairingCode(String value) =>
+    value.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+
+class PairingCode {
+  const PairingCode({
+    required this.id,
+    required this.createdAt,
+    required this.expiresAt,
+  });
+
+  final String id;
+  final DateTime createdAt;
+  final DateTime expiresAt;
+
+  factory PairingCode.fromJson(Map<String, dynamic> json) => PairingCode(
+    id: json['id'] as String,
+    createdAt: DateTime.parse(json['created_at'] as String),
+    expiresAt: DateTime.parse(json['expires_at'] as String),
+  );
+}
+
+typedef CreatedPairingCode = ({
+  String id,
+  String code,
+  DateTime expiresAt,
+  String storeId,
+});
+
 /// Kegagalan Edge Function dengan status HTTP; `retryAfter` hanya untuk 429.
 class DeviceApiException implements Exception {
   const DeviceApiException(this.status, {this.retryAfter});
@@ -65,7 +95,7 @@ class DeviceApiException implements Exception {
 
   String get message {
     if (throttled) {
-      final seconds = retryAfter ?? 60;
+      final seconds = retrySeconds;
       final minutes = (seconds / 60).ceil();
       return 'Terlalu banyak percobaan. Coba lagi dalam $minutes menit.';
     }
@@ -73,6 +103,20 @@ class DeviceApiException implements Exception {
     return 'Tidak dapat menghubungi server. Periksa koneksi.';
   }
 
+  int get retrySeconds => retryAfter ?? 60;
+
   @override
   String toString() => message;
+}
+
+class DevicePairingException extends DeviceApiException {
+  const DevicePairingException(super.status, {super.retryAfter});
+
+  @override
+  String get message => switch (status) {
+    0 => 'Tidak ada koneksi. Periksa jaringan lalu coba lagi.',
+    400 => 'Kode pasang tidak valid atau sudah tidak berlaku.',
+    429 => super.message,
+    _ => 'Perangkat belum bisa dipasang. Coba lagi.',
+  };
 }

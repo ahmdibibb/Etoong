@@ -428,10 +428,11 @@ lulus. Build aplikasi masih menunggu rilis.
 - [x] **H5.T4** `device-pair` menerima kode dan hash token tanpa sesi. Semua masukan dikenai batas 5/IP dan 100 global per 15 menit sebelum validasi. Kegagalan kode atau token memberi status dan isi yang sama. Sukses mengembalikan `device_id`, `name`, dan `store_id`.
 
 **H5b, Flutter**
-- [ ] **H5.T5** Layar Selamat datang (`onboarding_screen.dart`): tombol ketiga **Punya kode pasang?**. Layar isi kode dengan 6 kotak, tempel dari clipboard, dan pesan galat yang jelas. Setelah berhasil, simpan token (`device_storage.dart`) lalu ke `/device-login`.
-- [ ] **H5.T6** Pengaturan › Perangkat: **Buat kode pasang** (pilih cabang bila lebih dari satu), tampilkan kode dan sisa waktu, tombol salin dan bagikan, daftar kode aktif dengan tombol cabut.
+- [x] **H5.T5** Selamat datang membuka **Punya kode pasang?**. Isi atau tempel enam karakter, lalu ketuk **Pasang**. Aplikasi menyimpan token setelah respons sukses dan membuka `/device-login` untuk cabang tujuan.
+- [x] **H5.T6** Pengaturan › Perangkat untuk Pemilik: pilih cabang bila ada beberapa cabang aktif milik Pemilik, konfirmasi kata sandi, lalu tampilkan kode dan batas berlaku sekali dengan Salin dan Bagikan. Daftar per cabang bisa dimuat ulang dan kode bisa dicabut dengan konfirmasi tanpa kata sandi.
 - [x] **H5.T7, server lokal** Tes PGlite dan Edge untuk izin, kode benar/salah, kedaluwarsa, dua penukaran berurutan, kode dicabut, cabang nonaktif, dan batas laju.
-- [ ] **H5.T7, lanjutan** Dua penukaran serentak pada koneksi terpisah di Fase B; tes Flutter dan layout HP/tablet, portrait/landscape, skala teks 1.0/1.5/2.0, target sentuh ≥48 dp di H5b.
+- [x] **H5.T7, Flutter** Tes layanan, widget, dan [matriks layout](QUALITY.md#h5b-kode-pasang-flutter) HP/tablet, portrait/landscape, skala teks 1.0/1.5/2.0, target sentuh ≥48 dp.
+- [ ] **H5.T7, Fase B** Dua penukaran serentak pada koneksi terpisah.
 - [x] **H5.T8, lokal** [Gate dan bukti](QUALITY.md#h5a-kode-pasang-server) serta [paket review `db push` dan keamanan](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). Deploy `device-pair` menunggu Fase B.
 
 **Syarat selesai:** tablet baru bisa masuk ke daftar nama cabang tujuan hanya dengan kode. Server menolak pemakaian ulang dan membatasi tebakan sesuai K19.
@@ -621,7 +622,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H4 | Deployed ke Etoong Dev (migration + `device-employees` v4); build aplikasi menunggu rilis | [Paket review Fase B](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md#regresi-hosted-lanjutan) | Ya, `20261129000000_phase2_25_register_opener_guard` | 27 November 2026 | Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
 | H3R-e | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate lokal](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci): 1.500 lulus, 18 dilewati; layout kunci 48/48 | n/a | 27 November 2026 | Fase A Flutter. Masuk, kunci, dan ganti karyawan memakai satu panel. Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
 | H5a | `verified locally` | [Gate lokal](QUALITY.md#h5a-kode-pasang-server) | Belum | 27 November 2026 | Migration dan Edge `device-pair`, Fase A. [Paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). |
-| H5b | Belum | | n/a | | Flutter dan matriks HP/tablet menyusul setelah review H5a. |
+| H5b | `verified locally` | [Gate dan matriks layout](QUALITY.md#h5b-kode-pasang-flutter) | n/a | 27 November 2026 | Rilis Flutter menunggu migration H5 dan deploy `device-pair` di Etoong Dev (Fase B). |
 | H6a | Belum | | Belum | | |
 | H6b | Belum | | Belum | | |
 | L1 | Belum | | n/a | | |

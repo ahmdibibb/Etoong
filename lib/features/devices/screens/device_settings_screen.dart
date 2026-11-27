@@ -16,6 +16,7 @@ import '../../../widgets/app_bar_navigation_lead.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import '../widgets/device_input_dialog.dart';
+import '../widgets/device_pairing_codes_section.dart';
 
 const _autoLockOptions = [0, 1, 2, 5, 10, 15];
 
@@ -211,6 +212,9 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                         ),
                     ],
                   ),
+          ),
+          DevicePairingCodesSection(
+            key: ValueKey(ref.watch(currentUserIdProvider)),
           ),
         ],
       ),

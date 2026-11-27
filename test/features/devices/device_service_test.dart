@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,74 @@ class _MemoryStorage implements DeviceStorage {
 }
 
 void main() {
+  test(
+    'kode dinormalkan dan hanya hash dikirim; token disimpan sesudah 200',
+    () async {
+      final storage = _MemoryStorage();
+      late Map<String, dynamic> payload;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'anon-key',
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/functions/v1/device-pair');
+          expect(storage.token, isNull);
+          payload = jsonDecode(request.body) as Map<String, dynamic>;
+          return Response(
+            '{"device_id":"device-1","name":"Perangkat 1","store_id":"store-2"}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      await DeviceService(
+        client: client,
+        storage: storage,
+      ).pairDevice(' aBc - d e f ');
+      expect(storage.deviceId, 'device-1');
+      expect(payload, {
+        'code': 'ABCDEF',
+        'device_token_hash': hashToken(storage.token!),
+      });
+    },
+  );
+
+  for (final (status, message) in [
+    (400, 'Kode pasang tidak valid atau sudah tidak berlaku.'),
+    (429, 'Terlalu banyak percobaan. Coba lagi dalam 2 menit.'),
+    (500, 'Perangkat belum bisa dipasang. Coba lagi.'),
+    (0, 'Tidak ada koneksi. Periksa jaringan lalu coba lagi.'),
+  ]) {
+    test('kode pasang gagal ($status) tanpa menyimpan token', () async {
+      final storage = _MemoryStorage();
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'anon-key',
+        httpClient: MockClient((_) async {
+          if (status == 0) throw const SocketException('offline');
+          return Response(
+            '{"error":"detail server","retry_after":61}',
+            status,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      await expectLater(
+        DeviceService(client: client, storage: storage).pairDevice('ABCDEF'),
+        throwsA(
+          isA<DeviceApiException>().having(
+            (error) => error.message,
+            'pesan',
+            message,
+          ),
+        ),
+      );
+      expect(storage.token, isNull);
+      expect(storage.deviceId, isNull);
+    });
+  }
+
   test(
     'device-login fails if concurrent refresh leaves the old employee active',
     () async {

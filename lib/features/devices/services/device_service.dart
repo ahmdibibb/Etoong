@@ -5,10 +5,11 @@ import 'package:crypto/crypto.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/supabase_config.dart';
+import '../../../utils/app_error_message.dart';
 import '../models/device_models.dart';
 import 'device_storage.dart';
 
-/// Pemanggilan perangkat: dua Edge Function publik dan RPC terautentikasi.
+/// Pemanggilan Edge Function perangkat dan RPC terautentikasi.
 class DeviceService {
   DeviceService({
     SupabaseClient? client,
@@ -108,6 +109,61 @@ class DeviceService {
     );
     await _storage.saveToken(token, deviceId: device.id);
     return device;
+  }
+
+  Future<void> pairDevice(String code) async {
+    final token = _newToken();
+    try {
+      final response = await _invoke('device-pair', {
+        'code': normalizePairingCode(code),
+        'device_token_hash': hashToken(token),
+      });
+      if (response case {
+        'device_id': final String id,
+        'name': final String name,
+        'store_id': final String storeId,
+      } when id.isNotEmpty && name.isNotEmpty && storeId.isNotEmpty) {
+        await _storage.saveToken(token, deviceId: id);
+      } else {
+        throw const FormatException('Respons pemasangan tidak lengkap');
+      }
+    } on DeviceApiException catch (error) {
+      throw DevicePairingException(error.status, retryAfter: error.retryAfter);
+    } catch (error) {
+      throw DevicePairingException(isNetworkError(error) ? 0 : 500);
+    }
+  }
+
+  Future<CreatedPairingCode> createPairingCode(
+    String storeId,
+    String password,
+  ) async {
+    await _refreshPasswordAmr(password);
+    final result =
+        await _client.rpc(
+              'create_pairing_code',
+              params: {'p_store_id': storeId},
+            )
+            as Map;
+    return (
+      id: result['id'] as String,
+      code: result['code'] as String,
+      expiresAt: DateTime.parse(result['expires_at'] as String),
+      storeId: result['store_id'] as String,
+    );
+  }
+
+  Future<List<PairingCode>> listPairingCodes(String storeId) async {
+    final result =
+        await _client.rpc('list_pairing_codes', params: {'p_store_id': storeId})
+            as List;
+    return result
+        .map((row) => PairingCode.fromJson(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+
+  Future<void> revokePairingCode(String id) async {
+    await _client.rpc('revoke_pairing_code', params: {'p_code_id': id});
   }
 
   /// `false` berarti pencabutan tersimpan, tetapi penghapusan sesi Auth gagal.

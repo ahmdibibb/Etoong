@@ -10,6 +10,7 @@ import '../features/inventory/screens/stock_movement_screen.dart';
 import '../features/devices/screens/device_connect_screen.dart';
 import '../features/devices/screens/device_login_screen.dart';
 import '../features/devices/screens/device_settings_screen.dart';
+import '../features/devices/screens/device_pairing_code_entry_screen.dart';
 import '../features/devices/providers/device_providers.dart';
 import '../features/pin/screens/change_pin_screen.dart';
 import '../features/pin/screens/set_pin_screen.dart';
@@ -167,6 +168,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/device-connect',
         builder: (_, _) => const DeviceConnectScreen(),
+      ),
+      GoRoute(
+        path: '/device-pair',
+        builder: (_, _) => const DevicePairingCodeEntryScreen(),
       ),
       GoRoute(path: '/business-type', redirect: (_, _) => '/business-profile'),
       GoRoute(

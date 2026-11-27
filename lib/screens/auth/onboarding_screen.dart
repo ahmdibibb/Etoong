@@ -155,7 +155,7 @@ class _PhoneOnboardingView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SizedBox(
-                          height: 44,
+                          height: 48,
                           child: ElevatedButton(
                             onPressed: () => context.push('/register'),
                             style: ElevatedButton.styleFrom(
@@ -177,7 +177,7 @@ class _PhoneOnboardingView extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         SizedBox(
-                          height: 44,
+                          height: 48,
                           child: OutlinedButton(
                             onPressed: () => context.push('/login'),
                             style: OutlinedButton.styleFrom(
@@ -199,6 +199,8 @@ class _PhoneOnboardingView extends StatelessWidget {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        const _PairingLink(color: Colors.white),
                       ],
                     ),
 
@@ -232,47 +234,53 @@ class _TabletOnboardingView extends StatelessWidget {
             color: const Color(0xFF252F41),
             child: SafeArea(
               right: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 48,
-                  vertical: 36,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Spacer(),
-
-                    // Business analytics illustration
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: 340,
-                          maxHeight: 280,
-                        ),
-                        child: Image.asset(
-                          'assets/images/onboarding_tablet_illustration.png',
-                          fit: BoxFit.contain,
-                        ),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 48,
+                    vertical: 36,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - 72).clamp(
+                        0.0,
+                        double.infinity,
                       ),
                     ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Business analytics illustration
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: 340,
+                              maxHeight: 280,
+                            ),
+                            child: Image.asset(
+                              'assets/images/onboarding_tablet_illustration.png',
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
 
-                    const SizedBox(height: 36),
+                        const SizedBox(height: 36),
 
-                    // Heading
-                    Text(
-                      'Teknologi Kami\nMenganalisa Perilaku\nKonsumen Lebih Pasti',
-                      style: GoogleFonts.inter(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        height: 1.15,
-                        letterSpacing: -0.4,
-                        color: Colors.white,
-                      ),
+                        // Heading
+                        Text(
+                          'Teknologi Kami\nMenganalisa Perilaku\nKonsumen Lebih Pasti',
+                          style: GoogleFonts.inter(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                            letterSpacing: -0.4,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
-
-                    const Spacer(),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -380,7 +388,7 @@ class _TabletOnboardingView extends StatelessWidget {
 
                             // Primary Button: "Daftar"
                             SizedBox(
-                              height: 44,
+                              height: 48,
                               child: ElevatedButton(
                                 onPressed: () => context.push('/register'),
                                 style: ElevatedButton.styleFrom(
@@ -405,7 +413,7 @@ class _TabletOnboardingView extends StatelessWidget {
 
                             // Outlined Button: "Masuk"
                             SizedBox(
-                              height: 44,
+                              height: 48,
                               child: OutlinedButton(
                                 onPressed: () => context.push('/login'),
                                 style: OutlinedButton.styleFrom(
@@ -427,6 +435,8 @@ class _TabletOnboardingView extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 12),
+                            const _PairingLink(color: Color(0xFF263047)),
                           ],
                         ),
                       ),
@@ -442,3 +452,22 @@ class _TabletOnboardingView extends StatelessWidget {
   }
 }
 
+class _PairingLink extends StatelessWidget {
+  const _PairingLink({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () => context.push('/device-pair'),
+    style: TextButton.styleFrom(
+      foregroundColor: color,
+      minimumSize: const Size(48, 48),
+    ),
+    child: Text(
+      'Punya kode pasang?',
+      textAlign: TextAlign.center,
+      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500),
+    ),
+  );
+}

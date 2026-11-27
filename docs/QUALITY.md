@@ -1956,3 +1956,50 @@ hanya penukaran pertama berhasil pada satu koneksi. Uji serentak dua koneksi,
 gateway IP, dan deploy Edge dijadwalkan di Fase B. H5a tidak mengubah
 Flutter; matriks HP/tablet, orientasi, skala teks 1.0/1.5/2.0, dan target
 ≥48 dp berlaku pada H5b. UAT manual build gabungan tetap setelah L1.
+
+## H5b kode pasang Flutter
+
+Fase A, 27 November 2026. Rilis Flutter menunggu migration H5 dan
+`device-pair` di Etoong Dev. Uji perangkat fisik dan hosted belum dilakukan.
+
+| Task | Bukti | Skill |
+|---|---|---|
+| H5.T5 | `onboarding_screen.dart`, `device_pairing_code_entry_screen.dart`, router, dan `device_service.dart`: satu isian untuk enam kotak, tempel, kirim manual, tunggu 429, token disimpan sesudah sukses. | `brainstorming`, `ponytail`, `antislop` mode 1, `ui-ux-pro-max`, `test-driven-development` |
+| H5.T6 | `device_settings_screen.dart`, `device_pairing_codes_section.dart`, `device_pairing_code_result_dialog.dart`: pilihan cabang, dialog kata sandi yang sudah ada, hasil sekali tampil, Salin/Bagikan, dan cabut dengan konfirmasi. | `brainstorming`, `ponytail`, `antislop` mode 1, `ui-ux-pro-max`, `test-driven-development` |
+| H5.T7, Flutter | Tes layanan memakai HTTP palsu; widget menguji router produksi sampai daftar karyawan tujuan, akses Pemilik, pilihan cabang, Salin/Bagikan, galat, dan cabut. | `test-driven-development`, `systematic-debugging`, `verification-before-completion` |
+
+Merah sebelum implementasi: `pairDevice`, model kode, dan layar/rute kode
+belum tersedia. Tes terarah setelah implementasi: 45 lulus. Uji tambahan
+mula-mula gagal karena rute sudah dikenali, tetapi `LockHost` belum
+menerima izin lanskap. Uji lulus setelah izin diteruskan ke sistem dan
+memastikan rute Masuk biasa mengembalikan portrait. Temuan layout:
+panel ilustrasi lama perlu bisa digulir pada lanskap pendek; konten dan
+susunan tetap. Satu isian menjaga perilaku tempel dan fokus konsisten,
+sementara enam kotak mempertahankan format kode di layar. Waktu dibuat
+dan berlaku ditampilkan dalam bahasa Indonesia dengan WIB.
+
+`test/layout/device_pairing_code_entry_and_management_layout_test.dart`
+meliputi 360×800, 800×360, 800×1280, dan 1280×800 dp pada skala teks
+1.0/1.5/2.0. Dua belas konfigurasi × empat tampilan (Selamat datang,
+isi kode, daftar aktif, dan hasil kode) = 48 pemeriksaan. Tes memeriksa
+overflow, ukuran target sentuh, dan alur pilih cabang sampai hasil.
+Screenshot widget potret HP dan tablet tersimpan lokal di
+`.dart_tool/h5b-screenshots/`: `isi-kode-hp.png`, `isi-kode-tablet.png`,
+`hasil-kode-hp.png`, dan `hasil-kode-tablet.png`. Screenshot memakai font
+pengganti lokal; aset Inter tidak tersedia di runner tes.
+
+| Gate lokal | Baseline H5a | H5b |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` via Git Bash | 1.555 lulus, 18 dilewati | 1.582 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 598/598 | 598/598 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 216 fungsi | 43 tabel, 216 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `npm test` via Git Bash | Exit 0 | Exit 0 |
+| `git diff --check` | Exit 0 | Exit 0 |
+
+Jika server berhasil menukar kode tetapi respons hilang di jaringan,
+kode sudah terpakai dan token belum tersimpan. Pemilik perlu mencabut
+perangkat yatim dari daftar Perangkat dan membuat kode baru. H5b tidak
+menambahkan mekanisme pemulihan.
