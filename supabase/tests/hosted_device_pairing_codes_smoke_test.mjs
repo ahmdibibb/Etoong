@@ -121,18 +121,20 @@ function credentials() {
 }
 
 function findFixture(token) {
+  // `db query` memakai peran baca-saja tanpa EXECUTE fungsi privat, jadi peran
+  // dibuktikan lewat kolom pemilik toko dan keanggotaan, bukan RPC.
   const rows = sql(`SELECT s.id AS store, u.id AS owner, e.user_id AS cashier, d.id AS device,
       EXISTS (SELECT FROM supabase_migrations.schema_migrations WHERE version='${version}') AS migrated
     FROM public.stores s
     JOIN auth.users u ON u.id=s.owner_id
     JOIN public.employees e ON e.store_id=s.id AND e.name='Kasir A QA Laci Bersama' AND e.is_active
+    JOIN public.store_members sm ON sm.store_id=s.id AND sm.user_id=e.user_id
+      AND sm.role='cashier' AND sm.is_active
     JOIN public.registered_devices d ON d.store_id=s.id AND d.name='Perangkat QA Laci Bersama'
       AND d.revoked_at IS NULL AND d.token_hash='${digest(token)}'
     WHERE s.name='QA Laci Bersama' AND s.is_active AND s.onboarding_state='ready'
       AND lower(u.email)='${ownerEmail}' AND u.email_confirmed_at IS NOT NULL
       AND u.raw_user_meta_data->>'qa_fixture'='h3r_shared_register'
-      AND public.private_store_role_of(s.id,u.id)='owner'
-      AND public.private_store_role_of(s.id,e.user_id)='cashier'
       AND (SELECT count(*) FROM public.user_pins p WHERE p.user_id IN (u.id,e.user_id)
         AND NOT p.must_change AND (p.locked_until IS NULL OR p.locked_until <= now()))=2`);
   check(rows.length === 1, 'Toko, aktor, PIN siap, atau hash perangkat QA tidak cocok.');

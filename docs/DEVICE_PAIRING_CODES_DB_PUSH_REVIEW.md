@@ -128,3 +128,7 @@ normalisasi LF sama, sesuai tabel di atas. Baseline baca-saja tersimpan di
 
 Pemeriksaan suite hosted yang ada tidak menemukan pencocokan persis CHECK
 kind atau isi `register_device`. Regresi H2 dan PK-06c menguji perilaku RPC.
+
+Dry-run baca-saja tidak boleh memanggil fungsi privat: peran `supabase db
+query` tidak punya EXECUTE untuk `private_store_role_of`. Peran fixture
+karena itu dibuktikan lewat `stores.owner_id` dan `store_members`.
