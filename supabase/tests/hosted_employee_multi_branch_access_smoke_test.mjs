@@ -14,6 +14,8 @@
 //   e. K27: peran berubah serempak di A dan B; Manajer yang hanya memegang A ditolak 42501.
 //   f. deactivate-employee menonaktifkan A & B dan mencabut sesi; activate memulihkan.
 //   g. audit log mencatat perubahan akses dengan branches_granted/branches_revoked.
+//   g2. login serentak lintas cabang A/B 5 putaran: tanpa sesi yatim, tanpa dua
+//       cabang hidup bersamaan, 500/40P01 dilaporkan apa adanya.
 //   h. cleanup fixture QA (cabang, perangkat, karyawan, sesi, bucket) selesai.
 //
 // Tidak ada PIN/hash/token/email yang dicetak. Bukti berupa status, kode, count.
@@ -471,6 +473,52 @@ async function exercise(qa) {
       Array.isArray(row.detail?.branches_revoked) && row.detail.branches_revoked.includes(branch.id));
     check(granted && revoked, 'Audit branches_granted/branches_revoked tidak lengkap.');
   });
+
+  await runCase('g2. login serentak lintas cabang A/B, 5 putaran', async () => {
+    // Sesi lama di kedua perangkat: login berurutan dulu, lalu balapan.
+    await loginDevice(fixture.device, qa.deviceToken, cashier.userId, defaultEmployeePin,
+      fixture.store, 'g2 sesi lama A');
+    await loginDevice(devB1.id, devB1.token, cashier.userId, defaultEmployeePin,
+      branch.id, 'g2 sesi lama B');
+    for (let round = 1; round <= 5; round++) {
+      const [left, right] = await Promise.all([
+        edgeCall('device-login', {
+          device_token: qa.deviceToken, employee_id: cashier.userId, pin: defaultEmployeePin,
+        }),
+        edgeCall('device-login', {
+          device_token: devB1.token, employee_id: cashier.userId, pin: defaultEmployeePin,
+        }),
+      ]);
+      const pair = [
+        { res: left, deviceId: fixture.device, label: 'A' },
+        { res: right, deviceId: devB1.id, label: 'B' },
+      ];
+      const statuses = pair.map(({ res }) => res.status);
+      const serverErrors = pair
+        .filter(({ res }) => res.status >= 500 || res.data?.code === '40P01')
+        .map(({ res, label }) => `${label}:${res.status}${res.data?.code ? `/${res.data.code}` : ''}`);
+      const created = pair
+        .filter(({ res }) => res.ok)
+        .map(({ res, deviceId, label }) =>
+          remember(res.data, cashier.userId, deviceId, `g2 putaran ${round} ${label}`));
+      const alive = created.filter((session) => bindingActive(session));
+      const orphans = created.filter((session) => !bindingExists(session));
+      const live = sql(`SELECT d.store_id, count(*)::int AS c
+        FROM auth.sessions a
+        JOIN public.registered_device_sessions r ON r.session_id=a.id AND r.revoked_at IS NULL
+        JOIN public.registered_devices d ON d.id=r.device_id
+        WHERE a.user_id='${cashier.userId}' AND d.store_id IN ('${fixture.store}','${branch.id}')
+        GROUP BY d.store_id`);
+      const liveBranches = live.filter((row) => row.c > 0).length;
+      console.log(`   g2 putaran ${round}: status=${statuses.join('/')} ` +
+        `500/40P01=${serverErrors.join(',') || 'tidak'} bertahan+binding=${alive.length}/${created.length} ` +
+        `yatim=${orphans.length} cabang-hidup=${liveBranches}`);
+      check(orphans.length === 0, `g2 putaran ${round}: sesi yatim tanpa binding.`);
+      check(liveBranches <= 1, `g2 putaran ${round}: dua cabang hidup bersamaan.`);
+      check(statuses.every((status) => status !== 429), `g2 putaran ${round}: kena batas laju 429.`);
+    }
+    console.log('   g2 selesai: 5 putaran x 2 login = 10, plus 2 sesi lama; tanpa 429.');
+  });
 }
 
 function recordBuckets() {
@@ -584,10 +632,13 @@ async function cleanup(resolvedBranchId) {
     (SELECT count(*) FROM public.employee_branch_assignments WHERE employee_id IN (${employeeIds})) AS assignments,
     (SELECT count(*) FROM public.pin_proofs WHERE id IN (${proofList})) AS pin_proofs,
     (SELECT count(*) FROM public.registered_device_sessions WHERE session_id IN (${sessionIds})) AS bindings,
+    (SELECT count(*) FROM public.registered_devices WHERE store_id=${branchId ? `'${branchId}'` : 'NULL'}) AS branch_devices,
+    (SELECT count(*) FROM public.registered_device_sessions WHERE device_id IN
+      (SELECT id FROM public.registered_devices WHERE store_id=${branchId ? `'${branchId}'` : 'NULL'})) AS branch_bindings,
     (SELECT count(*) FROM auth.sessions WHERE user_id IN (${userIds}) OR id IN (${sessionIds})) AS sessions`);
   console.log(`Sisa cleanup ${JSON.stringify(remaining)}`);
   check(errors.length === 0 && Object.values(remaining).every((value) => Number(value) === 0),
-  `Cleanup belum bersih (${[...new Set(errors)].join(', ') || 'lihat hitungan sisa'}).`);
+    `Cleanup belum bersih (${[...new Set(errors)].join(', ') || 'lihat hitungan sisa'}).`);
 }
 
 let stopping = false;
