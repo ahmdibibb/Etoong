@@ -29,6 +29,8 @@ const tokens = new Set();
 let fixture, owner, runStarted, bucketBaseline, pairBaseline, lastPairWindow;
 let step = 'preflight';
 let pairRequests = 0;
+let windowWaits = 0;
+let runBegan = 0;
 
 class SmokeError extends Error {}
 function check(condition, message) {
@@ -64,7 +66,7 @@ function loadKeys() {
   process.env[serviceKey] = service;
 }
 
-async function request(path, { method = 'POST', body, raw, actor, service = false } = {}) {
+async function request(path, { method = 'POST', body, raw, actor, service = false, headers = {} } = {}) {
   const key = process.env[service ? serviceKey : anonKey];
   const jwt = actor?.jwt ?? (service ? key : undefined);
   const payload = raw ?? (body === undefined ? undefined : JSON.stringify(body));
@@ -75,6 +77,7 @@ async function request(path, { method = 'POST', body, raw, actor, service = fals
       ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
       ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
       Prefer: 'return=representation',
+      ...headers,
     },
     body: payload,
     signal: AbortSignal.timeout(30_000),
@@ -142,9 +145,43 @@ function remember(auth, user, device = null) {
   check(typeof jwt === 'string' && jwt.split('.').length === 3, 'Sesi QA tidak tersedia.');
   const claims = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
   check(claims.sub === user, 'Sesi QA tidak cocok dengan aktor.');
-  const session = { jwt, user, device, id: uuid(claims.session_id), amr: claims.amr ?? [] };
+  const session = {
+    jwt, user, device, id: uuid(claims.session_id), amr: claims.amr ?? [],
+    refreshToken: typeof auth?.refresh_token === 'string' ? auth.refresh_token : null,
+    closed: false,
+  };
   sessions.push(session);
   return session;
+}
+
+function claimsOf(jwt) {
+  return JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
+}
+
+async function refreshOwner() {
+  check(owner?.refreshToken, 'Refresh token Pemilik tidak tersedia.');
+  const sub = owner.user;
+  const auth = ok(await request('/auth/v1/token?grant_type=refresh_token',
+    { body: { refresh_token: owner.refreshToken } }), 'refresh sesi Pemilik');
+  check(typeof auth?.access_token === 'string' && auth.access_token.split('.').length === 3 &&
+    claimsOf(auth.access_token).sub === sub, 'Subjek berubah setelah refresh sesi Pemilik.');
+  check(typeof auth?.refresh_token === 'string', 'Refresh token baru tidak diterbitkan.');
+  owner.jwt = auth.access_token;
+  owner.refreshToken = auth.refresh_token;
+  return owner;
+}
+
+async function closeSession(actor, label) {
+  if (!actor || actor.closed) return;
+  const [row] = sql(`SELECT EXISTS (SELECT FROM auth.sessions
+    WHERE id='${actor.id}' AND user_id='${actor.user}') AS present`);
+  if (row.present) ok(await request('/auth/v1/logout?scope=local', { actor }), `logout ${label}`);
+  if (actor.device) {
+    ok(await remove('registered_device_sessions', {
+      session_id: eq(actor.id), device_id: eq(actor.device), user_id: eq(actor.user),
+    }), `hapus binding ${label}`);
+  }
+  actor.closed = true;
 }
 
 async function deviceLogin(user, pin, token) {
@@ -181,9 +218,9 @@ const audit = (target) => sql(`SELECT action, detail FROM public.store_activity_
 const auditsOf = (id, action) => audit(id).filter((row) => row.action === action);
 const pass = (label) => console.log(`PASS ${label}`);
 
-async function pairing(raw) {
+async function pairing(raw, headers) {
   pairRequests++;
-  return request('/functions/v1/device-pair', { raw });
+  return request('/functions/v1/device-pair', { raw, headers });
 }
 const redeem = (code, tokenHash) => pairing(JSON.stringify({ code, device_token_hash: tokenHash }));
 function invalid(response) {
@@ -230,9 +267,11 @@ function windowState() {
 }
 
 async function pairGroup(label, count, exercise) {
+  await refreshOwner();
   let current = windowState();
   if (current.slot === lastPairWindow || current.hits !== 0 || current.remaining < 180) {
     console.log(`Menunggu jendela pairing berikutnya: ${label}.`);
+    windowWaits++;
     await wait(Math.ceil(current.remaining * 1000) + 2000);
     current = windowState();
   }
@@ -290,6 +329,9 @@ async function exercise({ password, ownerPin, cashierPin, token }) {
   denied(await list(cashier), '42501', 'Hanya Pemilik yang boleh melihat kode pasang');
   denied(await revoke(cashier, first.id), '42501', 'Kode pasang tidak dapat dicabut');
   pass(step);
+
+  await closeSession(cashier, 'Kasir sesi perangkat');
+  await closeSession(deviceOwner, 'Pemilik sesi perangkat');
 
   step = 'd. lima kode aktif';
   const pool = [first];
@@ -359,7 +401,24 @@ async function exercise({ password, ownerPin, cashierPin, token }) {
     'Penolakan mengubah kode aktif atau membuat perangkat tambahan.');
     pass(step);
   });
-  console.log('SKIP i. Atribusi IP bergantung pada normalisasi header oleh gateway; belum diverifikasi di hosted.');
+  step = 'i. X-Forwarded-For palsu';
+  const spoofBody = JSON.stringify({ code: 'invalid-format', device_token_hash: '0'.repeat(64) });
+  await pairGroup('i', 3, async () => {
+    invalid(await pairing(spoofBody));
+    invalid(await pairing(spoofBody, { 'X-Forwarded-For': '203.0.113.10' }));
+    invalid(await pairing(spoofBody, { 'X-Forwarded-For': '198.51.100.20' }));
+    const newKeys = sharedBuckets()
+      .filter((row) => row.kind === 'pair_ip' && !pairBaseline.has(bucketId(row)));
+    if (newKeys.length === 1 && newKeys[0].count === 3) {
+      pass('i. gateway menormalkan X-Forwarded-For menjadi satu kunci');
+    } else if (newKeys.length > 1) {
+      console.log('TEMUAN KEAMANAN: X-Forwarded-For dapat dipalsukan');
+      pass('i. X-Forwarded-For terpecah menjadi beberapa kunci');
+    } else {
+      check(false, `Bucket pair_ip tak terduga: ${newKeys.length} kunci, hitungan ${newKeys[0]?.count}.`);
+    }
+  });
+
   step = 'j. batas IP';
   await pairGroup('j', 6, async () => {
     const hash = digest(newToken());
@@ -377,6 +436,7 @@ async function cleanup() {
   const attempt = async (label, run) => {
     try { await run(); } catch { errors.push(label); }
   };
+  if (owner) await attempt('refresh Owner sebelum cleanup', refreshOwner);
   await attempt('temukan kode run', async () => {
     // A create can commit even when the client does not receive its response.
     for (const { id } of sql(`SELECT id FROM public.device_pairing_codes WHERE store_id='${fixture.store}'
@@ -396,16 +456,8 @@ async function cleanup() {
   }
 
   for (const actor of [...sessions].reverse()) {
-    await attempt('logout sesi', async () => {
-      const [row] = sql(`SELECT EXISTS (SELECT FROM auth.sessions
-        WHERE id='${actor.id}' AND user_id='${actor.user}') AS present`);
-      if (row.present) ok(await request('/auth/v1/logout?scope=local', { actor }), 'logout QA');
-    });
-    if (actor.device) {
-      await attempt('hapus binding', async () => ok(await remove('registered_device_sessions', {
-        session_id: eq(actor.id), device_id: eq(actor.device), user_id: eq(actor.user),
-      }), 'hapus binding'));
-    }
+    if (actor.closed) continue;
+    await attempt('logout sesi', () => closeSession(actor, 'sesi QA'));
   }
 
   for (const row of qaBuckets()) {
@@ -470,6 +522,8 @@ try {
     check(deployed.some(({ slug, status, verify_jwt }) => slug === 'device-pair' &&
       status === 'ACTIVE' && verify_jwt === false), 'device-pair belum aktif dengan verify_jwt=false.');
     loadKeys();
+    runBegan = Date.now();
+    console.log('Perkiraan durasi: maks 4 jendela pairing ditunggu (e/f/h, g, i, j), masing-masing <=900 dtk, total <=60 mnt ditambah waktu uji.');
     try {
       await exercise(qa);
     } finally {
@@ -485,6 +539,9 @@ try {
   console.error(`FAIL ${step}: ${error instanceof SmokeError ? error.message : 'Operasi smoke gagal.'}`);
   process.exitCode = 1;
 } finally {
+  if (runBegan) {
+    console.log(`Durasi sebenarnya ${Math.round((Date.now() - runBegan) / 1000)} dtk; jendela ditunggu ${windowWaits}.`);
+  }
   delete process.env[anonKey];
   delete process.env[serviceKey];
   rmSync(workdir, { recursive: true, force: true });

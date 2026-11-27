@@ -87,11 +87,19 @@ D3 dan K7 tetap berlaku: tidak ada register yang dipasang di data perangkat.
 5. Pastikan permintaan berformat salah ikut dihitung dan percobaan IP ke-6
    mendapat 429 dengan field `retry_after` di body. `toResponse` membentuk
    JSON, lalu `createPublicEdge` turut mengisi header `Retry-After`.
-   Jalankan kelompok e/f/h, g, lalu j pada tiga jendela alami, dengan
-   `pair_global` masing-masing 4, 5, dan 6 hit. Review sumber menemukan
-   `device-pair` dan `device-login` sama-sama mengutamakan entri pertama
-   `X-Forwarded-For`. Keamanannya bergantung pada normalisasi di gateway;
-   perilaku gateway belum terverifikasi.
+   Jalankan kelompok e/f/h, g, i, lalu j pada empat jendela alami, dengan
+   `pair_global` masing-masing 4, 5, 3, dan 6 hit. Sesi Pemilik di-refresh
+   (`grant_type=refresh_token`) sebelum tiap kelompok dan sebelum cleanup;
+   klaim `sub` dicocokkan. Sesi perangkat Pemilik dan Kasir (kasus b dan c)
+   langsung di-logout dan binding-nya dihapus setelah kasus c.
+   Kasus i mengirim tiga `invalid-format` pada satu jendela: tanpa header,
+   dengan `X-Forwarded-For: 203.0.113.10`, dan `198.51.100.20`. Satu kunci
+   `pair_ip` berhitungan 3 berarti gateway menormalkan header (PASS). Lebih
+   dari satu kunci dicetak sebagai `TEMUAN KEAMANAN: X-Forwarded-For dapat
+   dipalsukan` tanpa nilai kunci, lalu smoke lanjut tanpa FAIL. Review
+   sumber menemukan `device-pair` dan `device-login` sama-sama mengutamakan
+   entri pertama `X-Forwarded-For`; keamanan bergantung pada normalisasi
+   gateway.
 6. Sebagai Pemilik QA, cabut kode aktif dari run lewat `revoke_pairing_code`.
    Logout sesi uji dan hapus binding, perangkat hasil tukar, bucket
    store/perangkat baru milik QA, serta audit dengan target ID dari run
