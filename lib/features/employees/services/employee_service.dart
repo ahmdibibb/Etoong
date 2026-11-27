@@ -1,9 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/supabase_config.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
 import '../../pin/repositories/pin_repository.dart';
 import '../models/team_member.dart';
+
+class EmployeeBranchAccessException implements Exception {
+  const EmployeeBranchAccessException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 final employeeServiceProvider = Provider<EmployeeService>((ref) {
   return EmployeeService(pinRepository: PinRepository());
@@ -14,10 +25,13 @@ final employeeServiceProvider = Provider<EmployeeService>((ref) {
 /// Akun Auth tidak pernah dibuat dari client; Edge Function memakai service role
 /// dan RPC server memeriksa izin `staff.manage` serta batas peran.
 class EmployeeService {
-  EmployeeService({required PinRepository pinRepository})
-    : _pinRepository = pinRepository;
+  EmployeeService({
+    required PinRepository pinRepository,
+    SupabaseClient? client,
+  }) : _pinRepository = pinRepository,
+       _client = client ?? SupabaseConfig.client;
 
-  final _client = SupabaseConfig.client;
+  final SupabaseClient _client;
   final PinRepository _pinRepository;
 
   Future<List<TeamMember>> listTeam(String storeId) async {
@@ -70,12 +84,24 @@ class EmployeeService {
         'initial_pin': initialPin,
     });
     if (branchIds.any((id) => id != storeId)) {
-      await updateAccess(
-        storeId: storeId,
-        employeeId: employeeId,
-        role: role,
-        branchIds: branchIds,
-      );
+      try {
+        await updateAccess(
+          storeId: storeId,
+          employeeId: employeeId,
+          role: role,
+          branchIds: branchIds,
+        );
+      } catch (error) {
+        final message = errorCode(error) == '42501'
+            ? 'Karyawan dibuat di cabang ini, tetapi Anda tidak berizin '
+                  'mengatur cabang tambahan.'
+            : isNetworkError(error)
+            ? 'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal '
+                  'karena koneksi terputus. Simpan lagi untuk mengulang.'
+            : 'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal '
+                  'disimpan. Simpan lagi untuk mengulang.';
+        throw EmployeeBranchAccessException(message);
+      }
     }
   }
 

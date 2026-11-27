@@ -581,6 +581,47 @@ penukaran. RLS aktif; role API tidak punya hak tabel langsung.
 
 Lihat [bukti Fase B](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b).
 
+### Karyawan di beberapa cabang (H6a)
+
+`20261202000000_phase2_28_employee_multi_branch_access.sql` terverifikasi lokal di
+Fase A (tanpa perubahan Edge Function). Menghapus guard satu cabang untuk peran
+Kasir dan menyelaraskan akses cabang melalui `store_members`:
+
+- `private_sync_employee_branch_access(uuid)`: fungsi privat (`REVOKE ALL` dari
+  `PUBLIC`, `anon`, `authenticated`, `service_role`) yang mengaktifkan
+  `store_members` di setiap `employee_branch_assignments` aktif sesuai peran
+  cabang asal (untuk karyawan internal aktif) dengan `invited_by = NULL`
+  (sinkronisasi sistem, bukan undangan pengguna) dan menonaktifkan cabang lain
+  yang penugasannya dicabut. Baris Pemilik (`stores.owner_id` / peran `owner`)
+  dan akun non-internal tidak pernah disentuh. Mengembalikan array cabang yang
+  dicabut (K25).
+- `private_revoke_user_device_sessions(uuid, uuid[], uuid)`: fungsi privat
+  (`REVOKE ALL` dari `PUBLIC`, `anon`, `authenticated`, `service_role`) untuk
+  mencabut sesi perangkat pengguna pada daftar cabang tertentu (`auth.sessions`
+  best-effort dan `registered_device_sessions.revoked_at`).
+- `upsert_store_member(text, text)`, `create_employee_account` (12-arg),
+  `activate_employee_account(uuid, uuid, uuid)`, dan
+  `update_employee_access(uuid, uuid, text, uuid[])`: dibuat ulang dari versi
+  terakhir tanpa pembatasan Kasir satu cabang. Jika `update_employee_access`
+  mengubah peran (`v_new_role` tidak NULL dan berbeda dari `v_target_role`),
+  pemanggil wajib memegang `staff.manage` di seluruh cabang asal, penugasan
+  aktif, dan cabang tujuan — termasuk saat `p_branch_ids` NULL (K27).
+  `update_employee_access` dan `activate_employee_account` memanggil
+  `private_sync_employee_branch_access`; pencabutan cabang di
+  `update_employee_access` langsung mencabut sesi perangkat di cabang tersebut
+  (K25; laci terbuka tetap ada) serta mencatat `branches_granted` dan
+  `branches_revoked` di audit.
+- `deactivate_employee_account(uuid, uuid, uuid)`: menonaktifkan `store_members`
+  pengguna di seluruh cabang (kecuali baris Pemilik) dan mencabut sesi
+  perangkatnya di seluruh cabang.
+- `private_device_bind_session(uuid, uuid, uuid)`: setelah binding berhasil,
+  mencabut sesi perangkat pengguna yang sama pada perangkat milik cabang **lain**
+  (K24), tanpa menyentuh perangkat lain di cabang yang sama. Berlaku untuk
+  semua akun termasuk Pemilik.
+- Backfill K23 idempoten menyinkronkan penugasan multi-cabang yang sudah ada.
+  Laci terbuka di cabang lain tidak menghalangi Buka Kasir di cabang perangkat
+  (K26). Lihat [paket review H6a](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md).
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

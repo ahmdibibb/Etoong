@@ -98,21 +98,26 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
     String? employeeNumber,
     String? contactEmail,
   }) async {
-    await ref
-        .read(employeeServiceProvider)
-        .createEmployee(
-          storeId: _requireStore(),
-          employeeId: employeeId,
-          fullName: fullName,
-          role: role,
-          initialPin: initialPin,
-          actorPin: actorPin,
-          branchIds: branchIds,
-          position: position,
-          phone: phone,
-          employeeNumber: employeeNumber,
-          contactEmail: contactEmail,
-        );
+    try {
+      await ref
+          .read(employeeServiceProvider)
+          .createEmployee(
+            storeId: _requireStore(),
+            employeeId: employeeId,
+            fullName: fullName,
+            role: role,
+            initialPin: initialPin,
+            actorPin: actorPin,
+            branchIds: branchIds,
+            position: position,
+            phone: phone,
+            employeeNumber: employeeNumber,
+            contactEmail: contactEmail,
+          );
+    } on EmployeeBranchAccessException {
+      await _refreshAfterChange();
+      rethrow;
+    }
     await _refreshAfterChange();
   }
 
@@ -122,11 +127,14 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
     required String? phone,
     required String? employeeNumber,
     required String? contactEmail,
+    String? storeId,
   }) async {
     await ref
         .read(employeeServiceProvider)
         .updateProfile(
-          storeId: _requireStore(),
+          storeId: (storeId != null && storeId.isNotEmpty)
+              ? storeId
+              : _requireStore(),
           employeeId: employeeId,
           position: position,
           phone: phone,
@@ -156,11 +164,14 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
     required String employeeId,
     required String role,
     required List<String> branchIds,
+    String? storeId,
   }) async {
     await ref
         .read(employeeServiceProvider)
         .updateAccess(
-          storeId: _requireStore(),
+          storeId: (storeId != null && storeId.isNotEmpty)
+              ? storeId
+              : _requireStore(),
           employeeId: employeeId,
           role: role,
           branchIds: branchIds,

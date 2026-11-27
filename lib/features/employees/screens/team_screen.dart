@@ -234,6 +234,7 @@ class _TeamBody extends ConsumerWidget {
           phone: values.phone,
           employeeNumber: values.employeeNumber,
           contactEmail: values.contactEmail,
+          storeId: member.homeStoreId,
         ),
       ),
     );
@@ -411,6 +412,7 @@ class _TeamBody extends ConsumerWidget {
             employeeId: employeeId,
             role: values.role,
             branchIds: values.branchIds,
+            storeId: member.homeStoreId,
           ),
     );
   }
@@ -494,30 +496,28 @@ class _AccessDialogState extends State<_AccessDialog> {
                   )
                   .toList(),
             ),
-            if (_role == 'cashier' && _branchIds.length > 1)
-              const Padding(
-                padding: EdgeInsets.only(top: AppTheme.spacingSm),
-                child: Text(
-                  'Kasir hanya boleh memiliki satu branch aktif',
-                  style: TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
-                ),
-              ),
+            const SizedBox(height: AppTheme.spacingSm),
+            const Text(
+              'Satu PIN berlaku di semua cabang yang dipilih.',
+              key: Key('access-branch-helper'),
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
           ],
         ),
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () => Navigator.pop(context),
           child: const Text('Batal'),
         ),
         FilledButton(
           key: const Key('access-submit'),
-          onPressed: _role == 'cashier' && _branchIds.length > 1
-              ? null
-              : () => Navigator.pop(
-                  context,
-                  _AccessValues(_role, _branchIds.toList()),
-                ),
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => Navigator.pop(
+            context,
+            _AccessValues(_role, _branchIds.toList()),
+          ),
           child: const Text('Simpan'),
         ),
       ],

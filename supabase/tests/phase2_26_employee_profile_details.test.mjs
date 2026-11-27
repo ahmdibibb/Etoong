@@ -214,7 +214,11 @@ test('update menjaga hak peran, cabang dan diri sendiri, serta mencatat nama fie
 });
 
 test('backfill memakai tahun migration dan urutan created_at lalu ID; 4 baris terisi', async () => {
-  const { db: prior } = await createPhase2Database({ skipFiles: [migration] });
+  // phase2_28 mendefinisikan ulang create_employee_account (12-arg); lewati agar
+  // replay migration historis phase2_26 berjalan pada state pra-phase2_26.
+  const { db: prior } = await createPhase2Database({
+    skipFiles: [migration, '20261202000000_phase2_28_employee_multi_branch_access.sql'],
+  });
   try {
     const a = await fixture(prior, '72', 'Boga');
     const b = await fixture(prior, '73', 'Boga');

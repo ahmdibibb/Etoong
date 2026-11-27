@@ -90,6 +90,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261129000000_phase2_25_register_opener_guard.sql',
     '20261130000000_phase2_26_employee_profile_details.sql',
     '20261201000000_phase2_27_device_pairing_codes.sql',
+    '20261202000000_phase2_28_employee_multi_branch_access.sql',
   ];
   assert.deepEqual(files, expected);
 

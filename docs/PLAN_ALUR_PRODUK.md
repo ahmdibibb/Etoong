@@ -81,7 +81,7 @@ ID task memakai format `H1.T3`. Sebut ID ini di laporan.
 | K14 | [PO, 25 November 2026] Pengecualian kata sandi K3 berlaku untuk seluruh usaha: bila usaha sudah punya perangkat aktif di cabang mana pun, perangkat baru di cabang lain tetap butuh kata sandi segar. Diimplementasi lokal di H2. | 3.3 |
 | K4 | [PO, 25 November 2026] Setelah perangkat terhubung, tutup sesi email lalu buka Pilih Karyawan + PIN. Diimplementasi lokal di H2. | 3.3 |
 | K15 | [PO, 25 November 2026] Sesi yang dipulihkan saat aplikasi dibuka di perangkat bertoken langsung terkunci. Saat offline, tunggu online untuk membuka kunci. Login baru dan sesi tanpa token tidak ikut dikunci. | 3.5 |
-| D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dengan PIN yang sama. Server masih membatasi Kasir ke satu cabang. Belum diimplementasi; dikerjakan di H6a. | 4.1, 12 |
+| D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dengan PIN yang sama (`K22`–`K26`). Diimplementasi lokal di H6a (Fase A). | 4.1, 12 |
 | K2 | [PO, 25 November 2026] Baris `user_pins` lama tidak ditandai PIN bawaan; semua baris lama `is_default = false`. Belum diimplementasi; dikerjakan di H1. | 7 |
 | K13 | [PO, 25 November 2026] Setelah reset, pengguna masuk dengan PIN hasil reset lalu langsung mengikuti gate `needsPinChange` ke `/change-pin`, tanpa pengingat Ganti/Nanti. Gate dikerjakan di H1b. | 3.4, 3.7 |
 | — | [PO, 25 November 2026] Uji PK-06b.T7 diganti: Owner lama tanpa PIN mendapat PIN bawaan tanpa menimpa PIN yang sudah ada. Jalur cadangan diuji terpisah bila dipertahankan. Uji hosted hanya setelah izin PO. Belum diimplementasi; dikerjakan di H1. | 6 |
@@ -110,7 +110,7 @@ P0.T1 menyelaraskan Blueprint dan PRD dengan keputusan ini. Perilaku saat ini ti
 | Owner membuat PIN sendiri di `/set-pin` saat setup | PK-05b.T6 | D9b: Owner otomatis 123456 |
 | Perangkat didaftarkan manual oleh Pemilik dengan kata sandi | master plan bagian 3, PK-06c.T1 | D12: terhubung otomatis setelah setup atau Masuk (H2), dan kode pasang (H5) |
 | Pergantian orang mensyaratkan tutup kasir atau izin pengawas | H3, D18 C dan K5 | D20: sesi pengguna dan laci dipisahkan. K15 tetap berlaku. |
-| Kasir hanya boleh ditugaskan di satu cabang (D-08) | PK-06b | D15 (H6a); batas server tetap berlaku sampai H6a |
+| Kasir hanya boleh ditugaskan di satu cabang (D-08) | PK-06b | D15 (H6a); diimplementasi lokal (`verified locally`) di H6a Fase A |
 
 ---
 
@@ -445,13 +445,13 @@ lulus. Build aplikasi masih menunggu rilis.
 
 **Tujuan:** satu Kasir dengan satu PIN bisa bertugas di beberapa cabang.
 **Draf:** 4.1, 12 (D15).
-**Keputusan PO:** D15 sudah diputuskan.
+**Keputusan PO:** D15, K22–K26 sudah diputuskan.
 
-- [ ] **H6a.T1** Cari semua penegakan "Kasir hanya boleh memiliki satu branch aktif" di versi fungsi terakhir. Tempat yang diketahui: `phase2_14_role_enforcement.sql:149`, `phase2_15_employee_accounts.sql:186, 624, 856, 1178`. Migration `phase2_25_cashier_multi_branch` mendefinisikan ulang fungsi-fungsi itu tanpa batas tersebut.
-- [ ] **H6a.T2** Pastikan daftar nama perangkat, `device-login`, dan `private_device_align_store` memakai penugasan per cabang, sehingga Kasir masuk ke cabang perangkat, bukan cabang lain.
-- [ ] **H6a.T3** Form karyawan (`team_member_form.dart`, `team_screen.dart:395`): pilihan cabang untuk Kasir tidak lagi dikunci ke satu.
-- [ ] **H6a.T4** Test PGlite: Kasir di dua cabang, masuk di perangkat masing-masing, shift per cabang (bergantung pada H4). Test Flutter dan layout untuk form.
-- [ ] **H6a.T5** Dokumen (Blueprint D-08) dan paket review `db push`.
+- [x] **H6a.T1** Cari semua penegakan "Kasir hanya boleh memiliki satu branch aktif" di versi fungsi terakhir (`phase2_15_employee_accounts.sql:186, 856, 1178`, `phase2_26_employee_profile_details.sql:222`). Migration `20261202000000_phase2_28_employee_multi_branch_access.sql` mendefinisikan ulang fungsi-fungsi tersebut tanpa batas Kasir satu cabang, menambah sinkronisasi `store_members` (`K22`), backfill idempoten (`K23`), pencabutan sesi perangkat lintas cabang (`K24`) & saat cabang dicabut (`K25`), dan menonaktifkan seluruh cabang saat akun dinonaktifkan.
+- [x] **H6a.T2** Pastikan daftar nama perangkat, `device-login`, dan `private_device_align_store` memakai penugasan per cabang via `store_members`, sehingga Kasir masuk ke cabang perangkat, `profiles.store_id` menjadi B, dan K24/K26 berlaku tanpa mengubah Edge Function.
+- [x] **H6a.T3** Form karyawan (`team_member_form.dart`, `team_screen.dart`, `team_providers.dart`, `employee_service.dart`): pilihan cabang untuk Kasir dibuka dengan teks bantu `"Satu PIN berlaku di semua cabang yang dipilih."`, pesan galat langkah kedua jelas, dan `Ubah peran & cabang` memakai `homeStoreId`.
+- [x] **H6a.T4** Test PGlite (`phase2_28_employee_multi_branch_access.test.mjs`, pembaruan 3 test di `phase2_15`): Kasir di dua cabang, K24, K25, K26, ubah peran, nonaktif/aktif, backfill. Test Flutter (`team_screen_test.dart`, `employee_pin_payload_test.dart`) dan layout (`team_member_form_multi_branch_layout_test.dart`: 36 kombinasi HP/tablet).
+- [x] **H6a.T5** Dokumen (`PRODUCT_BLUEPRINT.md`, `ALUR_PRODUK.md`, `DATABASE.md`, `QUALITY.md`, `PLAN_ALUR_PRODUK.md`) dan paket review [`EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md`](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md). (Catatan test hosted `hosted_pk06b_smoke_test.mjs` test 9a & invariant 2 disesuaikan; tidak dijalankan di Fase A).
 
 ---
 
@@ -571,6 +571,12 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K20 | Berapa kode aktif dan berapa lama? | Lima per cabang. | Kode lama perlu dicabut jika kuota penuh. | H5a | PO, 27 Nov 2026: maksimal lima aktif per cabang, berlaku 48 jam (D16), sekali pakai. |
 | K21 | Bagaimana kode ditampilkan dan diketik? | Dua kelompok tiga karakter. | Klien perlu menormalkan input. | H5a | PO, 27 Nov 2026: tampil `ABC-DEF`, terima tanpa membedakan kapital, spasi dan tanda hubung diabaikan. |
 | D15 | Kasir boleh di lebih dari satu cabang? | Ya, dengan PIN yang sama | Mengubah aturan D-08 yang dikunci di PK-06b | H6a | PO, 25 Nov 2026: sesuai usulan |
+| K22 | Apakah penugasan cabang memberi akses cabang untuk semua peran internal? | Sinkronkan `store_members` di setiap `employee_branch_assignments` aktif sesuai peran cabang asal; satu orang satu peran | Perubahan peran di cabang asal langsung berlaku di semua cabang tugas | H6a | PO: disetujui (D15/H6a) — penugasan cabang = akses cabang, disinkronkan lewat migration |
+| K23 | Bagaimana akses untuk penugasan cabang lama yang sudah ada sebelum H6a? | Backfill idempoten di migration melalui `private_sync_employee_branch_access` | Menimpa peran cabang lain yang berbeda ke peran cabang asal (non-owner) | H6a | PO: disetujui — diberi akses lewat backfill idempoten di migration |
+| K24 | Apa dampak login via `device-login` di cabang X terhadap sesi pengguna di cabang lain? | Akhiri sesi perangkat orang itu di cabang LAIN; perangkat lain di cabang yang sama tetap | Berlaku juga untuk Pemilik bila memakai PIN di perangkat | H6a | PO: disetujui — berlaku termasuk untuk Pemilik |
+| K25 | Apa dampak mencabut cabang dari seorang karyawan terhadap sesi dan lacinya? | Akhiri sesi perangkatnya di cabang itu; laci terbuka tetap ada | Laci terbuka ditutup oleh Manajer/Pemilik | H6a | PO: disetujui — langsung cabut sesi cabang itu, laci terbuka tetap ada |
+| K26 | Apakah laci terbuka di cabang A menghalangi Buka Kasir di cabang B? | Tidak (konsisten dengan D20/K17 per laci) | Satu orang bisa punya laci terbuka di dua cabang sekaligus | H6a | PO: disetujui — tidak menghalangi Buka Kasir di cabang lain |
+| K27 | Siapa yang boleh mengubah peran karyawan multi-cabang? | Mengubah peran membutuhkan `staff.manage` di **semua** cabang tempat karyawan itu bertugas (termasuk saat daftar cabang tidak dikirim) | Manajer yang tidak memegang semua cabang tugas harus meminta Pemilik atau Manajer lintas cabang untuk mengubah peran | H6a | PO, 27 Nov 2026: disetujui — mengubah peran harus punya `staff.manage` di semua cabang tempat orang itu bertugas |
 | D5 | Cabang baru boleh beda jenis usaha? | Boleh, default sama | — | H6b | |
 | D6 | Salin katalog ke cabang baru? | Ya, opsional | — | H6b | |
 | K9 | Apa saja yang disalin dari katalog? | Kategori, produk, harga, status aktif. Stok tidak | Cabang baru mulai dengan stok 0 | H6b | |
@@ -625,7 +631,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H3R-e | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate lokal](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci): 1.500 lulus, 18 dilewati; layout kunci 48/48 | n/a | 27 November 2026 | Fase A Flutter. Masuk, kunci, dan ganti karyawan memakai satu panel. Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
 | H5a | Deployed ke Etoong Dev (migration + Edge `device-pair`); build aplikasi menunggu rilis | [Gate Fase B](QUALITY.md#h5a-fase-b-27-november-2026): smoke hosted a–j lulus, 8 suite regresi lulus | Ya, `20261201000000` | 27 November 2026 | Edge `device-pair` v1 aktif `verify_jwt=false`; kasus i membuktikan gateway menormalkan `X-Forwarded-For`. [Paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b). |
 | H5b | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate dan matriks layout](QUALITY.md#h5b-kode-pasang-flutter) | n/a | 27 November 2026 | Fase A Flutter. Migration H5 dan `device-pair` sudah di `Etoong Dev`; rilis menunggu build aplikasi. |
-| H6a | Belum | | Belum | | |
+| H6a | `verified locally` (Fase A) | `flutter analyze` 0; `flutter test` 1.625 lulus/18 dilewati; `test:pglite` 607/607; `test:functions` 94/94; `build:fresh` 43 tabel/218 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout 37/37 | Belum | 27 November 2026 | H6a.T1–T5 selesai lokal. Migration `20261202000000_phase2_28_employee_multi_branch_access.sql`, K22–K27, backfill K23, Flutter multi-cabang Kasir & `homeStoreId`, serta [paket review `db push`](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md). Tanpa Edge baru; `hosted_pk06b_smoke_test.mjs` disesuaikan tapi tidak dijalankan. |
 | H6b | Belum | | Belum | | |
 | L1 | Belum | | n/a | | |
 | L2 | Belum | | Belum | | |

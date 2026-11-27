@@ -45,7 +45,7 @@ Revisi 3 (catatan PO, 24 November 2026):
 | K5-email | [PO, 25 November 2026] Bila shift pengguna aktif masih terbuka dan daftar pengawas kosong, **Masuk dengan email** memeriksa kata sandi lewat klien Supabase terpisah tanpa menyimpan atau memperbarui otomatis sesi. Hanya Pemilik cabang perangkat yang boleh mengganti sesi aktif. Jika berhasil, Pemilik masuk dan bisa menutup paksa; shift lama tetap terbuka. Akun lain, kata sandi salah, atau batal tidak mengubah sesi kasir maupun membuka layar kunci. Belum diimplementasi; dikerjakan di H3. | 3.5 |
 | K15 | [PO, 25 November 2026] Sesi yang dipulihkan saat aplikasi dibuka di perangkat bertoken langsung terkunci, termasuk saat offline. Login baru dan sesi email tanpa token tidak terdampak. | 3.5 |
 | K17 | [PO, 25 November 2026] Keluar Kasir hanya memeriksa shift di laci perangkat ini. Shift di register atau cabang lain tetap terbuka dan tidak menghalangi keluar. | 3.6 |
-| D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dan memakai PIN yang sama. Belum diimplementasi; dikerjakan di H6a. | 4.1, 12 |
+| D15 | [PO, 25 November 2026] Kasir boleh ditugaskan di beberapa cabang dan memakai PIN yang sama (`K22`–`K26`). Diimplementasi lokal di H6a (Fase A). | 4.1, 12 |
 | K2 | [PO, 25 November 2026] Baris `user_pins` lama tidak ditandai PIN bawaan; semua baris lama `is_default = false`. Belum diimplementasi; dikerjakan di H1. | 3.4 |
 | K13 | [PO, 25 November 2026] Setelah reset, pengguna masuk dengan 123456 lalu langsung mengikuti gate `needsPinChange` ke `/change-pin`; pengingat Ganti/Nanti tidak muncul pada kasus ini. Belum diimplementasi; dikerjakan di H1. | 3.4, 3.7 |
 
@@ -313,8 +313,7 @@ Ada dua tahap terpisah: **membuat outlet** (data, dari perangkat mana pun) dan *
 Celahnya:
 - Pajak tidak ada di form, padahal defaultnya mati. Untuk mengaturnya, Owner harus pindah ke outlet baru dulu, lalu ke Pengaturan.
 - Produk tidak bisa disalin dari outlet lain.
-- Tidak ada langkah menugaskan karyawan.
-- Kasir masih dibatasi satu outlet (aturan PK-06b; form mengunci pilihan cabang untuk peran Kasir). Target penugasan mengikuti D15 di Revisi 4.
+- Tidak ada langkah menugaskan karyawan saat membuat cabang baru (penugasan multi-cabang Kasir lewat form Karyawan sudah didukung sejak H6a sesuai D15).
 
 #### Tahap A: Buat outlet (Owner, di mode pemilik)
 
@@ -522,7 +521,7 @@ POS tetap terbuka dan pembayaran ditahan sesuai K7.
 |---|---|---|---|
 | D1 | Owner tetap dipakai? Owner bisa jual dan buka kasir? | Pemilik tetap bisa membuka kasir dan menjual. H4 selalu memasukkan Pemilik ke daftar perangkat dan mengabaikan pengaturan lama. | H3R-c, H4 |
 | D13 | Tambah peran **Admin** (seperti majoo: wakil Owner dengan akses penuh kecuali langganan dan hapus usaha)? | Tunda. Manajer sudah mencakup operasional, dan Admin bisa ditambah setelah ada pengguna yang memintanya | Migration matriks izin bila ditambah |
-| D15 | Kasir boleh bertugas di lebih dari satu outlet? | **Diputuskan PO:** boleh, dengan PIN yang sama (Revisi 4). Server masih membatasi Kasir ke satu outlet sampai H6a. | Server: ubah batas penugasan Kasir; sesuaikan form Karyawan |
+| D15 | Kasir boleh bertugas di lebih dari satu outlet? | **Diputuskan PO:** boleh, dengan PIN yang sama (`K22`–`K26`, diimplementasi lokal di H6a Fase A). | Penugasan multi-cabang sinkron ke `store_members`; pilihan cabang Kasir terbuka di form Karyawan |
 | D16 | Perlu kode pasang tablet (tanpa Owner datang ke lokasi)? | Ya, setelah alur B1 berjalan | Server: tabel kode + fungsi penukaran |
 | D14 | Siapa yang boleh pindah outlet di perangkat? | Hanya di tampilan Owner (dan Manajer multi-outlet) untuk **melihat** data. Perangkat kasir tidak pernah pindah outlet; pindah outlet perangkat = daftar ulang oleh Owner | Flutter: sembunyikan pemilih cabang di mode kasir |
 | D2 | Larangan dua shift terbuka: per cabang atau seluruh usaha? | Gugur. D20 membatasi satu shift terbuka per laci. | H3R-a |

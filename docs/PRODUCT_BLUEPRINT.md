@@ -295,7 +295,7 @@ Layar kategori dan penonaktifan produk (`P-23`, `P-16`) berstatus `verified loca
 
 ### A-07. Multi-cabang
 
-Owner membuat cabang (nama, alamat, telepon, jenis usaha, stok). Cabang baru langsung `ready` tanpa wizard. Anggota diberi akses per cabang lewat `store_members`; server sekarang membatasi penugasan Kasir ke satu cabang hingga H6a. Ganti cabang aktif lewat `switch_active_branch`. [kode] Target penugasan Kasir mengikuti `D-08`.
+Owner membuat cabang (nama, alamat, telepon, jenis usaha, stok). Cabang baru langsung `ready` tanpa wizard. Anggota diberi akses per cabang lewat `store_members` yang disinkronkan dengan `employee_branch_assignments` untuk seluruh peran internal, termasuk Kasir (`D15`, `K22`). Ganti cabang aktif lewat `switch_active_branch`. [kode] Target penugasan Kasir direvisi dari `D-08` oleh `D15` di H6a.
 
 Celah: tidak ada layar organisasi; `organizations.name` tetap "Toko baru" setelah onboarding (`P-03`); tidak ada batas jumlah cabang; `update_branch_profile` dan `set_branch_active` tidak diaudit (`S-08`).
 
@@ -479,7 +479,7 @@ Setiap keputusan berstatus **usul** sampai PO menyetujui. Pendekatan yang tidak 
 - **Keputusan PO (13 November): (b).** Manager boleh menambah dan mengubah Kasir, Gudang, dan Staf. Manager tidak boleh menambah, mengubah, atau menonaktifkan Manager lain maupun Owner, dan tidak boleh menetapkan role Manager atau Owner. Tetap hanya Owner: perangkat terdaftar, ubah email atau sandi, dan reset PIN Owner.
 - **Penegakan** dikerjakan di PK-04 (izin `staff.manage` masuk seed Manager dan batasan role target di RPC) dan PK-06b (Edge Function karyawan: pemanggil Owner atau Manager; Manager ditolak bila role target atau role baru adalah Manager atau Owner). Bukan bagian PK-01. Sampai itu selesai, perilaku server saat ini (Manager tanpa `staff.manage`) tidak berubah.
 - Matriks 3.4 baris 33 dan 34, A-02, dan `D-17` sudah diselaraskan.
-- [PO, 25 November 2026] D15 di `ALUR_PRODUK.md`: Kasir boleh ditugaskan di beberapa cabang dan memakai PIN yang sama di semua cabang penugasannya. Belum diimplementasi; dikerjakan di H6a. Server sekarang masih membatasi Kasir ke satu cabang. Penugasan tidak mengubah cabang tempat perangkat terhubung.
+- [PO, 25 November 2026, direvisi di H6a (27 November 2026)] `D15` di `ALUR_PRODUK.md`: merevisi pembatasan `D-08` lama untuk Kasir. Kasir boleh ditugaskan di beberapa cabang dan memakai PIN yang sama di semua cabang penugasannya (`K22`, disinkronkan lewat `store_members`). Masuk via `device-login` di cabang lain mengakhiri sesi perangkat pengguna di cabang sebelumnya (`K24`), pencabutan cabang langsung mengakhiri sesi di cabang itu (`K25`), dan laci terbuka di cabang lain tidak menghalangi Buka Kasir (`K26`). Penugasan tidak mengubah cabang tempat perangkat terhubung. Status: H6a Fase A `verified locally`.
 
 ### D-09. Admin organisasi
 

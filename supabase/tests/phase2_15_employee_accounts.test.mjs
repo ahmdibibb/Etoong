@@ -961,7 +961,7 @@ test('update_employee_access: akun sendiri tidak dapat diubah', async () => {
   assert.match(err.message, /diri sendiri/i);
 });
 
-test('update_employee_access: Kasir hanya boleh satu cabang aktif', async () => {
+test('update_employee_access: Kasir boleh memiliki lebih dari satu cabang aktif (D15, K22)', async () => {
   const { db } = await createDb();
   const ids = await seedStore(db);
   const other = await seedStore(db, { suffix: '02' });
@@ -972,14 +972,21 @@ test('update_employee_access: Kasir hanya boleh satu cabang aktif', async () => 
   );
   await actAs(db, ids.owner);
   await db.exec('SET ROLE authenticated;');
-  const err = await expectError(() =>
-    db.query(
-      `SELECT public.update_employee_access($1, $2, $3, $4);`,
-      [EMP_01, ids.store, 'cashier', [ids.store, other.store]],
-    ),
+  const r = await db.query(
+    `SELECT public.update_employee_access($1, $2, $3, $4) AS result;`,
+    [EMP_01, ids.store, 'cashier', [ids.store, other.store]],
   );
   await db.exec('RESET ROLE;');
-  assert.match(err.message, /Kasir hanya boleh memiliki satu branch aktif/i);
+  assert.equal(r.rows[0].result.role, 'cashier');
+  assert.deepEqual(
+    [...r.rows[0].result.branch_ids].sort(),
+    [ids.store, other.store].sort(),
+  );
+  const sm = await db.query(
+    `SELECT role, is_active FROM public.store_members WHERE store_id = $1 AND user_id = $2;`,
+    [other.store, AUTH_01],
+  );
+  assert.deepEqual(sm.rows, [{ role: 'cashier', is_active: true }]);
 });
 
 for (const [name, email, marker, role] of [
@@ -1025,7 +1032,7 @@ async function seedAccessBranches(db, secondRole = null) {
   return { ids, other, orgId };
 }
 
-test('review PK06b: promosi Gudang dua cabang ke Kasir tanpa daftar ditolak', async () => {
+test('review H6a: promosi Gudang dua cabang ke Kasir tanpa daftar butuh izin di semua cabang (K27)', async () => {
   const { db } = await createDb();
   const { ids, other, orgId } = await seedAccessBranches(db);
   await db.query(
@@ -1035,25 +1042,53 @@ test('review PK06b: promosi Gudang dua cabang ke Kasir tanpa daftar ditolak', as
   );
   await actAs(db, ids.manager);
   await db.exec('SET ROLE authenticated');
-  const err = await expectError(() => db.query(
-    `SELECT public.update_employee_access($1, $2, 'cashier')`, [EMP_01, ids.store],
-  ));
-  assert.equal(err.code, '23514');
-  assert.equal(err.message, 'Kasir hanya boleh memiliki satu branch aktif');
+  // K27: ids.manager belum punya staff.manage di other.store -> ditolak 42501
+  const err = await expectError(() =>
+    db.query(`SELECT public.update_employee_access($1, $2, 'cashier')`, [EMP_01, ids.store]),
+  );
+  assert.equal(err.code, '42501');
+  await db.exec('RESET ROLE');
+
+  // Setelah ids.manager diberi izin di other.store, promosi tanpa daftar berhasil & menyinkronkan akses
+  await db.query(
+    `INSERT INTO public.store_members (store_id, user_id, role, is_active) VALUES ($1, $2, 'manager', TRUE)`,
+    [other.store, ids.manager],
+  );
+  await db.exec('SET ROLE authenticated');
+  const r = await db.query(
+    `SELECT public.update_employee_access($1, $2, 'cashier') AS result`, [EMP_01, ids.store],
+  );
+  await db.exec('RESET ROLE');
+  assert.equal(r.rows[0].result.role, 'cashier');
+  assert.deepEqual([...r.rows[0].result.branch_ids].sort(), [ids.store, other.store].sort());
+  const sm = await db.query(
+    `SELECT role, is_active FROM public.store_members WHERE store_id = $1 AND user_id = $2`,
+    [other.store, AUTH_01],
+  );
+  assert.deepEqual(sm.rows, [{ role: 'cashier', is_active: true }]);
 });
 
-test('review PK06b: lingkup cabang Kasir mencakup keanggotaan aktif di toko lain', async () => {
+test('review H6a: keanggotaan cabang disinkronkan dengan penugasan aktif saat pindah ke Kasir', async () => {
   const { db } = await createDb();
-  const { ids } = await seedAccessBranches(db, 'cashier');
+  const { ids, other } = await seedAccessBranches(db, 'cashier');
   await actAs(db, ids.owner);
   await db.exec('SET ROLE authenticated');
-  for (const branches of [null, [ids.store]]) {
-    const err = await expectError(() => db.query(
-      `SELECT public.update_employee_access($1, $2, 'cashier', $3)`, [EMP_01, ids.store, branches],
-    ));
-    assert.equal(err.code, '23514');
-    assert.equal(err.message, 'Kasir hanya boleh memiliki satu branch aktif');
-  }
+  // Penugasan aktif hanya cabang asal: membership cabang lain yang tanpa penugasan ikut dinonaktifkan.
+  const r1 = await db.query(
+    `SELECT public.update_employee_access($1, $2, 'cashier', $3) AS result`, [EMP_01, ids.store, null],
+  );
+  assert.equal(r1.rows[0].result.role, 'cashier');
+  // Penugasan dua cabang mengaktifkan kembali keanggotaan di cabang lain.
+  const r2 = await db.query(
+    `SELECT public.update_employee_access($1, $2, 'cashier', $3) AS result`, [EMP_01, ids.store, [ids.store, other.store]],
+  );
+  await db.exec('RESET ROLE');
+  assert.deepEqual([...r2.rows[0].result.branch_ids].sort(), [ids.store, other.store].sort());
+  const sm = await db.query(
+    `SELECT role, is_active FROM public.store_members WHERE store_id = $1 AND user_id = $2`,
+    [other.store, AUTH_01],
+  );
+  assert.deepEqual(sm.rows, [{ role: 'cashier', is_active: true }]);
 });
 
 test('review PK06b: Manajer hanya dapat memilih cabang tujuan tempat ia berizin', async () => {

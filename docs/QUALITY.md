@@ -2024,3 +2024,51 @@ Jika server berhasil menukar kode tetapi respons hilang di jaringan,
 kode sudah terpakai dan token belum tersimpan. Pemilik perlu mencabut
 perangkat yatim dari daftar Perangkat dan membuat kode baru. H5b tidak
 menambahkan mekanisme pemulihan.
+
+## H6a Kasir di beberapa cabang
+
+Fase A, 27 November 2026. Karyawan di beberapa cabang (D15, K22–K26):
+migration `20261202000000_phase2_28_employee_multi_branch_access.sql` dan
+penyesuaian Flutter. Tidak ada perubahan Edge Function, tidak ada operasi
+hosted, dan belum ada commit/push.
+
+| Task | Bukti | Skill |
+|---|---|---|
+| H6a.T1 | `supabase/migrations/20261202000000_phase2_28_employee_multi_branch_access.sql`: hapus guard Kasir satu cabang di `upsert_store_member`, `create_employee_account` (12-arg), `activate_employee_account`, dan `update_employee_access`; tambah aturan `K27` pada `update_employee_access` (ubah peran wajib `staff.manage` di semua cabang tugas), `private_sync_employee_branch_access` (`K22`, `invited_by = NULL`), `private_revoke_user_device_sessions` (`K24`/`K25`), pencabutan semua cabang di `deactivate_employee_account`, pencabutan sesi cabang lain saat masuk di `private_device_bind_session` (`K24`), serta backfill idempoten (`K23`). | `brainstorming`, `ponytail`, `antislop` mode 1 |
+| H6a.T2 | Daftar perangkat (`private_device_employees`), login PIN (`private_device_login_subject`), dan `private_device_align_store` dibuktikan di PGlite bekerja untuk Kasir multi-cabang hingga buka kasir dan checkout di A dan B (`K26`) serta konsekuensi laci terbuka/stale di A saat pindah ke B (`K24`). | `ponytail`, `test-driven-development` |
+| H6a.T3 | `team_member_form.dart`, `team_screen.dart`, `team_providers.dart`, `employee_service.dart`: pilihan cabang Kasir dibuka dengan teks bantu `"Satu PIN berlaku di semua cabang yang dipilih."`, pesan galat langkah kedua jelas (`EmployeeBranchAccessException`) sambil mempertahankan `employee_id` saat simpan ulang, dan `Ubah peran & cabang` memakai `member.homeStoreId`. | `ponytail`, `antislop` mode 1, `ui-ux-pro-max` |
+| H6a.T4 | `supabase/tests/phase2_28_employee_multi_branch_access.test.mjs` (9 test baru); penyesuaian kontrak D15/K27 di `phase2_15_employee_accounts.test.mjs` (3 test), `phase2_organization_branch.test.mjs` (1 test), `phase2_26_employee_profile_details.test.mjs` (filter fixture `prior`), dan `hosted_pk06b_smoke_test.mjs` (test 9a & invariant 2, tidak dijalankan). Flutter: `employee_pin_payload_test.dart`, `team_screen_test.dart`, dan `test/layout/team_member_form_multi_branch_layout_test.dart`. | `test-driven-development`, `verification-before-completion` |
+| H6a.T5 | `PRODUCT_BLUEPRINT.md`, `ALUR_PRODUK.md`, `DATABASE.md`, `QUALITY.md`, `PLAN_ALUR_PRODUK.md`, dan [paket review `db push`](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md). | `antislop` mode 1, `antislop-copywriting` |
+
+**Cakupan test baru dan regresi.** `phase2_28_employee_multi_branch_access.test.mjs`
+(9/9 lulus) menguji ACL fungsi privat (`REVOKE ALL` termasuk `service_role`),
+Kasir dua cabang muncul di daftar B (`invited_by` sinkron bernilai `NULL`) / login /
+align ke B / buka kasir dan jual di B lalu A (`K26`), pencabutan sesi perangkat di
+cabang lain termasuk Pemilik (`K24`), konsekuensi `K24` pada laci terbuka & stale di A
+(Kasir lain tetap ditolak jual, pemegang `shift.close` dapat menutup), pencabutan
+cabang mematikan membership & sesi cabang B sambil menjaga laci dan cabang asal
+(`K25`), syarat izin seluruh cabang saat mengubah peran termasuk `p_branch_ids`
+NULL (`K27`), batas Manajer di cabang B, nonaktif mematikan semua cabang lalu aktif
+memulihkan multi-cabang Kasir, guard `create_employee_account` & `upsert_store_member`,
+isolasi lintas usaha, keamanan baris Pemilik/non-internal, dan backfill `K23` idempoten.
+
+**Bukti HP dan tablet.** `test/layout/team_member_form_multi_branch_layout_test.dart`
+menguji 36 kombinasi (1, 2, dan 5 cabang × HP 360×800 / 800×360 dan Tablet
+800×1280 / 1280×800 × skala teks 1.0, 1.5, 2.0) ditambah 1 uji jumlah
+kombinasi (37/37 lulus): chip terbungkus rapi di dalam `Wrap`, bebas overflow,
+teks bantu terlihat, dan seluruh target sentuh minimal 48×48 dp.
+
+| Gate lokal | Baseline H5b | H6a |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` via Git Bash (`npm test`) | 1.582 lulus, 18 dilewati | 1.625 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 598/598 | 607/607 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 216 fungsi | 43 tabel, 218 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `npm test` via Git Bash (`tool/verify.sh`) | Exit 0 | Exit 0 |
+| `git diff --check` | Exit 0 | Exit 0 |
+
+**Batas verifikasi Fase A.** Belum ada `db push`, uji hosted (`hosted_pk06b_smoke_test.mjs`
+hanya disesuaikan kontraknya, tidak dijalankan), perangkat fisik nyata, atau UAT.
+SHA-256 migration: `A1DB014601B16E1C339B60C282955F065D12890CBDDD12F307E81531ABCE7A67`.

@@ -155,4 +155,144 @@ void main() {
       });
     });
   }
+
+  test('tambah Kasir multi-cabang memanggil create-employee lalu update_employee_access', () async {
+    requests.clear();
+    final service = EmployeeService(pinRepository: _Proof());
+    await service.createEmployee(
+      storeId: 'a',
+      employeeId: 'e',
+      fullName: 'Sari',
+      role: 'cashier',
+      initialPin: null,
+      actorPin: '246810',
+      branchIds: const ['a', 'b'],
+    );
+    expect(requests.map((r) => r.url.path), [
+      '/functions/v1/create-employee',
+      '/rest/v1/rpc/update_employee_access',
+    ]);
+    expect(jsonDecode(requests.last.body), {
+      'p_employee_id': 'e',
+      'p_store_id': 'a',
+      'p_role': 'cashier',
+      'p_branch_ids': ['a', 'b'],
+    });
+  });
+
+  test('gagal pada langkah kedua memberi EmployeeBranchAccessException yang jelas', () async {
+    final failClient = SupabaseClient(
+      'https://example.test',
+      'test-key',
+      httpClient: MockClient((request) async {
+        if (request.url.path.endsWith('/functions/v1/create-employee')) {
+          return Response(
+            '{"employee_id":"e"}',
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }
+        return Response(
+          '{"code":"42501","message":"Akses ditolak"}',
+          403,
+          headers: {'content-type': 'application/json'},
+          request: request,
+        );
+      }),
+    );
+    addTearDown(failClient.dispose);
+    final service = EmployeeService(pinRepository: _Proof(), client: failClient);
+    await expectLater(
+      () => service.createEmployee(
+        storeId: 'a',
+        employeeId: 'e',
+        fullName: 'Sari',
+        role: 'cashier',
+        initialPin: null,
+        actorPin: '246810',
+        branchIds: const ['a', 'b'],
+      ),
+      throwsA(
+        isA<EmployeeBranchAccessException>().having(
+          (e) => e.message,
+          'message',
+          contains('Karyawan dibuat di cabang ini'),
+        ),
+      ),
+    );
+  });
+
+  test('simpan ulang setelah EmployeeBranchAccessException memakai employee_id yang sama tanpa karyawan ganda', () async {
+    var createCalls = 0;
+    var accessCalls = 0;
+    final sentEmployeeIds = <String>[];
+    final retryClient = SupabaseClient(
+      'https://example.test',
+      'test-key',
+      httpClient: MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (request.url.path.endsWith('/functions/v1/create-employee')) {
+          createCalls++;
+          sentEmployeeIds.add(body['employee_id'] as String);
+          // Percobaan kedua idempoten: create-employee mengembalikan already_exists.
+          final payload = createCalls == 1
+              ? '{"employee":{"employee_id":"e-retry"}}'
+              : '{"employee":{"employee_id":"e-retry","already_exists":true}}';
+          return Response(
+            payload,
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }
+        if (request.url.path.endsWith('/rest/v1/rpc/update_employee_access')) {
+          accessCalls++;
+          if (accessCalls == 1) {
+            return Response(
+              '{"code":"53000","message":"network"}',
+              500,
+              headers: {'content-type': 'application/json'},
+              request: request,
+            );
+          }
+          return Response(
+            '{"employee_id":"e-retry","role":"cashier","branch_ids":["a","b"]}',
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }
+        return Response('{}', 200, request: request);
+      }),
+    );
+    addTearDown(retryClient.dispose);
+    final service = EmployeeService(pinRepository: _Proof(), client: retryClient);
+
+    await expectLater(
+      () => service.createEmployee(
+        storeId: 'a',
+        employeeId: 'e-retry',
+        fullName: 'Sari',
+        role: 'cashier',
+        initialPin: null,
+        actorPin: '246810',
+        branchIds: const ['a', 'b'],
+      ),
+      throwsA(isA<EmployeeBranchAccessException>()),
+    );
+    await service.createEmployee(
+      storeId: 'a',
+      employeeId: 'e-retry',
+      fullName: 'Sari',
+      role: 'cashier',
+      initialPin: null,
+      actorPin: '246810',
+      branchIds: const ['a', 'b'],
+    );
+
+    expect(createCalls, 2);
+    expect(accessCalls, 2);
+    expect(sentEmployeeIds, ['e-retry', 'e-retry']);
+  });
 }

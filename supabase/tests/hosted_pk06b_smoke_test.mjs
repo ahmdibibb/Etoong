@@ -475,17 +475,17 @@ async function main() {
       assert.equal(outRes.data.must_change_pin, false);
     });
 
-    // ── Test 9: update_employee_access aturan satu cabang Kasir & izin cabut
-    await check('update_employee_access: aturan satu cabang Kasir & izin pencabutan', async () => {
-      // (a) Kasir memiliki dua cabang ditolak 23514
+    // ── Test 9: update_employee_access Kasir multi-cabang & izin cabut
+    await check('update_employee_access: Kasir multi-cabang & izin pencabutan', async () => {
+      // (a) Kasir memiliki dua cabang diperbolehkan (D15, K22)
       const resKasirDua = await rpc(jwtOwner, anon, 'update_employee_access', {
         p_employee_id: preflightCashierEmpId,
         p_store_id: ownerId,
         p_role: 'cashier',
         p_branch_ids: [ownerId, branchTwoId],
       });
-      assert.equal(resKasirDua.ok, false);
-      assert.equal(resKasirDua.data?.code, '23514');
+      assert.equal(resKasirDua.ok, true);
+      assert.equal(resKasirDua.data?.role, 'cashier');
 
       // (b) Owner assign gudang ke dua cabang berhasil
       const assignWh = await rpc(jwtOwner, anon, 'update_employee_access', {
@@ -809,11 +809,6 @@ async function main() {
         // Invariant 1: Jika karyawan nonaktif, member harus nonaktif
         if (!row.is_active) {
           assert.equal(row.member_active, false, 'Akun nonaktif tidak boleh memiliki membership aktif');
-        }
-
-        // Invariant 2: Jika role Kasir, branch aktif maksimal 1
-        if (row.role === 'cashier' && row.is_active) {
-          assert.ok(row.active_branch_count <= 1, `Kasir tidak boleh punya >1 cabang aktif (didapat ${row.active_branch_count})`);
         }
       }
     });

@@ -5,6 +5,7 @@ import 'package:etoong/config/route_access_policy.dart';
 import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/features/employees/screens/team_screen.dart';
+import 'package:etoong/features/employees/services/employee_service.dart';
 import 'package:etoong/features/employees/widgets/team_member_form.dart';
 import 'package:etoong/features/employees/widgets/team_member_tile.dart';
 import 'package:etoong/features/pin/widgets/pin_pad.dart';
@@ -83,8 +84,12 @@ class _AccessNotifier extends StoreAccessNotifier {
 }
 
 class _Branches extends BranchesNotifier {
+  _Branches([this.list = const []]);
+
+  final List<Branch> list;
+
   @override
-  Future<List<Branch>> build() async => const [];
+  Future<List<Branch>> build() async => list;
 }
 
 class _Settings extends SettingsNotifier {
@@ -104,8 +109,24 @@ class _TeamNotifier extends TeamListNotifier {
   final resetPins = <String?>[];
   Map<String, Object?>? createdEmployee;
   Map<String, Object?>? linkedAccount;
+  Map<String, Object?>? accessUpdate;
   Map<String, String?>? profileUpdate;
   Object? profileError;
+
+  @override
+  Future<void> updateAccess({
+    required String employeeId,
+    required String role,
+    required List<String> branchIds,
+    String? storeId,
+  }) async {
+    accessUpdate = {
+      'employeeId': employeeId,
+      'role': role,
+      'branchIds': branchIds,
+      'storeId': storeId,
+    };
+  }
 
   @override
   Future<void> createEmployee({
@@ -153,6 +174,7 @@ class _TeamNotifier extends TeamListNotifier {
     required String? phone,
     required String? employeeNumber,
     required String? contactEmail,
+    String? storeId,
   }) async {
     profileUpdate = {
       'employeeId': employeeId,
@@ -211,12 +233,13 @@ Future<TeamListNotifier> _pumpNotifier(
   bool settle = true,
   double textScale = 1,
   String? storeId = 'branch',
+  List<Branch> branches = const [],
 }) async {
   final container = ProviderContainer(
     retry: (_, _) => null,
     overrides: [
       currentUserIdProvider.overrideWithValue('actor'),
-      branchesProvider.overrideWith(_Branches.new),
+      branchesProvider.overrideWith(() => _Branches(branches)),
       settingsProvider.overrideWith(() => _Settings(storeId)),
       storeAccessProvider.overrideWith(
         () => _AccessNotifier(role, permissions),
@@ -226,6 +249,7 @@ Future<TeamListNotifier> _pumpNotifier(
   );
   addTearDown(container.dispose);
   await container.read(storeAccessProvider.future);
+  await container.read(branchesProvider.future);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -254,6 +278,7 @@ Future<_TeamNotifier> _pumpScreen(
   required List<TeamMember> members,
   double textScale = 1,
   String? storeId = 'branch',
+  List<Branch> branches = const [],
 }) async {
   final team = _TeamNotifier(members);
   await _pumpNotifier(
@@ -262,6 +287,7 @@ Future<_TeamNotifier> _pumpScreen(
     team: team,
     textScale: textScale,
     storeId: storeId,
+    branches: branches,
   );
   return team;
 }
@@ -1034,4 +1060,149 @@ void main() {
       );
     }
   }
+
+  testWidgets('Kasir dapat memilih beberapa cabang di form Tambah dan Ubah Akses', (
+    tester,
+  ) async {
+    final branches = [
+      Branch.fromJson({'id': 'branch-a', 'name': 'Cabang A'}),
+      Branch.fromJson({'id': 'branch-b', 'name': 'Cabang B'}),
+    ];
+    final member = _profileMember(
+      role: 'cashier',
+      homeStoreId: 'branch-a',
+    );
+    final team = await _pumpScreen(
+      tester,
+      role: 'owner',
+      members: [member],
+      storeId: 'branch-b',
+      branches: branches,
+    );
+
+    // Tambah karyawan: pilih Kasir, kedua cabang, teks bantu tampil.
+    await _tapVisible(tester, find.byKey(const Key('team-add')));
+    expect(
+      find.text('Satu PIN berlaku di semua cabang yang dipilih.'),
+      findsOneWidget,
+    );
+    await _enter(tester, 'name', 'Kasir Multi');
+    await _tapVisible(tester, find.byKey(const Key('team-form-branch-branch-a')));
+    await _tapVisible(tester, find.byKey(const Key('team-form-role')));
+    await _tapVisible(tester, find.text('Kasir').last);
+    // Pilihan cabang sebelumnya tidak dihapus saat peran berubah ke Kasir.
+    expect(
+      tester.widget<FilterChip>(find.byKey(const Key('team-form-branch-branch-a'))).selected,
+      isTrue,
+    );
+    await _tapVisible(tester, find.byKey(const Key('team-form-branch-branch-b')));
+    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
+    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byKey(_submit));
+    expect(team.createdEmployee?['role'], 'cashier');
+    expect(
+      team.createdEmployee?['branchIds'],
+      containsAll(['branch-a', 'branch-b']),
+    );
+
+    // Ubah peran & cabang dari cabang B tetap memakai homeStoreId (branch-a).
+    await _tapVisible(tester, find.byTooltip('Aksi Ayu'));
+    await _tapVisible(tester, find.text('Ubah peran & cabang'));
+    expect(
+      find.text('Satu PIN berlaku di semua cabang yang dipilih.'),
+      findsOneWidget,
+    );
+    await _tapVisible(tester, find.byKey(const Key('access-branch-branch-a')));
+    await _tapVisible(tester, find.byKey(const Key('access-branch-branch-b')));
+    await _tapVisible(tester, find.byKey(const Key('access-submit')));
+    expect(team.accessUpdate?['storeId'], 'branch-a');
+    expect(team.accessUpdate?['role'], 'cashier');
+    expect(
+      team.accessUpdate?['branchIds'],
+      containsAll(['branch-a', 'branch-b']),
+    );
+  });
+
+  testWidgets('form menampilkan galat jelas bila langkah cabang kedua gagal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TeamMemberForm(
+            title: 'Tambah Karyawan',
+            submitLabel: 'Buat',
+            branches: const {'a': 'Cabang A', 'b': 'Cabang B'},
+            actorRole: 'owner',
+            onSubmit: (_) async => throw const EmployeeBranchAccessException(
+              'Karyawan dibuat di cabang ini, tetapi Anda tidak berizin mengatur cabang tambahan.',
+            ),
+          ),
+        ),
+      ),
+    );
+    await _enter(tester, 'name', 'Budi');
+    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
+    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
+    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.byKey(_submit));
+    expect(
+      find.text(
+        'Karyawan dibuat di cabang ini, tetapi Anda tidak berizin mengatur cabang tambahan.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('simpan ulang setelah EmployeeBranchAccessException memakai employeeId yang sama', (
+    tester,
+  ) async {
+    final submittedIds = <String>[];
+    var attempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TeamMemberForm(
+            title: 'Tambah Karyawan',
+            submitLabel: 'Buat',
+            branches: const {'a': 'Cabang A', 'b': 'Cabang B'},
+            actorRole: 'owner',
+            onSubmit: (values) async {
+              attempts++;
+              submittedIds.add(values.employeeId);
+              if (attempts == 1) {
+                throw const EmployeeBranchAccessException(
+                  'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal disimpan. Simpan lagi untuk mengulang.',
+                );
+              }
+            },
+          ),
+        ),
+      ),
+    );
+    await _enter(tester, 'name', 'Sari');
+    await _tapVisible(tester, find.byKey(const Key('team-form-role')));
+    await _tapVisible(tester, find.text('Kasir').last);
+    await _tapVisible(tester, find.byKey(const Key('team-form-branch-a')));
+    await _tapVisible(tester, find.byKey(const Key('team-form-branch-b')));
+    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
+    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
+    await tester.pumpAndSettle();
+
+    final submit = find.byKey(_submit);
+    await _tapVisible(tester, submit);
+    expect(
+      find.text(
+        'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal disimpan. Simpan lagi untuk mengulang.',
+      ),
+      findsOneWidget,
+    );
+    expect(submittedIds, hasLength(1));
+
+    await _tapVisible(tester, submit);
+    expect(submittedIds, hasLength(2));
+    expect(submittedIds[1], submittedIds[0]);
+    expect(find.byType(TeamMemberForm), findsNothing);
+  });
 }

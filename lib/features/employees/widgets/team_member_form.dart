@@ -6,6 +6,7 @@ import '../../../config/app_theme.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../widgets/sheet_surface.dart';
 import '../models/team_member.dart';
+import '../services/employee_service.dart';
 import 'pin_pad_sheet.dart';
 
 const teamRoleLabels = <String, String>{
@@ -189,11 +190,13 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error = userMessage(
-            error,
-            fallback:
-                'Karyawan belum dapat disimpan. Periksa isian dan coba lagi.',
-          );
+          _error = error is EmployeeBranchAccessException
+              ? error.message
+              : userMessage(
+                  error,
+                  fallback:
+                      'Karyawan belum dapat disimpan. Periksa isian dan coba lagi.',
+                );
         });
       }
     }
@@ -247,10 +250,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                         .toList(),
                     onChanged: _submitting
                         ? null
-                        : (value) => setState(() {
-                            _role = value ?? 'staff';
-                            if (_role == 'cashier') _branchIds.clear();
-                          }),
+                        : (value) => setState(() => _role = value ?? 'staff'),
                   ),
                   const SizedBox(height: AppTheme.spacingMd),
                   const Text(
@@ -267,7 +267,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                             key: Key('team-form-branch-${entry.key}'),
                             label: Text(entry.value),
                             selected: _branchIds.contains(entry.key),
-                            onSelected: _role == 'cashier' || _submitting
+                            onSelected: _submitting
                                 ? null
                                 : (selected) => setState(() {
                                     if (selected) {
@@ -279,6 +279,12 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                           ),
                         )
                         .toList(),
+                  ),
+                  const SizedBox(height: AppTheme.spacingSm),
+                  const Text(
+                    'Satu PIN berlaku di semua cabang yang dipilih.',
+                    key: Key('team-form-branch-helper'),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                   ),
                 ],
                 if (!_editing) ...[

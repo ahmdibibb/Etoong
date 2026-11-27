@@ -184,7 +184,7 @@ test('Phase 2 security: profile pointer, revocation, dan RLS tetap default-deny'
   });
 });
 
-test('Phase 2 membership: cashier kedua ditolak dan backfill replay tidak duplikat', async () => {
+test('Phase 2 membership: Kasir lintas cabang diperbolehkan (D15/H6a) dan backfill replay tidak duplikat', async () => {
   // PK-05 mengubah tipe balikan list_authorized_branches, jadi pemutaran ulang
   // migration lama sesudahnya memang ditolak PostgreSQL. Replay diuji pada
   // database sebelum PK-05 supaya kontrak aslinya tetap terbukti.
@@ -195,12 +195,11 @@ test('Phase 2 membership: cashier kedua ditolak dan backfill replay tidak duplik
   const b = await seedStore(db, { suffix: '52' });
 
   await actAs(db, b.owner);
-  await expectError(
-    () => db.query(
-      `SELECT public.upsert_store_member('cashier-51@example.com', 'cashier');`,
-    ),
-    /Kasir hanya boleh memiliki satu branch aktif/,
+  const res = await db.query(
+    `SELECT public.upsert_store_member('cashier-51@example.com', 'cashier') AS payload;`,
   );
+  assert.equal(res.rows[0].payload.role, 'cashier');
+  assert.equal(res.rows[0].payload.store_id, b.store);
 
   const migration = await readFile(
     new URL('../migrations/20261106000200_phase2_organization_multibranch.sql', import.meta.url),

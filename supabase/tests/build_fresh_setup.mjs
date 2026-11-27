@@ -188,6 +188,7 @@ const expectFns = [
   'private_device_employees',
   'private_insert_registered_device','register_device','create_pairing_code',
   'list_pairing_codes','revoke_pairing_code','private_redeem_pairing_code',
+  'private_sync_employee_branch_access','private_revoke_user_device_sessions',
   'private_employee_number_prefix','private_next_employee_number','private_assign_employee_number',
   'private_normalize_employee_profile','create_employee_account','update_employee_profile','list_team_members',
   'private_build_shift_close_report','close_cash_shift_v3',
