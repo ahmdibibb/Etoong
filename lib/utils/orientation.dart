@@ -5,8 +5,8 @@ import '../config/app_theme.dart';
 
 /// Aturan orientasi aplikasi.
 ///
-/// Ponsel dikunci portrait. Tablet dibuka landscape tetapi portrait tetap
-/// diizinkan, karena beberapa orang memakai tablet tegak di meja kasir.
+/// Ponsel memakai portrait, dengan pilihan landscape pada layar masuk dan
+/// kunci PIN. Tablet selalu bisa dipakai tegak atau mendatar.
 class OrientationPolicy {
   const OrientationPolicy._();
 
@@ -34,8 +34,17 @@ class OrientationPolicy {
       view.physicalSize.shortestSide / view.devicePixelRatio;
 
   /// Menerapkan aturan orientasi ke sistem.
-  static Future<void> apply(FlutterView view) =>
-      SystemChrome.setPreferredOrientations(
-        orientationsForSide(deviceShortestSide(view)),
-      );
+  static Future<void> apply(FlutterView view, {bool pinEntry = false}) {
+    final side = deviceShortestSide(view);
+    final orientations = orientationsForSide(side);
+    return SystemChrome.setPreferredOrientations(
+      pinEntry && side < AppTheme.kTabletBreakpoint
+          ? const [
+              DeviceOrientation.portraitUp,
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ]
+          : orientations,
+    );
+  }
 }

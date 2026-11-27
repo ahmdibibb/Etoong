@@ -75,6 +75,9 @@ class DeviceService {
     });
     final refreshToken = (data as Map)['refresh_token'] as String;
     await _client.auth.setSession(refreshToken);
+    if (_client.auth.currentUser?.id != employeeId) {
+      throw const AuthException('Sesi karyawan belum berganti. Coba lagi.');
+    }
   }
 
   Future<List<RegisteredDevice>> listDevices() async {

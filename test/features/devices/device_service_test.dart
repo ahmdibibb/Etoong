@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:etoong/features/devices/services/device_service.dart';
@@ -22,6 +23,56 @@ class _MemoryStorage implements DeviceStorage {
 }
 
 void main() {
+  test(
+    'device-login fails if concurrent refresh leaves the old employee active',
+    () async {
+      final switching = Completer<void>();
+      final finishSwitch = Completer<void>();
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'anon-key',
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/functions/v1/device-login') {
+            return Response(
+              '{"refresh_token":"new-employee"}',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          final token = (jsonDecode(request.body) as Map)['refresh_token'];
+          if (token == 'new-employee') {
+            switching.complete();
+            await finishSwitch.future;
+          }
+          return Response(
+            jsonEncode({
+              'access_token': 'access-$token',
+              'refresh_token': 'refresh-$token',
+              'expires_in': 3600,
+              'token_type': 'bearer',
+              'user': {
+                'id': token == 'new-employee' ? 'sari' : 'nina',
+                'aud': 'authenticated',
+                'created_at': '',
+              },
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      await client.auth.setSession('nina');
+      final login = DeviceService(
+        client: client,
+      ).login(token: 'device-token', employeeId: 'sari', pin: '123456');
+      await switching.future;
+      await client.auth.setSession('nina-refreshed');
+      finishSwitch.complete();
+      await expectLater(login, throwsA(isA<AuthException>()));
+      expect(client.auth.currentUser?.id, 'nina');
+    },
+  );
+
   test(
     'device login installs the server session with its refresh token',
     () async {

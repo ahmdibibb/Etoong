@@ -15,13 +15,8 @@ final deviceServiceProvider = Provider<DeviceService>(
 /// Token perangkat tersimpan, atau `null` bila perangkat belum terdaftar.
 final deviceTokenProvider = FutureProvider<String?>((ref) async {
   final storage = ref.watch(deviceStorageProvider);
-  try {
-    await storage.ensureInstalled();
-    return await storage.readToken();
-  } catch (_) {
-    // A failed reinstall cleanup must not expose a persisted Keychain token.
-    return null;
-  }
+  await storage.ensureInstalled();
+  return storage.readToken();
 });
 
 final currentDeviceIdProvider = FutureProvider<String?>((ref) async {

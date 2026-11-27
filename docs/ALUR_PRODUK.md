@@ -201,21 +201,23 @@ Kesimpulan:
 
 ### 3.5 Masuk dengan PIN, kunci layar, dan ganti karyawan
 
-Di perangkat terhubung, `/device-login` menyatukan pilihan karyawan dan PIN.
-Layar kunci tetap terpisah agar membuka kunci melanjutkan sesi yang sama.
+[PO, 27 November 2026] Masuk, kunci layar, dan ganti karyawan memakai layar
+Pilih Karyawan + PIN yang sama. Diimplementasi lokal (H3R-e, Fase A).
 
 | Situasi | Nama terpilih | Setelah PIN benar |
 |---|---|---|
 | Buka layar masuk | Karyawan terakhir yang berhasil masuk, bila masih ada di daftar | Buka sesi atas nama karyawan terpilih |
-| Kunci layar (gembok atau kunci otomatis) | Karyawan yang sedang aktif | Kembali ke layar terakhir, keranjang tetap |
-| Setelah Keluar Kasir atau Ganti pengguna | Karyawan terakhir, dapat diganti dari dropdown | Masuk sebagai orang yang dipilih |
+| Kunci manual, kunci otomatis, atau sesi dipulihkan (K15) | Karyawan yang sedang aktif | PIN sendiri kembali ke layar terakhir dengan keranjang tetap. PIN karyawan lain membuka sesi baru. |
+| Setelah Keluar Kasir | Karyawan terakhir, dapat diganti dari dropdown | Masuk sebagai orang yang dipilih |
+| Kunci sesi email tanpa token | Hanya pengguna aktif, sudah terpilih | Kembali ke layar terakhir dengan keranjang tetap |
 
 Aturan:
-- Pergantian pengguna dan buka kunci masih butuh koneksi (`verify_my_pin`). Buka kunci offline masuk PK-09.
+- Buka kunci memakai `verify_my_pin`; ganti karyawan memakai `device-login`. Keduanya butuh koneksi. Saat offline, PIN pad tetap tampil dalam keadaan nonaktif dan menjelaskan alasannya. Buka kunci offline masuk PK-09.
 - **Kunci layar** tidak menutup laci. Untuk kembali ke sesi yang sama, masukkan PIN orang yang sedang masuk.
-- **Ganti pengguna** dari layar kunci tidak memerlukan pengawas atau penutupan. Pengguna berikutnya masuk dengan PIN sendiri, tetapi harus menutup laci orang lain sebelum bisa memakainya.
+- Untuk ganti karyawan, pilih nama lain dari dropdown dan masukkan PIN orang itu. Saat login berhasil, sesi lama berakhir dan laci tetap terbuka. Pengguna berikutnya hanya dapat memakai laci itu setelah laci ditutup sesuai izin dan dibuka atas namanya.
 - PIN terkirim saat digit keenam. Bila PIN salah, isian kosong dan bisa diketik lagi. Akun terkunci menampilkan “Terkunci. Coba lagi dalam mm:ss.” Daftar dimuat ulang saat waktu habis. PIN pad aktif setelah server menyatakan akun bisa masuk. Bila server tidak mengirim batas waktu, tampilkan “Terkunci. Coba lagi beberapa saat lagi.”
-- Saat aplikasi dibuka kembali, sesi yang dipulihkan di perangkat bertoken langsung terkunci (K15). Jika offline, buka kunci setelah tersambung kembali. Kunci otomatis saat diam tetap tidak berjalan ketika offline.
+- Saat aplikasi dibuka kembali, sesi yang dipulihkan di perangkat bertoken langsung terkunci (K15). Jika sesi belum dapat diperiksa, layar tetap tertutup dan pengguna bisa mencoba lagi. Kunci otomatis saat diam tetap tidak berjalan ketika offline.
+- Saat terkunci tidak ada AppBar “Masuk”, tombol kembali, atau tombol “Ganti pengguna”. Back Android tidak melewati kunci. Jika sesi perangkat dicabut, aplikasi membersihkan token dan kembali ke layar masuk email.
 - Lima PIN salah: orang itu terkunci 15 menit (sudah ada).
 - Masuk dengan email tetap tersedia untuk pemulihan atau perangkat baru dari Selamat datang, bukan dari layar masuk PIN atau layar kunci.
 

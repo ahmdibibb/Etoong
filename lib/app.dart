@@ -42,6 +42,7 @@ class _AppState extends ConsumerState<App> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    final access = ref.watch(appAccessProvider);
 
     return PermissionRefreshHost(
       child: MaterialApp.router(
@@ -51,14 +52,20 @@ class _AppState extends ConsumerState<App> {
         routerConfig: router,
         builder: (_, child) => DefaultPinReminder(
           navigatorKey: router.routerDelegate.navigatorKey,
-          child: LockHost(
-            enabled: ref.watch(appAccessProvider).value == AppAccessState.ready,
-            allowManualLock:
-                ref.watch(appAccessProvider).hasError ||
-                ref.watch(appAccessProvider).value ==
-                    AppAccessState.needsPinChange,
-            guardRestoredSession: true,
-            child: child!,
+          child: ListenableBuilder(
+            listenable: router.routerDelegate,
+            builder: (_, _) => LockHost(
+              enabled: access.value == AppAccessState.ready,
+              allowManualLock:
+                  access.hasError ||
+                  access.value == AppAccessState.needsPinChange,
+              guardRestoredSession: true,
+              backButtonDispatcher: router.backButtonDispatcher,
+              deviceLoginVisible:
+                  router.routerDelegate.currentConfiguration.uri.path ==
+                  '/device-login',
+              child: child!,
+            ),
           ),
         ),
         localizationsDelegates: const [

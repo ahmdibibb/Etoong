@@ -117,7 +117,7 @@ P0.T1 menyelaraskan Blueprint dan PRD dengan keputusan ini. Perilaku saat ini ti
 ## 4. Peta paket dan urutan
 
 ```text
-P0 -> H1 -> H2 -> H3 -> H3R-a -> H3R-b -> H3R-c -> H3R-d -> Detail karyawan -> H4 -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
+P0 -> H1 -> H2 -> H3 -> H3R-a -> H3R-b -> H3R-c -> H3R-d -> Detail karyawan -> H4 -> H3R-e -> H5 -> H6a -> H6b -> L1 -> L2 -> L3 -> L4 -> UAT -> PK-09
 ```
 
 Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu, selagi data masih data uji. PO boleh menukar urutan selama kolom "Bergantung pada" dihormati. Contohnya, L1 bisa dikerjakan sebelum H5, karena L1 tidak bergantung pada H5.
@@ -134,6 +134,7 @@ Urutan mengikuti risiko: yang menyentuh keamanan dan uang dikerjakan lebih dulu,
 | **H3R-d** | Tampilan pemilih karyawan, PIN pad, dan panel Tutup Kasir | Revisi 6, 3.2, 3.5, 3.6 | Tidak | H3R-c | Sedang |
 | **Detail karyawan** | Posisi, no. ponsel, NIP otomatis, email kontak | Dipaketkan setelah H3R-c | Belum ditentukan | H3R-c | Belum ditentukan |
 | **H4** | Penjagaan laci di server dan daftar masuk | 3.5, 4.2, 5.3–5.5 | Migration + `device-employees` + Flutter | H3R-c | Sedang |
+| **H3R-e** | Satu layar masuk dan kunci | 3.5 | Tidak | H3R-d, H4 | Sedang |
 | **H5** | Kode pasang perangkat | 4.1 tahap B | Migration + Edge Function baru | H2 | Besar |
 | **H6a** | Kasir di lebih dari satu cabang | 4.1, 12 (D15) | Migration | H4 | Sedang |
 | **H6b** | Wizard cabang baru dan salin katalog | 4.1 tahap A | Migration | H6a, H5 | Besar |
@@ -361,6 +362,20 @@ penggantian, dan pemulihan PIN tetap manual.
 **Di luar lingkup H3R-d:** status laci, aturan Keluar Kasir, payload, server,
 dan paket H4.
 
+**H3R-e: Flutter, satu layar masuk dan kunci**
+
+**Keputusan PO, 27 November 2026 ([alur 3.5](ALUR_PRODUK.md#35-masuk-dengan-pin-kunci-layar-dan-ganti-karyawan)):**
+Masuk, kunci, dan ganti karyawan memakai dropdown Pilih Karyawan dan PIN pad
+yang sama. Fase A mencakup Flutter, tes, dan dokumen.
+
+- [x] **H3R-e.T1** Ekstrak kolom merek, dropdown, petunjuk PIN awal, hitung mundur, dan PIN pad ke `EmployeePinEntryPanel`. `/device-login` dan layar kunci memakai panel itu.
+- [x] **H3R-e.T2** Saat terkunci, pilihan awal adalah karyawan aktif. PIN sendiri memakai `verify_my_pin` agar sesi dan keranjang tetap. PIN karyawan lain memakai `device-login`; aturan laci H3R-c/H4 tetap berlaku untuk sesi baru. Back Android ditahan. PIN salah, akun terkunci, sesi dicabut, dan offline mendapat penanganan sesuai kondisi.
+- [x] **H3R-e.T3** K15 menampilkan panel yang sama dengan sesi terakhir terpilih. Jika pemeriksaan gagal, tombol “Sesi belum dapat diperiksa. Coba lagi.” tetap tersedia.
+- [x] **H3R-e.T4** Sesi email tanpa token menampilkan satu nama, yaitu pengguna aktif, dan membuka kunci lewat `verify_my_pin`.
+- [x] **H3R-e.T5** Hapus overlay gembok dan tombol “Ganti pengguna”. Timer otomatis, kunci manual dari drawer/POS, dan `lockProvider` tetap.
+
+**Bukti:** [gate lokal dan matriks HP/tablet](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci).
+
 ---
 
 ### H4: Penjagaan laci di server dan daftar karyawan
@@ -580,6 +595,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H3R-d | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-d-tampilan-pemilih-karyawan-pin-pad-dan-panel-tutup-kasir) | n/a | 27 November 2026 | 1.435 lulus, 18 dilewati; 36 kombinasi layout lulus. Flutter, tes, dan dokumen saja. Rename panel Tutup Kasir. |
 | Detail karyawan | Berikutnya setelah H3R-c | | | | Posisi, no. ponsel, NIP otomatis, email kontak. |
 | H4 | Belum | | Belum | | |
+| H3R-e | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate lokal](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci): 1.500 lulus, 18 dilewati; layout kunci 48/48 | n/a | 27 November 2026 | Fase A Flutter. Masuk, kunci, dan ganti karyawan memakai satu panel. |
 | H5 | Belum | | Belum | | |
 | H6a | Belum | | Belum | | |
 | H6b | Belum | | Belum | | |

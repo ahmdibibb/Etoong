@@ -115,6 +115,34 @@ Future<void> _choose(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets(
+    'masuk offline tetap menampilkan form saat daftar belum tersimpan',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            isOfflineProvider.overrideWithValue(true),
+            deviceRosterProvider.overrideWith(
+              (_) async => throw const DeviceApiException(503),
+            ),
+          ],
+          child: const MaterialApp(home: DeviceLoginScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(OutlinedButton, 'Pilih Karyawan'),
+        findsOneWidget,
+      );
+      expect(tester.widget<PinPad>(find.byType(PinPad)).enabled, isFalse);
+      expect(
+        find.text('Sambungkan perangkat ke internet untuk masuk.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('daftar terbuka di bawah field dan bukan dialog', (tester) async {
     await _pump(tester, const [
       DeviceEmployee(employeeId: '1', name: 'Nina', locked: false),

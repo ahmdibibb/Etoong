@@ -10,7 +10,7 @@ import '../../devices/providers/device_providers.dart';
 final restoredDeviceSessionProvider = FutureProvider<bool>((ref) async {
   final firstEvent = Completer<AuthState>();
   final authSubscription = ref.listen(authStateProvider, (_, next) {
-    if (firstEvent.isCompleted) return;
+    if (firstEvent.isCompleted || next.isLoading) return;
     if (next.hasError) {
       firstEvent.completeError(next.error!, next.stackTrace);
     } else if (next.hasValue) {
@@ -28,7 +28,7 @@ final restoredDeviceSessionProvider = FutureProvider<bool>((ref) async {
   }
   final tokenRead = Completer<bool>();
   final tokenSubscription = ref.listen(deviceTokenProvider, (_, next) {
-    if (tokenRead.isCompleted) return;
+    if (tokenRead.isCompleted || next.isLoading) return;
     if (next.hasError) {
       tokenRead.completeError(next.error!, next.stackTrace);
     } else if (next.hasValue) {

@@ -21,9 +21,11 @@ class DeviceStorage {
   static const _tokenKey = 'device_token';
   static const _installedKey = 'device_storage_installed';
   static const _lastEmployee = 'device_last_employee';
+  static const _lastEmployeeLabel = 'device_last_employee_label';
   static const _branchLabel = 'device_branch_label';
 
   final FlutterSecureStorage _storage;
+  bool _ignoreRevokedToken = false;
 
   /// iOS dapat mempertahankan Keychain setelah aplikasi dihapus. Penanda di
   /// `shared_preferences` memastikan token lama dibuang pada pemasangan baru.
@@ -37,37 +39,52 @@ class DeviceStorage {
   }
 
   Future<({String? token, String? id})> _read() async {
-    try {
-      final value = await _storage.read(key: _tokenKey);
-      if (value == null || value.isEmpty) return (token: null, id: null);
-      if (!value.startsWith('{')) return (token: value, id: null);
-      final data = jsonDecode(value) as Map<String, dynamic>;
-      return (token: data['token'] as String, id: data['id'] as String);
-    } catch (_) {
-      return (token: null, id: null);
-    }
+    if (_ignoreRevokedToken) return (token: null, id: null);
+    final value = await _storage.read(key: _tokenKey);
+    if (value == null || value.isEmpty) return (token: null, id: null);
+    if (!value.startsWith('{')) return (token: value, id: null);
+    final data = jsonDecode(value) as Map<String, dynamic>;
+    return (token: data['token'] as String, id: data['id'] as String);
   }
 
   Future<String?> readToken() async => (await _read()).token;
 
   Future<String?> readDeviceId() async => (await _read()).id;
 
-  Future<void> saveToken(String token, {String? deviceId}) => _storage.write(
-    key: _tokenKey,
-    value: deviceId == null
-        ? token
-        : jsonEncode({'token': token, 'id': deviceId}),
-  );
+  Future<void> saveToken(String token, {String? deviceId}) async {
+    await _storage.write(
+      key: _tokenKey,
+      value: deviceId == null
+          ? token
+          : jsonEncode({'token': token, 'id': deviceId}),
+    );
+    _ignoreRevokedToken = false;
+  }
 
   Future<String?> readLastEmployee() async =>
       (await SharedPreferences.getInstance()).getString(_lastEmployee);
 
-  Future<void> saveLastEmployee(String? id) async {
+  Future<({String id, String name})?> readLastEmployeeLabel() async {
+    final label = (await SharedPreferences.getInstance()).getStringList(
+      _lastEmployeeLabel,
+    );
+    return switch (label) {
+      [final id, final name] => (id: id, name: name),
+      _ => null,
+    };
+  }
+
+  Future<void> saveLastEmployee(String? id, {String? name}) async {
     final prefs = await SharedPreferences.getInstance();
     if (id == null) {
       await prefs.remove(_lastEmployee);
     } else {
       await prefs.setString(_lastEmployee, id);
+    }
+    if (id == null || name == null || name.isEmpty) {
+      await prefs.remove(_lastEmployeeLabel);
+    } else {
+      await prefs.setStringList(_lastEmployeeLabel, [id, name]);
     }
   }
 
@@ -91,9 +108,19 @@ class DeviceStorage {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_lastEmployee);
+      await prefs.remove(_lastEmployeeLabel);
       await prefs.remove(_branchLabel);
     } catch (_) {
       // Pemutusan sesi tidak bergantung pada preferensi tampilan.
+    }
+  }
+
+  Future<void> clearRevokedToken() async {
+    _ignoreRevokedToken = true;
+    try {
+      await clearToken();
+    } catch (_) {
+      // Token yang dicabut tetap tidak boleh dipakai saat penyimpanan gagal.
     }
   }
 }

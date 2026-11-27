@@ -4,8 +4,6 @@ import 'package:etoong/features/cash_shift/providers/cash_register_status_provid
 import 'package:etoong/features/cash_shift/widgets/opening_cash_sheet.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
-import 'package:etoong/features/lock/providers/lock_provider.dart';
-import 'package:etoong/features/lock/widgets/lock_host.dart';
 import 'package:etoong/features/rekap_kas/widgets/cash_in_out_sheet.dart';
 import 'package:etoong/models/register.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
@@ -67,7 +65,6 @@ void main() {
         Future<void> show(
           Widget child, {
           bool manage = true,
-          bool locked = false,
           CashRegisterStatus? status,
         }) async {
           final container = ProviderContainer(
@@ -87,7 +84,6 @@ void main() {
             ],
           );
           addTearDown(container.dispose);
-          if (locked) container.read(lockProvider.notifier).lock();
           await tester.pumpWidget(
             UncontrolledProviderScope(
               key: UniqueKey(),
@@ -172,13 +168,6 @@ void main() {
           findsOneWidget,
         );
         await target(find.widgetWithText(TextButton, 'Batal'), tap: true);
-
-        await show(
-          const LockHost(child: Scaffold(body: Text('Sesi'))),
-          locked: true,
-        );
-        await target(find.widgetWithText(TextButton, 'Ganti pengguna'));
-        expect(find.textContaining('Bukan '), findsNothing);
 
         for (final type in ['cash_in', 'cash_out']) {
           await show(

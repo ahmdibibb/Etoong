@@ -1717,6 +1717,67 @@ terverifikasi masing-masing suite. Rekonsiliasi akhir ke Gate 1 menemukan
 residu QA Laci Bersama, termasuk 8 entri ledger dan 1 transaksi.
 [Hasil regresi H4](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md#regresi-hosted-lanjutan)
 
+## H3R-e satu layar masuk dan kunci
+
+Fase A, 27 November 2026. Satu panel Flutter untuk masuk, kunci, dan ganti
+karyawan. H3R-c/H4 tetap menentukan siapa yang dapat memakai laci.
+
+| Task | File dan perilaku | Skill |
+|---|---|---|
+| H3R-e.T1 | `lib/features/devices/widgets/employee_pin_entry_panel.dart` memuat tampilan dan alur masuk dari `device_login_screen.dart`, yang tetap menjadi pembungkus rute. | `brainstorming`, `ponytail`, `antislop`, `ui-ux-pro-max`, `test-driven-development` |
+| H3R-e.T2 | `employee_pin_entry_panel.dart`, `device_service.dart`, `lock_host.dart`, `app.dart`: PIN aktif memanggil `verify_my_pin`. PIN orang lain memakai `device-login` dan kunci baru dilepas setelah sesi terpasang atas nama orang tersebut. Back Android ditahan. | `ponytail`, `antislop`, `ui-ux-pro-max`, `test-driven-development` |
+| H3R-e.T3 | `lock_provider.dart` dan `device_providers.dart` membedakan token tak terbaca dan token tidak ada. `device_storage.dart` menyimpan nama terakhir untuk pemulihan offline; panel mencocokkannya dengan ID akun aktif. Jika sesi yang dipulihkan berakhir, aplikasi kembali ke alur masuk. | `ponytail`, `antislop`, `test-driven-development` |
+| H3R-e.T4 | `employee_pin_entry_panel.dart` menampilkan pengguna aktif sebagai satu-satunya pilihan saat sesi email tanpa token dikunci. | `ponytail`, `antislop`, `ui-ux-pro-max`, `test-driven-development` |
+| H3R-e.T5 | `lock_host.dart`: hapus `_LockOverlay` dan tombol “Ganti pengguna”. `lock_host_test.dart` mengganti pemeriksaan UI lama. `shared_cash_register_layout_test.dart` melepas cek tombol lama; cakupan pindah ke `employee_pin_lock_screen_layout_test.dart`. | `ponytail`, `antislop`, `test-driven-development` |
+
+**Merah lalu hijau.** Run awal `lock_host_test.dart` dan
+`employee_pin_lock_screen_layout_test.dart` mencatat 9 lulus dan 61 gagal.
+Layar lama tidak memiliki dropdown, masih menampilkan gembok dan tombol
+“Ganti pengguna”, serta menyembunyikan PIN pad saat offline. Tes K15 offline
+juga merah saat nama tidak tersedia dari daftar dan profil. Matriks layout
+menangkap menu yang mencapai area navigasi sistem pada HP landscape.
+Setelah perbaikan, suite Flutter lulus: PIN sendiri mempertahankan keranjang
+tanpa `device-login`; pilihan orang lain mengganti sesi dan menyebabkan
+`openByOther`. Back ditahan saat terkunci dan kembali berfungsi setelah PIN
+benar. Keluar Kasir kembali ke `/device-login` dengan pilihan terakhir.
+
+Review menambah tes merah lalu hijau untuk penyegaran Auth bersamaan ketika
+ganti karyawan, pembacaan token K15 yang gagal lalu pulih, sesi K15 yang
+berakhir, penghapusan token yang gagal saat sesi dicabut, masuk offline tanpa
+daftar, dan permintaan rotasi HP saat terkunci. Tes penyegaran memakai GoTrue
+dengan HTTP uji; server lama dan hosted tidak dipanggil.
+
+**Bukti HP dan tablet.** `test/layout/employee_pin_lock_screen_layout_test.dart`
+menguji 48 kombinasi: 360×800, 800×360, 800×1280, 1280×800 dp; skala teks
+1.0, 1.5, 2.0; daftar perangkat, sesi email satu nama, hitung mundur, dan
+offline. Seluruh 48 kombinasi lulus; 12 kombinasi layout masuk juga lulus.
+Tes memastikan dropdown, PIN pad dan menu dapat dijangkau dengan
+gulir, tanpa overflow, dengan target minimal 48×48 dp. Tampilan memakai
+merek Etoong dan susunan masuk yang sudah dikenal: satu kolom di HP,
+dua kolom di tablet, sehingga form punya lebar yang cukup.
+`lib/utils/orientation.dart` mengizinkan landscape di HP pada layar masuk PIN
+dan saat terkunci. Setelah keluar dari layar tersebut, kebijakan sebelumnya
+berlaku lagi. Tes widget memeriksa permintaan orientasi lewat kanal platform.
+
+| Gate lokal | Baseline H4 | H3R-e |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 1.438 lulus, 18 dilewati | 1.500 lulus, 18 dilewati, 0 gagal |
+| `npm test` lewat Git Bash | Lulus | Exit 0; analyzer dan redaction guard lulus; 1.500 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 576 lulus | 576 lulus, 0 gagal, 0 dilewati |
+| `npm run test:functions` | 62 lulus | 62 lulus, 0 gagal, 0 dilewati |
+| `git diff --check` | Lulus | Exit 0 |
+
+**Batas verifikasi.** Tidak ada uji hosted, perangkat fisik, UAT, printer,
+atau uji dua perangkat yang berganti karyawan serentak. Pada instalasi lama
+yang belum menyimpan nama dan belum bisa membaca profil atau daftar karena
+offline, pilihan sesi aktif sementara bernama “Pengguna”. `device-login`
+tidak mengirim sisa percobaan untuk PIN karyawan lain, jadi aplikasi
+mempertahankan pesan umum dan memuat ulang daftar. Sisa percobaan akun aktif
+berasal dari `verify_my_pin`. Untuk sesi email tanpa daftar, akhir hitung
+mundur hanya mengaktifkan tombol PIN. Layar hanya terbuka setelah
+`verify_my_pin` menerima PIN.
+
 ## Aturan completion
 
 - Tampilkan command dan hasil aktual.
