@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { bucketId, newPairIpKeys, windowSeconds } from './device_pairing_bucket_filter.mjs';
 
 const args = process.argv.slice(2);
 const dryRun = args.length === 1 && args[0] === '--dry-run';
@@ -251,7 +252,6 @@ function checkPaired(response, codeId, token) {
 
 const sharedBuckets = () => sql(`SELECT kind,key,window_seconds,window_start,count
   FROM public.security_rate_limits WHERE kind IN ('ip','pair_ip','pair_global')`);
-const bucketId = ({ kind, key, window_seconds, window_start }) => `${kind}/${key}/${window_seconds}/${window_start}`;
 const bucketCounts = (rows) => new Map(rows.map((row) => [bucketId(row), row.count]));
 const qaBuckets = () => sql(`SELECT kind,key,window_seconds,window_start,count
   FROM public.security_rate_limits WHERE (kind IN ('store','admin') AND key='${fixture.store}')
@@ -262,9 +262,11 @@ const qaBuckets = () => sql(`SELECT kind,key,window_seconds,window_start,count
 function windowState() {
   const [row] = sql(`WITH clock AS (
     SELECT extract(epoch FROM clock_timestamp())::double precision AS t
-  ) SELECT floor(t/900)::int AS slot, (floor(t/900)+1)*900-t AS remaining,
+  ) SELECT floor(t/${windowSeconds})::int AS slot,
+    (floor(t/${windowSeconds})+1)*${windowSeconds}-t AS remaining,
     coalesce((SELECT count FROM public.security_rate_limits WHERE kind='pair_global' AND key='global'
-      AND window_seconds=900 AND window_start=to_timestamp(floor(t/900)*900)),0) AS hits FROM clock`);
+      AND window_seconds=${windowSeconds}
+      AND window_start=to_timestamp(floor(t/${windowSeconds})*${windowSeconds})),0) AS hits FROM clock`);
   return row;
 }
 
@@ -280,7 +282,7 @@ async function pairGroup(label, count, exercise) {
   check(current.slot !== lastPairWindow && current.hits === 0 && current.remaining >= 180,
     `Jendela pairing tidak tersedia: ${label}.`);
   lastPairWindow = current.slot;
-  await exercise();
+  await exercise(current.slot);
   const after = windowState();
   check(after.slot === current.slot && after.hits === count, `Jendela atau hit global berubah: ${label}.`);
   console.log(`pair_global ${label}: ${after.hits} hit.`);
@@ -405,12 +407,11 @@ async function exercise({ password, ownerPin, cashierPin, token }) {
   });
   step = 'i. X-Forwarded-For palsu';
   const spoofBody = JSON.stringify({ code: 'invalid-format', device_token_hash: '0'.repeat(64) });
-  await pairGroup('i', 3, async () => {
+  await pairGroup('i', 3, async (slot) => {
     invalid(await pairing(spoofBody));
     invalid(await pairing(spoofBody, { 'X-Forwarded-For': '203.0.113.10' }));
     invalid(await pairing(spoofBody, { 'X-Forwarded-For': '198.51.100.20' }));
-    const newKeys = sharedBuckets()
-      .filter((row) => row.kind === 'pair_ip' && !pairBaseline.has(bucketId(row)));
+    const newKeys = newPairIpKeys(sharedBuckets(), pairBaseline, slot);
     if (newKeys.length === 1 && newKeys[0].count === 3) {
       pass('i. gateway menormalkan X-Forwarded-For menjadi satu kunci');
     } else if (newKeys.length > 1) {

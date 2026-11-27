@@ -94,9 +94,10 @@ D3 dan K7 tetap berlaku: tidak ada register yang dipasang di data perangkat.
    langsung di-logout dan binding-nya dihapus setelah kasus c.
    Kasus i mengirim tiga `invalid-format` pada satu jendela: tanpa header,
    dengan `X-Forwarded-For: 203.0.113.10`, dan `198.51.100.20`. Satu kunci
-   `pair_ip` berhitungan 3 berarti gateway menormalkan header (PASS). Lebih
-   dari satu kunci dicetak sebagai `TEMUAN KEAMANAN: X-Forwarded-For dapat
-   dipalsukan` tanpa nilai kunci, lalu smoke lanjut tanpa FAIL. Review
+   `pair_ip` berhitungan 3 berarti gateway menormalkan header (PASS). Hanya
+   bucket pada jendela kasus i yang dihitung; jendela e/f/h dan g diabaikan.
+   Lebih dari satu kunci dicetak sebagai `TEMUAN KEAMANAN: X-Forwarded-For
+   dapat dipalsukan` tanpa nilai kunci, lalu smoke lanjut tanpa FAIL. Review
    sumber menemukan `device-pair` dan `device-login` sama-sama mengutamakan
    entri pertama `X-Forwarded-For`; keamanan bergantung pada normalisasi
    gateway.
