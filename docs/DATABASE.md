@@ -622,6 +622,38 @@ Kasir dan menyelaraskan akses cabang melalui `store_members`:
   Laci terbuka di cabang lain tidak menghalangi Buka Kasir di cabang perangkat
   (K26). Lihat [paket review H6a](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md).
 
+### Wizard cabang baru dan salin katalog (H6b-a)
+
+`20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql` terverifikasi lokal di
+Fase A (server saja, tanpa perubahan Flutter atau Edge Function):
+
+- `create_branch`: signature 5-arg lama (`TEXT, TEXT, TEXT, TEXT, BOOLEAN`) di-drop
+  dan diganti signature 9-arg dengan 4 parameter opsional di akhir (`p_province`,
+  `p_city`, `p_tax_enabled`, `p_tax_rate`, semua `DEFAULT NULL`). Nilai pajak yang
+  `NULL` meniru cabang aktif pemanggil (`current_store_id()`); nilai pajak eksplisit
+  divalidasi rentang 0–100 dan maksimal 2 desimal. `p_city` mensyaratkan
+  `p_province` terisi; teks kosong menjadi `NULL`. Panggilan 5 named argumen build
+  lama tetap kompatibel, termasuk kode jenis usaha lama (`canonical_business_type_code`),
+  `REG-01`, anggota Pemilik, template `apply_business_template()`, `onboarding_state`
+  `'ready'`, dan log `branch.created`. Trigger `guard_store_tax_permission` dan
+  `log_store_settings_change` hanya berjalan pada `UPDATE` tabel `stores`, sehingga
+  `INSERT` lewat `create_branch` lolos dan diaudit via `branch.created`. Hak
+  eksekusi tetap hanya `authenticated`.
+- `pk08_guard_product_status()` & `sync_product_category()`: diperbarui agar saat GUC
+  transaksi-lokal `etoong.catalog_copy_rpc = 'on'`, salinan produk nonaktif tidak
+  memicu log `product.deactivated` dan produk berkategori nonaktif satu organisasi
+  tetap dapat disalin. Kedua fungsi trigger tetap `REVOKE ALL` dari semua peran API.
+- `copy_catalog(uuid, uuid)`: RPC `SECURITY DEFINER` (`authenticated` saja) untuk
+  menyalin seluruh produk sumber (aktif & nonaktif) satu organisasi ke cabang tujuan
+  yang masih kosong dengan `current_stock = 0` dan nol baris `stock_movements`.
+  Mensyaratkan sesi perangkat aktif (`private_assert_session_active()`), peran
+  Pemilik di kedua cabang, dan kedua cabang aktif. Mengunci kedua baris `stores`
+  dalam urutan UUID (`FOR SHARE` sumber, `FOR UPDATE` tujuan), menolak `23514` bila
+  tujuan sudah berisi produk non-salinan, bersifat idempoten lewat entri
+  `catalog.copied` di `store_activity_log`, dan menyalin `image_url` (berdasarkan
+  bukti bahwa belum ada bucket Storage privat per `store_id`). Lihat
+  [paket review H6b-a](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md).
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

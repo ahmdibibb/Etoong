@@ -459,14 +459,19 @@ lulus. Build aplikasi masih menunggu rilis.
 
 **Tujuan:** outlet baru siap jual tanpa pindah-pindah layar.
 **Draf:** 4.1 tahap A, D5, D6.
-**Keputusan sebelum mulai:** D5, D6, K9.
+**Keputusan sebelum mulai:** D5, D6, K9, K28, K29, K30.
 
-- [ ] **H6b.T1** Server, migration `phase2_26_branch_wizard`: `create_branch` versi baru menerima pengaturan pajak (aktif dan tarif) dan stok, dengan default dari outlet utama. Pertahankan perilaku lama: REG-01, Owner sebagai anggota, template kategori bila tidak menyalin.
-- [ ] **H6b.T2** RPC `copy_catalog(p_from_store, p_to_store)`: hanya Owner, hanya ke cabang yang katalognya masih kosong, dalam satu transaksi. Salin kategori dan produk beserta harga sesuai K9. Stok tidak disalin (mulai dari 0). Idempoten bila dijalankan ulang. Dicatat di log.
-- [ ] **H6b.T3** Penugasan karyawan saat membuat cabang memakai RPC penugasan yang sudah ada.
+**H6b-a: server (`verified locally`, Fase A — belum `db push` / smoke hosted)**
+
+- [x] **H6b.T1** Server, migration `20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`: `create_branch` versi baru (9-arg, 4 parameter opsional di akhir `DEFAULT NULL`) menerima provinsi, kota, dan pengaturan pajak (aktif dan tarif), dengan default pajak meniru cabang aktif pemanggil (`current_store_id()`). Pertahankan perilaku lama: REG-01, Owner sebagai anggota, `apply_business_template`, jenis usaha boleh berbeda (`D5`), `onboarding_state` `'ready'`, log `branch.created`.
+- [x] **H6b.T2** RPC `copy_catalog(p_from_store, p_to_store)`: hanya Pemilik di kedua cabang (dan sesi perangkat aktif bila jalur device), hanya ke cabang satu usaha yang katalognya masih kosong, dalam satu transaksi dengan kunci `FOR SHARE`/`FOR UPDATE`. Salin semua produk (aktif & nonaktif) beserta harga, kategori, SKU/barcode, unit, dan `image_url` sesuai K9. Stok tidak disalin (mulai dari `0`, nol baris `stock_movements`). Idempoten bila dijalankan ulang (`catalog.copied`). Dicatat di log.
+
+**H6b-b: Flutter, test wizard, dan rilis (menyusul sesudah review H6b-a)**
+
+- [ ] **H6b.T3** Penugasan karyawan saat membuat cabang memakai RPC penugasan yang sudah ada (`K28`).
 - [ ] **H6b.T4** Flutter: ganti `branch_form_dialog.dart` untuk mode buat dengan wizard 3 langkah (Info outlet, Pengaturan dan katalog, Karyawan) plus ringkasan dengan tombol **Pasang tablet**, yang membuka Buat kode pasang (H5). Dialog ubah cabang tetap.
-- [ ] **H6b.T5** Test PGlite (salin katalog: target kosong, target berisi ditolak, harga ikut, stok 0, peran lain ditolak). Test Flutter dan layout untuk tiap langkah wizard.
-- [ ] **H6b.T6** Dokumen dan paket review `db push`.
+- [ ] **H6b.T5** Test PGlite (`phase2_29_branch_wizard_and_catalog_copy.test.mjs`, selesai di H6b-a: salin katalog, target kosong/berisi ditolak, harga/kategori ikut, stok 0, idempoten, non-Pemilik/Manajer/lintas usaha/nonaktif ditolak, `create_branch` lama & baru). Test Flutter dan layout untuk tiap langkah wizard dikerjakan di H6b-b.
+- [ ] **H6b.T6** Dokumen dan paket review `db push` ([H6b-a selesai lokal](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md); Fase B hosted dan pembaruan akhir UI menyusul).
 
 ---
 
@@ -577,9 +582,12 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K25 | Apa dampak mencabut cabang dari seorang karyawan terhadap sesi dan lacinya? | Akhiri sesi perangkatnya di cabang itu; laci terbuka tetap ada | Laci terbuka ditutup oleh Manajer/Pemilik | H6a | PO: disetujui — langsung cabut sesi cabang itu, laci terbuka tetap ada |
 | K26 | Apakah laci terbuka di cabang A menghalangi Buka Kasir di cabang B? | Tidak (konsisten dengan D20/K17 per laci) | Satu orang bisa punya laci terbuka di dua cabang sekaligus | H6a | PO: disetujui — tidak menghalangi Buka Kasir di cabang lain |
 | K27 | Siapa yang boleh mengubah peran karyawan multi-cabang? | Mengubah peran membutuhkan `staff.manage` di **semua** cabang tempat karyawan itu bertugas (termasuk saat daftar cabang tidak dikirim) | Manajer yang tidak memegang semua cabang tugas harus meminta Pemilik atau Manajer lintas cabang untuk mengubah peran | H6a | PO, 27 Nov 2026: disetujui — mengubah peran harus punya `staff.manage` di semua cabang tempat orang itu bertugas |
-| D5 | Cabang baru boleh beda jenis usaha? | Boleh, default sama | — | H6b | |
-| D6 | Salin katalog ke cabang baru? | Ya, opsional | — | H6b | |
-| K9 | Apa saja yang disalin dari katalog? | Kategori, produk, harga, status aktif. Stok tidak | Cabang baru mulai dengan stok 0 | H6b | |
+| D5 | Cabang baru boleh beda jenis usaha? | Boleh, default sama | — | H6b | PO: disetujui — cabang baru boleh beda jenis usaha, default sama dengan cabang saat ini |
+| D6 | Salin katalog ke cabang baru? | Ya, opsional | — | H6b | PO: disetujui — salin katalog dari cabang lain bersifat opsional |
+| K9 | Apa saja yang disalin dari katalog? | Produk, harga, dan status aktif (kategori sudah tingkat organisasi). Stok tidak | Cabang baru mulai dengan stok 0 | H6b | PO: disetujui — produk beserta harga dan status aktif disalin; stok mulai dari 0; `product_categories` sudah milik organisasi sehingga tidak perlu disalin |
+| K28 | Bagaimana cara menugaskan karyawan saat wizard cabang baru? | Centang karyawan yang sudah ada memakai penugasan H6a | Karyawan baru perlu ditambah setelah outlet jadi | H6b | PO: disetujui — langkah Karyawan di wizard hanya mencentang karyawan yang sudah ada; karyawan baru ditambah lewat menu Karyawan setelah outlet jadi |
+| K29 | Apa bawaan stok, pajak, dan lokasi (provinsi/kota) cabang baru? | Meniru cabang sumber yang dipilih dan Pemilik boleh mengubah; provinsi dan kota opsional | Pemilik perlu memastikan tarif sesuai bila beda daerah | H6b | PO: disetujui — stok dan pajak cabang baru meniru cabang sumber dan boleh diubah Pemilik; provinsi dan kota opsional (kota mensyaratkan provinsi) |
+| K30 | Apa yang terjadi bila salin katalog atau penugasan karyawan gagal setelah cabang terbuat? | Outlet tetap ada, layar ringkasan menawarkan coba lagi; `copy_catalog` harus idempoten | Bisa menyisakan cabang tanpa katalog jika Pemilik melewati coba lagi | H6b | PO: disetujui — jika gagal, outlet tetap ada, layar ringkasan menawarkan coba lagi, dan `copy_catalog` wajib idempoten |
 | D14 | Siapa yang melihat pemilih cabang? | Hanya mode pemilik | — | L1 | |
 | K10 | Apa yang membedakan "mode kasir" dari "mode pemilik"? | Mode kasir = sesi dari `device-login` di perangkat bertoken; mode pemilik = sesi email | Owner yang masuk lewat PIN di tablet juga dianggap mode kasir dan tidak melihat pemilih cabang | L1 | |
 | D10 | WhatsApp dan OTP saat daftar | Simpan nomor tanpa OTP | — | L3 | |
@@ -632,7 +640,8 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H5a | Deployed ke Etoong Dev (migration + Edge `device-pair`); build aplikasi menunggu rilis | [Gate Fase B](QUALITY.md#h5a-fase-b-27-november-2026): smoke hosted a–j lulus, 8 suite regresi lulus | Ya, `20261201000000` | 27 November 2026 | Edge `device-pair` v1 aktif `verify_jwt=false`; kasus i membuktikan gateway menormalkan `X-Forwarded-For`. [Paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b). |
 | H5b | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate dan matriks layout](QUALITY.md#h5b-kode-pasang-flutter) | n/a | 27 November 2026 | Fase A Flutter. Migration H5 dan `device-pair` sudah di `Etoong Dev`; rilis menunggu build aplikasi. |
 | H6a | `verified locally` (Fase A) | `flutter analyze` 0; `flutter test` 1.625 lulus/18 dilewati; `test:pglite` 607/607; `test:functions` 94/94; `build:fresh` 43 tabel/218 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout 37/37 | Belum | 27 November 2026 | H6a.T1–T5 selesai lokal. Migration `20261202000000_phase2_28_employee_multi_branch_access.sql`, K22–K27, backfill K23, Flutter multi-cabang Kasir & `homeStoreId`, serta [paket review `db push`](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md). Tanpa Edge baru; `hosted_pk06b_smoke_test.mjs` disesuaikan tapi tidak dijalankan. |
-| H6b | Belum | | Belum | | |
+| H6b-a | `verified locally` (Fase A) | `flutter analyze` 0; `flutter test` 1.625 lulus/18 dilewati; `test:pglite` 613/613; `test:functions` 94/94; `build:fresh` 43 tabel/219 fungsi; `smoke:fresh` lulus; `npm test` exit 0; `git diff --check` exit 0 | Belum | 28 November 2026 | H6b.T1–T2, T5 (PGlite `phase2_29_branch_wizard_and_catalog_copy.test.mjs` 6/6), T6 lokal selesai. Migration `20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`, perluasan `create_branch` 9-arg, `copy_catalog`, keputusan D5/D6/K9/K28–K30, dan [paket review `db push`](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md). Server saja; tanpa ubah Flutter atau Edge. |
+| H6b-b | Belum | | n/a | | Wizard cabang baru Flutter (`branch_form_dialog.dart`, penugasan karyawan H6a, tombol Pasang tablet H5, dan layout HP/tablet); menyusul setelah review H6b-a. |
 | L1 | Belum | | n/a | | |
 | L2 | Belum | | Belum | | |
 | L3 | Belum | | Belum | | |

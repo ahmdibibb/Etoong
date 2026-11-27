@@ -159,7 +159,7 @@ const expectFns = [
   'save_business_profile','save_business_type','save_held_order',
   'delete_held_order','convert_held_order_to_sale','sync_saved_order_operation',
   'organization_role_of','can_access_store','ensure_store_organization',
-  'list_authorized_branches','create_branch','switch_active_branch',
+  'list_authorized_branches','create_branch','switch_active_branch','copy_catalog',
   'update_organization_profile','update_branch_profile','set_branch_active',
   'upsert_organization_member','deactivate_organization_member',
   'list_authorized_registers','create_register','update_register','set_register_active',

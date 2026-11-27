@@ -2072,3 +2072,41 @@ teks bantu terlihat, dan seluruh target sentuh minimal 48×48 dp.
 **Batas verifikasi Fase A.** Belum ada `db push`, uji hosted (`hosted_pk06b_smoke_test.mjs`
 hanya disesuaikan kontraknya, tidak dijalankan), perangkat fisik nyata, atau UAT.
 SHA-256 migration: `A1DB014601B16E1C339B60C282955F065D12890CBDDD12F307E81531ABCE7A67`.
+
+## H6b-a perluasan create_branch dan copy_catalog
+
+Fase A, 28 November 2026 (server saja; tanpa perubahan Flutter atau Edge
+Function). H6b-b (wizard Flutter) menyusul setelah review Fase A.
+
+| Task | Bukti | Skill |
+|---|---|---|
+| H6b.T1 | `supabase/migrations/20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`: `create_branch` signature 5-arg di-drop dan dibuat ulang menjadi 9-arg (`p_province`, `p_city`, `p_tax_enabled`, `p_tax_rate` opsional di akhir `DEFAULT NULL`). Pajak `NULL` meniru `current_store_id()`, tarif 0–100 max 2 desimal, `p_city` mensyaratkan `p_province`. Perilaku lama tetap (`REG-01`, anggota Pemilik, `apply_business_template()`, `onboarding_state = 'ready'`, `branch.created`, jenis usaha boleh beda `D5`). | `brainstorming`, `ponytail`, `antislop` mode 1 |
+| H6b.T2 | RPC `copy_catalog(p_from_store, p_to_store)` (`SECURITY DEFINER`, `authenticated` saja) serta pembaruan `pk08_guard_product_status()` dan `sync_product_category()` dengan GUC transaksi-lokal `etoong.catalog_copy_rpc = 'on'`. Menyalin seluruh produk (aktif & nonaktif) satu usaha dalam satu transaksi dengan kunci `FOR SHARE`/`FOR UPDATE`, `current_stock = 0`, nol baris `stock_movements`, idempoten via `catalog.copied`, tolak `23514` bila tujuan berisi non-salinan, dan menyalin `image_url` (berdasarkan bukti tidak adanya bucket Storage privat per `store_id`). | `brainstorming`, `ponytail`, `antislop` mode 1, `ui-ux-pro-max` (pesan galat singkat) |
+| H6b.T5, PGlite | `supabase/tests/phase2_29_branch_wizard_and_catalog_copy.test.mjs` (6/6 test lulus) + penyesuaian `migration_integrity.test.mjs`, `build_fresh_setup.mjs`, `supabase/tests/package.json`. Seluruh test cabang, produk, stok, kategori, dan karyawan lama lulus tanpa mengubah assertion. | `test-driven-development`, `systematic-debugging`, `verification-before-completion` |
+| H6b.T6, lokal | `DATABASE.md`, `QUALITY.md`, `PLAN_ALUR_PRODUK.md`, dan [paket review `db push`](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md). | `antislop` mode 1, `antislop-copywriting` |
+
+**Merah lalu hijau.** Uji PGlite sempat gagal dua kali sebelum final: (1) uji
+cabang nonaktif pada `copy_catalog` mengembalikan `42501` alih-alih `23514`
+karena `private_store_role_of` mengembalikan `NULL` ketika `NOT s.is_active`
+(dan pengecekan lintas organisasi ikut terdampak bila fallback `store_members`
+belum dicek di pra-kunci) -> diselesaikan dengan pengecekan kepemilikan
+pra-kunci yang setara `private_store_role_of` tanpa penindasan `is_active`;
+(2) assertion `service_role: true` untuk `create_branch` dikoreksi menjadi
+`false` sesuai hak `REVOKE ALL FROM PUBLIC, anon`, `GRANT TO authenticated`.
+Setelah rebuild `build:fresh`, 17/17 (`migration_integrity` + `phase2_29`) dan
+613/613 `test:pglite` lulus seluruhnya.
+
+| Gate lokal | Gate 0 (baseline H6a) | H6b-a |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` via Git Bash (`npm test`) | 1.625 lulus, 18 dilewati | 1.625 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 607/607 | 613/613 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 218 fungsi | 43 tabel, 219 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `npm test` via Git Bash (`tool/verify.sh`) | Exit 0 | Exit 0 |
+| `git diff --check` | Worktree bersih | Exit 0 |
+
+**Batas verifikasi Fase A.** Belum ada perubahan Flutter (`H6b-b`), `db push`, uji
+hosted, perangkat fisik nyata, atau UAT. Tidak ada assertion test lama yang diubah.
+SHA-256 migration: `D595930C513A03E30D8F3716818ADC7D2E065044A3ED9711F7D3AF2C9EF79AE2`.
