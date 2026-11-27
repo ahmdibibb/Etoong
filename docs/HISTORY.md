@@ -65,6 +65,11 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   Diimplementasi dan terverifikasi lokal; build belum dirilis. Lihat
   [QUALITY](QUALITY.md#h3r-b-laci-bersama-di-flutter).
 
+- H5a (27 November 2026) menambahkan kode pasang sekali pakai dan Edge
+  `device-pair`. Migration `20261201000000` terverifikasi lokal. Lihat
+  [gate](QUALITY.md#h5a-kode-pasang-server) dan
+  [paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md).
+
 ## Phase 3
 
 - Register Foundation dan Expand tersedia di migration aktif.

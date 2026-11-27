@@ -56,6 +56,7 @@ export function createEdge(config: EdgeConfig) {
 
 export type PublicEdgeConfig = {
   loadEnv: () => EdgeEnv;
+  deferBody?: boolean;
   handle: (input: {
     body: Record<string, unknown>;
     env: EdgeEnv;
@@ -73,7 +74,7 @@ export function createPublicEdge(config: PublicEdgeConfig) {
 
     try {
       const env = config.loadEnv();
-      const body = await readBody(request);
+      const body = config.deferBody ? {} : await readBody(request);
       const result = await config.handle({ body, env, request });
       const response = toResponse(result);
       response.headers.set("cache-control", "no-store");

@@ -1,3 +1,5 @@
+import { record, type HandlerDeps } from "./types.ts";
+
 const encoder = new TextEncoder();
 
 export async function sha256Hex(value: string): Promise<string> {
@@ -53,4 +55,27 @@ export const rejected = { error: "Permintaan masuk ditolak" };
 
 export function tooMany(retryAfter: number) {
   return { error: "Terlalu banyak percobaan", retry_after: retryAfter };
+}
+
+export type DeviceRateLimit = { allowed: boolean; retry_after: number };
+
+export async function hitDeviceRateLimit(
+  deps: HandlerDeps,
+  kind: string,
+  key: string,
+  seconds: number,
+  limit: number,
+): Promise<DeviceRateLimit | null> {
+  const result = await deps.admin.rpc("private_rate_limit_hit", {
+    p_kind: kind,
+    p_key: key,
+    p_window_seconds: seconds,
+    p_limit: limit,
+  });
+  if (result.error) return null;
+  const data = record(result.data);
+  return {
+    allowed: data.allowed === true,
+    retry_after: Number(data.retry_after ?? 60),
+  };
 }

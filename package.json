@@ -3,6 +3,6 @@
   "private": true,
   "scripts": {
     "test": "bash tool/verify.sh",
-    "test:functions": "node --test supabase/functions/tests/handlers.test.mjs supabase/functions/tests/device_login.test.mjs"
+    "test:functions": "node --test supabase/functions/tests/handlers.test.mjs supabase/functions/tests/device_login.test.mjs supabase/functions/tests/device_pair.test.mjs"
   }
 }

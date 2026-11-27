@@ -553,6 +553,33 @@ dibuat ulang untuk `service_role` dengan hak klien tetap tertutup. Edge
 `device-employees` meneruskan batas waktu sebagai ISO 8601 atau `null`.
 Penetapan laci perangkat di server ditunda. Lihat [paket review H4](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md).
 
+### Kode pasang perangkat (H5a)
+
+`20261201000000_phase2_27_device_pairing_codes.sql` terverifikasi lokal.
+`device_pairing_codes` menyimpan SHA-256 kode (unik), cabang, pembuat,
+masa berlaku 48 jam, status pencabutan/pemakaian, dan ID perangkat hasil
+penukaran. RLS aktif; role API tidak punya hak tabel langsung.
+
+- `create_pairing_code(uuid)` meminta sesi aktif dan klaim kata sandi usia
+  maksimal 300 detik. Hanya Pemilik cabang aktif. Kunci baris cabang menjaga
+  batas lima kode aktif. Pembuatan berbagi bucket `admin` 10/jam per cabang
+  dengan `register_device`. Hanya respons pembuatan membawa kode `ABC-DEF`.
+- `list_pairing_codes(uuid)` mengembalikan ID dan waktu kode aktif.
+  `revoke_pairing_code(uuid)` idempoten dan mencatat audit hanya jika status
+  berubah. Keduanya hanya untuk Pemilik, tanpa kata sandi segar.
+- `private_redeem_pairing_code(text,text)` hanya untuk `service_role`. Kunci
+  kode lalu cabang, periksa pembuat masih Pemilik, lalu buat perangkat dan
+  tandai kode terpakai dalam satu transaksi. Status gagal selalu `{"ok":false}`.
+  Audit tidak menyimpan kode atau hash. Perangkat tidak diikat ke laci server.
+- `private_insert_registered_device` dipakai penukaran dan `register_device`.
+  Pendaftaran lama mempertahankan nama otomatis maupun manual, bentuk hasil,
+  izin, batas laju, dan jalur `password`/`first_device`.
+- `security_rate_limits_kind_check` menerima `pair_ip` dan `pair_global`.
+  Edge `device-pair` menghitung keduanya sebelum membaca body: 5/IP dan
+  100 global per jendela tetap 900 detik. IP kosong memakai bucket `unknown`.
+
+Lihat [paket review H5a](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md).
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

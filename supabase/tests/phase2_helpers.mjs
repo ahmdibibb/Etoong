@@ -4,6 +4,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const migrationsUrl = new URL('../migrations/', import.meta.url);
 const baselineUrl = new URL('./fixtures/phase2_baseline.sql', import.meta.url);
@@ -21,11 +22,11 @@ export const PHASE3_ENFORCE_FILE =
 
 /** Jalankan seluruh migration aktif berurutan di atas baseline. */
 export async function createPhase2Database(options = {}) {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: options.usePgcrypto ? { pgcrypto } : {} });
   await db.exec(await readFile(baselineUrl, 'utf8'));
-  // PGlite tidak membundel pgcrypto; Supabase menyediakannya di schema extensions.
-  await db.exec(`
-    CREATE SCHEMA IF NOT EXISTS extensions;
+  await db.exec('CREATE SCHEMA IF NOT EXISTS extensions');
+  // Tes PIN lama memakai shim; tes kode pasang memakai generator acak asli.
+  await db.exec(options.usePgcrypto ? 'CREATE EXTENSION pgcrypto WITH SCHEMA extensions' : `
     CREATE OR REPLACE FUNCTION extensions.crypt(text, text) RETURNS text
       LANGUAGE sql AS 'SELECT $1';
     CREATE OR REPLACE FUNCTION extensions.gen_salt(text) RETURNS text

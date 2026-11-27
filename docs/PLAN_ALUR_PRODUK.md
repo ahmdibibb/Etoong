@@ -417,23 +417,24 @@ lulus. Build aplikasi masih menunggu rilis.
 
 **Tujuan:** tablet di outlet lain bisa dipasang tanpa membagikan kata sandi Owner.
 **Draf:** 4.1 tahap B, D16.
-**Keputusan sebelum mulai:** K8.
+**Keputusan PO:** K8, K18–K21, D3, dan K7.
 
-**Server: migration `device_pairing_codes`, nomor mengikuti migration terakhir**
-- [ ] **H5.T1** Tabel `device_pairing_codes`: `id`, `store_id`, `code_hash`, `created_by`, `created_at`, `expires_at` (48 jam), `consumed_at`, `consumed_device_id`, `revoked_at`. RLS tertutup; akses hanya lewat RPC dan Edge Function.
-- [ ] **H5.T2** RPC `create_pairing_code(p_store_id)`: hanya Owner, dengan kata sandi segar bila K8 = ya. Kode 6 karakter dari alfabet tanpa huruf atau angka yang mirip (tanpa 0, O, 1, I, L), tidak peka huruf besar-kecil. Kode mentah dikembalikan sekali dan hanya hash-nya yang disimpan. Paling banyak 5 kode aktif per cabang. Ditambah RPC `list_pairing_codes` dan `revoke_pairing_code`.
-- [ ] **H5.T3** Fungsi privat untuk menukar kode: cek hash, belum kedaluwarsa, belum dipakai, belum dicabut, cabang aktif. Lalu buat perangkat (pakai ulang inti `register_device`, nama otomatis dari H2.T2, register dari H4), tandai kode terpakai dalam transaksi yang sama, dan catat di `store_activity_log`.
+**H5a, server:** migration `20261201000000_phase2_27_device_pairing_codes.sql`.
+- [x] **H5.T1** Tabel `device_pairing_codes` menyimpan hash, cabang, waktu berlaku 48 jam, pembuat, pencabut, dan perangkat hasil tukar. RLS aktif; akses lewat RPC dan Edge.
+- [x] **H5.T2** `create_pairing_code(p_store_id)` hanya untuk Pemilik dengan kata sandi segar. Maksimal lima kode aktif per cabang. Kode `ABC-DEF` ditampilkan sekali; `list_pairing_codes` hanya menampilkan ID dan waktu. `revoke_pairing_code` tanpa kata sandi.
+- [x] **H5.T3** Penukaran mengunci kode, memeriksa masa berlaku, cabang aktif, dan peran pembuat. Fungsi memakai inti `register_device` untuk nama otomatis (H2.T2), menandai kode terpakai dalam transaksi yang sama, dan mencatat audit. D3 tetap berlaku; perangkat memilih laci sesuai K7.
 
 **Edge Function baru `device-pair`**
-- [ ] **H5.T4** Endpoint publik, tanpa sesi. Menerima kode dan hash token perangkat. Batas laju per IP dan global memakai `private_rate_limit_hit`; usulan 5 percobaan per IP per 15 menit. Galat seragam supaya kode yang ada tidak bisa dibedakan dari yang tidak ada. Mengembalikan data yang sama dengan pendaftaran perangkat biasa.
+- [x] **H5.T4** `device-pair` menerima kode dan hash token tanpa sesi. Semua masukan dikenai batas 5/IP dan 100 global per 15 menit sebelum validasi. Kegagalan kode atau token memberi status dan isi yang sama. Sukses mengembalikan `device_id`, `name`, dan `store_id`.
 
-**Flutter**
+**H5b, Flutter**
 - [ ] **H5.T5** Layar Selamat datang (`onboarding_screen.dart`): tombol ketiga **Punya kode pasang?**. Layar isi kode dengan 6 kotak, tempel dari clipboard, dan pesan galat yang jelas. Setelah berhasil, simpan token (`device_storage.dart`) lalu ke `/device-login`.
 - [ ] **H5.T6** Pengaturan › Perangkat: **Buat kode pasang** (pilih cabang bila lebih dari satu), tampilkan kode dan sisa waktu, tombol salin dan bagikan, daftar kode aktif dengan tombol cabut.
-- [ ] **H5.T7** Test PGlite dan Edge: kode benar, salah, kedaluwarsa, dipakai dua kali, dicabut, cabang nonaktif, batas laju, dan dua penukaran bersamaan (hanya satu berhasil). Test Flutter dan layout untuk kedua layar.
-- [ ] **H5.T8** Dokumen, review keamanan singkat di laporan (ruang kode, batas laju, kebocoran galat), dan paket review `db push` beserta deploy `device-pair`.
+- [x] **H5.T7, server lokal** Tes PGlite dan Edge untuk izin, kode benar/salah, kedaluwarsa, dua penukaran berurutan, kode dicabut, cabang nonaktif, dan batas laju.
+- [ ] **H5.T7, lanjutan** Dua penukaran serentak pada koneksi terpisah di Fase B; tes Flutter dan layout HP/tablet, portrait/landscape, skala teks 1.0/1.5/2.0, target sentuh ≥48 dp di H5b.
+- [x] **H5.T8, lokal** [Gate dan bukti](QUALITY.md#h5a-kode-pasang-server) serta [paket review `db push` dan keamanan](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). Deploy `device-pair` menunggu Fase B.
 
-**Syarat selesai:** tablet baru bisa masuk ke daftar nama cabang tujuan hanya dengan kode; kode tidak bisa dipakai ulang atau ditebak dalam batas laju.
+**Syarat selesai:** tablet baru bisa masuk ke daftar nama cabang tujuan hanya dengan kode. Server menolak pemakaian ulang dan membatasi tebakan sesuai K19.
 
 ---
 
@@ -559,9 +560,13 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | Penjagaan tulis laci | Apakah server membatasi tulis ke pembuka? | Opsi (ii). Jual, kas masuk/keluar, dan pengeluaran baru hanya oleh pembuka. Pemegang `shift.close` boleh menutup. | Build lama yang mencoba menulis di laci orang lain ditolak server setelah migration. | H4 | PO, 26 Nov 2026: tanpa pengecualian `shift.manage`. Void dan hapus pengeluaran mengikuti laci dan mencatat pelaku. Indeks per orang tetap dihapus. |
 | K15 | Bagaimana layar pertama setelah aplikasi dibuka dari keadaan mati? | Kunci sesi pertama yang dipulihkan pada perangkat bertoken; tidak berlaku untuk login baru atau sesi email tanpa token. | Buka kunci menunggu internet sampai PK-09. | H3 | PO, 25 Nov 2026: disetujui. |
 | K6 | Di mana pilihan serah terima disimpan? | Tidak ada pilihan atau penyimpanan serah terima. | Modal awal tetap diketik sendiri. | H3 | Tidak berlaku setelah revisi D4. |
-| D3 | Perangkat terikat satu register? | Penetapan di server ditunda. | Pilihan tetap disimpan per instalasi dan cabang. | Ditunda | PO, 26 Nov 2026: `registered_devices.register_id` di luar H4 Fase A. |
+| D3 | Perangkat terikat satu register? | Penetapan di server ditunda. | Pilihan tetap disimpan per instalasi dan cabang. | Ditunda | PO, 26 Nov 2026: `registered_devices.register_id` di luar H4 Fase A. PO, 27 Nov 2026: tetap di luar H5; perangkat hasil pasang mengikuti K7. |
 | K7 | Perangkat memakai laci mana? | Satu laci aktif dipakai otomatis. Jika lebih dari satu, pilih sekali untuk perangkat di cabang itu. | H4 menolak penonaktifan laci aktif terakhir. Data lama mungkin masih memiliki nol laci aktif. | H3R-b, H4 | PO, 26 Nov 2026: opsi b. Jika nol laci aktif, POS tetap terbuka tanpa popup, pembayaran ditahan. Pengelola diarahkan ke pengelolaan laci. Peran lain menghubungi Pemilik atau Manajer. |
-| K8 | Membuat kode pasang butuh kata sandi segar? | Ya, sama dengan aksi perangkat lain | Owner mengetik kata sandi setiap membuat kode | H5 | |
+| K8 | Membuat kode pasang butuh kata sandi segar? | Periksa klaim `amr` metode `password`. | Pemilik perlu masuk ulang saat bukti terlalu lama. | H5a | PO, 27 Nov 2026: usia klaim password maksimal 300 detik. |
+| K18 | Siapa yang mengelola kode pasang? | Hanya Pemilik cabang tujuan. | Manajer harus meminta Pemilik. | H5a | PO, 27 Nov 2026: hanya Pemilik yang bisa membuat, melihat, dan mencabut. Cabut tanpa kata sandi. |
+| K19 | Berapa batas penukaran kode? | Hitung semua permintaan, termasuk format salah. | Batas global juga dapat menahan pengguna sah. | H5a | PO, 27 Nov 2026: 5/IP dan 100 untuk seluruh sistem tiap 15 menit. |
+| K20 | Berapa kode aktif dan berapa lama? | Lima per cabang. | Kode lama perlu dicabut jika kuota penuh. | H5a | PO, 27 Nov 2026: maksimal lima aktif per cabang, berlaku 48 jam (D16), sekali pakai. |
+| K21 | Bagaimana kode ditampilkan dan diketik? | Dua kelompok tiga karakter. | Klien perlu menormalkan input. | H5a | PO, 27 Nov 2026: tampil `ABC-DEF`, terima tanpa membedakan kapital, spasi dan tanda hubung diabaikan. |
 | D15 | Kasir boleh di lebih dari satu cabang? | Ya, dengan PIN yang sama | Mengubah aturan D-08 yang dikunci di PK-06b | H6a | PO, 25 Nov 2026: sesuai usulan |
 | D5 | Cabang baru boleh beda jenis usaha? | Boleh, default sama | — | H6b | |
 | D6 | Salin katalog ke cabang baru? | Ya, opsional | — | H6b | |
@@ -615,7 +620,8 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | Detail karyawan | Deployed ke Etoong Dev (migration + Edge); build aplikasi menunggu rilis | [Gate Fase B](QUALITY.md#detail-karyawan-fase-b-27-november-2026): 1.555 tes Flutter lulus dan 18 dilewati; PGlite 588/588; Edge 86/86; smoke hosted 9/9 dan 7 suite regresi lulus | Ya, `20261130000000` | 27 November 2026 | Edge `create-employee` v3 aktif. Katalog, OpenAPI, backfill, dan cleanup terverifikasi. Lihat [paket review](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md#hasil-penerapan-fase-b). Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
 | H4 | Deployed ke Etoong Dev (migration + `device-employees` v4); build aplikasi menunggu rilis | [Paket review Fase B](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md#regresi-hosted-lanjutan) | Ya, `20261129000000_phase2_25_register_opener_guard` | 27 November 2026 | Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
 | H3R-e | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate lokal](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci): 1.500 lulus, 18 dilewati; layout kunci 48/48 | n/a | 27 November 2026 | Fase A Flutter. Masuk, kunci, dan ganti karyawan memakai satu panel. Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
-| H5 | Belum | | Belum | | |
+| H5a | `verified locally` | [Gate lokal](QUALITY.md#h5a-kode-pasang-server) | Belum | 27 November 2026 | Migration dan Edge `device-pair`, Fase A. [Paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). |
+| H5b | Belum | | n/a | | Flutter dan matriks HP/tablet menyusul setelah review H5a. |
 | H6a | Belum | | Belum | | |
 | H6b | Belum | | Belum | | |
 | L1 | Belum | | n/a | | |

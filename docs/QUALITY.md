@@ -1921,3 +1921,38 @@ portrait dan landscape dengan font sistem normal, besar, dan terbesar
 
 - Flutter memperingatkan aset font `packages/cupertino_icons/CupertinoIcons`
   tidak ditemukan saat build release. Build menghasilkan tiga APK.
+
+## H5a kode pasang server
+
+Fase A, 27 November 2026. Gate 0 dimulai dari worktree bersih dengan
+`HEAD = origin/master` pada `3ba3f48`. Migration dan Edge terverifikasi lokal.
+
+| Task | Bukti | Skill |
+|---|---|---|
+| H5.T1–T3 | Migration `20261201000000_phase2_27_device_pairing_codes.sql`: tabel dan ACL, buat/daftar/cabut, tukar atomik, inti `register_device` bersama. | `brainstorming`, `ponytail`, `antislop`, `test-driven-development` |
+| H5.T4 | `supabase/functions/device-pair/`: batas laju sebelum parsing, input `ABC-DEF` yang fleksibel, galat seragam, respons tanpa kode atau hash. | `ponytail`, `antislop`, `ui-ux-pro-max` (pesan singkat), `test-driven-development` |
+| H5.T7, lokal | `phase2_27_device_pairing_codes.test.mjs` dan `device_pair.test.mjs`; tiga suite SQL perangkat lama tetap utuh. | `ponytail`, `test-driven-development`, `verification-before-completion` |
+| H5.T8, lokal | [Paket review migrasi, keamanan, dan smoke Fase B](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). | `antislop`, `antislop-copywriting` |
+
+Merah lalu hijau: PGlite 1 lulus dan 9 gagal sebelum objek baru tersedia;
+setelah implementasi 10/10 lulus. Tes Edge 0/8 saat handler belum ada,
+lalu 8/8. Tes `phase2_16`, `phase2_22`, dan `phase2_23` lulus tanpa ubah
+assertion (50/50). Perbandingan sebelum/sesudah membuktikan hasil, audit,
+dan ACL `register_device` untuk `password` dan `first_device`.
+
+| Gate lokal | Gate 0 | Akhir |
+|---|---|---|
+| `flutter analyze` melalui `tool/verify.sh` | 0 isu | 0 isu |
+| `flutter test` melalui Git Bash | 1.555 lulus, 18 dilewati | 1.555 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 588/588 | 598/598 |
+| `npm run test:functions` | 86/86 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 42 tabel, 211 fungsi | 43 tabel, 216 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| Gate `npm test` via Git Bash (`tool/verify.sh`) | Exit 0 | Exit 0 |
+| `git diff --check` | Worktree bersih | Exit 0 |
+
+PGlite memakai `pgcrypto` asli untuk generator kode dan membuktikan bahwa
+hanya penukaran pertama berhasil pada satu koneksi. Uji serentak dua koneksi,
+gateway IP, dan deploy Edge dijadwalkan di Fase B. H5a tidak mengubah
+Flutter; matriks HP/tablet, orientasi, skala teks 1.0/1.5/2.0, dan target
+≥48 dp berlaku pada H5b. UAT manual build gabungan tetap setelah L1.
