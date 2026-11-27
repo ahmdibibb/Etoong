@@ -1,6 +1,7 @@
 # Paket review db push H5a: kode pasang perangkat
 
-Fase A terverifikasi lokal. Persetujuan Fase B diperlukan sebelum akses hosted.
+Fase A terverifikasi lokal. Fase B memisahkan baseline baca-saja, backup
+dan dry-run, push dan deploy, serta smoke tulis.
 
 | Item | Nilai |
 |---|---|
@@ -66,18 +67,19 @@ D3 dan K7 tetap berlaku: tidak ada register yang dipasang di data perangkat.
 2. Setelah migration diterapkan, verifikasi satu versi baru, RLS dan hak
    efektif, indeks/CHECK/FK, serta tidak ada mutasi data. Deploy `device-pair`
    dengan `--no-verify-jwt` setelah persetujuan. H5b menyusul setelah smoke.
-3. Smoke dengan persetujuan terpisah, di data QA terisolasi: Pemilik segar
-   membuat kode dan mendapat kode mentah sekali; kata sandi lama, non-Pemilik,
-   dan cabang nonaktif ditolak; batas lima aktif, daftar tanpa rahasia, dan
-   cabut idempoten. Tukar kode sah dan cek perangkat/bukti audit. Bandingkan
-   respons kode salah, dicabut, habis, sudah dipakai, pembuat kehilangan izin,
-   dan hash token duplikat. Rencanakan tepat enam pembuatan yang sukses
-   (isi lima slot, lalu ganti satu kode yang dicabut), satu percobaan kode
-   keenam yang ditolak sebelum bucket, serta satu `register_device` untuk
-   fixture token duplikat. Cabang QA utama memakai tujuh dari sepuluh jatah
-   `admin` per jam. Pembuatan yang gagal pada pemeriksaan kata sandi atau
-   peran tidak mencapai bucket. Jangan jalankan suite perangkat lain di
-   cabang QA yang sama pada jendela itu.
+3. Jalankan `npm --prefix supabase/tests run test:hosted:device-pairing-codes`
+   dengan `-- --dry-run` untuk preflight baca-saja. Mode tulis hanya dengan
+   persetujuan terpisah. Smoke memakai toko, Pemilik, Kasir A, dan perangkat
+   fixture **QA Laci Bersama**. Kode hanya tampil saat dibuat; daftar tidak
+   berisi kode atau hash. Pemilik dan Kasir pada sesi perangkat ditolak oleh
+   guard kata sandi saat membuat kode; Kasir juga ditolak saat daftar dan
+   cabut. Kode kedaluwarsa, cabang nonaktif, dan pembuat yang sudah bukan
+   Pemilik diuji di PGlite saja.
+   Jatah `admin`: enam pembuatan sukses (lima slot lalu ganti satu kode
+   dicabut), nol `register_device` karena uji hash duplikat memakai
+   perangkat QA yang sudah ada. Percobaan keenam ditolak sebelum bucket
+   saat kelima slot terisi. Gunakan fixture secara eksklusif sampai cleanup,
+   termasuk selama jeda antarjendela.
 4. Jalankan `Promise.all` dua penukaran satu kode lewat dua permintaan HTTP
    dengan token berbeda: tepat satu 200, satu 400 dengan isi seragam, satu
    perangkat dan satu audit konsumsi. PGlite hanya membuktikan urutan pada
@@ -85,19 +87,36 @@ D3 dan K7 tetap berlaku: tidak ada register yang dipasang di data perangkat.
 5. Pastikan permintaan berformat salah ikut dihitung dan percobaan IP ke-6
    mendapat 429 dengan field `retry_after` di body. `toResponse` membentuk
    JSON, lalu `createPublicEdge` turut mengisi header `Retry-After`.
-   Di Fase B, verifikasi gateway dengan satu uji terkontrol terhadap header
-   `X-Forwarded-For` palsu. Jika kunci bucket berubah, catat temuan untuk
-   `device-pair` dan `device-login`, yang memakai ekstraksi IP sama.
-   Untuk penukaran kode, batas global saat itu menjadi satu-satunya penahan
-   yang tidak bergantung pada IP kiriman klien.
-   Uji batas global hanya pada lingkungan terisolasi atau dalam jendela
-   eksklusif yang disetujui agar tidak menghabiskan kuota pengguna lain.
-6. Catat ID fixture serta kunci bucket, tanpa merekam kode atau hash.
-   `service_role` sengaja tidak punya hak di `device_pairing_codes`. Sebagai
-   Pemilik QA, cabut semua kode QA yang masih aktif melalui
-   `revoke_pairing_code`. Terima baris kode terpakai, dicabut, atau kedaluwarsa
-   beserta audit QA sebagai residu; jangan menulis langsung ke tabel kode.
-   Hapus perangkat hasil tukar dan perangkat fixture melalui REST seperti
-   biasa. Bersihkan bucket IP/admin yang khusus QA. Biarkan bucket `global`
-   bersama habis; hapus hanya bila eksklusif dan tidak berisi trafik lain.
-   Cocokkan hasil akhir dengan baseline dan residu yang disetujui.
+   Jalankan kelompok e/f/h, g, lalu j pada tiga jendela alami, dengan
+   `pair_global` masing-masing 4, 5, dan 6 hit. Review sumber menemukan
+   `device-pair` dan `device-login` sama-sama mengutamakan entri pertama
+   `X-Forwarded-For`. Keamanannya bergantung pada normalisasi di gateway;
+   perilaku gateway belum terverifikasi.
+6. Sebagai Pemilik QA, cabut kode aktif dari run lewat `revoke_pairing_code`.
+   Logout sesi uji dan hapus binding, perangkat hasil tukar, bucket
+   store/perangkat baru milik QA, serta audit dengan target ID dari run
+   jika REST mengizinkan. Kode terminal tetap tersimpan. Bucket `pair_ip`
+   dan `ip` tidak dapat diatribusikan ke run dari respons, `pair_global`
+   dipakai bersama, dan hit `admin` tetap dihitung sampai jendelanya
+   berakhir. Laporkan hitungan residu per jenis.
+
+### Bukti persiapan Fase B
+
+H5b sudah tercatat sebagai `880cbab`; `master` dan `origin/master` menunjuk
+commit yang sama pada awal tahap ini. Hash berkas migration dan hash setelah
+normalisasi LF sama, sesuai tabel di atas. Baseline baca-saja tersimpan di
+`D:\Etoong-db-backups\20261127_184343_baseline_h5`.
+
+- 39 migration, terakhir `20261130000000`. Tabel dan kelima fungsi H5 belum
+  ada; total fungsi publik 211. `extensions.gen_random_bytes(integer)` ada.
+- CHECK persis: `CHECK ((kind = ANY (ARRAY['store'::text, 'ip'::text, 'device'::text, 'device_fail'::text, 'admin'::text])))`.
+- `register_device(p_name text, p_token_hash text)` milik `postgres`,
+  dengan EXECUTE untuk `postgres`, `authenticated`, dan `service_role`.
+  `md5(prosrc)` adalah `8ea2c03aa4a2784194d323639f4023f6`; ACL efektif
+  dan default ACL fungsi publik tersimpan di `database.json`.
+- 8 perangkat terdaftar (ID dan fingerprint tersimpan), 114 entri audit.
+  Bucket: admin 4, device 11, ip 9, store 6, device_fail 0.
+- `device-login` ACTIVE v2, `verify_jwt=false`; `device-pair` belum ada.
+
+Pemeriksaan suite hosted yang ada tidak menemukan pencocokan persis CHECK
+kind atau isi `register_device`. Regresi H2 dan PK-06c menguji perilaku RPC.
