@@ -59,8 +59,14 @@ tabel lama tidak diubah.
    balapan dua koneksi nyata belum diuji.
 3. **RPC yang dibuat ulang.** `create_employee_account` dan
    `list_team_members` di-`DROP` lalu `CREATE`, sehingga grant lama hilang dan
-   harus cocok dengan ACL di tabel. Edge lama memanggil signature 8-arg yang
-   sudah dihapus; deploy Edge harus tepat setelah migration atau bersamaan.
+   harus cocok dengan ACL di tabel. Tes PGlite menjalankan payload delapan
+   named argument dari Edge `2bf7bc4` sebagai `service_role`. PostgreSQL
+   memilih fungsi 12-arg lewat empat default dan mengisi NIP otomatis.
+   PostgREST bisa masih memakai cache skema lama sesudah push. Periksa
+   OpenAPI `GET /rest/v1/` dengan role `service_role` dan pastikan
+   `/rpc/create_employee_account` sudah menampilkan empat parameter baru
+   serta `/rpc/update_employee_profile` terlihat dengan role yang berizin.
+   Pemeriksaan ini baca-saja. Lihat [dokumentasi cache skema PostgREST](https://docs.postgrest.org/en/stable/references/schema_cache.html).
 4. **Build lama.** Aplikasi lama tidak mengirim empat detail; parameter default
    membuat panggilan tetap sah. NIP otomatis tetap terisi oleh trigger. Build
    lama tidak menampilkan NIP/posisi dan tidak memakai `home_store_id`.
@@ -77,9 +83,9 @@ tabel lama tidak diubah.
 2. **Edge `create-employee`** dengan validasi dan named argument baru.
 3. **Build aplikasi** yang menampilkan detail, Ubah data, dan `home_store_id`.
 
-Build aplikasi boleh mendahului Edge hanya bila empat field tidak dipakai;
-setelah migration, Edge lama gagal karena signature 8-arg hilang. Jangan
-membalik urutan migration dan Edge.
+Setelah cache PostgREST melihat skema baru, Edge lama tetap bisa membuat
+karyawan selama jeda antara push dan deploy. Pengiriman empat field detail
+memerlukan Edge baru. Rilis build yang memakai detail setelah deploy Edge.
 
 ## Gate calon Fase B
 
