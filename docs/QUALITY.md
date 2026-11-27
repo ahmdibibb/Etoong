@@ -1952,15 +1952,36 @@ dan ACL `register_device` untuk `password` dan `first_device`.
 | `git diff --check` | Worktree bersih | Exit 0 |
 
 PGlite memakai `pgcrypto` asli untuk generator kode dan membuktikan bahwa
-hanya penukaran pertama berhasil pada satu koneksi. Uji serentak dua koneksi,
-gateway IP, dan deploy Edge dijadwalkan di Fase B. H5a tidak mengubah
+hanya penukaran pertama berhasil pada satu koneksi. H5a tidak mengubah
 Flutter; matriks HP/tablet, orientasi, skala teks 1.0/1.5/2.0, dan target
 ≥48 dp berlaku pada H5b. UAT manual build gabungan tetap setelah L1.
 
+### H5a Fase B (27 November 2026)
+
+Backup pra-push `D:\Etoong-db-backups\20261127_185905_pra_h5` (318 checksum
+cocok). Push migration `2026-11-27 20:00:53–20:00:55` WIB dan deploy
+`device-pair` `--no-verify-jwt` ±20:01 WIB, keduanya exit 0. Verifikasi
+baca-saja: 40 migration (terakhir `20261201000000`), CHECK 7 kind, 216 fungsi
+publik (+5), RLS tabel aktif tanpa hak peran lain, ACL fungsi sesuai
+(`authenticated` untuk create/list/revoke, `service_role` untuk
+`private_redeem`, `postgres` untuk `private_insert`), `register_device`
+signature/owner/ACL/roles tak berubah, 8 perangkat dan fingerprint identik,
+`device-pair` ACTIVE v1 `verify_jwt=false`, `device-login` tetap v2.
+
+Smoke tulis hosted lulus penuh (2331 dtk, 3 jendela). Kasus a–j PASS; kasus
+i membuktikan gateway menormalkan `X-Forwarded-For` jadi satu kunci `pair_ip`
+(tanpa TEMUAN); `pair_global` e/f/h 4, g 5, i 3, j 6; admin 6/10; cleanup
+kembali ke 0 kecuali residu kode mati (2 `consumed`, 4 `revoked`) dan bucket
+lama. Regresi berurutan semua lulus: PK-06c 9/9, shared-register-shift,
+H2 7/7, H3 6/6, H1, PK-06a 9/9, employee-profile-details, PK-04a 10/10.
+`pk06b` tidak dijalankan. Rincian di
+[paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b).
+
 ## H5b kode pasang Flutter
 
-Fase A, 27 November 2026. Rilis Flutter menunggu migration H5 dan
-`device-pair` di Etoong Dev. Uji perangkat fisik dan hosted belum dilakukan.
+Fase A, 27 November 2026. Migration H5 dan `device-pair` sudah di Etoong Dev
+(Fase B, 27 November 2026); smoke server dan regresi lulus. Uji perangkat
+fisik dan UAT manual belum dilakukan.
 
 | Task | Bukti | Skill |
 |---|---|---|

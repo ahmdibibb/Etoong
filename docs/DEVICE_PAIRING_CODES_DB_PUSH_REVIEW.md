@@ -133,3 +133,40 @@ kind atau isi `register_device`. Regresi H2 dan PK-06c menguji perilaku RPC.
 Dry-run baca-saja tidak boleh memanggil fungsi privat: peran `supabase db
 query` tidak punya EXECUTE untuk `private_store_role_of`. Peran fixture
 karena itu dibuktikan lewat `stores.owner_id` dan `store_members`.
+
+### Bukti Fase B
+
+Backup pra-push `D:\Etoong-db-backups\20261127_185905_pra_h5` (318 checksum
+cocok, 0 hilang/mismatch) disimpan di luar repo. Push `2026-11-27
+20:00:53–20:00:55` WIB dan deploy `device-pair` ±20:01 WIB, keduanya exit 0.
+
+| Cek hosted (baca-saja) | Baseline | Sesudah |
+|---|---|---|
+| Migration | 39, terakhir `20261130000000` | 40, terakhir `20261201000000` |
+| CHECK kind | 5 kind | 7 kind (+`pair_ip`, +`pair_global`) |
+| Fungsi publik | 211 | 216 (+5) |
+| `device_pairing_codes` | absen | ada, RLS aktif, ACL hanya `postgres`, tanpa hak peran lain |
+| `create/list/revoke_pairing_code` | — | EXECUTE hanya `authenticated` |
+| `private_redeem_pairing_code` | — | EXECUTE hanya `service_role` |
+| `private_insert_registered_device` | — | EXECUTE hanya `postgres` |
+| `register_device` | `md5(prosrc)` `8ea2c03a…` | signature/owner/ACL/roles sama; `md5` `a2a89391…` karena `CREATE OR REPLACE` migration baris 65 (delegasi ke `private_insert_registered_device`), bukan regresi |
+| `registered_devices` | 8, fp `69304b5f…` | 8, fp identik |
+| Bucket / audit | 4/11/9/6 / 114 | identik / 114 |
+| `device-pair` | absen | ACTIVE v1 `verify_jwt=false` |
+| `device-login` | ACTIVE v2 `verify_jwt=false` | ACTIVE v2 (tak tersentuh) |
+
+OpenAPI: `anon` 401 (tanpa RPC), `service_role` 200 (174 RPC termasuk kelima
+fungsi baru). `list_pairing_codes` dipanggil: `anon` 401, `service_role` 403
+`permission denied` — sesuai ACL `authenticated`-saja.
+
+Smoke tulis (`APPROVE_SMOKE_TULIS=1`) lulus penuh, 20:06:29–20:45:20
+(2331 dtk, 3 jendela ditunggu). Kasus a–j PASS; `pair_global` e/f/h 4, g 5,
+i 3, j 6; admin 6/10 (6 create, 0 register_device); `pairRequests` 18.
+Kasus i: satu kunci `pair_ip` count 3 → gateway menormalkan `X-Forwarded-For`,
+tanpa TEMUAN. Sisa cleanup: active/devices/bindings/auth/audit 0; residu
+diterima — 2 `consumed` + 4 `revoked` baris kode mati, bucket admin 1, ip 2,
+pair_global 4, pair_ip 4.
+
+Regresi berurutan, semua exit 0: PK-06c 9/9, shared-register-shift,
+H2 7/7, H3 6/6, H1, PK-06a 9/9, employee-profile-details, PK-04a 10/10.
+`pk06b` tidak dijalankan.

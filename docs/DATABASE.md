@@ -555,8 +555,9 @@ Penetapan laci perangkat di server ditunda. Lihat [paket review H4](REGISTER_OPE
 
 ### Kode pasang perangkat (H5a)
 
-`20261201000000_phase2_27_device_pairing_codes.sql` terverifikasi lokal.
-`device_pairing_codes` menyimpan SHA-256 kode (unik), cabang, pembuat,
+`20261201000000_phase2_27_device_pairing_codes.sql` sudah di `Etoong Dev`
+(Fase B, 27 November 2026); verifikasi baca-saja, smoke hosted a–j, dan suite
+regresi lulus. `device_pairing_codes` menyimpan SHA-256 kode (unik), cabang, pembuat,
 masa berlaku 48 jam, status pencabutan/pemakaian, dan ID perangkat hasil
 penukaran. RLS aktif; role API tidak punya hak tabel langsung.
 
@@ -578,7 +579,7 @@ penukaran. RLS aktif; role API tidak punya hak tabel langsung.
   Edge `device-pair` menghitung keduanya sebelum membaca body: 5/IP dan
   100 global per jendela tetap 900 detik. IP kosong memakai bucket `unknown`.
 
-Lihat [paket review H5a](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md).
+Lihat [bukti Fase B](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b).
 
 ## Backup dan recovery
 

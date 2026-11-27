@@ -432,8 +432,10 @@ lulus. Build aplikasi masih menunggu rilis.
 - [x] **H5.T6** Pengaturan › Perangkat untuk Pemilik: pilih cabang bila ada beberapa cabang aktif milik Pemilik, konfirmasi kata sandi, lalu tampilkan kode dan batas berlaku sekali dengan Salin dan Bagikan. Daftar per cabang bisa dimuat ulang dan kode bisa dicabut dengan konfirmasi tanpa kata sandi.
 - [x] **H5.T7, server lokal** Tes PGlite dan Edge untuk izin, kode benar/salah, kedaluwarsa, dua penukaran berurutan, kode dicabut, cabang nonaktif, dan batas laju.
 - [x] **H5.T7, Flutter** Tes layanan, widget, dan [matriks layout](QUALITY.md#h5b-kode-pasang-flutter) HP/tablet, portrait/landscape, skala teks 1.0/1.5/2.0, target sentuh ≥48 dp.
-- [ ] **H5.T7, Fase B** Dua penukaran serentak pada koneksi terpisah.
-- [x] **H5.T8, lokal** [Gate dan bukti](QUALITY.md#h5a-kode-pasang-server) serta [paket review `db push` dan keamanan](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). Deploy `device-pair` menunggu Fase B.
+- [x] **H5.T7, Fase B** Dua penukaran serentak pada koneksi terpisah (kasus h hosted: satu 200, satu 400 seragam, satu perangkat, satu audit konsumsi).
+- [x] **H5.T8, lokal** [Gate dan bukti](QUALITY.md#h5a-kode-pasang-server) serta [paket review `db push` dan keamanan](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). Deploy `device-pair` selesai di Fase B.
+
+**Fase B:** migration `20261201000000` dan Edge `device-pair` sudah `deployed ke Etoong Dev` pada 27 November 2026. Verifikasi baca-saja lulus (40 migration, CHECK 7 kind, 216 fungsi, ACL sesuai, 8 perangkat identik). Smoke hosted kode pasang lulus penuh (a–j, kasus i membuktikan gateway menormalkan `X-Forwarded-For`), lalu regresi PK-06c, shared-register-shift, H2, H3, H1, PK-06a, employee-profile-details, dan PK-04a lulus. [Bukti Fase B](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b). Build aplikasi belum dirilis.
 
 **Syarat selesai:** tablet baru bisa masuk ke daftar nama cabang tujuan hanya dengan kode. Server menolak pemakaian ulang dan membatasi tebakan sesuai K19.
 
@@ -621,8 +623,8 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | Detail karyawan | Deployed ke Etoong Dev (migration + Edge); build aplikasi menunggu rilis | [Gate Fase B](QUALITY.md#detail-karyawan-fase-b-27-november-2026): 1.555 tes Flutter lulus dan 18 dilewati; PGlite 588/588; Edge 86/86; smoke hosted 9/9 dan 7 suite regresi lulus | Ya, `20261130000000` | 27 November 2026 | Edge `create-employee` v3 aktif. Katalog, OpenAPI, backfill, dan cleanup terverifikasi. Lihat [paket review](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md#hasil-penerapan-fase-b). Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
 | H4 | Deployed ke Etoong Dev (migration + `device-employees` v4); build aplikasi menunggu rilis | [Paket review Fase B](REGISTER_OPENER_GUARD_DB_PUSH_REVIEW.md#regresi-hosted-lanjutan) | Ya, `20261129000000_phase2_25_register_opener_guard` | 27 November 2026 | Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
 | H3R-e | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate lokal](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci): 1.500 lulus, 18 dilewati; layout kunci 48/48 | n/a | 27 November 2026 | Fase A Flutter. Masuk, kunci, dan ganti karyawan memakai satu panel. Smoke startup perangkat lulus 27 Nov 2026, UAT manual ditunda. |
-| H5a | `verified locally` | [Gate lokal](QUALITY.md#h5a-kode-pasang-server) | Belum | 27 November 2026 | Migration dan Edge `device-pair`, Fase A. [Paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md). |
-| H5b | `verified locally` | [Gate dan matriks layout](QUALITY.md#h5b-kode-pasang-flutter) | n/a | 27 November 2026 | Rilis Flutter menunggu migration H5 dan deploy `device-pair` di Etoong Dev (Fase B). |
+| H5a | Deployed ke Etoong Dev (migration + Edge `device-pair`); build aplikasi menunggu rilis | [Gate Fase B](QUALITY.md#h5a-fase-b-27-november-2026): smoke hosted a–j lulus, 8 suite regresi lulus | Ya, `20261201000000` | 27 November 2026 | Edge `device-pair` v1 aktif `verify_jwt=false`; kasus i membuktikan gateway menormalkan `X-Forwarded-For`. [Paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b). |
+| H5b | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate dan matriks layout](QUALITY.md#h5b-kode-pasang-flutter) | n/a | 27 November 2026 | Fase A Flutter. Migration H5 dan `device-pair` sudah di `Etoong Dev`; rilis menunggu build aplikasi. |
 | H6a | Belum | | Belum | | |
 | H6b | Belum | | Belum | | |
 | L1 | Belum | | n/a | | |

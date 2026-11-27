@@ -66,9 +66,10 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
   [QUALITY](QUALITY.md#h3r-b-laci-bersama-di-flutter).
 
 - H5a (27 November 2026) menambahkan kode pasang sekali pakai dan Edge
-  `device-pair`. Migration `20261201000000` terverifikasi lokal. Lihat
-  [gate](QUALITY.md#h5a-kode-pasang-server) dan
-  [paket review](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md).
+  `device-pair`. Migration `20261201000000` dan Edge sudah di `Etoong Dev`
+  (Fase B); verifikasi baca-saja, smoke hosted a–j, dan 8 suite regresi lulus.
+  Lihat [gate](QUALITY.md#h5a-kode-pasang-server) dan
+  [bukti Fase B](DEVICE_PAIRING_CODES_DB_PUSH_REVIEW.md#bukti-fase-b).
 
 ## Phase 3
 
