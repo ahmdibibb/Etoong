@@ -1818,12 +1818,53 @@ simulasi. `lock_host_test.dart` memeriksa permintaan landscape untuk
 | `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
 | `git diff --check` | Exit 0 | Exit 0 |
 
-**Batas verifikasi.** Tidak ada uji hosted, perangkat fisik, UAT, atau
+**Batas verifikasi Fase A.** Tidak ada uji hosted, perangkat fisik, UAT, atau
 konkurensi dua penulis NIP. Edge diuji dengan pengganti Supabase, sehingga
 integrasi SQL–Edge hanya dibuktikan PGlite terhadap kontrak RPC. NIP otomatis
 memakai jam transaksi database; tahun mengikuti `Asia/Jakarta` saat migration
 dijalankan. Aplikasi lama tetap dapat menambah karyawan tanpa empat detail
 karena parameter RPC baru punya nilai default.
+
+## Detail karyawan (Fase B, 27 November 2026)
+
+Migration `20261130000000_phase2_26_employee_profile_details` dan Edge
+`create-employee` v3 deployed ke Etoong Dev. Dry-run memilih satu migration,
+nol seed, dan nol role. Verifikasi baca-saja mencatat 39 migration, 211 fungsi
+publik, ACL sesuai baseline, keenam NIP hasil backfill cocok tanpa duplikat,
+dan fingerprint kolom lama cocok. OpenAPI menampilkan empat parameter baru
+`create_employee_account` serta RPC `update_employee_profile`.
+[Backup dan waktu deploy](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md#hasil-penerapan-fase-b).
+
+| Gate lokal Fase B | Hasil |
+|---|---|
+| `npm test` lewat Git Bash | Exit 0. Analyzer bersih, redaction guard lulus, 1.555 tes lulus dan 18 dilewati. |
+| `npm --prefix supabase/tests run test:pglite` | 588/588. Delapan named argument Edge lama diterima fungsi 12-arg dan menghasilkan NIP otomatis. |
+| `npm run test:functions` | 86/86 |
+| `npm --prefix supabase/tests run build:fresh` | 42 tabel dan 211 fungsi |
+| `npm --prefix supabase/tests run test:hosted:h1:order` | 4/4 |
+| `node --check` pada kedua skrip smoke dan `git diff --check` | Lulus |
+
+Smoke awal berhenti pada update Manajer dengan sesi magic link yang belum
+terikat perangkat. Setelah smoke memakai `device-login` pada perangkat
+QA Laci Bersama, dry-run baca-saja membuktikan perangkat aktif dan hash cocok.
+Run tulis berikutnya lulus 9/9, termasuk pembuatan dengan dan tanpa detail,
+penolakan NIP ganda serta format salah, batas peran update dan daftar,
+pemisahan email kontak dari Auth, audit tanpa nilai kontak, dan cleanup.
+Baris `employees` sementara untuk Pemilik QA dibuat. Verifikasi setelah cleanup
+mencatat `owner_temporary_employee = 0`, `registered_device_sessions = 0`,
+`new_rate_limit_buckets = 0`, serta nol sisa fixture lainnya.
+
+| Hosted, sesuai urutan | Hasil | Cleanup |
+|---|---|---|
+| `test:hosted:pk06c` | 9/9. Mulai 301,800 detik setelah smoke Detail karyawan selesai. | Nol baris fixture baru tersisa. |
+| `test:hosted:shared-register-shift` | 9/9 | Nol sesi dan karyawan uji tersisa. Data operasional QA yang dipertahankan sesuai P5 mencakup 8 entri ledger, 1 transaksi, 2 shift, 2 pengeluaran, dan 12 entri audit. |
+| `test:hosted:h3` | 6/6 | Cleanup lulus. |
+| `test:hosted:h1` | 7/7 | Cleanup lulus. |
+| `test:hosted:h2` | 7/7 | Cleanup lulus. |
+| `test:hosted:pk06a` | 9/9 | Cleanup lulus. |
+| `test:hosted:pk04a` | 10/10. Mulai pukul 16.42.40 WIB. | Nol baris fixture baru tersisa. |
+
+PK06b dilewati sesuai lingkup regresi. Build aplikasi masih menunggu rilis.
 
 - Tampilkan command dan hasil aktual.
 - Jangan menyatakan pass bila command tidak dijalankan pada perubahan terakhir.

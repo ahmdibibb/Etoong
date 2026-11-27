@@ -1,7 +1,8 @@
 # Paket review db push Detail karyawan
 
-Fase A terverifikasi lokal. Tidak ada `db push`, deploy Edge, atau perubahan
-hosted. Dokumen ini bahan persetujuan, bukan catatan penerapan.
+Fase B deployed ke Etoong Dev (`yxqfxlcduvbfbfyrpvbg`) pada 27 November 2026.
+Migration `20261130000000` dan Edge `create-employee` v3 aktif. Smoke dan
+regresi hosted selesai. Build aplikasi masih menunggu rilis.
 
 | Item | Nilai |
 |---|---|
@@ -9,8 +10,8 @@ hosted. Dokumen ini bahan persetujuan, bukan catatan penerapan.
 | SHA-256 | `5a56850d5a691cdfcb6f0e74461ec0fe22a81585225166aa60bfda389f1629b8` |
 | Perubahan skema | Empat kolom `employees`, empat CHECK, satu unique index, empat fungsi baru, satu trigger, backfill, dan tiga RPC dibuat ulang. |
 | Data | Backfill `employee_number` untuk seluruh baris lama. Tanpa DML lain; tidak mengubah email Auth, profil, atau tabel lain. |
-| Edge yang perlu di-deploy | `create-employee`: menerima dan memvalidasi `position`, `phone`, `employee_number`, `contact_email`, lalu mengirim named argument ke RPC. |
-| Bukti | [Gate lokal dan perubahan assertion](QUALITY.md#detail-karyawan-fase-a-27-november-2026). |
+| Edge di hosted | `create-employee` v3 menerima dan memvalidasi `position`, `phone`, `employee_number`, `contact_email`, lalu mengirim named argument ke RPC. |
+| Bukti | [Gate lokal, smoke, dan regresi Fase B](QUALITY.md#detail-karyawan-fase-b-27-november-2026). |
 
 ## Objek dan ACL
 
@@ -87,7 +88,7 @@ Setelah cache PostgREST melihat skema baru, Edge lama tetap bisa membuat
 karyawan selama jeda antara push dan deploy. Pengiriman empat field detail
 memerlukan Edge baru. Rilis build yang memakai detail setelah deploy Edge.
 
-## Gate calon Fase B
+## Checklist persetujuan Fase B
 
 1. Cocokkan SHA-256 dengan berkas LF dan ulangi seluruh gate lokal.
 2. Catat riwayat migration target dan jumlah migration sebelum push. Backup
@@ -102,3 +103,30 @@ memerlukan Edge baru. Rilis build yang memakai detail setelah deploy Edge.
    tambah dengan detail, NIP ganda, ubah detail, dan daftar karyawan. Periksa
    email Auth tidak berubah.
 6. Deploy Edge `create-employee`, lalu rilis build aplikasi.
+
+## Hasil penerapan Fase B
+
+- Backup pra-migration di `D:\Etoong-db-backups\20261127_155148_pra_employee_details`
+  memuat 313 berkas yang lolos pemeriksaan SHA-256. Hash `checksums.sha256`
+  adalah `42D9CF61AF9E2A3D15793E3593D77740CD3DE6903CEBE2108381FD1C02802B47`.
+  Dry-run memilih tepat `20261130000000_phase2_26_employee_profile_details.sql`,
+  dengan nol seed dan nol role.
+- Push selesai pukul 16.06.22,746 WIB. Deploy `create-employee` mulai sekitar
+  1 ms kemudian dan selesai 3,643 detik setelah push. Edge naik dari versi 2
+  ke 3 dengan konfigurasi `verify_jwt` tetap sama.
+- Riwayat hosted bertambah dari 38 ke 39 migration. Katalog mencatat 211
+  fungsi publik, empat kolom, empat CHECK, indeks unik NIP, dan trigger baru.
+  `create_employee_account` memiliki satu signature 12 argumen dengan grant
+  `postgres` dan `service_role`. `update_employee_profile` dapat dieksekusi
+  oleh `authenticated`. Grant `list_team_members` cocok dengan baseline.
+- Setelah push, OpenAPI `GET /rest/v1/` mengembalikan HTTP 200.
+  `/rpc/create_employee_account` menampilkan `p_position`, `p_phone`,
+  `p_employee_number`, dan `p_contact_email`.
+  `/rpc/update_employee_profile` terlihat dengan enam parameter.
+- Keenam NIP hasil backfill cocok dengan simulasi. Nol NIP kosong dan nol
+  duplikat. Jumlah karyawan per organisasi, ID lima tabel fingerprint, dan
+  hash kolom lama `employees` cocok dengan baseline sebelum smoke.
+- Smoke Detail karyawan lulus 9/9. Baris `employees` sementara Pemilik QA
+  dibuat dan terhapus. Seluruh hitungan sisa fixture, termasuk sesi perangkat
+  dan bucket laju baru, bernilai nol. Rincian tujuh suite dan residu
+  operasional QA tercatat di [QUALITY](QUALITY.md#detail-karyawan-fase-b-27-november-2026).

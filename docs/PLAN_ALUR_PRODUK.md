@@ -390,7 +390,10 @@ mengubah alur masuk. Email kontak hanya untuk kontak, bukan email Auth.
 
 **Bukti:** [gate lokal dan matriks layout](QUALITY.md#detail-karyawan-fase-a-27-november-2026).
 Paket review `db push`: [EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md).
-Urutan rilis: migration, Edge `create-employee`, build aplikasi.
+Fase B deployed ke Etoong Dev pada 27 November 2026. Migration
+`20261130000000` dan Edge `create-employee` v3 sudah aktif.
+[Smoke dan regresi hosted](QUALITY.md#detail-karyawan-fase-b-27-november-2026)
+lulus. Build aplikasi masih menunggu rilis.
 
 ---
 
@@ -609,7 +612,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H3R-b | Diimplementasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-b-laci-bersama-di-flutter) | n/a | 26 November 2026 | Fase A saja. Rilis setelah migration H3R-a yang sudah terpasang di `Etoong Dev`. |
 | H3R-c | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-c-masuk-pin-dan-keluar-kasir) | n/a | 26 November 2026 | 1.428 lulus, 18 dilewati; 24 kombinasi layout baru lulus. Kontrak H3R-a tetap. |
 | H3R-d | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Bukti lokal](QUALITY.md#h3r-d-tampilan-pemilih-karyawan-pin-pad-dan-panel-tutup-kasir) | n/a | 27 November 2026 | 1.435 lulus, 18 dilewati; 36 kombinasi layout lulus. Flutter, tes, dan dokumen saja. Rename panel Tutup Kasir. |
-| Detail karyawan | Diimplementasi dan diverifikasi lokal; migration + Edge belum di-deploy; build belum dirilis | [Gate lokal](QUALITY.md#detail-karyawan-fase-a-27-november-2026): 1.548 lulus, 18 dilewati; `test:pglite` 587/587; `test:functions` 86/86; layout 12/12 | Belum | 27 November 2026 | Fase A. Migration `20261130000000`, Edge `create-employee`, Flutter, tes, dan dokumen. Lihat [paket review](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md). |
+| Detail karyawan | Deployed ke Etoong Dev (migration + Edge); build aplikasi menunggu rilis | [Gate Fase B](QUALITY.md#detail-karyawan-fase-b-27-november-2026): 1.555 tes Flutter lulus dan 18 dilewati; PGlite 588/588; Edge 86/86; smoke hosted 9/9 dan 7 suite regresi lulus | Ya, `20261130000000` | 27 November 2026 | Edge `create-employee` v3 aktif. Katalog, OpenAPI, backfill, dan cleanup terverifikasi. Lihat [paket review](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md#hasil-penerapan-fase-b). |
 | H4 | Belum | | Belum | | |
 | H3R-e | Diimplementasi dan diverifikasi lokal; build belum dirilis | [Gate lokal](QUALITY.md#h3r-e-satu-layar-masuk-dan-kunci): 1.500 lulus, 18 dilewati; layout kunci 48/48 | n/a | 27 November 2026 | Fase A Flutter. Masuk, kunci, dan ganti karyawan memakai satu panel. |
 | H5 | Belum | | Belum | | |
