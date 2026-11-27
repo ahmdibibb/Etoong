@@ -47,7 +47,7 @@ const digest = (value) => createHash('sha256').update(value).digest('hex');
 const sessions = [];
 const employees = [];
 const extraDevices = [];
-let ownerSession, fixture, branch, bucketBaseline;
+let ownerSession, fixture, branch, bucketBaseline, resourceBaseline, branchExpenseCreated = 0;
 let step = 'preflight';
 
 class SmokeError extends Error {}
@@ -59,6 +59,25 @@ function uuid(value) {
   return value;
 }
 const sqlList = (values) => [...values].map((value) => `'${value}'`).join(',') || 'NULL';
+
+function countCategories() {
+  const [row] = sql(`SELECT
+    (SELECT count(*)::int FROM public.product_categories
+      WHERE organization_id='${fixture.organization}') AS org_product,
+    (SELECT count(*)::int FROM public.expense_categories
+      WHERE store_id='${fixture.store}') AS store_expense`);
+  return { orgProduct: row.org_product, storeExpense: row.store_expense };
+}
+function branchExpenses(branchId) {
+  const [row] = sql(`SELECT count(*)::int AS c FROM public.expense_categories
+    WHERE store_id='${branchId}'`);
+  return row.c;
+}
+function branchIdFromName() {
+  const rows = sql(`SELECT id FROM public.stores
+    WHERE name='${branchName}' AND organization_id='${fixture.organization}'`);
+  return rows[0]?.id ? uuid(rows[0].id) : null;
+}
 
 function cli(command, failure) {
   try {
@@ -397,12 +416,26 @@ async function exercise(qa) {
   });
 }
 
-async function cleanup() {
+async function cleanup(resolvedBranchId) {
   const errors = [];
   const attempt = async (label, run) => {
     try { await run(); } catch { errors.push(label); }
   };
-  if (ownerSession) await attempt('pulihkan cabang Pemilik', () => switchBranch(ownerSession.jwt, fixture.store, 'switch A'));
+  const branchId = resolvedBranchId ?? branch?.id ?? branchIdFromName();
+  await attempt('pulihkan cabang Pemilik', async () => {
+    if (ownerSession) {
+      try {
+        await switchBranch(ownerSession.jwt, fixture.store, 'switch A');
+        return;
+      } catch {
+        // jatuh ke patch langsung
+      }
+    }
+    const patched = await admin(table('profiles', { id: eq(fixture.owner) }), {
+      method: 'PATCH', body: { store_id: fixture.store },
+    });
+    if (!patched.ok) throw new SmokeError('patch profiles.store_id Pemilik');
+  });
   for (const session of sessions) {
     if (session.closed) continue;
     await attempt('logout sesi', async () => {
@@ -432,24 +465,31 @@ async function cleanup() {
       if (removed.status !== 404) expectOk(removed, 'hapus akun Auth');
     });
   }
-  if (branch) {
+  if (branchId) {
+    const deviceIds = new Set([
+      ...extraDevices.map((device) => device.id),
+      ...sql(`SELECT id FROM public.registered_devices WHERE store_id='${branchId}'`)
+        .map((row) => uuid(row.id)),
+    ]);
+    for (const id of deviceIds) {
+      await attempt('hapus bucket perangkat', () =>
+        remove('security_rate_limits', { key: eq(id) }));
+    }
+    await attempt('hapus perangkat cabang', () =>
+      remove('registered_devices', { store_id: eq(branchId) }));
     for (const name of ['cash_shift_movements', 'rpc_idempotency', 'transactions', 'cash_shifts', 'registers']) {
       await attempt(`hapus anak cabang ${name}`, () =>
-        remove(name, { store_id: eq(branch.id) }));
+        remove(name, { store_id: eq(branchId) }));
     }
     await attempt('hapus bucket cabang', () =>
-      remove('security_rate_limits', { key: eq(branch.id) }));
-    for (const device of extraDevices) {
-      await attempt('hapus bucket perangkat', () =>
-        remove('security_rate_limits', { key: eq(device.id) }));
-    }
-    await attempt('hapus cabang B', () => remove('stores', { id: eq(branch.id) }));
+      remove('security_rate_limits', { key: eq(branchId) }));
+    await attempt('hapus cabang B', () => remove('stores', { id: eq(branchId) }));
   }
   const employeeIds = sqlList(employees.map(({ id }) => id));
   const userIds = sqlList(employees.map(({ userId }) => userId));
   const sessionIds = sqlList(sessions.map(({ id }) => id));
   const [remaining] = sql(`SELECT
-    (SELECT count(*) FROM public.stores WHERE id=${branch ? `'${branch.id}'` : 'NULL'}) AS branch,
+    (SELECT count(*) FROM public.stores WHERE id=${branchId ? `'${branchId}'` : 'NULL'}) AS branch,
     (SELECT count(*) FROM public.employees WHERE id IN (${employeeIds})) AS employees,
     (SELECT count(*) FROM auth.users WHERE id IN (${userIds})) AS auth_users,
     (SELECT count(*) FROM public.store_members WHERE user_id IN (${userIds})) AS members,
@@ -471,6 +511,7 @@ try {
     bucketBaseline = new Set(sql(`SELECT kind, key, window_seconds, window_start
       FROM public.security_rate_limits WHERE key IN ('${fixture.device}','${fixture.store}')`)
       .map((row) => `${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`));
+    resourceBaseline = countCategories();
     console.log(`Fixture ${branchName}`);
     try {
       await signInOwner(qa);
@@ -478,6 +519,7 @@ try {
         p_name: branchName,
       }), 'create_branch B');
       branch = { id: uuid(branch.id) };
+      branchExpenseCreated = branchExpenses(branch.id);
       await switchBranch(ownerSession.jwt, branch.id, 'switch B');
       const tokens = [newDeviceToken(), newDeviceToken()];
       for (const token of tokens) await registerDeviceOnBranch(token);
@@ -486,23 +528,30 @@ try {
       await createEmployee('manager', `${branchName} Manajer`);
       await exercise(qa);
     } finally {
-      if (branch) {
-        try {
-          await cleanup();
-          console.log('PASS h. cleanup fixture QA');
-        } catch (error) {
-          console.error(error instanceof SmokeError ? error.message : 'Cleanup fixture gagal.');
-          process.exitCode = 1;
-        }
+      const cleanupBranchId = branch?.id ?? branchIdFromName();
+      try {
+        await cleanup(cleanupBranchId);
+        console.log('PASS h. cleanup fixture QA');
+      } catch (error) {
+        console.error(error instanceof SmokeError ? error.message : 'Cleanup fixture gagal.');
+        process.exitCode = 1;
       }
+      const after = countCategories();
+      const branchExpenseAfter = cleanupBranchId ? branchExpenses(cleanupBranchId) : 0;
+      const orgResidue = after.orgProduct - resourceBaseline.orgProduct;
+      console.log(`Kategori: product organisasi ${resourceBaseline.orgProduct}->${after.orgProduct} ` +
+        `(residu ${orgResidue}); expense cabang A ${resourceBaseline.storeExpense}->${after.storeExpense}; ` +
+        `expense cabang B dibuat ${branchExpenseCreated}, sisa ${branchExpenseAfter}`);
+      check(branchExpenseAfter === 0, 'expense_categories cabang B tersisa setelah cleanup.');
+      const keys = [fixture.device, fixture.store,
+        ...(branch ? [branch.id] : []), ...(cleanupBranchId ? [cleanupBranchId] : []),
+        ...extraDevices.map((device) => device.id)];
+      const residue = sql(`SELECT kind, key, window_seconds, window_start FROM public.security_rate_limits
+        WHERE key IN (${sqlList(keys)})`);
+      const leftover = residue.filter((row) =>
+        !bucketBaseline.has(`${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`));
+      check(leftover.length === 0, `Bucket rate limit tersisa: ${leftover.length}.`);
     }
-    const keys = [fixture.device, fixture.store, ...(branch ? [branch.id] : []),
-      ...extraDevices.map((device) => device.id)];
-    const residue = sql(`SELECT kind, key, window_seconds, window_start FROM public.security_rate_limits
-      WHERE key IN (${sqlList(keys)})`);
-    const leftover = residue.filter((row) =>
-      !bucketBaseline.has(`${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`));
-    check(leftover.length === 0, `Bucket rate limit tersisa: ${leftover.length}.`);
   }
 } catch (error) {
   console.error(`FAIL ${step}: ${error instanceof SmokeError ? error.message : 'Operasi smoke gagal.'}`);
