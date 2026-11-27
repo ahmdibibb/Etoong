@@ -1,0 +1,514 @@
+// Smoke tulis hosted H6a: Karyawan di beberapa cabang (D15, K22–K27).
+//
+// JANGAN DIJALANKAN tanpa approval tertulis PO:
+//   APPROVE_SMOKE_TULIS=1 node hosted_employee_multi_branch_access_smoke_test.mjs
+//
+// Skenario (satu `await runCase` per butir):
+//   a. kasir dua cabang: update_employee_access([A,B]) menyinkronkan store_members
+//      dan employee_branch_assignments di A dan B (K22/K23).
+//   b. device-employees cabang B memuat kasir; login PIN di Dev B1 -> store_id B.
+//   c. K24: login kasir di Dev B2 mencabut sesi cabang A, membiarkan sesi Dev B1;
+//      login Pemilik lintas A -> B mencabut sesi Pemilik di A.
+//   d. K26/K25: laci dibuka di B tetap `open`; cabut B menonaktifkan store_members B,
+//      mencabut sesi perangkat B, menghapus nama dari roster B, akses A tetap aktif.
+//   e. K27: peran berubah serempak di A dan B; Manajer yang hanya memegang A ditolak 42501.
+//   f. deactivate-employee menonaktifkan A & B dan mencabut sesi; activate memulihkan.
+//   g. audit log mencatat perubahan akses dengan branches_granted/branches_revoked.
+//   h. cleanup fixture QA (cabang, perangkat, karyawan, sesi, bucket) selesai.
+//
+// Tidak ada PIN/hash/token/email yang dicetak. Bukti berupa status, kode, count.
+import { execFileSync } from 'node:child_process';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const dryRun = args.length === 1 && args[0] === '--dry-run';
+if (!dryRun && (args.length || process.env.APPROVE_SMOKE_TULIS !== '1')) {
+  console.error('Jalankan dengan --dry-run atau setelah persetujuan PO dengan APPROVE_SMOKE_TULIS=1.');
+  process.exit(2);
+}
+
+const project = 'yxqfxlcduvbfbfyrpvbg';
+const version = '20261202000000';
+const storeName = 'QA Laci Bersama';
+const ownerEmail = 'qa-laci-bersama-owner@example.com';
+const fixtureMarker = 'h3r_shared_register';
+const qaDeviceName = 'Perangkat QA Laci Bersama';
+const defaultEmployeePin = '123456';
+const runId = randomUUID();
+const branchName = `QA Multi Cabang ${runId}`;
+const workdir = mkdtempSync(join(tmpdir(), 'etoong-multi-branch-smoke-'));
+mkdirSync(join(workdir, 'supabase'));
+const anonKey = 'ETOONG_MULTI_BRANCH_SMOKE_ANON_KEY';
+const serviceKey = 'ETOONG_MULTI_BRANCH_SMOKE_SERVICE_KEY';
+const digest = (value) => createHash('sha256').update(value).digest('hex');
+const sessions = [];
+const employees = [];
+const extraDevices = [];
+let ownerSession, fixture, branch, bucketBaseline;
+let step = 'preflight';
+
+class SmokeError extends Error {}
+function check(condition, message) {
+  if (!condition) throw new SmokeError(message);
+}
+function uuid(value) {
+  check(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value), 'ID hosted tidak valid.');
+  return value;
+}
+const sqlList = (values) => [...values].map((value) => `'${value}'`).join(',') || 'NULL';
+
+function cli(command, failure) {
+  try {
+    return JSON.parse(execFileSync(process.env.SUPABASE_EXE ?? 'supabase', [
+      ...command, '--workdir', workdir,
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000 }));
+  } catch {
+    throw new SmokeError(failure);
+  }
+}
+const sql = (query) => cli([
+  'db', 'query', `--remote=${project}`, '--read-only', '--output-format', 'json', query,
+], 'Kueri hosted baca-saja gagal.').rows;
+
+function getKeys() {
+  const keys = cli(['projects', 'api-keys', '--project-ref', project, '-o', 'json'],
+    'Kunci proyek tidak dapat dibaca lewat Supabase CLI.');
+  const anon = keys.find((key) => key.name === 'anon')?.api_key;
+  const service = keys.find((key) => key.name === 'service_role')?.api_key;
+  check(anon && service, 'Kunci anon dan service_role tidak ditemukan.');
+  process.env[anonKey] = anon;
+  process.env[serviceKey] = service;
+}
+
+async function request(path, { method = 'GET', service = false, jwt, body } = {}) {
+  const key = process.env[service ? serviceKey : anonKey];
+  const response = await fetch(`https://${project}.supabase.co${path}`, {
+    method,
+    headers: {
+      apikey: key,
+      ...(jwt || service ? { Authorization: `Bearer ${jwt ?? key}` } : {}),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      Prefer: 'return=representation',
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  return { ok: response.ok, status: response.status, data: await response.json().catch(() => null) };
+}
+
+function expectOk(response, label) {
+  check(response.ok, `${label}: HTTP ${response.status} ${response.data?.code ?? ''}`.trimEnd());
+  return response.data;
+}
+const admin = (path, options) => request(path, { ...options, service: true });
+const rpc = (jwt, name, body) => request(`/rest/v1/rpc/${name}`, { method: 'POST', jwt, body });
+const edgeCall = (name, body, jwt) =>
+  request(`/functions/v1/${name}`, { method: 'POST', jwt, body });
+const table = (name, filters = {}) => `/rest/v1/${name}?${new URLSearchParams(filters)}`;
+const eq = (value) => `eq.${value}`;
+const remove = async (name, filters) =>
+  expectOk(await admin(table(name, filters), { method: 'DELETE' }), `hapus ${name}`);
+
+function claims(jwt) {
+  check(typeof jwt === 'string' && jwt.split('.').length === 3, 'Token sesi tidak tersedia.');
+  return JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
+}
+function remember(auth, userId, deviceId, label) {
+  const parsed = claims(auth?.access_token);
+  check(parsed.sub === userId, `${label}: sesi bukan milik aktor.`);
+  const session = {
+    jwt: auth.access_token, id: uuid(parsed.session_id), userId,
+    deviceId, closed: false,
+  };
+  sessions.push(session);
+  return session;
+}
+
+function credentials() {
+  let secret = process.env.H3R_QA_SECRET;
+  if (!secret && process.env.LOCALAPPDATA) {
+    try {
+      secret = readFileSync(join(process.env.LOCALAPPDATA, 'Etoong', 'qa', 'h3r_qa_secret'), 'utf8').trim();
+    } catch {
+      throw new SmokeError('Rahasia fixture QA tidak dapat dibaca.');
+    }
+  }
+  check(/^[A-Za-z0-9_-]{43}$/.test(secret ?? ''), 'Rahasia fixture QA tidak valid.');
+  const derive = (label) => createHmac('sha256', Buffer.from(secret, 'base64url'))
+    .update(`${project}:${fixtureMarker}:${label}`).digest();
+  for (let i = 0; ; i++) {
+    const pin = String(100000 + derive(`owner:${i}`).readUInt32BE(0) % 900000);
+    if (!/^(\d)\1{5}$/.test(pin) && !'0123456789'.includes(pin) && !'9876543210'.includes(pin)) {
+      return {
+        password: `Qa!${derive('owner-password').toString('base64url')}`,
+        ownerPin: pin,
+        deviceToken: derive('device').toString('base64url'),
+      };
+    }
+  }
+}
+
+function findFixture(deviceToken) {
+  const rows = sql(`SELECT s.id AS store, s.organization_id AS org, s.owner_id AS owner,
+      d.id AS device,
+      EXISTS (SELECT FROM supabase_migrations.schema_migrations WHERE version='${version}') AS migrated,
+      EXISTS (SELECT FROM public.user_pins p WHERE p.user_id=s.owner_id
+        AND NOT p.must_change AND (p.locked_until IS NULL OR p.locked_until <= now())) AS pin_ready
+    FROM public.stores s
+    JOIN auth.users u ON u.id=s.owner_id
+    JOIN public.registered_devices d ON d.store_id=s.id AND d.name='${qaDeviceName}'
+      AND d.revoked_at IS NULL AND d.token_hash='${digest(deviceToken)}'
+    WHERE s.name='${storeName}' AND s.is_active AND s.onboarding_state='ready'
+      AND lower(u.email)='${ownerEmail}' AND u.email_confirmed_at IS NOT NULL
+      AND u.raw_user_meta_data->>'qa_fixture'='${fixtureMarker}'`);
+  check(rows.length === 1, 'Toko QA, akun pemilik, PIN siap, atau hash perangkat QA tidak cocok.');
+  const { store, org, owner, device, migrated, pin_ready } = rows[0];
+  check(pin_ready, 'PIN pemilik QA belum siap.');
+  return {
+    store: uuid(store), organization: uuid(org), owner: uuid(owner), device: uuid(device), migrated,
+  };
+}
+
+function newDeviceToken() {
+  return randomBytes(32).toString('base64url');
+}
+
+async function signInOwner(credentialsValue) {
+  const auth = expectOk(await request('/auth/v1/token?grant_type=password', {
+    method: 'POST', body: { email: ownerEmail, password: credentialsValue.password },
+  }), 'login pemilik QA');
+  ownerSession = remember(auth, fixture.owner, null, 'login pemilik QA');
+  return ownerSession;
+}
+
+async function switchBranch(jwt, storeId, label) {
+  return expectOk(await rpc(jwt, 'switch_active_branch', { p_store_id: storeId }), label);
+}
+
+async function registerDeviceOnBranch(token) {
+  const result = expectOk(await rpc(ownerSession.jwt, 'register_device', {
+    p_name: `QA Dev ${runId.slice(0, 8)} ${extraDevices.length + 1}`,
+    p_token_hash: digest(token),
+  }), 'register_device');
+  const device = { id: uuid(result.device_id), token };
+  extraDevices.push(device);
+  return device;
+}
+
+async function loginDevice(deviceId, token, userId, pin, expectedStore, label) {
+  const auth = expectOk(await edgeCall('device-login', {
+    device_token: token, employee_id: userId, pin,
+  }), label);
+  check(auth.store_id === expectedStore, `${label}: store_id perangkat tidak cocok.`);
+  check(auth.must_change_pin === false, `${label}: PIN wajib ganti.`);
+  const session = remember(auth, userId, deviceId, label);
+  check(bindingActive(session), `${label}: binding perangkat tidak aktif.`);
+  return session;
+}
+
+function bindingActive(session) {
+  const [row] = sql(`SELECT EXISTS (SELECT FROM public.registered_device_sessions
+    WHERE session_id='${session.id}' AND user_id='${session.userId}'
+      AND revoked_at IS NULL) AS active`);
+  return row?.active === true;
+}
+function sessionAlive(session) {
+  const [row] = sql(`SELECT EXISTS (SELECT FROM auth.sessions WHERE id='${session.id}'
+    AND user_id='${session.userId}') AS present`);
+  return row?.present === true;
+}
+function bindingRevoked(session) {
+  const [row] = sql(`SELECT EXISTS (SELECT FROM public.registered_device_sessions
+    WHERE session_id='${session.id}' AND user_id='${session.userId}'
+      AND revoked_at IS NOT NULL) AS revoked`);
+  return row?.revoked === true;
+}
+
+async function createEmployee(role, name) {
+  const employeeId = randomUUID();
+  const result = expectOk(await edgeCall('create-employee', {
+    store_id: fixture.store, employee_id: employeeId,
+    full_name: name, role,
+  }, ownerSession.jwt), `create-employee ${role}`);
+  check(result.employee?.employee_id === employeeId, `create-employee ${role}: ID keliru.`);
+  const [row] = sql(`SELECT user_id, is_active FROM public.employees WHERE id='${employeeId}'`);
+  check(row?.is_active && row.user_id, `create-employee ${role}: baris karyawan tidak ada.`);
+  employees.push({ id: employeeId, userId: uuid(row.user_id), name, role });
+  return employees.at(-1);
+}
+
+async function setAccess(actorJwt, employee, role, branchIds) {
+  return rpc(actorJwt, 'update_employee_access', {
+    p_employee_id: employee.id, p_store_id: fixture.store,
+    p_role: role, p_branch_ids: branchIds,
+  });
+}
+
+function membership(storeId, userId) {
+  const [row] = sql(`SELECT role, is_active FROM public.store_members
+    WHERE store_id='${storeId}' AND user_id='${userId}'`);
+  return row ?? null;
+}
+function assignment(storeId, employeeId) {
+  const [row] = sql(`SELECT is_active FROM public.employee_branch_assignments
+    WHERE store_id='${storeId}' AND employee_id='${employeeId}'`);
+  return row ?? null;
+}
+function roster(deviceToken) {
+  return edgeCall('device-employees', { device_token: deviceToken });
+}
+
+async function runCase(label, run) {
+  step = label;
+  await run();
+  console.log(`PASS ${label}`);
+}
+
+async function exercise(qa) {
+  const cashier = employees[0];
+  const manager = employees[1];
+
+  await runCase('a. kasir dua cabang menyinkronkan akses A dan B', async () => {
+    expectOk(await setAccess(ownerSession.jwt, cashier, 'cashier', [fixture.store, branch.id]),
+      'update_employee_access [A,B]');
+    check(membership(fixture.store, cashier.userId)?.is_active === true &&
+      membership(branch.id, cashier.userId)?.is_active === true &&
+      membership(branch.id, cashier.userId)?.role === 'cashier',
+    'store_members A/B tidak aktif sebagai kasir.');
+    check(assignment(branch.id, cashier.id)?.is_active === true,
+      'employee_branch_assignments B tidak aktif.');
+    expectOk(await setAccess(ownerSession.jwt, manager, 'manager', [fixture.store]), 'akses manajer A');
+  });
+
+  const devB1 = extraDevices[0];
+  const devB2 = extraDevices[1];
+  let sessionA, sessionB1, sessionB2, ownerA, ownerB1;
+
+  await runCase('b. roster cabang B dan login PIN kasir di Dev B1', async () => {
+    const listB = expectOk(await roster(devB1.token), 'device-employees B');
+    check(listB.store_id === branch.id &&
+      listB.employees.some((row) => row.employee_id === cashier.userId),
+    'Roster B tidak memuat kasir.');
+    sessionB1 = await loginDevice(devB1.id, devB1.token, cashier.userId, defaultEmployeePin,
+      branch.id, 'login kasir Dev B1');
+  });
+
+  await runCase('c. K24 mencabut sesi cabang lain, bukan cabang sama', async () => {
+    sessionA = await loginDevice(fixture.device, qa.deviceToken, cashier.userId, defaultEmployeePin,
+      fixture.store, 'login kasir Dev A');
+    check(!bindingActive(sessionA), 'Sesi Dev A masih aktif setelah login Dev B1.');
+    check(bindingActive(sessionB1), 'Sesi Dev B1 ikut tercabut oleh login Dev B1.');
+    sessionB2 = await loginDevice(devB2.id, devB2.token, cashier.userId, defaultEmployeePin,
+      branch.id, 'login kasir Dev B2');
+    check(bindingActive(sessionB1), 'Sesi Dev B1 tercabut oleh login sesama cabang Dev B2.');
+    check(bindingRevoked(sessionA) && !sessionAlive(sessionA),
+      'Sesi kasir di Dev A tidak dicabut.');
+
+    ownerA = await loginDevice(fixture.device, qa.deviceToken, fixture.owner, qa.ownerPin,
+      fixture.store, 'login Pemilik Dev A');
+    ownerB1 = await loginDevice(devB1.id, devB1.token, fixture.owner, qa.ownerPin,
+      branch.id, 'login Pemilik Dev B1');
+    check(bindingRevoked(ownerA) && !sessionAlive(ownerA),
+      'Sesi Pemilik di Dev A tidak dicabut oleh login lintas cabang.');
+    check(bindingActive(sessionB2), 'Sesi kasir Dev B2 terganggu login Pemilik.');
+  });
+
+  let shiftId;
+
+  await runCase('d. K26 laci B tetap open saat cabang B dicabut (K25)', async () => {
+    const shift = expectOk(await rpc(sessionB2.jwt, 'open_cash_shift_v2', {
+      p_register_id: branch.id, p_opening_cash: 0, p_notes: null,
+      p_idempotency_key: `h6a-open-${runId}`,
+    }), 'open_cash_shift_v2 B');
+    shiftId = uuid(shift.id);
+    expectOk(await setAccess(ownerSession.jwt, cashier, 'cashier', [fixture.store]),
+      'update_employee_access [A]');
+    check(membership(branch.id, cashier.userId)?.is_active === false &&
+      assignment(branch.id, cashier.id)?.is_active === false,
+    'Akses B tetap aktif setelah dicabut.');
+    check(bindingRevoked(sessionB1) && bindingRevoked(sessionB2),
+      'Sesi perangkat kasir di B tidak dicabut.');
+    const listB = expectOk(await roster(devB1.token), 'device-employees B setelah cabut');
+    check(!listB.employees.some((row) => row.employee_id === cashier.userId),
+      'Nama kasir masih ada di roster B.');
+    check(membership(fixture.store, cashier.userId)?.is_active === true,
+      'Akses kasir di A ikut nonaktif.');
+    const [shiftRow] = sql(`SELECT status FROM public.cash_shifts WHERE id='${shiftId}'`);
+    check(shiftRow?.status === 'open', 'Laci B tidak lagi open setelah cabang dicabut.');
+  });
+
+  await runCase('e. K27 ubah peran serempak dan Manajer sebagian ditolak', async () => {
+    expectOk(await setAccess(ownerSession.jwt, cashier, 'cashier', [fixture.store, branch.id]),
+      'pulihkan akses [A,B]');
+    const denied = await setAccess(ownerSession.jwt, cashier, 'warehouse',
+      [fixture.store, branch.id]);
+    check(denied.ok, 'Ubah peran oleh Pemilik gagal.');
+    check(membership(fixture.store, cashier.userId)?.role === 'warehouse' &&
+      membership(branch.id, cashier.userId)?.role === 'warehouse',
+    'Peran warehouse tidak serempak di A dan B.');
+
+    const managerSession = await loginDevice(fixture.device, qa.deviceToken, manager.userId,
+      defaultEmployeePin, fixture.store, 'login manajer Dev A');
+    const blocked = await setAccess(managerSession.jwt, cashier, 'cashier',
+      [fixture.store, branch.id]);
+    check(!blocked.ok && blocked.data?.code === '42501',
+      `K27 tidak menolak Manajer sebagian: HTTP ${blocked.status} ${blocked.data?.code ?? ''}`);
+    check(membership(branch.id, cashier.userId)?.role === 'warehouse',
+      'Peran berubah walau K27 menolak.');
+
+    expectOk(await setAccess(ownerSession.jwt, cashier, 'cashier', [fixture.store, branch.id]),
+      'kembalikan peran cashier');
+    check(membership(fixture.store, cashier.userId)?.role === 'cashier' &&
+      membership(branch.id, cashier.userId)?.role === 'cashier',
+    'Peran cashier tidak serempak kembali.');
+  });
+
+  await runCase('f. nonaktif menutup A dan B, aktif kembali memulihkan', async () => {
+    expectOk(await edgeCall('deactivate-employee', {
+      store_id: fixture.store, employee_id: cashier.id,
+    }, ownerSession.jwt), 'deactivate-employee');
+    check(membership(fixture.store, cashier.userId)?.is_active === false &&
+      membership(branch.id, cashier.userId)?.is_active === false,
+    'Nonaktif tidak menutup semua cabang.');
+    const [active] = sql(`SELECT count(*)::int AS c FROM public.registered_device_sessions
+      WHERE user_id='${cashier.userId}' AND revoked_at IS NULL`);
+    check(active.c === 0, 'Sesi perangkat kasir tersisa setelah nonaktif.');
+
+    expectOk(await edgeCall('activate-employee', {
+      store_id: fixture.store, employee_id: cashier.id,
+    }, ownerSession.jwt), 'activate-employee');
+    check(membership(fixture.store, cashier.userId)?.is_active === true &&
+      membership(branch.id, cashier.userId)?.is_active === true,
+    'Aktif kembali tidak memulihkan semua cabang.');
+  });
+
+  await runCase('g. audit mencatat cabang diberikan dan dicabut', async () => {
+    const rows = sql(`SELECT action, detail FROM public.store_activity_log
+      WHERE store_id='${fixture.store}' AND target_id='${cashier.id}'
+      AND action IN ('employee.access_updated','employee.deactivated','employee.activated')`);
+    const granted = rows.some((row) =>
+      Array.isArray(row.detail?.branches_granted) && row.detail.branches_granted.includes(branch.id));
+    const revoked = rows.some((row) =>
+      Array.isArray(row.detail?.branches_revoked) && row.detail.branches_revoked.includes(branch.id));
+    check(granted && revoked, 'Audit branches_granted/branches_revoked tidak lengkap.');
+  });
+}
+
+async function cleanup() {
+  const errors = [];
+  const attempt = async (label, run) => {
+    try { await run(); } catch { errors.push(label); }
+  };
+  if (ownerSession) await attempt('pulihkan cabang Pemilik', () => switchBranch(ownerSession.jwt, fixture.store, 'switch A'));
+  for (const session of sessions) {
+    if (session.closed) continue;
+    await attempt('logout sesi', async () => {
+      if (!sessionAlive(session)) return;
+      await request('/auth/v1/logout?scope=local', { method: 'POST', jwt: session.jwt });
+    });
+  }
+  await attempt('hapus bucket QA baru', async () => {
+    for (const row of sql(`SELECT kind, key, window_seconds, window_start
+      FROM public.security_rate_limits WHERE key IN ('${fixture.device}','${fixture.store}')`)) {
+      if (bucketBaseline?.has(`${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`)) continue;
+      await remove('security_rate_limits', {
+        kind: eq(row.kind), key: eq(row.key),
+        window_seconds: eq(row.window_seconds), window_start: eq(row.window_start),
+      });
+    }
+  });
+  for (const employee of employees) {
+    await attempt('karyawan/penugasan', async () => {
+      await remove('employee_branch_assignments', { employee_id: eq(employee.id) });
+      await remove('employees', { id: eq(employee.id) });
+    });
+  }
+  for (const employee of employees) {
+    await attempt('akun Auth karyawan', async () => {
+      const removed = await admin(`/auth/v1/admin/users/${employee.userId}`, { method: 'DELETE' });
+      if (removed.status !== 404) expectOk(removed, 'hapus akun Auth');
+    });
+  }
+  if (branch) {
+    for (const name of ['cash_shift_movements', 'rpc_idempotency', 'transactions', 'cash_shifts', 'registers']) {
+      await attempt(`hapus anak cabang ${name}`, () =>
+        remove(name, { store_id: eq(branch.id) }));
+    }
+    await attempt('hapus bucket cabang', () =>
+      remove('security_rate_limits', { key: eq(branch.id) }));
+    for (const device of extraDevices) {
+      await attempt('hapus bucket perangkat', () =>
+        remove('security_rate_limits', { key: eq(device.id) }));
+    }
+    await attempt('hapus cabang B', () => remove('stores', { id: eq(branch.id) }));
+  }
+  const employeeIds = sqlList(employees.map(({ id }) => id));
+  const userIds = sqlList(employees.map(({ userId }) => userId));
+  const sessionIds = sqlList(sessions.map(({ id }) => id));
+  const [remaining] = sql(`SELECT
+    (SELECT count(*) FROM public.stores WHERE id=${branch ? `'${branch.id}'` : 'NULL'}) AS branch,
+    (SELECT count(*) FROM public.employees WHERE id IN (${employeeIds})) AS employees,
+    (SELECT count(*) FROM auth.users WHERE id IN (${userIds})) AS auth_users,
+    (SELECT count(*) FROM public.store_members WHERE user_id IN (${userIds})) AS members,
+    (SELECT count(*) FROM public.employee_branch_assignments WHERE employee_id IN (${employeeIds})) AS assignments,
+    (SELECT count(*) FROM auth.sessions WHERE user_id IN (${userIds}) OR id IN (${sessionIds})) AS sessions`);
+  console.log(`Sisa cleanup ${JSON.stringify(remaining)}`);
+  check(errors.length === 0 && Object.values(remaining).every((value) => Number(value) === 0),
+  `Cleanup belum bersih (${[...new Set(errors)].join(', ') || 'lihat hitungan sisa'}).`);
+}
+
+try {
+  const qa = credentials();
+  fixture = findFixture(qa.deviceToken);
+  if (dryRun) {
+    console.log(`PASS dry-run baca-saja: toko QA, Pemilik, PIN, dan perangkat aktif cocok; migration ${version} ${fixture.migrated ? 'tercatat' : 'belum tercatat'}.`);
+  } else {
+    check(fixture.migrated, 'Migration H6a belum tercatat.');
+    getKeys();
+    bucketBaseline = new Set(sql(`SELECT kind, key, window_seconds, window_start
+      FROM public.security_rate_limits WHERE key IN ('${fixture.device}','${fixture.store}')`)
+      .map((row) => `${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`));
+    console.log(`Fixture ${branchName}`);
+    try {
+      await signInOwner(qa);
+      branch = expectOk(await rpc(ownerSession.jwt, 'create_branch', {
+        p_name: branchName,
+      }), 'create_branch B');
+      branch = { id: uuid(branch.id) };
+      await switchBranch(ownerSession.jwt, branch.id, 'switch B');
+      const tokens = [newDeviceToken(), newDeviceToken()];
+      for (const token of tokens) await registerDeviceOnBranch(token);
+      await switchBranch(ownerSession.jwt, fixture.store, 'switch A');
+      await createEmployee('cashier', `${branchName} Kasir`);
+      await createEmployee('manager', `${branchName} Manajer`);
+      await exercise(qa);
+    } finally {
+      if (branch) {
+        try {
+          await cleanup();
+          console.log('PASS h. cleanup fixture QA');
+        } catch (error) {
+          console.error(error instanceof SmokeError ? error.message : 'Cleanup fixture gagal.');
+          process.exitCode = 1;
+        }
+      }
+    }
+    const keys = [fixture.device, fixture.store, ...(branch ? [branch.id] : []),
+      ...extraDevices.map((device) => device.id)];
+    const residue = sql(`SELECT kind, key, window_seconds, window_start FROM public.security_rate_limits
+      WHERE key IN (${sqlList(keys)})`);
+    const leftover = residue.filter((row) =>
+      !bucketBaseline.has(`${row.kind}|${row.key}|${row.window_seconds}|${row.window_start}`));
+    check(leftover.length === 0, `Bucket rate limit tersisa: ${leftover.length}.`);
+  }
+} catch (error) {
+  console.error(`FAIL ${step}: ${error instanceof SmokeError ? error.message : 'Operasi smoke gagal.'}`);
+  process.exitCode = 1;
+} finally {
+  delete process.env[anonKey];
+  delete process.env[serviceKey];
+  rmSync(workdir, { recursive: true, force: true });
+}

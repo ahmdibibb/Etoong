@@ -21,6 +21,7 @@
     "test:hosted:h3": "node hosted_h3_smoke_test.mjs",
     "test:hosted:shared-register-shift": "node hosted_shared_register_shift_smoke_test.mjs",
     "test:hosted:employee-profile-details": "node hosted_employee_profile_details_smoke_test.mjs",
+    "test:hosted:employee-multi-branch-access": "node hosted_employee_multi_branch_access_smoke_test.mjs",
     "test:hosted:device-pairing-codes": "node hosted_device_pairing_codes_smoke_test.mjs",
     "test:hosted:device-pairing-codes:filter": "node --test device_pairing_bucket_filter.test.mjs",
     "cleanup:hosted:qa": "node hosted_qa_cleanup.mjs",
