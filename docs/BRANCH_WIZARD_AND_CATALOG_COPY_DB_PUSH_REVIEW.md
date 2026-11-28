@@ -1,16 +1,22 @@
 # Paket review db push H6b-a: Perluasan `create_branch` dan `copy_catalog` (D5, D6, K9, K28–K30)
 
-Fase A terverifikasi lokal (server saja). Tidak ada perubahan Flutter pada
-paket ini dan tidak ada perubahan atau deploy Edge Function. Wizard Flutter H6b-b
-akan menyusul setelah review Fase A dan penerapan migration.
+Fase A terverifikasi lokal (server saja). Tidak ada perubahan Flutter atau Edge
+Function dalam paket server ini. Pengerjaan lokal wizard Flutter H6b-b mendahului
+Fase B. Rilis Flutter menunggu migration dan verifikasi Fase B.
 
 | Item | Nilai |
 |---|---|
 | Migration | [`20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`](../supabase/migrations/20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql) |
-| SHA-256 | `D595930C513A03E30D8F3716818ADC7D2E065044A3ED9711F7D3AF2C9EF79AE2` |
+| SHA-256 (LF, isi Git) | `D7739DFAF61B94C9E39C7CEA3CFAD5F3DDE4E0151AB7B42B8317B81983014839` |
 | Edge Function | Tidak ada perubahan atau deploy Edge Function. |
 | Klien Flutter | Tidak ada perubahan di H6b-a; kompatibel dengan build aplikasi lama maupun wizard H6b-b mendatang. |
 | Bukti lokal | Lihat bagian H6b-a di [QUALITY.md](QUALITY.md#h6b-a-perluasan-create_branch-dan-copy_catalog). |
+
+SHA-256 sebelumnya: `D595930C513A03E30D8F3716818ADC7D2E065044A3ED9711F7D3AF2C9EF79AE2`
+(`9dc2065`). File dikoreksi dengan persetujuan PO agar percobaan salin dari sumber
+kosong tidak menandai katalog sudah disalin. Sebelum edit, kueri baca-saja pada
+`supabase_migrations.schema_migrations` di Etoong Dev menghasilkan 41 migration,
+versi terakhir `20261202000000`, dan 0 entri `20261203000000`.
 
 ## Fungsi yang dibuat ulang dan fungsi baru
 
@@ -36,6 +42,7 @@ akan menyusul setelah review Fase A dan penerapan migration.
   build aplikasi lama yang memanggil `create_branch(p_name => ..., p_address => ..., p_phone => ..., p_business_type => ..., p_inventory_enabled => ...)` termasuk kode jenis usaha lama (seperti `'minimarket'`) tetap memanggil fungsi baru karena keempat parameter baru berada di akhir dan bertipe `DEFAULT NULL`.
 - **Perilaku lama tetap:** kode jenis usaha dipetakan lewat `canonical_business_type_code()` dan boleh berbeda dari cabang lain dalam satu organisasi (`D5`), `REG-01` (`Kasir Utama`) tetap dibuat otomatis oleh `trg_ensure_default_register`, Pemilik tetap didaftarkan di `store_members` oleh `trg_ensure_store_owner_membership`, kategori template diisi oleh `apply_business_template()`, `onboarding_state` langsung `'ready'`, log `branch.created` tercatat, dan objek JSONB keluaran tetap memuat `id`, `organization_id`, `name`, `is_active` (ditambah field baru `business_type`, `inventory_enabled`, `province`, `city`, `tax_enabled`, `tax_rate` yang aman diabaikan oleh klien lama).
 - **Pewarisan & validasi pajak serta lokasi (`K29`):** bila `p_tax_enabled` atau `p_tax_rate` bernilai `NULL`, nilainya meniru cabang aktif pemanggil (`current_store_id()`). Tarif pajak divalidasi `0 <= rate <= 100` dan maksimal 2 desimal (konsisten dengan `stores_tax_rate_range` dan jalur ubah pajak di `phase2_18`). `p_province` dan `p_city` dirapikan dengan `btrim`; string kosong/spasi menjadi `NULL`; panjang maksimal 100 karakter; mengisi `p_city` tanpa `p_province` ditolak `22023`.
+- **Perubahan perilaku sesi perangkat:** `create_branch` kini memanggil `private_assert_session_active()`, termasuk untuk panggilan 5 argumen dari build lama. Sesi perangkat Pemilik yang dicabut ditolak `42501`; sesi aktif tetap bisa membuat cabang.
 
 ## Trigger pajak dan audit `stores` saat `create_branch`
 
@@ -97,11 +104,11 @@ Kelimanya adalah tabel transaksi/mutasi stok operasional cabang asal, bukan defi
 1. **Guard kepemilikan & sesi:** `copy_catalog` memanggil `private_assert_session_active()` (sesi perangkat aktif Pemilik diizinkan; sesi perangkat yang dicabut ditolak `42501`), lalu mensyaratkan pemanggil berwenang sebagai Pemilik di kedua cabang (`stores.owner_id`, `organization_members` owner/admin aktif, atau `store_members` owner aktif), kedua cabang berbeda, keduanya aktif (`23514`), dan berasal dari organisasi yang sama (`42501`). Pengecekan kepemilikan pra-kunci membaca kolom secara langsung alih-alih `private_store_role_of` karena `private_store_role_of` mengembalikan `NULL` untuk toko nonaktif (`phase2_07:132`), sehingga cabang nonaktif tetap mengembalikan galat jelas `'Kedua cabang harus aktif'` (`23514`).
 2. **Penguncian baris (`FOR SHARE` / `FOR UPDATE`):** baris `stores` sumber (`FOR SHARE`) dan tujuan (`FOR UPDATE`) dikunci dalam urutan UUID untuk mencegah deadlock dan race condition antara dua pemanggilan `copy_catalog` paralel ke cabang tujuan yang sama.
 3. **Idempotensi & anti-timpa (`K30`):** bila `store_activity_log` tujuan sudah memiliki entri `'catalog.copied'` dengan `detail->>'from_store' = p_from_store`, fungsi mengembalikan `{"ok": true, "copied": 0, "already_copied": true}` tanpa menulis produk maupun log tambahan. Bila cabang tujuan sudah memiliki baris `products` (aktif maupun nonaktif) dan bukan hasil salinan pasangan tersebut, transaksi ditolak `23514` (`'Katalog cabang tujuan sudah berisi produk'`).
-4. **Satu transaksi & batas praktis katalog besar:** seluruh salinan berjalan dalam satu pernyataan `INSERT INTO public.products ... SELECT ...` beserta satu entri audit `'catalog.copied'` berdetail `{from_store, count}` (tanpa nama produk). Selama berjalan, baris toko tujuan terkunci `FOR UPDATE`. Untuk katalog UMKM normal (ratusan hingga ribuan produk), satu transaksi berlangsung sangat cepat dan atomik. Batas praktis muncul jika katalog memiliki puluhan ribu item (karena trigger `BEFORE INSERT` `sync_product_category` dan indeks per-toko ikut dievaluasi tiap baris), yang berisiko mengenai batas waktu permintaan PostgREST.
+4. **Satu transaksi & sumber kosong:** `INSERT INTO public.products ... SELECT ...` mencatat satu entri `catalog.copied` berdetail `{from_store, count}` hanya bila ada produk tersalin. Sumber kosong mengembalikan `{"ok": true, "copied": 0, "already_copied": false}` tanpa log, sehingga penyalinan setelah sumber diisi tetap berjalan. Baris tujuan terkunci `FOR UPDATE` selama transaksi. Katalog besar berisiko mengenai batas waktu PostgREST karena trigger dan indeks dievaluasi per baris.
 
 ## Risiko dan dampak
 
-- **Klien Flutter lama:** tidak terdampak; panggilan `create_branch` 5 argumen tetap menghasilkan perilaku dan struktur hasil yang kompatibel.
+- **Klien Flutter lama:** panggilan `create_branch` 5 argumen dan struktur hasil tetap kompatibel. Sesi perangkat yang dicabut kini harus masuk lagi sebelum membuat cabang.
 - **Test lama:** seluruh suite PGlite lama (termasuk test cabang, produk, stok, kategori, dan karyawan) lulus tanpa mengubah satu assertion pun.
 - **Bypass trigger lewat GUC `etoong.catalog_copy_rpc`:** hanya diset transaksi-lokal (`set_config(..., TRUE)`) di dalam fungsi `SECURITY DEFINER` `copy_catalog`. Panggilan SQL langsung oleh `authenticated` ke tabel `products` tidak membypass guard status/kategori karena klien tidak memegang hak memanggil trigger atau menjalankan blok SQL bebas lewat PostgREST.
 
@@ -111,7 +118,7 @@ Kelimanya adalah tabel transaksi/mutasi stok operasional cabang asal, bukan defi
 2. Terapkan **migration saja** (`supabase db push` untuk `20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`) setelah approval eksplisit PO. Tidak ada deploy Edge Function.
 3. Verifikasi baca-saja pasca-push: jumlah migration bertambah 1, signature `create_branch` 9-arg dan `copy_catalog(uuid, uuid)` terpasang, `anon` dan `service_role` tidak punya `EXECUTE` pada `create_branch`/`copy_catalog`, fungsi trigger tetap `REVOKE ALL`.
 4. Jalankan smoke hosted Fase B (skenario di bawah) lalu suite regresi.
-5. Paket Flutter H6b-b (wizard cabang baru) menyusul sesudah Fase B lulus.
+5. Rilis Flutter H6b-b sesudah Fase B lulus.
 
 ## Rencana smoke hosted Fase B
 

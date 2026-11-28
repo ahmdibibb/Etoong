@@ -2107,6 +2107,21 @@ Setelah rebuild `build:fresh`, 17/17 (`migration_integrity` + `phase2_29`) dan
 | `npm test` via Git Bash (`tool/verify.sh`) | Exit 0 | Exit 0 |
 | `git diff --check` | Worktree bersih | Exit 0 |
 
-**Batas verifikasi Fase A.** Belum ada perubahan Flutter (`H6b-b`), `db push`, uji
-hosted, perangkat fisik nyata, atau UAT. Tidak ada assertion test lama yang diubah.
-SHA-256 migration: `D595930C513A03E30D8F3716818ADC7D2E065044A3ED9711F7D3AF2C9EF79AE2`.
+**Koreksi sebelum Fase B.** Tes sumber kosong gagal pada snapshot `9dc2065`
+karena ada satu log `catalog.copied`. Setelah koreksi, sumber kosong tidak
+menulis log; pengulangan saat masih kosong tetap mengembalikan `copied: 0` dan
+`already_copied: false`, dan pengulangan setelah sumber diisi menyalin produk.
+Tes baru `create_branch` membuktikan sesi perangkat Pemilik yang dicabut
+ditolak `42501` dan sesi aktif bisa membuat outlet. Verifikasi fokus: 7/7 lulus.
+Gate koreksi: `test:pglite` 614/614 (baseline 613/613), `build:fresh` 43 tabel
+dan 219 fungsi publik, `smoke:fresh` lulus, `git diff --check` exit 0.
+
+Kueri baca-saja yang diizinkan PO di Etoong Dev menemukan 41 migration sampai
+`20261202000000` dan 0 entri `20261203000000`. PO mengizinkan koreksi pada file
+migration yang sama. SHA-256 (isi Git, LF):
+`D7739DFAF61B94C9E39C7CEA3CFAD5F3DDE4E0151AB7B42B8317B81983014839`.
+Snapshot fresh hasil regenerasi:
+`C0FAE96710FD1038A73B91B2E191BF4094F0ED63BC5F63EAA523747B1B3A72EF`.
+
+**Batas verifikasi Fase A.** Paket server ini tidak mengubah Flutter dan belum
+diterapkan di hosted. Verifikasi tidak mencakup smoke hosted, perangkat fisik, atau UAT.

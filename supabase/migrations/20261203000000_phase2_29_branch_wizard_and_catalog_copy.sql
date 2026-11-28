@@ -429,15 +429,17 @@ BEGIN
 
   GET DIAGNOSTICS v_copied = ROW_COUNT;
 
-  INSERT INTO public.store_activity_log (
-    store_id, actor_id, action, target_type, target_id, detail
-  ) VALUES (
-    p_to_store, v_actor, 'catalog.copied', 'store', p_to_store,
-    jsonb_build_object(
-      'from_store', p_from_store,
-      'count', v_copied
-    )
-  );
+  IF v_copied > 0 THEN
+    INSERT INTO public.store_activity_log (
+      store_id, actor_id, action, target_type, target_id, detail
+    ) VALUES (
+      p_to_store, v_actor, 'catalog.copied', 'store', p_to_store,
+      jsonb_build_object(
+        'from_store', p_from_store,
+        'count', v_copied
+      )
+    );
+  END IF;
 
   RETURN jsonb_build_object(
     'ok', TRUE,

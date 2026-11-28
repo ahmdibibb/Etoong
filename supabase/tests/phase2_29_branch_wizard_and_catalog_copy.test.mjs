@@ -476,7 +476,7 @@ test('copy_catalog: salin lengkap (aktif & nonaktif), stok 0 tanpa stock_movemen
   assert.equal(copyLogCount, 1);
 });
 
-test('copy_catalog: target berisi produk non-salinan ditolak 23514, sumber kosong menghasilkan copied 0', async () => {
+test('copy_catalog: target berisi ditolak, sumber kosong dapat disalin setelah diisi', async () => {
   const ids = await seedCleanOrg('14');
   const branchWithProduct = await createEmptyBranch(ids.owner, 'Cabang Berisi');
   const branchEmpty = await createEmptyBranch(ids.owner, 'Cabang Kosong');
@@ -489,28 +489,41 @@ test('copy_catalog: target berisi produk non-salinan ditolak 23514, sumber koson
     [branchWithProduct.id],
   );
 
-  await runAs(ids.owner, async () => {
-    await assert.rejects(
+  await runAs(ids.owner, () =>
+    assert.rejects(
       db.query(`SELECT public.copy_catalog($1, $2);`, [ids.store, branchWithProduct.id]),
       { code: '23514', message: 'Katalog cabang tujuan sudah berisi produk' },
+    ),
+  );
+
+  const copy = () => runAs(ids.owner, async () => {
+    const { rows: [row] } = await db.query(
+      `SELECT public.copy_catalog($1, $2) AS payload;`,
+      [branchEmpty.id, branchEmptyTarget.id],
     );
-
-    const emptyCopy = (
-      await db.query(`SELECT public.copy_catalog($1, $2) AS payload;`, [
-        branchEmpty.id,
-        branchEmptyTarget.id,
-      ])
-    ).rows[0].payload;
-    assert.deepEqual(emptyCopy, { ok: true, copied: 0, already_copied: false });
-
-    const emptyReplay = (
-      await db.query(`SELECT public.copy_catalog($1, $2) AS payload;`, [
-        branchEmpty.id,
-        branchEmptyTarget.id,
-      ])
-    ).rows[0].payload;
-    assert.deepEqual(emptyReplay, { ok: true, copied: 0, already_copied: true });
+    return row.payload;
   });
+  assert.deepEqual(await copy(), { ok: true, copied: 0, already_copied: false });
+
+  const { rows: audit } = await db.query(
+    `SELECT 1 FROM public.store_activity_log
+     WHERE store_id = $1 AND action = 'catalog.copied';`,
+    [branchEmptyTarget.id],
+  );
+  assert.deepEqual(audit, []);
+  assert.deepEqual(await copy(), { ok: true, copied: 0, already_copied: false });
+
+  await db.query(
+    `INSERT INTO public.products (store_id, name, category, price)
+     VALUES ($1, 'Produk Baru', 'Umum', 6000);`,
+    [branchEmpty.id],
+  );
+  assert.deepEqual(await copy(), { ok: true, copied: 1, already_copied: false });
+  const { rows: products } = await db.query(
+    `SELECT name, price::int FROM public.products WHERE store_id = $1;`,
+    [branchEmptyTarget.id],
+  );
+  assert.deepEqual(products, [{ name: 'Produk Baru', price: 6000 }]);
 });
 
 test('copy_catalog: otorisasi, lintas organisasi, cabang nonaktif, cabang sama, dan sesi perangkat Pemilik', async () => {
@@ -590,26 +603,7 @@ test('copy_catalog: otorisasi, lintas organisasi, cabang nonaktif, cabang sama, 
     );
   });
 
-  // Sesi perangkat Pemilik (jalur device): sesi aktif diizinkan, sesi dicabut ditolak.
-  const deviceId = randomUUID();
-  const activeSessionId = randomUUID();
-  const revokedSessionId = randomUUID();
-  await db.query(
-    `INSERT INTO public.registered_devices (id, store_id, name, token_hash, created_by)
-     VALUES ($1, $2, 'Perangkat Uji', $3, $4);`,
-    [deviceId, orgA.store, sha('tok-h6b'), orgA.owner],
-  );
-  await db.query(
-    `INSERT INTO auth.sessions (id) VALUES ($1), ($2);`,
-    [activeSessionId, revokedSessionId],
-  );
-  await db.query(
-    `INSERT INTO public.registered_device_sessions (device_id, user_id, session_id, revoked_at)
-     VALUES ($1, $2, $3, NULL), ($1, $2, $4, now());`,
-    [deviceId, orgA.owner, activeSessionId, revokedSessionId],
-  );
-
-  // Sesi perangkat aktif Pemilik: private_assert_session_active() lolos dan copy_catalog berhasil.
+  const { activeSessionId, revokedSessionId } = await seedOwnerDeviceSessions(orgA);
   const deviceRes = await runAsWithClaims(
     orgA.owner,
     { session_id: activeSessionId },
@@ -623,11 +617,46 @@ test('copy_catalog: otorisasi, lintas organisasi, cabang nonaktif, cabang sama, 
   );
   assert.deepEqual(deviceRes, { ok: true, copied: 4, already_copied: false });
 
-  // Sesi perangkat dicabut Pemilik: private_assert_session_active() menolak 42501.
   await runAsWithClaims(orgA.owner, { session_id: revokedSessionId }, () =>
     assert.rejects(
       db.query(`SELECT public.copy_catalog($1, $2);`, [orgA.store, branchA2.id]),
       { code: '42501', message: 'Sesi perangkat sudah dicabut' },
     ),
   );
+});
+
+async function seedOwnerDeviceSessions(org) {
+  const deviceId = randomUUID();
+  const activeSessionId = randomUUID();
+  const revokedSessionId = randomUUID();
+  await db.query(
+    `INSERT INTO public.registered_devices (id, store_id, name, token_hash, created_by)
+     VALUES ($1, $2, 'Perangkat Uji', $3, $4);`,
+    [deviceId, org.store, sha(deviceId), org.owner],
+  );
+  await db.query(
+    `INSERT INTO auth.sessions (id) VALUES ($1), ($2);`,
+    [activeSessionId, revokedSessionId],
+  );
+  await db.query(
+    `INSERT INTO public.registered_device_sessions (device_id, user_id, session_id, revoked_at)
+     VALUES ($1, $2, $3, NULL), ($1, $2, $4, now());`,
+    [deviceId, org.owner, activeSessionId, revokedSessionId],
+  );
+  return { activeSessionId, revokedSessionId };
+}
+
+test('create_branch: sesi perangkat Pemilik yang dicabut ditolak, sesi aktif lolos', async () => {
+  const org = await seedCleanOrg('17');
+  const { activeSessionId, revokedSessionId } = await seedOwnerDeviceSessions(org);
+  const create = () => db.query(`SELECT public.create_branch('Outlet Sesi Uji') AS payload;`);
+
+  await runAsWithClaims(org.owner, { session_id: revokedSessionId }, () =>
+    assert.rejects(create, { code: '42501', message: 'Sesi perangkat sudah dicabut' }),
+  );
+  const { rows: [row] } = await runAsWithClaims(
+    org.owner, { session_id: activeSessionId }, create,
+  );
+  assert.equal(row.payload.name, 'Outlet Sesi Uji');
+  assert.equal(row.payload.organization_id, org.orgId);
 });
