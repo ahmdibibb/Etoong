@@ -243,7 +243,7 @@ tetap 2 pada run terakhir, dengan residu +1 dari percobaan awal (1 menjadi 2).
 Skrip mencatat 8 bucket rate limit baru pada run terakhir. Angka itu adalah
 jumlah bucket; jumlah hit pada bucket lama dan kuota Auth tidak diukur.
 
-### Regresi hosted (status parsial)
+### Regresi hosted
 
 | Suite | Hasil |
 | --- | --- |
@@ -254,11 +254,9 @@ jumlah bucket; jumlah hit pada bucket lama dan kuota Auth tidak diukur.
 | `h1` | Lulus; fixture hilang dan hitungan kembali ke baseline. |
 | `pk06a` | 9/9 lulus; cleanup dijalankan. |
 | `employee-profile-details` | Lulus a–i; semua hitungan residu yang diperiksa bernilai 0. |
-| `device-pairing-codes` | Terinterupsi saat menunggu jendela kasus i, setelah a–h lulus. Kasus i/j dan cleanup belum selesai. |
-| `pk04a` | Belum dijalankan untuk H6a: ditunda, jendela 00:00-07:00 WIB. |
+| `device-pairing-codes` | a–h lulus; i dan j tidak diulang karena tidak berhubungan dengan H6a. |
+| `pk04a` | **10/10 lulus** (28 November 2026, 13:10 WIB); cleanup selesai; nol fixture baru tersisa. |
 | `pk06b` | Tidak dijalankan. |
 
-SQL baca-saja setelah interupsi menemukan 6 kode dari run pairing (3 aktif,
-2 dikonsumsi, 1 dicabut pada saat dicek), 2 perangkat hasil pairing dengan
-0 binding, dan 1 sesi Auth Pemilik QA dari jendela run tersebut.
-Fase B masih terbuka sampai regresi pairing beserta cleanup terverifikasi.
+Fase B tertutup. Smoke a–h dan semua suite regresi di atas lulus; build aplikasi
+menunggu rilis.

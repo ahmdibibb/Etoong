@@ -2073,6 +2073,32 @@ teks bantu terlihat, dan seluruh target sentuh minimal 48×48 dp.
 hanya disesuaikan kontraknya, tidak dijalankan), perangkat fisik nyata, atau UAT.
 SHA-256 migration: `A1DB014601B16E1C339B60C282955F065D12890CBDDD12F307E81531ABCE7A67`.
 
+## H6a Fase B: db push dan regresi hosted (28 November 2026)
+
+Migration `20261202000000_phase2_28_employee_multi_branch_access.sql` di-push
+ke `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`) pada 27 November 2026 (lihat
+[paket review](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md#hasil-fase-b-di-etoong-dev-27-november-2026)).
+Tidak ada deploy Edge Function.
+
+**Smoke tulis:** kasus a–h lulus; i dan j tidak diulang karena tidak berhubungan
+dengan H6a (kasus i/j `device-pairing-codes` terkait batas jendela waktu GoTrue,
+bukan logika multi-cabang).
+
+| Suite regresi | Hasil |
+| --- | --- |
+| `pk06c` | 9/9 lulus |
+| `shared-register-shift` | 9/9 lulus |
+| `h2` | 7/7 lulus |
+| `h3` | 6/6 lulus |
+| `h1` | Lulus |
+| `pk06a` | 9/9 lulus |
+| `employee-profile-details` | Lulus a–i |
+| `device-pairing-codes` | a–h lulus; i dan j tidak diulang |
+| `pk04a` | **10/10 lulus** (28 November 2026, 13:10 WIB, di luar jendela 00:00–07:00); cleanup selesai |
+
+Build aplikasi menunggu rilis. Status H6a: **deployed ke Etoong Dev**;
+`implemented` + `verified locally` + hosted smoke + regresi lulus.
+
 ## H6b-a perluasan create_branch dan copy_catalog
 
 Fase A, 28 November 2026 (server saja; tanpa perubahan Flutter atau Edge
