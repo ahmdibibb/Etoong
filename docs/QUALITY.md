@@ -2173,3 +2173,33 @@ RPC server belum memiliki kunci idempotensi untuk pembuatan outlet maupun
 mekanisme merge penugasan atomik dengan perubahan dari perangkat lain.
 Rilis Flutter menunggu Fase B migration H6b-a. Verifikasi ini memakai widget
 test lokal, bukan perangkat fisik atau smoke hosted.
+
+### H6b-b persiapan Fase B (lokal, 28 November 2026)
+
+Gate 0 diulang setelah commit `a096a57`: `flutter analyze` 0 isu, Flutter
+**1.719 lulus/18 dilewati**, PGlite **614/614**, fungsi **94/94**,
+`build:fresh` 43 tabel/219 fungsi, `smoke:fresh` lulus, `npm test` exit 0,
+`git diff --check` bersih. SHA-256 migration tetap
+`D7739DFAF61B94C9E39C7CEA3CFAD5F3DDE4E0151AB7B42B8317B81983014839` (raw = LF).
+
+Gate 1 baca-saja Etoong Dev (`yxqfxlcduvbfbfyrpvbg`, disimpan di luar repo pada
+`D:\Etoong-db-backups\20261128_122819_baseline_h6b`): **41 migration**, versi
+terakhir `20261202000000`, 0 entri `20261203000000`, **218 fungsi publik**.
+Signature `create_branch` masih 5 argumen. Sidik jari tersimpan untuk `stores`
+28, `products` 12, `product_categories` 34, `expense_categories` 18,
+`stock_movements` 4, `store_activity_log` 213, `registered_devices` 13,
+`store_members` 25, `employees` 9, ditambah hash per produk dan keadaan toko QA
+`QA Laci Bersama` (stok, pajak, provinsi, kota, kategori aktif 2).
+
+Temuan ACL: `create_branch` 5-arg di hosted **sudah** memberi `service_role`
+`EXECUTE` lewat default privilege Postgres. Migration hanya mencabut `PUBLIC`
+dan `anon`, jadi keadaan itu dipertahankan, bukan hak baru. Dokumen review dan
+kriteria verifikasi pasca-push dikoreksi; `copy_catalog` tetap hanya
+`authenticated` karena mencabut `service_role` secara eksplisit.
+
+Script `hosted_branch_wizard_and_catalog_copy_smoke_test.mjs` dijalankan lokal
+lewat PGlite dengan transport HTTP tiruan dan `spawnSync` yang menolak tulisan
+saat dry-run: dry-run baca-saja, kasus a–h, cleanup, dan pengulangan
+`--cleanup-run` semuanya lulus. Latihan itu juga menangkap satu bug cleanup
+(`stores` dihapus sebelum `products`) yang sudah diperbaiki. Bukti dijalankan
+sebelum approval; tidak ada tulisan hosted, deploy, atau push git.

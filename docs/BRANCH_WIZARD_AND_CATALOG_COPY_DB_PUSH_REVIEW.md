@@ -31,7 +31,7 @@ versi terakhir `20261202000000`, dan 0 entri `20261203000000`.
 
 | Fungsi | `anon` | `authenticated` | `service_role` | Catatan |
 |---|---|---|---|---|
-| `create_branch(9-arg)` | Tidak | Ya | Tidak | Sama dengan `create_branch(5-arg)` sebelumnya (`REVOKE ALL FROM PUBLIC, anon`, `GRANT TO authenticated`). |
+| `create_branch(9-arg)` | Tidak | Ya | Ya | Sama persis dengan `create_branch(5-arg)` di Etoong Dev: `REVOKE ALL FROM PUBLIC, anon`, `GRANT TO authenticated`. `service_role` tetap memegang `EXECUTE` dari default privilege Postgres (terbukti pada baseline `20261128_122819_baseline_h6b`), jadi bukan hak baru dan bukan regresi. |
 | `copy_catalog(uuid, uuid)` | Tidak | Ya | Tidak | Hanya Pemilik terautentikasi (`REVOKE ALL FROM PUBLIC, anon, authenticated, service_role`, `GRANT TO authenticated`). |
 | `pk08_guard_product_status()` | Tidak | Tidak | Tidak | Trigger function (`REVOKE ALL FROM PUBLIC, anon, authenticated, service_role`). |
 | `sync_product_category()` | Tidak | Tidak | Tidak | Trigger function (`REVOKE ALL FROM PUBLIC, anon, authenticated, service_role`). |
@@ -116,7 +116,7 @@ Kelimanya adalah tabel transaksi/mutasi stok operasional cabang asal, bukan defi
 
 1. **Gate 1 Fase B:** backup pra-push `Etoong Dev` + verifikasi checksum, catat daftar migration terakhir (`20261202000000`), dan jalankan dry-run.
 2. Terapkan **migration saja** (`supabase db push` untuk `20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`) setelah approval eksplisit PO. Tidak ada deploy Edge Function.
-3. Verifikasi baca-saja pasca-push: jumlah migration bertambah 1, signature `create_branch` 9-arg dan `copy_catalog(uuid, uuid)` terpasang, `anon` dan `service_role` tidak punya `EXECUTE` pada `create_branch`/`copy_catalog`, fungsi trigger tetap `REVOKE ALL`.
+3. Verifikasi baca-saja pasca-push: jumlah migration bertambah 1, signature `create_branch` 9-arg dan `copy_catalog(uuid, uuid)` terpasang, `anon` tidak punya `EXECUTE` pada keduanya, `service_role` hanya pada `create_branch` seperti baseline, fungsi trigger tetap `REVOKE ALL`.
 4. Jalankan smoke hosted Fase B (skenario di bawah) lalu suite regresi.
 5. Rilis Flutter H6b-b sesudah Fase B lulus.
 
