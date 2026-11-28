@@ -2203,3 +2203,15 @@ saat dry-run: dry-run baca-saja, kasus a–h, cleanup, dan pengulangan
 `--cleanup-run` semuanya lulus. Latihan itu juga menangkap satu bug cleanup
 (`stores` dihapus sebelum `products`) yang sudah diperbaiki. Bukti dijalankan
 sebelum approval; tidak ada tulisan hosted, deploy, atau push git.
+
+#### H6b Fase B Tahap 1–2 (disetujui PO, 28 November 2026)
+
+Approval: `approve backup dan dry-run H6b`.
+
+| Langkah | Hasil |
+|---|---|
+| Backup `backup_staging.ps1 -ProjectRef yxqfxlcduvbfbfyrpvbg` | `D:\Etoong-db-backups\20261128_130112_pra_h6b`: 327 berkas, 327 checksum SHA-256 cocok (0 mismatch), 43 tabel, validasi encoding/row count/JSON 0 masalah, `migration_history.csv` 41 baris terakhir `20261202000000`. |
+| `supabase db push --dry-run --remote=yxqfxlcduvbfbfyrpvbg` | Target `Etoong Dev (yxqfxlcduvbfbfyrpvbg)`; tepat satu migration `20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`; `seeds: []`; `roles: []`; exit 0. |
+| Smoke `--dry-run` hosted | Lulus baca-saja: fixture toko QA, Pemilik, PIN, dan tipe usaha siap; migration belum tercatat. Tidak ada tulisan. |
+
+Tidak ada `db push`, reset, seed, repair, atau deploy pada tahap ini.

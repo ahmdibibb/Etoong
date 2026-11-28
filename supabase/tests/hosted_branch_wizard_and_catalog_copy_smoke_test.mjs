@@ -554,6 +554,7 @@ try {
       const qa = credentials();
       const baseline = counts();
       initRunState({ runId, suite, startedAt: new Date().toISOString() });
+      console.log(`Lingkup cleanup run ${runId}: prefiks "${prefixOf(runId)}"; cabang uji ${branchLabels.join(', ')}; perangkat, karyawan, sesi, dan bucket hanya untuk run ini.`);
       record({
         employees: Array.from({ length: 2 }, () => randomUUID()),
         resources: { project, store: fixture.store, org: fixture.org, owner: fixture.owner, baseline,
