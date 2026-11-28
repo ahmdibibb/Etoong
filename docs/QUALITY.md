@@ -2125,3 +2125,51 @@ Snapshot fresh hasil regenerasi:
 
 **Batas verifikasi Fase A.** Paket server ini tidak mengubah Flutter dan belum
 diterapkan di hosted. Verifikasi tidak mencakup smoke hosted, perangkat fisik, atau UAT.
+
+## H6b-b wizard buat cabang
+
+Pemilik membuka wizard dari **Cabang › Buat cabang**. Wizard menyimpan
+outlet, menyalin katalog bila dipilih, lalu menugaskan karyawan satu per satu.
+**Coba lagi** hanya mengulang operasi yang gagal. Jika respons pembuatan tidak
+diterima, wizard membaca ulang daftar cabang. Cabang baru bernama sama dari
+organisasi yang sama ditawarkan sebelum ada pengiriman ulang.
+
+| Task | Bukti | Skill |
+|---|---|---|
+| H6b.T3, RPC dan controller | Unit menguji urutan, pencegahan kirim ganda, pemulihan sesudah timeout, kegagalan parsial, dan retry. Wizard membaca akses terbaru tiap karyawan; `p_branch_ids` berisi daftar lama ditambah ID baru, `p_role = NULL`, `p_store_id` diambil dari `homeStoreId` atau cabang aktif bila kosong. | `ponytail`, `antislop` mode 1, `test-driven-development`, `requesting-code-review` |
+| H6b.T4, empat tampilan | Wizard mengikuti panel Tutup Kasir: HP layar penuh, tablet dialog hingga 720 dp, X dan konfirmasi Back, serta isi yang bisa digulir. Warna dan tipografi aplikasi menjaga tombol utama tetap mudah dikenali; label teks membedakan status. Arah visual: energi 1, ritme 1, gerak 1. | `brainstorming`, `ui-ux-pro-max`, `antislop` mode 1 (UI, teks, aksesibilitas, layout) |
+| H6b.T4, Pasang tablet | Uji rute mengirim ID outlet baru ke Pengaturan › Perangkat, lalu uji perangkat membuat kode untuk outlet terpilih. Membuka Perangkat tanpa ID awal tetap membuka alur pemilihan biasa. | `ponytail`, `ui-ux-pro-max`, `antislop` mode 1 |
+| H6b.T5, layout | `test/layout/branch_create_wizard_layout_test.dart`: 48 kombinasi wizard (empat tampilan × HP/tablet × portrait/landscape × skala 1.0/1.5/2.0), ditambah 12 daftar cabang dan satu regresi picker provinsi dengan keyboard di HP landscape. Layout Perangkat menguji lagi 12 kombinasi dengan outlet terpilih. Kontrol wizard diuji minimal 48 dp dan dapat dijangkau dengan gulir. | `systematic-debugging`, `test-driven-development`, `ui-ux-pro-max`, `verification-before-completion` |
+
+Uji widget menempuh validasi nama, jenis usaha, provinsi/kota, tarif dan
+pilihan sumber katalog, pemilihan atau lewati karyawan, konfirmasi keluar,
+**Lanjutkan dengan cabang ini**, **Coba lagi**, **Selesai**, dan **Pasang tablet**.
+Skenario keyboard landscape sempat mendapati overflow 42 dp pada pemilih
+wilayah; kepala, pencarian, dan hasil kini memakai satu area gulir.
+
+| Gate lokal | Baseline H6b-a setelah koreksi | H6b-b |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| Flutter test via Git Bash | 1.625 lulus, 18 dilewati | 1.719 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 614/614 | 614/614 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 219 fungsi | 43 tabel, 219 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `npm test` via Git Bash | Exit 0 | Exit 0 |
+| `git diff --check` | Exit 0 | Exit 0 |
+
+Empat tangkapan widget, Pengaturan dan katalog serta Ringkasan di HP dan
+tablet, tersimpan lokal di `.dart_tool/branch-wizard-screenshots/`.
+
+Koreksi review: judul dan kolom pencarian tetap terlihat saat 120 pilihan
+digulir. Hanya ruang sempit memakai gulir seluruh picker, termasuk provinsi
+dan kota saat keyboard terbuka di HP landscape. Matriks picker 12/12 lulus.
+Tes regresi juga membedakan pesan penolakan penugasan (`42501`) dari pesan
+Pemilik untuk buat cabang dan salin katalog, serta memastikan tarif bulat
+tampil tanpa `.0`.
+
+Perlindungan cabang ganda memakai hasil baca ulang pada saat retry.
+RPC server belum memiliki kunci idempotensi untuk pembuatan outlet maupun
+mekanisme merge penugasan atomik dengan perubahan dari perangkat lain.
+Rilis Flutter menunggu Fase B migration H6b-a. Verifikasi ini memakai widget
+test lokal, bukan perangkat fisik atau smoke hosted.

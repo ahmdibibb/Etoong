@@ -82,24 +82,55 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
     }
   }
 
-  Future<String?> createBranch({
+  Future<String> createBranch({
     required String name,
     String? address,
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool? taxEnabled,
+    double? taxRate,
   }) async {
-    return _mutateBranch(() async {
-      await ref
-          .read(branchServiceProvider)
-          .createBranch(
-            name: name,
-            address: address,
-            phone: phone,
-            businessType: businessType,
-            inventoryEnabled: inventoryEnabled,
-          );
-    });
+    final userId = ref.read(currentUserIdProvider);
+    final service = ref.read(branchServiceProvider);
+    final branch = await service.createBranch(
+      name: name,
+      address: address,
+      phone: phone,
+      businessType: businessType,
+      inventoryEnabled: inventoryEnabled,
+      province: province,
+      city: city,
+      taxEnabled: taxEnabled,
+      taxRate: taxRate,
+    );
+    if (ref.mounted && ref.read(currentUserIdProvider) == userId) {
+      try {
+        await reloadForBranchWizard();
+      } catch (error, stackTrace) {
+        AppLogger.error(
+          'Outlet dibuat, daftar cabang gagal dimuat ulang',
+          tag: 'BranchProvider',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+    return branch.id;
+  }
+
+  Future<List<Branch>> reloadForBranchWizard() async {
+    final userId = ref.read(currentUserIdProvider);
+    final branches = await ref
+        .read(branchServiceProvider)
+        .fetchBranches()
+        .timeout(const Duration(seconds: 30));
+    if (ref.mounted && ref.read(currentUserIdProvider) == userId) {
+      state = AsyncValue.data(branches);
+    }
+    return branches;
   }
 
   Future<String?> updateBranch({

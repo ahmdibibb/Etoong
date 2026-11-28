@@ -60,6 +60,7 @@ class _Settings extends SettingsNotifier {
 
 class _Devices implements DeviceService {
   final expires = DateTime.utc(2026, 12, 8, 5, 15);
+  String? pairingStore;
 
   @override
   Future<List<RegisteredDevice>> listDevices() async => const [];
@@ -77,7 +78,10 @@ class _Devices implements DeviceService {
   Future<CreatedPairingCode> createPairingCode(
     String storeId,
     String password,
-  ) async => (id: 'new', code: 'ABC-DEF', expiresAt: expires, storeId: storeId);
+  ) async {
+    pairingStore = storeId;
+    return (id: 'new', code: 'ABC-DEF', expiresAt: expires, storeId: storeId);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -138,7 +142,10 @@ void main() {
               ),
               GoRoute(
                 path: '/settings/perangkat',
-                builder: (_, _) => const DeviceSettingsScreen(),
+                builder: (_, state) => DeviceSettingsScreen(
+                  initialPairingBranchId:
+                      state.uri.queryParameters['pairingBranch'],
+                ),
               ),
             ],
           );
@@ -158,6 +165,7 @@ void main() {
                         ?.copyWith(fontFamily: 'PairingEvidenceSans'),
                   ),
                 );
+          final devices = _Devices();
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
@@ -165,7 +173,7 @@ void main() {
                 currentUserIdProvider.overrideWithValue('owner'),
                 profileProvider.overrideWith((_) async => null),
                 currentRoleProvider.overrideWithValue('owner'),
-                deviceServiceProvider.overrideWithValue(_Devices()),
+                deviceServiceProvider.overrideWithValue(devices),
                 deviceTokenProvider.overrideWith((_) async => null),
                 branchesProvider.overrideWith(_Branches.new),
                 authorizedRegistersProvider.overrideWith((_) async => []),
@@ -233,7 +241,7 @@ void main() {
           }
 
           await snapshot('isi-kode');
-          router.go('/settings/perangkat');
+          router.go('/settings/perangkat?pairingBranch=');
           await tester.pumpAndSettle();
           final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
           await tester.scrollUntilVisible(create, 140);
@@ -268,6 +276,27 @@ void main() {
           await tester.tap(done);
           await tester.pumpAndSettle();
           expect(find.text('ABC-DEF'), findsNothing);
+
+          router.go('/settings/perangkat?pairingBranch=outlet');
+          await tester.pumpAndSettle();
+          final preselected = find.widgetWithText(
+            TextButton,
+            'Cabang: Cabang Jalan Merdeka',
+          );
+          _target(tester, preselected);
+          _target(tester, create);
+          await tester.ensureVisible(create);
+          await tester.pumpAndSettle();
+          await tester.tap(create);
+          await tester.pumpAndSettle();
+          expect(find.text('Pilih cabang'), findsNothing);
+          expect(find.text('Cabang: Cabang Jalan Merdeka'), findsNWidgets(2));
+          await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
+          await tester.pumpAndSettle();
+          await tester.tap(confirm);
+          await tester.pumpAndSettle();
+          expect(devices.pairingStore, 'outlet');
+          expect(tester.takeException(), isNull);
         },
       );
     }

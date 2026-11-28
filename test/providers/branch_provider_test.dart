@@ -31,6 +31,7 @@ class FakeBranchService extends BranchService {
 
   String activeStoreId;
   Object? switchError;
+  Object? fetchError;
   Completer<void>? switchGate;
   Completer<void>? fetchGate;
   int fetchCount = 0;
@@ -40,6 +41,7 @@ class FakeBranchService extends BranchService {
   Future<List<Branch>> fetchBranches() async {
     fetchCount += 1;
     if (fetchGate case final gate?) await gate.future;
+    if (fetchError case final error?) throw error;
     return snapshot;
   }
 
@@ -56,12 +58,16 @@ class FakeBranchService extends BranchService {
   }
 
   @override
-  Future<void> createBranch({
+  Future<Branch> createBranch({
     required String name,
     String? address,
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool? taxEnabled,
+    double? taxRate,
   }) async {
     snapshot = [
       ...snapshot,
@@ -80,6 +86,7 @@ class FakeBranchService extends BranchService {
         canManage: true,
       ),
     ];
+    return snapshot.last;
   }
 
   @override
@@ -358,7 +365,7 @@ void main() {
     addTearDown(container.dispose);
     await container.read(branchesProvider.future);
 
-    final error = await container
+    final id = await container
         .read(branchesProvider.notifier)
         .createBranch(
           name: 'Cabang Selatan',
@@ -368,13 +375,34 @@ void main() {
           inventoryEnabled: false,
         );
 
-    expect(error, isNull);
+    expect(id, 'store-new');
     final created = container
         .read(branchesProvider)
         .requireValue
         .singleWhere((item) => item.id == 'store-new');
     expect(created.name, 'Cabang Selatan');
     expect(created.businessType, 'services');
+  });
+
+  test('id outlet tetap dikembalikan saat daftar gagal dimuat ulang', () async {
+    final service = FakeBranchService(activeStoreId: 'store-a')
+      ..snapshot = [branch('store-a', isCurrent: true, canManage: true)];
+    final container = createContainer(service: service, events: []);
+    addTearDown(container.dispose);
+    await container.read(branchesProvider.future);
+    service.fetchError = TimeoutException('daftar belum tersedia');
+
+    final notifier = container.read(branchesProvider.notifier);
+    final id = await notifier.createBranch(
+      name: 'Outlet Baru',
+      businessType: 'services',
+      inventoryEnabled: false,
+    );
+    expect(id, 'store-new');
+    expect(container.read(branchesProvider).requireValue.single.id, 'store-a');
+    service.fetchError = null;
+    await notifier.reloadForBranchWizard();
+    expect(container.read(branchesProvider).requireValue.last.id, id);
   });
 
   test('update branch memuat nilai canonical dari server', () async {

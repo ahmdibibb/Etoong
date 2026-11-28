@@ -15,7 +15,9 @@ import 'device_input_dialog.dart';
 import 'device_pairing_code_result_dialog.dart';
 
 class DevicePairingCodesSection extends ConsumerStatefulWidget {
-  const DevicePairingCodesSection({super.key});
+  const DevicePairingCodesSection({super.key, this.initialBranchId});
+
+  final String? initialBranchId;
 
   @override
   ConsumerState<DevicePairingCodesSection> createState() =>
@@ -48,7 +50,7 @@ class _DevicePairingCodesSectionState
       ref.read(currentUserIdProvider) == userId &&
       ref.read(currentRoleProvider) == 'owner';
 
-  Future<void> _create(List<Branch> branches) async {
+  Future<void> _create(List<Branch> branches, {Branch? preferredBranch}) async {
     if (_busy) return;
     final owner = ref.read(currentUserIdProvider);
     setState(() {
@@ -56,9 +58,11 @@ class _DevicePairingCodesSectionState
       _error = null;
     });
     try {
-      final branch = branches.length == 1
-          ? branches.single
-          : await _chooseBranch(branches);
+      final branch =
+          preferredBranch ??
+          (branches.length == 1
+              ? branches.single
+              : await _chooseBranch(branches));
       if (branch == null || !mounted || !_sameOwner(owner)) return;
       final password = await askDeviceInput(
         context,
@@ -190,8 +194,30 @@ class _DevicePairingCodesSectionState
             if (owned.isEmpty) {
               return const Text('Tidak ada cabang aktif milik Anda.');
             }
+            final initialBranchId = widget.initialBranchId?.trim() ?? '';
+            final requestedId = _branchId ?? initialBranchId;
+            final requested = owned
+                .where((b) => b.id == requestedId)
+                .firstOrNull;
+            if (initialBranchId.isNotEmpty && requested == null) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Cabang yang dipilih belum tersedia.'),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: offline
+                        ? null
+                        : () => ref.invalidate(branchesProvider),
+                    child: const Text('Muat ulang cabang'),
+                  ),
+                ],
+              );
+            }
             final branch =
-                owned.where((b) => b.id == _branchId).firstOrNull ??
+                requested ??
                 owned.where((b) => b.isCurrent).firstOrNull ??
                 owned.first;
             final codes = ref.watch(pairingCodesProvider(branch.id));
@@ -202,7 +228,14 @@ class _DevicePairingCodesSectionState
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: offline || _busy ? null : () => _create(owned),
+                  onPressed: offline || _busy
+                      ? null
+                      : () => _create(
+                          owned,
+                          preferredBranch: initialBranchId.isEmpty
+                              ? null
+                              : requested,
+                        ),
                   child: const Text('Buat kode pasang'),
                 ),
                 if (owned.length > 1)

@@ -7,10 +7,18 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/features/branches/screens/branch_management_screen.dart';
+import 'package:etoong/features/business_onboarding/models/business_type.dart';
+import 'package:etoong/features/business_onboarding/providers/business_types_provider.dart';
+import 'package:etoong/features/employees/models/team_member.dart';
+import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/cart_item.dart';
+import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/cart_provider.dart';
+import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/services/branch_service.dart';
+import 'package:go_router/go_router.dart';
 
 const requiredViewports = <Size>[
   Size(320, 640),
@@ -47,9 +55,10 @@ Branch testBranch(
 }
 
 class DataBranchesNotifier extends BranchesNotifier {
-  DataBranchesNotifier({this.canManage = true});
+  DataBranchesNotifier({this.canManage = true, this.switchGate});
 
   final bool canManage;
+  final Completer<void>? switchGate;
 
   @override
   Future<List<Branch>> build() async => [
@@ -70,6 +79,7 @@ class DataBranchesNotifier extends BranchesNotifier {
 
   @override
   Future<String?> switchBranch(String branchId) async {
+    if (switchGate case final pending?) await pending.future;
     state = AsyncValue.data([
       for (final item in state.requireValue)
         item.copyWith(isCurrent: item.id == branchId),
@@ -78,12 +88,16 @@ class DataBranchesNotifier extends BranchesNotifier {
   }
 
   @override
-  Future<String?> createBranch({
+  Future<String> createBranch({
     required String name,
     String? address,
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool? taxEnabled,
+    double? taxRate,
   }) async {
     state = AsyncValue.data([
       ...state.requireValue,
@@ -102,7 +116,7 @@ class DataBranchesNotifier extends BranchesNotifier {
         canManage: true,
       ),
     ]);
-    return null;
+    return 'store-new';
   }
 
   @override
@@ -151,33 +165,76 @@ class EmptyCartNotifier extends CartNotifier {
   List<CartItem> build() => const [];
 }
 
+class _Settings extends SettingsNotifier {
+  @override
+  SettingsState build() =>
+      SettingsState.initial().copyWith(storeId: 'store-a', isLoaded: true);
+}
+
+class _Team extends TeamListNotifier {
+  @override
+  Future<List<TeamMember>> build() async => [];
+}
+
+class _Catalog extends BranchService {
+  @override
+  Future<CatalogCopyResult> copyCatalog(String from, String to) async =>
+      (copied: 2, alreadyCopied: false);
+}
+
 Future<void> pumpScreen(
   WidgetTester tester, {
   required BranchesNotifier Function() notifier,
   Size size = const Size(393, 852),
   double textScale = 1,
   bool settle = true,
+  GoRouter? router,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  Widget scaled(BuildContext context, Widget? child) => MediaQuery(
+    data: MediaQuery.of(
+      context,
+    ).copyWith(textScaler: TextScaler.linear(textScale)),
+    child: child!,
+  );
 
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         branchesProvider.overrideWith(notifier),
         cartProvider.overrideWith(EmptyCartNotifier.new),
-      ],
-      child: MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: MediaQuery(
-          data: MediaQueryData(
-            size: size,
-            textScaler: TextScaler.linear(textScale),
+        currentUserIdProvider.overrideWithValue('owner'),
+        settingsProvider.overrideWith(_Settings.new),
+        branchServiceProvider.overrideWithValue(_Catalog()),
+        teamListProvider.overrideWith(_Team.new),
+        businessTypesProvider.overrideWith(
+          (_) async => const BusinessTypesCatalog(
+            groups: [],
+            types: [
+              BusinessType(
+                code: 'retail_store',
+                label: 'Toko',
+                groupCode: 'retail',
+                sortOrder: 0,
+              ),
+            ],
+            templates: {},
           ),
-          child: const BranchManagementScreen(),
         ),
-      ),
+      ],
+      child: router != null
+          ? MaterialApp.router(
+              theme: AppTheme.lightTheme,
+              routerConfig: router,
+              builder: scaled,
+            )
+          : MaterialApp(
+              theme: AppTheme.lightTheme,
+              builder: scaled,
+              home: const BranchManagementScreen(),
+            ),
     ),
   );
   if (settle) {
@@ -214,12 +271,14 @@ void main() {
     expect(find.textContaining('pemilik organisasi'), findsOneWidget);
   });
 
-  testWidgets('owner melihat cabang aktif dan aksi administrasi', (tester) async {
+  testWidgets('owner melihat cabang aktif dan aksi administrasi', (
+    tester,
+  ) async {
     await pumpScreen(tester, notifier: DataBranchesNotifier.new);
 
     expect(find.text('Cabang aktif'), findsOneWidget);
     expect(find.text('Cabang Barat'), findsOneWidget);
-    expect(find.text('Tambah cabang'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Buat cabang'), findsOneWidget);
     expect(find.text('Ubah'), findsNWidgets(2));
     expect(find.text('Gunakan cabang'), findsOneWidget);
   });
@@ -232,7 +291,7 @@ void main() {
       notifier: () => DataBranchesNotifier(canManage: false),
     );
 
-    expect(find.text('Tambah cabang'), findsNothing);
+    expect(find.text('Buat cabang'), findsNothing);
     expect(find.text('Ubah'), findsNothing);
     expect(find.text('Gunakan cabang'), findsOneWidget);
   });
@@ -257,37 +316,84 @@ void main() {
     );
   });
 
-  testWidgets('form create dapat discroll dan menyimpan pada ponsel sempit', (
+  testWidgets('Buat cabang dinonaktifkan selama perpindahan cabang', (
     tester,
   ) async {
+    final pending = Completer<void>();
     await pumpScreen(
       tester,
-      notifier: DataBranchesNotifier.new,
-      size: const Size(320, 640),
-      textScale: 1.5,
+      notifier: () => DataBranchesNotifier(switchGate: pending),
+      size: const Size(800, 1280),
     );
-
-    await tester.scrollUntilVisible(
-      find.text('Tambah cabang'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Tambah cabang'));
+    final switchButton = find.widgetWithText(FilledButton, 'Gunakan cabang');
+    await tester.ensureVisible(switchButton);
     await tester.pumpAndSettle();
-    expect(find.text('Buat cabang'), findsOneWidget);
-    expect(find.widgetWithText(TextFormField, 'Nama cabang'), findsOneWidget);
-
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Nama cabang'),
-      'Cabang Selatan',
-    );
-    await tester.ensureVisible(find.text('Simpan cabang'));
-    await tester.tap(find.text('Simpan cabang'));
+    await tester.tap(switchButton);
+    await tester.pump();
+    final create = find.widgetWithText(FilledButton, 'Buat cabang');
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    pending.complete();
     await tester.pumpAndSettle();
-
-    expect(find.text('Cabang Selatan'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
   });
+
+  testWidgets(
+    'wizard menyimpan pada ponsel sempit dan membuka rute Perangkat dengan cabang baru',
+    (tester) async {
+      final router = GoRouter(
+        initialLocation: '/branches',
+        routes: [
+          GoRoute(
+            path: '/branches',
+            builder: (_, _) => const BranchManagementScreen(),
+          ),
+          GoRoute(
+            path: '/settings/perangkat',
+            builder: (_, state) => Scaffold(
+              body: Text(
+                'Kode pasang: ${state.uri.queryParameters['pairingBranch']}',
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await pumpScreen(
+        tester,
+        notifier: DataBranchesNotifier.new,
+        size: const Size(320, 640),
+        textScale: 1.5,
+        router: router,
+      );
+
+      await tester.scrollUntilVisible(
+        find.text('Buat cabang'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buat cabang'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Nama outlet'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama outlet'),
+        'Cabang Selatan',
+      );
+      for (final label in [
+        'Lanjut',
+        'Lanjut',
+        'Buat outlet',
+        'Pasang tablet',
+      ]) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Kode pasang: store-new'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('form tetap dapat discroll saat keyboard mempersempit viewport', (
     tester,
@@ -300,18 +406,19 @@ void main() {
     );
 
     await tester.scrollUntilVisible(
-      find.text('Tambah cabang'),
+      find.text('Buat cabang'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Tambah cabang'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buat cabang'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(TextFormField, 'Nama cabang'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Nama outlet'), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Simpan cabang'));
-    expect(find.text('Simpan cabang'), findsOneWidget);
+    await tester.ensureVisible(find.text('Lanjut'));
+    expect(find.text('Lanjut'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

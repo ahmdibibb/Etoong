@@ -1,0 +1,127 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:etoong/services/branch_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart';
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+BranchService _service(
+  Map<String, Object?> response, {
+  required String rpc,
+  required Map<String, Object?> params,
+}) {
+  final client = SupabaseClient(
+    'https://example.supabase.co',
+    'anon-key',
+    httpClient: MockClient((request) async {
+      expect(request.url.path, '/rest/v1/rpc/$rpc');
+      expect(jsonDecode(request.body), params);
+      return Response(
+        jsonEncode(response),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request,
+      );
+    }),
+  );
+  addTearDown(client.dispose);
+  return BranchService(client: client);
+}
+
+void main() {
+  test('create_branch mengirim pengaturan dan mengembalikan cabang', () async {
+    final service = _service(
+      {
+        'id': 'new',
+        'name': 'Outlet Timur',
+        'business_type': 'fnb_cafe',
+        'inventory_enabled': true,
+        'province': 'Jawa Barat',
+        'city': 'Kota Bandung',
+        'tax_enabled': true,
+        'tax_rate': 10.25,
+      },
+      rpc: 'create_branch',
+      params: {
+        'p_name': 'Outlet Timur',
+        'p_address': 'Jl. Cendana',
+        'p_phone': '021123456',
+        'p_business_type': 'fnb_cafe',
+        'p_inventory_enabled': true,
+        'p_province': 'Jawa Barat',
+        'p_city': 'Kota Bandung',
+        'p_tax_enabled': true,
+        'p_tax_rate': 10.25,
+      },
+    );
+    final created = await service.createBranch(
+      name: 'Outlet Timur',
+      address: 'Jl. Cendana',
+      phone: '021123456',
+      businessType: 'fnb_cafe',
+      inventoryEnabled: true,
+      province: 'Jawa Barat',
+      city: 'Kota Bandung',
+      taxEnabled: true,
+      taxRate: 10.25,
+    );
+    expect(created.id, 'new');
+    expect(created.name, 'Outlet Timur');
+    expect(created.businessType, 'fnb_cafe');
+    expect(created.inventoryEnabled, isTrue);
+    expect(created.province, 'Jawa Barat');
+    expect(created.city, 'Kota Bandung');
+    expect(created.taxEnabled, isTrue);
+    expect(created.taxRate, 10.25);
+  });
+
+  for (final (copied, replay) in [(4, false), (0, false), (0, true)]) {
+    test(
+      'copy_catalog membedakan $copied salinan dan replay $replay',
+      () async {
+        final service = _service(
+          {'ok': true, 'copied': copied, 'already_copied': replay},
+          rpc: 'copy_catalog',
+          params: {'p_from_store': 'source', 'p_to_store': 'new'},
+        );
+        expect(await service.copyCatalog('source', 'new'), (
+          copied: copied,
+          alreadyCopied: replay,
+        ));
+      },
+    );
+  }
+
+  test('galat wizard singkat dan tidak meneruskan detail teknis', () {
+    expect(
+      branchWizardErrorMessage(
+        const PostgrestException(code: '42501', message: 'denied'),
+      ),
+      'Hanya Pemilik yang bisa melakukan ini.',
+    );
+    expect(
+      branchWizardErrorMessage(
+        const PostgrestException(
+          code: '23514',
+          message: 'Katalog cabang tujuan sudah berisi produk',
+        ),
+      ),
+      'Katalog tujuan sudah berisi produk.',
+    );
+    expect(
+      branchWizardErrorMessage(const SocketException('offline')),
+      'Tidak ada koneksi.',
+    );
+    expect(
+      branchWizardErrorMessage(TimeoutException('timeout')),
+      'Koneksi habis waktu.',
+    );
+    expect(
+      branchWizardErrorMessage(StateError('private technical detail')),
+      'Terjadi kesalahan. Coba lagi.',
+    );
+  });
+}

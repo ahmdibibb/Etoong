@@ -268,8 +268,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/settings/perangkat',
-            pageBuilder: (_, _) =>
-                const NoTransitionPage(child: DeviceSettingsScreen()),
+            pageBuilder: (_, state) => NoTransitionPage(
+              child: DeviceSettingsScreen(
+                initialPairingBranchId:
+                    state.uri.queryParameters['pairingBranch'],
+              ),
+            ),
           ),
         ],
       ),

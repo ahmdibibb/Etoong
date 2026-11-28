@@ -144,7 +144,7 @@ class EmployeeService {
   Future<void> updateAccess({
     required String storeId,
     required String employeeId,
-    required String role,
+    required String? role,
     required List<String> branchIds,
   }) async {
     try {

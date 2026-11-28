@@ -22,7 +22,9 @@ const _autoLockOptions = [0, 1, 2, 5, 10, 15];
 
 /// Pengaturan perangkat terdaftar dan gembok otomatis. Hanya Pemilik.
 class DeviceSettingsScreen extends ConsumerStatefulWidget {
-  const DeviceSettingsScreen({super.key});
+  const DeviceSettingsScreen({super.key, this.initialPairingBranchId});
+
+  final String? initialPairingBranchId;
 
   @override
   ConsumerState<DeviceSettingsScreen> createState() =>
@@ -62,6 +64,14 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     for (final branch in branches) {
       if (branch.isCurrent) branchName = branch.name;
     }
+    final initialBranchId = widget.initialPairingBranchId?.trim();
+    final pairingBranchId = initialBranchId?.isNotEmpty == true
+        ? initialBranchId
+        : null;
+    final pairingSection = DevicePairingCodesSection(
+      key: ValueKey((ref.watch(currentUserIdProvider), pairingBranchId)),
+      initialBranchId: pairingBranchId,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -77,8 +87,13 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
         ],
       ),
       body: ListView(
+        key: ValueKey(pairingBranchId),
         padding: const EdgeInsets.all(16),
         children: [
+          if (pairingBranchId != null) ...[
+            pairingSection,
+            const Divider(height: 32),
+          ],
           if (offline)
             const Text('Sambungkan ke internet untuk mengubah perangkat.'),
           ListTile(
@@ -213,9 +228,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                     ],
                   ),
           ),
-          DevicePairingCodesSection(
-            key: ValueKey(ref.watch(currentUserIdProvider)),
-          ),
+          if (pairingBranchId == null) pairingSection,
         ],
       ),
     );

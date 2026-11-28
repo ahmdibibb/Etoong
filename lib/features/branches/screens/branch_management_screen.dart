@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../models/branch.dart';
+import '../../../providers/auth_epoch_provider.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../widgets/hamburger_button.dart';
+import '../../devices/providers/device_providers.dart';
+import '../../employees/providers/team_providers.dart';
+import '../../employees/services/employee_service.dart';
+import '../controllers/branch_create_wizard_controller.dart';
 import '../widgets/branch_form_dialog.dart';
+import 'branch_create_wizard_screen.dart';
 
 class BranchManagementScreen extends ConsumerStatefulWidget {
   const BranchManagementScreen({super.key});
@@ -18,6 +26,7 @@ class BranchManagementScreen extends ConsumerStatefulWidget {
 class _BranchManagementScreenState
     extends ConsumerState<BranchManagementScreen> {
   String? _switchingBranchId;
+  bool _wizardOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -30,30 +39,43 @@ class _BranchManagementScreenState
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1120),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _ScreenHeader(),
-                  const SizedBox(height: 20),
-                  Expanded(
-                    child: branchesAsync.when(
-                      loading: () => const _LoadingState(),
-                      error: (error, _) => _ErrorState(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: CustomScrollView(
+                slivers: [
+                  const SliverPadding(
+                    padding: EdgeInsets.only(top: 16, bottom: 20),
+                    sliver: SliverToBoxAdapter(child: _ScreenHeader()),
+                  ),
+                  branchesAsync.when(
+                    loading: () => const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _LoadingState(),
+                    ),
+                    error: (_, _) => SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _ErrorState(
                         onRetry: () =>
                             ref.read(branchesProvider.notifier).refresh(),
                       ),
-                      data: (branches) {
-                        if (branches.isEmpty) return const _EmptyState();
-                        return _BranchContent(
+                    ),
+                    data: (branches) {
+                      if (branches.isEmpty) {
+                        return const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _EmptyState(),
+                        );
+                      }
+                      return SliverToBoxAdapter(
+                        child: _BranchContent(
                           branches: branches,
                           switchingBranchId: _switchingBranchId,
-                          onCreate: () => _showBranchForm(),
-                          onEdit: (branch) => _showBranchForm(branch: branch),
+                          onCreate: (active) =>
+                              _showBranchWizard(active, branches),
+                          onEdit: _showBranchForm,
                           onSwitch: _switchBranch,
-                        );
-                      },
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -65,6 +87,7 @@ class _BranchManagementScreenState
   }
 
   Future<void> _switchBranch(Branch branch) async {
+    if (_wizardOpen || _switchingBranchId != null) return;
     setState(() => _switchingBranchId = branch.id);
     final error = await ref
         .read(branchesProvider.notifier)
@@ -75,15 +98,114 @@ class _BranchManagementScreenState
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            error ?? 'Cabang aktif diganti ke ${branch.name}',
-          ),
-          backgroundColor: error == null ? AppColors.textPrimary : AppColors.error,
+          content: Text(error ?? 'Cabang aktif diganti ke ${branch.name}'),
+          backgroundColor: error == null
+              ? AppColors.textPrimary
+              : AppColors.error,
         ),
       );
   }
 
-  Future<void> _showBranchForm({Branch? branch}) async {
+  Future<void> _showBranchWizard(Branch active, List<Branch> branches) async {
+    if (_wizardOpen || _switchingBranchId != null) return;
+    final userId = ref.read(currentUserIdProvider);
+    final epoch = ref.read(authEpochProvider);
+    bool sameSession() =>
+        mounted &&
+        _switchingBranchId == null &&
+        ref.read(currentUserIdProvider) == userId &&
+        ref.read(authEpochProvider) == epoch;
+
+    void checkSession() {
+      if (!sameSession()) throw StateError('Branch wizard session changed');
+    }
+
+    final notifier = ref.read(branchesProvider.notifier);
+    final controller = BranchCreateWizardController(
+      activeBranch: active,
+      initialBranches: branches,
+      inventoryEnabled: active.inventoryEnabled,
+      taxEnabled: active.taxEnabled ?? false,
+      taxRate: active.taxRate ?? 0,
+      createBranch: (draft) {
+        checkSession();
+        return notifier.createBranch(
+          name: draft.name.trim(),
+          address: _optional(draft.address),
+          phone: _optional(draft.phone),
+          businessType: draft.businessType,
+          inventoryEnabled: draft.inventoryEnabled,
+          province: draft.province?.name,
+          city: draft.city?.name,
+          taxEnabled: draft.taxEnabled,
+          taxRate: draft.taxRate,
+        );
+      },
+      loadBranches: () {
+        checkSession();
+        return notifier.reloadForBranchWizard();
+      },
+      copyCatalog: (from, to) {
+        checkSession();
+        return ref.read(branchServiceProvider).copyCatalog(from, to);
+      },
+      loadTeam: (storeId) {
+        checkSession();
+        return ref
+            .read(employeeServiceProvider)
+            .listTeam(storeId)
+            .timeout(const Duration(seconds: 30));
+      },
+      updateAccess:
+          ({
+            required storeId,
+            required employeeId,
+            required role,
+            required branchIds,
+          }) async {
+            checkSession();
+            await ref
+                .read(employeeServiceProvider)
+                .updateAccess(
+                  storeId: storeId,
+                  employeeId: employeeId,
+                  role: role,
+                  branchIds: branchIds,
+                )
+                .timeout(const Duration(seconds: 30));
+            if (sameSession()) {
+              ref.invalidate(teamListProvider);
+              ref.invalidate(deviceRosterProvider);
+            }
+          },
+    );
+    _wizardOpen = true;
+    final String? pairingBranch;
+    try {
+      pairingBranch = await showBranchCreateWizard(context, controller);
+    } finally {
+      _wizardOpen = false;
+      controller.dispose();
+    }
+    final createdId = controller.branchId;
+    if (!mounted || !sameSession() || createdId == null) return;
+    final listed = ref
+        .read(branchesProvider)
+        .value
+        ?.any((branch) => branch.id == createdId);
+    if (listed != true) ref.invalidate(branchesProvider);
+    if (pairingBranch == null) return;
+    context.push(
+      Uri(
+        path: '/settings/perangkat',
+        queryParameters: {'pairingBranch': pairingBranch},
+      ).toString(),
+    );
+  }
+
+  String? _optional(String value) => value.trim().isEmpty ? null : value.trim();
+
+  Future<void> _showBranchForm(Branch branch) async {
     await showDialog<void>(
       context: context,
       builder: (context) => BranchFormDialog(
@@ -97,15 +219,6 @@ class _BranchManagementScreenState
               required inventoryEnabled,
             }) {
               final notifier = ref.read(branchesProvider.notifier);
-              if (branch == null) {
-                return notifier.createBranch(
-                  name: name,
-                  address: address,
-                  phone: phone,
-                  businessType: businessType,
-                  inventoryEnabled: inventoryEnabled,
-                );
-              }
               return notifier.updateBranch(
                 branchId: branch.id,
                 name: name,
@@ -128,7 +241,7 @@ class _ScreenHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppHamburgerButton(),
+        const AppHamburgerButton(size: 48),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -159,14 +272,13 @@ class _BranchContent extends StatelessWidget {
 
   final List<Branch> branches;
   final String? switchingBranchId;
-  final VoidCallback onCreate;
+  final ValueChanged<Branch> onCreate;
   final ValueChanged<Branch> onEdit;
   final ValueChanged<Branch> onSwitch;
 
   @override
   Widget build(BuildContext context) {
     final current = branches.where((branch) => branch.isCurrent).firstOrNull;
-    final canManage = branches.any((branch) => branch.canManage);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -176,35 +288,36 @@ class _BranchContent extends StatelessWidget {
           _BranchList(
             branches: branches,
             switchingBranchId: switchingBranchId,
-            onCreate: canManage ? onCreate : null,
+            onCreate:
+                current != null && current.role == 'owner' && current.canManage
+                ? () => onCreate(current)
+                : null,
             onEdit: onEdit,
             onSwitch: onSwitch,
           ),
         ];
 
-        if (constraints.maxWidth >= 760 && current != null) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 320, child: content.first),
-                const SizedBox(width: 24),
-                Expanded(child: content.last),
-              ],
-            ),
-          );
-        }
-
-        return ListView(
+        return Padding(
           padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            if (current != null) ...[
-              content.first,
-              const SizedBox(height: 20),
-            ],
-            content.last,
-          ],
+          child: constraints.maxWidth >= 760 && current != null
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 320, child: content.first),
+                    const SizedBox(width: 24),
+                    Expanded(child: content.last),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (current != null) ...[
+                      content.first,
+                      const SizedBox(height: 20),
+                    ],
+                    content.last,
+                  ],
+                ),
         );
       },
     );
@@ -238,10 +351,7 @@ class _ActiveBranchSummary extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            branch.name,
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          Text(branch.name, style: Theme.of(context).textTheme.headlineSmall),
           if (branch.organizationName.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
@@ -264,8 +374,10 @@ class _ActiveBranchSummary extends StatelessWidget {
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              height: 44,
               child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
                 onPressed: () => onEdit(branch),
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: const Text('Ubah'),
@@ -305,13 +417,11 @@ class _BranchList extends StatelessWidget {
           children: [
             Text('Semua cabang', style: Theme.of(context).textTheme.titleLarge),
             if (onCreate != null)
-              SizedBox(
-                height: 44,
-                child: FilledButton.icon(
-                  onPressed: onCreate,
-                  icon: const Icon(Icons.add_business_outlined, size: 18),
-                  label: const Text('Tambah cabang'),
-                ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: switchingBranchId == null ? onCreate : null,
+                icon: const Icon(Icons.add_business_outlined, size: 18),
+                label: const Text('Buat cabang'),
               ),
           ],
         ),
@@ -367,9 +477,9 @@ class _BranchCard extends StatelessWidget {
             builder: (context, constraints) {
               final name = Text(
                 branch.name,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               );
               final status = _StatusLabel(
                 text: branch.isCurrent
@@ -404,28 +514,28 @@ class _BranchCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (branch.canManage && !branch.isCurrent)
-                SizedBox(
-                  height: 44,
-                  child: OutlinedButton(
-                    onPressed: () => onEdit(branch),
-                    child: const Text('Ubah'),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
                   ),
+                  onPressed: () => onEdit(branch),
+                  child: const Text('Ubah'),
                 ),
               if (!branch.isCurrent)
-                SizedBox(
-                  height: 44,
-                  child: FilledButton(
-                    onPressed: switchDisabled ? null : () => onSwitch(branch),
-                    child: switching
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text('Gunakan cabang'),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
                   ),
+                  onPressed: switchDisabled ? null : () => onSwitch(branch),
+                  child: switching
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Gunakan cabang'),
                 ),
             ],
           ),
@@ -541,12 +651,10 @@ class _ErrorState extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 44,
-              child: FilledButton(
-                onPressed: onRetry,
-                child: const Text('Coba lagi'),
-              ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: onRetry,
+              child: const Text('Coba lagi'),
             ),
           ],
         ),

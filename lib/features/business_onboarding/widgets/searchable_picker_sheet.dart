@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -103,6 +105,75 @@ class _SearchablePickerSheetState<T> extends State<SearchablePickerSheet<T>> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final filtered = _filtered;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final height = MediaQuery.sizeOf(context).height;
+    final titleStyle = theme.textTheme.titleMedium!;
+    final searchStyle = theme.textTheme.bodyLarge!;
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+      child: Row(
+        children: [
+          Expanded(child: Text(widget.title, style: titleStyle)),
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            tooltip: 'Tutup',
+            iconSize: 22,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+    );
+    final search = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: TextField(
+          controller: _searchController,
+          autofocus: true,
+          style: searchStyle,
+          textInputAction: TextInputAction.search,
+          onChanged: (value) => setState(() => _query = value),
+          decoration: InputDecoration(
+            hintText: widget.searchHint,
+            prefixIcon: const Icon(Icons.search, size: 20),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Hapus pencarian',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _query = '');
+                    },
+                    icon: const Icon(Icons.clear, size: 20),
+                  ),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+      ),
+    );
+    final notice =
+        widget.errorMessage ??
+        (filtered.isNotEmpty
+            ? null
+            : _query.isEmpty
+            ? widget.emptyMessage
+            : 'Tidak ada hasil untuk "$_query". Ubah kata pencarian.');
+    Widget row(BuildContext context, int index) {
+      final item = filtered[index];
+      return _PickerRow(
+        label: widget.labelOf(item),
+        subtitle: widget.subtitleOf?.call(item),
+        selected: widget.valueOf(item) == widget.selectedValue,
+        onTap: () => _select(item),
+      );
+    }
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -113,91 +184,73 @@ class _SearchablePickerSheetState<T> extends State<SearchablePickerSheet<T>> {
           color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+        padding: EdgeInsets.only(bottom: keyboard),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+            maxHeight: math.max(0, math.min(height * 0.8, height - keyboard)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
-                child: Row(
+          child: FocusTraversalGroup(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final scaler = MediaQuery.textScalerOf(context);
+                final title = TextPainter(
+                  text: TextSpan(text: widget.title, style: titleStyle),
+                  textDirection: Directionality.of(context),
+                  textScaler: scaler,
+                )..layout(maxWidth: math.max(0, constraints.maxWidth - 76));
+                final headerHeight = 12 + math.max(48, title.height);
+                title.dispose();
+                final searchHeight =
+                    16 +
+                    math.max(
+                      48,
+                      scaler.scale(searchStyle.fontSize!) *
+                              (searchStyle.height ?? 1.35) +
+                          24,
+                    );
+                if (constraints.maxHeight <= headerHeight + searchHeight) {
+                  return CustomScrollView(
+                    shrinkWrap: true,
+                    slivers: [
+                      SliverToBoxAdapter(child: header),
+                      SliverToBoxAdapter(child: search),
+                      if (notice != null)
+                        SliverToBoxAdapter(
+                          child: _PickerNotice(message: notice),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          sliver: SliverList.builder(
+                            itemCount: filtered.length,
+                            itemBuilder: row,
+                          ),
+                        ),
+                    ],
+                  );
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Text(widget.title, style: theme.textTheme.titleMedium),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Tutup',
-                      iconSize: 22,
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      icon: const Icon(Icons.close_rounded),
+                    header,
+                    search,
+                    Flexible(
+                      child: notice == null
+                          ? ListView.builder(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.only(bottom: 12),
+                              itemCount: filtered.length,
+                              itemBuilder: row,
+                            )
+                          : SingleChildScrollView(
+                              child: _PickerNotice(message: notice),
+                            ),
                     ),
                   ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  onChanged: (value) => setState(() => _query = value),
-                  decoration: InputDecoration(
-                    hintText: widget.searchHint,
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Hapus pencarian',
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                            icon: const Icon(Icons.clear, size: 20),
-                          ),
-                    isDense: true,
-                  ),
-                ),
-              ),
-              if (widget.errorMessage != null)
-                _PickerNotice(message: widget.errorMessage!)
-              else if (filtered.isEmpty)
-                _PickerNotice(
-                  message: _query.isEmpty
-                      ? widget.emptyMessage
-                      : 'Tidak ada hasil untuk "$_query". Ubah kata pencarian.',
-                )
-              else
-                Flexible(
-                  child: FocusTraversalGroup(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.only(bottom: 12),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final item = filtered[index];
-                        final selected =
-                            widget.valueOf(item) == widget.selectedValue;
-                        return _PickerRow(
-                          label: widget.labelOf(item),
-                          subtitle: widget.subtitleOf?.call(item),
-                          selected: selected,
-                          onTap: () => _select(item),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-            ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -215,9 +268,9 @@ class _PickerNotice extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
     child: Text(
       message,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: AppColors.textSecondary,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
     ),
   );
 }
@@ -242,7 +295,8 @@ class _PickerRow extends StatelessWidget {
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         final key = event.logicalKey;
-        if (key != LogicalKeyboardKey.enter && key != LogicalKeyboardKey.space) {
+        if (key != LogicalKeyboardKey.enter &&
+            key != LogicalKeyboardKey.space) {
           return KeyEventResult.ignored;
         }
         onTap();

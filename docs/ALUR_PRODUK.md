@@ -304,29 +304,20 @@ Tampilan di atas **Diimplementasi lokal (H3R-b)**. Server tetap memakai `close_c
 
 Ada dua tahap terpisah: **membuat outlet** (data, dari perangkat mana pun) dan **memasang tablet** di lokasi outlet.
 
-**Sekarang:** dialog "Buat cabang" di menu Cabang berisi nama, alamat, telepon, jenis usaha, dan stok on/off. Server (`create_branch`) otomatis:
-- membuat register REG-01,
-- menjadikan Owner anggota,
-- menerapkan template kategori sesuai jenis usaha,
-- menandai outlet siap pakai.
-
-Celahnya:
-- Pajak tidak ada di form, padahal defaultnya mati. Untuk mengaturnya, Owner harus pindah ke outlet baru dulu, lalu ke Pengaturan.
-- Produk tidak bisa disalin dari outlet lain.
-- Tidak ada langkah menugaskan karyawan saat membuat cabang baru (penugasan multi-cabang Kasir lewat form Karyawan sudah didukung sejak H6a sesuai D15).
-
 #### Tahap A: Buat outlet (Owner, di mode pemilik)
 
-Bentuknya wizard tiga langkah yang mirip setup usaha, supaya terasa familier:
+Diimplementasikan lokal di H6b-b. Pemilik membuka wizard tiga langkah melalui
+**Cabang › Buat cabang**. Rilis menunggu Fase B migration H6b-a.
 
 | Langkah | Isi | Default |
 |---|---|---|
-| A1. Info outlet | Nama outlet, jenis usaha, provinsi/kota, alamat, telepon | Jenis usaha sama dengan outlet utama **[D5]** |
-| A2. Pengaturan | Stok on/off, pajak on/off + tarif, katalog awal | Stok dan pajak meniru outlet utama. Katalog: pilih **"Salin produk dan kategori dari outlet X"** atau **"Mulai dari template jenis usaha"** **[D6]** |
-| A3. Karyawan | Centang karyawan yang juga bertugas di outlet ini (Manajer multi-outlet), atau tambah karyawan baru | Owner otomatis ikut |
-| Selesai | Ringkasan: "Outlet Cabang 2 siap. Pasang tablet di lokasi untuk mulai berjualan." | Tombol **Pasang tablet** |
+| A1. Info outlet | Nama outlet wajib, jenis usaha, provinsi/kota, alamat, telepon. Kota dapat dipilih setelah provinsi. | Jenis usaha mengikuti cabang aktif dan boleh diubah (D5). |
+| A2. Pengaturan dan katalog | Pencatatan stok, pajak dan tarif, lalu salin produk atau mulai dari template jenis usaha. | Stok dan pajak mengikuti cabang aktif dan boleh diubah (K29). Jika jenis usaha sama, pilih salin dari cabang aktif; jika berbeda, pilih template (D6). Harga dan status produk ikut tersalin; stok mulai dari 0 (K9). |
+| A3. Karyawan | Centang karyawan internal aktif dari cabang aktif yang juga akan bekerja di outlet baru (K28). | Boleh dilewati. Akses cabang yang sudah dimiliki tiap karyawan dipertahankan. Pemilik otomatis ikut. |
+| Ringkasan | Outlet tetap ada jika salin katalog atau penugasan gagal. Pilih **Coba lagi** pada langkah yang gagal (K30). | **Pasang tablet** membuka kode pasang dengan cabang baru terpilih. **Selesai** menutup wizard. |
 
-Yang tetap otomatis di server: REG-01, Owner sebagai anggota, template kategori bila tidak menyalin.
+Server membuat REG-01, menambahkan Pemilik sebagai anggota, menerapkan kategori
+template, dan menandai outlet siap. Wizard tidak mengubah cabang aktif perangkat.
 
 #### Tahap B: Pasang tablet di outlet baru
 

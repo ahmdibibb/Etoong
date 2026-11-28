@@ -1,7 +1,33 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../models/branch.dart';
+import '../utils/app_error_message.dart';
+
+typedef CatalogCopyResult = ({int copied, bool alreadyCopied});
+
+String branchWizardErrorMessage(Object error) {
+  if (error is TimeoutException) return 'Koneksi habis waktu.';
+  if (isNetworkError(error)) return 'Tidak ada koneksi.';
+  return switch (error) {
+    PostgrestException(
+      code: '42501',
+      message: 'Sesi perangkat sudah dicabut',
+    ) =>
+      'Sesi Anda berakhir. Masuk lagi.',
+    PostgrestException(code: '42501') =>
+      'Hanya Pemilik yang bisa melakukan ini.',
+    PostgrestException(
+      code: '23514',
+      message: 'Katalog cabang tujuan sudah berisi produk',
+    ) =>
+      'Katalog tujuan sudah berisi produk.',
+    AuthException() => 'Sesi Anda berakhir. Masuk lagi.',
+    _ => 'Terjadi kesalahan. Coba lagi.',
+  };
+}
 
 class BranchService {
   BranchService({SupabaseClient? client}) : _providedClient = client;
@@ -13,9 +39,7 @@ class BranchService {
   Future<List<Branch>> fetchBranches() async {
     final response = await _client.rpc('list_authorized_branches');
     return (response as List)
-        .map(
-          (row) => Branch.fromJson(Map<String, dynamic>.from(row as Map)),
-        )
+        .map((row) => Branch.fromJson(Map<String, dynamic>.from(row as Map)))
         .toList(growable: false);
   }
 
@@ -27,22 +51,45 @@ class BranchService {
     return Branch.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
-  Future<void> createBranch({
+  Future<Branch> createBranch({
     required String name,
     String? address,
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool? taxEnabled,
+    double? taxRate,
   }) async {
-    await _client.rpc(
-      'create_branch',
-      params: {
-        'p_name': name,
-        'p_address': address,
-        'p_phone': phone,
-        'p_business_type': businessType,
-        'p_inventory_enabled': inventoryEnabled,
-      },
+    final response = await _client
+        .rpc(
+          'create_branch',
+          params: {
+            'p_name': name,
+            'p_address': address,
+            'p_phone': phone,
+            'p_business_type': businessType,
+            'p_inventory_enabled': inventoryEnabled,
+            'p_province': province,
+            'p_city': city,
+            'p_tax_enabled': taxEnabled,
+            'p_tax_rate': taxRate,
+          },
+        )
+        .retry(enabled: false, requestTimeout: const Duration(seconds: 30));
+    return Branch.fromJson(Map<String, dynamic>.from(response as Map));
+  }
+
+  Future<CatalogCopyResult> copyCatalog(String from, String to) async {
+    final response = await _client
+        .rpc('copy_catalog', params: {'p_from_store': from, 'p_to_store': to})
+        .retry(requestTimeout: const Duration(seconds: 30));
+    final data = response as Map;
+    if (data['ok'] != true) throw StateError('copy_catalog did not succeed');
+    return (
+      copied: data['copied'] as int,
+      alreadyCopied: data['already_copied'] as bool,
     );
   }
 

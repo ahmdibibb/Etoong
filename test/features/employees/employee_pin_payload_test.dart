@@ -81,6 +81,27 @@ void main() {
     });
   });
 
+  test(
+    'penugasan lintas cabang mengirim daftar akhir tanpa mengganti peran',
+    () async {
+      requests.clear();
+      final service = EmployeeService(pinRepository: _Proof());
+      await service.updateAccess(
+        storeId: 'asal',
+        employeeId: 'pegawai',
+        role: null,
+        branchIds: ['asal', 'lama', 'baru'],
+      );
+      expect(requests.single.url.path, '/rest/v1/rpc/update_employee_access');
+      expect(jsonDecode(requests.single.body), {
+        'p_store_id': 'asal',
+        'p_employee_id': 'pegawai',
+        'p_role': null,
+        'p_branch_ids': ['asal', 'lama', 'baru'],
+      });
+    },
+  );
+
   for (final pin in <String?>[null, '864209']) {
     test('tambah dan tautkan mengirim PIN pilihan saja ($pin)', () async {
       requests.clear();
