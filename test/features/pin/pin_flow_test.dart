@@ -436,44 +436,45 @@ void main() {
     expect(verified, isTrue);
   });
 
-  testWidgets('layar Buat PIN menyimpan PIN 6 digit lalu pindah ke dashboard', (
-    tester,
-  ) async {
-    final pinRepository = _FakePinRepository();
-    final router = GoRouter(
-      initialLocation: '/set-pin',
-      routes: [
-        GoRoute(path: '/set-pin', builder: (_, _) => const SetPinScreen()),
-        GoRoute(
-          path: '/dashboard',
-          builder: (_, _) => const Scaffold(body: Text('dashboard')),
-        ),
-      ],
-    );
-
-    tester.view.physicalSize = _phonePortrait;
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ..._authOverrides(),
-          pinRepositoryProvider.overrideWithValue(pinRepository),
+  testWidgets(
+    'layar Buat PIN menyimpan PIN 6 digit lalu meminta tujuan peran',
+    (tester) async {
+      final pinRepository = _FakePinRepository();
+      final router = GoRouter(
+        initialLocation: '/set-pin',
+        routes: [
+          GoRoute(path: '/set-pin', builder: (_, _) => const SetPinScreen()),
+          GoRoute(
+            path: '/home',
+            builder: (_, _) => const Scaffold(body: Text('Tujuan peran')),
+          ),
         ],
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
 
-    await _tapDigits(tester, '123456');
-    expect(find.text('Ulangi PIN Baru'), findsOneWidget);
+      tester.view.physicalSize = _phonePortrait;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    await _tapDigits(tester, '123456');
-    expect(pinRepository.setCalls, 1);
-    expect(pinRepository.lastPin, '123456');
-    expect(find.text('dashboard'), findsOneWidget);
-  });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ..._authOverrides(),
+            pinRepositoryProvider.overrideWithValue(pinRepository),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _tapDigits(tester, '123456');
+      expect(find.text('Ulangi PIN Baru'), findsOneWidget);
+
+      await _tapDigits(tester, '123456');
+      expect(pinRepository.setCalls, 1);
+      expect(pinRepository.lastPin, '123456');
+      expect(find.text('Tujuan peran'), findsOneWidget);
+    },
+  );
 
   testWidgets('layar Buat PIN tidak overflow semua ukuran dan skala', (
     tester,

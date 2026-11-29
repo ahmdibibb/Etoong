@@ -280,7 +280,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     );
     if (password == null || !context.mounted) return;
     try {
-      final token = await ref.read(deviceTokenProvider.future);
+      final token = await ref.read(deviceTokenOrNullProvider);
       if (!context.mounted) return;
       if (token != null) {
         final id = await ref.read(currentDeviceIdProvider.future);

@@ -155,9 +155,9 @@ Kesimpulan:
 | 4 | **Setup usaha 1/2** | Nama pemilik, nama usaha, jenis usaha (cari), lama beroperasi, lokasi | Ada | Tidak ada |
 | 5 | **Setup usaha 2/2** | Stok on/off, pajak | Ada | Tidak ada |
 | 6 | Persiapan sistem | Progres singkat | Ada | Di belakang layar, sekaligus menghubungkan perangkat (3.3) dan membuat entri karyawan Owner (3.4) |
-| 7 | **Pilih Karyawan + PIN** | HP satu kolom; tablet menempatkan logo, usaha, dan cabang di kiri, pilihan nama dan PIN di kanan. Teks “PIN awal: 123456” hanya untuk PIN bawaan. | `/device-login` pada perangkat terhubung | PIN dikirim pada digit keenam. Tarik untuk memuat ulang daftar. |
+| 7 | **Pilih Karyawan + PIN** | HP satu kolom; tablet menempatkan logo, usaha, dan cabang di kiri, pilihan nama dan PIN di kanan. Teks “PIN awal: 123456” hanya untuk PIN bawaan. | `/device-login` pada perangkat terhubung | PIN dikirim pada digit keenam. Tarik untuk memuat ulang daftar. Tujuan masuk mengikuti peran setelah izin siap (K32, diimplementasikan lokal). |
 | 8 | Ganti PIN | PIN awal tidak memaksa ganti PIN (D9, K1). Setelah reset, pengguna harus mengganti PIN saat masuk berikutnya (D9c). | Ada (`/change-pin`, `must_change_pin`) | Pengingat dan aturan reset mengikuti 3.4. |
-| 9 | **Aplikasi** | Header dengan nama cabang, karyawan, dan ikon gembok. Di POS, laci tertutup menawarkan Buka Kasir; laci orang lain menawarkan Tutup Kasir sesuai izin. | Popup Buka Kasir sudah ada | Perubahan tujuan awal per peran tetap di L1. |
+| 9 | **Aplikasi** | Header "Nama cabang · Nama karyawan" dan ikon gembok di layar utama (K33). Di POS, laci tertutup menawarkan Buka Kasir; laci orang lain menawarkan Tutup Kasir sesuai izin. | Kasir ke `/pos`, Pemilik dan Manajer ke `/dashboard` dengan tombol ke POS, Gudang dan Staf ke `/products` sebagai menu utama pertama yang diizinkan. | K32–K33 diimplementasikan lokal. Menu Beranda tetap menuju `/dashboard`; membuka kunci melanjutkan halaman yang sama. |
 
 ### 3.3 Perangkat terhubung otomatis
 
@@ -362,15 +362,16 @@ Di layar Selamat datang muncul tombol ketiga: **"Punya kode pasang?"**
 ### 4.3 Owner dengan banyak cabang
 
 - Tablet kasir terhubung ke cabangnya. Penugasan Kasir di beberapa cabang (D15) tidak mengubah cabang perangkat.
-- Usulan D14: di mode pemilik, nama cabang di header bisa diketuk untuk memilih cabang yang dilihat, termasuk "Semua Outlet". Di mode kasir, pemilih cabang tidak tampil. D14 belum diputuskan.
+- D14, diimplementasikan lokal: di mode pemilik, pengelola bisa mengetuk nama cabang di header untuk membuka halaman Cabang yang sudah ada. Pemilih cabang disembunyikan di mode kasir.
+- HP Pemilik untuk mengelola semua cabang harus tetap tidak dihubungkan. Pilih **Lewati untuk sekarang** pada layar Hubungkan perangkat ini.
 - Laporan gabungan semua cabang sudah ada.
 
 ### 4.4 Sumber kerumitan sekarang, dan cara menyederhanakannya
 
 | Sumber kerumitan sekarang | Penyederhanaan |
 |---|---|
-| Pemilih cabang muncul di menu semua pengguna yang punya akses ke lebih dari satu cabang, termasuk di tablet kasir | Mode kasir (masuk lewat PIN di perangkat outlet) **tidak punya** pemilih cabang. Hanya mode pemilik [D14] |
-| Pindah cabang mengubah `profiles.store_id`, lalu memicu persiapan perangkat untuk cabang baru (layar "Menyiapkan perangkat ini" yang tadi macet) | Di perangkat kasir, cabang = cabang perangkat, ditetapkan saat masuk PIN (server sudah melakukannya di `device-login`, bagian 3a PK-06c). Tidak ada perpindahan manual |
+| Pemilih cabang sebelumnya muncul juga di tablet kasir | D14/K10/K31, diimplementasikan lokal: perangkat bertoken memakai mode kasir untuk sesi apa pun, termasuk Pemilik yang masuk PIN atau sesi kata sandi sementara dari Pengaturan. Drawer menyembunyikan menu Cabang dan blok Cabang aktif. |
+| Pindah cabang mengubah `profiles.store_id`, lalu memicu persiapan perangkat untuk cabang baru | Di mode kasir, cabang mengikuti perangkat. `/branches` mengarahkan ke tujuan awal peran, sehingga Gunakan cabang dan Buat cabang hanya tersedia lewat mode pemilik. |
 | Shift terbuka di cabang lain sebelumnya menghalangi Buka Kasir | D20: laci dikelola per register dan cabang, bukan per orang. |
 | Register dipilih manual | Register milik perangkat [D3] |
 | Karyawan multi-cabang harus tahu sedang di cabang mana | Ia cukup memilih namanya di tablet cabang tempat ia berdiri |

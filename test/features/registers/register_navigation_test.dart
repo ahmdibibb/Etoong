@@ -185,11 +185,11 @@ void main() {
   testWidgets('cashier dialihkan dari route register', (tester) async {
     final path = await pumpRegisterRoute(tester, role: StoreRole.cashier);
 
-    expect(path, '/dashboard');
+    expect(path, '/pos');
     expect(find.text('Register kasir'), findsNothing);
   });
 
-  testWidgets('route menunggu RBAC lalu mengalihkan cashier ke dashboard', (
+  testWidgets('route menunggu RBAC lalu mengalihkan cashier ke POS', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(393, 852);
@@ -232,7 +232,7 @@ void main() {
     await container.read(storeAccessProvider.future);
     await tester.pumpAndSettle();
 
-    expect(router.routeInformationProvider.value.uri.path, '/dashboard');
+    expect(router.routeInformationProvider.value.uri.path, '/pos');
     expect(find.text('Register kasir'), findsNothing);
   });
 

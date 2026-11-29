@@ -12,6 +12,7 @@ import 'package:etoong/features/pin/providers/pin_providers.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/services/auth_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -62,6 +63,7 @@ ProviderContainer _container({
   String role = 'owner',
   Future<StoreAccess>? access,
   String? token,
+  bool tokenError = false,
   User? user = _user,
   MyPinStatus pin = const MyPinStatus(hasPin: true, mustChange: false),
 }) {
@@ -77,7 +79,10 @@ ProviderContainer _container({
           access ?? Future.value(StoreAccess(role: role, permissions: {})),
         ),
       ),
-      deviceTokenProvider.overrideWith((ref) async => token),
+      deviceTokenProvider.overrideWith((ref) async {
+        if (tokenError) throw StateError('storage tidak terbaca');
+        return token;
+      }),
     ],
   );
   addTearDown(container.dispose);
@@ -87,7 +92,51 @@ ProviderContainer _container({
   return container;
 }
 
+class _Auth implements AuthService {
+  @override
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) async => AuthResponse(user: _user);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  test('galat baca token tidak dianggap perangkat baru', () async {
+    expect(
+      await _container(
+        pending: true,
+        tokenError: true,
+      ).read(appAccessProvider.future),
+      AppAccessState.ready,
+    );
+  });
+
+  test(
+    'masuk email tidak menawarkan sambung saat token gagal dibaca',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(_Auth()),
+          deviceTokenProvider.overrideWith(
+            (ref) async => throw StateError('storage tidak terbaca'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        await container
+            .read(authNotifierProvider.notifier)
+            .signIn('owner@example.com', 'rahasia'),
+        isTrue,
+      );
+      expect(container.read(deviceConnectProvider).pending, isFalse);
+    },
+  );
+
   test('penanda Owner tanpa token membuka sambung perangkat', () async {
     expect(
       await _container(pending: true).read(appAccessProvider.future),

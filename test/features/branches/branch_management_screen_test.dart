@@ -9,6 +9,7 @@ import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/features/branches/screens/branch_management_screen.dart';
 import 'package:etoong/features/business_onboarding/models/business_type.dart';
 import 'package:etoong/features/business_onboarding/providers/business_types_provider.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
@@ -203,6 +204,7 @@ Future<void> pumpScreen(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        deviceTokenProvider.overrideWith((_) => null),
         branchesProvider.overrideWith(notifier),
         cartProvider.overrideWith(EmptyCartNotifier.new),
         currentUserIdProvider.overrideWithValue('owner'),
@@ -283,18 +285,19 @@ void main() {
     expect(find.text('Gunakan cabang'), findsOneWidget);
   });
 
-  testWidgets('cashier dapat berpindah tetapi tidak melihat aksi admin', (
-    tester,
-  ) async {
-    await pumpScreen(
-      tester,
-      notifier: () => DataBranchesNotifier(canManage: false),
-    );
+  testWidgets(
+    'anggota tanpa canManage hanya dapat berpindah di perangkat tanpa token',
+    (tester) async {
+      await pumpScreen(
+        tester,
+        notifier: () => DataBranchesNotifier(canManage: false),
+      );
 
-    expect(find.text('Buat cabang'), findsNothing);
-    expect(find.text('Ubah'), findsNothing);
-    expect(find.text('Gunakan cabang'), findsOneWidget);
-  });
+      expect(find.text('Buat cabang'), findsNothing);
+      expect(find.text('Ubah'), findsNothing);
+      expect(find.text('Gunakan cabang'), findsOneWidget);
+    },
+  );
 
   testWidgets('switch hanya menandai branch setelah aksi berhasil', (
     tester,

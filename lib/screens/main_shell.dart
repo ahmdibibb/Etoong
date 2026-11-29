@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../config/app_theme.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/branch_employee_header.dart';
 
 /// Kerangka aplikasi untuk semua halaman yang butuh navigasi.
 ///
@@ -40,7 +41,20 @@ class MainShell extends StatelessWidget {
       backgroundColor: AppColors.bg,
       drawer: AppDrawer(currentRoute: location),
       drawerEdgeDragWidth: 40.0,
-      body: child,
+      body: Column(
+        children: [
+          const BranchEmployeeHeader(),
+          Expanded(
+            child: Builder(
+              builder: (context) => MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: child,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

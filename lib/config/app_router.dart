@@ -56,6 +56,7 @@ import '../screens/settings/receipt_display_settings_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/tax_settings_screen.dart';
 import 'app_access.dart';
+import 'app_navigation.dart';
 import 'feature_flags.dart';
 import 'route_access_policy.dart';
 
@@ -69,9 +70,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(appAccessProvider, (_, _) => refresh.refresh());
   ref.listen(storeAccessProvider, (_, _) => refresh.refresh());
   ref.listen(branchesProvider, (_, _) => refresh.refresh());
+  ref.listen(cashierModeProvider, (_, _) => refresh.refresh());
 
   return GoRouter(
-    initialLocation: '/dashboard',
+    initialLocation: '/home',
     refreshListenable: refresh,
     redirect: (context, state) {
       final access = ref.read(appAccessProvider);
@@ -85,7 +87,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final location = state.uri.toString();
       final redirect = redirectForAccess(
         access: access.requireValue,
-        location: location,
+        location: state.uri.path,
         email: ref.read(currentUserProvider)?.email,
       );
       if (redirect != null) return redirect;
@@ -93,7 +95,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (state.uri.path == '/permission-loading' ||
           state.uri.path == '/permission-error') {
         final target = state.uri.queryParameters['continue'];
-        if (target == null) return '/dashboard';
+        if (target == null) return '/home';
         final resolution = _resolveRoutePermissionFromRef(
           ref,
           Uri.parse(target),
@@ -109,7 +111,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 : _permissionGateLocation('/permission-error', target),
           RoutePermissionResolution.allowed ||
           RoutePermissionResolution.notManaged => target,
-          RoutePermissionResolution.denied => '/dashboard',
+          RoutePermissionResolution.denied => '/home',
         };
       }
 
@@ -123,12 +125,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           '/permission-error',
           location,
         ),
-        RoutePermissionResolution.denied => '/dashboard',
+        RoutePermissionResolution.denied => '/home',
         RoutePermissionResolution.allowed ||
         RoutePermissionResolution.notManaged => null,
       };
     },
     routes: [
+      GoRoute(
+        path: '/home',
+        redirect: (_, _) =>
+            homeRouteFor(ref.read(storeAccessProvider).requireValue),
+      ),
       GoRoute(path: '/auth-loading', builder: (_, _) => const _LoadingScreen()),
       GoRoute(
         path: '/permission-loading',
@@ -408,6 +415,7 @@ RoutePermissionResolution _resolveRoutePermissionFromRef(Ref ref, Uri uri) {
     uri: uri,
     access: ref.read(storeAccessProvider),
     branches: ref.read(branchesProvider),
+    isCashierMode: ref.read(cashierModeProvider),
     isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
     isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
   );
@@ -418,25 +426,33 @@ RoutePermissionResolution resolveRoutePermission({
   required Uri uri,
   required AsyncValue<StoreAccess> access,
   required AsyncValue<List<Branch>> branches,
+  bool? isCashierMode = false,
   bool isRekapKasEnabled = true,
   bool isAttendanceEnabled = true,
 }) {
   final rule = defaultRouteAccessPolicy.ruleFor(uri);
   if (rule == null) return RoutePermissionResolution.notManaged;
+  if (rule.requiresBranchContext && isCashierMode == null) {
+    return RoutePermissionResolution.notManaged;
+  }
 
   // `AsyncValue.loading()` mempertahankan nilai lama di Riverpod 3, jadi
   // `isLoading` saja akan meng-unmount layar pada setiap refresh periodik dan
   // membuang isian formulir. Layar hanya dikunci saat nilai belum pernah ada
   // (cold start). Error tetap menang atas nilai lama: izin basi tidak dipakai.
   if (access.hasError) return RoutePermissionResolution.error;
-  if (access.isLoading && !access.hasValue) {
+  final isRoleEntry = uri.path == '/home';
+  if (access.isLoading && (isRoleEntry || !access.hasValue)) {
     return RoutePermissionResolution.loading;
   }
   final resolvedAccess = access.value;
-  if (resolvedAccess == null) return RoutePermissionResolution.error;
+  if (resolvedAccess == null || (isRoleEntry && resolvedAccess.role.isEmpty)) {
+    return RoutePermissionResolution.error;
+  }
 
   bool? canAccessBranches;
   if (rule.requiresBranchContext) {
+    if (isCashierMode == true) return RoutePermissionResolution.denied;
     if (branches.hasError) return RoutePermissionResolution.error;
     if (branches.isLoading && !branches.hasValue) {
       return RoutePermissionResolution.loading;

@@ -65,13 +65,18 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
       }
       state = const AsyncValue.data(null);
       // Masuk dengan email pada perangkat yang belum terdaftar menawarkan
-      // sambung otomatis; perangkat bertoken tidak ditawari lagi.
-      final hasDevice = await ref.read(deviceTokenProvider.future) != null;
+      // sambung otomatis. Perangkat bertoken atau status yang gagal dibaca
+      // tidak boleh ditawari, agar sambung tidak menimpa pasangan lama.
       final connect = ref.read(deviceConnectProvider.notifier);
-      if (hasDevice) {
+      try {
+        final hasDevice = await ref.read(deviceTokenProvider.future) != null;
+        if (hasDevice) {
+          connect.clear();
+        } else {
+          connect.start(setup: false);
+        }
+      } catch (_) {
         connect.clear();
-      } else {
-        connect.start(setup: false);
       }
       _bumpAuthEpoch();
       return true;

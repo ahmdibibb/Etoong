@@ -40,7 +40,9 @@ class DeviceStorage {
     }
   }
 
-  Future<({String? token, String? id})> _read() async {
+  Future<({String? token, String? id})> _read({
+    bool requireReadable = false,
+  }) async {
     if (_ignoreRevokedToken) return (token: null, id: null);
     try {
       final value = await _storage.read(key: _tokenKey);
@@ -51,6 +53,7 @@ class DeviceStorage {
       final data = jsonDecode(value) as Map<String, dynamic>;
       return (token: data['token'] as String, id: data['id'] as String);
     } catch (error) {
+      if (requireReadable) rethrow;
       AppLogger.warning(
         'deviceToken.read failed (${error.runtimeType})',
         tag: 'Startup',
@@ -59,7 +62,8 @@ class DeviceStorage {
     }
   }
 
-  Future<String?> readToken() async => (await _read()).token;
+  Future<String?> readToken() async =>
+      (await _read(requireReadable: true)).token;
 
   Future<String?> readDeviceId() async => (await _read()).id;
 

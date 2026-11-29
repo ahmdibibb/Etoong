@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../utils/currency_formatter.dart';
@@ -14,6 +16,7 @@ class StatsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final todayStatsAsync = ref.watch(todayStatsProvider);
     final productCountAsync = ref.watch(productCountProvider);
+    final canSell = canWidget(ref, Perm.posSell);
     final stats = todayStatsAsync.asData?.value;
     final todayTotal = (stats?['total'] as num?)?.toInt();
     final todayGross = (stats?['gross'] as num?)?.toInt();
@@ -236,39 +239,17 @@ class StatsSection extends ConsumerWidget {
                 ],
               );
 
-              final posButton = InkWell(
-                onTap: () => context.push('/pos'),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.point_of_sale_rounded,
-                        color: Colors.white,
-                        size: 14,
+              final posButton = canSell
+                  ? FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        backgroundColor: const Color(0xFF0F172A),
                       ),
-                      SizedBox(width: 5),
-                      Text(
-                        'Kasir',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
+                      onPressed: () => context.push('/pos'),
+                      icon: const Icon(Icons.point_of_sale_rounded, size: 16),
+                      label: const Text('Kasir'),
+                    )
+                  : null;
 
               if (constraints.maxWidth < 400) {
                 return Wrap(
@@ -276,7 +257,7 @@ class StatsSection extends ConsumerWidget {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   alignment: WrapAlignment.spaceBetween,
-                  children: [txWidget, catWidget, posButton],
+                  children: [txWidget, catWidget, ?posButton],
                 );
               }
 
@@ -286,8 +267,10 @@ class StatsSection extends ConsumerWidget {
                   Expanded(child: txWidget),
                   const SizedBox(width: 8),
                   Expanded(child: catWidget),
-                  const SizedBox(width: 8),
-                  posButton,
+                  if (posButton != null) ...[
+                    const SizedBox(width: 8),
+                    posButton,
+                  ],
                 ],
               );
             },

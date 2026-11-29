@@ -161,26 +161,27 @@ Future<void> _expectTimeout(WidgetTester tester) async {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('galat baca token diperlakukan sebagai token tidak ada', (
-    tester,
-  ) async {
-    final container = await _startApp(
-      tester,
-      readToken: () async {
-        throw PlatformException(code: 'read_failed');
-      },
-    );
-    await tester.pump(const Duration(milliseconds: 400));
+  testWidgets(
+    'galat baca token tidak membuat startup menganggap mode pemilik',
+    (tester) async {
+      final container = await _startApp(
+        tester,
+        readToken: () async {
+          throw PlatformException(code: 'read_failed');
+        },
+      );
+      await tester.pump(const Duration(milliseconds: 400));
 
-    expect(container.read(deviceTokenProvider).asData?.value, isNull);
-    expect(container.read(deviceTokenProvider).hasValue, isTrue);
-    expect(
-      container.read(appAccessProvider).asData?.value,
-      AppAccessState.anonymous,
-    );
-    expect(find.text('Coba lagi'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      expect(container.read(deviceTokenProvider).hasError, isTrue);
+      expect(container.read(cashierModeProvider), isNull);
+      expect(
+        container.read(appAccessProvider).asData?.value,
+        AppAccessState.anonymous,
+      );
+      expect(find.text('Coba lagi'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'baca token menggantung menampilkan galat dan bisa dicoba ulang',

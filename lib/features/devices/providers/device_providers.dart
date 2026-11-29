@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/auth_epoch_provider.dart';
@@ -24,18 +26,39 @@ final deviceTokenProvider = FutureProvider<String?>((ref) async {
       'deviceToken unavailable (${error.runtimeType})',
       tag: 'Startup',
     );
-    return null;
+    rethrow;
   }
+}, retry: (_, _) => null);
+
+final cashierModeProvider = Provider<bool?>((ref) {
+  final token = ref.watch(deviceTokenProvider);
+  if (token.isLoading || token.hasError) return null;
+  return token.requireValue != null;
+});
+
+// Read AsyncValue so token errors don't cross GoRouter's guarded zone.
+final deviceTokenOrNullProvider = Provider<Future<String?>>((ref) {
+  final token = Completer<String?>();
+  ref.listen(deviceTokenProvider, (_, next) {
+    if (token.isCompleted) {
+      ref.invalidateSelf();
+    } else if (!next.isLoading) {
+      token.complete(next.asData?.value);
+    }
+  }, fireImmediately: true);
+  return token.future;
 });
 
 final currentDeviceIdProvider = FutureProvider<String?>((ref) async {
-  if (await ref.watch(deviceTokenProvider.future) == null) return null;
+  if (await ref.watch(deviceTokenOrNullProvider) == null) {
+    return null;
+  }
   return ref.watch(deviceStorageProvider).readDeviceId();
 });
 
 final deviceRosterProvider = FutureProvider<DeviceRoster>((ref) async {
   ref.watch(authEpochProvider);
-  final token = await ref.watch(deviceTokenProvider.future);
+  final token = await ref.watch(deviceTokenOrNullProvider);
   if (token == null) throw const DeviceApiException(401);
   return ref.watch(deviceServiceProvider).fetchRoster(token);
 });

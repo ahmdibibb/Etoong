@@ -6,8 +6,22 @@ import '../utils/app_error_message.dart';
 import '../utils/app_logger.dart';
 import 'auth_epoch_provider.dart';
 import 'auth_provider.dart';
+import 'settings_provider.dart';
 
 final branchServiceProvider = Provider<BranchService>((ref) => BranchService());
+
+final activeBranchNameProvider = Provider<String>((ref) {
+  final branches = ref.watch(branchesProvider).asData?.value;
+  final name = branches
+      ?.where((branch) => branch.isCurrent)
+      .firstOrNull
+      ?.name
+      .trim();
+  if (name != null && name.isNotEmpty) return name;
+  return ref.watch(
+    settingsProvider.select((settings) => settings.storeName.trim()),
+  );
+});
 
 class BranchesNotifier extends AsyncNotifier<List<Branch>> {
   bool _switchInProgress = false;

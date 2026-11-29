@@ -263,6 +263,10 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
                             child: const Text('Lewati untuk sekarang'),
                           ),
                           const Text(
+                            'Lewati bila HP ini dipakai untuk mengelola semua cabang.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const Text(
                             'Perangkat ini bisa dihubungkan nanti di '
                             'Pengaturan > Perangkat.',
                             textAlign: TextAlign.center,

@@ -271,6 +271,58 @@ void main() {
 
       expect(result, RoutePermissionResolution.notManaged);
     });
+
+    test('entry waits for permissions even without a protected operation', () {
+      expect(
+        resolveRoutePermission(
+          uri: Uri.parse('/home'),
+          access: const AsyncLoading(),
+          branches: const AsyncLoading(),
+        ),
+        RoutePermissionResolution.loading,
+      );
+    });
+
+    test(
+      'entry ignores retained permission data while the role changes',
+      () async {
+        final access = await _refreshState(
+          accessFor(StoreRole.owner),
+          fails: false,
+        );
+        expect(
+          resolveRoutePermission(
+            uri: Uri.parse('/home'),
+            access: access,
+            branches: const AsyncData([]),
+          ),
+          RoutePermissionResolution.loading,
+        );
+      },
+    );
+
+    test('entry without a role is recoverable through the permission gate', () {
+      expect(
+        resolveRoutePermission(
+          uri: Uri.parse('/home'),
+          access: const AsyncData(StoreAccess.empty),
+          branches: const AsyncData([]),
+        ),
+        RoutePermissionResolution.error,
+      );
+    });
+
+    test('branch route ignores branch data on a paired device', () {
+      expect(
+        resolveRoutePermission(
+          uri: Uri.parse('/branches'),
+          access: AsyncData(accessFor(StoreRole.owner)),
+          branches: const AsyncLoading(),
+          isCashierMode: true,
+        ),
+        RoutePermissionResolution.denied,
+      );
+    });
   });
 
   testWidgets('permission error screen retries access loading', (tester) async {

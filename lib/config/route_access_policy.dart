@@ -120,6 +120,7 @@ const _purchasingAnyOf = {Perm.purchasingManage, Perm.purchasingReceive};
 const productCategoriesRoute = '/products/categories';
 
 final defaultRouteAccessPolicy = RouteAccessPolicy(const [
+  RouteAccessRule(pattern: RoutePattern('/home')),
   RouteAccessRule(pattern: RoutePattern('/dashboard')),
   RouteAccessRule(pattern: RoutePattern('/pos'), anyOf: {Perm.posSell}),
   RouteAccessRule(pattern: RoutePattern('/cart'), anyOf: {Perm.posSell}),

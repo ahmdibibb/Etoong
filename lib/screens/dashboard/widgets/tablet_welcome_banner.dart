@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/date_format.dart';
@@ -33,6 +35,7 @@ class TabletWelcomeBanner extends ConsumerWidget {
       ),
     );
     final activeShiftAsync = ref.watch(activeShiftProvider);
+    final canSell = canWidget(ref, Perm.posSell);
     final activeShift = activeShiftAsync.value;
     final isShiftOpen = activeShift?.isOpen ?? false;
     final isShiftUnavailable =
@@ -114,9 +117,10 @@ class TabletWelcomeBanner extends ConsumerWidget {
                   ),
                   // Shift badge
                   InkWell(
-                    onTap: () => context.go('/pos'),
+                    onTap: canSell ? () => context.go('/pos') : null,
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 3,
@@ -238,6 +242,7 @@ class TabletWelcomeBanner extends ConsumerWidget {
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
                   backgroundColor: AppColors.surfaceMuted,
                   foregroundColor: AppColors.ink,
                   elevation: 0,
@@ -252,38 +257,38 @@ class TabletWelcomeBanner extends ConsumerWidget {
                 ),
               ),
 
-              const SizedBox(width: 10),
-
               // Button 2: Buka Kasir POS
-              ElevatedButton.icon(
-                onPressed: () => context.push('/pos'),
-                icon: const Icon(
-                  Icons.point_of_sale_rounded,
-                  size: 18,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  'Buka Kasir POS',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
+              if (canSell)
+                ElevatedButton.icon(
+                  onPressed: () => context.go('/pos'),
+                  icon: const Icon(
+                    Icons.point_of_sale_rounded,
+                    size: 18,
                     color: Colors.white,
                   ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: Colors.white,
-                  elevation: 1,
-                  shadowColor: const Color(0x301A7A8A),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 14,
+                  label: Text(
+                    'Buka Kasir POS',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: Colors.white,
+                    elevation: 1,
+                    shadowColor: const Color(0x301A7A8A),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
-              ),
             ],
           );
 
@@ -299,7 +304,7 @@ class TabletWelcomeBanner extends ConsumerWidget {
             children: [
               Expanded(child: details),
               const SizedBox(width: 16),
-              actions,
+              Flexible(child: actions),
             ],
           );
         },

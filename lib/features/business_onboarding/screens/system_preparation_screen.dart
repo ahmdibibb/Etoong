@@ -42,7 +42,7 @@ class _SystemPreparationScreenState
   }
 
   Future<void> _openDeviceConnect() async {
-    final token = await ref.read(deviceTokenProvider.future);
+    final token = await ref.read(deviceTokenOrNullProvider);
     if (!mounted) return;
     final connect = ref.read(deviceConnectProvider.notifier);
     if (token == null) {

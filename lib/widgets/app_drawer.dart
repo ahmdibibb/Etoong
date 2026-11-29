@@ -53,15 +53,10 @@ class AppDrawer extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final cartCount = ref.watch(cartProvider).length;
     final branchesAsync = ref.watch(branchesProvider);
-    final activeBranchName = branchesAsync.maybeWhen(
-      data: (branches) {
-        for (final branch in branches) {
-          if (branch.isCurrent) return branch.name;
-        }
-        return settings.storeName;
-      },
-      orElse: () => settings.storeName,
-    );
+    final cashierMode = ref.watch(cashierModeProvider);
+    final activeBranchName = cashierMode == false
+        ? ref.watch(activeBranchNameProvider)
+        : null;
 
     // Deteksi route aktif saat ini
     String activeRoute = currentRoute ?? '';
@@ -82,10 +77,11 @@ class AppDrawer extends ConsumerWidget {
     final destinations = visibleDestinations(
       NavigationContext(
         access: accessAsync.hasError ? null : accessAsync.value,
-        branches: branchesAsync.value,
+        branches: branchesAsync.asData?.value,
         isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
         isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
         hasEmailMembers: ref.watch(hasEmailMembersProvider),
+        isCashierMode: cashierMode,
       ),
     );
     final activeUri = Uri.parse(activeRoute);
@@ -157,7 +153,7 @@ class AppDrawer extends ConsumerWidget {
     BuildContext context,
     AsyncValue<dynamic> profileAsync,
     SettingsState settings,
-    String activeBranchName,
+    String? activeBranchName,
   ) {
     final storeName = settings.storeName.isNotEmpty
         ? settings.storeName
@@ -202,6 +198,7 @@ class AppDrawer extends ConsumerWidget {
               ),
               IconButton(
                 tooltip: 'Tutup menu',
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
                 icon: const Icon(
                   Icons.close_rounded,
                   color: AppColors.textSecondary,
@@ -210,43 +207,45 @@ class AppDrawer extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(
-                Icons.store_mall_directory_outlined,
-                size: 18,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Cabang aktif',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    Text(
-                      activeBranchName.isEmpty
-                          ? 'Belum dipilih'
-                          : activeBranchName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
+          if (activeBranchName != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(
+                  Icons.store_mall_directory_outlined,
+                  size: 18,
+                  color: AppColors.textSecondary,
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cabang aktif',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        activeBranchName.isEmpty
+                            ? 'Belum dipilih'
+                            : activeBranchName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

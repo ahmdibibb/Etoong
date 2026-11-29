@@ -7,7 +7,7 @@
 /// menandai menu sebagai `isLocked`.
 ///
 /// Matikan kembali dengan mengubah nilainya menjadi `false` bila modul perlu
-/// dihentikan; router akan mengalihkan ke `/dashboard` dan menu menjadi
+/// dihentikan; router akan mengalihkan ke tujuan awal peran dan menu menjadi
 /// terkunci tanpa perlu mengubah kode lain.
 class FeatureFlags {
   /// Modul Rekap Kas (pengeluaran operasional harian).

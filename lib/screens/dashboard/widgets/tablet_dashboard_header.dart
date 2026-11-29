@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/product_provider.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/date_format.dart';
 import '../../../widgets/hamburger_button.dart';
@@ -35,6 +37,7 @@ class TabletDashboardHeader extends ConsumerWidget {
       settingsProvider.select((s) => s.printerName),
     );
     final activeShiftAsync = ref.watch(activeShiftProvider);
+    final canSell = canWidget(ref, Perm.posSell);
     final activeShift = activeShiftAsync.value;
     final productsAsync = ref.watch(productsProvider);
 
@@ -75,8 +78,8 @@ class TabletDashboardHeader extends ConsumerWidget {
         productsAsync.value?.where((product) => product.isLowStock).length ?? 0;
 
     return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
@@ -90,7 +93,7 @@ class TabletDashboardHeader extends ConsumerWidget {
 
           return Row(
             children: [
-              const AppHamburgerButton(size: 40),
+              const AppHamburgerButton(size: 48),
               const SizedBox(width: 12),
               // ─── Search Box (Flexible to prevent tablet portrait overflow) ───
               Flexible(
@@ -100,7 +103,7 @@ class TabletDashboardHeader extends ConsumerWidget {
                     minWidth: isCompactTablet ? 100 : 140,
                   ),
                   child: SizedBox(
-                    height: 40,
+                    height: 48,
                     child: TextField(
                       onChanged: onSearchChanged,
                       textAlignVertical: TextAlignVertical.center,
@@ -155,9 +158,13 @@ class TabletDashboardHeader extends ConsumerWidget {
 
               // ─── Shift Status Pill (Wired to Real Active Shift) ───
               InkWell(
-                onTap: () => context.go('/pos'),
+                onTap: canSell ? () => context.go('/pos') : null,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
+                  constraints: BoxConstraints(
+                    minHeight: 48,
+                    maxWidth: constraints.maxWidth * 0.45,
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 7,
@@ -190,37 +197,43 @@ class TabletDashboardHeader extends ConsumerWidget {
                             : const Color(0xFFD97706),
                       ),
                       const SizedBox(width: 6),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isShiftOpen && !isCompactTablet
-                                ? '$shiftTitle • $nameDisplay'
-                                : shiftTitle,
-                            style: GoogleFonts.inter(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.inkMuted,
-                              height: 1.1,
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isShiftOpen && !isCompactTablet
+                                  ? '$shiftTitle • $nameDisplay'
+                                  : shiftTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.inkMuted,
+                                height: 1.1,
+                              ),
                             ),
-                          ),
-                          Text(
-                            isCompactTablet && isShiftOpen
-                                ? 'Aktif'
-                                : shiftTimeDisplay,
-                            style: GoogleFonts.inter(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: isShiftUnavailable
-                                  ? AppColors.inkMuted
-                                  : isShiftOpen
-                                  ? AppColors.ink
-                                  : const Color(0xFFB45309),
-                              height: 1.2,
+                            Text(
+                              isCompactTablet && isShiftOpen
+                                  ? 'Aktif'
+                                  : shiftTimeDisplay,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isShiftUnavailable
+                                    ? AppColors.inkMuted
+                                    : isShiftOpen
+                                    ? AppColors.ink
+                                    : const Color(0xFFB45309),
+                                height: 1.2,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -234,6 +247,10 @@ class TabletDashboardHeader extends ConsumerWidget {
                 onTap: () => context.push('/settings'),
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   padding: EdgeInsets.symmetric(
                     horizontal: isCompactTablet ? 8 : 10,
                     vertical: 6,
@@ -282,8 +299,8 @@ class TabletDashboardHeader extends ConsumerWidget {
                 onTap: () => context.push('/products'),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  width: 38,
-                  height: 38,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(12),
@@ -326,8 +343,8 @@ class TabletDashboardHeader extends ConsumerWidget {
                 onTap: () => context.push('/settings'),
                 borderRadius: BorderRadius.circular(18),
                 child: Container(
-                  width: 36,
-                  height: 36,
+                  width: 48,
+                  height: 48,
                   decoration: const BoxDecoration(
                     color: AppColors.accent,
                     shape: BoxShape.circle,

@@ -73,6 +73,10 @@ class DashboardScreen extends ConsumerWidget {
 
   Widget _buildEmptyDashboard(BuildContext context, WidgetRef ref) {
     final canCreateProduct = canWidget(ref, Perm.productsManage);
+    final role = ref.watch(currentRoleProvider);
+    final showPos =
+        (role == StoreRole.owner || role == StoreRole.manager) &&
+        canWidget(ref, Perm.posSell);
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
       // Tanpa tombol menu, akun yang belum punya produk tidak bisa membuka
@@ -114,12 +118,25 @@ class DashboardScreen extends ConsumerWidget {
                         const SizedBox(height: 24),
                         SizedBox(
                           width: double.infinity,
-                          height: 50,
                           child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(48, 50),
+                            ),
                             onPressed: () => context.push('/products/create'),
                             icon: const Icon(Icons.add),
                             label: const Text('Tambah produk'),
                           ),
+                        ),
+                      ],
+                      if (showPos) ...[
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () => context.go('/pos'),
+                          icon: const Icon(Icons.point_of_sale_outlined),
+                          label: const Text('Buka Kasir POS'),
                         ),
                       ],
                     ],

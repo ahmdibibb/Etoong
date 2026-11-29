@@ -84,6 +84,7 @@ Future<void> pumpNavigationWidget(
   WidgetTester tester,
   Widget child, {
   Size size = const Size(393, 852),
+  String? deviceToken,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -93,7 +94,7 @@ Future<void> pumpNavigationWidget(
     ProviderScope(
       overrides: [
         ...navigationOverrides(),
-        deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
+        deviceTokenProvider.overrideWith((_) async => deviceToken),
       ],
       child: MaterialApp(home: Scaffold(body: child)),
     ),
@@ -107,7 +108,11 @@ void main() {
   testWidgets('drawer menawarkan Keluar Kasir, bukan Keluar Akun', (
     tester,
   ) async {
-    await pumpNavigationWidget(tester, const AppDrawer());
+    await pumpNavigationWidget(
+      tester,
+      const AppDrawer(),
+      deviceToken: 'perangkat-uji',
+    );
     await tester.scrollUntilVisible(
       find.text('Keluar Kasir'),
       300,
@@ -194,6 +199,7 @@ void main() {
         tester,
         const AppDrawer(currentRoute: '/dashboard'),
         size: size,
+        deviceToken: 'perangkat-uji',
       );
       final found = <String>{};
       final list = find.byType(Scrollable).first;
@@ -220,6 +226,20 @@ void main() {
     final tablet = await labels(const Size(1280, 800));
     expect(tablet, phone);
     expect(phone, containsAll(['Kasir', 'Produk', 'Akun Email']));
+    expect(phone, isNot(contains('Cabang')));
+  });
+
+  testWidgets('drawer mode kasir tidak menampilkan blok Cabang aktif', (
+    tester,
+  ) async {
+    await pumpNavigationWidget(
+      tester,
+      const AppDrawer(),
+      deviceToken: 'perangkat-uji',
+    );
+    expect(find.text('Cabang aktif'), findsNothing);
+    expect(find.text('Cabang Utama'), findsNothing);
+    expect(find.text('Beranda'), findsOneWidget);
   });
   testWidgets('route /branches membuka layar pengelolaan branch', (
     tester,
@@ -232,7 +252,7 @@ void main() {
       overrides: [
         ...navigationOverrides(),
         appAccessProvider.overrideWith((ref) async => AppAccessState.ready),
-        deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
+        deviceTokenProvider.overrideWith((_) async => null),
       ],
     );
     addTearDown(container.dispose);
@@ -263,7 +283,7 @@ void main() {
       overrides: [
         ...navigationOverrides(),
         appAccessProvider.overrideWith((ref) async => AppAccessState.ready),
-        deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
+        deviceTokenProvider.overrideWith((_) async => null),
       ],
     );
     addTearDown(container.dispose);
@@ -280,7 +300,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tertutup: layar memakai seluruh lebar, tanpa rail permanen.
-    expect(find.text('Keluar Kasir'), findsNothing);
+    expect(find.byType(AppDrawer).hitTestable(), findsNothing);
     await tester.tap(find.byTooltip('Buka menu'));
     await tester.pumpAndSettle();
     final drawerList = find
@@ -290,11 +310,11 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('Keluar Kasir'),
+      find.text('Kunci layar'),
       300,
       scrollable: drawerList,
     );
-    expect(find.text('Keluar Kasir'), findsOneWidget);
+    expect(find.text('Kunci layar'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.byTooltip('Tutup menu'),
@@ -303,7 +323,7 @@ void main() {
     );
     await tester.tap(find.byTooltip('Tutup menu'));
     await tester.pumpAndSettle();
-    expect(find.text('Keluar Kasir'), findsNothing);
+    expect(find.byType(AppDrawer).hitTestable(), findsNothing);
 
     // Memilih tujuan menutup drawer dan membuka layarnya.
     await tester.tap(find.byTooltip('Buka menu'));
@@ -315,7 +335,7 @@ void main() {
     );
     await tester.tap(find.text('Kasir'));
     await tester.pumpAndSettle();
-    expect(find.text('Keluar Kasir'), findsNothing);
+    expect(find.byType(AppDrawer).hitTestable(), findsNothing);
     expect(router.routeInformationProvider.value.uri.path, '/pos');
   });
 

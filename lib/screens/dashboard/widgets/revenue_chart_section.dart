@@ -87,7 +87,10 @@ class RevenueChartSection extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(6),
@@ -123,10 +126,13 @@ class RevenueChartSection extends ConsumerWidget {
           const SizedBox(height: 18),
 
           // ─── Line Chart Visualization ───
-          if (dailySales.isEmpty || total7Days == 0 && dailySales.every((e) => (e['total'] ?? 0) == 0))
+          if (dailySales.isEmpty ||
+              total7Days == 0 &&
+                  dailySales.every((e) => (e['total'] ?? 0) == 0))
             Container(
-              height: 140,
+              constraints: const BoxConstraints(minHeight: 140),
               alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -138,6 +144,7 @@ class RevenueChartSection extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Text(
                     'Belum ada transaksi dalam 7 hari terakhir',
+                    textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: const Color(0xFF64748B),
@@ -326,4 +333,3 @@ class RevenueChartSection extends ConsumerWidget {
     );
   }
 }
-

@@ -37,7 +37,7 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
   if (user == null) {
     final token = await withStartupTimeout(
       'deviceToken',
-      ref.watch(deviceTokenProvider.future),
+      ref.watch(deviceTokenOrNullProvider),
     );
     return token == null
         ? AppAccessState.anonymous
@@ -84,10 +84,17 @@ final appAccessProvider = FutureProvider<AppAccessState>((ref) async {
           ref.watch(storeAccessProvider.future),
         );
         if (access.role == 'owner') {
-          final token = await withStartupTimeout(
-            'deviceToken',
-            ref.watch(deviceTokenProvider.future),
-          );
+          // Hanya pembacaan yang berhasil dan kosong yang boleh menawarkan
+          // sambung otomatis. Galat penyimpanan bukan bukti perangkat baru.
+          String? token;
+          try {
+            token = await withStartupTimeout(
+              'deviceToken',
+              ref.watch(deviceTokenProvider.future),
+            );
+          } catch (_) {
+            return AppAccessState.ready;
+          }
           if (token == null) return AppAccessState.needsDeviceConnect;
         }
       }
@@ -158,7 +165,7 @@ String? redirectForAccess({
               location == '/change-pin' ||
               location == '/device-login' ||
               (setup && location != '/setup-complete')
-          ? '/dashboard'
+          ? '/home'
           : null,
   };
 }

@@ -151,17 +151,21 @@ void main() {
 
         // Menghubungkan: tombol lewati tetap ada selama menunggu server.
         final pending = Completer<RegisteredDevice>();
-        await pump(
-          onRegister: (_, _) => pending.future,
-          settle: false,
-        );
+        await pump(onRegister: (_, _) => pending.future, settle: false);
         await tester.pump();
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
         expect(
           find.text('Menghubungkan perangkat ini ke Cabang Utama...'),
           findsOneWidget,
         );
-        _target(tester, find.widgetWithText(TextButton, 'Lewati untuk sekarang'));
+        _target(
+          tester,
+          find.widgetWithText(TextButton, 'Lewati untuk sekarang'),
+        );
+        expect(
+          find.text('Lewati bila HP ini dipakai untuk mengelola semua cabang.'),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull, reason: 'menghubungkan');
         await tapVisible(find.text('Lewati untuk sekarang'));
         expect(find.text('at /dashboard'), findsOneWidget);
@@ -199,7 +203,10 @@ void main() {
         );
         expect(find.byType(TextField), findsOneWidget);
         _target(tester, find.widgetWithText(FilledButton, 'Coba lagi'));
-        _target(tester, find.widgetWithText(TextButton, 'Lewati untuk sekarang'));
+        _target(
+          tester,
+          find.widgetWithText(TextButton, 'Lewati untuk sekarang'),
+        );
         expect(tester.takeException(), isNull, reason: 'kata sandi');
 
         // Galat lain dan offline: pesan + coba lagi + lewati.
@@ -221,7 +228,10 @@ void main() {
           find.text('Sambungkan internet untuk menghubungkan perangkat ini.'),
           findsOneWidget,
         );
-        _target(tester, find.widgetWithText(TextButton, 'Lewati untuk sekarang'));
+        _target(
+          tester,
+          find.widgetWithText(TextButton, 'Lewati untuk sekarang'),
+        );
         expect(tester.takeException(), isNull, reason: 'offline');
       });
     }

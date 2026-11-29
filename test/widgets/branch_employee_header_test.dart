@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:etoong/config/app_access.dart';
+import 'package:etoong/config/app_router.dart';
+import 'package:etoong/config/app_theme.dart';
+import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/lock/providers/lock_provider.dart';
+import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/widgets/branch_employee_header.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../support/main_navigation_fixtures.dart';
+
+Future<(ProviderContainer, GoRouter)> _pump(
+  WidgetTester tester,
+  List<Override> overrides, {
+  String location = '/settings',
+  bool settle = true,
+}) async {
+  final container = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: [
+      ...overrides,
+      appAccessProvider.overrideWith((_) => AppAccessState.ready),
+    ],
+  );
+  final router = container.read(routerProvider);
+  addTearDown(router.dispose);
+  router.go(location);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(
+        theme: AppTheme.lightTheme,
+        routerConfig: router,
+      ),
+    ),
+  );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+  return (container, router);
+}
+
+Finder _headerText(String value) => find.descendant(
+  of: find.byType(BranchEmployeeHeader),
+  matching: find.text(value),
+);
+
+void main() {
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await initializeDateFormatting('id_ID');
+  });
+
+  testWidgets('cabang aktif dan karyawan; nama cabang membuka Cabang', (
+    tester,
+  ) async {
+    final (_, router) = await _pump(tester, mainNavigationOverrides());
+    expect(_headerText(outletName), findsOneWidget);
+    expect(_headerText(employeeName), findsOneWidget);
+    expect(_headerText('·'), findsOneWidget);
+    expect(_headerText('Nama dari pengaturan'), findsNothing);
+    await tester.tap(_headerText(outletName));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/branches');
+    expect(find.text('Buat cabang'), findsOneWidget);
+    expect(find.byType(BranchEmployeeHeader), findsOneWidget);
+  });
+
+  testWidgets('tombol cabang bisa dibuka dengan keyboard', (tester) async {
+    final (_, router) = await _pump(tester, mainNavigationOverrides());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/branches');
+  });
+
+  for (final (storeName, userName) in [
+    ('Nama dari pengaturan', ''),
+    ('', employeeName),
+    ('', ''),
+  ]) {
+    testWidgets(
+      'nama kosong tidak meninggalkan titik ($storeName, $userName)',
+      (tester) async {
+        await _pump(
+          tester,
+          mainNavigationOverrides(
+            branches: [],
+            settingsName: storeName,
+            userName: userName,
+          ),
+        );
+        if (storeName.isNotEmpty) {
+          expect(_headerText(storeName), findsOneWidget);
+        }
+        if (userName.isNotEmpty) expect(_headerText(userName), findsOneWidget);
+        expect(_headerText('·'), findsNothing);
+        expect(find.byTooltip('Kunci layar'), findsOneWidget);
+      },
+    );
+  }
+
+  for (final (role, paired) in [
+    (StoreRole.owner, true),
+    (StoreRole.cashier, false),
+  ]) {
+    testWidgets('nama cabang bukan tombol ($role, bertoken $paired)', (
+      tester,
+    ) async {
+      final (_, router) = await _pump(
+        tester,
+        mainNavigationOverrides(
+          role: role,
+          loadToken: (_) => paired ? 'token-uji' : null,
+        ),
+      );
+      expect(find.widgetWithText(TextButton, outletName), findsNothing);
+      await tester.tap(_headerText(outletName));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/settings');
+    });
+  }
+
+  for (final offline in [false, true]) {
+    testWidgets('gembok hanya mengunci saat online (offline $offline)', (
+      tester,
+    ) async {
+      final (container, _) = await _pump(
+        tester,
+        mainNavigationOverrides(offline: offline),
+      );
+      final lock = find.byTooltip(
+        offline
+            ? 'Kunci layar: butuh internet untuk membuka kunci.'
+            : 'Kunci layar',
+      );
+      expect(lock, findsOneWidget);
+      final button = find.ancestor(of: lock, matching: find.byType(IconButton));
+      expect(tester.widget<IconButton>(button).onPressed == null, offline);
+      await tester.tap(lock);
+      await tester.pump();
+      expect(container.read(lockProvider), !offline);
+      if (offline) {
+        await tester.longPress(lock);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Kunci layar: butuh internet untuk membuka kunci.'),
+          findsOneWidget,
+        );
+      }
+    });
+  }
+
+  for (final fails in [false, true]) {
+    testWidgets(
+      'tautan Cabang menunggu hasil token tanpa pindah rute (galat $fails)',
+      (tester) async {
+        final token = Completer<String?>();
+        final (_, router) = await _pump(
+          tester,
+          mainNavigationOverrides(loadToken: (_) => token.future),
+          location: '/branches',
+          settle: false,
+        );
+        expect(router.routeInformationProvider.value.uri.path, '/branches');
+        expect(find.text('Gunakan cabang'), findsNothing);
+        expect(find.text('Buat cabang'), findsNothing);
+        expect(find.widgetWithText(TextButton, outletName), findsNothing);
+        if (fails) {
+          token.completeError(StateError('Penyimpanan tidak tersedia'));
+        } else {
+          token.complete('token-uji');
+        }
+        await tester.pumpAndSettle();
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          fails ? '/branches' : '/dashboard',
+        );
+        expect(find.text('Gunakan cabang'), findsNothing);
+        expect(find.text('Buat cabang'), findsNothing);
+      },
+    );
+  }
+
+  testWidgets('tautan Cabang di perangkat bertoken kembali ke POS Kasir', (
+    tester,
+  ) async {
+    final (_, router) = await _pump(
+      tester,
+      mainNavigationOverrides(
+        role: StoreRole.cashier,
+        loadToken: (_) => 'token-uji',
+      ),
+      location: '/branches',
+    );
+    expect(router.routeInformationProvider.value.uri.path, '/pos');
+    expect(find.text('Gunakan cabang'), findsNothing);
+  });
+
+  testWidgets(
+    'sesi kata sandi Pemilik pada perangkat bertoken tetap mode kasir',
+    (tester) async {
+      const user = User(
+        id: 'user-uji',
+        appMetadata: {},
+        userMetadata: {},
+        aud: 'authenticated',
+        createdAt: '',
+        email: 'owner@example.test',
+      );
+      final auth = StreamController<AuthState>();
+      addTearDown(auth.close);
+      final (_, router) = await _pump(tester, [
+        ...mainNavigationOverrides(
+          loadToken: (_) => 'token-uji',
+          sessionUser: (ref) =>
+              ref.watch(authStateProvider).value?.session?.user,
+        ),
+        authStateProvider.overrideWith((_) => auth.stream),
+      ]);
+      auth.add(
+        AuthState(
+          AuthChangeEvent.signedIn,
+          Session(
+            accessToken: 'sesi-kata-sandi',
+            tokenType: 'bearer',
+            user: user,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextButton, outletName), findsNothing);
+      router.go('/branches');
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/dashboard');
+    },
+  );
+}

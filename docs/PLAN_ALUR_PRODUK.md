@@ -479,13 +479,15 @@ lulus. Build aplikasi masih menunggu rilis.
 
 **Tujuan:** layar Pilih Karyawan + PIN sesuai draf, tujuan awal sesuai peran, dan tablet kasir tanpa pemilih cabang.
 **Draf:** 3.2 baris 7 dan 9, 3.5, 4.3, 4.4, D1, D14.
-**Keputusan sebelum mulai:** D14 dan K10. Tujuan awal Owner dan Kasir (D1) sudah diputuskan.
+**Keputusan PO:** D14, K10, K31, K32, K33. Pemilik tetap bisa berjualan (D1).
 
 - **L1.T1** Dipindah ke H3R-c.T2. Tidak ada tautan masuk dengan email pada layar PIN perangkat.
-- [ ] **L1.T2** Tujuan setelah masuk (`app_access.dart`, `app_router.dart:71`): Kasir ke `/pos`; Owner ke `/dashboard` dengan tombol ke POS (D1). Usulan untuk peran lain: Manajer ke dashboard dengan tombol ke POS; Gudang dan Staf ke layar pertama yang diizinkan.
-- [ ] **L1.T3** Header di semua layar utama: "Nama cabang · Nama karyawan" dan ikon gembok. Saat ini gembok hanya ada di POS (`pos_screen.dart:311`).
-- [ ] **L1.T4** Mode kasir menurut K10. Di mode kasir, blok "Cabang aktif" di drawer (`app_drawer.dart` sekitar baris 300) dan pemilih cabang disembunyikan. Di mode pemilik, pemilih cabang hanya mengubah cabang yang dilihat, termasuk "Semua Outlet" bila laporan mendukungnya.
-- [ ] **L1.T5** Uji tujuan per peran dan header. Uji layar PIN (HP dan tablet, nama terpilih, dropdown panjang) tercakup di H3R-c.
+- [x] **L1.T2** Setelah masuk, `/home` menunggu izin lalu mengarahkan Kasir ke `/pos`, Pemilik dan Manajer ke `/dashboard` dengan tombol ke POS, serta Gudang dan Staf ke menu utama pertama yang diizinkan selain Beranda dan Kasir (`/products` saat ini). Membuka Beranda dari menu tetap menuju `/dashboard`.
+- [x] **L1.T3** `MainShell` menampilkan satu header "Nama cabang · Nama karyawan" dengan gembok. Nama cabang membuka halaman Cabang bagi pengelola di mode pemilik.
+- [x] **L1.T4** Perangkat bertoken memakai mode kasir. Drawer menyembunyikan menu Cabang dan blok Cabang aktif. `/branches` mengarahkan ke tujuan awal peran; pemilik mengelola cabang dari perangkat yang tidak dihubungkan. Layar sambung perangkat menjelaskan kapan memilih Lewati. Token yang gagal dibaca tidak menawarkan sambung otomatis.
+- [x] **L1.T5** Uji tujuan per peran dan header. Uji layar PIN (HP dan tablet, nama terpilih, dropdown panjang) tercakup di H3R-c.
+
+**Status:** `verified locally` — perubahan masih lokal dan belum di-commit. Rilis gabungan, uji perangkat fisik, dan UAT menyusul.
 
 ---
 
@@ -588,8 +590,11 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K28 | Bagaimana cara menugaskan karyawan saat wizard cabang baru? | Centang karyawan yang sudah ada memakai penugasan H6a | Karyawan baru perlu ditambah setelah outlet jadi | H6b | PO: disetujui — langkah Karyawan di wizard hanya mencentang karyawan yang sudah ada; karyawan baru ditambah lewat menu Karyawan setelah outlet jadi |
 | K29 | Apa bawaan stok, pajak, dan lokasi (provinsi/kota) cabang baru? | Stok dan pajak meniru cabang aktif dan Pemilik boleh mengubah. Provinsi dan kota opsional. | Pemilik perlu memastikan tarif sesuai bila beda daerah | H6b | PO: stok dan pajak mengikuti cabang aktif, terlepas dari cabang sumber katalog. Kota mensyaratkan provinsi. |
 | K30 | Apa yang terjadi bila salin katalog atau penugasan karyawan gagal setelah cabang terbuat? | Outlet tetap ada, layar ringkasan menawarkan coba lagi; `copy_catalog` harus idempoten | Bisa menyisakan cabang tanpa katalog jika Pemilik melewati coba lagi | H6b | PO: disetujui — jika gagal, outlet tetap ada, layar ringkasan menawarkan coba lagi, dan `copy_catalog` wajib idempoten |
-| D14 | Siapa yang melihat pemilih cabang? | Hanya mode pemilik | — | L1 | |
-| K10 | Apa yang membedakan "mode kasir" dari "mode pemilik"? | Mode kasir = sesi dari `device-login` di perangkat bertoken; mode pemilik = sesi email | Owner yang masuk lewat PIN di tablet juga dianggap mode kasir dan tidak melihat pemilih cabang | L1 | |
+| D14 | Siapa yang melihat pemilih cabang? | Hanya mode pemilik. Ketuk nama cabang di header untuk membuka halaman Cabang yang sudah ada jika berhak mengelolanya. | L1 tidak menambahkan pemilih atau opsi Semua Outlet. | L1 | PO, 29 Nov 2026: disetujui |
+| K10 | Apa yang membedakan mode kasir dari mode pemilik? | Mode kasir = perangkat punya token terpasang (`deviceTokenProvider` berisi token). Mode pemilik = perangkat tanpa token, dengan sesi email. | Jenis sesi tidak menentukan mode. Pemilik yang masuk PIN di tablet outlet tetap mode kasir, termasuk saat aksi di Pengaturan memakai sesi kata sandi sementara. | L1 | PO, 29 Nov 2026: disetujui |
+| K31 | Apa yang disembunyikan di mode kasir? | Menu Cabang, blok Cabang aktif di drawer, serta aksi Gunakan cabang dan Buat cabang. `/branches` mengarahkan ke tujuan awal peran. | Menu lain mengikuti izin peran. Pemilik mengelola cabang dari perangkat yang tidak dihubungkan. | L1 | PO, 29 Nov 2026: disetujui |
+| K32 | Ke mana setiap peran masuk? | Kasir ke `/pos`; Pemilik dan Manajer ke `/dashboard` dengan tombol ke POS (D1); Gudang dan Staf ke menu utama pertama yang diizinkan selain Beranda dan Kasir (saat ini `/products`). | Pemilik di mode kasir juga ke `/dashboard`. Menu Beranda tetap dapat dibuka dan membuka kunci mempertahankan rute. | L1 | PO, 29 Nov 2026: disetujui |
+| K33 | Apa isi header layar utama? | Nama cabang, titik tengah, nama karyawan, dan ikon gembok. Bila satu nama kosong, tampilkan nama yang tersedia tanpa pemisah. | Gembok nonaktif saat offline. | L1 | PO, 29 Nov 2026: disetujui |
 | D10 | WhatsApp dan OTP saat daftar | Simpan nomor tanpa OTP | — | L3 | |
 | D11 | Verifikasi email wajib di awal? | Tidak wajib; pengingat sampai terverifikasi | Akun tanpa email terverifikasi bisa membuat usaha; mengubah pengaturan Auth hosted | L3 | |
 | K12 | Nomor WhatsApp disimpan di mana? | `profiles.whatsapp` lewat metadata `signUp` | — | L3 | |

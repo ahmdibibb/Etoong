@@ -6,7 +6,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../config/permissions.dart';
 import '../../features/cash_shift/providers/cash_register_status_provider.dart';
 import '../../features/cash_shift/widgets/cash_register_actions.dart';
-import '../../features/lock/providers/lock_provider.dart';
 import '../../models/cart_item.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
@@ -149,7 +148,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Kasir'),
-          leading: const AppHamburgerButton(),
+          leading: const AppHamburgerButton(size: 48),
         ),
         drawer: context.isTablet ? null : const AppDrawer(),
         body: SafeArea(
@@ -169,6 +168,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       builder: (context, constraints) {
         final hasPermanentCart = isTablet && constraints.maxWidth >= 720;
         final cartWidth = (constraints.maxWidth * 0.38).clamp(320.0, 380.0);
+        final hideCartForKeyboard =
+            !isTablet &&
+            context.isLandscape &&
+            View.of(context).viewInsets.bottom > 0;
 
         final pos = Scaffold(
           backgroundColor: const Color(0xFFF7F9FB),
@@ -214,7 +217,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           ),
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerFloat,
-          floatingActionButton: hasPermanentCart || cart.isEmpty
+          floatingActionButton:
+              hasPermanentCart || cart.isEmpty || hideCartForKeyboard
               ? null
               : _buildMobileCartBar(context, cartItemCount, cartTotal),
         );
@@ -241,19 +245,20 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         ? selection
         : null;
     final savedOrders = ref.watch(savedOrdersProvider);
+    final compact = !context.isTablet && context.isLandscape;
 
     return Column(
       children: [
         // ─── Header: Menu + Search + Saved Orders ───
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          padding: EdgeInsets.fromLTRB(16, compact ? 6 : 14, 16, 8),
           child: Row(
             children: [
-              const AppHamburgerButton(size: 42),
+              const AppHamburgerButton(size: 48),
               const SizedBox(width: 10),
               Expanded(
                 child: SizedBox(
-                  height: 42,
+                  height: 48,
                   child: TextField(
                     controller: _searchController,
                     onChanged: (value) {
@@ -327,9 +332,17 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              // Pesanan tersimpan
-              InkWell(
-                onTap: () {
+              IconButton(
+                tooltip: 'Pesanan tersimpan',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                ),
+                onPressed: () {
                   if (savedOrders.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -342,49 +355,27 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   }
                   SavedOrdersSheet.show(context);
                 },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFFE2E8F0),
-                      width: 1,
+                icon: Badge(
+                  isLabelVisible: savedOrders.isNotEmpty,
+                  label: Text(
+                    '${savedOrders.length}',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                     ),
                   ),
-                  alignment: Alignment.center,
-                  child: Badge(
-                    isLabelVisible: savedOrders.isNotEmpty,
-                    label: Text(
-                      '${savedOrders.length}',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    backgroundColor: const Color(0xFF0F172A),
-                    child: Icon(
-                      savedOrders.isNotEmpty
-                          ? Icons.bookmark_rounded
-                          : Icons.bookmark_outline_rounded,
-                      color: savedOrders.isNotEmpty
-                          ? const Color(0xFF0F172A)
-                          : const Color(0xFF64748B),
-                      size: 20,
-                    ),
+                  backgroundColor: const Color(0xFF0F172A),
+                  child: Icon(
+                    savedOrders.isNotEmpty
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_outline_rounded,
+                    color: savedOrders.isNotEmpty
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFF64748B),
+                    size: 20,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              IconButton(
-                tooltip: 'Kunci layar',
-                onPressed: ref.watch(isOfflineProvider)
-                    ? null
-                    : () => ref.read(lockProvider.notifier).lock(),
-                icon: const Icon(Icons.lock_outline_rounded, size: 20),
               ),
             ],
           ),
@@ -392,7 +383,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
         // ─── Category Filter Chips ───
         SizedBox(
-          height: 38,
+          height: 48,
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -417,7 +408,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           ),
         ),
 
-        const SizedBox(height: 10),
+        SizedBox(height: compact ? 4 : 10),
 
         // ─── Products Grid ───
         Expanded(
@@ -425,7 +416,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             data: (products) {
               if (products.isEmpty) {
                 return Center(
-                  child: Padding(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
                     child: Container(
                       width: double.infinity,
@@ -483,6 +474,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
               return LayoutBuilder(
                 builder: (context, constraints) {
+                  final scaledText = MediaQuery.textScalerOf(context).scale(64);
                   int crossAxisCount = 2;
                   if (constraints.maxWidth > 900) {
                     crossAxisCount = 4;
@@ -502,7 +494,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       crossAxisCount: crossAxisCount,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      mainAxisExtent: 118,
+                      mainAxisExtent: 118 + (scaledText - 64).clamp(0, 128),
                     ),
                     itemCount: products.length,
                     itemBuilder: (context, index) {

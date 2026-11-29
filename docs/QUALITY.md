@@ -2307,3 +2307,106 @@ Approval: `"approve smoke H6b"`.
 Status H6b: **deployed ke server (`Etoong Dev`)**; build aplikasi H6b-b menunggu
 rilis. Detail lengkap ada di
 [review H6b](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md#hasil-fase-b-di-etoong-dev-29-november-2026).
+
+## L1 tujuan per peran, header, dan mode kasir
+
+Gate 0 memakai `21cc16c` (`HEAD = origin/master`, worktree bersih), disetujui PO.
+Dibanding `e86756f`, commit itu hanya mengubah `supabase/.temp/cli-latest`
+dan `supabase/tests/supabase/.temp/cli-latest`. Keduanya dikecualikan dari paket.
+
+| Gate lokal | Baseline `21cc16c` | L1 |
+|---|---:|---:|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` via Git Bash | 1.719 lulus, 18 dilewati | 1.840 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 614/614 | 614/614 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 219 fungsi | 43 tabel, 219 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+
+| Task | Perubahan dan bukti | Skill |
+|---|---|---|
+| L1.T2 | `/home` menunggu izin terbaru. Uji masuk dengan PIN: Pemilik dan Manajer ke `/dashboard`, Kasir ke `/pos`, Gudang dan Staf ke `/products`. Kasir dapat membuka Beranda dari drawer. Membuka kunci dengan PIN mempertahankan rute aktif untuk kelima peran. | `brainstorming`, `ponytail`, `antislop` mode 1, `ui-ux-pro-max`, `test-driven-development` |
+| L1.T3 | `MainShell` memasang `BranchEmployeeHeader` sekali dan meneruskan halaman dengan inset atas yang sudah dipakai. Nama cabang aktif jatuh ke nama toko pengaturan; nama kosong tidak menyisakan titik tengah. Gembok mengunci saat online. | `brainstorming`, `ponytail`, `antislop` mode 1 (UI, layout, aksesibilitas, teks dan komentar), `ui-ux-pro-max` |
+| L1.T4 | Token menentukan mode. Di mode kasir, nama cabang tetap terbaca tanpa tombol, menu Cabang dan blok Cabang aktif hilang dari drawer, dan tautan langsung `/branches` kembali ke tujuan awal. HP Pemilik yang dipakai lintas cabang tetap tidak dihubungkan. | `ponytail`, `antislop` mode 1, `ui-ux-pro-max`, `systematic-debugging` |
+| L1.T5 | Matriks layar utama, Cabang bersama drawer, Dashboard tanpa produk, regresi Lewati dan Buat PIN, serta aksi POS tablet tanpa izin jual. | `test-driven-development`, `ui-ux-pro-max`, `verification-before-completion` |
+
+Pembacaan token yang gagal tetap tercatat sebagai galat di `deviceTokenProvider`.
+Startup memakai hasil `null` seperti sebelumnya, termasuk masuk email bila
+tidak ada sesi. Mode tetap belum diketahui; aplikasi tidak menampilkan
+pemilih, tidak menjalankan pengalihan karena mode, dan tautan langsung Cabang
+menawarkan **Coba lagi**. Timeout startup tetap memakai layar galat yang ada.
+Pembacaan yang gagal juga tidak dianggap perangkat baru: masuk email tidak
+menawarkan sambung dan gerbang akses tetap siap, sehingga pendaftaran tidak
+menimpa pasangan lama. Di tablet, tombol dan lencana POS hanya aktif bila
+`pos.sell` ada.
+
+`ShellRoute` menampilkan strip juga pada layar utamanya yang punya `Scaffold`
+sendiri. Layar masuk, pemasangan perangkat, setup, gerbang izin, dan layar
+kunci menampilkan konteksnya sendiri. Rute mandiri di luar shell juga tidak
+menerima strip: keranjang, riwayat transaksi, formulir produk, tambah/riwayat/
+kategori Rekap Kas, rekap absensi, detail/review opname, formulir/detail
+pembelian, pajak, serta struk. Dialog dan wizard cabang tetap tampil sebagai
+lapisan di atas halaman pemanggil.
+
+Strip memakai permukaan dan tipografi aplikasi (energi 1, ritme 1, gerak 1).
+Label biasa memakai `onSurface`; label cabang yang bisa dibuka memakai warna
+utama dan garis bawah untuk menunjukkan aksi. Navy di atas putih mencapai
+rasio 14,16:1. Gembok adalah kontrol Material dengan tooltip. Ketika tinggi
+layar sempit atau lebar mendatar, strip memakai satu baris ringkas; 48 dp
+disediakan untuk gembok dan tombol cabang. Daftar Produk membiarkan kontrol di
+atasnya ikut bergulir saat tinggi layar terbatas. `/pos` tidak membuka orientasi
+landscape di HP (`lib/app.dart` tidak menyertakan `/pos`). Tombol **Buka Kasir
+POS** di Dashboard kosong maupun banner tablet sama-sama memakai `context.go('/pos')`.
+
+Perubahan test lama:
+
+| Berkas | Asersi atau fixture yang berubah |
+|---|---|
+| `test/config/app_access_test.dart` | Empat ekspektasi berganti dari `/dashboard` ke `/home`: setelah Ganti PIN, Buat PIN, keluar dari `/auth-loading`, dan pulih dari `/access-error`. Cek tambahan memastikan login/setup menuju pemilih tujuan peran, layar sukses setup tetap terbuka, dan navigasi eksplisit Beranda tetap lolos. |
+| `test/config/app_router_permission_test.dart` | Asersi lama tetap. Tambahan untuk `/home`: menunggu izin, mengabaikan izin lama saat refresh, dan membuka jalur pulih bila peran kosong. `/branches` pada perangkat bertoken ditolak meski daftar cabang belum siap. |
+| `test/config/startup_test.dart` | Dua asersi yang dulu mengharapkan `AsyncData(null)` sekarang memeriksa galat token dan mode belum diketahui. Startup anonim dan tanpa layar galat tetap diuji. |
+| `test/features/registers/register_navigation_test.dart` | Dua ekspektasi rute ditolak, langsung dan setelah RBAC selesai, berganti dari `/dashboard` ke `/pos` untuk Kasir. |
+| `test/features/pin/pin_flow_test.dart` | Setelah PIN tersimpan, stub dan asersi pindah dari Dashboard ke `/home` agar tujuan dipilih per peran. Asersi penyimpanan PIN tetap. |
+| `test/features/branches/branch_management_screen_test.dart` | Fixture halaman Cabang sekarang menyatakan perangkat tanpa token. Uji perpindahan anggota tanpa `canManage` menegaskan batas ini; ekspektasi aksi yang tersedia tetap. |
+| `test/widgets/branch_navigation_test.dart` | Fixture pengelolaan memakai perangkat tanpa token. Paritas menu ponsel/tablet tetap memakai token dan kini memeriksa menu Cabang tidak ada. Uji buka/tutup drawer di mode pemilik memakai Kunci layar dan keterjangkauan drawer sebagai bukti karena Keluar Kasir tidak tersedia. Uji baru memeriksa blok Cabang aktif tersembunyi saat bertoken. |
+| `test/layout/h2_device_connect_layout_test.dart` | Asersi teks di bawah Lewati ditambahkan. Ukuran tombol dan perilaku alur saat dilewati tetap diuji. |
+
+Bukti merah: sebelum implementasi, empat redirect lama masih berhenti di
+`/dashboard` dan petunjuk Lewati belum ada. Uji gerbang berkembang untuk
+menangkap peran lama yang dipakai saat refresh dan peran kosong yang lolos.
+Matriks layar juga menemukan overflow di Dashboard, POS dan Produk pada
+skala besar. Suite lama menangkap satu kasus tambahan: status shift terlalu
+lebar di tablet 600×960 pada skala 1.6. Koreksi membatasi lebar label shift,
+memakai tinggi yang mengikuti teks, dan menjaga kontrol tetap bisa digulir.
+Regresi startup mencakup kegagalan baca penyimpanan melalui fixture plugin.
+Uji keyboard di POS pada viewport pendek (`800×360`) juga sempat gagal di ketiga
+skala. Shell kini memakai inset dari Scaffold dan tombol keranjang muncul
+kembali saat keyboard ditutup.
+
+| Matriks layout | Hasil |
+|---|---|
+| Dashboard, POS, Produk, Laporan, Pengaturan dengan strip | 60/60 |
+| Cabang dan drawer dengan strip | 12/12 |
+| Dashboard tanpa produk dengan tombol POS | 12/12 |
+| Hubungkan perangkat ini dan Buat PIN, regresi layout yang sudah ada | 12/12 masing-masing |
+
+Ukuran widget: HP 360×800 dan 800×360 dp, tablet 800×1280 dan 1280×800 dp;
+masing-masing skala 1.0, 1.5, dan 2.0. Matriks layar utama memakai nama
+panjang, serta inset sistem simulasi. Pengujian memeriksa overflow dan
+target sentuh minimal 48 dp untuk kontrol yang diubah. Pada viewport POS pendek
+`800×360` (pengaman tinggi terbatas, bukan fitur HP landscape), uji mengetuk
+kartu barang, memastikan pencarian tetap terjangkau saat keyboard terbuka, dan
+memastikan tombol keranjang kembali terjangkau saat keyboard ditutup.
+
+Gate UI Antislop: tema terang aplikasi, kontras label, nama kosong, pemilih
+tersembunyi saat mode belum diketahui, dan gembok nonaktif saat offline
+diverifikasi. Ketuk nama cabang atau gunakan Shift+Tab dan Enter untuk membuka
+Cabang; tekan lama gembok saat offline untuk membaca alasannya. Uji widget
+membuka dan menutup drawer, masuk Beranda lewat drawer, mengetuk gembok dan
+membuka kunci, membuka POS dari Dashboard kosong, serta melewati sambung
+perangkat. Strip tidak menambah animasi atau aset aplikasi.
+
+Tangkapan widget lokal: `.dart_tool/l1-screenshots/header-hp.png` (mode pemilik,
+360×800, skala 2.0) dan `.dart_tool/l1-screenshots/header-tablet.png` (mode kasir,
+1280×800, skala 1.5). Pratinjau menggunakan Segoe UI lokal untuk teks dan ikon
+Material yang dipakai aplikasi. Keduanya memakai data uji.

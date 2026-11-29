@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/branch.dart';
 import '../models/store_member.dart';
+import 'feature_flags.dart';
 import 'permissions.dart';
 import 'route_access_policy.dart';
 
@@ -16,6 +17,7 @@ class NavigationContext {
     this.isRekapKasEnabled = true,
     this.isAttendanceEnabled = true,
     this.hasEmailMembers = false,
+    this.isCashierMode = false,
   });
 
   final StoreAccess? access;
@@ -23,6 +25,7 @@ class NavigationContext {
   final bool isRekapKasEnabled;
   final bool isAttendanceEnabled;
   final bool hasEmailMembers;
+  final bool? isCashierMode;
 }
 
 class AppDestination {
@@ -69,7 +72,7 @@ class AppDestination {
 
     if (requiresBranchContext) {
       final branches = context.branches;
-      if (branches == null) return false;
+      if (context.isCashierMode != false || branches == null) return false;
       return branches.length > 1 || branches.any((branch) => branch.canManage);
     }
 
@@ -265,6 +268,32 @@ List<VisibleAppDestination> visibleDestinations(NavigationContext context) {
           isLocked: destination.isLocked(context),
         ),
   ];
+}
+
+String homeRouteFor(StoreAccess access) {
+  if (access.role == StoreRole.owner || access.role == StoreRole.manager) {
+    return '/dashboard';
+  }
+  if (access.can(Perm.posSell)) return '/pos';
+
+  final context = NavigationContext(
+    access: access,
+    branches: null,
+    isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
+    isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
+  );
+  for (final destination in appDestinations) {
+    final route = destination.route;
+    if (destination.group == AppDestinationGroup.main &&
+        route != null &&
+        route != '/dashboard' &&
+        route != '/pos' &&
+        destination.isVisible(context) &&
+        !destination.isLocked(context)) {
+      return route;
+    }
+  }
+  return '/dashboard';
 }
 
 class DashboardShortcut {

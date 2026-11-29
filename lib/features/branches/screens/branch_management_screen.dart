@@ -8,6 +8,7 @@ import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
 import '../../employees/providers/team_providers.dart';
 import '../../employees/services/employee_service.dart';
@@ -31,6 +32,8 @@ class _BranchManagementScreenState
   @override
   Widget build(BuildContext context) {
     final branchesAsync = ref.watch(branchesProvider);
+    final cashierMode = ref.watch(cashierModeProvider);
+    final tokenReadFailed = ref.watch(deviceTokenProvider).hasError;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -46,37 +49,56 @@ class _BranchManagementScreenState
                     padding: EdgeInsets.only(top: 16, bottom: 20),
                     sliver: SliverToBoxAdapter(child: _ScreenHeader()),
                   ),
-                  branchesAsync.when(
-                    loading: () => const SliverFillRemaining(
+                  if (cashierMode != false)
+                    SliverFillRemaining(
                       hasScrollBody: false,
-                      child: _LoadingState(),
-                    ),
-                    error: (_, _) => SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _ErrorState(
-                        onRetry: () =>
-                            ref.read(branchesProvider.notifier).refresh(),
+                      child: cashierMode == true
+                          ? const Center(
+                              child: Text(
+                                'Kelola cabang dari perangkat yang tidak dihubungkan.',
+                              ),
+                            )
+                          : StartupStatus(
+                              message: tokenReadFailed
+                                  ? 'Status perangkat belum dapat dibaca.'
+                                  : 'Memeriksa status perangkat…',
+                              onRetry: tokenReadFailed
+                                  ? () => ref.invalidate(deviceTokenProvider)
+                                  : null,
+                            ),
+                    )
+                  else
+                    branchesAsync.when(
+                      loading: () => const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _LoadingState(),
                       ),
-                    ),
-                    data: (branches) {
-                      if (branches.isEmpty) {
-                        return const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _EmptyState(),
-                        );
-                      }
-                      return SliverToBoxAdapter(
-                        child: _BranchContent(
-                          branches: branches,
-                          switchingBranchId: _switchingBranchId,
-                          onCreate: (active) =>
-                              _showBranchWizard(active, branches),
-                          onEdit: _showBranchForm,
-                          onSwitch: _switchBranch,
+                      error: (_, _) => SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _ErrorState(
+                          onRetry: () =>
+                              ref.read(branchesProvider.notifier).refresh(),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                      data: (branches) {
+                        if (branches.isEmpty) {
+                          return const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _EmptyState(),
+                          );
+                        }
+                        return SliverToBoxAdapter(
+                          child: _BranchContent(
+                            branches: branches,
+                            switchingBranchId: _switchingBranchId,
+                            onCreate: (active) =>
+                                _showBranchWizard(active, branches),
+                            onEdit: _showBranchForm,
+                            onSwitch: _switchBranch,
+                          ),
+                        );
+                      },
+                    ),
                 ],
               ),
             ),

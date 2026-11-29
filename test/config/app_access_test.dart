@@ -62,7 +62,7 @@ void main() {
           access: AppAccessState.ready,
           location: '/change-pin',
         ),
-        '/dashboard',
+        '/home',
       );
     });
 
@@ -176,7 +176,7 @@ void main() {
       );
       expect(
         redirectForAccess(access: AppAccessState.ready, location: '/set-pin'),
-        '/dashboard',
+        '/home',
       );
     });
 
@@ -206,14 +206,36 @@ void main() {
           access: AppAccessState.ready,
           location: '/auth-loading',
         ),
-        '/dashboard',
+        '/home',
       );
       expect(
         redirectForAccess(
           access: AppAccessState.ready,
           location: '/access-error',
         ),
-        '/dashboard',
+        '/home',
+      );
+    });
+
+    test('ready account resolves login and setup through the role entry', () {
+      for (final route in [
+        '/login',
+        '/device-login',
+        '/verify-email?email=a%40example.test',
+        '/setup-progress',
+      ]) {
+        expect(
+          redirectForAccess(access: AppAccessState.ready, location: route),
+          '/home',
+          reason: route,
+        );
+      }
+      expect(
+        redirectForAccess(
+          access: AppAccessState.ready,
+          location: '/setup-complete',
+        ),
+        isNull,
       );
     });
   });

@@ -1,0 +1,136 @@
+import 'dart:async';
+
+import 'package:etoong/config/app_navigation.dart';
+import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
+import 'package:etoong/features/devices/services/device_storage.dart';
+import 'package:etoong/models/branch.dart';
+import 'package:etoong/models/store_member.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _UnavailableStorage extends FlutterSecureStorage {
+  const _UnavailableStorage();
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw StateError('Penyimpanan tidak tersedia');
+}
+
+void main() {
+  for (final (token, expected) in [('token-uji', true), (null, false)]) {
+    test('mode perangkat dengan token $token adalah $expected', () async {
+      final pending = Completer<String?>();
+      final container = ProviderContainer.test(
+        overrides: [deviceTokenProvider.overrideWith((_) => pending.future)],
+      );
+      expect(container.read(cashierModeProvider), isNull);
+      pending.complete(token);
+      await container.read(deviceTokenProvider.future);
+      expect(container.read(cashierModeProvider), expected);
+    });
+  }
+
+  test(
+    'galat baca token tetap tidak diketahui meski startup berlanjut',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'device_storage_installed': true,
+      });
+      final container = ProviderContainer.test(
+        overrides: [
+          deviceStorageProvider.overrideWithValue(
+            DeviceStorage(storage: const _UnavailableStorage()),
+          ),
+        ],
+      );
+      expect(await container.read(deviceTokenOrNullProvider), isNull);
+      expect(container.read(deviceTokenProvider).hasError, isTrue);
+      expect(container.read(cashierModeProvider), isNull);
+    },
+  );
+
+  for (final (role, route) in const [
+    (StoreRole.owner, '/dashboard'),
+    (StoreRole.manager, '/dashboard'),
+    (StoreRole.cashier, '/pos'),
+    (StoreRole.warehouse, '/products'),
+    (StoreRole.staff, '/products'),
+  ]) {
+    test('$role masuk ke $route', () {
+      expect(
+        homeRouteFor(
+          StoreAccess(
+            role: role,
+            permissions: Perm.rolePermissions[role]!.toSet(),
+          ),
+        ),
+        route,
+      );
+    });
+  }
+
+  test('tujuan POS mengikuti izin efektif, kecuali Pemilik dan Manajer', () {
+    expect(
+      homeRouteFor(const StoreAccess(role: StoreRole.cashier, permissions: {})),
+      '/products',
+    );
+    expect(
+      homeRouteFor(
+        const StoreAccess(role: StoreRole.staff, permissions: {Perm.posSell}),
+      ),
+      '/pos',
+    );
+    for (final role in [StoreRole.owner, StoreRole.manager]) {
+      expect(
+        homeRouteFor(StoreAccess(role: role, permissions: const {})),
+        '/dashboard',
+      );
+    }
+  });
+
+  test('mode kasir dan mode belum diketahui hanya menyembunyikan Cabang', () {
+    List<String> routes(bool? mode) => [
+      for (final item in visibleDestinations(
+        NavigationContext(
+          access: const StoreAccess(
+            role: StoreRole.owner,
+            permissions: {Perm.posSell},
+          ),
+          branches: const [
+            Branch(
+              id: 'outlet',
+              organizationId: 'usaha',
+              organizationName: 'Usaha',
+              name: 'Pusat',
+              isActive: true,
+              inventoryEnabled: true,
+              role: StoreRole.owner,
+              isCurrent: true,
+              canManage: true,
+            ),
+          ],
+          isCashierMode: mode,
+        ),
+      ))
+        ?item.destination.route,
+    ];
+    final ownerRoutes = routes(false);
+    expect(
+      ownerRoutes,
+      containsAll(['/branches', '/dashboard', '/pos', '/settings']),
+    );
+    final withoutBranches = ownerRoutes.where((route) => route != '/branches');
+    expect(routes(true), withoutBranches);
+    expect(routes(null), withoutBranches);
+  });
+}

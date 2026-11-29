@@ -92,7 +92,7 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
       if (!mounted) return;
       ref.invalidate(myPinStatusProvider);
       ref.invalidate(appAccessProvider);
-      context.go('/dashboard');
+      context.go('/home');
     } catch (e, stackTrace) {
       AppLogger.error(
         'Error membuat PIN',

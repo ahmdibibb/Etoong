@@ -24,7 +24,7 @@ final restoredDeviceSessionProvider = FutureProvider<bool>((ref) async {
   if (!restored || first.session == null) {
     return false;
   }
-  final token = ref.listen(deviceTokenProvider.future, (_, _) {});
+  final token = ref.listen(deviceTokenOrNullProvider, (_, _) {});
   try {
     return await withStartupTimeout('deviceToken', token.read()) != null;
   } finally {

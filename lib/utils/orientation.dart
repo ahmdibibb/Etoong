@@ -5,8 +5,8 @@ import '../config/app_theme.dart';
 
 /// Aturan orientasi aplikasi.
 ///
-/// Ponsel memakai portrait, dengan pilihan landscape pada layar masuk dan
-/// kunci PIN. Tablet selalu bisa dipakai tegak atau mendatar.
+/// Ponsel memakai portrait kecuali pada layar yang mendukung landscape.
+/// Tablet selalu bisa dipakai tegak atau mendatar.
 class OrientationPolicy {
   const OrientationPolicy._();
 
