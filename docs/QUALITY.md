@@ -1903,13 +1903,30 @@ aplikasi terpasang di kedua perangkat sehingga upgrade dilakukan dengan
 | Xiaomi `M2101K7BNY` (`EMBUOBWW8DHYVWCY`) | `versionCode` `2002` (`arm64-v8a`), `lastUpdateTime` `2026-11-29 19:37:03` | `800 ms`, `557 ms`, `556 ms` | **Masuk ke Akun** (email login, `1080×2400` portrait) | `0` `setState` saat build, `0` exception Flutter, `0` `AndroidRuntime`, `0` ANR, `0` fatal |
 | Pixel Tablet (`emulator-5554`) | `versionCode` `4002` (`x86_64`), `lastUpdateTime` `2026-11-29 19:37:04` | `1714 ms`, `1709 ms`, `1651 ms` | Pemilih karyawan `/device-login` (**Laut Meriah** / **Zipzip**, data selamat), namun tampil letterbox portrait (`600×800 dp` di tengah `2560×1600`) | `0` `setState` saat build, `0` exception Flutter, `0` `AndroidRuntime`, `0` ANR, `0` fatal |
 
-- **Temuan blokir di Pixel Tablet (`emulator-5554`):** meskipun layar display
-  tablet berukuran `2560×1600`, `dumpsys activity activities` mencatat
+- **Temuan blokir di Pixel Tablet (`emulator-5554`) pada `4002` & perbaikan:** pada
+  build `4002`, `dumpsys activity activities` mencatat
   `requestedOrientation=SCREEN_ORIENTATION_PORTRAIT`, `areBoundsLetterboxed=true`,
   `letterboxReason=FIXED_ORIENTATION`, dan `mOverrideConfig` `w600dp h800dp port`
-  (`Rect(680, 0 - 1880, 1600)`). Penyebab yang dicurigai: `OrientationPolicy.apply(view)`
-  dipanggil di `main.dart` sebelum frame pertama saat `view.physicalSize` masih
-  `0×0` (`shortestSide < 600`), sehingga meminta `portraitUp` di tablet.
+  (`Rect(680, 0 - 1880, 1600)`). Log sementara saat cold start di emulator tablet
+  membuktikan `view.physicalSize` masih `0.0x0.0` (`viewDpr=1.0`) sebelum frame
+  pertama, sementara `view.display.size` sudah `2560.0x1600.0` (`displayDpr=2.0`),
+  sehingga pembacaan `physicalSize` menghasilkan `shortestSide = 0 < 600` dan
+  meminta `portraitUp`. Perbaikan di `lib/utils/orientation.dart` membaca
+  `view.display.size / view.display.devicePixelRatio` dan tidak memanggil
+  `setPreferredOrientations` jika ukuran `<= 0` / tidak valid; `lib/main.dart` juga
+  menerapkan ulang satu kali lewat `WidgetsBinding.instance.addPostFrameCallback`.
+  Verifikasi ulang pada `emulator-5554` (build release lokal `android-x64` pasca-perbaikan):
+  3× cold start (`2015 ms`, `1730 ms`, `1474 ms`), detik ke-10 menampilkan pemilih
+  karyawan **Laut Meriah** / **Zipzip** penuh `Rect(0, 0 - 2560, 1600)`
+  (`requestedOrientation=SCREEN_ORIENTATION_USER_LANDSCAPE`,
+  `areBoundsLetterboxed=false`, `sw800dp w1280dp h800dp land`) tanpa pilar hitam;
+  saat `user_rotation=1` tetap `land` (`SCREEN_ORIENTATION_USER_LANDSCAPE`,
+  `w800dp h600dp`) dan saat `user_rotation=2` (`ROTATION_180`) tetap fullscreen
+  `2560×1600`. Pada Xiaomi (`EMBUOBWW8DHYVWCY`, masih `2002` sambil menunggu izin
+  install `2003`), `dumpsys` menunjukkan `mOrientation=SCREEN_ORIENTATION_PORTRAIT`,
+  `areBoundsLetterboxed=false`, `Rect(0, 0 - 1080, 2400)` (`port`); perintah `adb
+  shell settings put` ditolak MIUI (`SecurityException: WRITE_SETTINGS`) sehingga
+  uji putar fisik Xiaomi menyusul bersama install `2003`.
 - **Mode pesawat:** di Pixel Tablet, cold start offline menampilkan
   `"Status akun belum dapat dimuat. Periksa koneksi."` + tombol **Coba lagi**
   (bukan layar putih), dan mengetuk **Coba lagi** setelah online memulihkan
@@ -1917,7 +1934,8 @@ aplikasi terpasang di kedua perangkat sehingga upgrade dilakukan dengan
   airplane-mode` berhasil; cold start offline langsung menampilkan **Masuk ke
   Akun** (`TotalTime` `567 ms`, karena belum ada token perangkat).
 - **Bukti lokal:** `.dart_tool/device-smoke-2026-11-29/` (`xiaomi-startup-10s.png`,
-  `pixel-tablet-startup-10s.png`, `xiaomi-startup-summary.json`,
+  `pixel-tablet-startup-10s.png`, `pixel-tablet-fixed-10s.png`,
+  `pixel-tablet-rotated.png`, `xiaomi-startup-summary.json`,
   `pixel-tablet-startup-summary.json`, `pixel-tablet-airplane-10s.png`,
   `pixel-tablet-recovered.png`, `xiaomi-airplane-10s.png`, `xiaomi-recovered.png`).
 

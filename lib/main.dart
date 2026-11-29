@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/supabase_config.dart';
@@ -8,10 +10,17 @@ import 'utils/orientation.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Ponsel hanya portrait, tablet hanya landscape. Dibaca dari ukuran fisik
-  // layar, bukan viewport, karena belum ada widget yang bisa ditanyai.
-  final view = WidgetsBinding.instance.platformDispatcher.views.first;
-  await OrientationPolicy.apply(view);
+  // Ponsel hanya portrait, tablet hanya landscape. Dibaca dari layar fisik
+  // (`view.display`), bukan ukuran jendela, agar cold start tablet tidak
+  // dianggap ponsel dan multi-window/letterbox tidak mengubah aturan.
+  final dispatcher = WidgetsBinding.instance.platformDispatcher;
+  if (dispatcher.views.isNotEmpty) {
+    await OrientationPolicy.apply(dispatcher.views.first);
+  }
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (dispatcher.views.isEmpty) return;
+    unawaited(OrientationPolicy.apply(dispatcher.views.first));
+  });
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);

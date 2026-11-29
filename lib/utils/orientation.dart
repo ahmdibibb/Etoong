@@ -27,13 +27,24 @@ class OrientationPolicy {
   static DeviceOrientation defaultForSide(double shortestSide) =>
       orientationsForSide(shortestSide).first;
 
-  /// Membaca sisi terpendek layar perangkat sebelum ada widget di layar.
-  static double deviceShortestSide(FlutterView view) =>
-      view.physicalSize.shortestSide / view.devicePixelRatio;
+  /// Membaca sisi terpendek layar fisik perangkat (`display`), bukan viewport.
+  ///
+  /// Mengembalikan `0` bila ukuran atau rasio piksel belum tersedia atau tidak
+  /// valid, sehingga pemanggil tidak mengunci orientasi dari data kosong.
+  static double deviceShortestSide(FlutterView view) {
+    final display = view.display;
+    final dpr = display.devicePixelRatio;
+    final shortest = display.size.shortestSide;
+    if (!dpr.isFinite || dpr <= 0 || !shortest.isFinite || shortest <= 0) {
+      return 0;
+    }
+    return shortest / dpr;
+  }
 
-  /// Menerapkan aturan orientasi tetap ke sistem saat aplikasi dimulai.
+  /// Menerapkan aturan orientasi tetap ke sistem saat ukuran layar valid.
   static Future<void> apply(FlutterView view) {
     final side = deviceShortestSide(view);
+    if (!side.isFinite || side <= 0) return Future<void>.value();
     return SystemChrome.setPreferredOrientations(orientationsForSide(side));
   }
 }
