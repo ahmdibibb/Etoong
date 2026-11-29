@@ -2275,3 +2275,35 @@ sementara di `.dart_tool/h6b_post_push_verify.json`):
   `QA Laci Bersama` identik 100% (tidak berubah).
 
 Menunggu approval `"approve smoke H6b"` sebelum menjalankan smoke tulis hosted.
+
+#### H6b Fase B Tahap 4–5: Smoke tulis dan regresi hosted (disetujui PO, 29 November 2026)
+
+Approval: `"approve smoke H6b"`.
+
+- **Smoke tulis H6b (`run=0797c76d-234e-40f2-9eae-d8e0e68b37ea`):** **a–h lulus**
+  (exit code `0`, log `.dart_tool/h6b-phase-b-regressions/branch-wizard-catalog-copy.log`).
+  Kasus `a` membuktikan panggilan 5-arg lama + `REG-01` + member Pemilik; `d`
+  menyalin 3 produk dengan `0` baris `stock_movements`/`opening_balance` dan `0`
+  audit `product.%`; `f` membuktikan `Promise.allSettled` paralel menghasilkan
+  tepat satu `copied: 3, already_copied: false` dan satu `copied: 0,
+  already_copied: true` (tujuan 3 produk); rate limit terpakai `store/300s 2/25`,
+  `store/3600s 2/300`, `device/300s 2/25`. Cleanup `h`: seluruh 15 metrik sisa = `0`,
+  `owner_restored = 1`.
+- **Verifikasi baca-saja pasca-cleanup smoke:** 9 cabang uji `0`, `store_id`
+  Pemilik QA kembali ke `ce49e89b-6f51-4204-a639-8c70e2b1f08e`, delta
+  `product_categories` org QA `0` (34), `expense_categories` `0` (18),
+  `store_activity_log` `0` (213), dan sidik jari 9 tabel + QA identik baseline.
+- **Regresi berurutan setelah jeda >= 5 menit (`12:25–12:33 WIB`):**
+  `pk06c` (9/9), `shared-register-shift` (9/9), `h2` (7/7), `h3` (6/6),
+  `h1` (7/7), `pk06a` (9/9), `employee-profile-details` (a–i),
+  `employee-multi-branch-access` (a–h + g2 5/5), dan `pk04a` (10/10) semuanya
+  **lulus** (exit `0`). Log per suite tersimpan di
+  `.dart_tool/h6b-phase-b-regressions/<suite>.log`. Cleanup `h2` dan `h3`
+  dijalankan via manifest masing-masing (exit `1` hanya pada cek row count
+  `store_activity_log` karena residu append-only +12 `shared-register-shift` dan
+  +15 `employee-multi-branch-access`, total 213 → 240; nol fixture atau akun Auth
+  baru tertinggal). `device-pairing-codes` dan `pk06b` tidak dijalankan.
+
+Status H6b: **deployed ke server (`Etoong Dev`)**; build aplikasi H6b-b menunggu
+rilis. Detail lengkap ada di
+[review H6b](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md#hasil-fase-b-di-etoong-dev-29-november-2026).

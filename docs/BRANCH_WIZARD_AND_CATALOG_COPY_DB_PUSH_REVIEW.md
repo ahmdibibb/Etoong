@@ -129,3 +129,75 @@ Gunakan akun Pemilik QA, cabang sumber QA A (yang memiliki produk aktif/nonaktif
 3. **Idempotensi replay (`A -> B`):** panggil `copy_catalog(A, B)` lagi; pastikan respons `{ok: true, copied: 0, already_copied: true}` dan jumlah produk di B tetap `N`.
 4. **Target berisi & guard otorisasi:** buat 1 produk di cabang sementara C lalu panggil `copy_catalog(A, C)` -> harus ditolak `23514`; panggil sebagai non-Pemilik / Manajer -> ditolak `42501`.
 5. **Cleanup:** hapus produk uji, register, dan cabang sementara B/C (atau kembalikan ke baseline hosted), verifikasi tidak ada fixture QA tertinggal dan baseline kembali bersih.
+
+## Hasil Fase B di Etoong Dev (29 November 2026)
+
+Status: **H6b deployed ke server (`Etoong Dev`, `yxqfxlcduvbfbfyrpvbg`)**; build
+aplikasi H6b-b menunggu rilis. Tidak ada deploy Edge Function.
+
+- **Backup & dry-run (Tahap 1–2, 28 November 2026):**
+  `D:\Etoong-db-backups\20261128_130112_pra_h6b` (327 berkas, 327 checksum
+  SHA-256 cocok, 43 tabel, `migration_history.csv` 41 baris terakhir
+  `20261202000000`), dry-run tepat satu migration
+  `20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql`, smoke
+  `--dry-run` lulus baca-saja.
+- **Push & verifikasi baca-saja (Tahap 3, 29 November 2026):**
+  `supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes` menerapkan tepat satu
+  migration. Pasca-push read-only (`.dart_tool/h6b_post_push_verify.json` vs
+  `baseline.json`): riwayat **42/42** (terakhir `20261203000000`), fungsi publik
+  **219**, `create_branch` 9-arg (`anon`/`PUBLIC` tanpa `EXECUTE`,
+  `authenticated`/`postgres`/`service_role` sesuai baseline 5-arg),
+  `copy_catalog(uuid, uuid)` hanya `authenticated` (`postgres` pemilik,
+  `anon`/`service_role`/`PUBLIC` `false`), trigger `pk08_guard_product_status()`
+  dan `sync_product_category()` ACL `{postgres=X/postgres}` identik baseline,
+  sidik jari 9 tabel dan baris QA `QA Laci Bersama` identik 100%.
+
+### Smoke tulis hosted H6b (`run=0797c76d-234e-40f2-9eae-d8e0e68b37ea`)
+
+Log: `.dart_tool/h6b-phase-b-regressions/branch-wizard-catalog-copy.log` (exit
+code `0`). Prefiks run: `"QA Branch Wizard 0797c76d-234e-40f2-9eae-d8e0e68b37ea"`;
+9 cabang uji: `Lama`, `Profil`, `Sumber`, `Berisi`, `Sumber Kosong`, `Ulangan`,
+`Serentak`, `Ditolak`, `Pengaman`.
+
+| Kasus | Hasil |
+|---|---|
+| a | Lulus: `create_branch` 5 argumen lama (`p_business_type: 'minimarket'`) memetakan ke `'retail_grocery'`, mewarisi `tax_enabled`/`tax_rate`/`inventory_enabled` toko QA aktif, membuat `REG-01` dan keanggotaan Pemilik aktif. |
+| b | Lulus: `create_branch` 9 argumen memangkas spasi profil, menyimpan pengaturan eksplisit (`other`, `!inventory_enabled`, `Jawa Barat`, `Kota Bandung`, `!tax_enabled`, `7.5`), dan menolak `101`, `7.125`, dan kota tanpa provinsi dengan `22023`. |
+| c | Lulus: Manajer & Kasir via `device-login` ditolak `42501` pada `create_branch` (`Akses organisasi ditolak`) dan `copy_catalog` (`Hanya Pemilik yang boleh menyalin katalog`). Jatah rate limit login terpakai: `store/300s: 2/25`, `store/3600s: 2/300`, `device/300s: 2/25` (IP bucket kedaluwarsa alami tanpa `H6B_SMOKE_CLIENT_IP`). |
+| d | Lulus: `copy_catalog` menyalin 3 produk (termasuk nonaktif & jasa) dengan atribut sumber dan ID baru, `current_stock = 0`, **`0` baris `stock_movements` (`opening_balance`)** di cabang tujuan, katalog sumber utuh, audit `catalog.copied` `{from_store, count: 3}`, dan **`0` audit `product.%`**. |
+| e | Lulus: replay mengembalikan `{ok: true, copied: 0, already_copied: true}` tanpa duplikasi; tujuan berisi ditolak `23514`; sumber kosong `{ok: true, copied: 0, already_copied: false}` tanpa audit lalu berhasil menyalin 1 produk setelah diisi. |
+| f | Lulus: dua pemanggilan `Promise.allSettled([copy, copy])` ke tujuan `Serentak` menghasilkan tepat satu `{ok: true, copied: 3, already_copied: false}` dan satu `{ok: true, copied: 0, already_copied: true}`, tujuan berisi 3 produk (bukan 6) dan 1 audit. |
+| g | Lulus: cabang nonaktif ditolak `23514` (`Kedua cabang harus aktif`); lintas organisasi antar-Pemilik QA ditolak `42501`; kasus sesama Pemilik lintas usaha di-SKIP (fixture tidak tersedia; tercakup PGlite). |
+| h | Lulus: cleanup selesai; `Sisa cleanup`: seluruh 15 metrik residu (`assignments`, `audit`, `auth_sessions`, `auth_users`, `branches`, `buckets`, `device_sessions`, `devices`, `employees`, `expense_categories`, `members`, `pin_proofs`, `products`, `registers`, `stock_movements`) = `0`, `owner_restored = 1`. |
+
+Verifikasi baca-saja pasca-cleanup (`.dart_tool/h6b_post_smoke_verify.json`): 9
+cabang uji hilang (`0`), `profiles.store_id` Pemilik QA kembali ke
+`ce49e89b-6f51-4204-a639-8c70e2b1f08e`, delta `product_categories` organisasi QA
+`0` (tetap 34), delta `expense_categories` `0` (tetap 18), audit residu `0`
+(`store_activity_log` tetap 213), dan sidik jari seluruh 9 tabel + baris QA
+identik 100% dengan baseline.
+
+### Regresi hosted (setelah jeda >= 5 menit)
+
+Seluruh 9 suite dijalankan berurutan pada 29 November 2026 (`12:25–12:33 WIB`):
+
+| Suite | Hasil | Log |
+|---|---|---|
+| `pk06c` | **9/9 lulus** (exit `0`), cleanup selesai | `.dart_tool/h6b-phase-b-regressions/pk06c.log` |
+| `shared-register-shift` | **9/9 lulus** (exit `0`), cleanup sesi/PIN/bucket selesai; residu append-only di toko QA permanen `8` ledger + `1` transaksi + `12` audit | `.dart_tool/h6b-phase-b-regressions/shared-register-shift.log` |
+| `h2` | **7/7 lulus** (exit `0`); cleanup via manifest `qa_h2_mx1edc7r_969281db.json` menghapus seluruh fixture & 2 IP bucket (exit `1` hanya pada perbandingan akhir `store_activity_log` 225 vs 240 akibat residu append-only suite lain) | `.dart_tool/h6b-phase-b-regressions/h2.log` |
+| `h3` | **6/6 lulus** (exit `0`); cleanup via manifest `qa_h3_mx1edgrq_a738a83f.json` menghapus seluruh fixture & 6 IP bucket (exit `1` hanya pada perbandingan akhir `store_activity_log` 233 vs 248 akibat residu append-only suite lain) | `.dart_tool/h6b-phase-b-regressions/h3.log` |
+| `h1` | **7/7 lulus** (exit `0`), cleanup selesai | `.dart_tool/h6b-phase-b-regressions/h1.log` |
+| `pk06a` | **9/9 lulus** (exit `0`), cleanup selesai | `.dart_tool/h6b-phase-b-regressions/pk06a.log` |
+| `employee-profile-details` | **a–i lulus** (exit `0`), semua hitungan sisa cleanup `0` | `.dart_tool/h6b-phase-b-regressions/employee-profile-details.log` |
+| `employee-multi-branch-access` | **a–h & g2 (5/5) lulus** (exit `0`), temuan g2 `0/5` 500/40P01 & `0/5` dua cabang hidup, sisa cleanup `0`, residu audit cabang A `15`, rate limit terpakai `13` | `.dart_tool/h6b-phase-b-regressions/employee-multi-branch-access.log` |
+| `pk04a` | **10/10 lulus** (exit `0`), cleanup selesai | `.dart_tool/h6b-phase-b-regressions/pk04a.log` |
+
+`device-pairing-codes` dan `pk06b` tidak dijalankan. Pemeriksaan baca-saja akhir
+(`.dart_tool/h6b_post_regressions_verify.json`): 8 tabel (`stores` 28,
+`products` 12, `product_categories` 34, `expense_categories` 18,
+`stock_movements` 4, `store_members` 25, `employees` 9) serta `qa` identik 100%
+dengan baseline; `registered_devices` 13 ID identik (hanya pembaruan timestamp
+perangkat QA); `store_activity_log` 213 → 240 (+27 baris append-only: 12 dari
+`shared-register-shift` + 15 dari `employee-multi-branch-access`); `0` akun Auth
+sementara baru dari run ini tertinggal.
