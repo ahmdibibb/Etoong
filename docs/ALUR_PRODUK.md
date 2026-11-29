@@ -94,6 +94,7 @@ Prinsip:
 2. **Perangkat terhubung otomatis** ke cabang saat Owner selesai daftar atau masuk. Pengguna tidak melihat langkah ini.
 3. Data cabang saling terisolasi (stok, transaksi, kas, laporan). Satu laci hanya punya satu shift terbuka; hak akses tetap diperiksa di cabangnya.
 4. **Owner memantau, karyawan menjalankan.** Owner tetap bisa membuka kasir dan berjualan, untuk UMKM yang Owner-nya ikut jaga kasir (keputusan D1).
+5. **Orientasi perangkat tetap.** Di HP seluruh layar hanya portrait (`portraitUp`); di tablet seluruh layar hanya landscape (`landscapeLeft`, `landscapeRight`), tanpa pengecualian rute atau modal.
 
 ---
 

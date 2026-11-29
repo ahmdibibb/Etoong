@@ -8,7 +8,6 @@ import '../../../config/app_access.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../../utils/orientation.dart';
 import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
 import '../../devices/widgets/employee_pin_entry_panel.dart';
@@ -27,8 +26,6 @@ class LockHost extends ConsumerStatefulWidget {
     this.guardRestoredSession = false,
     this.accessCheckFailed = false,
     this.backButtonDispatcher,
-    this.deviceLoginVisible = false,
-    this.wideLayoutVisible = false,
   });
 
   final Widget child;
@@ -37,8 +34,6 @@ class LockHost extends ConsumerStatefulWidget {
   final bool guardRestoredSession;
   final bool accessCheckFailed;
   final BackButtonDispatcher? backButtonDispatcher;
-  final bool deviceLoginVisible;
-  final bool wideLayoutVisible;
 
   @override
   ConsumerState<LockHost> createState() => _LockHostState();
@@ -50,21 +45,9 @@ class _LockHostState extends ConsumerState<LockHost>
   bool _inForeground = true;
   bool _startupUnlocked = false;
   bool _blocksBack = false;
-  bool _landscapeOrientation = false;
   ChildBackButtonDispatcher? _backGuard;
 
   Future<bool> _handleBack() async => _blocksBack;
-
-  void _setLandscapeOrientation(bool landscape) {
-    if (_landscapeOrientation == landscape) return;
-    _landscapeOrientation = landscape;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _landscapeOrientation != landscape) return;
-      unawaited(
-        OrientationPolicy.apply(View.of(context), landscape: landscape),
-      );
-    });
-  }
 
   void _attachBackGuard() {
     final parent = widget.backButtonDispatcher;
@@ -186,9 +169,6 @@ class _LockHostState extends ConsumerState<LockHost>
         restoredLocked ||
         (ref.watch(lockProvider) && (widget.enabled || widget.allowManualLock));
     final accessError = restoredLocked && widget.accessCheckFailed;
-    _setLandscapeOrientation(
-      locked || widget.deviceLoginVisible || widget.wideLayoutVisible,
-    );
     _blocksBack = pending || locked;
     return PopScope(
       canPop: !_blocksBack,

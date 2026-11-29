@@ -298,7 +298,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Selamat datang dan kode pasang mengizinkan lanskap di HP', (
+  testWidgets('rute di HP tidak pernah meminta perubahan orientasi', (
     tester,
   ) async {
     final calls = <MethodCall>[];
@@ -310,23 +310,21 @@ void main() {
         .map((call) => call.arguments)
         .toList();
 
-    for (final path in ['/onboarding', '/device-pair']) {
+    for (final path in [
+      '/onboarding',
+      '/device-pair',
+      '/login',
+      '/device-login',
+    ]) {
       router.go(path);
       await tester.pumpAndSettle();
-      expect(getOrientations().lastOrNull, [
-        'DeviceOrientation.portraitUp',
-        'DeviceOrientation.landscapeLeft',
-        'DeviceOrientation.landscapeRight',
-      ], reason: path);
+      expect(getOrientations(), isEmpty, reason: path);
     }
-    router.go('/login');
-    await tester.pumpAndSettle();
-    expect(getOrientations().last, ['DeviceOrientation.portraitUp']);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'redirect awal dan orientasi login perangkat tidak memicu rebuild berulang',
+    'redirect awal ke login perangkat tidak memicu rebuild berulang atau ganti orientasi',
     (tester) async {
       final token = Completer<String?>();
       final platformCalls = <MethodCall>[];
@@ -358,7 +356,7 @@ void main() {
         platformCalls.where(
           (call) => call.method == 'SystemChrome.setPreferredOrientations',
         ),
-        hasLength(1),
+        isEmpty,
       );
 
       final settledBuilds = builds;

@@ -21,21 +21,28 @@ void main() {
       );
     });
 
-    test('tablet membuka landscape tapi portrait tetap boleh', () {
-      final list = OrientationPolicy.orientationsForSide(800);
-      expect(list.first, DeviceOrientation.landscapeLeft);
-      expect(list, contains(DeviceOrientation.portraitUp));
-      expect(list, isNot(contains(DeviceOrientation.portraitDown)));
+    test('tablet hanya membuka landscape kiri dan kanan tanpa portrait', () {
+      expect(OrientationPolicy.orientationsForSide(800), [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
     });
 
     test('tepat di ambang tablet sudah dianggap tablet', () {
       expect(
         OrientationPolicy.orientationsForSide(AppTheme.kTabletBreakpoint),
-        contains(DeviceOrientation.landscapeRight),
+        [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ],
       );
     });
 
-    test('default tablet adalah landscape', () {
+    test('default ponsel portrait dan default tablet landscape', () {
+      expect(
+        OrientationPolicy.defaultForSide(390),
+        DeviceOrientation.portraitUp,
+      );
       expect(
         OrientationPolicy.defaultForSide(1280),
         DeviceOrientation.landscapeLeft,
@@ -47,6 +54,35 @@ void main() {
       final expected = view.physicalSize.shortestSide / view.devicePixelRatio;
       expect(expected, lessThanOrEqualTo(800.0));
       expect(OrientationPolicy.deviceShortestSide(view), expected);
+    });
+
+    testWidgets('apply mengirim portraitUp untuk HP dan landscape untuk tablet', (
+      tester,
+    ) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <Object?>[];
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setPreferredOrientations') {
+          calls.add(call.arguments);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(tester.view.reset);
+      await OrientationPolicy.apply(tester.view);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      await OrientationPolicy.apply(tester.view);
+
+      expect(calls, [
+        ['DeviceOrientation.portraitUp'],
+        ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight'],
+      ]);
     });
   });
 }

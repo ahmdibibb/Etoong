@@ -2410,3 +2410,37 @@ Tangkapan widget lokal: `.dart_tool/l1-screenshots/header-hp.png` (mode pemilik,
 360×800, skala 2.0) dan `.dart_tool/l1-screenshots/header-tablet.png` (mode kasir,
 1280×800, skala 1.5). Pratinjau menggunakan Segoe UI lokal untuk teks dan ikon
 Material yang dipakai aplikasi. Keduanya memakai data uji.
+
+## Kebijakan orientasi tetap (HP portrait, tablet landscape)
+
+Aturan PO: di HP seluruh fitur hanya `portraitUp`, di tablet seluruh fitur hanya
+`landscapeLeft` dan `landscapeRight`, tanpa pengecualian rute, dialog, bottom
+sheet, atau layar kunci.
+
+- **Implementasi:** `OrientationPolicy.orientationsForSide`
+  (`lib/utils/orientation.dart`) mengembalikan `[portraitUp]` untuk
+  `shortestSide < AppTheme.kTabletBreakpoint` dan `[landscapeLeft,
+  landscapeRight]` untuk tablet. Parameter `landscape` dihapus dari
+  `OrientationPolicy.apply()`, bersama `_landscapeRoute` dan listener rute di
+  `lib/app.dart` serta `_setLandscapeOrientation`, `deviceLoginVisible`, dan
+  `wideLayoutVisible` di `lib/features/lock/widgets/lock_host.dart`.
+  `OrientationPolicy.apply(view)` kini hanya dipanggil sekali dari `lib/main.dart`.
+- **Layar yang sebelumnya bisa landscape di HP dan kini terkunci portrait:**
+  `/device-login`, `/device-pair`, `/onboarding`, `/settings/perangkat`,
+  `/settings/karyawan` (termasuk form detail karyawan), serta overlay layar kunci
+  `LockHost` (`EmployeePinEntryPanel`).
+- **Cabang tata letak berbasis orientasi yang dipertahankan:**
+  - Terjangkau di tablet landscape: `attendance_screen.dart`
+    (`context.isTabletLandscape && context.screenWidth >= 1100`),
+    `product_list_screen.dart` (`context.isTabletLandscape ? 3 : 2`).
+  - Tidak lagi terjangkau di perangkat HP nyata (dipertahankan sebagai pengaman
+    tata letak): `branch_employee_header.dart` (`!context.isTablet &&
+    context.isLandscape`), `pos_screen.dart` (`!isTablet &&
+    context.isLandscape`).
+- **Pengujian:** `test/utils/orientation_test.dart`, `test/config/startup_test.dart`,
+  dan `test/features/devices/lock_host_test.dart` diperbarui mengikuti aturan
+  baru. Test layout HP landscape (`800×360`, `640×320`) dan tablet portrait
+  (`800×1280`) yang sudah ada dipertahankan sebagai pengaman tata letak meski
+  orientasi tersebut tidak lagi bisa dicapai di perangkat nyata. Layar formulir,
+  wizard cabang, kode pasang, dan form karyawan sudah tercakup pada `1280×800`
+  skala `2.0` tanpa overflow.
