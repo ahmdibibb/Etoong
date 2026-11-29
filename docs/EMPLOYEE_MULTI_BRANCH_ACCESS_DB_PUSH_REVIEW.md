@@ -255,7 +255,7 @@ jumlah bucket; jumlah hit pada bucket lama dan kuota Auth tidak diukur.
 | `pk06a` | 9/9 lulus; cleanup dijalankan. |
 | `employee-profile-details` | Lulus a–i; semua hitungan residu yang diperiksa bernilai 0. |
 | `device-pairing-codes` | a–h lulus; i dan j tidak diulang karena tidak berhubungan dengan H6a. |
-| `pk04a` | **10/10 lulus** (28 November 2026, 13:10 WIB); cleanup selesai; nol fixture baru tersisa. |
+| `pk04a` | **10/10 lulus** (29 November 2026, 11:32 WIB; re-run karena log sesi sebelumnya tidak persisten); exit code 0; cleanup selesai; nol fixture baru tersisa. Log: `.dart_tool/h6a-phase-b-regressions/pk04a.log`. |
 | `pk06b` | Tidak dijalankan. |
 
 Fase B tertutup. Smoke a–h dan semua suite regresi di atas lulus; build aplikasi

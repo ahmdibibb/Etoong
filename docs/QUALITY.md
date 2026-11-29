@@ -2094,7 +2094,7 @@ bukan logika multi-cabang).
 | `pk06a` | 9/9 lulus |
 | `employee-profile-details` | Lulus a–i |
 | `device-pairing-codes` | a–h lulus; i dan j tidak diulang |
-| `pk04a` | **10/10 lulus** (28 November 2026, 13:10 WIB, di luar jendela 00:00–07:00); cleanup selesai |
+| `pk04a` | **10/10 lulus** (29 November 2026, 11:32 WIB; re-run karena log sesi sebelumnya tidak persisten; exit code 0); cleanup selesai. Log: `.dart_tool/h6a-phase-b-regressions/pk04a.log` |
 
 Build aplikasi menunggu rilis. Status H6a: **deployed ke Etoong Dev**;
 `implemented` + `verified locally` + hosted smoke + regresi lulus.
@@ -2241,3 +2241,37 @@ Approval: `approve backup dan dry-run H6b`.
 | Smoke `--dry-run` hosted | Lulus baca-saja: fixture toko QA, Pemilik, PIN, dan tipe usaha siap; migration belum tercatat. Tidak ada tulisan. |
 
 Tidak ada `db push`, reset, seed, repair, atau deploy pada tahap ini.
+
+#### H6b Fase B Tahap 3 (disetujui PO, 29 November 2026)
+
+`supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes` menerapkan tepat satu
+migration `20261203000000_phase2_29_branch_wizard_and_catalog_copy.sql` pada
+`Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`). Tidak ada deploy Edge Function.
+
+Verifikasi baca-saja pasca-push (membandingkan kueri `baseline.sql` terhadap
+`D:\Etoong-db-backups\20261128_122819_baseline_h6b\baseline.json`, tersimpan
+sementara di `.dart_tool/h6b_post_push_verify.json`):
+
+- **Riwayat migration:** 42 terapan (`h6b_entries = 1`, terakhir
+  `20261203000000`), lokal dan remote 42/42 cocok tanpa mismatch.
+- **Fungsi publik:** 219 (naik dari 218 di baseline).
+- **`create_branch` (9-arg):** signature
+  `p_name text, p_address text, p_phone text, p_business_type text, p_inventory_enabled boolean, p_province text, p_city text, p_tax_enabled boolean, p_tax_rate numeric`,
+  pemilik `postgres`, `public_execute = false`, `effective_execute` `anon = false`,
+  `authenticated = true`, `postgres = true`, `service_role = true`; ACL
+  `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`
+  identik dengan baseline 5-arg.
+- **`copy_catalog(uuid, uuid)`:** pemilik `postgres`, `public_execute = false`,
+  `effective_execute` `authenticated = true`, `postgres = true`, `anon = false`,
+  `service_role = false`; ACL `{postgres=X/postgres,authenticated=X/postgres}`.
+- **Trigger (`pk08_guard_product_status`, `sync_product_category`):** pemilik
+  `postgres`, `public_execute = false`, `effective_execute` `postgres = true`,
+  `anon = false`, `authenticated = false`, `service_role = false`; ACL
+  `{postgres=X/postgres}` identik dengan baseline.
+- **Sidik jari data dan QA:** seluruh 9 tabel baseline (`stores` 28,
+  `products` 12 termasuk `row_hashes`, `product_categories` 34,
+  `expense_categories` 18, `stock_movements` 4, `store_activity_log` 213,
+  `registered_devices` 13, `store_members` 25, `employees` 9) dan baris QA
+  `QA Laci Bersama` identik 100% (tidak berubah).
+
+Menunggu approval `"approve smoke H6b"` sebelum menjalankan smoke tulis hosted.
