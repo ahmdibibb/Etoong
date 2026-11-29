@@ -1878,7 +1878,7 @@ PK06b dilewati sesuai lingkup regresi. Build aplikasi masih menunggu rilis.
 Build gabungan memakai Etoong Dev (`yxqfxlcduvbfbfyrpvbg`). Tahap 2 otomatis
 selesai; PO menunda uji manual A–K ke UAT setelah L1.
 
-### Hasil otomatis Tahap 2
+#### Hasil otomatis 27 November 2026 (`versionCode 2001 / 4001`)
 
 | Perangkat | APK release | Cold start | Screenshot |
 |---|---|---|---|
@@ -1890,32 +1890,64 @@ dan enam berkas `*-release-*-logcat-summary.json`. Keenam ringkasan mencatat
 0 `setState` saat build, 0 exception, 0 ANR, dan 0 fatal. Angka `TotalTime`
 per run tidak tersimpan di artefak Tahap 2.
 
-- Startup: layar putih Xiaomi tidak muncul lagi pada build release; enam cold
-  start lulus pada dua perangkat.
-- Mode pesawat Xiaomi: tidak berlaku untuk uji pemulihan perangkat terhubung.
-  Xiaomi belum terhubung, dan formulir email bisa tampil tanpa jaringan.
-  Galat saat menekan **Masuk** dalam keadaan offline belum diuji.
+### Build 29 November 2026 (`versionCode 2002 / 4002`, L1 + H5 + H6 + orientasi)
 
-### Daftar periksa UAT setelah L1
+Build `--split-per-abi --build-number=2` dari commit `58a103b` memakai Etoong Dev
+(`yxqfxlcduvbfbfyrpvbg`). Sertifikat penanda tangan SHA-256
+`001dd61d86fc207ad316ba0e60e69a524e4d8a0f1ac26ee6142be4e3469ed92e` cocok dengan
+aplikasi terpasang di kedua perangkat sehingga upgrade dilakukan dengan
+`adb install -r` tanpa uninstall.
 
-Siapkan data uji pada toko selain “QA Laci Bersama”.
-Untuk tiap skenario, cek Xiaomi M2101K7BNY dan Pixel Tablet dalam
-portrait dan landscape dengan font sistem normal, besar, dan terbesar
-(skala teks 1,0 / 1,5 / 2,0). Cek target sentuh minimal 48 dp.
+| Perangkat | APK release | `TotalTime` cold start 3× | Layar detik ke-10 | Ringkasan logcat |
+|---|---|---|---|---|
+| Xiaomi `M2101K7BNY` (`EMBUOBWW8DHYVWCY`) | `versionCode` `2002` (`arm64-v8a`), `lastUpdateTime` `2026-11-29 19:37:03` | `800 ms`, `557 ms`, `556 ms` | **Masuk ke Akun** (email login, `1080×2400` portrait) | `0` `setState` saat build, `0` exception Flutter, `0` `AndroidRuntime`, `0` ANR, `0` fatal |
+| Pixel Tablet (`emulator-5554`) | `versionCode` `4002` (`x86_64`), `lastUpdateTime` `2026-11-29 19:37:04` | `1714 ms`, `1709 ms`, `1651 ms` | Pemilih karyawan `/device-login` (**Laut Meriah** / **Zipzip**, data selamat), namun tampil letterbox portrait (`600×800 dp` di tengah `2560×1600`) | `0` `setState` saat build, `0` exception Flutter, `0` `AndroidRuntime`, `0` ANR, `0` fatal |
+
+- **Temuan blokir di Pixel Tablet (`emulator-5554`):** meskipun layar display
+  tablet berukuran `2560×1600`, `dumpsys activity activities` mencatat
+  `requestedOrientation=SCREEN_ORIENTATION_PORTRAIT`, `areBoundsLetterboxed=true`,
+  `letterboxReason=FIXED_ORIENTATION`, dan `mOverrideConfig` `w600dp h800dp port`
+  (`Rect(680, 0 - 1880, 1600)`). Penyebab yang dicurigai: `OrientationPolicy.apply(view)`
+  dipanggil di `main.dart` sebelum frame pertama saat `view.physicalSize` masih
+  `0×0` (`shortestSide < 600`), sehingga meminta `portraitUp` di tablet.
+- **Mode pesawat:** di Pixel Tablet, cold start offline menampilkan
+  `"Status akun belum dapat dimuat. Periksa koneksi."` + tombol **Coba lagi**
+  (bukan layar putih), dan mengetuk **Coba lagi** setelah online memulihkan
+  layar ke pemilih karyawan `/device-login`. Di Xiaomi, `cmd connectivity
+  airplane-mode` berhasil; cold start offline langsung menampilkan **Masuk ke
+  Akun** (`TotalTime` `567 ms`, karena belum ada token perangkat).
+- **Bukti lokal:** `.dart_tool/device-smoke-2026-11-29/` (`xiaomi-startup-10s.png`,
+  `pixel-tablet-startup-10s.png`, `xiaomi-startup-summary.json`,
+  `pixel-tablet-startup-summary.json`, `pixel-tablet-airplane-10s.png`,
+  `pixel-tablet-recovered.png`, `xiaomi-airplane-10s.png`, `xiaomi-recovered.png`).
+
+### Daftar periksa UAT (skenario A–R)
+
+Siapkan usaha baru khusus UAT dengan email asli (bukan toko “QA Laci Bersama”).
+Cek Xiaomi `M2101K7BNY` (HP portrait) dan Pixel Tablet (tablet landscape) dengan
+font sistem normal, besar, dan terbesar (skala teks 1,0 / 1,5 / 2,0), serta
+target sentuh minimal 48 dp.
 
 | No | Skenario | Perangkat | Orientasi/Font | Langkah | Hasil yang diharapkan | Hasil | Catatan |
 |---|---|---|---|---|---|---|---|
-| A | Setup usaha dan PIN Pemilik | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Setup usaha baru dengan email asli. Buka pemilih karyawan dan masuk sebagai Pemilik dengan PIN 123456. Ulangi masuk untuk memeriksa pengingat. | Perangkat terhubung otomatis dan membuka `/device-login`. Pemilik ada di dropdown, PIN diterima, dan pengingat “PIN Anda masih 123456. Ganti sekarang?” muncul sekali. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| B | Detail karyawan dan izin Manajer | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Buat Kasir dan Manajer dengan posisi, ponsel, dan email kontak. Ubah data, coba NIP duplikat, lalu masuk sebagai Manajer untuk mengubah Kasir dan mencoba mengubah Manajer lain. | NIP otomatis tampil. Perubahan valid tersimpan dan NIP ganda mendapat pesan jelas. Manajer bisa mengubah Kasir. Perubahan pada Manajer lain ditolak. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| C | Pemilih karyawan dan PIN | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Buka layar masuk dan dropdown, amati keypad, lalu masukkan lima PIN salah pada akun uji. | Dropdown berlabel “Pilih Karyawan”, PIN terkirim di digit ke-6, dan baris bawah `C 0 ⌫`. Setelah lima PIN salah tampil “Terkunci. Coba lagi beberapa saat lagi.” | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| D | Buka Kasir dan transaksi tunai | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Coba Buka Kasir lewat popup satu ketuk dan modal input manual. Lakukan jual tunai, kas masuk, kas keluar, dan catat pengeluaran. | Kedua cara Buka Kasir berfungsi. Penjualan tunai dan setiap mutasi kas tercatat. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| E | Pergantian Kasir pada laci bersama | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Kasir A buka laci dan kunci layar. Kasir B masuk, coba jual, tutup laci lewat panel, lalu buka laci atas namanya. | B hanya ditawari Tutup Kasir dan penjualan tertahan. Panel tampil sebagai dialog tengah di tablet dan halaman penuh di HP. B dapat membuka laci sendiri setelah laci A ditutup. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| F | Keluar Kasir dan keadaan offline | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Saat laci terbuka, coba Keluar Kasir. Ulangi saat offline. | Keluar Kasir mensyaratkan laci ditutup. Saat offline aplikasi menawarkan Kunci layar. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| G | Kunci otomatis | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Atur kunci otomatis ke 1 menit, diamkan, lalu buka dengan PIN orang yang sama. | Aplikasi terkunci setelah 1 menit dan terbuka dengan PIN yang benar. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| H | Pengaturan dan menu Keluar | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Bandingkan Pengaturan saat masuk sebagai Pemilik, Manajer, dan Kasir. | Pengaturan › Keluar hanya terlihat untuk Pemilik. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| I | Tata letak dan target sentuh | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Periksa seluruh layar A–H di keenam kombinasi. | Tata letak bebas overflow dan teks terpotong. Semua target sentuh minimal 48 dp. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| J | UAT.T7 waktu masuk sampai POS | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Saat ganti karyawan, ukur lima kali dari digit PIN ke-6 sampai POS siap. Jika muncul “terlalu banyak percobaan”, catat jam dan jumlah login sebelumnya. | Lima waktu tercatat. Pesan pembatasan percobaan dicatat untuk pemeriksaan kuota GoTrue di OPS-ROLLOUT.T2. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
-| K | Kelancaran, ukuran, dan memori | Xiaomi + Pixel Tablet | Portrait/landscape × 3 font | Gunakan aplikasi 10 menit. Catat kelancaran, ukuran aplikasi terpasang, dan memori dari `adb shell dumpsys meminfo com.etoong.etoong`. | Ketiga pengamatan tercatat untuk kedua perangkat. | Ditunda ke UAT setelah L1 (PO, 27 Nov 2026) | |
+| A | Setup usaha dan PIN Pemilik | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Setup usaha baru dengan email asli. Buka pemilih karyawan dan masuk sebagai Pemilik dengan PIN 123456. Ulangi masuk untuk memeriksa pengingat. | Perangkat terhubung otomatis dan membuka `/device-login`. Pemilik ada di dropdown, PIN diterima, dan pengingat “PIN Anda masih 123456. Ganti sekarang?” muncul sekali. | | |
+| B | Detail karyawan dan izin Manajer | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Buat Kasir dan Manajer dengan posisi, ponsel, dan email kontak. Ubah data, uji NIP ganda, lalu masuk sebagai Manajer untuk mengubah Kasir dan mencoba mengubah Manajer lain. | NIP otomatis tampil. Perubahan valid tersimpan dan NIP ganda mendapat pesan jelas. Manajer bisa mengubah Kasir. Perubahan pada Manajer lain ditolak. | | |
+| C | Pemilih karyawan dan PIN | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Buka layar masuk dan dropdown, amati keypad, lalu masukkan lima PIN salah pada akun uji. | Dropdown berlabel “Pilih Karyawan”, PIN terkirim di digit ke-6, dan baris bawah `C 0 ⌫`. Setelah lima PIN salah tampil “Terkunci. Coba lagi beberapa saat lagi.” | | |
+| D | Buka Kasir dan transaksi tunai | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Coba Buka Kasir lewat popup satu ketuk dan modal input manual. Lakukan jual tunai, kas masuk, kas keluar, dan catat pengeluaran. | Kedua cara Buka Kasir berfungsi. Penjualan tunai dan setiap mutasi kas tercatat. | | |
+| E | Laci bersama | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Kasir A buka laci dan kunci layar. Kasir B masuk, coba jual, tutup laci lewat panel, lalu buka laci atas namanya. | Kasir B hanya ditawari Tutup Kasir dan tidak bisa jual; B menutup lewat panel besar (tablet dialog tengah, HP halaman penuh), lalu membuka laci atas namanya. | | |
+| F | Keluar Kasir dan offline | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Saat laci terbuka, coba Keluar Kasir. Ulangi saat offline. | Keluar Kasir wajib menutup laci dulu; saat offline tersedia Kunci layar. | | |
+| G | Kunci otomatis | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Atur kunci otomatis ke 1 menit, diamkan, lalu buka dengan PIN orang yang sama. | Aplikasi terkunci setelah 1 menit dan terbuka dengan PIN orang yang sama. | | |
+| H | Menu Keluar | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Bandingkan Pengaturan › Keluar saat masuk sebagai Pemilik, Manajer, dan Kasir. | Pengaturan › Keluar hanya terlihat untuk Pemilik. | | |
+| I | Tata letak | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Periksa semua layar A–H pada seluruh kombinasi. | Semua layar A–H tanpa overflow atau teks terpotong; target sentuh ≥ 48 dp. | | |
+| J | UAT.T7 waktu masuk ke POS | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Saat ganti karyawan, ukur lima kali dari digit PIN ke-6 sampai POS siap. Jika muncul pembatasan percobaan, catat jam dan jumlah login sebelumnya. | Lima waktu tercatat. Pesan pembatasan dicatat sebagai pemeriksaan kuota GoTrue (bukan bug aplikasi). | | |
+| K | Kelancaran, ukuran, dan memori | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Gunakan aplikasi 10 menit. Catat kelancaran, ukuran aplikasi terpasang, dan `adb shell dumpsys meminfo com.etoong.etoong`. | Ketiga pengamatan tercatat untuk kedua perangkat. | | |
+| L | L1 tujuan masuk | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Masuk PIN sebagai Pemilik, Manajer, Kasir, Gudang, Staf; uji buka kunci dan akses Beranda. | Pemilik & Manajer ke Beranda dengan tombol “Buka Kasir POS”; Kasir ke POS; Gudang & Staf ke Produk. Buka kunci mempertahankan rute. Menu Beranda tetap bisa dibuka Kasir. | | |
+| M | L1 header | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Periksa strip di Beranda, POS, Produk, Laporan, Pengaturan; ketuk gembok dan cek nama panjang pada font terbesar. | Strip “Nama cabang - Nama karyawan” dan gembok tampil di semua layar utama; gembok mengunci; nama panjang terpotong rapi di HP font terbesar; tidak ada gembok ganda di POS. | | |
+| N | L1 mode kasir dan mode pemilik | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Di tablet bertoken cek drawer dan `/branches`. Di HP Pemilik tekan “Lewati untuk sekarang” di “Hubungkan perangkat ini”, cek menu Cabang dan ketuk nama cabang di header. | Di tablet bertoken tidak ada menu Cabang, blok Cabang aktif, atau akses `/branches`. Di HP Pemilik mode pemilik, menu Cabang ada dan nama cabang di header membuka halaman Cabang. | | |
+| O | H5 kode pasang | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Pemilik buat kode di Pengaturan › Perangkat (kata sandi); di perangkat lain pilih “Punya kode pasang?” dan masukkan kode; uji kode terpakai dan kode dicabut. | Kode muncul sekali; perangkat terhubung dan masuk ke Pilih Karyawan + PIN; kode yang sudah dipakai atau dicabut ditolak. | | |
+| P | H6a Kasir dua cabang | Xiaomi + Pixel Tablet (2 cabang berbeda) | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Tugaskan Kasir ke dua cabang; Kasir masuk PIN di perangkat cabang A lalu perangkat cabang B; lalu cabut akses salah satu cabang. | Sesi di A terputus saat masuk di B (K24); akses ke cabang yang dicabut hilang (K25). | | |
+| Q | H6b wizard cabang | Xiaomi (mode pemilik) + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Pemilik buat cabang baru lewat wizard 3 langkah, salin produk dari cabang lain, centang karyawan, lalu ketuk “Pasang tablet”; uji juga putus jaringan saat salin katalog lalu coba lagi. | Produk tersalin dengan stok mulai 0; karyawan tertugaskan; “Pasang tablet” membuka kode pasang cabang baru; gagal salin dapat dicoba lagi. | | |
+| R | Orientasi tetap | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Di Xiaomi buka semua layar utama, layar masuk PIN, layar kunci, kode pasang, onboarding, daftar karyawan lalu putar HP. Di tablet buka POS, Beranda, layar masuk, layar kunci lalu putar tegak. | Xiaomi selalu tetap portrait; tablet selalu landscape dan tidak berubah saat diputar tegak. | | |
 
 ### Temuan kosmetik build
 
