@@ -12,6 +12,7 @@ Dokumentasi aktif Etoong dibatasi menjadi satu file per topik. Dokumen lama per 
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Arsitektur aplikasi, model tenant/cabang, keamanan, data flow, dan offline-first |
 | [ROADMAP.md](ROADMAP.md) | Master plan sinkronisasi dan urutan implementasi berikutnya |
 | [DATABASE.md](DATABASE.md) | Struktur Supabase, migration, deployment, backup, dan recovery |
+| [CLIENT_ROLLOUT_RUNBOOK.md](CLIENT_ROLLOUT_RUNBOOK.md) | Bootstrap database, Edge/Auth, penandatanganan Android, verifikasi, dan pemulihan per klien |
 | [QUALITY.md](QUALITY.md) | Quality gates, test commands, UAT, dan aturan klaim kelulusan |
 | [HISTORY.md](HISTORY.md) | Ringkasan Phase 0 sampai Phase 3 dan riwayat hosted staging |
 | [SESSION_MEMORY.md](SESSION_MEMORY.md) | Handoff percakapan, kondisi terakhir, keputusan, dan langkah berikutnya |
