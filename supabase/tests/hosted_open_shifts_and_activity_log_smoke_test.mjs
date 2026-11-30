@@ -246,31 +246,36 @@ function remember(auth, userId) {
   return jwt;
 }
 
-function loginBuckets(store, device, ipKey) {
+function loginBuckets(store, devices, ipKey) {
   return cli(`SELECT kind, key, window_seconds, window_start, count
     FROM public.security_rate_limits WHERE
     (kind='store' AND key=${literal(uuid(store))}) OR
-    (kind='device' AND key=${literal(uuid(device))}) OR
+    (kind='device' AND key IN (${idList(devices)})) OR
     (kind='ip' AND key=${ipKey ? literal(ipKey) : 'NULL'})`);
 }
 
-function startLoginBudget(store, device) {
+function startLoginBudget(store, devices) {
   const ip = process.env.H6B_SMOKE_CLIENT_IP;
   const ipKey = ip ? sha256(`${store}|${ip}`).slice(0, 32) : null;
   const resources = readRunState(runId).resources;
   record({ resources: { ...resources, ipKeys: ipKey ? [ipKey] : [] } });
-  const before = loginBuckets(store, device, ipKey);
+  const before = loginBuckets(store, devices, ipKey);
   check(before.length === 0, 'Bucket login cabang/perangkat sementara belum kosong.');
   check(plannedLogins < loginLimits[300] && plannedLogins < loginLimits[3600], 'Rencana login melampaui jatah.');
   return ipKey;
 }
 
-function verifyLoginBudget(ipKey, store, device) {
-  const rows = loginBuckets(store, device, ipKey);
+function verifyLoginBudget(ipKey, store, devices) {
+  const rows = loginBuckets(store, devices, ipKey);
   record({ buckets: rows.map(({ count, ...row }) => row) });
-  for (const [kind, seconds] of [['store', 300], ['store', 3600], ['device', 300], ...(ipKey ? [['ip', 300], ['ip', 3600]] : [])]) {
+  for (const [kind, seconds] of [['store', 300], ['store', 3600], ...(ipKey ? [['ip', 300], ['ip', 3600]] : [])]) {
     const hits = rows.filter((r) => r.kind === kind && r.window_seconds === seconds).reduce((s, r) => s + r.count, 0);
     check(hits === plannedLogins, `Bucket ${kind}/${seconds}: ${hits} hit, diharapkan ${plannedLogins}.`);
+  }
+  for (const devId of devices) {
+    const hits = rows.filter((r) => r.kind === 'device' && r.window_seconds === 300 && r.key === devId)
+      .reduce((s, r) => s + r.count, 0);
+    check(hits === 1, `Bucket device/300 (${devId}): ${hits} hit, diharapkan 1.`);
   }
 }
 
@@ -302,12 +307,17 @@ async function exercise(qa, anon, state) {
   const branchB = await createBranch(branchLabels[1]);
   await switchBranch(branchA);
 
-  const token = randomBytes(32).toString('base64url');
-  const dev = ok(await rpc(owner, 'register_device', {
-    p_name: prefixOf(runId), p_token_hash: sha256(token),
-  }), 'register_device');
-  const device = uuid(dev.device_id);
-  record({ devices: [device] });
+  const makeDevice = async (suffix) => {
+    const tok = randomBytes(32).toString('base64url');
+    const dev = ok(await rpc(owner, 'register_device', {
+      p_name: `${prefixOf(runId)} ${suffix}`, p_token_hash: sha256(tok),
+    }), `register_device ${suffix}`);
+    return { id: uuid(dev.device_id), token: tok };
+  };
+  const devMgr = await makeDevice('dev-mgr');
+  const devCash = await makeDevice('dev-cash');
+  const deviceIds = [devMgr.id, devCash.id];
+  record({ devices: deviceIds });
 
   const userIds = {};
   for (const [index, role] of ['manager', 'cashier'].entries()) {
@@ -322,14 +332,14 @@ async function exercise(qa, anon, state) {
     userIds[role] = uuid(row?.user_id);
   }
 
-  const budget = startLoginBudget(branchA, device);
+  const budget = startLoginBudget(branchA, deviceIds);
   const manager = remember(ok(await edge('device-login', {
-    device_token: token, employee_id: userIds.manager, pin: '123456',
+    device_token: devMgr.token, employee_id: userIds.manager, pin: '123456',
   }), 'device-login manager'), userIds.manager);
   const cashier = remember(ok(await edge('device-login', {
-    device_token: token, employee_id: userIds.cashier, pin: '123456',
+    device_token: devCash.token, employee_id: userIds.cashier, pin: '123456',
   }), 'device-login cashier'), userIds.cashier);
-  verifyLoginBudget(budget, branchA, device);
+  verifyLoginBudget(budget, branchA, deviceIds);
 
   const regA1 = uuid(cli(`SELECT id FROM public.registers WHERE store_id='${branchA}' AND code='REG-01'`)[0]?.id);
   const regA2 = uuid(ok(await rpc(owner, 'create_register', { p_code: 'REG-02', p_name: 'Laci Dua QA' }), 'create_register REG-02').id);
@@ -462,8 +472,9 @@ function cleanup() {
     AND id<>'${fixture.store}' AND name IN (${names})`;
   const foundBranches = cli(`SELECT id FROM public.stores WHERE ${branchScope}`).map(({ id }) => uuid(id));
   const branchIds = idList([...new Set([...resources.branches, ...foundBranches])]);
+  const deviceNames = [prefixOf(runId), `${prefixOf(runId)} dev-mgr`, `${prefixOf(runId)} dev-cash`].map(literal).join(',');
   const foundDevices = cli(`SELECT id FROM public.registered_devices
-    WHERE store_id IN (${branchIds}) AND name=${literal(prefixOf(runId))}`).map(({ id }) => uuid(id));
+    WHERE store_id IN (${branchIds}) AND name IN (${deviceNames})`).map(({ id }) => uuid(id));
   const deviceIds = idList([...new Set([...state.devices, ...foundDevices])]);
   const employeeIds = idList(state.employees);
   const emails = state.employees.map((id) => literal(`emp-${uuid(id)}@etoong.internal`)).join(',');
@@ -486,7 +497,7 @@ function cleanup() {
   BEGIN
     IF EXISTS (SELECT FROM public.stores WHERE id IN (${branchIds}) AND NOT (${branchScope}))
       OR EXISTS (SELECT FROM public.registered_devices WHERE id IN (${deviceIds})
-        AND NOT (store_id IN (${branchIds}) AND name=${literal(prefixOf(runId))}))
+        AND NOT (store_id IN (${branchIds}) AND name IN (${deviceNames})))
       OR EXISTS (SELECT FROM auth.users WHERE id IN (${userIds}) AND NOT (${userScope}))
       OR EXISTS (SELECT FROM public.employees WHERE id IN (${employeeIds}) AND NOT (store_id IN (${branchIds})))
     THEN RAISE EXCEPTION 'Fixture cleanup di luar lingkup'; END IF;
@@ -497,6 +508,7 @@ function cleanup() {
     DELETE FROM public.registered_device_sessions WHERE session_id IN (${sessionIds}) OR device_id IN (${deviceIds});
     DELETE FROM public.pin_proofs WHERE id IN (${proofIds}) AND user_id='${fixture.owner}';
     DELETE FROM public.security_rate_limits WHERE ${bucketScope};
+    DELETE FROM public.rpc_idempotency WHERE store_id IN (${branchIds});
     DELETE FROM public.cash_shifts WHERE store_id IN (${branchIds});
     DELETE FROM public.employees WHERE id IN (${employeeIds}) AND store_id IN (${branchIds});
     DELETE FROM auth.users WHERE id IN (${userIds}) AND (${userScope});
@@ -508,6 +520,7 @@ function cleanup() {
 
   const [remaining] = cli(`SELECT
     (SELECT count(*)::int FROM public.stores WHERE ${branchScope}) AS branches,
+    (SELECT count(*)::int FROM public.rpc_idempotency WHERE store_id IN (${branchIds})) AS idempotency,
     (SELECT count(*)::int FROM public.cash_shifts WHERE store_id IN (${branchIds})) AS shifts,
     (SELECT count(*)::int FROM public.registers WHERE store_id IN (${branchIds})) AS registers,
     (SELECT count(*)::int FROM public.store_activity_log WHERE store_id IN (${branchIds})) AS audit,
@@ -551,14 +564,22 @@ try {
           branches: [], proofs: [], shifts: [], ipKeys: [], users: [],
         },
       });
+      let exerciseErr;
       try {
         await exercise(qa, anon, readRunState(runId));
+      } catch (error) {
+        exerciseErr = error;
+        throw error;
       } finally {
         try {
           cleanup();
         } catch (error) {
           console.error(`Cleanup dapat diulang dengan --cleanup-run=${runId}.`);
-          throw error;
+          if (exerciseErr) {
+            console.error(`Cleanup error: ${error instanceof SmokeError ? error.message : 'gagal'}`);
+          } else {
+            throw error;
+          }
         }
       }
     }
