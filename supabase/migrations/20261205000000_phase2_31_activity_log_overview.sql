@@ -18,7 +18,8 @@ CREATE FUNCTION public.list_activity_log(
   p_actions           TEXT[]      DEFAULT NULL,
   p_before_created_at TIMESTAMPTZ DEFAULT NULL,
   p_before_id         UUID        DEFAULT NULL,
-  p_limit             INTEGER     DEFAULT 50
+  p_limit             INTEGER     DEFAULT 50,
+  p_exclude_actions   TEXT[]      DEFAULT NULL
 )
 RETURNS TABLE (
   id          UUID,
@@ -110,13 +111,19 @@ BEGIN
     sal.created_at
   FROM public.store_activity_log sal
   JOIN public.stores s ON s.id = sal.store_id
-  LEFT JOIN public.employees e
-         ON e.user_id = sal.actor_id
-        AND e.organization_id = s.organization_id
+  LEFT JOIN LATERAL (
+    SELECT emp.name
+    FROM public.employees emp
+    WHERE emp.user_id = sal.actor_id
+      AND emp.organization_id = s.organization_id
+    ORDER BY emp.is_active DESC, emp.created_at DESC, emp.id DESC
+    LIMIT 1
+  ) e ON TRUE
   LEFT JOIN public.profiles p ON p.id = sal.actor_id
   WHERE sal.store_id = ANY(v_allowed)
     AND (p_actor_id IS NULL OR sal.actor_id = p_actor_id)
     AND (p_actions  IS NULL OR sal.action   = ANY(p_actions))
+    AND (p_exclude_actions IS NULL OR NOT (sal.action = ANY(p_exclude_actions)))
     AND (
           p_before_created_at IS NULL
           OR (sal.created_at, sal.id) < (p_before_created_at, p_before_id)
@@ -126,7 +133,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPTZ, UUID, INTEGER)
+REVOKE ALL ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPTZ, UUID, INTEGER, TEXT[])
   FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPTZ, UUID, INTEGER)
+GRANT EXECUTE ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPTZ, UUID, INTEGER, TEXT[])
   TO authenticated;

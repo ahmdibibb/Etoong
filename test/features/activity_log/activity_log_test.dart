@@ -26,6 +26,7 @@ class _LogCall {
     this.storeIds,
     this.actorId,
     this.actions,
+    this.excludeActions,
     this.beforeCreatedAt,
     this.beforeId,
     this.limit,
@@ -34,6 +35,7 @@ class _LogCall {
   final List<String>? storeIds;
   final String? actorId;
   final List<String>? actions;
+  final List<String>? excludeActions;
   final DateTime? beforeCreatedAt;
   final String? beforeId;
   final int? limit;
@@ -50,6 +52,7 @@ class _StubActivityLogRepo extends ActivityLogRepository {
     List<String>? storeIds,
     String? actorId,
     List<String>? actions,
+    List<String>? excludeActions,
     DateTime? beforeCreatedAt,
     String? beforeId,
     int limit = 50,
@@ -58,6 +61,7 @@ class _StubActivityLogRepo extends ActivityLogRepository {
       storeIds: storeIds,
       actorId: actorId,
       actions: actions,
+      excludeActions: excludeActions,
       beforeCreatedAt: beforeCreatedAt,
       beforeId: beforeId,
       limit: limit,
@@ -507,6 +511,77 @@ void main() {
         find.text('Anda tidak memiliki izin untuk melihat log aktivitas.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('L4.T5: filter Lainnya menyaring di server dan tetap menampilkan baris lama', (
+      tester,
+    ) async {
+      final serverRows = [
+        for (var i = 0; i < 50; i++)
+          _entry(
+            id: 'known-$i',
+            action: 'branch.created',
+            createdAt: DateTime.utc(2026, 11, 30, 12).subtract(Duration(minutes: i)),
+          ),
+        _entry(
+          id: 'cashier-1',
+          action: 'shift.opened',
+          createdAt: DateTime.utc(2026, 11, 29, 9),
+        ),
+        _entry(
+          id: 'other-1',
+          action: 'custom.unknown_event',
+          createdAt: DateTime.utc(2026, 11, 29, 8),
+        ),
+        _entry(
+          id: 'other-2',
+          action: 'legacy.custom_event',
+          createdAt: DateTime.utc(2026, 11, 29, 7),
+        ),
+      ];
+
+      final repo = _StubActivityLogRepo((call) async {
+        final filtered = serverRows.where((e) {
+          if (call.actions != null && !call.actions!.contains(e.action)) {
+            return false;
+          }
+          if (call.excludeActions != null &&
+              call.excludeActions!.contains(e.action)) {
+            return false;
+          }
+          return true;
+        });
+        return filtered.take(call.limit ?? 50).toList();
+      });
+
+      final container = await _pumpScreen(tester, repository: repo);
+
+      // Pilih Lainnya saja -> actions null, excludeActions berisi semua aksi terpetakan.
+      await tester.tap(find.widgetWithText(FilterChip, 'Lainnya'));
+      await tester.pumpAndSettle();
+
+      expect(repo.calls.last.actions, isNull);
+      expect(repo.calls.last.excludeActions, isNotNull);
+      expect(repo.calls.last.excludeActions, contains('shift.opened'));
+      expect(repo.calls.last.excludeActions, contains('branch.created'));
+      final stateOtherOnly = container.read(activityLogProvider);
+      expect(
+        stateOtherOnly.items.map((e) => e.id).toList(),
+        ['other-1', 'other-2'],
+      );
+
+      // Tambah Kasir dan laci bersama Lainnya -> actions null,
+      // excludeActions hanya aksi terpetakan di luar Kasir dan laci.
+      await tester.tap(find.widgetWithText(FilterChip, 'Kasir dan laci'));
+      await tester.pumpAndSettle();
+
+      expect(repo.calls.last.actions, isNull);
+      expect(repo.calls.last.excludeActions, isNotNull);
+      expect(repo.calls.last.excludeActions, isNot(contains('shift.opened')));
+      expect(repo.calls.last.excludeActions, contains('branch.created'));
+      final stateBoth = container.read(activityLogProvider);
+      expect(stateBoth.items.any((e) => e.id == 'other-1'), isTrue);
+      expect(stateBoth.items.any((e) => e.action == 'shift.opened'), isTrue);
     });
   });
 }

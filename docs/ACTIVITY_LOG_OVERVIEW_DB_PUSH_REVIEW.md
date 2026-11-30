@@ -4,16 +4,16 @@ Fase A lokal. Fase B menunggu review dan persetujuan PO.
 
 Migration forward-only: [`20261205000000_phase2_31_activity_log_overview.sql`](../supabase/migrations/20261205000000_phase2_31_activity_log_overview.sql).
 
-SHA-256: `11DF103621FBD0ECF672293156C20E31E84AFBA7D4210AF536525463908D7744`.
+SHA-256: `53C35764E7BC0327C8DE5A73EAF0D9D7E1DE131AD9CBBDCE2FFD7E2EE44A9534`.
 
 ## Objek dan akses
 
 | Objek | Perubahan |
 |---|---|
-| `public.list_activity_log(uuid[], uuid, text[], timestamptz, uuid, integer)` | `STABLE SECURITY DEFINER`, `search_path = pg_catalog, public`, bahasa PL/pgSQL; `EXECUTE` hanya `authenticated` di antara peran API (`REVOKE ALL` dari `PUBLIC`, `anon`, `service_role`). Memanggil `private_assert_session_active()` dan menolak `auth.uid() IS NULL` dengan `42501`. |
+| `public.list_activity_log(uuid[], uuid, text[], timestamptz, uuid, integer, text[])` | `STABLE SECURITY DEFINER`, `search_path = pg_catalog, public`, bahasa PL/pgSQL; `EXECUTE` hanya `authenticated` di antara peran API (`REVOKE ALL` dari `PUBLIC`, `anon`, `service_role`). Memanggil `private_assert_session_active()` dan menolak `auth.uid() IS NULL` dengan `42501`. Parameter ketujuh `p_exclude_actions TEXT[] DEFAULT NULL` (L4.T5) menyaring pengecualian aksi terpetakan di server sehingga filter *Lainnya* tetap menjaring aksi lama/tak terpetakan pada halaman pertama. |
 | Cakupan cabang | Cabang aktif dalam `current_organization_id()` tempat pemanggil memiliki izin `reports.view` (`private_has_store_permission`). Bila `p_store_ids` diisi, diiriskan dengan cabang berizin; ID asing, tidak berizin, atau lintas organisasi diabaikan diam-diam. `NULL` memuat semua cabang berizin. |
 | Paginasi keyset & batas | `p_before_created_at` dan `p_before_id` wajib diisi bersama atau keduanya `NULL` (jika tidak lengkap, `22023`). Kondisi `(sal.created_at, sal.id) < (p_before_created_at, p_before_id)`, urut `created_at DESC, id DESC`. `p_limit` dirapikan ke rentang `1..100`, `NULL` memakai `50`. |
-| Kolom & nama pelaku | Mengembalikan `id, store_id, store_name, actor_id, actor_name, action, target_type, target_id, detail, created_at`. `actor_name` memakai `employees.name` (bila tanpa `@`) lalu `profiles.full_name` (bila tanpa `@`); email tidak pernah dikembalikan. Read-only (tanpa mutasi tabel). |
+| Kolom & nama pelaku | Mengembalikan `id, store_id, store_name, actor_id, actor_name, action, target_type, target_id, detail, created_at`. `actor_name` diambil via `LEFT JOIN LATERAL` satu baris dari `employees` (prioritas `is_active DESC, created_at DESC, id DESC LIMIT 1`, L4.T6) lalu `profiles.full_name`, keduanya dengan nama berisi `@` diabaikan agar email tidak pernah dikembalikan serta bebas duplikasi baris/kerusakan kursor keyset. Read-only (tanpa mutasi tabel). |
 | Grant tabel `store_activity_log` | Tidak ada perubahan grant atau RLS pada `store_activity_log`. |
 
 ## Audit payload `detail` di migration yang ada

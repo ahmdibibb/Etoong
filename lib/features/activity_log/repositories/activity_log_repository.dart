@@ -14,6 +14,7 @@ class ActivityLogRepository {
     List<String>? storeIds,
     String? actorId,
     List<String>? actions,
+    List<String>? excludeActions,
     DateTime? beforeCreatedAt,
     String? beforeId,
     int limit = 50,
@@ -27,6 +28,7 @@ class ActivityLogRepository {
         'p_before_created_at': beforeCreatedAt?.toUtc().toIso8601String(),
         'p_before_id': beforeId,
         'p_limit': limit,
+        'p_exclude_actions': excludeActions,
       },
     );
     return (rows as List)

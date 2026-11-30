@@ -34,10 +34,11 @@ const list = (opts = {}) => {
     beforeCreatedAt = null,
     beforeId = null,
     limit = null,
+    excludeActions = null,
   } = opts;
   return db.query(
-    `SELECT * FROM public.list_activity_log($1,$2,$3,$4,$5,$6)`,
-    [storeIds, actorId, actions, beforeCreatedAt, beforeId, limit],
+    `SELECT * FROM public.list_activity_log($1,$2,$3,$4,$5,$6,$7)`,
+    [storeIds, actorId, actions, beforeCreatedAt, beforeId, limit, excludeActions],
   ).then((r) => r.rows);
 };
 
@@ -96,7 +97,7 @@ test('list_activity_log hanya dapat dieksekusi authenticated', async () => {
   const { rows } = await db.query(`
     SELECT role, has_function_privilege(
       role,
-      'public.list_activity_log(uuid[],uuid,text[],timestamptz,uuid,integer)',
+      'public.list_activity_log(uuid[],uuid,text[],timestamptz,uuid,integer,text[])',
       'EXECUTE'
     ) AS allowed
     FROM unnest(ARRAY['anon','authenticated','service_role']) AS roles(role)
@@ -367,5 +368,101 @@ test('kolom hasil lengkap', async () => {
   const cols = Object.keys(rows[0]);
   for (const col of ['id','store_id','store_name','actor_id','actor_name','action','target_type','target_id','detail','created_at']) {
     assert.ok(cols.includes(col), `kolom ${col} ada`);
+  }
+});
+
+// ─── L4.T5: p_exclude_actions untuk filter "Lainnya" ──────────────────────────
+test('L4.T5: p_exclude_actions mengembalikan aksi Lainnya di halaman pertama walau ada 60 baris dikenal lebih baru', async () => {
+  const orgT5 = await seedStore(db, { suffix: '35' });
+  for (let i = 0; i < 3; i++) {
+    await db.query(
+      `INSERT INTO public.store_activity_log (store_id, actor_id, action, detail, created_at)
+       VALUES ($1, $2, $3, '{}'::jsonb, $4)`,
+      [orgT5.store, orgT5.owner, `custom.unknown_${i}`, new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString()],
+    );
+  }
+  for (let i = 0; i < 60; i++) {
+    await db.query(
+      `INSERT INTO public.store_activity_log (store_id, actor_id, action, detail, created_at)
+       VALUES ($1, $2, 'shift.opened', '{}'::jsonb, $3)`,
+      [orgT5.store, orgT5.owner, new Date(Date.UTC(2026, 10, 1, 2, 0, i)).toISOString()],
+    );
+  }
+
+  const withoutExclude = await asUser(orgT5.owner, () => list({ limit: 50 }));
+  assert.equal(withoutExclude.length, 50);
+  assert.ok(withoutExclude.every((r) => r.action === 'shift.opened'));
+
+  const onlyOther = await asUser(orgT5.owner, () =>
+    list({ excludeActions: ['shift.opened'], limit: 50 }),
+  );
+  assert.equal(onlyOther.length, 3);
+  assert.deepEqual(
+    onlyOther.map((r) => r.action),
+    ['custom.unknown_2', 'custom.unknown_1', 'custom.unknown_0'],
+  );
+
+  // Kombinasi p_actions + p_exclude_actions
+  const combined = await asUser(orgT5.owner, () =>
+    list({
+      actions: ['shift.opened', 'custom.unknown_1'],
+      excludeActions: ['shift.opened'],
+      limit: 50,
+    }),
+  );
+  assert.equal(combined.length, 1);
+  assert.equal(combined[0].action, 'custom.unknown_1');
+});
+
+// ─── L4.T6: Tidak ada baris ganda saat pelaku punya 2 baris employees ─────────
+test('L4.T6: pelaku dengan 2 baris employees tidak menggandakan baris log dan paginasi keyset tetap utuh', async () => {
+  const orgT6 = await seedStore(db, { suffix: '36' });
+  await db.exec(`ALTER TABLE public.employees DROP CONSTRAINT IF EXISTS employees_user_id_key`);
+  try {
+    await db.query(
+      `INSERT INTO public.employees (name, store_id, user_id, organization_id, is_active, created_at)
+       SELECT 'Budi Lama', s.id, $1, s.organization_id, FALSE, '2026-01-01T00:00:00Z'
+       FROM public.stores s WHERE s.id = $2`,
+      [orgT6.manager, orgT6.store],
+    );
+    await db.query(
+      `INSERT INTO public.employees (name, store_id, user_id, organization_id, is_active, created_at)
+       SELECT 'Budi Aktif', s.id, $1, s.organization_id, TRUE, '2026-02-01T00:00:00Z'
+       FROM public.stores s WHERE s.id = $2`,
+      [orgT6.manager, orgT6.store],
+    );
+    for (let i = 0; i < 3; i++) {
+      await db.query(
+        `INSERT INTO public.store_activity_log (store_id, actor_id, action, detail, created_at)
+         VALUES ($1, $2, 'shift.closed', '{}'::jsonb, $3)`,
+        [orgT6.store, orgT6.manager, new Date(Date.UTC(2026, 10, 2, 0, i)).toISOString()],
+      );
+    }
+
+    const all = await asUser(orgT6.owner, () => list({ actorId: orgT6.manager }));
+    assert.equal(all.length, 3, 'harus tepat 3 baris, bukan 6');
+    assert.ok(all.every((r) => r.actor_name === 'Budi Aktif'));
+
+    const page1 = await asUser(orgT6.owner, () =>
+      list({ actorId: orgT6.manager, limit: 2 }),
+    );
+    assert.equal(page1.length, 2);
+
+    const page2 = await asUser(orgT6.owner, () =>
+      list({
+        actorId: orgT6.manager,
+        beforeCreatedAt: page1[1].created_at,
+        beforeId: page1[1].id,
+        limit: 2,
+      }),
+    );
+    assert.equal(page2.length, 1);
+
+    const ids = [...page1, ...page2].map((r) => r.id);
+    assert.equal(new Set(ids).size, 3);
+    assert.deepEqual(ids, all.map((r) => r.id));
+  } finally {
+    await db.query(`DELETE FROM public.employees WHERE user_id = $1 AND is_active = FALSE`, [orgT6.manager]);
+    await db.exec(`ALTER TABLE public.employees ADD CONSTRAINT employees_user_id_key UNIQUE (user_id)`);
   }
 });

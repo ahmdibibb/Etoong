@@ -138,17 +138,33 @@ ActivityFilterGroup filterGroupForAction(String action) {
   return _actionGroupMap[action] ?? ActivityFilterGroup.other;
 }
 
-/// Mengembalikan daftar kode aksi server bila seluruh pilihan berasal dari
-/// 5 kelompok terdefinisi. Mengembalikan `null` bila kosong atau mencakup
-/// `Lainnya` (agar aksi sistem & aksi baru ikut terjaring).
-List<String>? actionsForFilterGroups(Set<ActivityFilterGroup> groups) {
-  if (groups.isEmpty || groups.contains(ActivityFilterGroup.other)) {
-    return null;
+/// Mengembalikan filter aksi server `(actions, excludeActions)` untuk
+/// kelompok filter [groups] (L4.T5):
+/// - kosong -> `(null, null)` (tanpa filter jenis)
+/// - `Lainnya` tidak terpilih -> `actions = semua aksi terpetakan milik kelompok terpilih`, `excludeActions = null`
+/// - `Lainnya` terpilih -> `actions = null`, `excludeActions = semua aksi terpetakan di luar kelompok terpilih`
+({List<String>? actions, List<String>? excludeActions}) actionFilterForGroups(
+  Set<ActivityFilterGroup> groups,
+) {
+  if (groups.isEmpty) {
+    return (actions: null, excludeActions: null);
   }
-  return [
-    for (final entry in _actionGroupMap.entries)
-      if (groups.contains(entry.value)) entry.key,
-  ];
+  if (!groups.contains(ActivityFilterGroup.other)) {
+    return (
+      actions: [
+        for (final entry in _actionGroupMap.entries)
+          if (groups.contains(entry.value)) entry.key,
+      ],
+      excludeActions: null,
+    );
+  }
+  return (
+    actions: null,
+    excludeActions: [
+      for (final entry in _actionGroupMap.entries)
+        if (!groups.contains(entry.value)) entry.key,
+    ],
+  );
 }
 
 /// Label Indonesia aman untuk aksi log aktivitas (K37).

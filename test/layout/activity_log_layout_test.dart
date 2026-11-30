@@ -27,6 +27,7 @@ class _LayoutRepo extends ActivityLogRepository {
     List<String>? storeIds,
     String? actorId,
     List<String>? actions,
+    List<String>? excludeActions,
     DateTime? beforeCreatedAt,
     String? beforeId,
     int limit = 50,
@@ -184,6 +185,55 @@ void main() {
           },
         );
       }
+    }
+  }
+
+  for (final size in viewports) {
+    for (final scale in scales) {
+      testWidgets(
+        'ActivityLog filter Lainnya ${size.width.toInt()}x${size.height.toInt()} skala $scale',
+        (tester) async {
+          await _pumpLayout(
+            tester,
+            size: size,
+            scale: scale,
+            rows: [
+              ActivityLogEntry(
+                id: 'other-layout',
+                storeId: 'store-a',
+                storeName: 'Cabang Pusat Jalan Merdeka Panjang',
+                actorId: null,
+                actorName: null,
+                action: 'custom.system_event',
+                detail: const {'k': 'v'},
+                createdAt: now,
+              ),
+            ],
+          );
+
+          final otherChip = find.widgetWithText(FilterChip, 'Lainnya');
+          await tester.ensureVisible(otherChip);
+          await tester.pumpAndSettle();
+          await tester.tap(otherChip);
+          await tester.pumpAndSettle();
+
+          await tester.scrollUntilVisible(
+            find.text('Aktivitas sistem'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Aktivitas sistem'), findsOneWidget);
+          for (final chip in tester.widgetList<FilterChip>(
+            find.byType(FilterChip),
+          )) {
+            final box = tester.getSize(find.byWidget(chip));
+            expect(box.width, greaterThanOrEqualTo(48));
+            expect(box.height, greaterThanOrEqualTo(48));
+          }
+        },
+      );
     }
   }
 }

@@ -28,7 +28,7 @@ typedef ActivityLogScope = ({String userId, int epoch, String? deviceStoreId});
 ///   memanggil RPC lintas cabang (`null`).
 final activityLogScopeProvider = Provider.autoDispose<ActivityLogScope?>((ref) {
   if (!ref.watch(canProvider(Perm.reportsView))) return null;
-  final isOwner = ref.watch(isOwnerProvider);
+  final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
   final cashierMode = ref.watch(cashierModeProvider);
   if (!isOwner && cashierMode == null) return null;
   final userId = ref.watch(currentUserIdProvider);
@@ -229,7 +229,7 @@ class ActivityLogNotifier extends Notifier<ActivityLogState> {
     final storeIds = scope.deviceStoreId != null
         ? [scope.deviceStoreId!]
         : (selectedStore != null ? [selectedStore] : null);
-    final actions = actionsForFilterGroups(state.selectedGroups);
+    final filter = actionFilterForGroups(state.selectedGroups);
 
     try {
       final raw = await ref
@@ -237,7 +237,8 @@ class ActivityLogNotifier extends Notifier<ActivityLogState> {
           .fetchActivityLog(
             storeIds: storeIds,
             actorId: state.selectedActorId,
-            actions: actions,
+            actions: filter.actions,
+            excludeActions: filter.excludeActions,
             beforeCreatedAt: append ? _cursorCreatedAt : null,
             beforeId: append ? _cursorId : null,
             limit: pageSize,
@@ -253,13 +254,7 @@ class ActivityLogNotifier extends Notifier<ActivityLogState> {
         _cursorId = raw.last.id;
       }
 
-      final visible = state.selectedGroups.contains(ActivityFilterGroup.other)
-          ? raw
-                .where((entry) => state.selectedGroups.contains(entry.group))
-                .toList()
-          : raw;
-
-      final combined = append ? _dedupMerge(state.items, visible) : visible;
+      final combined = append ? _dedupMerge(state.items, raw) : raw;
       state = state.copyWith(
         items: combined,
         isLoading: false,
