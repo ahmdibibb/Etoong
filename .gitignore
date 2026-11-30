@@ -51,6 +51,13 @@ android/app/build/
 .env.*
 *.env.local
 
+# Android signing
+android/key.properties
+android/*.jks
+android/*.keystore
+*.jks
+*.keystore
+
 # Supabase CLI local state (project ref, linked project, pooler URL)
 supabase/.temp/
 supabase/tests/supabase/.temp/
