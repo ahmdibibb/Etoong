@@ -99,7 +99,7 @@ final ticketDiscountProvider =
     );
 
 /// Total yang harus dibayar untuk tiket aktif, sudah termasuk diskon & pajak.
-final ticketTotalsProvider = Provider<TicketTotals>((ref) {
+final ticketTotalsProvider = Provider.autoDispose<TicketTotals>((ref) {
   final subtotal = ref.watch(cartTotalProvider);
   final discount = ref.watch(ticketDiscountProvider);
   final settings = ref.watch(

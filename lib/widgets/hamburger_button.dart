@@ -12,7 +12,7 @@ void openAppDrawer(BuildContext context) {
     scaffold.openDrawer();
     return;
   }
-  MainShell.openDrawer();
+  MainShell.openDrawerOf(context);
 }
 
 /// Tombol Hamburger Menu modern dengan indikator badge jika ada item di keranjang.

@@ -22,7 +22,7 @@ class BranchEmployeeHeader extends ConsumerWidget {
     final employeeName =
         ref.watch(profileProvider).asData?.value?.fullName.trim() ?? '';
     final cashierMode = ref.watch(cashierModeProvider);
-    final isOwner = ref.watch(isOwnerProvider);
+    final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
     final canOpenBranches =
         (cashierMode == false || isOwner) &&
         (ref

@@ -34,7 +34,7 @@ class _BranchManagementScreenState
   Widget build(BuildContext context) {
     final branchesAsync = ref.watch(branchesProvider);
     final cashierMode = ref.watch(cashierModeProvider);
-    final isOwner = ref.watch(isOwnerProvider);
+    final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
     final tokenReadFailed = ref.watch(deviceTokenProvider).hasError;
 
     return Scaffold(

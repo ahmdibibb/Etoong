@@ -53,7 +53,7 @@ class AppDrawer extends ConsumerWidget {
     final cartCount = ref.watch(cartProvider).length;
     final branchesAsync = ref.watch(branchesProvider);
     final cashierMode = ref.watch(cashierModeProvider);
-    final isOwner = ref.watch(isOwnerProvider);
+    final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
     final activeBranchName = (cashierMode == false || isOwner)
         ? ref.watch(activeBranchNameProvider)
         : null;

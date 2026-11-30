@@ -6,7 +6,7 @@ import 'auth_provider.dart';
 import 'auth_epoch_provider.dart';
 import 'product_provider.dart';
 
-final blockedCartProductIdsProvider = Provider<Set<String>>((ref) {
+final blockedCartProductIdsProvider = Provider.autoDispose<Set<String>>((ref) {
   final inactive = ref.watch(inactiveProductIdsProvider);
   return {
     for (final item in ref.watch(cartProvider))
@@ -93,13 +93,13 @@ final cartProvider = NotifierProvider<CartNotifier, List<CartItem>>(
 );
 
 // Total cart amount
-final cartTotalProvider = Provider<int>((ref) {
+final cartTotalProvider = Provider.autoDispose<int>((ref) {
   final cart = ref.watch(cartProvider);
   return cart.fold(0, (sum, item) => sum + item.subtotal);
 });
 
 // Total cart items count
-final cartItemCountProvider = Provider<int>((ref) {
+final cartItemCountProvider = Provider.autoDispose<int>((ref) {
   final cart = ref.watch(cartProvider);
   return cart.fold(0, (sum, item) => sum + item.quantity);
 });

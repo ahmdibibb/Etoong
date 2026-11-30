@@ -89,7 +89,7 @@ final checkoutProductRejectionsProvider =
       CheckoutProductRejections.new,
     );
 
-final activeProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
+final activeProductsProvider = Provider.autoDispose<AsyncValue<List<Product>>>((ref) {
   final rejected = ref.watch(checkoutProductRejectionsProvider);
   return ref
       .watch(productsProvider)
@@ -102,7 +102,7 @@ final activeProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
       );
 });
 
-final inactiveProductIdsProvider = Provider<Set<String>>((ref) {
+final inactiveProductIdsProvider = Provider.autoDispose<Set<String>>((ref) {
   final products = ref.watch(productsProvider).value ?? const <Product>[];
   return {
     ...ref.watch(checkoutProductRejectionsProvider),
@@ -126,7 +126,7 @@ List<MapEntry<String, String>> categoryOptions(
   return options.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
 }
 
-final productCountProvider = Provider<AsyncValue<int>>((ref) {
+final productCountProvider = Provider.autoDispose<AsyncValue<int>>((ref) {
   return ref
       .watch(activeProductsProvider)
       .whenData((products) => products.length);
@@ -206,7 +206,7 @@ final posSearchQueryProvider = NotifierProvider<SearchQueryNotifier, String>(
   SearchQueryNotifier.new,
 );
 
-final filteredProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
+final filteredProductsProvider = Provider.autoDispose<AsyncValue<List<Product>>>((ref) {
   final productsAsync = ref.watch(activeProductsProvider);
   final category = ref.watch(posCategoryProvider);
   final query = ref.watch(posSearchQueryProvider).toLowerCase();

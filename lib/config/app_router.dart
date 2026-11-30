@@ -138,10 +138,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, _) =>
             homeRouteFor(ref.read(storeAccessProvider).requireValue),
       ),
-      GoRoute(path: '/auth-loading', builder: (_, _) => const _LoadingScreen()),
+      GoRoute(
+        path: '/auth-loading',
+        pageBuilder: (_, _) => const NoTransitionPage(child: _LoadingScreen()),
+      ),
       GoRoute(
         path: '/permission-loading',
-        builder: (_, _) => const PermissionGateScreen.loading(),
+        pageBuilder: (_, _) =>
+            const NoTransitionPage(child: PermissionGateScreen.loading()),
       ),
       GoRoute(
         path: '/permission-error',
@@ -200,7 +204,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SetupCompleteScreen(),
       ),
       ShellRoute(
-        builder: (_, _, child) => MainShell(child: child),
+        pageBuilder: (_, _, child) =>
+            NoTransitionPage(child: MainShell(child: child)),
         routes: [
           GoRoute(
             path: '/dashboard',

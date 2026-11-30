@@ -13,31 +13,42 @@ import '../widgets/branch_employee_header.dart';
 /// Siklus refresh izin bukan milik shell: `PermissionRefreshHost` di atas
 /// `MaterialApp.router` yang memilikinya, karena banyak rute berizin berada di
 /// luar `ShellRoute`.
-class MainShell extends StatelessWidget {
+class MainShell extends StatefulWidget {
   final Widget child;
 
   const MainShell({super.key, required this.child});
 
-  /// Key global untuk mengakses Scaffold dan mengontrol Drawer dari mana saja
-  static final GlobalKey<ScaffoldState> scaffoldKey =
-      GlobalKey<ScaffoldState>();
-
-  /// Buka sidebar drawer
-  static void openDrawer() {
-    scaffoldKey.currentState?.openDrawer();
+  /// Buka sidebar drawer milik `MainShell` terdekat dari [context].
+  static void openDrawerOf(BuildContext context) {
+    context
+        .findAncestorStateOfType<_MainShellState>()
+        ?._scaffoldKey
+        .currentState
+        ?.openDrawer();
   }
 
-  /// Tutup sidebar drawer
-  static void closeDrawer() {
-    scaffoldKey.currentState?.closeDrawer();
+  /// Tutup sidebar drawer milik `MainShell` terdekat dari [context].
+  static void closeDrawerOf(BuildContext context) {
+    context
+        .findAncestorStateOfType<_MainShellState>()
+        ?._scaffoldKey
+        .currentState
+        ?.closeDrawer();
   }
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
 
     return Scaffold(
-      key: MainShell.scaffoldKey,
+      key: _scaffoldKey,
       backgroundColor: AppColors.bg,
       drawer: AppDrawer(currentRoute: location),
       drawerEdgeDragWidth: 40.0,
@@ -49,7 +60,7 @@ class MainShell extends StatelessWidget {
               builder: (context) => MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: child,
+                child: widget.child,
               ),
             ),
           ),

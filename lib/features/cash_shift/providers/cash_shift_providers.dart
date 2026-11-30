@@ -28,7 +28,7 @@ final openShiftsScopeProvider = Provider.autoDispose<OpenShiftsScope?>((ref) {
       !ref.watch(canProvider(Perm.shiftManage))) {
     return null;
   }
-  final isOwner = ref.watch(isOwnerProvider);
+  final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
   final cashierMode = ref.watch(cashierModeProvider);
   // K35 final: Pemilik memuat lintas cabang di mode kasir maupun belum diketahui.
   if (!isOwner && cashierMode == null) return null;
