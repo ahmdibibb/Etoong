@@ -83,17 +83,17 @@ Karena `idx_store_activity_log_store (store_id, created_at DESC)` sudah memenuhi
 
 ## Fase B gabungan `20261204000000` + `20261205000000`
 
-Tahap B0 (persiapan lokal, tanpa menyentuh `Etoong Dev`). Keduanya belum diterapkan ke hosted (`schema_migrations` terakhir di `Etoong Dev` masih `20261203000000`, 42 baris).
+Pada baseline sebelum push, `Etoong Dev` memiliki 42 entri migration, dengan versi terakhir `20261203000000`. Kedua migration diterapkan pada 30 November 2026; lihat bukti Fase B di bawah.
 
 | Migration | Berkas | SHA-256 |
 |---|---|---|
 | L2 + L3 (`phase2_30`) | [`20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql`](../supabase/migrations/20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql) | `14FDDB2D4D014D56992A71509152066AE35CA051D1EB90C130BEA436474E5649` |
 | L4 (`phase2_31`) | [`20261205000000_phase2_31_activity_log_overview.sql`](../supabase/migrations/20261205000000_phase2_31_activity_log_overview.sql) | `53C35764E7BC0327C8DE5A73EAF0D9D7E1DE131AD9CBBDCE2FFD7E2EE44A9534` |
 
-### Hitungan yang diharapkan
+### Hitungan pasca-push
 
 - Riwayat migration hosted (`supabase_migrations.schema_migrations`): **`42 -> 44`** baris, versi terakhir **`20261205000000`**.
-- Objek skema publik (dibandingkan read-only terhadap `build:fresh` bila dicek tanpa tulis): **`43` tabel publik** dan **`222` fungsi publik**.
+- Etoong Dev: **43 tabel publik, 221 nama fungsi unik, 222 definisi fungsi**. `build:fresh`: **43 tabel publik, 222 nama fungsi unik**.
 - Edge Function baru: **tidak ada** (tidak ada deploy Edge Function pada paket gabungan ini).
 
 ### Urutan tahap eksekusi (masing-masing butuh approval tertulis PO terpisah)
@@ -125,8 +125,8 @@ Tahap B0 (persiapan lokal, tanpa menyentuh `Etoong Dev`). Keduanya belum diterap
      ```
    - Lalu jalankan suite regresi hosted berikut:
      - `test:hosted:pk06c`, `test:hosted:shared-register-shift`, `test:hosted:h2`, `test:hosted:h3`, `test:hosted:h1`, `test:hosted:pk06a`, `test:hosted:employee-profile-details`, `test:hosted:employee-multi-branch-access`, `test:hosted:branch-wizard-catalog-copy`, dan `test:hosted:pk04a`.
-     - **`pk06b` tidak dijalankan** dan **signup publik dengan WhatsApp tidak diuji otomatis di hosted** karena jalur signup Auth mengirim email konfirmasi nyata serta terbentur batas laju Auth GoTrue (`pk06b`). Katalog `profiles.whatsapp`, `profiles_whatsapp_format`, dan `private_normalize_indonesian_phone` diperiksa pada butir `a` skrip smoke; pengujian signup nyata dilakukan manual pada UAT skenario B dan Q.
-     - **`pk04a` hanya dijalankan di luar `00:00–07:00 WIB`** (karena pergeseran tanggal UTC/Jakarta).
+     - **`pk06b` tidak dijalankan** dan **signup publik dengan WhatsApp tidak diuji otomatis di hosted** karena jalur signup Auth mengirim email konfirmasi nyata serta terbentur batas laju Auth GoTrue (`pk06b`). Katalog `profiles.whatsapp`, `profiles_whatsapp_format`, dan `private_normalize_indonesian_phone` diperiksa pada butir `a` skrip smoke; pengujian signup nyata dialihkan ke UAT B/Q/T.
+     - **`pk04a` dijalankan hanya dengan approval tertulis, pada 07:00–23:30 WIB** (tes memakai tanggal UTC, sementara policy absensi memakai tanggal Jakarta).
 
 ### Risiko, rollback, dan urutan rilis
 
@@ -156,7 +156,7 @@ Persetujuan tertulis PO diterima untuk `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`): `s
 - **Smoke baru `test:hosted:open-shifts-activity-log`:**
   - `--dry-run`: PASS butir `a` + `PASS dry-run baca-saja: migrated=["20261204000000","20261205000000"]`.
   - Percobaan 1 (`run=b76e53d4-6dc7-4deb-a713-d0e5432d33ba`) gagal di butir `b` & `cleanup` karena dua bug skrip uji (pemakaian 1 perangkat bersama untuk Manajer & Kasir mencabut sesi Manajer saat Kasir login, dan `DO $cleanup$` belum menghapus `public.rpc_idempotency` sebelum `cash_shifts`). Skrip diperbaiki sekali (2 perangkat terpisah `dev-mgr`/`dev-cash` + hapus `rpc_idempotency`), lalu `b76e53d4` dibersihkan dengan `--cleanup-run` (`0` residu, `owner_restored=1`).
-  - Percobaan 2 (`run=fb0a6df2-d5db-4bde-a694-860e635418a7`, exit `0`): PASS `a`, PASS `b` (`is_stale=true` SKIP: tidak ada shift hari sebelumnya Asia/Jakarta tanpa memutar jam; dicakup PGlite), PASS `c`, SKIP `d` (signup publik WhatsApp tidak dijalankan di hosted karena email konfirmasi & batas laju Auth; dicakup butir `a` & UAT B/Q), PASS `e` (`{"audit":0,"auth_sessions":0,"auth_users":0,"branches":0,"buckets":0,"device_sessions":0,"devices":0,"employees":0,"idempotency":0,"ledger":0,"pin_proofs":0,"registers":0,"shifts":0}; owner_restored=1`).
+  - Percobaan 2 (`run=fb0a6df2-d5db-4bde-a694-860e635418a7`, exit `0`): PASS `a`, PASS `b` (`is_stale=true` SKIP: tidak ada shift hari sebelumnya Asia/Jakarta; dicakup PGlite dan dicek di UAT W bila ada shift hari sebelumnya), PASS `c`, SKIP `d` (signup publik WhatsApp dialihkan ke UAT B/Q/T karena email konfirmasi dan batas laju Auth), PASS `e` (`{"audit":0,"auth_sessions":0,"auth_users":0,"branches":0,"buckets":0,"device_sessions":0,"devices":0,"employees":0,"idempotency":0,"ledger":0,"pin_proofs":0,"registers":0,"shifts":0}; owner_restored=1`).
 - **Regresi hosted berurutan (cleanup per suite):**
   1. `test:hosted:pk06c` (`mx3fuj01f2b5f6`): `9/9` lulus, cleanup selesai.
   2. `test:hosted:shared-register-shift` (`H3R-13d80d1c-1a8e-4fec-aa7e-61f3d268d0bb`): `9/9` (`a–i`) lulus; residu append-only sesuai rancangan (`ledger: 8`, `transactions: 1`).
@@ -167,5 +167,45 @@ Persetujuan tertulis PO diterima untuk `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`): `s
   7. `test:hosted:employee-profile-details` (`575786a1-e24e-4e45-9bbd-0651cf4c521d`): `9/9` (`a–i`) lulus; sisa cleanup `0`.
   8. `test:hosted:employee-multi-branch-access` (`9c4a32ab-b7b0-41a0-8b1b-99593d901513`): `a–h` + `g2` (`dua cabang hidup 0/5`, `500/40P01 2/5`) lulus; sisa cleanup `0`, audit residu cabang A `15`.
   9. `test:hosted:branch-wizard-catalog-copy` (`53042c89-c97e-4cf7-b44e-1361c069d2f9`): `a–h` (`SKIP guard sesama Pemilik lintas usaha: fixture tidak tersedia; dicakup PGlite`) lulus; sisa cleanup `0`, `owner_restored: 1`.
-  10. `test:hosted:pk04a`: **ditunda** — pengecekan WIB pada `2026-11-30 23:37:42 +07:00` di luar jendela `07:00–23:30 WIB` (`pk04a ditunda (jendela 00:00-07:00 WIB, bug tanggal UTC)`).
-- **Rekonsiliasi baca-saja akhir:** `schema_migrations=44` (`20261205000000`), `profiles=47`, `stores=28`, `organizations=27`, `employees=12`, `pin_proofs=28`, `registered_devices=14`, `cash_shifts=27`, semua prefiks QA sementara (`stores`, `devices`, `employees`, `auth.users`, `cash_shifts`, `rpc_idempotency`) `= 0`, `qa_laci_owner_restored=4`.
+  10. `pk04a` belum dijalankan. Pada 30 November, pengecekan `23:37:42 WIB` di luar jendela `07:00–23:30 WIB`. Pada penutupan paket, approval tertulis PO belum diberikan.
+- **Rekonsiliasi baca-saja akhir:** `schema_migrations=44` (`20261205000000`), `profiles=47`, `stores=28`, `organizations=27`, `employees=12`, `pin_proofs=28`, `registered_devices=14`, `cash_shifts=27`, semua prefiks QA sementara (`stores`, `devices`, `employees`, `auth.users`, `cash_shifts`, `rpc_idempotency`) `= 0`. Catatan lama juga memuat `qa_laci_owner_restored=4`; SQL asal angka itu belum ditemukan.
+
+### Pemeriksaan profil QA
+
+Skrip smoke menghitung satu profil Pemilik yang kembali ke toko fixture. Ini subkueri persis dari pemeriksaan cleanup; skrip mengisi `fixture.owner` dan `fixture.store`:
+
+```sql
+(SELECT count(*)::int FROM public.profiles WHERE id='${fixture.owner}' AND store_id='${fixture.store}') AS owner_restored
+```
+
+Backup lokal sebelum push sudah memuat **4 profil** dengan `store_id` toko
+aktif `QA Laci Bersama` yang siap onboarding, dan hanya **1 profil** setelah
+ditambah filter `profiles.id = stores.owner_id`. Padanan SQL untuk hitungan
+yang dicek pada berkas backup lokal:
+
+```sql
+SELECT count(*)::int AS profiles_at_store,
+       count(*) FILTER (WHERE p.id = s.owner_id)::int AS owner_at_store
+FROM public.profiles p
+JOIN public.stores s ON s.id = p.store_id
+WHERE s.name = 'QA Laci Bersama' AND s.is_active AND s.onboarding_state = 'ready';
+```
+
+Angka 4 dapat muncul dari hitungan seluruh profil toko. Kecocokan ini belum
+membuktikan bahwa rekonsiliasi akhir memakai filter itu. Smoke sendiri
+mencatat `owner_restored=1` dan nol residu fixture sementara.
+
+### Drift legacy hosted vs fresh
+
+Pasca-push 30 November 2026, Etoong Dev memiliki 43 tabel publik, 221 nama
+fungsi unik, dan 222 definisi fungsi karena overload historis
+`convert_held_order_to_sale`. Build fresh memiliki 43 tabel publik dan 222 nama
+fungsi unik. Objek legacy di luar migration aktif:
+
+- Hanya fresh: `set_store_id_from_profile` (`supabase/archive/legacy_sql/`)
+  dan `update_updated_at_column` (`supabase/schema.sql:59–70`).
+- Hanya hosted: `set_products_store_id`.
+
+Tabel `products` di hosted tidak memiliki trigger `set_products_updated_at`,
+sehingga `updated_at` tidak otomatis berubah saat produk diedit. Dampak ke
+aplikasi belum dinilai.

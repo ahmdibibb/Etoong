@@ -1967,6 +1967,22 @@ target sentuh minimal 48 dp.
 | Q | H6b wizard cabang | Xiaomi (mode pemilik) + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Pemilik buat cabang baru lewat wizard 3 langkah, salin produk dari cabang lain, centang karyawan, lalu ketuk “Pasang tablet”; uji juga putus jaringan saat salin katalog lalu coba lagi. | Produk tersalin dengan stok mulai 0; karyawan tertugaskan; “Pasang tablet” membuka kode pasang cabang baru; gagal salin dapat dicoba lagi. | | |
 | R | Orientasi tetap | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Di Xiaomi buka semua layar utama, layar masuk PIN, layar kunci, kode pasang, onboarding, daftar karyawan lalu putar HP. Di tablet buka POS, Beranda, layar masuk, layar kunci lalu putar tegak. | Xiaomi selalu tetap portrait; tablet selalu landscape dan tidak berubah saat diputar tegak. | | |
 
+#### Putaran 2 (build 4)
+
+Build 4 terpasang di Xiaomi (`versionCode` 2004, ARM64) pada 1 Desember 2026.
+ADB mengonfirmasi versi terpasang; hasil UAT perangkat masih menunggu PO.
+Skenario B, G, I, J, K, O, dan Q dari daftar di atas tetap wajib. Ulangi S, V,
+W, dan X di Pixel Tablet setelah emulator pulih.
+
+| Skenario | Perangkat | Kombinasi | Langkah | Hasil yang diharapkan | Hasil PO | Catatan |
+|---|---|---|---|---|---|---|
+| S: Layar hitam saat ganti karyawan | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ganti Pemilik, Manajer, dan Kasir sedikitnya 10 kali melalui layar kunci dan Keluar Kasir. Uji kedua pilihan pengingat PIN bawaan: **Ganti** dan **Nanti**. | Layar tidak pernah hitam. Setelah pengingat selesai, Pemilik dan Manajer masuk ke Beranda; Kasir masuk ke POS. | | Uji ulang bug L1.T8. |
+| T: Daftar dengan WhatsApp | Xiaomi | HP portrait × 3 font | Daftar dengan nomor `08…`, `+62…`, lalu nomor salah format. Periksa field Nama Lengkap dan teks persetujuan syarat serta privasi. | Nomor valid tersimpan; nomor salah ditolak. Tidak ada pengisian Nama Lengkap kedua atau tautan pada teks persetujuan. | | L3.T3 menunggu teks dan URL dari PO. |
+| U: Keranjang dan daftar produk | Xiaomi | HP portrait × 3 font | Isi keranjang, lalu pindah POS → Beranda → Produk → POS. Amati daftar produk saat dibuka kembali. | Isi keranjang tetap. Daftar produk tampil segera tanpa berkedip. | | Regresi L1.T8. |
+| V: Pemilik di perangkat bertoken | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Di perangkat bertoken, masuk sebagai Pemilik, buka menu Cabang dan wizard buat cabang, lalu pilih **Gunakan cabang** untuk cabang selain cabang perangkat. Di perangkat yang sama, masuk sebagai Manajer dan Kasir. | Pemilik bisa memakai menu dan wizard Cabang serta berpindah cabang. Header menampilkan **Bukan cabang perangkat**. Manajer dan Kasir tidak melihat menu Cabang. | | Uji ulang N dan P untuk akses Pemilik (K35 final). |
+| W: Kartu Laci terbuka | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Dengan laci terbuka, bandingkan Beranda Pemilik, Manajer, dan Kasir. Jika ada shift dari hari sebelumnya, cek penandanya. Tutup semua laci dan buka kembali Beranda. | Pemilik dan Manajer melihat kartu per cabang berizin dengan tautan **Tutup Kasir**, tanpa nominal. Shift dari hari sebelumnya ditandai bila ada. Kasir tidak melihat kartu; kartu hilang setelah semua laci ditutup. | | L2. |
+| X: Log Aktivitas | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Buka dan tutup laci, tambah karyawan, ganti PIN, dan void transaksi. Cek menu tiap peran serta entri yang memakai PIN bawaan. Coba filter keenam kelompok, cabang, dan pelaku. Uji muat lagi dengan lebih dari 50 entri, hasil kosong, dan mode offline. | Menu tampil untuk Pemilik dan Manajer; Kasir tidak melihatnya. Aksi tampil dengan nama pelaku dan badge **PIN bawaan** bila relevan. JSON, PIN, kode, dan email tidak tampil. Keenam kelompok, termasuk **Lainnya**, serta filter cabang dan pelaku bekerja. Halaman berikutnya dapat dimuat setelah 50 entri. Kondisi kosong dan offline tampil jelas. | | L4. |
+
 ### Temuan kosmetik build
 
 - Flutter memperingatkan aset font `packages/cupertino_icons/CupertinoIcons`
@@ -2247,8 +2263,8 @@ tampil tanpa `.0`.
 Perlindungan cabang ganda memakai hasil baca ulang pada saat retry.
 RPC server belum memiliki kunci idempotensi untuk pembuatan outlet maupun
 mekanisme merge penugasan atomik dengan perubahan dari perangkat lain.
-Rilis Flutter menunggu Fase B migration H6b-a. Verifikasi ini memakai widget
-test lokal, bukan perangkat fisik atau smoke hosted.
+Fase B H6b-a selesai dan wizard ikut build 4. Verifikasi Flutter di bagian ini
+memakai tes widget lokal; UAT perangkat putaran 2 masih menunggu.
 
 ### H6b-b persiapan Fase B (lokal, 28 November 2026)
 
@@ -2608,7 +2624,8 @@ Perubahan test lama:
 
 Persetujuan tertulis PO diterima untuk `yxqfxlcduvbfbfyrpvbg`. Urutan `backup_staging.ps1` (`20261130_200534`, `checksums.sha256` `A8D9D5139AB9B22D8A304783D0031612CAFA8AB2B75A4A1AADFE7E5056019738`), dry-run, `supabase db push` tepat dua migration (`20261204000000` + `20261205000000`), verifikasi katalog baca-saja (`44` riwayat, `43` tabel, `222` definisi fungsi / `221` nama unik, `37` policy, `49` trigger, `handle_new_user` MD5 `253461ee19fc0a46150e527e9bd225c9`), smoke baru (`run=fb0a6df2` setelah 1 perbaikan bug perangkat & cleanup `rpc_idempotency` di skrip smoke + cleanup run `b76e53d4`), dan regresi berurutan selesai bersih:
 
-- `test:hosted:open-shifts-activity-log` (`fb0a6df2`): PASS `a`, `b`, `c`, `e` (`0` residu, `owner_restored=1`); SKIP `b.is_stale` (tanpa memutar jam; dicakup PGlite) & `d` (signup publik Auth; diuji UAT B/Q).
+- `test:hosted:open-shifts-activity-log` (`fb0a6df2`): PASS `a`, `b`, `c`, `e` (`0` residu, `owner_restored=1`); SKIP `b.is_stale` (dicakup PGlite; cek di UAT W jika ada shift dari hari sebelumnya) dan `d` (signup publik Auth; dialihkan ke UAT B/Q/T).
 - Regresi hosted (`9/10` suite berjalan lulus dengan cleanup bersih; append-only `shared-register-shift` menyisakan `ledger=8, transactions=1` sesuai rancangan dan `employee-multi-branch-access` menyisakan `audit=15` cabang A): `pk06c` (`9/9`), `shared-register-shift` (`9/9`), `h2` (`7/7`), `h3` (`6/6`), `h1` (`7/7`), `pk06a` (`9/9`), `employee-profile-details` (`9/9`), `employee-multi-branch-access` (`a–h` + `g2`), `branch-wizard-catalog-copy` (`a–h`, `SKIP guard lintas usaha`).
-- `test:hosted:pk04a` **ditunda** (`2026-11-30 23:37:42 +07:00`, `pk04a ditunda (jendela 00:00-07:00 WIB, bug tanggal UTC)`).
-- Rekonsiliasi baca-saja akhir: semua prefiks QA sementara `0`; baseline `QA Laci Bersama` utuh. Detail & hash ada di [`ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md`](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md).
+- `pk04a` belum dijalankan. Pada 30 November pengecekan pukul 23:37 WIB berada di luar jendela 07:00–23:30 WIB. Pada penutupan paket, approval tertulis PO belum diberikan.
+- Rekonsiliasi baca-saja akhir: semua prefiks QA sementara `0`. Backup pra-push mencatat 4 profil di toko QA dan 1 profil Pemilik di toko itu. SQL untuk angka akhir `qa_laci_owner_restored=4` belum ditemukan; smoke menghitung profil Pemilik dengan filter `id` dan `store_id` dan mengembalikan `1`. Lihat [Pemeriksaan profil QA](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md#pemeriksaan-profil-qa).
+- [Drift legacy hosted vs fresh](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md#drift-legacy-hosted-vs-fresh): pasca-push, Etoong Dev memiliki 43 tabel publik dan 221 nama fungsi unik (222 definisi karena overload historis `convert_held_order_to_sale`); build fresh memiliki 43 tabel publik dan 222 nama fungsi unik. Trigger `set_products_updated_at` tidak ada di hosted; dampak ke aplikasi belum dinilai.
