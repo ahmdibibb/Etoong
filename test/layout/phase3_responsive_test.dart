@@ -7,7 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
+import 'package:etoong/features/cash_shift/models/open_shift_overview.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
+import 'package:etoong/features/cash_shift/repositories/cash_shift_repository.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/rekap_kas/models/daily_summary.dart';
 import 'package:etoong/features/rekap_kas/providers/rekap_kas_providers.dart';
 import 'package:etoong/models/cart_item.dart';
@@ -322,6 +325,28 @@ class _FakeSettingsNotifier extends SettingsNotifier {
   );
 }
 
+class _OpenShiftsRepository extends CashShiftRepository {
+  int loads = 0;
+
+  @override
+  Future<List<OpenShiftOverview>> fetchOpenShifts(
+    List<String>? storeIds,
+  ) async {
+    loads++;
+    return [
+      OpenShiftOverview.fromJson({
+        'store_id': 'st1',
+        'store_name': 'Cabang Utama',
+        'register_name': 'Laci depan',
+        'shift_id': 'shift-1',
+        'opener_name': 'Pembuka uji',
+        'opened_at': '2026-12-04T16:59:00Z',
+        'is_stale': true,
+      }),
+    ];
+  }
+}
+
 Future<void> _pumpWidgetWithViewport({
   required WidgetTester tester,
   required Widget widget,
@@ -331,6 +356,8 @@ Future<void> _pumpWidgetWithViewport({
   bool registerOpen = true,
   String posUser = 'kasir-a',
   bool? canClose,
+  _OpenShiftsRepository? openShifts,
+  String profileName = 'Ahmad Kasir',
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -343,8 +370,13 @@ Future<void> _pumpWidgetWithViewport({
       overrides: [
         currentUserProvider.overrideWithValue(null),
         currentUserIdProvider.overrideWithValue(
-          hasRegisters == null ? null : posUser,
+          hasRegisters == null && openShifts == null ? null : posUser,
         ),
+        if (openShifts != null) ...[
+          cashierModeProvider.overrideWithValue(false),
+          isOfflineProvider.overrideWithValue(false),
+          cashShiftRepositoryProvider.overrideWithValue(openShifts),
+        ],
         authStateProvider.overrideWith(
           (ref) => const Stream<AuthState>.empty(),
         ),
@@ -369,7 +401,7 @@ Future<void> _pumpWidgetWithViewport({
         profileProvider.overrideWith(
           (ref) async => Profile(
             id: 'u1',
-            fullName: 'Ahmad Kasir',
+            fullName: profileName,
             email: 'ahmad@etoong.com',
             createdAt: DateTime(2026, 1, 1),
           ),
@@ -474,6 +506,34 @@ void main() {
       }
     }
   });
+
+  for (final size in [const Size(360, 800), const Size(1024, 720)]) {
+    testWidgets(
+      'Dashboard $size merender laci dan tarik-segarkan memuat ulang',
+      (tester) async {
+        final repository = _OpenShiftsRepository();
+        await _pumpWidgetWithViewport(
+          tester: tester,
+          widget: const DashboardScreen(),
+          size: size,
+          fontScale: 2,
+          openShifts: repository,
+          profileName: '',
+        );
+        expect(find.text('Laci terbuka'), findsOneWidget);
+        expect(find.text('Dibuka sebelum hari ini'), findsOneWidget);
+        expect(
+          find.textContaining(RegExp(r'^Selamat (Pagi|Siang|Sore|Malam)$')),
+          findsOneWidget,
+        );
+        expect(repository.loads, 1);
+        await tester.drag(find.byType(RefreshIndicator), const Offset(0, 400));
+        await tester.pumpAndSettle();
+        expect(repository.loads, 2);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   group('P3-07 Viewport & Responsive QA: PosScreen (Adaptive Layout)', () {
     for (final canClose in [true, false]) {

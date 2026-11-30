@@ -23,6 +23,7 @@ Dokumen ini adalah ringkasan historis. Arah aktif produk berada di `PRODUCT.md` 
 - Active branch switching diamankan melalui authorization server.
 - RBAC, product metadata, stock ledger, purchasing, opname, cash shift foundation, dan security forward fix diterapkan.
 - Hosted staging integration, security verification, functional test, backup rehearsal, dan QA fixture cleanup pernah diselesaikan.
+- L2 dan L3 menambahkan ringkasan laci terbuka pada Dashboard dan nomor WhatsApp saat daftar Pemilik. Verifikasi email tetap wajib; D11 ditunda. Lihat [bukti lokal](QUALITY.md#l2-dan-l3) dan [paket review migration](OPEN_SHIFTS_OVERVIEW_AND_OWNER_WHATSAPP_DB_PUSH_REVIEW.md).
 - PK-03 hardening data H1 diimplementasikan, diverifikasi lokal, dan deployed
   ke `Etoong Dev` pada 15 November 2026: `employees.pin_hash` ditutup dari
   klien, opname dan absensi menjadi RPC-only untuk mutasi,

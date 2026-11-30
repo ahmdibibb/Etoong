@@ -151,8 +151,8 @@ Kesimpulan:
 | # | Layar | Isi | Sekarang | Perubahan |
 |---|---|---|---|---|
 | 1 | **Selamat datang** | Ilustrasi, tombol **Daftar** dan **Masuk** | Ada (`onboarding_screen.dart`) | Tidak ada |
-| 2 | **Daftar akun** | Email, nomor WhatsApp, kata sandi, konfirmasi, centang syarat & kebijakan | Nama Lengkap, Email, Kata Sandi, Konfirmasi, dan centang syarat & kebijakan (`lib/screens/auth/register_screen.dart:210`) | Usulan: tambah nomor WhatsApp dan pindahkan "Nama Lengkap" ke setup 1/2 (sudah ada sebagai "Nama Pemilik Usaha"). Ketentuan WhatsApp dan OTP masih terbuka (D10). |
-| 3 | Verifikasi email | Kode atau tautan ke email | Ada, wajib sebelum lanjut | **[D11]** wajib di awal, atau boleh lanjut dulu dan verifikasi belakangan |
+| 2 | **Daftar akun** | Email, nomor WhatsApp, kata sandi, konfirmasi, centang syarat & kebijakan | L3 terverifikasi lokal: nomor WhatsApp wajib di form, tanpa OTP (D10), tersimpan di profil (K12). | Nama pemilik diisi di setup 1/2. PO perlu menyediakan teks dan URL Ketentuan Layanan serta Kebijakan Privasi sebelum tautan ditambahkan. |
+| 3 | Verifikasi email | Tautan ke email | Wajib sebelum lanjut ke setup | D11 ditunda. Paket terpisah memerlukan persetujuan hosted untuk pengaturan `Confirm email` dan pemeriksaan dampak ke H2 karena K3 bergantung pada klaim `amr` password. |
 | 4 | **Setup usaha 1/2** | Nama pemilik, nama usaha, jenis usaha (cari), lama beroperasi, lokasi | Ada | Tidak ada |
 | 5 | **Setup usaha 2/2** | Stok on/off, pajak | Ada | Tidak ada |
 | 6 | Persiapan sistem | Progres singkat | Ada | Di belakang layar, sekaligus menghubungkan perangkat (3.3) dan membuat entri karyawan Owner (3.4) |
@@ -407,7 +407,7 @@ Belum buka ──(Buka Kasir)──▶ Berjalan ──(Tutup Kasir)──▶ Dit
 | Validasi server | Register aktif milik cabang ini dan belum punya shift terbuka. Pembuka boleh membuka laci lain bila berizin. |
 | Hasil | H4 memeriksa di server bahwa pembuka yang menjalankan operasi baru. Izin `pos.sell` tetap wajib dan `cashier_id` adalah orang yang masuk. |
 
-**Kasir kemarin belum ditutup:** laci tidak ditutup otomatis. POS dan drawer menampilkan banner berdasarkan `is_stale` dari server (tanggal Asia/Jakarta). Pembuka dapat lanjut berjualan; pengguna lain harus menutupnya dahulu bila berizin. Dashboard lintas cabang menyusul di L2.
+**Kasir kemarin belum ditutup:** laci tidak ditutup otomatis. POS dan drawer menampilkan banner berdasarkan `is_stale` dari server (tanggal Asia/Jakarta). Pembuka dapat lanjut berjualan; pengguna lain harus menutupnya dahulu bila berizin. Dashboard menampilkan laci yang masih terbuka dan mendahulukan laci dari tanggal sebelumnya (L2, K34).
 
 ### 5.4 Selama shift
 
@@ -486,7 +486,7 @@ dan mencatat orang yang menghapus.
 
 | Halaman | Isi |
 |---|---|
-| Dashboard | Penjualan hari ini, shift berjalan per cabang, shift menggantung, stok menipis |
+| Dashboard | Penjualan hari ini, shift berjalan, stok menipis, serta kartu **Laci terbuka** untuk `reports.view` atau `shift.manage` bila ada data. Kartu memuat cabang, laci, pembuka, waktu buka WIB, dan penanda laci dari tanggal sebelumnya, tanpa nominal. Mode pemilik mencakup cabang yang boleh dilihat; mode kasir hanya cabang perangkat. Pemegang `shift.close` dapat membuka panel Tutup Kasir di cabang aktif. Di mode pemilik, **Buka cabang ini** mengaktifkan cabang lain terlebih dahulu. |
 | Laporan | Per cabang / semua cabang, register, shift, metode bayar; PDF/Excel (sudah ada) |
 | Log aktivitas | **Belum ada layarnya.** Datanya sudah dicatat di `store_activity_log`: buka/tutup shift, void, ubah harga, pengaturan, pindah cabang, perangkat. Target: daftar kronologis dengan filter cabang, orang, jenis |
 | Notifikasi | **[D8]** |
@@ -531,7 +531,7 @@ POS tetap terbuka dan pembayaran ditahan sesuai K7.
 | D8 | Notifikasi Owner? | Tunda | — |
 | D9 | PIN bawaan wajib diganti? | **Diputuskan PO: tidak wajib.** Aturan PIN lemah hanya untuk PIN baru | Server: aturan PIN lemah + penanda PIN bawaan |
 | D10 | Nomor WhatsApp + OTP saat daftar? | Simpan nomor dulu tanpa OTP; OTP menyusul bila sudah ada penyedia WhatsApp | OTP butuh layanan pihak ketiga berbayar |
-| D11 | Verifikasi email wajib sebelum setup? | Tidak wajib di awal; tampilkan pengingat sampai diverifikasi. Pemulihan kata sandi butuh email terverifikasi | Pengaturan Supabase Auth + gate di router |
+| D11 | Verifikasi email wajib sebelum setup? | **Ditunda.** Verifikasi email tetap wajib. | Paket terpisah, dengan persetujuan hosted untuk `Confirm email` dan pemeriksaan H2/K3 (`amr` password). |
 | D12 | Perangkat yang dipakai Owner untuk Masuk ikut jadi perangkat kasir? | **Diputuskan PO: opsi (a), selalu otomatis** | Flutter |
 
 **Riwayat pilihan D18** (sebelum D20, ketika shift dianggap milik orang yang login):

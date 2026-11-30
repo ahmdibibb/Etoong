@@ -1,18 +1,70 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../providers/auth_epoch_provider.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/connectivity_provider.dart';
 import '../../../providers/product_provider.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
+import '../../../config/permissions.dart';
+import '../../devices/providers/device_providers.dart';
 import '../models/cash_shift.dart';
+import '../models/open_shift_overview.dart';
 import '../models/shift_close_report.dart';
 import '../repositories/cash_shift_repository.dart';
 
 final cashShiftRepositoryProvider = Provider<CashShiftRepository>(
   (ref) => CashShiftRepository(),
 );
+
+typedef OpenShiftsScope = ({String userId, int epoch, String? deviceStoreId});
+
+final openShiftsScopeProvider = Provider.autoDispose<OpenShiftsScope?>((ref) {
+  if (!ref.watch(canProvider(Perm.reportsView)) &&
+      !ref.watch(canProvider(Perm.shiftManage))) {
+    return null;
+  }
+  final cashierMode = ref.watch(cashierModeProvider);
+  if (cashierMode == null) return null;
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return null;
+  final deviceStoreId = cashierMode
+      ? ref.watch(
+          deviceRosterProvider.select((roster) => roster.asData?.value.storeId),
+        )
+      : null;
+  if (cashierMode && deviceStoreId == null) return null;
+  return (
+    userId: userId,
+    epoch: ref.watch(authEpochProvider),
+    deviceStoreId: deviceStoreId,
+  );
+});
+
+final openShiftsOverviewProvider = FutureProvider.autoDispose
+    .family<List<OpenShiftOverview>, OpenShiftsScope>((ref, scope) async {
+      final lifecycle = AppLifecycleListener(
+        onResume: () {
+          if (!ref.read(isOfflineProvider)) ref.invalidateSelf();
+        },
+      );
+      ref.onDispose(lifecycle.dispose);
+      ref.listen(isOfflineProvider, (previous, offline) {
+        if (previous == true && !offline) ref.invalidateSelf();
+      });
+      if (ref.read(isOfflineProvider)) return [];
+      final storeId = scope.deviceStoreId;
+      final rows = await ref
+          .watch(cashShiftRepositoryProvider)
+          .fetchOpenShifts(storeId == null ? null : [storeId]);
+      return storeId == null
+          ? rows
+          : rows.where((row) => row.storeId == storeId).toList();
+    }, retry: (_, _) => null);
 
 /// Sebab kegagalan tutup shift yang perlu perlakuan berbeda di UI.
 ///
@@ -265,6 +317,7 @@ class CashShiftActionsNotifier extends AsyncNotifier<void> {
   void _invalidateAll() {
     ref.invalidateSelf();
     ref.invalidate(activeShiftProvider);
+    ref.invalidate(openShiftsOverviewProvider);
     ref.invalidate(shiftHistoryProvider);
     ref.invalidate(productsProvider);
     ref.invalidate(authorizedRegistersProvider);

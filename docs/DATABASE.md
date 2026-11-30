@@ -654,6 +654,16 @@ Fase A (server saja, tanpa perubahan Flutter atau Edge Function):
   bukti bahwa belum ada bucket Storage privat per `store_id`). Lihat
   [paket review H6b-a](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md).
 
+### Laci terbuka dan WhatsApp pemilik (L2 dan L3)
+
+`20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` menambah:
+
+- `list_open_shifts(uuid[] DEFAULT NULL)`: RPC baca `STABLE` dan `SECURITY DEFINER`, hanya `authenticated`. Setelah pemeriksaan sesi, fungsi membatasi hasil ke cabang aktif dalam organisasi cabang aktif pemanggil dengan `reports.view` atau `shift.manage`. ID masukan di luar lingkup diabaikan. Hasil hanya memuat identitas cabang, laci, shift, pembuka, dan waktu buka tanpa angka kas, catatan, atau email. `is_stale` mengikuti tanggal server di Asia/Jakarta. Policy `cash_shifts` tetap berlaku seperti sebelumnya.
+- `profiles.whatsapp TEXT NULL`, dengan CHECK `profiles_whatsapp_format` (`whatsapp IS NULL OR whatsapp COLLATE "C" ~ '^(08|[+]?62)[0-9]{8,13}$'`) untuk nomor sudah ternormalisasi tanpa spasi atau tanda hubung. `private_normalize_indonesian_phone` tetap mencabut `EXECUTE` dari seluruh peran API (`REVOKE ALL`) dan hanya dipanggil sebagai pemilik fungsi oleh `handle_new_user` dan `private_normalize_employee_profile` (`SECURITY DEFINER`). `handle_new_user` mengisi dari metadata `whatsapp` untuk akun biasa; input kosong atau tidak valid menghasilkan `NULL`. Akun internal dan pendaftaran dari build lama tetap didukung. `private_normalize_employee_profile` memakai aturan nomor yang sama dan tetap menolak nomor karyawan yang salah.
+- Policy baca profil yang berlaku tetap `auth.uid() = id`. PGlite menguji dengan SELECT tingkat tabel untuk `authenticated`: pemilik baris dapat membaca nomornya; anggota dan karyawan lain tidak melihat baris. Hak UPDATE `authenticated` dipersempit ke `full_name`, jadi `whatsapp` hanya ditulis trigger daftar atau `service_role`; PGlite membuktikan `UPDATE full_name` oleh `authenticated` tetap berhasil, pemanggilan `private_normalize_indonesian_phone` oleh `authenticated` ditolak `42501`, dan UPDATE WhatsApp oleh pemilik ditolak `42501`.
+
+Lihat [paket review L2 dan L3](OPEN_SHIFTS_OVERVIEW_AND_OWNER_WHATSAPP_DB_PUSH_REVIEW.md).
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

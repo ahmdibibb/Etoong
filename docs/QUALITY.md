@@ -2494,3 +2494,68 @@ sheet, atau layar kunci.
   orientasi tersebut tidak lagi bisa dicapai di perangkat nyata. Layar formulir,
   wizard cabang, kode pasang, dan form karyawan sudah tercakup pada `1280×800`
   skala `2.0` tanpa overflow.
+
+## L2 dan L3
+
+Fase A lokal, 30 November 2026. Fase B (backup, dry-run, `db push`, smoke hosted,
+dan regresi) menunggu review dan persetujuan PO. Migration forward-only
+[`20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql`](../supabase/migrations/20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql),
+SHA-256 `14fddb2d4d014d56992a71509152066ae35ca051d1eb90c130bea436474e5649`.
+Rincian objek, ACL, dan catatan harness PGlite ada di
+[`OPEN_SHIFTS_OVERVIEW_AND_OWNER_WHATSAPP_DB_PUSH_REVIEW.md`](OPEN_SHIFTS_OVERVIEW_AND_OWNER_WHATSAPP_DB_PUSH_REVIEW.md).
+
+| Gate lokal | Baseline `8af5d78` | L2 dan L3 |
+|---|---:|---:|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` via Git Bash | 1.842 lulus, 18 dilewati | 1.882 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 614/614 | 620/620 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 219 fungsi | 43 tabel, 221 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `npm test` | Lulus | Lulus |
+| `git diff --check` | bersih | bersih |
+
+| Task | Perubahan dan bukti | Skill |
+|---|---|---|
+| L2.T1 | `public.list_open_shifts(uuid[])` `STABLE SECURITY DEFINER`, `search_path = pg_catalog, public`, `EXECUTE` hanya `authenticated` di antara peran API. Memeriksa sesi perangkat dan UID, membatasi organisasi lewat `current_organization_id`, lalu menyaring cabang aktif dengan `reports.view` atau `shift.manage`. ID asing, tidak aktif, atau tidak berizin diabaikan. Hasil tanpa email, catatan, atau angka kas; nama yang menyerupai email tidak dipakai. | `brainstorming`, `ponytail`, `test-driven-development`, `codebase-memory` |
+| L2.T3 | Kartu **Laci terbuka** muncul hanya bila ada baris dan hanya untuk `reports.view` atau `shift.manage` (K34); mode pemilik memuat semua cabang berizin, mode kasir hanya cabang perangkat (K10). Dikelompokkan per cabang (satu judul per cabang), dengan baris stale di atas di dalam grup dan tetap menonjol, tautan **Tutup Kasir** per baris, tanpa nominal uang. Muncul di Dashboard penuh dan Dashboard kosong, memakai ulang RPC yang sama. | `ponytail`, `ui-ux-pro-max`, `antislop` mode 1, `test-driven-development` |
+| L2.T4 | PGlite `phase2_30`: tengah malam Jakarta, izin, banyak cabang, stale, organisasi, dan ACL. Flutter: 32 uji kartu (`open_shifts_overview_layout_test.dart`) dan 2 uji Dashboard `phase3_responsive`. | `test-driven-development`, `verification-before-completion` |
+| L3.T1 | `register_screen.dart` menghapus "Nama Lengkap"; urutan jadi Email → WhatsApp → kata sandi → konfirmasi → syarat. `profiles.full_name` tetap terisi dari "Nama Pemilik Usaha" di setup 1/2 (`save_business_info`, diuji PGlite). | `ponytail`, `antislop` mode 1, `ui-ux-pro-max` |
+| L3.T2 | Nomor WhatsApp disimpan saat daftar tanpa OTP (D10), di `profiles.whatsapp` lewat metadata `signUp` (K12). Normalisasi `private_normalize_indonesian_phone` (08 atau +62, 10–15 digit), `REVOKE ALL` tetap berlaku untuk semua peran API (hanya dipanggil pemilik fungsi dari `handle_new_user` dan `private_normalize_employee_profile`), `handle_new_user` bersifat lunak (tidak valid/kosong → NULL, tidak pernah menggagalkan trigger). CHECK `profiles_whatsapp_format` memakai regex langsung sehingga `UPDATE full_name` oleh `authenticated` tetap berhasil. `whatsapp` hanya ditulis server: `UPDATE` tabel `profiles` dicabut dari `authenticated`/`anon`, lalu `GRANT UPDATE (full_name)` dipulihkan. | `ponytail`, `systematic-debugging`, `test-driven-development` |
+| L3.T3 | Tautan syarat dan kebijakan memakai centang yang sudah ada; tidak ada tautan mati. URL dan teks Terma/Privasi masih harus dipasok PO. | `antislop` mode 1 |
+| L3.T5 | Form: 6 kombinasi (2 ukuran × 3 skala) di `auth_forms_test.dart`; alur daftar WhatsApp dan pemetaan galat di `register_whatsapp_flow_test.dart`. | `test-driven-development`, `ui-ux-pro-max`, `verification-before-completion` |
+
+Keputusan yang tercatat di PLAN bagian 7: **D10** disetujui (simpan tanpa OTP),
+**D11** ditunda (verifikasi email tidak diwajibkan; paket terpisah yang mengubah
+`app_access.dart` `emailUnverified`, layar verifikasi, dan pengaturan Auth hosted
+butuh approval hosted karena menyentuh `amr` — belum dikerjakan di paket ini),
+**K12** disetujui (`profiles.whatsapp` lewat metadata `signUp`), **K34** kartu
+hanya untuk `reports.view` atau `shift.manage`, hanya bila ada baris, tanpa
+nominal uang.
+
+Perubahan test lama:
+
+| Berkas | Asersi atau fixture yang berubah |
+|---|---|
+| `test/layout/auth_forms_test.dart` | Form daftar: hapus isian "Nama Lengkap", tambah isian "Nomor WhatsApp", geser rute dan selector; asersi target sentuh 48 dp dan pesan validasi nomor mengikuti form baru. |
+| `test/layout/phase3_responsive_test.dart` | Tambah dua uji Dashboard (360×800 dan 1024×720 pada skala 2.0) yang merender kartu **Laci terbuka** dengan baris stale, memeriksa sapaan tanpa nama, dan menarik-segarkan memuat ulang RPC. Parameter `profileName` baru untuk memaksa `fullName` kosong. `find.textMatching` diganti `find.textContaining(RegExp(...))` karena `textMatching` bukan API `CommonFinders`. |
+| `test/architecture/no_raw_error_text_test.dart` | Daftar `_allowed` dikosongkan: pesan galat pendaftaran tidak lagi menyisipkan teks mentah penyedia. |
+| `supabase/tests/phase2_26_employee_profile_details.test.mjs` | `sharedPhoneMigration` ditambahkan ke `skipFiles` agar replay historis phase2_26 tidak menabrak definisi ulang fungsi dari phase2_30. |
+| `supabase/tests/build_fresh_setup.mjs` | `expectFns` mendapat `list_open_shifts` dan `private_normalize_indonesian_phone`. |
+| `supabase/tests/migration_integrity.test.mjs` | Daftar migration yang diverifikasi bertambah `20261204000000_phase2_30_...sql`. |
+| `supabase/tests/fresh_setup_helpers.mjs` | `createFreshSetupDatabase` menerima `{ beforeMigration, seed }` agar harness dapat menanam data pada titik migration yang dipilih. |
+| `supabase/tests/package.json` | `phase2_30_open_shifts_overview_and_owner_whatsapp.test.mjs` didaftarkan di `test:pglite` dan `test:phase2`. |
+
+| Matriks layout baru | Hasil |
+|---|---|
+| Kartu **Laci terbuka** (2 ukuran × 3 skala × 4 skenario) | 24/24 |
+| Perilaku kartu (lintas cabang, mode kasir, izin, offline, epoch) | 8/8 |
+| Form daftar (2 ukuran × 3 skala) | 6/6 |
+| Dashboard dengan kartu dan tarik-segarkan (2 ukuran, skala 2.0) | 2/2 |
+
+Bukti merah: tanpa migration, RPC `list_open_shifts` tidak ada dan uji PGlite
+gagal; `whatsapp` pada harness PGlite sempat bisa di-`UPDATE` klien sebelum
+pemulihan ACL (`42501` kini diuji). Uji Flutter menangkap overflow `RenderFlex`
+vertikal di Dashboard kosong pada `800×360` (20 px) dan `TransactionTile` pada
+skala besar; korban diperbaiki dengan `LayoutBuilder` + `SingleChildScrollView`
+pada empty state dan baris invoice/nominal yang bertumpuk saat skala teks besar.

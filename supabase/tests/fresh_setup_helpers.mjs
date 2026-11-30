@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const root = new URL('../', import.meta.url);
 
-export async function createFreshSetupDatabase() {
+export async function createFreshSetupDatabase({ beforeMigration, seed } = {}) {
   const db = new PGlite();
   await db.exec(`
     CREATE SCHEMA IF NOT EXISTS auth;
@@ -56,7 +56,15 @@ export async function createFreshSetupDatabase() {
     // Simulate grants before their revocation in the migration under test.
     await db.exec(snapshot.slice(0, index));
     await db.exec(hostedAcl);
-    await db.exec(snapshot.slice(index));
+    const seedAt = beforeMigration == null ? -1 : snapshot.indexOf(`\n-- ================= migrations/${beforeMigration}`);
+    if (seedAt < 0) {
+      await db.exec(snapshot.slice(index));
+      await seed?.(db);
+    } else {
+      await db.exec(snapshot.slice(index, seedAt));
+      await seed(db);
+      await db.exec(snapshot.slice(seedAt));
+    }
   }
 
   return db;

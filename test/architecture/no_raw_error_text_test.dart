@@ -6,11 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// Setiap entri wajib punya alasan tertulis. Menambah entri tanpa alasan
 /// membuat test ini gagal.
-const _allowed = <String, String>{
-  'lib/screens/auth/register_screen.dart:68':
-      'errorMessage di sini adalah String hasil AuthNotifier.signUp, '
-          'sudah dipetakan userMessage di providers/auth_provider.dart',
-};
+const _allowed = <String, String>{};
 
 final _errorInterpolation = RegExp(
   r'\$(e|err|error|errorMessage)\b|'
@@ -82,12 +78,13 @@ List<String> _callStackAt(String source) {
 void main() {
   test('tidak ada galat mentah yang tampil ke pengguna', () {
     final root = Directory('lib');
-    final files = root
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
+    final files =
+        root
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
 
     expect(files, isNotEmpty, reason: 'lib/ tidak terbaca');
 

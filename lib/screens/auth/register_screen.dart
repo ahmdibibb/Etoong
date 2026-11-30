@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../utils/indonesian_phone.dart';
 import '../../utils/responsive.dart';
 import 'widgets/auth_logo.dart';
 import 'widgets/auth_text_field.dart';
@@ -17,8 +18,10 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _nameController = TextEditingController();
+  static const _hintColor = Color(0xFF475569);
+
   final _emailController = TextEditingController();
+  final _whatsappController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -29,8 +32,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   void dispose() {
-    _nameController.dispose();
     _emailController.dispose();
+    _whatsappController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -44,9 +47,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Anda harus menyetujui Ketentuan Layanan & Kebijakan Privasi.',
+            'Centang persetujuan syarat dan kebijakan untuk mendaftar.',
           ),
-          backgroundColor: Colors.orangeAccent,
         ),
       );
       return;
@@ -56,19 +58,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final errorMessage = await authNotifier.signUp(
       email: _emailController.text.trim(),
       password: _passwordController.text,
-      fullName: _nameController.text.trim(),
+      whatsapp: _whatsappController.text,
     );
 
-    if (errorMessage == null && mounted) {
+    if (!mounted) return;
+    if (errorMessage == null) {
       final email = Uri.encodeQueryComponent(_emailController.text.trim());
       context.go('/verify-email?email=$email');
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Registrasi gagal: $errorMessage'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(errorMessage)));
     }
   }
 
@@ -84,13 +84,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // On mobile, show logo at top of form
           if (!isTablet) ...[
             const Center(child: AuthLogo(size: 58, fontSize: 24)),
             const SizedBox(height: 16),
           ],
 
-          // Title: "Daftar Akun"
           Text(
             'Daftar Akun',
             textAlign: isTablet ? TextAlign.left : TextAlign.center,
@@ -103,9 +101,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 6),
 
-          // Switch to Login
           Wrap(
             alignment: isTablet ? WrapAlignment.start : WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Sudah memiliki akun? ',
@@ -114,8 +112,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   fontSize: 13,
                 ),
               ),
-              GestureDetector(
-                onTap: () => context.pushReplacement('/login'),
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => context.pushReplacement('/login'),
                 child: Text(
                   'Masuk',
                   style: GoogleFonts.inter(
@@ -129,25 +128,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 20),
 
-          // Personal identity is separate from the business profile.
-          AuthTextField(
-            controller: _nameController,
-            label: 'Nama Lengkap',
-            hint: 'Contoh: Budi Santoso',
-            prefixIcon: Icons.person_outline,
-            validator: (val) {
-              if (val == null || val.trim().isEmpty) {
-                return 'Nama lengkap wajib diisi';
-              }
-              return null;
-            },
-          ),
-
-          // Email
           AuthTextField(
             controller: _emailController,
             label: 'Email',
             hint: 'Contoh: etoongemail@gmail.com',
+            hintColor: _hintColor,
             prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: (val) {
@@ -161,17 +146,37 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             },
           ),
 
-          // Kata Sandi
+          AuthTextField(
+            controller: _whatsappController,
+            label: 'Nomor WhatsApp',
+            hint: 'Contoh: 081234567890',
+            hintColor: _hintColor,
+            prefixIcon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+            errorMaxLines: 4,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Nomor WhatsApp wajib diisi.';
+              }
+              if (!isIndonesianPhone(stripPhoneSeparators(value))) {
+                return 'Masukkan 10–15 digit, diawali 08, 62, atau +62.';
+              }
+              return null;
+            },
+          ),
+
           AuthTextField(
             controller: _passwordController,
             label: 'Kata Sandi',
             hint: 'Minimal 8 karakter',
+            hintColor: _hintColor,
             prefixIcon: Icons.lock_outline,
-            isPassword: true,
             obscureText: _obscurePassword,
-            onToggleVisibility: () {
-              setState(() => _obscurePassword = !_obscurePassword);
-            },
+            suffix: _passwordVisibility(
+              _obscurePassword,
+              'kata sandi',
+              () => setState(() => _obscurePassword = !_obscurePassword),
+            ),
             validator: (val) {
               if (val == null || val.isEmpty) {
                 return 'Kata sandi wajib diisi';
@@ -183,17 +188,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             },
           ),
 
-          // Konfirmasi Kata Sandi
           AuthTextField(
             controller: _confirmController,
             label: 'Konfirmasi Kata Sandi',
             hint: 'Ulangi kata sandi Anda',
+            hintColor: _hintColor,
             prefixIcon: Icons.lock_clock_outlined,
-            isPassword: true,
             obscureText: _obscureConfirm,
-            onToggleVisibility: () {
-              setState(() => _obscureConfirm = !_obscureConfirm);
-            },
+            suffix: _passwordVisibility(
+              _obscureConfirm,
+              'konfirmasi kata sandi',
+              () => setState(() => _obscureConfirm = !_obscureConfirm),
+            ),
             validator: (val) {
               if (val == null || val.isEmpty) {
                 return 'Konfirmasi kata sandi wajib diisi';
@@ -207,40 +213,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
           const SizedBox(height: 4),
 
-          // Checkbox Terms & Conditions
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: Checkbox(
-                  value: _agreeTerms,
-                  onChanged: (val) =>
-                      setState(() => _agreeTerms = val ?? false),
-                  activeColor: const Color(0xFF4D3CDD),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
+          CheckboxListTile(
+            value: _agreeTerms,
+            onChanged: (value) => setState(() => _agreeTerms = value ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            visualDensity: VisualDensity.standard,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            activeColor: const Color(0xFF4D3CDD),
+            title: Text(
+              'Dengan ini saya menyatakan telah membaca & menyetujui Ketentuan Layanan dan Kebijakan Privasi Etoong.',
+              style: GoogleFonts.inter(
+                color: const Color(0xFF475569),
+                fontSize: 12,
+                height: 1.35,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Dengan ini saya menyatakan telah membaca & menyetujui Ketentuan Layanan dan Kebijakan Privasi Etoong.',
-                  style: GoogleFonts.inter(
-                    color: const Color(0xFF64748B),
-                    fontSize: 11,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
 
           const SizedBox(height: 20),
 
-          // Button: "Daftar"
           AuthButton(
             label: 'Daftar',
             onPressed: _handleRegister,
@@ -255,125 +247,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
-        child: Stack(
+        child: Column(
           children: [
-            Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: isTablet ? 36 : 20,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isTablet ? 900 : 420),
-                  child: isTablet
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // ─── Left Side: Benefit / Features Showcase ───
-                            Expanded(
-                              flex: 5,
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  right: 40,
-                                  top: 16,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const AuthLogo(size: 64, fontSize: 28),
-                                    const SizedBox(height: 28),
-                                    Text(
-                                      'Satu aplikasi untuk\nsegala jenis usaha',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.2,
-                                        color: const Color(0xFF1E293B),
-                                        letterSpacing: -0.4,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      'Kelola kasir POS, stok barang, absensi karyawan, dan rekap keuangan dalam satu platform cerdas.',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 13,
-                                        height: 1.5,
-                                        color: const Color(0xFF64748B),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 28),
-
-                                    // Benefit Cards
-                                    _buildBenefitCard(
-                                      icon: Icons.flash_on_rounded,
-                                      title: 'Transaksi Kilat & Cetak Struk',
-                                      desc:
-                                          'Dukungan printer thermal bluetooth dan kasir POS cepat tanpa hambatan.',
-                                    ),
-                                    const SizedBox(height: 14),
-                                    _buildBenefitCard(
-                                      icon: Icons.bar_chart_rounded,
-                                      title: 'Laporan Laba Rugi Real-Time',
-                                      desc:
-                                          'Pantau grafik omset, produk terlaris, dan arus kas harian akurat.',
-                                    ),
-                                    const SizedBox(height: 14),
-                                    _buildBenefitCard(
-                                      icon: Icons.shield_outlined,
-                                      title: 'Keamanan Data Cloud',
-                                      desc:
-                                          'Data transaksi tersimpan aman dan tersinkronisasi otomatis.',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                            // ─── Right Side: Registration Card ───
-                            Expanded(
-                              flex: 6,
-                              child: Container(
-                                padding: const EdgeInsets.all(32),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: const Color(0xFFE2E8F0),
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x0A000000),
-                                      blurRadius: 20,
-                                      offset: Offset(0, 6),
-                                    ),
-                                  ],
-                                ),
-                                child: formWidget,
-                              ),
-                            ),
-                          ],
-                        )
-                      : Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 24,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: formWidget,
-                        ),
-                ),
-              ),
-            ),
-
-            // Top-left back button
-            Positioned(
-              top: 8,
-              left: 12,
+            Align(
+              alignment: AlignmentDirectional.centerStart,
               child: IconButton(
+                tooltip: 'Kembali',
                 icon: const Icon(
                   Icons.arrow_back_ios_new,
                   size: 20,
@@ -388,9 +267,135 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 },
               ),
             ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: isTablet ? 36 : 20,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: isTablet ? 900 : 420),
+                    child: isTablet
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // ─── Left Side: Benefit / Features Showcase ───
+                              Expanded(
+                                flex: 5,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: 40,
+                                    top: 16,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const AuthLogo(size: 64, fontSize: 28),
+                                      const SizedBox(height: 28),
+                                      Text(
+                                        'Satu aplikasi untuk\nsegala jenis usaha',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.2,
+                                          color: const Color(0xFF1E293B),
+                                          letterSpacing: -0.4,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'Kelola kasir POS, stok barang, absensi karyawan, dan rekap keuangan dalam satu platform cerdas.',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          height: 1.5,
+                                          color: const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 28),
+
+                                      // Benefit Cards
+                                      _buildBenefitCard(
+                                        icon: Icons.flash_on_rounded,
+                                        title: 'Transaksi Kilat & Cetak Struk',
+                                        desc:
+                                            'Dukungan printer thermal bluetooth dan kasir POS cepat tanpa hambatan.',
+                                      ),
+                                      const SizedBox(height: 14),
+                                      _buildBenefitCard(
+                                        icon: Icons.bar_chart_rounded,
+                                        title: 'Laporan Laba Rugi Real-Time',
+                                        desc:
+                                            'Pantau grafik omset, produk terlaris, dan arus kas harian akurat.',
+                                      ),
+                                      const SizedBox(height: 14),
+                                      _buildBenefitCard(
+                                        icon: Icons.shield_outlined,
+                                        title: 'Keamanan Data Cloud',
+                                        desc:
+                                            'Data transaksi tersimpan aman dan tersinkronisasi otomatis.',
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+
+                              // ─── Right Side: Registration Card ───
+                              Expanded(
+                                flex: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(32),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: const Color(0xFFE2E8F0),
+                                    ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x0A000000),
+                                        blurRadius: 20,
+                                        offset: Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: formWidget,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 24,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: formWidget,
+                          ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _passwordVisibility(bool obscure, String field, VoidCallback toggle) {
+    return IconButton(
+      tooltip: obscure ? 'Tampilkan $field' : 'Sembunyikan $field',
+      icon: Icon(
+        obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+      ),
+      onPressed: toggle,
     );
   }
 

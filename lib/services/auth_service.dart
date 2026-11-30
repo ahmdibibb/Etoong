@@ -1,52 +1,68 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../config/supabase_tables.dart';
+import '../utils/indonesian_phone.dart';
 
 class AuthService {
   static const String authRedirectUrl = 'etoong://auth-callback';
   static const String passwordRecoveryRedirectUrl = 'etoong://reset-password';
 
-  final _client = SupabaseConfig.client;
+  AuthService({GoTrueClient? auth, SupabaseClient? client})
+    : _authOverride = auth,
+      _clientOverride = client;
+
+  final GoTrueClient? _authOverride;
+  final SupabaseClient? _clientOverride;
+
+  GoTrueClient get _auth => _authOverride ?? SupabaseConfig.client.auth;
+  SupabaseClient get _client => _clientOverride ?? SupabaseConfig.client;
 
   // Get current user
-  User? get currentUser => _client.auth.currentUser;
+  User? get currentUser => _auth.currentUser;
 
   // Listen to auth state changes
-  Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
+  Stream<AuthState> get authStateChanges => _auth.onAuthStateChange;
 
   // Sign up
   Future<AuthResponse> signUp({
     required String email,
     required String password,
-    required String fullName,
+    required String whatsapp,
   }) async {
-    return await _client.auth.signUp(
+    final number = stripPhoneSeparators(whatsapp);
+    if (!isIndonesianPhone(number)) {
+      throw const AuthException(
+        'Nomor WhatsApp tidak valid.',
+        code: 'invalid_whatsapp',
+      );
+    }
+    return await _auth.signUp(
       email: email,
       password: password,
-      data: {'full_name': fullName},
+      data: {'whatsapp': number},
       emailRedirectTo: authRedirectUrl,
     );
   }
 
   Future<void> resendConfirmation(String email) async {
-    await _client.auth.resend(
+    await _auth.resend(
       type: OtpType.signup,
       email: email,
       emailRedirectTo: authRedirectUrl,
     );
   }
 
-  Future<AuthResponse> refreshSession() => _client.auth.refreshSession();
+  Future<AuthResponse> refreshSession() => _auth.refreshSession();
 
   Future<void> sendPasswordReset(String email) {
-    return _client.auth.resetPasswordForEmail(
+    return _auth.resetPasswordForEmail(
       email,
       redirectTo: passwordRecoveryRedirectUrl,
     );
   }
 
   Future<void> updatePassword(String password) async {
-    await _client.auth.updateUser(UserAttributes(password: password));
+    await _auth.updateUser(UserAttributes(password: password));
   }
 
   // Sign in
@@ -54,15 +70,12 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    return await _client.auth.signInWithPassword(
-      email: email,
-      password: password,
-    );
+    return await _auth.signInWithPassword(email: email, password: password);
   }
 
   // Sign out
   Future<void> signOut() async {
-    await _client.auth.signOut();
+    await _auth.signOut();
   }
 
   // Get profile

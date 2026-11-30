@@ -73,119 +73,125 @@ class TransactionTile extends StatelessWidget {
         ? transaction.items.fold<int>(0, (sum, i) => sum + i.quantity)
         : 1;
 
-    final content = Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final invoice = Row(
       children: [
-        // Left: Icon + Invoice Info
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Icon(methodIcon, size: 18, color: const Color(0xFF334155)),
+        ),
+        const SizedBox(width: 12),
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
+              Text(
+                transaction.invoiceNumber,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF0F172A),
+                  height: 1.2,
                 ),
-                alignment: Alignment.center,
-                child: Icon(
-                  methodIcon,
-                  size: 18,
-                  color: const Color(0xFF334155),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${AppDateFormat.timeHm.format(transaction.createdAt.toLocal())} WIB • $itemCount item',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w400,
+                  color: const Color(0xFF64748B),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              if (transaction.isVoided) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    const Icon(
+                      Icons.cancel_outlined,
+                      size: 12,
+                      color: Color(0xFFB91C1C),
+                    ),
+                    const SizedBox(width: 4),
                     Text(
-                      transaction.invoiceNumber,
+                      'Dibatalkan',
                       style: GoogleFonts.inter(
-                        fontSize: 13,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF0F172A),
-                        height: 1.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${AppDateFormat.timeHm.format(transaction.createdAt.toLocal())} WIB • $itemCount item',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        color: const Color(0xFF64748B),
+                        color: const Color(0xFFB91C1C),
                       ),
                     ),
-                    if (transaction.isVoided) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.cancel_outlined,
-                            size: 12,
-                            color: Color(0xFFB91C1C),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Dibatalkan',
-                            style: GoogleFonts.inter(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFFB91C1C),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
                 ),
-              ),
+              ],
             ],
           ),
         ),
-        const SizedBox(width: 12),
+      ],
+    );
 
-        // Right: Amount + Method Pill Badge
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              formatCurrency(transaction.totalAmount),
-              style: GoogleFonts.inter(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: transaction.isVoided
-                    ? const Color(0xFF94A3B8)
-                    : const Color(0xFF0F172A),
-                decoration: transaction.isVoided
-                    ? TextDecoration.lineThrough
-                    : null,
-              ),
+    final amount = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          formatCurrency(transaction.totalAmount),
+          style: GoogleFonts.inter(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: transaction.isVoided
+                ? const Color(0xFF94A3B8)
+                : const Color(0xFF0F172A),
+            decoration: transaction.isVoided
+                ? TextDecoration.lineThrough
+                : null,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+          decoration: BoxDecoration(
+            color: badgeBg,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            statusLabel,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: badgeText,
             ),
-            const SizedBox(height: 3),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-              decoration: BoxDecoration(
-                color: badgeBg,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                statusLabel,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: badgeText,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );
+
+    // Pada skala teks besar, nominal turun ke baris sendiri agar baris invoice
+    // tetap punya lebar untuk ikon dan keterangan.
+    final content = MediaQuery.textScalerOf(context).scale(13) >= 26
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              invoice,
+              const SizedBox(height: 8),
+              Align(alignment: AlignmentDirectional.centerEnd, child: amount),
+            ],
+          )
+        : Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: invoice),
+              const SizedBox(width: 12),
+              amount,
+            ],
+          );
 
     if (!isCard) {
       return content;

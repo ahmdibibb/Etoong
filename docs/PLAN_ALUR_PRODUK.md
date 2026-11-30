@@ -495,10 +495,11 @@ lulus. Build aplikasi masih menunggu rilis.
 
 **Tujuan:** Owner dan Manajer dapat melihat laci yang belum ditutup pada dashboard.
 **Draf:** 5.3 "Kasir kemarin belum ditutup", 5.5, 10.
+**Status:** `verified locally` — migration `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql`, belum di-commit dan belum di-push ke hosted.
 
-- [ ] **L2.T1** RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pembuka, `opened_at`, dan `is_stale` menurut tanggal server di Asia/Jakarta. Banner POS masuk H3R-b.
-- [ ] **L2.T3** Dashboard Owner dan Manajer: kartu laci yang masih terbuka per cabang dengan penanda bila dibuka sebelum hari ini dan tautan Tutup Kasir.
-- [ ] **L2.T4** Test PGlite (tengah malam Jakarta, izin, banyak cabang). Test Flutter dan layout.
+- [x] **L2.T1** RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pembuka, `opened_at`, dan `is_stale` menurut tanggal server di Asia/Jakarta. Banner POS masuk H3R-b.
+- [x] **L2.T3** Dashboard Owner dan Manajer: kartu laci yang masih terbuka per cabang dengan penanda bila dibuka sebelum hari ini dan tautan Tutup Kasir.
+- [x] **L2.T4** Test PGlite (tengah malam Jakarta, izin, banyak cabang). Test Flutter dan layout.
 
 ---
 
@@ -507,12 +508,13 @@ lulus. Build aplikasi masih menunggu rilis.
 **Tujuan:** form daftar sesuai draf tanpa mengisi nama dua kali.
 **Draf:** 3.2 baris 2–3, D10, D11.
 **Keputusan sebelum mulai:** D10, D11, K12.
+**Status:** L3.T1, L3.T2, L3.T3, dan L3.T5 `verified locally` di paket phase2_30. L3.T4 ditunda menunggu approval hosted.
 
-- [ ] **L3.T1** `register_screen.dart`: hapus "Nama Lengkap". Pastikan `profiles.full_name` tetap terisi dari "Nama Pemilik Usaha" di setup 1/2 (`save_business_info`). Bila tidak, perbaiki di migration paket ini.
-- [ ] **L3.T2** Ikuti D10 dan K12 setelah dijawab. Usulan: simpan nomor WhatsApp (08 atau +62, 10–15 digit) tanpa OTP lewat migration `phase2_28_owner_whatsapp`.
-- [ ] **L3.T3** Pastikan tautan syarat dan kebijakan di centang yang sudah ada membuka halaman yang benar. Bila belum ada halamannya, catat untuk PO; jangan tampilkan tautan mati.
-- [ ] **L3.T4** Bila D11 = tidak wajib: gate `emailUnverified` di `app_access.dart` diganti banner pengingat, dan Lupa kata sandi meminta email terverifikasi. Mematikan "Confirm email" di Supabase Auth hosted butuh approval tersendiri. Catat dampaknya ke H2: sesi dari daftar akan membawa `amr` password.
-- [ ] **L3.T5** Test form dan layout.
+- [x] **L3.T1** `register_screen.dart`: hapus "Nama Lengkap". Pastikan `profiles.full_name` tetap terisi dari "Nama Pemilik Usaha" di setup 1/2 (`save_business_info`). Bila tidak, perbaiki di migration paket ini.
+- [x] **L3.T2** Ikuti D10 dan K12 setelah dijawab. Simpan nomor WhatsApp (08 atau +62, 10–15 digit) tanpa OTP lewat migration `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` (nama lama `phase2_28_owner_whatsapp` sudah diganti).
+- [x] **L3.T3** Pastikan tautan syarat dan kebijakan di centang yang sudah ada membuka halaman yang benar. Bila belum ada halamannya, catat untuk PO; jangan tampilkan tautan mati. Teks dan URL final masih menunggu PO; belum ada tautan dipasang.
+- [ ] **L3.T4** Ditunda. Bila D11 = tidak wajib: gate `emailUnverified` di `app_access.dart` diganti banner pengingat, dan Lupa kata sandi meminta email terverifikasi. Mematikan "Confirm email" di Supabase Auth hosted butuh approval tersendiri. Catat dampaknya ke H2: sesi dari daftar akan membawa `amr` password. Paket terpisah; gate, layar verifikasi, dan pengaturan Auth hosted tidak disentuh paket ini.
+- [x] **L3.T5** Test form dan layout.
 
 ---
 
@@ -595,9 +597,10 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K31 | Apa yang disembunyikan di mode kasir? | Menu Cabang, blok Cabang aktif di drawer, serta aksi Gunakan cabang dan Buat cabang. `/branches` mengarahkan ke tujuan awal peran. | Menu lain mengikuti izin peran. Pemilik mengelola cabang dari perangkat yang tidak dihubungkan. | L1 | PO, 29 Nov 2026: disetujui |
 | K32 | Ke mana setiap peran masuk? | Kasir ke `/pos`; Pemilik dan Manajer ke `/dashboard` dengan tombol ke POS (D1); Gudang dan Staf ke menu utama pertama yang diizinkan selain Beranda dan Kasir (saat ini `/products`). | Pemilik di mode kasir juga ke `/dashboard`. Menu Beranda tetap dapat dibuka dan membuka kunci mempertahankan rute. | L1 | PO, 29 Nov 2026: disetujui |
 | K33 | Apa isi header layar utama? | Nama cabang, titik tengah, nama karyawan, dan ikon gembok. Bila satu nama kosong, tampilkan nama yang tersedia tanpa pemisah. | Gembok nonaktif saat offline. | L1 | PO, 29 Nov 2026: disetujui |
-| D10 | WhatsApp dan OTP saat daftar | Simpan nomor tanpa OTP | — | L3 | |
-| D11 | Verifikasi email wajib di awal? | Tidak wajib; pengingat sampai terverifikasi | Akun tanpa email terverifikasi bisa membuat usaha; mengubah pengaturan Auth hosted | L3 | |
-| K12 | Nomor WhatsApp disimpan di mana? | `profiles.whatsapp` lewat metadata `signUp` | — | L3 | |
+| D10 | WhatsApp dan OTP saat daftar | Simpan nomor tanpa OTP | Nomor tidak terverifikasi; pemilik bisa salah ketik | L3 | PO, 30 Nov 2026: disetujui — disimpan saat daftar, format 08/62/+62 dinormalisasi |
+| D11 | Verifikasi email wajib di awal? | Tidak wajib; pengingat sampai terverifikasi | Akun tanpa email terverifikasi bisa membuat usaha; mengubah pengaturan Auth hosted | L3 | Ditunda: butuh approval hosted; gate `emailUnverified` tidak diubah di paket ini |
+| K12 | Nomor WhatsApp disimpan di mana? | `profiles.whatsapp` lewat metadata `signUp` | Tidak perlu OTP; kolom hanya ditulis server | L3 | PO, 30 Nov 2026: disetujui — `handle_new_user` menormalkan nilai |
+| K34 | Siapa yang melihat kartu "Laci terbuka" dan cabang mana? | Hanya peran dengan `reports.view` atau `shift.manage`, dan hanya bila ada baris. Tanpa nominal uang. Mode pemilik menampilkan semua cabang yang boleh dilihat; mode kasir hanya cabang perangkat (K10). | Kartu tidak muncul untuk peran lain atau saat tidak ada laci terbuka | L2 | PO, 30 Nov 2026: disetujui |
 | D7 | Absen otomatis saat masuk? | Tidak | — | — | |
 | D8 | Notifikasi Owner | Tunda | — | — | |
 | D13 | Peran Admin | Tunda | — | — | |

@@ -4,6 +4,7 @@ import { after, test } from 'node:test';
 import { actAs, createPhase2Database, grantPinProof, seedStore } from './phase2_helpers.mjs';
 
 const migration = '20261130000000_phase2_26_employee_profile_details.sql';
+const sharedPhoneMigration = '20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql';
 const createOld = 'public.create_employee_account(uuid,uuid,text,text,uuid,uuid,text,boolean)';
 const createNew = 'public.create_employee_account(uuid,uuid,text,text,uuid,uuid,text,boolean,text,text,text,text)';
 const list = 'public.list_team_members(uuid)';
@@ -214,10 +215,9 @@ test('update menjaga hak peran, cabang dan diri sendiri, serta mencatat nama fie
 });
 
 test('backfill memakai tahun migration dan urutan created_at lalu ID; 4 baris terisi', async () => {
-  // phase2_28 mendefinisikan ulang create_employee_account (12-arg); lewati agar
-  // replay migration historis phase2_26 berjalan pada state pra-phase2_26.
+  // Migration yang lebih baru mendefinisikan ulang fungsi dari phase2_26.
   const { db: prior } = await createPhase2Database({
-    skipFiles: [migration, '20261202000000_phase2_28_employee_multi_branch_access.sql'],
+    skipFiles: [migration, '20261202000000_phase2_28_employee_multi_branch_access.sql', sharedPhoneMigration],
   });
   try {
     const a = await fixture(prior, '72', 'Boga');
@@ -266,7 +266,7 @@ test('daftar berizin membawa detail terisi dan menyisakan detail Pemilik kosong'
 });
 
 test('signature tunggal, ACL sebelum dan sesudah, kolom kontak tidak dibuka langsung', async () => {
-  const prior = await createPhase2Database({ skipFiles: [migration] });
+  const prior = await createPhase2Database({ skipFiles: [migration, sharedPhoneMigration] });
   try {
     const acl = async (database, signature) => (await database.query(`
       SELECT pg_get_userbyid(p.proowner) AS owner,

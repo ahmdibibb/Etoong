@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../utils/app_error_message.dart';
+import '../../../utils/indonesian_phone.dart';
 import '../../../widgets/sheet_surface.dart';
 import '../models/team_member.dart';
 import '../services/employee_service.dart';
@@ -169,7 +170,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
       initialPin: _initialPin,
       actorPin: _actorPin,
       position: _blankToNull(_position.text.trim()),
-      phone: _blankToNull(_normalizePhone(_phone.text)),
+      phone: _blankToNull(stripPhoneSeparators(_phone.text)),
       employeeNumber: _blankToNull(_employeeNumber.text.trim().toUpperCase()),
       contactEmail: _blankToNull(_contactEmail.text.trim().toLowerCase()),
     );
@@ -399,8 +400,8 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
         errorMaxLines: 4,
       ),
       validator: (value) {
-        final phone = _normalizePhone(value!);
-        return phone.isEmpty || _phoneFormat.hasMatch(phone)
+        final phone = stripPhoneSeparators(value!);
+        return phone.isEmpty || isIndonesianPhone(phone)
             ? null
             : 'No ponsel harus diawali 08, 62, atau +62 dan berisi 10–15 digit.';
       },
@@ -455,13 +456,8 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
   ];
 }
 
-final _phoneSeparators = RegExp(r'[\s-]');
-final _phoneFormat = RegExp(r'^(?:08|\+?62)[0-9]{8,13}$');
 final _employeeNumberFormat = RegExp(r'^[A-Za-z0-9]{4,20}$');
 final _emailFormat = RegExp(r'^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$');
-
-String _normalizePhone(String value) =>
-    value.trim().replaceAll(_phoneSeparators, '');
 
 String? _blankToNull(String value) => value.isEmpty ? null : value;
 

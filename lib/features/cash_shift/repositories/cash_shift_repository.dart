@@ -5,6 +5,7 @@ import '../../../config/supabase_tables.dart';
 import '../../../utils/app_logger.dart';
 import '../../../utils/idempotency.dart';
 import '../models/cash_shift.dart';
+import '../models/open_shift_overview.dart';
 import '../models/shift_close_report.dart';
 
 /// Akses shift kasir. Semua aksi lewat RPC agar:
@@ -24,6 +25,18 @@ class CashShiftRepository {
       'voided_cash_total, prior_shift_void_cash, cash_in_total, cash_out_total, transaction_count, '
       'notes, closing_notes, difference_reason, opened_by, closed_by, '
       'opened_at, closed_at';
+
+  Future<List<OpenShiftOverview>> fetchOpenShifts(
+    List<String>? storeIds,
+  ) async {
+    final rows = await _client.rpc(
+      'list_open_shifts',
+      params: {'p_store_ids': storeIds},
+    );
+    return (rows as List)
+        .map((row) => OpenShiftOverview.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
 
   /// Shift yang sedang terbuka untuk pengguna/toko ini (null bila tidak ada).
   Future<CashShift?> fetchActiveShift(String registerId) async {

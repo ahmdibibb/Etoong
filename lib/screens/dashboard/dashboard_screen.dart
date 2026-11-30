@@ -7,7 +7,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../config/app_navigation.dart';
 import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
+import '../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -17,6 +19,7 @@ import '../../utils/responsive.dart';
 import '../../widgets/app_bar_navigation_lead.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
+import 'widgets/open_shifts_overview_card.dart';
 import 'widgets/recent_transactions_section.dart';
 import 'widgets/revenue_chart_section.dart';
 import 'widgets/stats_section.dart';
@@ -41,7 +44,6 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   String _getInitials(String name) {
-    if (name.trim().isEmpty) return 'K';
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.length == 1) {
       return parts[0].substring(0, parts[0].length >= 2 ? 2 : 1).toUpperCase();
@@ -50,6 +52,9 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   Future<void> _refresh(WidgetRef ref) async {
+    if (!ref.read(isOfflineProvider)) {
+      ref.invalidate(openShiftsOverviewProvider);
+    }
     ref.invalidate(todayStatsProvider);
     ref.invalidate(recentTransactionsProvider);
     ref.invalidate(dailySalesProvider);
@@ -87,59 +92,81 @@ class DashboardScreen extends ConsumerWidget {
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.inventory_2_outlined,
-                        size: 64,
-                        color: Color(0xFF4D3CDD),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Tambahkan produk pertama',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Toko Anda sudah siap. Tambahkan produk untuk mulai '
-                        'menerima transaksi di POS.',
-                        textAlign: TextAlign.center,
-                      ),
-                      if (canCreateProduct) ...[
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(48, 50),
+        child: RefreshIndicator(
+          onRefresh: () => _refresh(ref),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const OpenShiftsOverviewCard(),
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Column(
+                                children: [
+                                  const Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: 64,
+                                    color: Color(0xFF4D3CDD),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Text(
+                                    'Tambahkan produk pertama',
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.headlineSmall,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  const Text(
+                                    'Toko Anda sudah siap. Tambahkan produk untuk mulai '
+                                    'menerima transaksi di POS.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  if (canCreateProduct) ...[
+                                    const SizedBox(height: 24),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          minimumSize: const Size(48, 50),
+                                        ),
+                                        onPressed: () =>
+                                            context.push('/products/create'),
+                                        icon: const Icon(Icons.add),
+                                        label: const Text('Tambah produk'),
+                                      ),
+                                    ),
+                                  ],
+                                  if (showPos) ...[
+                                    const SizedBox(height: 12),
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                      ),
+                                      onPressed: () => context.go('/pos'),
+                                      icon: const Icon(
+                                        Icons.point_of_sale_outlined,
+                                      ),
+                                      label: const Text('Buka Kasir POS'),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                            onPressed: () => context.push('/products/create'),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Tambah produk'),
                           ),
-                        ),
-                      ],
-                      if (showPos) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          onPressed: () => context.go('/pos'),
-                          icon: const Icon(Icons.point_of_sale_outlined),
-                          label: const Text('Buka Kasir POS'),
-                        ),
-                      ],
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -181,6 +208,7 @@ class DashboardScreen extends ConsumerWidget {
                       // A. Welcome Greeting & Action CTAs
                       const TabletWelcomeBanner(),
                       const SizedBox(height: 20),
+                      const OpenShiftsOverviewCard(),
 
                       // B. 4 Key Stat Metric Cards Row (Responsive Grid)
                       const TabletMetricsRow(),
@@ -249,6 +277,7 @@ class DashboardScreen extends ConsumerWidget {
   // ═════════════════════════════════════════════════════════════════════════════
   Widget _buildMobileScreen(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(profileProvider);
+    final fullName = profileAsync.asData?.value?.fullName.trim() ?? '';
     final storeName = ref.watch(settingsProvider.select((s) => s.storeName));
 
     final now = DateRange.nowJakarta();
@@ -295,7 +324,7 @@ class DashboardScreen extends ConsumerWidget {
                             child: Row(
                               children: [
                                 const AppHamburgerButton(
-                                  size: 38,
+                                  size: 48,
                                   backgroundColor: Color(0x1FFFFFFF),
                                   iconColor: Colors.white,
                                 ),
@@ -341,8 +370,8 @@ class DashboardScreen extends ConsumerWidget {
                             onTap: () => openAppDrawer(context),
                             borderRadius: BorderRadius.circular(22),
                             child: Container(
-                              width: 38,
-                              height: 38,
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
@@ -354,6 +383,13 @@ class DashboardScreen extends ConsumerWidget {
                               child: profileAsync.when(
                                 data: (profile) {
                                   final name = profile?.fullName.trim() ?? '';
+                                  if (name.isEmpty) {
+                                    return const Icon(
+                                      Icons.person_outline_rounded,
+                                      color: Colors.white,
+                                      size: 18,
+                                    );
+                                  }
                                   return Text(
                                     _getInitials(name),
                                     style: GoogleFonts.inter(
@@ -393,34 +429,18 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      profileAsync.when(
-                        data: (profile) => Text(
-                          '${_getGreeting()}, ${profile?.fullName ?? 'Kasir'}',
-                          style: GoogleFonts.inter(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.4,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      Text(
+                        fullName.isEmpty
+                            ? _getGreeting()
+                            : '${_getGreeting()}, $fullName',
+                        style: GoogleFonts.inter(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.4,
                         ),
-                        loading: () => Text(
-                          '${_getGreeting()}, Kasir',
-                          style: GoogleFonts.inter(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        error: (_, _) => Text(
-                          '${_getGreeting()}, Kasir',
-                          style: GoogleFonts.inter(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
 
                       const SizedBox(height: 18),
@@ -429,6 +449,7 @@ class DashboardScreen extends ConsumerWidget {
                       const StatsSection(),
 
                       const SizedBox(height: 20),
+                      const OpenShiftsOverviewCard(),
 
                       // ─── Quick Actions Row ───
                       _buildQuickActions(context, ref),

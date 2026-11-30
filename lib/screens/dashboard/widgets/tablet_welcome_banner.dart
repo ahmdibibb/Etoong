@@ -52,11 +52,7 @@ class TabletWelcomeBanner extends ConsumerWidget {
     final formattedDate = AppDateFormat.dayDateLongNId.format(now);
     final timeStr = AppDateFormat.timeHm.format(now);
 
-    final fullName = profileAsync.when(
-      data: (p) => p?.fullName.trim() ?? 'Kasir',
-      loading: () => 'Kasir',
-      error: (e, s) => 'Kasir',
-    );
+    final fullName = profileAsync.asData?.value?.fullName.trim() ?? '';
 
     return Container(
       width: double.infinity,
@@ -88,7 +84,9 @@ class TabletWelcomeBanner extends ConsumerWidget {
                 runSpacing: 6,
                 children: [
                   Text(
-                    '${_getGreeting()}, $fullName',
+                    fullName.isEmpty
+                        ? _getGreeting()
+                        : '${_getGreeting()}, $fullName',
                     style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,

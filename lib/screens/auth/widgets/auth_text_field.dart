@@ -12,6 +12,8 @@ class AuthTextField extends StatelessWidget {
   final VoidCallback? onToggleVisibility;
   final String? Function(String?)? validator;
   final TextInputType keyboardType;
+  final int? errorMaxLines;
+  final Color? hintColor;
 
   const AuthTextField({
     super.key,
@@ -25,6 +27,8 @@ class AuthTextField extends StatelessWidget {
     this.onToggleVisibility,
     this.validator,
     this.keyboardType = TextInputType.text,
+    this.errorMaxLines,
+    this.hintColor,
   });
 
   @override
@@ -56,19 +60,17 @@ class AuthTextField extends StatelessWidget {
               color: const Color(0xFF1E293B),
             ),
             decoration: InputDecoration(
+              errorMaxLines: errorMaxLines,
               hintText: hint,
               hintStyle: GoogleFonts.inter(
-                color: const Color(0xFF94A3B8),
+                color: hintColor ?? const Color(0xFF94A3B8),
                 fontSize: 13,
               ),
               prefixIcon: prefixIcon != null
-                  ? Icon(
-                      prefixIcon,
-                      size: 20,
-                      color: const Color(0xFF94A3B8),
-                    )
+                  ? Icon(prefixIcon, size: 20, color: const Color(0xFF94A3B8))
                   : null,
-              suffixIcon: suffix ??
+              suffixIcon:
+                  suffix ??
                   (isPassword
                       ? IconButton(
                           icon: Icon(
@@ -108,7 +110,10 @@ class AuthTextField extends StatelessWidget {
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+                borderSide: const BorderSide(
+                  color: Colors.redAccent,
+                  width: 1.5,
+                ),
               ),
             ),
           ),
