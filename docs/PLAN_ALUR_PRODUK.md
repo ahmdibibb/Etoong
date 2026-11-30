@@ -502,9 +502,9 @@ lulus. Build aplikasi masih menunggu rilis.
 
 **Tujuan:** Owner dan Manajer dapat melihat laci yang belum ditutup pada dashboard.
 **Draf:** 5.3 "Kasir kemarin belum ditutup", 5.5, 10.
-**Status:** `verified locally`, commit lokal `3fbcb04` (belum di-push). Migration `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` (SHA-256 `14FDDB2D…E5649`) belum di hosted. Tanpa migration itu kartu laci terbuka gagal memuat (RPC tidak ada) di build 4. K34 dan K35 final berlaku. Nomor task L2.T2 sengaja kosong: banner kasir kemarin dikerjakan di H3R-b.
+**Status:** `Deployed ke Etoong Dev` (Fase B gabungan 30 November 2026, `db push hosted = Ya` lewat migration `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql`, SHA-256 `14FDDB2D…E5649`; smoke hosted `fb0a6df2` lulus). `K34` dan `K35 final` berlaku. Nomor task L2.T2 sengaja kosong: banner kasir kemarin dikerjakan di H3R-b.
 
-**Sisa agar L2 selesai:** Fase B migration (digabung dengan L4), lalu uji perangkat (UAT G dan O).
+**Sisa agar L2 selesai:** uji perangkat dengan build 4 (UAT G dan O).
 
 - [x] **L2.T1** RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pembuka, `opened_at`, dan `is_stale` menurut tanggal server di Asia/Jakarta. Banner POS masuk H3R-b.
 - [x] **L2.T3** Dashboard Owner dan Manajer: kartu laci yang masih terbuka per cabang dengan penanda bila dibuka sebelum hari ini dan tautan Tutup Kasir.
@@ -517,10 +517,10 @@ lulus. Build aplikasi masih menunggu rilis.
 **Tujuan:** form daftar sesuai draf tanpa mengisi nama dua kali.
 **Draf:** 3.2 baris 2–3, D10, D11.
 **Keputusan sebelum mulai:** D10, D11, K12.
-**Status:** L3.T1, L3.T2, dan L3.T5 `verified locally` di paket phase2_30 (commit `3fbcb04`, belum di-push, migration belum di hosted). L3.T3 menunggu PO. L3.T4 ditunda menunggu approval hosted.
+**Status:** L3.T1, L3.T2, dan L3.T5 `Deployed ke Etoong Dev` (`db push hosted = Ya` lewat `20261204000000` pada 30 November 2026; smoke hosted butir `a` lulus, butir `d` signup WhatsApp ditunda ke UAT B dan Q). L3.T3 menunggu PO. L3.T4 ditunda menunggu approval hosted.
 
 **Sisa agar L3 selesai:**
-- Fase B migration `20261204000000` (kolom `profiles.whatsapp` dan `handle_new_user`), digabung dengan L4, lalu uji daftar dengan dan tanpa WhatsApp di perangkat (UAT B dan Q).
+- Uji daftar dengan dan tanpa WhatsApp di perangkat menggunakan build 4 (UAT B dan Q).
 - **PO menyediakan teks dan URL** Ketentuan Layanan dan Kebijakan Privasi. Sampai ada, centang memakai teks asli dan tidak ada tautan (aturan 9: jangan tampilkan tautan mati).
 - D11 (verifikasi email tidak wajib) tetap paket terpisah L3.T4. Paket itu tidak menghalangi L3 dinyatakan selesai.
 
@@ -537,7 +537,7 @@ lulus. Build aplikasi masih menunggu rilis.
 **Tujuan:** Pemegang `reports.view` dapat melihat siapa melakukan apa, di cabang mana (tervalidasi lokal via `20261205000000_phase2_31_activity_log_overview.sql`); Pemilik mendapat akses penuh cabang di perangkat apa pun (K35 final).
 **Draf:** 3.3, 4.3, 4.4, 10.
 
-**Kondisi sekarang:** `store_activity_log` diisi RPC dan diaudit di `ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md`. RPC baca `list_activity_log` dan layar Flutter terverifikasi lokal (Fase A); menunggu approval PO untuk Fase B `db push`.
+**Kondisi sekarang:** `Deployed ke Etoong Dev` (`db push hosted = Ya` pada 30 November 2026 lewat Fase B gabungan `20261204000000` + `20261205000000`, smoke hosted `fb0a6df2` dan 9/10 suite regresi lulus; `pk04a` ditunda di luar jendela `07:00–23:30 WIB`). Bukti lengkap ada di `docs/ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md`. Menunggu uji perangkat build 4 (UAT putaran 2).
 
 - [x] **L4.T1** Migration `20261205000000_phase2_31_activity_log_overview.sql` (SHA-256 `53C35764…9534`): RPC `list_activity_log(p_store_ids, p_actor_id, p_actions, p_before_created_at, p_before_id, p_limit, p_exclude_actions)` dengan paginasi keyset (`created_at`, `id`), audit & strip kunci sensitif, dan keputusan indeks berbasis `EXPLAIN`. (`verified locally`)
 - [x] **L4.T2** Layar Log Aktivitas (`lib/features/activity_log/`): daftar kronologis per hari Jakarta, filter cabang, pelaku, dan 6 kelompok jenis (K38), label & ringkasan whitelist Indonesia tanpa JSON mentah (K37), badge "PIN bawaan" (D19c), serta akses penuh Pemilik & penanda header "Bukan cabang perangkat" (K35 final). (`verified locally`)
@@ -554,6 +554,7 @@ lulus. Build aplikasi masih menunggu rilis.
 |---|---|---|
 | **UAT** | Real-device smoke dan UAT per peran (T1 daftar perangkat dan printer acuan; T2 smoke per perangkat; T3 skenario per peran; T4 ukur kinerja; T5 uji identitas di perangkat; T6 catat temuan). Skenario: setup sampai PIN, Keluar Kasir, kunci layar, gantian di laci terbuka, kode pasang. **Putaran 1 (30 November 2026, build 2003/4003):** lulus A, C, D, E, F, L, M, R; H lulus dengan bug layar hitam (L1.T8); N dan P gagal (diselesaikan K35 final); B, G, I, J, K, O, Q belum diuji. **Putaran 2** setelah L4 dan Fase B gabungan, memakai build 4 dan mencakup A–R serta skenario L2, L3, L4. | Setelah H1–H4 (termasuk H3R) dan L1, minimal |
 | **Hygiene git** | `supabase/.temp/cli-latest` dan `supabase/tests/supabase/.temp/cli-latest` ditulis ulang CLI dan terlacak. Tambahkan `supabase/.temp/` dan `supabase/tests/supabase/.temp/` ke `.gitignore`, lalu `git rm --cached` di commit terpisah. Jangan ikut di commit paket. | Sebelum push berikutnya |
+| **Drift legacy hosted vs fresh** | Pengecekan baca-saja pasca-push `Etoong Dev` vs `build:fresh`: `43` tabel publik cocok; definisi `pg_proc` `prokind IN ('f','p')` sama-sama `222` (`221` nama unik karena 1 overload historis `convert_held_order_to_sale(uuid,uuid)` + v2), `37` policy, `49` trigger, `schema_migrations = 44`. Catat bahwa project hosted lama dapat membawa sisa overload historis dan pengaturan Auth terpisah (D11), sehingga rollout client baru wajib memakai `complete_fresh_setup.sql` sementara project berjalan tetap forward-only. | Sebelum client pertama / rollout produksi |
 | **Infra test** | Runner regresi hosted menjalankan cleanup tiap suite segera (cleanup h2/h3 yang ditunda memberi exit=1 palsu); cleanup h2/h3 hanya menghapus baris di manifest; `pk04a` memakai tanggal Jakarta (hari ini bergeser pada 00:00–07:00 WIB). | Sebelum Fase B berikutnya |
 | **OPS-ROLLOUT.T3** | Build rilis masih ditandatangani kunci debug (SHA-256 `001dd61d…9ed92e`). Buat keystore produksi dan simpan di luar repo sebelum aplikasi sampai ke client. | Sebelum client pertama |
 | **Syarat dan privasi** | PO memberi teks dan URL Ketentuan Layanan dan Kebijakan Privasi; halaman belum ada (L3.T3). | Sebelum client pertama |

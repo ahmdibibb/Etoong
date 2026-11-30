@@ -135,3 +135,37 @@ Tahap B0 (persiapan lokal, tanpa menyentuh `Etoong Dev`). Keduanya belum diterap
   - Bila **`20261204000000` belum ada** saat build 4 dipakai: kartu *Laci terbuka* di dashboard akan gagal memuat karena RPC `list_open_shifts` belum ada di server, dan metadata `whatsapp` saat signup Owner tidak tersimpan ke `profiles.whatsapp`.
   - Bila **`20261205000000` belum ada** saat build 4 dipakai: layar *Log Aktivitas* gagal memuat karena RPC `list_activity_log` belum ada.
 - **Urutan rilis:** (1) database (`20261204000000` + `20261205000000`) + verifikasi B1–B3, (2) tidak ada deploy Edge Function baru, (3) rilis build 4 untuk UAT putaran 2.
+
+---
+
+## Bukti Fase B gabungan (`20261204000000` + `20261205000000`, 30 November 2026)
+
+Persetujuan tertulis PO diterima untuk `Etoong Dev` (`yxqfxlcduvbfbfyrpvbg`): `supabase db push` tepat dua migration, skrip smoke baru (`APPROVE_SMOKE_TULIS=1`), 10 suite regresi hosted, `PUSH_GIT`, dan `INSTALL_APK`. Emulator tidak disentuh.
+
+- **Backup pra-push:** `D:\Etoong-db-backups\20261130_200534`, `checksums.sha256` SHA-256 `A8D9D5139AB9B22D8A304783D0031612CAFA8AB2B75A4A1AADFE7E5056019738`; `catalog\policies.csv` `37`, `catalog\triggers.csv` `49`.
+- **Dry-run & push:** `supabase db push --dry-run --remote=yxqfxlcduvbfbfyrpvbg` menampilkan tepat dua berkas:
+  - `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` (SHA-256 `14FDDB2D4D014D56992A71509152066AE35CA051D1EB90C130BEA436474E5649`)
+  - `20261205000000_phase2_31_activity_log_overview.sql` (SHA-256 `53C35764E7BC0327C8DE5A73EAF0D9D7E1DE131AD9CBBDCE2FFD7E2EE44A9534`)
+  - `supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes` exit `0`.
+- **Verifikasi katalog baca-saja pasca-push:**
+  - `schema_migrations`: `42 -> 44`, terbaru `20261205000000`.
+  - Katalog `public`: `43` tabel, `222` definisi `pg_proc` (`221` nama unik; 1 overload historis `convert_held_order_to_sale`), `37` policy, `49` trigger (identik snapshot pra-push `20261130_200534`).
+  - `profiles.whatsapp` (`text`, nullable `YES`), CHECK `profiles_whatsapp_format` = `CHECK (((whatsapp IS NULL) OR ((whatsapp COLLATE "C") ~ '^(08|[+]?62)[0-9]{8,13}$'::text)))`, nilai non-null `0` dari `47`.
+  - ACL RPC: `list_open_shifts(uuid[])` dan `list_activity_log(uuid[], uuid, text[], timestamp with time zone, uuid, integer, text[])` (tanpa overload 6 argumen) `owner=postgres`, `definer=true`, `anon=false`, `authenticated=true`, `service=false`; `private_normalize_indonesian_phone(text)` `owner=postgres`, `definer=false`, `anon=false`, `authenticated=false`, `service=false`.
+  - `handle_new_user` MD5: `43486207c0b934850e2b44d1b2e9c16e` -> `253461ee19fc0a46150e527e9bd225c9`.
+- **Smoke baru `test:hosted:open-shifts-activity-log`:**
+  - `--dry-run`: PASS butir `a` + `PASS dry-run baca-saja: migrated=["20261204000000","20261205000000"]`.
+  - Percobaan 1 (`run=b76e53d4-6dc7-4deb-a713-d0e5432d33ba`) gagal di butir `b` & `cleanup` karena dua bug skrip uji (pemakaian 1 perangkat bersama untuk Manajer & Kasir mencabut sesi Manajer saat Kasir login, dan `DO $cleanup$` belum menghapus `public.rpc_idempotency` sebelum `cash_shifts`). Skrip diperbaiki sekali (2 perangkat terpisah `dev-mgr`/`dev-cash` + hapus `rpc_idempotency`), lalu `b76e53d4` dibersihkan dengan `--cleanup-run` (`0` residu, `owner_restored=1`).
+  - Percobaan 2 (`run=fb0a6df2-d5db-4bde-a694-860e635418a7`, exit `0`): PASS `a`, PASS `b` (`is_stale=true` SKIP: tidak ada shift hari sebelumnya Asia/Jakarta tanpa memutar jam; dicakup PGlite), PASS `c`, SKIP `d` (signup publik WhatsApp tidak dijalankan di hosted karena email konfirmasi & batas laju Auth; dicakup butir `a` & UAT B/Q), PASS `e` (`{"audit":0,"auth_sessions":0,"auth_users":0,"branches":0,"buckets":0,"device_sessions":0,"devices":0,"employees":0,"idempotency":0,"ledger":0,"pin_proofs":0,"registers":0,"shifts":0}; owner_restored=1`).
+- **Regresi hosted berurutan (cleanup per suite):**
+  1. `test:hosted:pk06c` (`mx3fuj01f2b5f6`): `9/9` lulus, cleanup selesai.
+  2. `test:hosted:shared-register-shift` (`H3R-13d80d1c-1a8e-4fec-aa7e-61f3d268d0bb`): `9/9` (`a–i`) lulus; residu append-only sesuai rancangan (`ledger: 8`, `transactions: 1`).
+  3. `hosted_h2_smoke_test.mjs`: `7/7` lulus; cleanup mengembalikan 9 row count ke baseline.
+  4. `hosted_h3_smoke_test.mjs`: `6/6` lulus; cleanup mengembalikan 10 row count ke baseline.
+  5. `hosted_h1_smoke_test.mjs`: `7/7` (`a–g`) lulus; cleanup mengembalikan row count ke baseline.
+  6. `test:hosted:pk06a` (`mx3haprtf24edd`): `9/9` lulus; row count sesudah == sebelum.
+  7. `test:hosted:employee-profile-details` (`575786a1-e24e-4e45-9bbd-0651cf4c521d`): `9/9` (`a–i`) lulus; sisa cleanup `0`.
+  8. `test:hosted:employee-multi-branch-access` (`9c4a32ab-b7b0-41a0-8b1b-99593d901513`): `a–h` + `g2` (`dua cabang hidup 0/5`, `500/40P01 2/5`) lulus; sisa cleanup `0`, audit residu cabang A `15`.
+  9. `test:hosted:branch-wizard-catalog-copy` (`53042c89-c97e-4cf7-b44e-1361c069d2f9`): `a–h` (`SKIP guard sesama Pemilik lintas usaha: fixture tidak tersedia; dicakup PGlite`) lulus; sisa cleanup `0`, `owner_restored: 1`.
+  10. `test:hosted:pk04a`: **ditunda** — pengecekan WIB pada `2026-11-30 23:37:42 +07:00` di luar jendela `07:00–23:30 WIB` (`pk04a ditunda (jendela 00:00-07:00 WIB, bug tanggal UTC)`).
+- **Rekonsiliasi baca-saja akhir:** `schema_migrations=44` (`20261205000000`), `profiles=47`, `stores=28`, `organizations=27`, `employees=12`, `pin_proofs=28`, `registered_devices=14`, `cash_shifts=27`, semua prefiks QA sementara (`stores`, `devices`, `employees`, `auth.users`, `cash_shifts`, `rpc_idempotency`) `= 0`, `qa_laci_owner_restored=4`.

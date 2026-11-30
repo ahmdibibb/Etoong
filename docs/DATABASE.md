@@ -656,7 +656,7 @@ Fase A (server saja, tanpa perubahan Flutter atau Edge Function):
 
 ### Laci terbuka dan WhatsApp pemilik (L2 dan L3)
 
-`20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` menambah:
+`20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` (sudah diterapkan di `Etoong Dev` lewat Fase B gabungan, 30 November 2026) menambah:
 
 - `list_open_shifts(uuid[] DEFAULT NULL)`: RPC baca `STABLE` dan `SECURITY DEFINER`, hanya `authenticated`. Setelah pemeriksaan sesi, fungsi membatasi hasil ke cabang aktif dalam organisasi cabang aktif pemanggil dengan `reports.view` atau `shift.manage`. ID masukan di luar lingkup diabaikan. Hasil hanya memuat identitas cabang, laci, shift, pembuka, dan waktu buka tanpa angka kas, catatan, atau email. `is_stale` mengikuti tanggal server di Asia/Jakarta. Policy `cash_shifts` tetap berlaku seperti sebelumnya.
 - `profiles.whatsapp TEXT NULL`, dengan CHECK `profiles_whatsapp_format` (`whatsapp IS NULL OR whatsapp COLLATE "C" ~ '^(08|[+]?62)[0-9]{8,13}$'`) untuk nomor sudah ternormalisasi tanpa spasi atau tanda hubung. `private_normalize_indonesian_phone` tetap mencabut `EXECUTE` dari seluruh peran API (`REVOKE ALL`) dan hanya dipanggil sebagai pemilik fungsi oleh `handle_new_user` dan `private_normalize_employee_profile` (`SECURITY DEFINER`). `handle_new_user` mengisi dari metadata `whatsapp` untuk akun biasa; input kosong atau tidak valid menghasilkan `NULL`. Akun internal dan pendaftaran dari build lama tetap didukung. `private_normalize_employee_profile` memakai aturan nomor yang sama dan tetap menolak nomor karyawan yang salah.
@@ -666,7 +666,7 @@ Lihat [paket review L2 dan L3](OPEN_SHIFTS_OVERVIEW_AND_OWNER_WHATSAPP_DB_PUSH_R
 
 ### Log aktivitas Owner (L4)
 
-`20261205000000_phase2_31_activity_log_overview.sql` terverifikasi lokal di Fase A (belum di-push ke hosted):
+`20261205000000_phase2_31_activity_log_overview.sql` sudah diterapkan di `Etoong Dev` pada 30 November 2026 (Fase B gabungan bersama `20261204000000`; riwayat migration `44` terakhir `20261205000000`, `43` tabel publik, `222` definisi fungsi / `221` nama unik, `37` policy, `49` trigger, MD5 `handle_new_user` `253461ee19fc0a46150e527e9bd225c9`):
 
 - `list_activity_log(p_store_ids UUID[] DEFAULT NULL, p_actor_id UUID DEFAULT NULL, p_actions TEXT[] DEFAULT NULL, p_before_created_at TIMESTAMPTZ DEFAULT NULL, p_before_id UUID DEFAULT NULL, p_limit INTEGER DEFAULT 50, p_exclude_actions TEXT[] DEFAULT NULL)`: RPC baca `STABLE SECURITY DEFINER`, `search_path = pg_catalog, public`, `EXECUTE` hanya `authenticated` di antara peran API. Memeriksa `private_assert_session_active()` dan `auth.uid() IS NOT NULL`.
 - Membatasi hasil pada cabang aktif dalam `current_organization_id()` yang memiliki `reports.view` (`private_has_store_permission`). Jika `p_store_ids` diisi, diiriskan dengan cabang berizin; ID tidak berizin atau lintas organisasi diabaikan diam-diam. `p_exclude_actions` mengecualikan aksi tertentu di server sehingga filter *Lainnya* dapat mengambil aksi tak terpetakan lintas halaman secara utuh.

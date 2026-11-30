@@ -2603,3 +2603,12 @@ Perubahan test lama:
 | `supabase/tests/build_fresh_setup.mjs` | `expectFns` bertambah `list_activity_log`. |
 | `supabase/tests/migration_integrity.test.mjs` | Array `expected` bertambah `20261205000000_phase2_31_activity_log_overview.sql`. |
 | `supabase/tests/package.json` | `phase2_31_activity_log_overview.test.mjs` didaftarkan pada `test:pglite` dan `test:phase2`. |
+
+### Fase B gabungan L2, L3, L4 (hosted `Etoong Dev`, 30 November 2026)
+
+Persetujuan tertulis PO diterima untuk `yxqfxlcduvbfbfyrpvbg`. Urutan `backup_staging.ps1` (`20261130_200534`, `checksums.sha256` `A8D9D5139AB9B22D8A304783D0031612CAFA8AB2B75A4A1AADFE7E5056019738`), dry-run, `supabase db push` tepat dua migration (`20261204000000` + `20261205000000`), verifikasi katalog baca-saja (`44` riwayat, `43` tabel, `222` definisi fungsi / `221` nama unik, `37` policy, `49` trigger, `handle_new_user` MD5 `253461ee19fc0a46150e527e9bd225c9`), smoke baru (`run=fb0a6df2` setelah 1 perbaikan bug perangkat & cleanup `rpc_idempotency` di skrip smoke + cleanup run `b76e53d4`), dan regresi berurutan selesai bersih:
+
+- `test:hosted:open-shifts-activity-log` (`fb0a6df2`): PASS `a`, `b`, `c`, `e` (`0` residu, `owner_restored=1`); SKIP `b.is_stale` (tanpa memutar jam; dicakup PGlite) & `d` (signup publik Auth; diuji UAT B/Q).
+- Regresi hosted (`9/10` suite berjalan lulus dengan cleanup bersih; append-only `shared-register-shift` menyisakan `ledger=8, transactions=1` sesuai rancangan dan `employee-multi-branch-access` menyisakan `audit=15` cabang A): `pk06c` (`9/9`), `shared-register-shift` (`9/9`), `h2` (`7/7`), `h3` (`6/6`), `h1` (`7/7`), `pk06a` (`9/9`), `employee-profile-details` (`9/9`), `employee-multi-branch-access` (`a–h` + `g2`), `branch-wizard-catalog-copy` (`a–h`, `SKIP guard lintas usaha`).
+- `test:hosted:pk04a` **ditunda** (`2026-11-30 23:37:42 +07:00`, `pk04a ditunda (jendela 00:00-07:00 WIB, bug tanggal UTC)`).
+- Rekonsiliasi baca-saja akhir: semua prefiks QA sementara `0`; baseline `QA Laci Bersama` utuh. Detail & hash ada di [`ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md`](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md).
