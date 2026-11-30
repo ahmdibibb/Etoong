@@ -53,6 +53,7 @@ android/app/build/
 
 # Supabase CLI local state (project ref, linked project, pooler URL)
 supabase/.temp/
+supabase/tests/supabase/.temp/
 
 # Local database backups must never be committed
 *.dump
