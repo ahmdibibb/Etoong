@@ -9,6 +9,8 @@ import '../features/lock/providers/lock_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/connectivity_provider.dart';
+import '../providers/rbac_provider.dart';
+import '../providers/settings_provider.dart';
 import '../utils/responsive.dart';
 
 class BranchEmployeeHeader extends ConsumerWidget {
@@ -19,14 +21,38 @@ class BranchEmployeeHeader extends ConsumerWidget {
     final branchName = ref.watch(activeBranchNameProvider);
     final employeeName =
         ref.watch(profileProvider).asData?.value?.fullName.trim() ?? '';
+    final cashierMode = ref.watch(cashierModeProvider);
+    final isOwner = ref.watch(isOwnerProvider);
     final canOpenBranches =
-        ref.watch(cashierModeProvider) == false &&
+        (cashierMode == false || isOwner) &&
         (ref
                 .watch(branchesProvider)
                 .asData
                 ?.value
                 .any((branch) => branch.canManage) ??
             false);
+    // B2: Pemilik di mode kasir beroperasi di cabang berbeda dari cabang perangkat.
+    final currentBranchId = ref.watch(
+      branchesProvider.select(
+        (branches) => branches.asData?.value
+            .where((branch) => branch.isCurrent)
+            .firstOrNull
+            ?.id,
+      ),
+    );
+    final activeStoreId =
+        currentBranchId ??
+        ref.watch(profileProvider.select((p) => p.asData?.value?.storeId)) ??
+        ref.watch(settingsProvider.select((s) => s.storeId));
+    final deviceStoreId = cashierMode == true
+        ? ref.watch(deviceRosterProvider.select((r) => r.asData?.value.storeId))
+        : null;
+    final showBranchMismatch =
+        cashierMode == true &&
+        deviceStoreId != null &&
+        activeStoreId != null &&
+        activeStoreId.isNotEmpty &&
+        deviceStoreId != activeStoreId;
     final offline = ref.watch(isOfflineProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -58,32 +84,64 @@ class BranchEmployeeHeader extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (branchName.isNotEmpty)
-                        Flexible(
-                          child: canOpenBranches
-                              ? TextButton(
-                                  style: TextButton.styleFrom(
-                                    alignment: AlignmentDirectional.centerStart,
-                                    minimumSize: const Size(48, 48),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    visualDensity: VisualDensity.standard,
-                                  ),
-                                  onPressed: () => context.go('/branches'),
-                                  child: name(branchName, link: true),
-                                )
-                              : name(branchName),
-                        ),
-                      if (branchName.isNotEmpty && employeeName.isNotEmpty)
+                      Row(
+                        children: [
+                          if (branchName.isNotEmpty)
+                            Flexible(
+                              child: canOpenBranches
+                                  ? TextButton(
+                                      style: TextButton.styleFrom(
+                                        alignment:
+                                            AlignmentDirectional.centerStart,
+                                        minimumSize: const Size(48, 48),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                        ),
+                                        visualDensity: VisualDensity.standard,
+                                      ),
+                                      onPressed: () => context.go('/branches'),
+                                      child: name(branchName, link: true),
+                                    )
+                                  : name(branchName),
+                            ),
+                          if (branchName.isNotEmpty && employeeName.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              child: ExcludeSemantics(child: name('·')),
+                            ),
+                          if (employeeName.isNotEmpty)
+                            Flexible(child: name(employeeName)),
+                        ],
+                      ),
+                      if (showBranchMismatch)
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: ExcludeSemantics(child: name('·')),
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.warningSurface,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'Bukan cabang perangkat',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: AppColors.warningOn,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
-                      if (employeeName.isNotEmpty)
-                        Flexible(child: name(employeeName)),
                     ],
                   ),
                 ),

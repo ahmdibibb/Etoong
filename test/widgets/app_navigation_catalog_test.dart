@@ -85,6 +85,7 @@ void main() {
       'Kategori Produk',
       'Cabang',
       'Akun Email',
+      'Log Aktivitas',
       'Riwayat Transaksi',
       'Keluar Kasir',
     ]);
@@ -105,6 +106,7 @@ void main() {
       'Kategori Produk',
       'Cabang',
       'Akun Email',
+      'Log Aktivitas',
       'Riwayat Transaksi',
       'Keluar Kasir',
     ]);

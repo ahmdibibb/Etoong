@@ -208,6 +208,10 @@ final defaultRouteAccessPolicy = RouteAccessPolicy(const [
     pattern: RoutePattern('/branches'),
     requiresBranchContext: true,
   ),
+  RouteAccessRule(
+    pattern: RoutePattern('/activity-log'),
+    anyOf: {Perm.reportsView},
+  ),
   RouteAccessRule(pattern: RoutePattern('/reports'), anyOf: {Perm.reportsView}),
   RouteAccessRule(pattern: RoutePattern('/settings')),
   RouteAccessRule(

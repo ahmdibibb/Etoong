@@ -7,6 +7,7 @@ import '../../../models/branch.dart';
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
@@ -33,6 +34,7 @@ class _BranchManagementScreenState
   Widget build(BuildContext context) {
     final branchesAsync = ref.watch(branchesProvider);
     final cashierMode = ref.watch(cashierModeProvider);
+    final isOwner = ref.watch(isOwnerProvider);
     final tokenReadFailed = ref.watch(deviceTokenProvider).hasError;
 
     return Scaffold(
@@ -49,7 +51,7 @@ class _BranchManagementScreenState
                     padding: EdgeInsets.only(top: 16, bottom: 20),
                     sliver: SliverToBoxAdapter(child: _ScreenHeader()),
                   ),
-                  if (cashierMode != false)
+                  if (cashierMode != false && !isOwner)
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: cashierMode == true
@@ -510,7 +512,12 @@ class _BranchCard extends StatelessWidget {
                 emphasized: branch.isCurrent,
               );
 
-              if (constraints.maxWidth < 320) {
+              final textScale =
+                  (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+                    1.0,
+                    2.5,
+                  );
+              if (constraints.maxWidth < 320 * textScale) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [name, const SizedBox(height: 8), status],

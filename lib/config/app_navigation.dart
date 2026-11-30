@@ -72,7 +72,10 @@ class AppDestination {
 
     if (requiresBranchContext) {
       final branches = context.branches;
-      if (context.isCashierMode != false || branches == null) return false;
+      if (branches == null) return false;
+      // K35: Pemilik akses Cabang di semua mode perangkat; peran lain hanya mode pemilik.
+      final isOwner = context.access?.role == StoreRole.owner;
+      if (!isOwner && context.isCashierMode != false) return false;
       return branches.length > 1 || branches.any((branch) => branch.canManage);
     }
 
@@ -238,6 +241,15 @@ const appDestinations = <AppDestination>[
     route: '/access',
     patterns: [RoutePattern('/access')],
     anyOf: {Perm.staffManage},
+    group: AppDestinationGroup.management,
+  ),
+  AppDestination(
+    icon: Icons.history_outlined,
+    activeIcon: Icons.history_rounded,
+    label: 'Log Aktivitas',
+    route: '/activity-log',
+    patterns: [RoutePattern('/activity-log')],
+    anyOf: {Perm.reportsView},
     group: AppDestinationGroup.management,
   ),
   AppDestination(

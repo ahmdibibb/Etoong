@@ -17,8 +17,7 @@ import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/settings_provider.dart';
-import '../providers/rbac_provider.dart';
-import '../screens/pos/widgets/open_cash_register_popup.dart';
+import '../providers/rbac_provider.dart';import '../screens/pos/widgets/open_cash_register_popup.dart';
 
 class AppDrawer extends ConsumerWidget {
   final String? currentRoute;
@@ -54,7 +53,8 @@ class AppDrawer extends ConsumerWidget {
     final cartCount = ref.watch(cartProvider).length;
     final branchesAsync = ref.watch(branchesProvider);
     final cashierMode = ref.watch(cashierModeProvider);
-    final activeBranchName = cashierMode == false
+    final isOwner = ref.watch(isOwnerProvider);
+    final activeBranchName = (cashierMode == false || isOwner)
         ? ref.watch(activeBranchNameProvider)
         : null;
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/activity_log/screens/activity_log_screen.dart';
 import '../features/attendance/screens/attendance_screen.dart';
 import '../features/attendance/screens/daily_recap_screen.dart';
 import '../features/branches/screens/branch_management_screen.dart';
@@ -35,6 +36,7 @@ import '../features/stock_opname/screens/stock_opname_list_screen.dart';
 import '../features/stock_opname/screens/stock_opname_review_screen.dart';
 import '../models/branch.dart';
 import '../models/store_member.dart';
+import 'permissions.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/onboarding_screen.dart';
@@ -255,6 +257,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 const NoTransitionPage(child: BranchManagementScreen()),
           ),
           GoRoute(
+            path: '/activity-log',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: ActivityLogScreen()),
+          ),
+          GoRoute(
             path: '/reports',
             pageBuilder: (_, _) =>
                 const NoTransitionPage(child: ReportScreen()),
@@ -432,9 +439,6 @@ RoutePermissionResolution resolveRoutePermission({
 }) {
   final rule = defaultRouteAccessPolicy.ruleFor(uri);
   if (rule == null) return RoutePermissionResolution.notManaged;
-  if (rule.requiresBranchContext && isCashierMode == null) {
-    return RoutePermissionResolution.notManaged;
-  }
 
   // `AsyncValue.loading()` mempertahankan nilai lama di Riverpod 3, jadi
   // `isLoading` saja akan meng-unmount layar pada setiap refresh periodik dan
@@ -452,7 +456,12 @@ RoutePermissionResolution resolveRoutePermission({
 
   bool? canAccessBranches;
   if (rule.requiresBranchContext) {
-    if (isCashierMode == true) return RoutePermissionResolution.denied;
+    // K35: Pemilik dapat mengakses /branches di semua mode perangkat.
+    final isOwner = resolvedAccess.role == StoreRole.owner;
+    if (!isOwner) {
+      if (isCashierMode == null) return RoutePermissionResolution.notManaged;
+      if (isCashierMode == true) return RoutePermissionResolution.denied;
+    }
     if (branches.hasError) return RoutePermissionResolution.error;
     if (branches.isLoading && !branches.hasValue) {
       return RoutePermissionResolution.loading;

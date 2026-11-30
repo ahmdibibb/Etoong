@@ -2,6 +2,8 @@ import 'package:etoong/config/app_access.dart';
 import 'package:etoong/config/app_router.dart';
 import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/devices/models/device_models.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
 import 'package:etoong/screens/pos/pos_screen.dart';
 import 'package:etoong/screens/pos/widgets/product_card.dart';
@@ -39,6 +41,8 @@ Future<void> _pump(
   double scale, {
   String role = StoreRole.owner,
   bool hasProducts = true,
+  String? deviceToken,
+  String? deviceStoreId,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -52,7 +56,15 @@ Future<void> _pump(
   addTearDown(tester.view.reset);
   final container = ProviderContainer.test(
     overrides: [
-      ...mainNavigationOverrides(role: role, hasProducts: hasProducts),
+      ...mainNavigationOverrides(
+        role: role,
+        hasProducts: hasProducts,
+        loadToken: (_) => deviceToken,
+      ),
+      if (deviceStoreId != null)
+        deviceRosterProvider.overrideWith(
+          (_) async => (storeId: deviceStoreId, employees: <DeviceEmployee>[]),
+        ),
       appAccessProvider.overrideWith((_) => AppAccessState.ready),
     ],
   );
@@ -222,4 +234,31 @@ void main() {
       expect((element.widget as InkWell).onTap, isNull);
     }
   });
+
+  for (final size in [const Size(360, 800), const Size(1280, 800)]) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets(
+        'Header penanda bukan cabang perangkat & /branches mode kasir ${size.width}x${size.height} × $scale',
+        (tester) async {
+          await _pump(
+            tester,
+            '/branches',
+            size,
+            scale,
+            deviceToken: 'token-uji',
+            deviceStoreId: 'outlet-b',
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.text('Bukan cabang perangkat'), findsOneWidget);
+          final lock = find.byTooltip('Kunci layar');
+          _target(tester, lock);
+          _target(tester, find.widgetWithText(TextButton, outletName));
+          expect(
+            tester.getTopRight(find.text('Bukan cabang perangkat')).dx,
+            lessThanOrEqualTo(tester.getTopLeft(lock).dx),
+          );
+        },
+      );
+    }
+  }
 }

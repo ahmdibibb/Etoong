@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:etoong/config/app_theme.dart';
+import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/branches/screens/branch_management_screen.dart';
 import 'package:etoong/features/business_onboarding/models/business_type.dart';
 import 'package:etoong/features/business_onboarding/providers/business_types_provider.dart';
@@ -17,6 +18,7 @@ import 'package:etoong/models/cart_item.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/cart_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/services/branch_service.dart';
 import 'package:go_router/go_router.dart';
@@ -190,6 +192,8 @@ Future<void> pumpScreen(
   double textScale = 1,
   bool settle = true,
   GoRouter? router,
+  String role = StoreRole.owner,
+  FutureOr<String?> Function(Ref)? loadToken,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -204,7 +208,8 @@ Future<void> pumpScreen(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        deviceTokenProvider.overrideWith((_) => null),
+        deviceTokenProvider.overrideWith(loadToken ?? (_) => null),
+        currentRoleProvider.overrideWithValue(role),
         branchesProvider.overrideWith(notifier),
         cartProvider.overrideWith(EmptyCartNotifier.new),
         currentUserIdProvider.overrideWithValue('owner'),
@@ -426,7 +431,7 @@ void main() {
   });
 
   for (final size in requiredViewports) {
-    for (final scale in [1.0, 1.5]) {
+    for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets(
         'layout aman pada ${size.width.toInt()}x${size.height.toInt()} scale $scale',
         (tester) async {
@@ -443,4 +448,61 @@ void main() {
       );
     }
   }
+
+  testWidgets('pemilik mode kasir & belum diketahui melihat Gunakan cabang, Buat cabang, dan wizard sampai ringkasan (K35)', (
+    tester,
+  ) async {
+    final pending = Completer<String?>();
+    await pumpScreen(
+      tester,
+      notifier: DataBranchesNotifier.new,
+      role: StoreRole.owner,
+      loadToken: (_) => pending.future,
+    );
+    expect(find.text('Gunakan cabang'), findsOneWidget);
+    expect(find.text('Buat cabang'), findsOneWidget);
+
+    await pumpScreen(
+      tester,
+      notifier: DataBranchesNotifier.new,
+      role: StoreRole.owner,
+      loadToken: (_) => 'token-uji',
+      size: const Size(1280, 800),
+    );
+    expect(find.text('Gunakan cabang'), findsOneWidget);
+    expect(find.text('Buat cabang'), findsOneWidget);
+
+    await tester.tap(find.text('Buat cabang'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nama outlet'),
+      'Cabang Timur',
+    );
+    for (final label in ['Lanjut', 'Lanjut', 'Buat outlet']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Cabang Timur'), findsWidgets);
+    expect(find.text('Pasang tablet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('manajer mode kasir tetap melihat pesan mode perangkat', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      notifier: DataBranchesNotifier.new,
+      role: StoreRole.manager,
+      loadToken: (_) => 'token-uji',
+    );
+    expect(
+      find.text('Kelola cabang dari perangkat yang tidak dihubungkan.'),
+      findsOneWidget,
+    );
+    expect(find.text('Gunakan cabang'), findsNothing);
+    expect(find.text('Buat cabang'), findsNothing);
+  });
 }

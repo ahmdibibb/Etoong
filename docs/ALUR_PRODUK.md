@@ -171,7 +171,11 @@ Kesimpulan:
 
 **Syarat kata sandi:** jalur **Masuk** memenuhi syarat kata sandi dalam 5 menit terakhir karena Owner baru saja memasukkannya. [PO, 25 November 2026] Jalur daftar memakai K3: tanpa kata sandi ulang hanya jika pemanggil adalah Owner, SELURUH USAHA belum punya perangkat aktif di cabang mana pun (K14), dan setup cabang selesai kurang dari 30 menit. Di luar pengecualian itu, syarat 5 menit tetap berlaku. Setelah perangkat terhubung, aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN (K4). Diimplementasi lokal (H2), belum di-deploy.
 
-**Keputusan D12: opsi (a), selalu otomatis.** HP pribadi Owner yang dipakai untuk **Masuk** juga terhubung ke outlet, jadi karyawan bisa masuk dengan PIN di HP itu. Owner bisa mencabutnya di Pengaturan › Perangkat.
+**Keputusan D12: opsi (a), selalu otomatis.** HP pribadi Owner yang dipakai untuk **Masuk** juga terhubung ke outlet, jadi karyawan bisa masuk dengan PIN di HP itu. Owner bisa mencabutnya di Pengaturan › Perangkat. Sesuai **K35 final**, meski perangkat bertoken (mode kasir), akun Pemilik tetap mendapat akses penuh Cabang, pindah cabang, dan pemantauan lintas cabang.
+
+**Risiko yang diterima pada K35 final:**
+1. Tablet dapat bekerja di cabang lain setelah Pemilik berpindah cabang, sampai ada login `device-login` berikutnya (menyelaraskan cabang perangkat).
+2. Konteks cabang aktif (`profiles.store_id`) disimpan per akun, bukan per perangkat.
 
 ### 3.4 PIN bawaan 123456
 
@@ -363,16 +367,17 @@ Di layar Selamat datang muncul tombol ketiga: **"Punya kode pasang?"**
 ### 4.3 Owner dengan banyak cabang
 
 - Tablet kasir terhubung ke cabangnya. Penugasan Kasir di beberapa cabang (D15) tidak mengubah cabang perangkat.
-- D14, diimplementasikan lokal: di mode pemilik, pengelola bisa mengetuk nama cabang di header untuk membuka halaman Cabang yang sudah ada. Pemilih cabang disembunyikan di mode kasir.
-- HP Pemilik untuk mengelola semua cabang harus tetap tidak dihubungkan. Pilih **Lewati untuk sekarang** pada layar Hubungkan perangkat ini.
+- **K35 final** (menggantikan pembatasan Pemilik di D14/K31): akun **Pemilik** dapat mengetuk nama cabang di header, membuka halaman Cabang dan wizard Buat cabang, menekan **Gunakan cabang**, melihat blok **Cabang aktif** di drawer, serta memantau kartu Laci terbuka dan Log aktivitas lintas cabang di **perangkat mana pun** (baik mode pemilik, mode kasir bertoken, maupun saat status mode belum diketahui). Bila di perangkat bertoken cabang aktif berbeda dari cabang perangkat, strip header menampilkan penanda **"Bukan cabang perangkat"** tanpa memblokir aksi.
+- Untuk **peran selain Pemilik** (Manajer, Kasir, Gudang, Staf), pembatasan L1 tetap berlaku: pemilih cabang dan `/branches` hanya tersedia di perangkat tanpa token (mode pemilik); di mode kasir cabang mengikuti perangkat dan `/branches` dialihkan ke tujuan awal peran.
+- **Risiko K35 final yang diterima:** (1) tablet dapat bekerja di cabang lain setelah Pemilik berpindah cabang sampai login `device-login` berikutnya menyelaraskan cabang; (2) konteks cabang disimpan per akun, bukan per perangkat.
 - Laporan gabungan semua cabang sudah ada.
 
 ### 4.4 Sumber kerumitan sekarang, dan cara menyederhanakannya
 
 | Sumber kerumitan sekarang | Penyederhanaan |
 |---|---|
-| Pemilih cabang sebelumnya muncul juga di tablet kasir | D14/K10/K31, diimplementasikan lokal: perangkat bertoken memakai mode kasir untuk sesi apa pun, termasuk Pemilik yang masuk PIN atau sesi kata sandi sementara dari Pengaturan. Drawer menyembunyikan menu Cabang dan blok Cabang aktif. |
-| Pindah cabang mengubah `profiles.store_id`, lalu memicu persiapan perangkat untuk cabang baru | Di mode kasir, cabang mengikuti perangkat. `/branches` mengarahkan ke tujuan awal peran, sehingga Gunakan cabang dan Buat cabang hanya tersedia lewat mode pemilik. |
+| Pemilih cabang untuk peran non-Pemilik sebelumnya muncul juga di tablet kasir | Untuk peran selain Pemilik, D14/K10/K31 membatasi `/branches`, menu Cabang, dan blok Cabang aktif ke mode pemilik saja; di mode kasir cabang mengikuti perangkat. Sebaliknya untuk **Pemilik** (K35 final), seluruh kontrol Cabang terbuka di semua mode perangkat disertai penanda **"Bukan cabang perangkat"** saat cabang aktif akun berbeda dari cabang perangkat. |
+| Pindah cabang mengubah `profiles.store_id`, lalu memicu persiapan perangkat untuk cabang baru | Konteks cabang disimpan per akun (bukan per perangkat). Pada peran selain Pemilik di mode kasir, cabang mengikuti perangkat. Pada Pemilik yang berpindah cabang di perangkat bertoken, tablet bekerja pada cabang aktif tersebut sampai login `device-login` berikutnya. |
 | Shift terbuka di cabang lain sebelumnya menghalangi Buka Kasir | D20: laci dikelola per register dan cabang, bukan per orang. |
 | Register dipilih manual | Register milik perangkat [D3] |
 | Karyawan multi-cabang harus tahu sedang di cabang mana | Ia cukup memilih namanya di tablet cabang tempat ia berdiri |
@@ -486,9 +491,9 @@ dan mencatat orang yang menghapus.
 
 | Halaman | Isi |
 |---|---|
-| Dashboard | Penjualan hari ini, shift berjalan, stok menipis, serta kartu **Laci terbuka** untuk `reports.view` atau `shift.manage` bila ada data. Kartu memuat cabang, laci, pembuka, waktu buka WIB, dan penanda laci dari tanggal sebelumnya, tanpa nominal. Mode pemilik mencakup cabang yang boleh dilihat; mode kasir hanya cabang perangkat. Pemegang `shift.close` dapat membuka panel Tutup Kasir di cabang aktif. Di mode pemilik, **Buka cabang ini** mengaktifkan cabang lain terlebih dahulu. |
+| Dashboard | Penjualan hari ini, shift berjalan, stok menipis, serta kartu **Laci terbuka** untuk `reports.view` atau `shift.manage` bila ada data. Kartu memuat cabang, laci, pembuka, waktu buka WIB, dan penanda laci dari tanggal sebelumnya, tanpa nominal. Pemilik memuat semua cabang yang boleh dilihat di perangkat apa pun (K35 final); peran lain di mode pemilik mencakup cabang berizin dan di mode kasir hanya cabang perangkat. Pemegang `shift.close` dapat membuka panel Tutup Kasir di cabang aktif. Di luar cabang aktif, **Buka cabang ini** tersedia bagi Pemilik di semua mode dan bagi peran lain di mode pemilik. |
 | Laporan | Per cabang / semua cabang, register, shift, metode bayar; PDF/Excel (sudah ada) |
-| Log aktivitas | **Belum ada layarnya.** Datanya sudah dicatat di `store_activity_log`: buka/tutup shift, void, ubah harga, pengaturan, pindah cabang, perangkat. Target: daftar kronologis dengan filter cabang, orang, jenis |
+| Log aktivitas | **Diimplementasi lokal (L4).** Hanya untuk `reports.view` via RPC baca `list_activity_log` (K36: Pemilik lintas cabang di semua perangkat; peran lain di mode pemilik lintas cabang, mode kasir hanya cabang perangkat, mode belum diketahui tidak memanggil lintas cabang). Daftar dikelompokkan per hari WIB dengan paginasi keyset, filter cabang, filter pelaku, serta 6 kelompok filter jenis (K38: *Kasir dan laci*, *Karyawan dan PIN*, *Perangkat dan kode pasang*, *Produk dan stok*, *Pengaturan dan cabang*, *Lainnya*). Setiap aksi punya label Indonesia dan ringkasan ter-whitelist tanpa JSON mentah (K37), aksi tak dikenal tampil sebagai *"Aktivitas sistem"* tanpa detail, dan penggunaan PIN bawaan (D19c) diberi penanda *"PIN bawaan"*. |
 | Notifikasi | **[D8]** |
 
 ---

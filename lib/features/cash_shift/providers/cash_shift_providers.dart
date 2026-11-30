@@ -28,16 +28,19 @@ final openShiftsScopeProvider = Provider.autoDispose<OpenShiftsScope?>((ref) {
       !ref.watch(canProvider(Perm.shiftManage))) {
     return null;
   }
+  final isOwner = ref.watch(isOwnerProvider);
   final cashierMode = ref.watch(cashierModeProvider);
-  if (cashierMode == null) return null;
+  // K35 final: Pemilik memuat lintas cabang di mode kasir maupun belum diketahui.
+  if (!isOwner && cashierMode == null) return null;
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return null;
-  final deviceStoreId = cashierMode
+  final scopeByDevice = !isOwner && cashierMode == true;
+  final deviceStoreId = scopeByDevice
       ? ref.watch(
           deviceRosterProvider.select((roster) => roster.asData?.value.storeId),
         )
       : null;
-  if (cashierMode && deviceStoreId == null) return null;
+  if (scopeByDevice && deviceStoreId == null) return null;
   return (
     userId: userId,
     epoch: ref.watch(authEpochProvider),

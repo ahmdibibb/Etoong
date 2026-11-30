@@ -2559,3 +2559,46 @@ pemulihan ACL (`42501` kini diuji). Uji Flutter menangkap overflow `RenderFlex`
 vertikal di Dashboard kosong pada `800×360` (20 px) dan `TransactionTile` pada
 skala besar; korban diperbaiki dengan `LayoutBuilder` + `SingleChildScrollView`
 pada empty state dan baris invoice/nominal yang bertumpuk saat skala teks besar.
+
+## L4 dan K35 final (Log aktivitas Owner & akses penuh Pemilik)
+
+Fase A lokal, 30 November 2026. Fase B (backup, dry-run, `db push`, smoke hosted,
+dan regresi) menunggu review dan persetujuan PO. Migration forward-only
+[`20261205000000_phase2_31_activity_log_overview.sql`](../supabase/migrations/20261205000000_phase2_31_activity_log_overview.sql),
+SHA-256 `11DF103621FBD0ECF672293156C20E31E84AFBA7D4210AF536525463908D7744`.
+Audit payload `detail`, bukti `EXPLAIN ANALYZE` indeks, ACL, dan urutan rilis
+ada di [`ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md`](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md).
+
+| Gate lokal | Baseline `3fbcb04` | L4 dan K35 final |
+|---|---:|---:|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` via Git Bash (`npm test`) | 1.882 lulus, 18 dilewati | 1.943 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 620/620 | 647/647 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 221 fungsi | 43 tabel, 222 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `git diff --check` | bersih | bersih |
+
+| Task | Perubahan dan bukti | Skill |
+|---|---|---|
+| L4.T1 | `public.list_activity_log` (`STABLE SECURITY DEFINER`, `search_path = pg_catalog, public`, `EXECUTE` hanya `authenticated`): memeriksa `private_assert_session_active()`, membatasi ke cabang aktif berizin `reports.view` di `current_organization_id()`, keyset cursor `(created_at, id)` (`22023` bila tidak lengkap), clamp `p_limit` `1..100` (default `50`), nama tanpa `@`, dan strip kunci sensitif (hanya `register.created`/`register.updated` yang boleh menyimpan `code`). Bukti `EXPLAIN ANALYZE` 5.000 baris uji membuktikan `(store_id, created_at DESC, id DESC)` tidak dipilih untuk `store_id = ANY(...)` sehingga indeks `idx_store_activity_log_store` tetap dipakai tanpa indeks baru. | `ponytail`, `test-driven-development`, `systematic-debugging` |
+| L4.T2–T3 | Layar `ActivityLogScreen` (`/activity-log`, `Perm.reportsView` selaras di `app_navigation.dart`, `route_access_policy.dart`, `app_router.dart`, dan test parity): cakupan K36, label & ringkasan whitelist Indonesia tanpa JSON mentah serta fallback *"Aktivitas sistem"* (K37), 6 kelompok filter jenis (K38), badge *"PIN bawaan"*, kelompok hari Jakarta, paginasi keyset & guard permintaan usang. K35 final memberi Pemilik akses penuh menu Cabang, `/branches`, wizard, header yang dapat diketuk, blok *Cabang aktif*, *Gunakan cabang*, *Buka cabang ini*, serta laci & log lintas cabang di semua mode; strip header menampilkan *"Bukan cabang perangkat"* saat cabang aktif berbeda dari cabang perangkat bertoken. Reflow kartu cabang menyesuaikan text scale sehingga `412×915` skala `2.0` bersih tanpa overflow. | `brainstorming`, `ponytail`, `ui-ux-pro-max`, `antislop` mode 1, `test-driven-development` |
+| L4.T4 | PGlite `phase2_31_activity_log_overview.test.mjs` 27/27; `activity_log_test.dart` 11/11; `activity_log_layout_test.dart` 24/24 kombinasi; `main_context_header_layout_test.dart` +6 kombinasi penanda bukan cabang perangkat; `branch_management_screen_test.dart` 35/35 termasuk skala `2.0` + wizard mode kasir Pemilik; `open_shifts_overview_layout_test.dart` 35/35. | `test-driven-development`, `verification-before-completion` |
+
+Risiko diterima PO pada **K35 final**: (1) tablet dapat bekerja di cabang lain setelah Pemilik berpindah cabang sampai login `device-login` berikutnya (align store); (2) konteks cabang disimpan per akun (`profiles.store_id`), bukan per perangkat.
+
+Perubahan test lama:
+
+| Berkas | Asersi atau fixture yang berubah |
+|---|---|
+| `test/config/app_router_permission_test.dart` | Uji `branch route denies paired device` diganti peran ke `StoreRole.manager` (termasuk mode belum diketahui `notManaged`) dan ditambah uji `StoreRole.owner` diizinkan pada `isCashierMode: true` maupun `null` (K35 final). |
+| `test/config/cashier_mode_and_home_route_test.dart` | Uji penyembunyian `Cabang` di mode kasir & belum diketahui dipindahkan ke `StoreRole.manager`; `StoreRole.owner` diuji tetap melihat `/branches` di semua mode (`false`, `true`, `null`). |
+| `test/widgets/branch_employee_header_test.dart` | Kasus `nama cabang bukan tombol` diganti ke `(StoreRole.manager, true)` dan `(StoreRole.cashier, false)`; `tautan Cabang menunggu hasil token` diarahkan ke `StoreRole.manager` dan diganti/ditambah uji Pemilik bertoken & token tertunda mengakses `/branches` serta uji penanda *"Bukan cabang perangkat"*. |
+| `test/widgets/branch_navigation_test.dart` | Uji drawer menyembunyikan `Cabang` dan blok `Cabang aktif` di mode kasir memakai `StoreRole.manager`; Pemilik diuji melihat keduanya saat bertoken maupun mode belum diketahui. |
+| `test/layout/open_shifts_overview_layout_test.dart` | `_pump` menambahkan override `currentRoleProvider`; uji mode belum diketahui non-lintas-cabang memakai `StoreRole.manager`, ditambah uji Pemilik mode kasir & belum diketahui memuat lintas cabang dan menampilkan *Buka cabang ini*. |
+| `test/features/branches/branch_management_screen_test.dart` | Matriks layout menambahkan skala `2.0` di seluruh viewport (menangkap overflow 28 px di `412×915` skala `2.0` yang lalu diperbaiki dengan ambang skala teks); ditambah uji Pemilik mode kasir/belum diketahui (termasuk wizard sampai ringkasan) vs Manajer mode kasir tetap diblokir. |
+| `test/widgets/app_navigation_catalog_test.dart` | Urutan label tujuan Pemilik dan Manajer ditambahkan `'Log Aktivitas'` setelah `'Akun Email'`. |
+| `test/config/route_access_policy_test.dart` | Menambahkan `/activity-log` (`owner`, `manager`) pada matriks kebijakan rute. |
+| `supabase/tests/build_fresh_setup.mjs` | `expectFns` bertambah `list_activity_log`. |
+| `supabase/tests/migration_integrity.test.mjs` | Array `expected` bertambah `20261205000000_phase2_31_activity_log_overview.sql`. |
+| `supabase/tests/package.json` | `phase2_31_activity_log_overview.test.mjs` didaftarkan pada `test:pglite` dan `test:phase2`. |

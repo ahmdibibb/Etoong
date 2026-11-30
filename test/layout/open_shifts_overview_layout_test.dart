@@ -129,6 +129,7 @@ Future<ProviderContainer> _pump(
         deviceRosterProvider.overrideWith(
           (ref) async => (storeId: 'A', employees: <DeviceEmployee>[]),
         ),
+        currentRoleProvider.overrideWithValue(role),
         canProvider(
           Perm.reportsView,
         ).overrideWithValue(role == StoreRole.owner),
@@ -254,6 +255,19 @@ void main() {
     },
   );
 
+  testWidgets('Pemilik mode kasir & belum diketahui tetap memuat lintas cabang', (
+    tester,
+  ) async {
+    for (final mode in [true, null]) {
+      final repository = _Repository([_shift('A'), _shift('B')]);
+      await _pump(tester, repository, role: StoreRole.owner, cashierMode: mode);
+      expect(repository.requests, [null]);
+      expect(find.text('Laci terbuka'), findsOneWidget);
+      expect(find.textContaining('Cabang B'), findsOneWidget);
+      expect(find.text('Buka cabang ini'), findsOneWidget);
+    }
+  });
+
   testWidgets('Manajer mode kasir hanya memuat cabang perangkat', (
     tester,
   ) async {
@@ -274,11 +288,11 @@ void main() {
     expect(find.text('Laci terbuka'), findsNothing);
   });
 
-  testWidgets('Mode belum diketahui tidak memanggil RPC lintas cabang', (
+  testWidgets('Manajer mode belum diketahui tidak memanggil RPC lintas cabang', (
     tester,
   ) async {
     final repository = _Repository([_shift('A')]);
-    await _pump(tester, repository, cashierMode: null);
+    await _pump(tester, repository, role: StoreRole.manager, cashierMode: null);
     expect(repository.requests, isEmpty);
     expect(find.text('Laci terbuka'), findsNothing);
   });

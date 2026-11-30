@@ -4,6 +4,8 @@ import 'package:etoong/config/app_access.dart';
 import 'package:etoong/config/app_router.dart';
 import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
+import 'package:etoong/features/devices/models/device_models.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/lock/providers/lock_provider.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/widgets/branch_employee_header.dart';
@@ -120,7 +122,7 @@ void main() {
   }
 
   for (final (role, paired) in [
-    (StoreRole.owner, true),
+    (StoreRole.manager, true),
     (StoreRole.cashier, false),
   ]) {
     testWidgets('nama cabang bukan tombol ($role, bertoken $paired)', (
@@ -130,6 +132,7 @@ void main() {
         tester,
         mainNavigationOverrides(
           role: role,
+          branches: navigationBranches(canManage: role == StoreRole.manager),
           loadToken: (_) => paired ? 'token-uji' : null,
         ),
       );
@@ -139,6 +142,69 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/settings');
     });
   }
+
+  for (final mode in ['token-uji', null]) {
+    testWidgets('pemilik tetap membuka Cabang dari header (token $mode)', (
+      tester,
+    ) async {
+      final pending = Completer<String?>();
+      final (_, router) = await _pump(
+        tester,
+        [
+          ...mainNavigationOverrides(
+            role: StoreRole.owner,
+            loadToken: (_) => mode ?? pending.future,
+          ),
+          if (mode != null)
+            deviceRosterProvider.overrideWith(
+              (_) async => (storeId: 'outlet', employees: <DeviceEmployee>[]),
+            ),
+        ],
+        settle: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextButton, outletName), findsOneWidget);
+      expect(find.text('Bukan cabang perangkat'), findsNothing);
+      await tester.tap(_headerText(outletName));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/branches');
+      expect(find.text('Buat cabang'), findsOneWidget);
+    });
+  }
+
+  testWidgets('penanda Bukan cabang perangkat hanya muncul bila cabang aktif beda dengan perangkat', (
+    tester,
+  ) async {
+    await _pump(tester, [
+      ...mainNavigationOverrides(
+        role: StoreRole.owner,
+        loadToken: (_) => 'token-uji',
+      ),
+      deviceRosterProvider.overrideWith(
+        (_) async => (storeId: 'outlet-b', employees: <DeviceEmployee>[]),
+      ),
+    ]);
+    expect(find.text('Bukan cabang perangkat'), findsOneWidget);
+
+    await _pump(tester, [
+      ...mainNavigationOverrides(
+        role: StoreRole.owner,
+        loadToken: (_) => 'token-uji',
+      ),
+      deviceRosterProvider.overrideWith(
+        (_) async => (storeId: 'outlet', employees: <DeviceEmployee>[]),
+      ),
+    ]);
+    expect(find.text('Bukan cabang perangkat'), findsNothing);
+
+    await _pump(tester, [
+      ...mainNavigationOverrides(
+        role: StoreRole.owner,
+        loadToken: (_) => null,
+      ),
+    ]);
+    expect(find.text('Bukan cabang perangkat'), findsNothing);
+  });
 
   for (final offline in [false, true]) {
     testWidgets('gembok hanya mengunci saat online (offline $offline)', (
@@ -172,12 +238,16 @@ void main() {
 
   for (final fails in [false, true]) {
     testWidgets(
-      'tautan Cabang menunggu hasil token tanpa pindah rute (galat $fails)',
+      'tautan Cabang Manajer menunggu hasil token tanpa pindah rute (galat $fails)',
       (tester) async {
         final token = Completer<String?>();
         final (_, router) = await _pump(
           tester,
-          mainNavigationOverrides(loadToken: (_) => token.future),
+          mainNavigationOverrides(
+            role: StoreRole.manager,
+            branches: navigationBranches(canManage: true),
+            loadToken: (_) => token.future,
+          ),
           location: '/branches',
           settle: false,
         );
@@ -217,7 +287,7 @@ void main() {
   });
 
   testWidgets(
-    'sesi kata sandi Pemilik pada perangkat bertoken tetap mode kasir',
+    'Pemilik pada perangkat bertoken tetap mengakses Cabang dan /branches (K35)',
     (tester) async {
       const user = User(
         id: 'user-uji',
@@ -235,6 +305,9 @@ void main() {
           sessionUser: (ref) =>
               ref.watch(authStateProvider).value?.session?.user,
         ),
+        deviceRosterProvider.overrideWith(
+          (_) async => (storeId: 'outlet', employees: <DeviceEmployee>[]),
+        ),
         authStateProvider.overrideWith((_) => auth.stream),
       ]);
       auth.add(
@@ -248,10 +321,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextButton, outletName), findsNothing);
+      expect(find.widgetWithText(TextButton, outletName), findsOneWidget);
       router.go('/branches');
       await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/dashboard');
+      expect(router.routeInformationProvider.value.uri.path, '/branches');
+      expect(find.text('Gunakan cabang'), findsOneWidget);
     },
   );
 }

@@ -1,6 +1,6 @@
 # Plan dan Task Alur Produk Etoong
 
-**Versi:** 1.1, 26 November 2026
+**Versi:** 1.2, 30 November 2026
 **Sumber:** [docs/ALUR_PRODUK.md](ALUR_PRODUK.md), Revisi 3–5. Pemeriksaan kode awal memakai `master` `28d79ae`; baseline P0 adalah `6594abb`.
 **Menggantikan:** `docs/plan_n_tasks.md` (master plan PK-01 sampai PK-08), dihapus di commit `6594abb`. Isinya masih bisa dibaca dengan `git show 28d79ae:docs/plan_n_tasks.md`. Pekerjaan yang belum selesai dari file itu dipindahkan ke bagian 6.
 
@@ -386,7 +386,7 @@ mengubah alur masuk. Email kontak hanya untuk kontak, bukan email Auth.
 - [x] **Detail karyawan.T3** Edge `create-employee` memvalidasi dan menormalkan posisi, no. ponsel, NIP, dan email kontak, lalu mengirim named argument. Email Auth tetap email internal.
 - [x] **Detail karyawan.T4** Form tambah dan Ubah data memakai validasi yang sama; daftar menampilkan NIP dan posisi bila ada.
 - [x] **Detail karyawan.T5** Ubah data hanya untuk karyawan yang berkantor di cabang aktif; detail karyawan lintas cabang tetap terlihat.
-- [x] **Detail karyawan.T6** Layar `/settings/karyawan` membuka landscape di HP seperti layar PIN; orientasi lain tidak berubah.
+- [x] **Detail karyawan.T6** ~~Layar `/settings/karyawan` membuka landscape di HP seperti layar PIN.~~ Dicabut oleh keputusan orientasi PO (29 November 2026, L1.T6): HP selalu portrait di semua layar.
 
 **Bukti:** [gate lokal dan matriks layout](QUALITY.md#detail-karyawan-fase-a-27-november-2026).
 Paket review `db push`: [EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md](EMPLOYEE_PROFILE_DETAILS_DB_PUSH_REVIEW.md).
@@ -471,7 +471,7 @@ lulus. Build aplikasi masih menunggu rilis.
 - [x] **H6b.T3** Penugasan karyawan (`K28`) memakai `update_employee_access` dengan daftar akhir cabang lama ditambah cabang baru, `p_role = NULL`, dan `p_store_id` cabang asal karyawan.
 - [x] **H6b.T4** Flutter: pembuatan cabang memakai wizard 3 langkah (Info outlet, Pengaturan dan katalog, Karyawan) dan ringkasan dengan **Coba lagi** per langkah dan **Pasang tablet** ke kode pasang (H5). Dialog ubah cabang tetap.
 - [x] **H6b.T5** Test PGlite (`phase2_29_branch_wizard_and_catalog_copy.test.mjs`, H6b-a) serta unit, widget, dan layout Flutter untuk keempat tampilan wizard di H6b-b.
-- [ ] **H6b.T6** Dokumen lokal dan [paket review `db push`](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md) diperbarui. Fase B dan rilis Flutter menunggu persetujuan PO.
+- [x] **H6b.T6** Dokumen lokal dan [paket review `db push`](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md) diperbarui. Fase B selesai (migration `20261203000000` di `Etoong Dev`, smoke a–h dan 9 regresi lulus). Rilis Flutter ikut build gabungan L1–L4.
 
 ---
 
@@ -484,10 +484,17 @@ lulus. Build aplikasi masih menunggu rilis.
 - **L1.T1** Dipindah ke H3R-c.T2. Tidak ada tautan masuk dengan email pada layar PIN perangkat.
 - [x] **L1.T2** Setelah masuk, `/home` menunggu izin lalu mengarahkan Kasir ke `/pos`, Pemilik dan Manajer ke `/dashboard` dengan tombol ke POS, serta Gudang dan Staf ke menu utama pertama yang diizinkan selain Beranda dan Kasir (`/products` saat ini). Membuka Beranda dari menu tetap menuju `/dashboard`.
 - [x] **L1.T3** `MainShell` menampilkan satu header "Nama cabang · Nama karyawan" dengan gembok. Nama cabang membuka halaman Cabang bagi pengelola di mode pemilik.
-- [x] **L1.T4** Perangkat bertoken memakai mode kasir. Drawer menyembunyikan menu Cabang dan blok Cabang aktif. `/branches` mengarahkan ke tujuan awal peran; pemilik mengelola cabang dari perangkat yang tidak dihubungkan. Layar sambung perangkat menjelaskan kapan memilih Lewati. Token yang gagal dibaca tidak menawarkan sambung otomatis.
+- [x] **L1.T4** Perangkat bertoken memakai mode kasir. Untuk peran selain Pemilik, drawer menyembunyikan menu Cabang dan blok Cabang aktif, dan `/branches` mengarahkan ke tujuan awal peran. Pemilik tidak dibatasi di perangkat mana pun (K35 final, dikerjakan di L4). Layar sambung perangkat menjelaskan kapan memilih Lewati. Token yang gagal dibaca tidak menawarkan sambung otomatis.
 - [x] **L1.T5** Uji tujuan per peran dan header. Uji layar PIN (HP dan tablet, nama terpilih, dropdown panjang) tercakup di H3R-c.
+- [x] **L1.T6** Orientasi seluruh aplikasi (keputusan PO, 29 November 2026): HP hanya portrait, tablet hanya landscape, tanpa pengecualian. `OrientationPolicy` memakai `view.display.size / devicePixelRatio`. Commit `58a103b`. Penambahan `/pos` landscape di HP dibatalkan.
+- [x] **L1.T7** Perbaikan cold start orientasi: `physicalSize` bernilai 0×0 saat aplikasi baru dibuka sehingga tablet tampil portrait dengan letterbox. Dibaca dari ukuran layar fisik dan diterapkan sebelum dan sesudah frame pertama. Commit `8af5d78`; terbukti di emulator tablet.
 
-**Status:** `verified locally` — perubahan masih lokal dan belum di-commit. Rilis gabungan, uji perangkat fisik, dan UAT menyusul.
+**Status:** `implemented`, `verified locally`, dan sudah di git (`5706e38`, `58a103b`, `8af5d78`; tanpa server). Build 2003/4003 terpasang di Xiaomi dan emulator tablet. `device tested` sebagian: UAT putaran 1 (30 November 2026) lulus untuk A, C, D, E, F, L, M, R. Temuan UAT putaran 1 menjadi **L1.T8** dan **L1.T9**.
+
+- [ ] **L1.T8** Layar hitam saat masuk dengan nama karyawan lain (UAT putaran 1, skenario H): layar tiba-tiba hitam, aplikasi harus ditutup, dibersihkan dari recent apps, lalu dibuka lagi. Penyebab belum terbukti. Hipotesis: tumpang tindih `DefaultPinReminder` dengan `LockHost`, redirect `/home` yang memakai `storeAccessProvider.requireValue`, dan siklus `deviceTokenOrNullProvider`. Wajib ada test merah (`LockHost` dan `MaterialApp.router` asli, ganti pengguna) lalu hijau, ditambah bukti logcat dari Xiaomi bila bisa direproduksi.
+- [x] **L1.T9** Temuan UAT N dan P: Pemilik di perangkat bertoken tidak melihat menu Cabang dan belum bisa membuat cabang. Diselesaikan K35 final di L4 (`verified locally`). Belum terbukti di perangkat; diuji ulang di UAT setelah build 4.
+
+**Sisa agar L1 selesai:** L1.T8, rilis build 4, dan UAT B, G, I, J, K, O, Q. Emulator tablet `Pixel_Tablet` (emulator-5554) tidak selesai booting (`sys.boot_completed` kosong, `/data` 88% terpakai) dan harus pulih agar uji tablet bisa jalan; `-wipe-data` hanya dengan approval PO.
 
 ---
 
@@ -495,7 +502,9 @@ lulus. Build aplikasi masih menunggu rilis.
 
 **Tujuan:** Owner dan Manajer dapat melihat laci yang belum ditutup pada dashboard.
 **Draf:** 5.3 "Kasir kemarin belum ditutup", 5.5, 10.
-**Status:** `verified locally` — migration `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql`, belum di-commit dan belum di-push ke hosted.
+**Status:** `verified locally`, commit lokal `3fbcb04` (belum di-push). Migration `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` (SHA-256 `14FDDB2D…E5649`) belum di hosted. Tanpa migration itu kartu laci terbuka gagal memuat (RPC tidak ada) di build 4. K34 dan K35 final berlaku. Nomor task L2.T2 sengaja kosong: banner kasir kemarin dikerjakan di H3R-b.
+
+**Sisa agar L2 selesai:** Fase B migration (digabung dengan L4), lalu uji perangkat (UAT G dan O).
 
 - [x] **L2.T1** RPC baca `list_open_shifts(p_store_ids UUID[] DEFAULT NULL)` untuk `reports.view` atau `shift.manage`. Isinya: cabang, register, pembuka, `opened_at`, dan `is_stale` menurut tanggal server di Asia/Jakarta. Banner POS masuk H3R-b.
 - [x] **L2.T3** Dashboard Owner dan Manajer: kartu laci yang masih terbuka per cabang dengan penanda bila dibuka sebelum hari ini dan tautan Tutup Kasir.
@@ -508,7 +517,12 @@ lulus. Build aplikasi masih menunggu rilis.
 **Tujuan:** form daftar sesuai draf tanpa mengisi nama dua kali.
 **Draf:** 3.2 baris 2–3, D10, D11.
 **Keputusan sebelum mulai:** D10, D11, K12.
-**Status:** L3.T1, L3.T2, L3.T3, dan L3.T5 `verified locally` di paket phase2_30. L3.T4 ditunda menunggu approval hosted.
+**Status:** L3.T1, L3.T2, dan L3.T5 `verified locally` di paket phase2_30 (commit `3fbcb04`, belum di-push, migration belum di hosted). L3.T3 menunggu PO. L3.T4 ditunda menunggu approval hosted.
+
+**Sisa agar L3 selesai:**
+- Fase B migration `20261204000000` (kolom `profiles.whatsapp` dan `handle_new_user`), digabung dengan L4, lalu uji daftar dengan dan tanpa WhatsApp di perangkat (UAT B dan Q).
+- **PO menyediakan teks dan URL** Ketentuan Layanan dan Kebijakan Privasi. Sampai ada, centang memakai teks asli dan tidak ada tautan (aturan 9: jangan tampilkan tautan mati).
+- D11 (verifikasi email tidak wajib) tetap paket terpisah L3.T4. Paket itu tidak menghalangi L3 dinyatakan selesai.
 
 - [x] **L3.T1** `register_screen.dart`: hapus "Nama Lengkap". Pastikan `profiles.full_name` tetap terisi dari "Nama Pemilik Usaha" di setup 1/2 (`save_business_info`). Bila tidak, perbaiki di migration paket ini.
 - [x] **L3.T2** Ikuti D10 dan K12 setelah dijawab. Simpan nomor WhatsApp (08 atau +62, 10–15 digit) tanpa OTP lewat migration `20261204000000_phase2_30_open_shifts_overview_and_owner_whatsapp.sql` (nama lama `phase2_28_owner_whatsapp` sudah diganti).
@@ -518,17 +532,22 @@ lulus. Build aplikasi masih menunggu rilis.
 
 ---
 
-### L4: Log aktivitas Owner
+### L4: Log aktivitas Owner dan akses penuh Pemilik (K35 final)
 
-**Tujuan:** Owner bisa melihat siapa melakukan apa, di cabang mana.
-**Draf:** 10.
+**Tujuan:** Pemegang `reports.view` dapat melihat siapa melakukan apa, di cabang mana (tervalidasi lokal via `20261205000000_phase2_31_activity_log_overview.sql`); Pemilik mendapat akses penuh cabang di perangkat apa pun (K35 final).
+**Draf:** 3.3, 4.3, 4.4, 10.
 
-**Kondisi sekarang:** `store_activity_log` sudah diisi banyak RPC, tetapi belum ada layarnya. Kebijakan baca hanya untuk cabang aktif (`current_store_id()`) dan `reports.view` (`phase2_01_rbac.sql`), jadi "Semua Outlet" butuh RPC.
+**Kondisi sekarang:** `store_activity_log` diisi RPC dan diaudit di `ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md`. RPC baca `list_activity_log` dan layar Flutter terverifikasi lokal (Fase A); menunggu approval PO untuk Fase B `db push`.
 
-- [ ] **L4.T1** Migration `phase2_29_activity_log_read`: RPC `list_activity_log(p_store_ids, p_actor_id, p_actions, p_before, p_limit)` dengan paginasi keyset (`created_at`, `id`). Hanya cabang yang boleh dilihat pemanggil.
-- [ ] **L4.T2** Layar Log Aktivitas: daftar kronologis, filter cabang, orang, dan jenis. Kode aksi dipetakan ke label Indonesia. Penanda "PIN bawaan" bila `detail.used_default_pin` (H1.T7).
-- [ ] **L4.T3** Menu untuk `reports.view`, selaras di empat tempat izin.
-- [ ] **L4.T4** Test PGlite (lintas cabang, izin, paginasi). Test Flutter dan layout.
+- [x] **L4.T1** Migration `20261205000000_phase2_31_activity_log_overview.sql`: RPC `list_activity_log(p_store_ids, p_actor_id, p_actions, p_before_created_at, p_before_id, p_limit)` dengan paginasi keyset (`created_at`, `id`), audit & strip kunci sensitif, dan keputusan indeks berbasis `EXPLAIN`. (`verified locally`)
+- [x] **L4.T2** Layar Log Aktivitas (`lib/features/activity_log/`): daftar kronologis per hari Jakarta, filter cabang, pelaku, dan 6 kelompok jenis (K38), label & ringkasan whitelist Indonesia tanpa JSON mentah (K37), badge "PIN bawaan" (D19c), serta akses penuh Pemilik & penanda header "Bukan cabang perangkat" (K35 final). (`verified locally`)
+- [x] **L4.T3** Menu Log Aktivitas untuk `reports.view`, selaras di `app_navigation.dart`, `route_access_policy.dart`, `app_router.dart`, dan test parity. (`verified locally`)
+- [x] **L4.T4** Test PGlite (`phase2_31_activity_log_overview.test.mjs`, 27 kasus) serta unit, provider, widget, dan layout Flutter (`activity_log_test.dart`, `activity_log_layout_test.dart` 24 kombinasi, dan pembaruan K35). (`verified locally`)
+
+**Koreksi hasil review PO-penyusun (30 November 2026).** Migration `20261205000000` belum di hosted, jadi boleh diedit; SHA-256 akan berubah dan dicatat ulang.
+
+- [ ] **L4.T5** Filter *Lainnya* (K38) disaring di klien setelah halaman diambil (`activity_log_provider.dart`, cabang `selectedGroups.contains(other)`). Bila 50 baris pertama semuanya aksi yang sudah dikenal, daftar tampil kosong padahal ada baris *Lainnya* yang lebih lama. Perbaikan: parameter `p_exclude_actions TEXT[] DEFAULT NULL` di `list_activity_log`, penyaringan di server, dan klien tidak menyaring lagi. Test PGlite dan provider merah lalu hijau.
+- [ ] **L4.T6** `list_activity_log` memakai `LEFT JOIN public.employees e ON e.user_id = sal.actor_id AND e.organization_id = ...`. `employees.user_id` tidak unik, sehingga satu pelaku dengan dua baris `employees` di usaha yang sama menggandakan baris log dan merusak kursor keyset. Perbaikan: ambil nama lewat subquery satu baris (utamakan `is_active`, lalu `created_at` terbaru). Test merah (dua baris `employees` untuk satu pelaku) lalu hijau.
 
 ---
 
@@ -536,7 +555,11 @@ lulus. Build aplikasi masih menunggu rilis.
 
 | ID | Isi | Kapan |
 |---|---|---|
-| **UAT** | Real-device smoke dan UAT per peran (T1 daftar perangkat dan printer acuan; T2 smoke per perangkat; T3 skenario per peran; T4 ukur kinerja; T5 uji identitas di perangkat; T6 catat temuan). Skenario: setup sampai PIN, Keluar Kasir, kunci layar, gantian di laci terbuka, kode pasang. | Setelah H1–H4 (termasuk H3R) dan L1, minimal |
+| **UAT** | Real-device smoke dan UAT per peran (T1 daftar perangkat dan printer acuan; T2 smoke per perangkat; T3 skenario per peran; T4 ukur kinerja; T5 uji identitas di perangkat; T6 catat temuan). Skenario: setup sampai PIN, Keluar Kasir, kunci layar, gantian di laci terbuka, kode pasang. **Putaran 1 (30 November 2026, build 2003/4003):** lulus A, C, D, E, F, L, M, R; H lulus dengan bug layar hitam (L1.T8); N dan P gagal (diselesaikan K35 final); B, G, I, J, K, O, Q belum diuji. **Putaran 2** setelah L4 dan Fase B gabungan, memakai build 4 dan mencakup A–R serta skenario L2, L3, L4. | Setelah H1–H4 (termasuk H3R) dan L1, minimal |
+| **Hygiene git** | `supabase/.temp/cli-latest` dan `supabase/tests/supabase/.temp/cli-latest` ditulis ulang CLI dan terlacak. Tambahkan `supabase/.temp/` dan `supabase/tests/supabase/.temp/` ke `.gitignore`, lalu `git rm --cached` di commit terpisah. Jangan ikut di commit paket. | Sebelum push berikutnya |
+| **Infra test** | Runner regresi hosted menjalankan cleanup tiap suite segera (cleanup h2/h3 yang ditunda memberi exit=1 palsu); cleanup h2/h3 hanya menghapus baris di manifest; `pk04a` memakai tanggal Jakarta (hari ini bergeser pada 00:00–07:00 WIB). | Sebelum Fase B berikutnya |
+| **OPS-ROLLOUT.T3** | Build rilis masih ditandatangani kunci debug (SHA-256 `001dd61d…9ed92e`). Buat keystore produksi dan simpan di luar repo sebelum aplikasi sampai ke client. | Sebelum client pertama |
+| **Syarat dan privasi** | PO memberi teks dan URL Ketentuan Layanan dan Kebijakan Privasi; halaman belum ada (L3.T3). | Sebelum client pertama |
 | **PK-09** | Offline cash POS (M4). [PO, 25 November 2026] Sejak H3 (K15), aplikasi yang dibuka saat offline tetap terkunci sampai online karena buka kunci memakai `verify_my_pin`. PK-09 mencakup buka kunci dan ganti pengguna offline dengan verifikasi PIN lokal (draf 3.5). | Setelah UAT |
 | **OPS-ROLLOUT.T1** | Rencana rollout per client (migration, Edge Function, pengaturan Auth) | Sebelum client pertama |
 | **PK-06b.T7 sisa** | [PO, 25 November 2026] Setuju: uji lama "Owner tanpa PIN harus membuat PIN" diganti dengan uji Owner lama tanpa PIN mendapat PIN bawaan tanpa menimpa PIN yang sudah ada. Jalur cadangan diuji terpisah bila dipertahankan. Uji hosted hanya setelah izin PO. Belum diimplementasi; dikerjakan di H1. | Sebelum verifikasi H1 |
@@ -592,15 +615,19 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | K28 | Bagaimana cara menugaskan karyawan saat wizard cabang baru? | Centang karyawan yang sudah ada memakai penugasan H6a | Karyawan baru perlu ditambah setelah outlet jadi | H6b | PO: disetujui — langkah Karyawan di wizard hanya mencentang karyawan yang sudah ada; karyawan baru ditambah lewat menu Karyawan setelah outlet jadi |
 | K29 | Apa bawaan stok, pajak, dan lokasi (provinsi/kota) cabang baru? | Stok dan pajak meniru cabang aktif dan Pemilik boleh mengubah. Provinsi dan kota opsional. | Pemilik perlu memastikan tarif sesuai bila beda daerah | H6b | PO: stok dan pajak mengikuti cabang aktif, terlepas dari cabang sumber katalog. Kota mensyaratkan provinsi. |
 | K30 | Apa yang terjadi bila salin katalog atau penugasan karyawan gagal setelah cabang terbuat? | Outlet tetap ada, layar ringkasan menawarkan coba lagi; `copy_catalog` harus idempoten | Bisa menyisakan cabang tanpa katalog jika Pemilik melewati coba lagi | H6b | PO: disetujui — jika gagal, outlet tetap ada, layar ringkasan menawarkan coba lagi, dan `copy_catalog` wajib idempoten |
-| D14 | Siapa yang melihat pemilih cabang? | Hanya mode pemilik. Ketuk nama cabang di header untuk membuka halaman Cabang yang sudah ada jika berhak mengelolanya. | L1 tidak menambahkan pemilih atau opsi Semua Outlet. | L1 | PO, 29 Nov 2026: disetujui |
-| K10 | Apa yang membedakan mode kasir dari mode pemilik? | Mode kasir = perangkat punya token terpasang (`deviceTokenProvider` berisi token). Mode pemilik = perangkat tanpa token, dengan sesi email. | Jenis sesi tidak menentukan mode. Pemilik yang masuk PIN di tablet outlet tetap mode kasir, termasuk saat aksi di Pengaturan memakai sesi kata sandi sementara. | L1 | PO, 29 Nov 2026: disetujui |
-| K31 | Apa yang disembunyikan di mode kasir? | Menu Cabang, blok Cabang aktif di drawer, serta aksi Gunakan cabang dan Buat cabang. `/branches` mengarahkan ke tujuan awal peran. | Menu lain mengikuti izin peran. Pemilik mengelola cabang dari perangkat yang tidak dihubungkan. | L1 | PO, 29 Nov 2026: disetujui |
+| D14 | Siapa yang melihat pemilih cabang? | Untuk peran selain Pemilik, hanya di mode pemilik (`cashierMode == false`). Pemilik bebas mengelola dan berpindah cabang di perangkat apa pun (K35 final). | Pembatasan mode kasir kini hanya mengikat peran selain Pemilik. | L1, K35 final | PO, 29–30 Nov 2026: disetujui (diperbarui K35 final) |
+| K10 | Apa yang membedakan mode kasir dari mode pemilik? | Mode kasir = perangkat punya token terpasang (`deviceTokenProvider` berisi token). Mode pemilik = perangkat tanpa token, dengan sesi email. | Jenis sesi tidak menentukan mode. Pembatasan UI mode kasir kini hanya berlaku untuk peran selain Pemilik (K35 final). | L1, K35 final | PO, 29–30 Nov 2026: disetujui (diperbarui K35 final) |
+| K31 | Apa yang disembunyikan di mode kasir? | Untuk peran selain Pemilik: menu Cabang, blok Cabang aktif, serta Gunakan/Buat cabang; `/branches` dialihkan ke tujuan awal peran. Pemilik bebas di semua mode (K35 final). | Peran selain Pemilik tetap mengikuti cabang perangkat; Pemilik dapat menukar cabang di perangkat bertoken. | L1, K35 final | PO, 29–30 Nov 2026: disetujui (diperbarui K35 final) |
 | K32 | Ke mana setiap peran masuk? | Kasir ke `/pos`; Pemilik dan Manajer ke `/dashboard` dengan tombol ke POS (D1); Gudang dan Staf ke menu utama pertama yang diizinkan selain Beranda dan Kasir (saat ini `/products`). | Pemilik di mode kasir juga ke `/dashboard`. Menu Beranda tetap dapat dibuka dan membuka kunci mempertahankan rute. | L1 | PO, 29 Nov 2026: disetujui |
-| K33 | Apa isi header layar utama? | Nama cabang, titik tengah, nama karyawan, dan ikon gembok. Bila satu nama kosong, tampilkan nama yang tersedia tanpa pemisah. | Gembok nonaktif saat offline. | L1 | PO, 29 Nov 2026: disetujui |
+| K33 | Apa isi header layar utama? | Nama cabang, titik tengah, nama karyawan, dan ikon gembok. Bila satu nama kosong, tampilkan nama yang tersedia tanpa pemisah. Pada perangkat bertoken saat cabang aktif berbeda dari cabang perangkat, tampil penanda kecil "Bukan cabang perangkat" (B2). | Gembok nonaktif saat offline. | L1, L4 | PO, 29–30 Nov 2026: disetujui |
 | D10 | WhatsApp dan OTP saat daftar | Simpan nomor tanpa OTP | Nomor tidak terverifikasi; pemilik bisa salah ketik | L3 | PO, 30 Nov 2026: disetujui — disimpan saat daftar, format 08/62/+62 dinormalisasi |
 | D11 | Verifikasi email wajib di awal? | Tidak wajib; pengingat sampai terverifikasi | Akun tanpa email terverifikasi bisa membuat usaha; mengubah pengaturan Auth hosted | L3 | Ditunda: butuh approval hosted; gate `emailUnverified` tidak diubah di paket ini |
 | K12 | Nomor WhatsApp disimpan di mana? | `profiles.whatsapp` lewat metadata `signUp` | Tidak perlu OTP; kolom hanya ditulis server | L3 | PO, 30 Nov 2026: disetujui — `handle_new_user` menormalkan nilai |
-| K34 | Siapa yang melihat kartu "Laci terbuka" dan cabang mana? | Hanya peran dengan `reports.view` atau `shift.manage`, dan hanya bila ada baris. Tanpa nominal uang. Mode pemilik menampilkan semua cabang yang boleh dilihat; mode kasir hanya cabang perangkat (K10). | Kartu tidak muncul untuk peran lain atau saat tidak ada laci terbuka | L2 | PO, 30 Nov 2026: disetujui |
+| K34 | Siapa yang melihat kartu "Laci terbuka" dan cabang mana? | Hanya peran dengan `reports.view` atau `shift.manage`, dan hanya bila ada baris. Tanpa nominal uang. Pemilik melihat lintas cabang di perangkat apa pun (K35 final); peran lain di mode pemilik semua cabang berizin, di mode kasir hanya cabang perangkat. | Kartu tidak muncul untuk peran lain atau saat tidak ada laci terbuka | L2, K35 final | PO, 30 Nov 2026: disetujui (diperbarui K35 final) |
+| K35 final | Bagaimana akses Pemilik di perangkat bertoken dan mode belum diketahui? | Akun Pemilik (`owner`) memiliki akses penuh menu Cabang, halaman Cabang & wizard, Gunakan cabang, blok Cabang aktif, ketuk header, "Buka cabang ini", kartu laci, dan log aktivitas lintas cabang di perangkat apa pun; disertai penanda header "Bukan cabang perangkat" bila cabang aktif berbeda dari cabang perangkat. Peran lain tidak berubah dari L1. | Risiko diterima PO: (1) tablet dapat bekerja di cabang lain setelah Pemilik berpindah cabang sampai login `device-login` berikutnya (align store); (2) konteks cabang disimpan per akun (`profiles.store_id`), bukan per perangkat. | L4 | PO, 30 Nov 2026: disetujui menggantikan sebagian D14, K10, K31, dan K34 untuk Pemilik |
+| K36 | Siapa yang melihat Log Aktivitas dan cakupan cabangnya? | Pemegang `reports.view`. Pemilik: semua cabang yang boleh dilihat di perangkat apa pun (K35 final). Manajer/peran lain dengan `reports.view`: mode pemilik semua cabang berizin; mode kasir hanya cabang perangkat; mode belum diketahui tidak memanggil lintas cabang. | Kasir tanpa `reports.view` tidak melihat menu dan RPC mengembalikan nol baris | L4 | PO, 30 Nov 2026: disetujui |
+| K37 | Bagaimana isi aksi dan detail di layar Log Aktivitas? | Tidak ada JSON mentah di layar. Setiap jenis aksi punya label Indonesia dan ringkasan ter-whitelist; aksi yang belum dikenal memakai label cadangan "Aktivitas sistem" tanpa detail. | Aksi baru dari server belum menampilkan detail sampai didaftarkan di whitelist klien | L4 | PO, 30 Nov 2026: disetujui |
+| K38 | Apa kelompok filter jenis di Log Aktivitas? | Enam kelompok: *Kasir dan laci*, *Karyawan dan PIN*, *Perangkat dan kode pasang*, *Produk dan stok*, *Pengaturan dan cabang*, dan *Lainnya*. | Aksi tanpa pemetaan kategori jatuh ke *Lainnya* | L4 | PO, 30 Nov 2026: disetujui |
 | D7 | Absen otomatis saat masuk? | Tidak | — | — | |
 | D8 | Notifikasi Owner | Tunda | — | — | |
 | D13 | Peran Admin | Tunda | — | — | |
@@ -650,11 +677,11 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | H6a | Deployed ke Etoong Dev (migration `20261202000000`, tanpa Edge); build aplikasi menunggu rilis | `flutter analyze` 0; `flutter test` 1.625 lulus/18 dilewati; `test:pglite` 607/607; `test:functions` 94/94; `build:fresh` 43 tabel/218 fungsi; `smoke:fresh` lulus; `npm test` exit 0; layout 37/37; smoke hosted 9/9 a–h dan g2 5/5; regresi `pk06c`, `shared-register-shift`, `h2`, `h3`, `h1`, `pk06a`, `employee-profile-details`, dan `pk04a` lulus; `device-pairing-codes` a–h lulus, i dan j tidak diulang karena tidak berhubungan dengan H6a | Ya, `20261202000000` | 27–28 November 2026 | H6a.T1–T5 selesai lokal dan hosted. Migration `20261202000000_phase2_28_employee_multi_branch_access.sql`, K22–K27, backfill K23, Flutter multi-cabang Kasir & `homeStoreId`, serta [paket review `db push`](EMPLOYEE_MULTI_BRANCH_ACCESS_DB_PUSH_REVIEW.md). Tanpa Edge baru; `hosted_pk06b_smoke_test.mjs` disesuaikan tapi tidak dijalankan. Build aplikasi menunggu rilis. |
 | H6b-a | Deployed ke Etoong Dev (migration `20261203000000`, tanpa Edge); build aplikasi menunggu rilis | `flutter analyze` 0; `flutter test` 1.625 lulus/18 dilewati; `test:pglite` 614/614; `test:functions` 94/94; `build:fresh` 43 tabel/219 fungsi; `smoke:fresh` lulus; `npm test` exit 0; `git diff --check` exit 0; smoke hosted a–h lulus; 9 suite regresi hosted lulus | Ya, `20261203000000` | 28–29 November 2026 | H6b.T1–T2, T5 (PGlite `phase2_29_branch_wizard_and_catalog_copy.test.mjs` 7/7), T6 lokal dan Fase B hosted selesai. `create_branch` 9-arg dan `copy_catalog` aktif di `Etoong Dev`; smoke a–h dan 9 regresi (`pk06c`, `shared-register-shift`, `h2`, `h3`, `h1`, `pk06a`, `employee-profile-details`, `employee-multi-branch-access`, `pk04a`) lulus. `device-pairing-codes` & `pk06b` tidak dijalankan. Build aplikasi menunggu rilis. Lihat [paket review `db push`](BRANCH_WIZARD_AND_CATALOG_COPY_DB_PUSH_REVIEW.md). |
 | H6b-b | Diimplementasi dan diverifikasi lokal; build aplikasi menunggu rilis (server H6b-a sudah di `Etoong Dev`) | `flutter analyze` 0; Flutter 1.719 lulus/18 dilewati; 48/48 kombinasi wizard dan 12/12 picker; PGlite 614/614; fungsi 94/94; `build:fresh` 43 tabel/219 fungsi; `smoke:fresh` lulus; `npm test` exit 0 | n/a | 28 November 2026 | H6b.T3–T5 selesai lokal. Wizard dan kode pasang dengan cabang baru terpilih. Build aplikasi menunggu rilis; migration H6b-a sudah terpasang di `Etoong Dev`. |
-| L1 | Belum | | n/a | | |
-| L2 | Belum | | Belum | | |
-| L3 | Belum | | Belum | | |
-| L4 | Belum | | Belum | | |
-| UAT | Belum | | n/a | | |
+| L1 | Diimplementasi dan diverifikasi lokal; di git (`5706e38`, `58a103b`, `8af5d78`); UAT putaran 1 sebagian; **L1.T8 (layar hitam) terbuka** | Gate L1: lihat `docs/QUALITY.md`; build 2003/4003 terpasang di Xiaomi dan emulator tablet | n/a (tanpa server) | 29–30 November 2026 | Tujuan per peran, header konteks, mode kasir, kebijakan orientasi dan perbaikan cold start. Sisa: L1.T8, build 4, UAT B, G, I, J, K, O, Q. |
+| L2 | Diimplementasi dan diverifikasi lokal; commit `3fbcb04` belum di-push | Flutter 1.882 lulus/18 dilewati; PGlite 620; fungsi 94; `build:fresh` 43 tabel/221 fungsi | Belum (`20261204000000`) | 30 November 2026 | `list_open_shifts` dan kartu laci terbuka (K34, K35 final). Fase B digabung dengan L4. |
+| L3 | Diimplementasi dan diverifikasi lokal (kecuali L3.T3 menunggu PO dan L3.T4 ditunda); commit `3fbcb04` belum di-push | Gate sama dengan L2 | Belum (`20261204000000`) | 30 November 2026 | WhatsApp pemilik tanpa OTP (D10, K12), tanpa Nama Lengkap ganda. D11 ditunda. Teks dan URL syarat dan privasi dari PO belum ada. |
+| L4 | Diimplementasi dan diverifikasi lokal (Fase A); menunggu review PO & `db push` | `flutter analyze` 0; `flutter test` via Git Bash (`npm test`) 1.943 lulus/18 dilewati; `test:pglite` 647/647; `test:functions` 94/94; `build:fresh` 43 tabel/222 fungsi; `smoke:fresh` lulus; `git diff --check` bersih; layout Log Aktivitas 24/24 | Belum (`20261205000000`) | 30 November 2026 | Migration `20261205000000_phase2_31_activity_log_overview.sql`, layar Log Aktivitas (`K36`–`K38`), dan akses penuh Pemilik (`K35 final`, penanda *"Bukan cabang perangkat"*). Tanpa Edge baru. Lihat [`ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md`](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md). Review penyusun meminta dua koreksi (L4.T5 filter *Lainnya* di server, L4.T6 baris ganda dari `employees`) sebelum commit. |
+| UAT | Putaran 1 sebagian (A, C, D, E, F, L, M, R lulus; H lulus dengan bug; N dan P gagal; B, G, I, J, K, O, Q belum); putaran 2 menunggu build 4 | | n/a | 30 November 2026 | Bug layar hitam L1.T8 terbuka. Emulator `Pixel_Tablet` tidak booting. UAT penuh dijalankan sekali setelah L4. |
 | PK-09 | Belum | | | | |
 
 **Riwayat paket sebelumnya** (PK-01 sampai PK-08, evidence hosted dan lokal) ada di `docs/QUALITY.md`, `docs/HISTORY.md`, dan file review `db push` per paket di `docs/`.

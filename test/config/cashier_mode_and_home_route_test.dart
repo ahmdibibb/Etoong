@@ -98,15 +98,15 @@ void main() {
     }
   });
 
-  test('mode kasir dan mode belum diketahui hanya menyembunyikan Cabang', () {
-    List<String> routes(bool? mode) => [
+  test('pemilik tetap melihat Cabang di semua mode; manajer disembunyikan di mode kasir/belum diketahui', () {
+    List<String> routes(String role, bool? mode) => [
       for (final item in visibleDestinations(
         NavigationContext(
-          access: const StoreAccess(
-            role: StoreRole.owner,
-            permissions: {Perm.posSell},
+          access: StoreAccess(
+            role: role,
+            permissions: Perm.rolePermissions[role]!.toSet(),
           ),
-          branches: const [
+          branches: [
             Branch(
               id: 'outlet',
               organizationId: 'usaha',
@@ -114,7 +114,7 @@ void main() {
               name: 'Pusat',
               isActive: true,
               inventoryEnabled: true,
-              role: StoreRole.owner,
+              role: role,
               isCurrent: true,
               canManage: true,
             ),
@@ -124,13 +124,16 @@ void main() {
       ))
         ?item.destination.route,
     ];
-    final ownerRoutes = routes(false);
-    expect(
-      ownerRoutes,
-      containsAll(['/branches', '/dashboard', '/pos', '/settings']),
-    );
-    final withoutBranches = ownerRoutes.where((route) => route != '/branches');
-    expect(routes(true), withoutBranches);
-    expect(routes(null), withoutBranches);
+    for (final mode in [false, true, null]) {
+      expect(
+        routes(StoreRole.owner, mode),
+        containsAll(['/branches', '/dashboard', '/pos', '/settings']),
+      );
+    }
+    final managerOwnerMode = routes(StoreRole.manager, false);
+    expect(managerOwnerMode, contains('/branches'));
+    final withoutBranches = managerOwnerMode.where((r) => r != '/branches');
+    expect(routes(StoreRole.manager, true), withoutBranches);
+    expect(routes(StoreRole.manager, null), withoutBranches);
   });
 }

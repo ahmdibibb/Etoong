@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,23 +24,29 @@ import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/widgets/app_drawer.dart';
 
 class NavigationBranchesNotifier extends BranchesNotifier {
+  NavigationBranchesNotifier([this.branches]);
+
+  final List<Branch>? branches;
+
   @override
-  Future<List<Branch>> build() async => const [
-    Branch(
-      id: 'store-a',
-      organizationId: 'organization-a',
-      organizationName: 'Usaha Keluarga',
-      name: 'Cabang Utama',
-      address: 'Jl. Merdeka 1',
-      phone: '021-555',
-      businessType: 'retail_store',
-      inventoryEnabled: true,
-      isActive: true,
-      role: 'owner',
-      isCurrent: true,
-      canManage: true,
-    ),
-  ];
+  Future<List<Branch>> build() async =>
+      branches ??
+      const [
+        Branch(
+          id: 'store-a',
+          organizationId: 'organization-a',
+          organizationName: 'Usaha Keluarga',
+          name: 'Cabang Utama',
+          address: 'Jl. Merdeka 1',
+          phone: '021-555',
+          businessType: 'retail_store',
+          inventoryEnabled: true,
+          isActive: true,
+          role: 'owner',
+          isCurrent: true,
+          canManage: true,
+        ),
+      ];
 }
 
 class NavigationCartNotifier extends CartNotifier {
@@ -55,19 +63,26 @@ class NavigationSettingsNotifier extends SettingsNotifier {
 }
 
 class NavigationAccessNotifier extends StoreAccessNotifier {
+  NavigationAccessNotifier([this.role = 'owner']);
+
+  final String role;
+
   @override
   Future<StoreAccess> build() async => StoreAccess(
-    role: 'owner',
-    permissions: Perm.rolePermissions['owner']!.toSet(),
+    role: role,
+    permissions: Perm.rolePermissions[role]!.toSet(),
   );
 }
 
-List<Override> navigationOverrides() => [
+List<Override> navigationOverrides({
+  String role = 'owner',
+  List<Branch>? branches,
+}) => [
   currentUserProvider.overrideWithValue(null),
-  branchesProvider.overrideWith(NavigationBranchesNotifier.new),
+  branchesProvider.overrideWith(() => NavigationBranchesNotifier(branches)),
   cartProvider.overrideWith(NavigationCartNotifier.new),
   settingsProvider.overrideWith(NavigationSettingsNotifier.new),
-  storeAccessProvider.overrideWith(NavigationAccessNotifier.new),
+  storeAccessProvider.overrideWith(() => NavigationAccessNotifier(role)),
   hasEmailMembersProvider.overrideWithValue(true),
   profileProvider.overrideWith(
     (ref) async => Profile(
@@ -85,6 +100,9 @@ Future<void> pumpNavigationWidget(
   Widget child, {
   Size size = const Size(393, 852),
   String? deviceToken,
+  FutureOr<String?> Function(Ref)? loadToken,
+  String role = 'owner',
+  List<Branch>? branches,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -93,8 +111,8 @@ Future<void> pumpNavigationWidget(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ...navigationOverrides(),
-        deviceTokenProvider.overrideWith((_) async => deviceToken),
+        ...navigationOverrides(role: role, branches: branches),
+        deviceTokenProvider.overrideWith(loadToken ?? (_) async => deviceToken),
       ],
       child: MaterialApp(home: Scaffold(body: child)),
     ),
@@ -200,6 +218,7 @@ void main() {
         const AppDrawer(currentRoute: '/dashboard'),
         size: size,
         deviceToken: 'perangkat-uji',
+        role: StoreRole.manager,
       );
       final found = <String>{};
       final list = find.byType(Scrollable).first;
@@ -229,17 +248,50 @@ void main() {
     expect(phone, isNot(contains('Cabang')));
   });
 
-  testWidgets('drawer mode kasir tidak menampilkan blok Cabang aktif', (
+  testWidgets('drawer mode kasir menyembunyikan Cabang aktif untuk Manajer, tetapi tampil untuk Pemilik (K35)', (
     tester,
   ) async {
     await pumpNavigationWidget(
       tester,
       const AppDrawer(),
       deviceToken: 'perangkat-uji',
+      role: StoreRole.manager,
     );
     expect(find.text('Cabang aktif'), findsNothing);
     expect(find.text('Cabang Utama'), findsNothing);
     expect(find.text('Beranda'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpNavigationWidget(
+      tester,
+      const AppDrawer(),
+      deviceToken: 'perangkat-uji',
+      role: StoreRole.owner,
+    );
+    expect(find.text('Cabang aktif'), findsOneWidget);
+    expect(find.text('Cabang Utama'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Cabang'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Cabang'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    final pending = Completer<String?>();
+    await pumpNavigationWidget(
+      tester,
+      const AppDrawer(),
+      loadToken: (_) => pending.future,
+      role: StoreRole.owner,
+    );
+    expect(find.text('Cabang aktif'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Cabang'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Cabang'), findsOneWidget);
   });
   testWidgets('route /branches membuka layar pengelolaan branch', (
     tester,

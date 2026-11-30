@@ -312,15 +312,45 @@ void main() {
       );
     });
 
-    test('branch route ignores branch data on a paired device', () {
+    test('branch route denies paired device for non-owner roles', () {
       expect(
         resolveRoutePermission(
           uri: Uri.parse('/branches'),
-          access: AsyncData(accessFor(StoreRole.owner)),
+          access: AsyncData(accessFor(StoreRole.manager)),
           branches: const AsyncLoading(),
           isCashierMode: true,
         ),
         RoutePermissionResolution.denied,
+      );
+      expect(
+        resolveRoutePermission(
+          uri: Uri.parse('/branches'),
+          access: AsyncData(accessFor(StoreRole.manager)),
+          branches: const AsyncData([singleManagedBranch]),
+          isCashierMode: null,
+        ),
+        RoutePermissionResolution.notManaged,
+      );
+    });
+
+    test('owner accesses branch route in cashier and unknown mode (K35)', () {
+      expect(
+        resolveRoutePermission(
+          uri: Uri.parse('/branches'),
+          access: AsyncData(accessFor(StoreRole.owner)),
+          branches: const AsyncData([singleManagedBranch]),
+          isCashierMode: true,
+        ),
+        RoutePermissionResolution.allowed,
+      );
+      expect(
+        resolveRoutePermission(
+          uri: Uri.parse('/branches'),
+          access: AsyncData(accessFor(StoreRole.owner)),
+          branches: const AsyncData([singleManagedBranch]),
+          isCashierMode: null,
+        ),
+        RoutePermissionResolution.allowed,
       );
     });
   });

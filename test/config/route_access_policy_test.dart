@@ -98,6 +98,7 @@ void main() {
       '/purchasing/invoice-1': ownerManagerWarehouse,
       '/inventory': all,
       '/access': ownerManager,
+      '/activity-log': ownerManager,
       '/reports': ownerManager,
       '/settings': all,
       '/settings/karyawan': ownerManager,

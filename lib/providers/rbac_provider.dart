@@ -151,6 +151,12 @@ final currentRoleProvider = Provider<String>((ref) {
   return access.value?.role ?? '';
 });
 
+/// `true` bila peran pengguna adalah pemilik toko.
+/// Pemilik memiliki akses penuh di semua mode perangkat (K35 final).
+final isOwnerProvider = Provider<bool>((ref) {
+  return ref.watch(currentRoleProvider) == StoreRole.owner;
+});
+
 /// Daftar anggota toko untuk layar kelola akses.
 class StoreMembersNotifier extends AsyncNotifier<List<StoreMember>> {
   @override
