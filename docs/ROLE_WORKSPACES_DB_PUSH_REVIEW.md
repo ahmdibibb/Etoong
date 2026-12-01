@@ -1,9 +1,9 @@
 # Review DB push: Pemilik keluar dari perangkat outlet dan Ringkasan Usaha (K44–K50)
 
-Fase A lokal (+ koreksi C1–C5, 1 Desember 2026). Fase B menunggu persetujuan tertulis PO (tidak ada perintah hosted yang dijalankan pada Fase A). SHA-256 migration tidak berubah.
+Fase A mencakup C1–C5 dan D1–D3. Koreksi D1 menambah bagian 5 di migration yang sama; bagian 1–4 tetap.
 
 - Migration forward-only: [`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`](../supabase/migrations/20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql)
-- SHA-256: `DC222022CEA2BE75BCD3F43A653A9D01BAC378F7EF8B45804CE52F8A26F9DFD8`
+- SHA-256: `0703D5FCCCB32FF57ACE201D3DAB922110AED31A1F31F1A03601BCFA52F60EC3`
 - Edge Function diubah: [`create-employee/handler.ts`](../supabase/functions/create-employee/handler.ts) (`allowedRoles` menghapus `'staff'`; `migrate-employee` dan `link_employee_account` tidak diubah dan tetap memakai `'staff'` sebagai peran sementara sebelum diisi di Pengaturan Tim)
 - Hitungan `build:fresh`: `60` file sumber -> **`43` tabel publik | `223` fungsi publik** (naik +1 dari `222` berkat `public.get_business_overview`).
 
@@ -17,6 +17,12 @@ Fase A lokal (+ koreksi C1–C5, 1 Desember 2026). Fase B menunggu persetujuan t
 | S4 | `public.get_business_overview(integer DEFAULT 7)` | RPC baru `STABLE SECURITY DEFINER`, `SET search_path = pg_catalog, public`. Memanggil `private_assert_session_active()`, menolak `auth.uid() IS NULL` (`42501`), mengunci `organization_id = current_organization_id()` pada cabang aktif yang memenuhi `can_access_store` + `has_store_permission('reports.view')`. `p_days` dijepit ke `1..31`, rentang dihitung dari jam server zona `Asia/Jakarta`. Definisi penjualan bersih identik dengan `get_daily_summaries` (`subtotal - discount_amount`, void dibalik pada `timezone('Asia/Jakarta', voided_at)::date`), `open_shift_count`/`stale_open_shift_count` identik dengan `list_open_shifts`, dan `low_stock_count` identik dengan `Product.isLowStock` (`is_active AND track_stock AND current_stock <= min_stock`). Tanpa nominal kas laci. ACL: `REVOKE ALL FROM PUBLIC, anon, authenticated, service_role; GRANT EXECUTE TO authenticated`. |
 | S7 | Edge `create-employee` | Menghapus `'staff'` dari `allowedRoles` (`['manager', 'cashier', 'warehouse']`). Permintaan dengan `role: 'staff'` kini ditolak HTTP 400 tanpa panggilan Auth admin. `migrate-employee` dan `link_employee_account` tidak diubah (pekerjaan lanjutan jika peran `'staff'` akan dihapus dari basis data). |
 
+## Koreksi D1: perangkat lintas cabang
+
+- `list_devices(p_store_id UUID DEFAULT NULL)` menampilkan perangkat belum dicabut di cabang aktif organisasi saat ini yang dimiliki pemanggil. Filter cabang di luar cakupan ditolak. Build lama tetap dapat memanggil RPC tanpa argumen dan mengabaikan kolom tambahan `store_id`/`store_name`.
+- `revoke_device(uuid)` dan `unlock_device(uuid)` memeriksa peran Pemilik di cabang perangkat. ID asing, ID tidak dikenal, dan perangkat yang sudah dicabut mendapat penolakan seragam `42501`. Keduanya tetap memerlukan sesi aktif dan AMR kata sandi 300 detik; pencabutan tetap memakai batas laju `admin` per cabang perangkat dan mencabut sesi perangkat.
+- Smoke menambah perangkat sementara yang dicabut dari cabang lain; manifest mencatat ID dan cleanup juga menemukan perangkat dari nama fixture run.
+
 ## Dampak dan risiko
 
 - **Dampak operasional langsung setelah migration diterapkan:**
@@ -27,7 +33,6 @@ Fase A lokal (+ koreksi C1–C5, 1 Desember 2026). Fase B menunggu persetujuan t
 - **Risiko dan mitigasi:**
   - Migration forward-only (rollback = migration perbaikan baru).
   - Risiko outlet hanya memiliki Pemilik saat pemakaian pertama disiasati di klien (`R1.b`) dengan pre-check minimal 1 karyawan PIN aktif non-Pemilik sebelum mengizinkan tombol `"Jadikan perangkat ini kasir outlet"`, dan di layar `/device-login` (`R1.c`) dengan tombol keluar perangkat Pemilik apabila daftar karyawan kosong atau Pemilik baru saja keluar dari roster.
-  - Risiko **daftar perangkat semua cabang di Pusat (K51):** `list_devices()` pada migration `20261120000000` masih menyaring `d.store_id = current_store_id()`. Karena koreksi Fase A tidak menambah migration baru, perluasan `list_devices` lintas cabang dicatat sebagai temuan lanjutan setelah Fase B ini.
 - Uji PGlite (`654/654`) dan unit handler Edge (`95/95`) sudah memverifikasi kesesuaian ACL, idempotensi pencabutan, dan paritas hitung `get_business_overview` terhadap `get_daily_summaries` + `list_open_shifts`.
 
 ## Urutan rilis Fase B (wajib berurutan, menunggu approval PO)
@@ -69,14 +74,16 @@ node supabase/tests/hosted_open_shifts_and_activity_log_smoke_test.mjs --dry-run
 $env:APPROVE_SMOKE_TULIS = '1'
 npm --prefix supabase/tests run test:hosted:open-shifts-activity-log
 npm --prefix supabase/tests run test:hosted:pk06c
-node supabase/tests/hosted_pk06c_extra_smoke_test.mjs
-npm --prefix supabase/tests run test:hosted:h1
+npm --prefix supabase/tests run test:hosted:shared-register-shift
 npm --prefix supabase/tests run test:hosted:h2
 npm --prefix supabase/tests run test:hosted:h3
-npm --prefix supabase/tests run test:hosted:shared-register-shift
+npm --prefix supabase/tests run test:hosted:h1
+npm --prefix supabase/tests run test:hosted:pk06a
 npm --prefix supabase/tests run test:hosted:employee-profile-details
 npm --prefix supabase/tests run test:hosted:employee-multi-branch-access
-npm --prefix supabase/tests run test:hosted:pk06b
+npm --prefix supabase/tests run test:hosted:branch-wizard-catalog-copy
+npm --prefix supabase/tests run test:hosted:device-pairing-codes
+npm --prefix supabase/tests run test:hosted:open-shifts-activity-log
 # Lalu pk04a pada jendela 07:00-23:30 WIB sesuai jadwal:
 npm --prefix supabase/tests run test:hosted:pk04a
 ```

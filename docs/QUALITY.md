@@ -2693,7 +2693,9 @@ Persetujuan tertulis PO diterima untuk `yxqfxlcduvbfbfyrpvbg`. Urutan `backup_st
 
 ## Struktur per peran (R1–R4, K44–K50)
 
-Fase A lokal, 1 Desember 2026 (`implemented` dan `verified locally`; **belum** `db push`, deploy Edge, build APK, maupun UAT perangkat). Migration forward-only [`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`](../supabase/migrations/20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql), SHA-256 `DC222022CEA2BE75BCD3F43A653A9D01BAC378F7EF8B45804CE52F8A26F9DFD8`. Paket review dan perintah Fase B lengkap: [`ROLE_WORKSPACES_DB_PUSH_REVIEW.md`](ROLE_WORKSPACES_DB_PUSH_REVIEW.md).
+Fase A lokal, 1 Desember 2026, dengan koreksi D1–D3 pada 2 Desember 2026.
+Migration forward-only [`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`](../supabase/migrations/20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql), SHA-256 setelah D1 `0703D5FCCCB32FF57ACE201D3DAB922110AED31A1F31F1A03601BCFA52F60EC3`.
+Paket review dan urutan Fase B: [`ROLE_WORKSPACES_DB_PUSH_REVIEW.md`](ROLE_WORKSPACES_DB_PUSH_REVIEW.md).
 
 | Gate lokal | Baseline (build 5) | R1–R4 (Fase A lokal) | Koreksi C1–C5 (Gate A) |
 |---|---:|---:|---:|
@@ -2705,6 +2707,17 @@ Fase A lokal, 1 Desember 2026 (`implemented` dan `verified locally`; **belum** `
 | `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus | Lulus |
 | `node --check supabase/tests/hosted_*.mjs` | — | 29/29 exit 0 (syntax only, tidak dijalankan ke hosted) | 29/29 exit 0 (syntax only, tidak dijalankan ke hosted) |
 | `git diff --check` | bersih | bersih | bersih |
+
+**Gate A D1–D3 (2 Desember 2026):** `npm test` via Git Bash exit 0
+(`flutter analyze` 0, Flutter 2.155 lulus/18 dilewati); PGlite 657/657;
+Functions 95/95; `build:fresh` 60 sumber, 43 tabel dan 223 nama fungsi;
+`smoke:fresh`, `node --check` skrip hosted yang diubah, dan
+`git diff --check` lulus.
+
+| Koreksi | Bukti merah → hijau |
+|---|---|
+| D1 | PGlite: daftar belum mengembalikan kolom outlet, buka blokir lintas cabang ditolak `P0002`, dan pesan penolakan berbeda. Setelah koreksi, tiga kasus baru lulus; pencabutan kedua di suite `phase2_16` kini memeriksa `42501` yang seragam. |
+| D2 | Widget: judul outlet belum tampil; logout pada klien terisolasi tidak terpanggil setelah aksi berhasil atau gagal. Setelah koreksi, aksi outlet nonaktif bagi akun memakai ID perangkatnya, C1 berhasil tanpa pindah cabang, dan logout hanya menutup sesi terisolasi. `device_pairing_code_entry_and_management_layout_test.dart`: 9/9 kombinasi dengan dua outlet, nama panjang, target menu dan dialog yang diuji ≥48 dp, tanpa overflow. |
 
 | Task | Ringkasan perubahan dan bukti | Skill |
 |---|---|---|
@@ -2724,7 +2737,7 @@ Fase A lokal, 1 Desember 2026 (`implemented` dan `verified locally`; **belum** `
 | `r4_deprecate_staff_layout_test.dart` (Tim + Kelola Akses dengan peran `staff` lama) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 18/18 lulus |
 | `c4_this_device_settings_layout_test.dart` (Pengaturan **Perangkat ini** Manajer + Pemilik outlet) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 18/18 lulus |
 
-#### Putaran 4 (R1–R4 — menunggu Fase B dan build uji)
+#### Putaran 4 (R1–R4)
 
 | Skenario | Pengujian perangkat nyata (HP portrait + tablet landscape × skala `1.0/1.5/2.0`) | Kondisi lulus |
 |---|---|---|
@@ -2737,3 +2750,5 @@ Fase A lokal, 1 Desember 2026 (`implemented` dan `verified locally`; **belum** `
 | C4b (Pesan laci untuk Kasir) | Pada cabang >1 laci tanpa laci terpilih, masuk PIN sebagai Kasir dan buka POS / Keranjang / Rekap Kas. | Kasir melihat *"Minta Manajer memilih laci perangkat ini."*, bukan instruksi memilih sendiri. |
 | C3 (Menu pusat tanpa Rekap Kas) | Buka drawer Pemilik saat berada di **Ringkasan Usaha** (pusat), lalu masuk ke salah satu outlet. | *Rekap Kas* tidak muncul di menu pusat dan muncul saat berada di ruang kerja outlet. |
 | C1b (Xiaomi sesi Pemilik dicabut) | Pada Xiaomi yang sebelum `20261206000000` login sebagai Pemilik, buka layar kunci setelah migration & ketuk *"Lepaskan perangkat ini (Pemilik)"*. | Aksi tampil di layar kunci karena Pemilik tidak ada di roster; verifikasi Pemilik berhasil melepaskan perangkat dan mendarat di `/business`. |
+| D1 (Lepas perangkat saat cabang aktif Pemilik berbeda) | Aktifkan outlet A di HP Pemilik. Pada perangkat outlet B, pilih **Lepaskan perangkat ini (Pemilik)** dan konfirmasi email serta kata sandi Pemilik. | Perangkat B dicabut, token lokal dihapus dan layar berpindah ke Ringkasan Usaha. Cabang aktif Pemilik tetap A. |
+| D2 (Daftar perangkat semua outlet di pusat) | Buka **Perangkat & kode pasang** sebagai Pemilik dengan perangkat di dua outlet. Buka blokir dan cabut perangkat uji di outlet nonaktif bagi akun. | Perangkat dikelompokkan di bawah nama outletnya. Kedua aksi berhasil tanpa pindah outlet, dan perangkat yang dicabut hilang dari daftar. |

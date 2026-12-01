@@ -476,6 +476,22 @@ Snapshot generated dari `schema.sql`, `archive/legacy_sql`, dan migration aktif.
     dengan `detail = {name, path: 'password' | 'first_device'}`.
   - Respons menjadi `{device_id, name}` (dulu `device_id` saja).
 
+### Pengelolaan perangkat lintas cabang (K51, D1)
+
+Migration `20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`:
+
+- `list_devices(p_store_id UUID DEFAULT NULL)` mengembalikan
+  `(id, name, created_at, last_used_at, store_id, store_name)` untuk perangkat
+  yang belum dicabut. Daftar dibatasi ke cabang aktif di organisasi saat ini
+  tempat akun berperan Pemilik. Filter cabang di luar cakupan ditolak
+  (`42501`). Panggilan tanpa argumen tetap didukung lewat parameter default.
+- `revoke_device(p_device_id UUID)` dan `unlock_device(p_device_id UUID)` memakai
+  peran Pemilik di cabang perangkat. Sesi harus aktif dan klaim kata sandi
+  maksimal 300 detik. Perangkat yang tidak tersedia atau di luar wewenang
+  mendapat `42501` dengan pesan yang sama. Cabut memakai bucket `admin` per
+  cabang perangkat dan mencabut sesi perangkat. Buka blokir membersihkan
+  blokir dan hitungan perangkat.
+
 ### Sesi kasir dan daftar pengawas (H3)
 
 `20261127000000_phase2_23_device_supervisor_flag.sql` membuat ulang
