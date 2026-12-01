@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -66,32 +65,7 @@ import 'feature_flags.dart';
 import 'route_access_policy.dart';
 
 class RouterRefreshNotifier extends ChangeNotifier {
-  bool _disposed = false;
-  bool _scheduled = false;
-
-  void refresh() {
-    if (_disposed) return;
-    // Riverpod dapat mengevaluasi ulang provider turunan saat build/layout
-    // (mis. effectiveWorkspaceProvider), sehingga memanggil notifyListeners()
-    // langsung akan memicu Router.setState() di tengah fase build.
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      if (_scheduled) return;
-      _scheduled = true;
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        _scheduled = false;
-        if (!_disposed) notifyListeners();
-      });
-      return;
-    }
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
-  }
+  void refresh() => notifyListeners();
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -101,7 +75,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(storeAccessProvider, (_, _) => refresh.refresh());
   ref.listen(branchesProvider, (_, _) => refresh.refresh());
   ref.listen(cashierModeProvider, (_, _) => refresh.refresh());
-  ref.listen(effectiveWorkspaceProvider, (_, _) => refresh.refresh());
+  ref.listen(workspaceProvider, (_, _) => refresh.refresh());
 
   return GoRouter(
     initialLocation: '/home',

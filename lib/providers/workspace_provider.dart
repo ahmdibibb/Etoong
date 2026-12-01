@@ -33,8 +33,11 @@ final workspaceProvider = NotifierProvider<WorkspaceNotifier, OwnerWorkspace>(
 /// kerja [OwnerWorkspace.pusat]. Peran lain dan perangkat bertoken selalu
 /// berada di [OwnerWorkspace.outlet].
 final effectiveWorkspaceProvider = Provider<OwnerWorkspace>((ref) {
-  final role = ref.watch(currentRoleProvider);
-  final cashierMode = ref.watch(cashierModeProvider);
+  final access = ref.watch(storeAccessProvider);
+  final role = access.hasError ? '' : (access.value?.role ?? '');
+  final token = ref.watch(deviceTokenProvider);
+  final cashierMode =
+      token.isLoading || token.hasError ? null : token.requireValue != null;
   if (!isOwnerRole(role) || cashierMode == true) {
     return OwnerWorkspace.outlet;
   }

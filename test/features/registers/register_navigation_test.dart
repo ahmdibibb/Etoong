@@ -22,6 +22,7 @@ import 'package:etoong/providers/cart_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 
 class NavigationBranchesNotifier extends BranchesNotifier {
@@ -110,14 +111,21 @@ List<Override> navigationOverrides(
   ),
 ];
 
-Future<void> pumpSettings(WidgetTester tester, {required String role}) async {
+Future<void> pumpSettings(
+  WidgetTester tester, {
+  required String role,
+  OwnerWorkspace workspace = OwnerWorkspace.outlet,
+}) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
-      overrides: navigationOverrides(role),
+      overrides: [
+        ...navigationOverrides(role),
+        effectiveWorkspaceProvider.overrideWithValue(workspace),
+      ],
       child: MaterialApp(
         theme: AppTheme.lightTheme,
         home: const SettingsScreen(),

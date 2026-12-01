@@ -30,6 +30,7 @@ import 'package:etoong/providers/report_provider.dart';
 import 'package:etoong/providers/saved_order_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/transaction_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
 import 'package:etoong/screens/pos/pos_screen.dart';
 import 'package:etoong/screens/pos/widgets/cart_panel.dart';
@@ -358,6 +359,7 @@ Future<void> _pumpWidgetWithViewport({
   bool? canClose,
   _OpenShiftsRepository? openShifts,
   String profileName = 'Ahmad Kasir',
+  OwnerWorkspace workspace = OwnerWorkspace.pusat,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -398,6 +400,7 @@ Future<void> _pumpWidgetWithViewport({
         if (canClose != null)
           canProvider(Perm.shiftClose).overrideWithValue(canClose),
         storeAccessProvider.overrideWith(_FakeAccessNotifier.new),
+        effectiveWorkspaceProvider.overrideWithValue(workspace),
         profileProvider.overrideWith(
           (ref) async => Profile(
             id: 'u1',
@@ -644,16 +647,29 @@ void main() {
             expect(tester.takeException(), isNull);
 
             expect(find.text('Karyawan'), findsOneWidget);
+            expect(find.text('Perangkat & kode pasang'), findsOneWidget);
             expect(find.text('Akun Email'), findsNothing);
-            expect(find.text('Baru'), findsOneWidget);
+            expect(find.text('Rekening Transfer'), findsNothing);
+            expect(find.text('Presensi Karyawan'), findsNothing);
+
+            await _pumpWidgetWithViewport(
+              tester: tester,
+              widget: const SettingsScreen(),
+              size: size,
+              fontScale: 1.0,
+              workspace: OwnerWorkspace.outlet,
+            );
+
+            expect(tester.takeException(), isNull);
 
             // Modul presensi aktif; tidak ada lagi badge "Terkunci".
             expect(find.text('Presensi Karyawan'), findsOneWidget);
             expect(find.text('Terkunci'), findsNothing);
 
-            // Tile pengaturan yang benar-benar berfungsi.
+            // Tile pengaturan outlet yang benar-benar berfungsi.
             expect(find.text('Rekening Transfer'), findsOneWidget);
             expect(find.text('Format Struk'), findsOneWidget);
+            expect(find.text('Karyawan'), findsNothing);
 
             // Konfigurasi tersimpan bukan bukti koneksi Bluetooth aktif.
             expect(find.text('Tersimpan'), findsOneWidget);

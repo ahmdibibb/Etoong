@@ -533,7 +533,7 @@ void main() {
     _assertRenderedNotBlackScreen(tester, container, stage: 'setelah sheet ganti PIN ditutup');
   });
 
-  testWidgets('H-b: peralihan peran /pos <-> /dashboard <-> /products dan akses lambat via /home', (
+  testWidgets('H-b: peralihan peran /pos <-> /dashboard (termasuk Gudang K49) dan akses lambat via /home', (
     tester,
   ) async {
     Completer<void>? gate;
@@ -570,7 +570,8 @@ void main() {
     }
 
     await switchOnLock('Manajer Budi (PIN 123456)', '/dashboard');
-    await switchOnLock('Staf Citra', '/products');
+    // K49: peran Gudang masuk ke Beranda Gudang (/dashboard).
+    await switchOnLock('Staf Citra', '/dashboard');
     await switchOnLock('Kasir Andi', '/pos');
   });
 

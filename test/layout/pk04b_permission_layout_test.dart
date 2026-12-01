@@ -20,6 +20,7 @@ import 'package:etoong/providers/product_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/widgets/permission_gate_screen.dart';
 import 'package:etoong/screens/products/product_form_screen.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
@@ -320,6 +321,11 @@ void main() {
           overrides: _commonOverrides(
             role: StoreRole.owner,
             permissions: Perm.rolePermissions[StoreRole.owner]!.toSet(),
+            extra: [
+              effectiveWorkspaceProvider.overrideWithValue(
+                OwnerWorkspace.outlet,
+              ),
+            ],
           ),
         );
 
