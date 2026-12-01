@@ -120,11 +120,11 @@ Kesimpulan:
 
 | Peran | Fokus | Melayani transaksi / shift? |
 |---|---|---|
-| Owner | Pemilik akun: setup usaha dan outlet, perangkat, karyawan dan akses, langganan, laporan, log. **Bukan peran yang bisa dipilih untuk karyawan** dan tidak bisa dikurangi haknya | Bisa. Pemilik masuk daftar PIN perangkat sesuai D1, Revisi 6 dan H4. |
-| Manajer | Operasional harian: produk, harga, pembelian, opname, pengeluaran, mengawasi shift, void | Ya |
-| Kasir | Jual, Buka/Tutup Kasir pada laci cabang, kas masuk/keluar, catat pengeluaran laci | Ya |
-| Gudang | Produk, pembelian, penerimaan barang, penyesuaian stok, hitung opname | Tidak |
-| Staf | Lihat stok, hitung opname, absensi | Tidak |
+| Owner | Pemilik akun: Ringkasan Usaha lintas outlet, kelola outlet, perangkat & kode pasang, karyawan dan akses, laporan, log. **Bukan peran yang bisa dipilih untuk karyawan** dan tidak bisa dikurangi haknya | Tidak di tablet outlet (**K46**: Pemilik dikeluarkan dari roster dan tidak bisa masuk PIN di perangkat bertoken; PIN Pemilik tetap dipakai untuk bukti aksi dan layar kunci HP Pemilik). |
+| Manajer | Operasional per outlet: produk, harga, pembelian, opname, pengeluaran, mengawasi shift, void (**K47**) | Ya (masuk PIN di tablet outlet tempat bertugas) |
+| Kasir | Jual, Buka/Tutup Kasir pada laci cabang, kas masuk/keluar, catat pengeluaran laci (**K48**) | Ya (langsung ke `/pos`; Beranda berisi Beranda Kasir) |
+| Gudang | Produk, pembelian, penerimaan barang, penyesuaian stok, hitung opname (**K49**) | Tidak (langsung ke **Beranda Gudang** di `/dashboard` tanpa kartu penjualan) |
+| Staf *(tidak dipakai lagi, K50)* | Lihat stok, hitung opname, absensi — **tidak bisa dipilih lagi untuk karyawan baru atau ubah peran**; akun lama ditandai *"Staf (tidak dipakai lagi)"* dengan ajakan ganti peran | Tidak |
 
 ---
 
@@ -158,24 +158,19 @@ Kesimpulan:
 | 6 | Persiapan sistem | Progres singkat | Ada | Di belakang layar, sekaligus menghubungkan perangkat (3.3) dan membuat entri karyawan Owner (3.4) |
 | 7 | **Pilih Karyawan + PIN** | HP satu kolom; tablet menempatkan logo, usaha, dan cabang di kiri, pilihan nama dan PIN di kanan. Teks “PIN awal: 123456” hanya untuk PIN bawaan. | `/device-login` pada perangkat terhubung | PIN dikirim pada digit keenam. Tarik untuk memuat ulang daftar. Tujuan masuk mengikuti peran setelah izin siap (K32, diimplementasikan lokal). |
 | 8 | Ganti PIN | PIN awal tidak memaksa ganti PIN (D9, K1). Setelah reset, pengguna harus mengganti PIN saat masuk berikutnya (D9c). | Ada (`/change-pin`, `must_change_pin`) | Pengingat dan aturan reset mengikuti 3.4. |
-| 9 | **Aplikasi** | Header "Nama cabang · Nama karyawan" dan ikon gembok di layar utama (K33). Di POS, laci tertutup menawarkan Buka Kasir; laci orang lain menawarkan Tutup Kasir sesuai izin. | Kasir ke `/pos`, Pemilik dan Manajer ke `/dashboard` dengan tombol ke POS, Gudang dan Staf ke `/products` sebagai menu utama pertama yang diizinkan. | K32–K33 diimplementasikan lokal. Menu Beranda tetap menuju `/dashboard`; membuka kunci melanjutkan halaman yang sama. |
+| 9 | **Aplikasi** | **K45, K47–K49:** Pemilik tanpa token masuk ke **Ringkasan Usaha** (`/business`, pusat: semua outlet) dan masuk ruang kerja **outlet** (`/dashboard`) lewat **"Masuk outlet"** (header menampilkan *"Ringkasan Usaha"* untuk kembali ke pusat). Kasir ke `/pos` dan `/dashboard` berisi Beranda Kasir. Manajer ke `/dashboard` outlet. Gudang ke `/dashboard` (**Beranda Gudang**, tanpa kartu penjualan). | K44–K50 diimplementasi lokal (R1–R4). Membuka kunci melanjutkan halaman yang sama. |
 
-### 3.3 Perangkat terhubung otomatis
+### 3.3 HP Pemilik sebagai pemantau dan penghubung kasir eksplisit (K44)
 
-**Sekarang:** Owner harus membuka Pengaturan › Perangkat, memasukkan kata sandi lagi, lalu keluar. Langkah ini tidak diketahui, jadi alur PIN tidak pernah muncul.
+**K44 (menggantikan alur otomatis D12 dan K4):** HP pribadi Pemilik adalah perangkat pemantau **tanpa token**. Menyelesaikan **Setup 2/2** atau **Masuk** dengan email membuka `/business` (**Ringkasan Usaha**) tanpa memicu sambung perangkat otomatis.
 
-**Target:** setelah setup 2/2 selesai, atau setelah **Masuk** di perangkat baru, aplikasi langsung mendaftarkan perangkat ini ke cabang aktif:
-- Nama otomatis **"Perangkat 1 · [nama usaha]"**, misalnya "Perangkat 1 · Toko Bib". Nomor dihitung per cabang dan memakai nomor terkecil yang belum dipakai perangkat aktif cabang itu (K11). Bisa diganti nanti di Pengaturan › Perangkat. Server membatasi nama perangkat 60 karakter, jadi nama usaha yang panjang dipotong.
-- Register otomatis REG-01 **[D3]**.
-- Kalau usaha punya lebih dari satu cabang saat **Masuk**, tampilkan satu pertanyaan: "Perangkat ini dipakai di cabang mana?"
+- **Tablet outlet** dipasang menggunakan **kode pasang** (`/device-pair`) tanpa memasukkan email maupun kata sandi Pemilik di tablet.
+- **Menjadikan HP Pemilik sebagai perangkat kasir** hanya lewat tombol eksplisit **"Jadikan perangkat ini kasir outlet"** (tersedia di checklist Ringkasan Usaha dan di Pengaturan › Perangkat). Alur ini selalu mensyaratkan minimal 1 karyawan aktif non-Pemilik serta konfirmasi **kata sandi Pemilik**, baru mendaftarkan perangkat lewat `/device-connect`, menutup sesi email, dan membuka Pilih Karyawan + PIN.
+- Di layar masuk PIN perangkat bertoken (`/device-login`), tautan **"Apakah Anda Pemilik? Lepas perangkat"** memungkinkan Pemilik melepas perangkat dengan kata sandi dan kembali ke `/login`.
 
-**Syarat kata sandi:** jalur **Masuk** memenuhi syarat kata sandi dalam 5 menit terakhir karena Owner baru saja memasukkannya. [PO, 25 November 2026] Jalur daftar memakai K3: tanpa kata sandi ulang hanya jika pemanggil adalah Owner, SELURUH USAHA belum punya perangkat aktif di cabang mana pun (K14), dan setup cabang selesai kurang dari 30 menit. Di luar pengecualian itu, syarat 5 menit tetap berlaku. Setelah perangkat terhubung, aplikasi menutup sesi email dan membuka Pilih Karyawan + PIN (K4). Diimplementasi lokal (H2), belum di-deploy.
+**K46 (menggantikan D1/H4.T6 dan jalur K35 final):** Pemilik **tidak tampil** di daftar karyawan perangkat (`private_device_employees`) dan **tidak dapat login PIN** pada perangkat outlet bertoken (`private_device_login_subject` menolak seragam). PIN Pemilik tetap dipakai sebagai bukti aksi (void, tutup kasir, reset PIN, konfirmasi tambah karyawan) serta layar kunci pada sesi email HP Pemilik.
 
-**Keputusan D12: opsi (a), selalu otomatis.** HP pribadi Owner yang dipakai untuk **Masuk** juga terhubung ke outlet, jadi karyawan bisa masuk dengan PIN di HP itu. Owner bisa mencabutnya di Pengaturan › Perangkat. Sesuai **K35 final**, meski perangkat bertoken (mode kasir), akun Pemilik tetap mendapat akses penuh Cabang, pindah cabang, dan pemantauan lintas cabang.
-
-**Risiko yang diterima pada K35 final:**
-1. Tablet dapat bekerja di cabang lain setelah Pemilik berpindah cabang, sampai ada login `device-login` berikutnya (menyelaraskan cabang perangkat).
-2. Konteks cabang aktif (`profiles.store_id`) disimpan per akun, bukan per perangkat.
+> *Catatan historis:* catatan lama sebelum K44/K46 mengenai K35 final (Pemilik di perangkat bertoken dengan penanda *"Bukan cabang perangkat"*) dibiarkan di kode tanpa dihapus sebagai bahan pembersihan paket berikutnya setelah Fase B.
 
 ### 3.4 PIN bawaan 123456
 
@@ -331,8 +326,8 @@ template, dan menandai outlet siap. Wizard tidak mengubah cabang aktif perangkat
 
 | Cara | Langkah | Cocok untuk |
 |---|---|---|
-| **B1. Owner di lokasi** | Tablet baru → **Masuk** dengan email Owner → "Perangkat ini dipakai di outlet mana?" → pilih Cabang 2 → layar Pilih Karyawan + PIN Cabang 2 | Owner datang sendiri ke outlet |
-| **B2. Kode pasang** (seperti kode perangkat Square) — **dipilih PO (D16)** | Owner: Pengaturan › Perangkat › **Buat kode pasang** untuk Cabang 2 → kode 6 karakter berlaku 48 jam → dikirim ke Manajer outlet → di tablet: **"Punya kode pasang?"** → masukkan kode → layar Pilih Karyawan + PIN | Owner tidak di lokasi; kata sandi Owner tidak perlu dibagikan |
+| **B1. Jadikan HP Pemilik kasir outlet (eksplisit, K44)** | HP Pemilik tidak otomatis menjadi kasir. Hanya lewat tombol eksplisit **"Jadikan perangkat ini kasir outlet"** (syarat >=1 karyawan aktif non-Pemilik + kata sandi Pemilik) -> pilih cabang -> `/device-connect` -> Pilih Karyawan + PIN. | Pemilik memang ingin memakai HP pribadinya sebagai kasir |
+| **B2. Kode pasang** (seperti kode perangkat Square) — **dipilih PO (D16, K44)** | Owner: Pengaturan › Perangkat › **Buat kode pasang** untuk Cabang 2 → kode 6 karakter berlaku 48 jam → dikirim ke Manajer outlet → di tablet: **"Punya kode pasang?"** → masukkan kode → layar Pilih Karyawan + PIN (tanpa email/kata sandi di tablet) | Alur baku memasang seluruh tablet outlet |
 
 **Keputusan D16:** outlet tambahan dipasang dengan **kode pasang (B2)**. B1 tetap dipakai untuk perangkat pertama setelah setup usaha (3.3), dan saat Owner kebetulan berada di lokasi.
 
@@ -370,7 +365,8 @@ Di layar Selamat datang muncul tombol ketiga: **"Punya kode pasang?"**
 ### 4.3 Owner dengan banyak cabang
 
 - Tablet kasir terhubung ke cabangnya. Penugasan Kasir di beberapa cabang (D15) tidak mengubah cabang perangkat.
-- **K35 final** (menggantikan pembatasan Pemilik di D14/K31): akun **Pemilik** dapat mengetuk nama cabang di header, membuka halaman Cabang dan wizard Buat cabang, menekan **Gunakan cabang**, melihat blok **Cabang aktif** di drawer, serta memantau kartu Laci terbuka dan Log aktivitas lintas cabang di **perangkat mana pun** (baik mode pemilik, mode kasir bertoken, maupun saat status mode belum diketahui). Bila di perangkat bertoken cabang aktif berbeda dari cabang perangkat, strip header menampilkan penanda **"Bukan cabang perangkat"** tanpa memblokir aksi.
+- **Pembaruan K44–K46 (1 Desember 2026):** HP Pemilik adalah pemantau tanpa token (pusat **Ringkasan Usaha**, masuk ke operasional satu outlet lewat **Masuk outlet**). Pada perangkat outlet bertoken, Pemilik **dikeluarkan dari daftar karyawan dan ditolak masuk PIN** di server; alur K35 final Pemilik di perangkat bertoken tidak terjangkau di aplikasi nyata dan dicatat sebagai pembersihan lanjutan.
+- **K35 final (historis, sebelum K46):** kode klien Pemilik pada perangkat bertoken serta penanda header **"Bukan cabang perangkat"** masih tersimpan sementara agar tidak mengubah lingkup H4/L4 secara mendadak.
 - Untuk **peran selain Pemilik** (Manajer, Kasir, Gudang, Staf), pembatasan L1 tetap berlaku: pemilih cabang dan `/branches` hanya tersedia di perangkat tanpa token (mode pemilik); di mode kasir cabang mengikuti perangkat dan `/branches` dialihkan ke tujuan awal peran.
 - **Risiko K35 final yang diterima:** (1) tablet dapat bekerja di cabang lain setelah Pemilik berpindah cabang sampai login `device-login` berikutnya menyelaraskan cabang; (2) konteks cabang disimpan per akun, bukan per perangkat.
 - Laporan gabungan semua cabang sudah ada.

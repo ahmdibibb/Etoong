@@ -676,6 +676,18 @@ Lihat [paket review L2 dan L3](OPEN_SHIFTS_OVERVIEW_AND_OWNER_WHATSAPP_DB_PUSH_R
 
 Lihat [paket review L4](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md).
 
+### Struktur per peran (R1–R4, Fase A lokal, 1 Desember 2026)
+
+`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql` terverifikasi lokal di Fase A (belum di-push ke `Etoong Dev`):
+
+- `private_device_employees(p_device_id)`: mengecualikan anggota/pemilik yang `private_store_role_of(store, user) = 'owner'` (termasuk `stores.owner_id`, `organization_members owner/admin`, dan `store_members owner`). Signature dan 6 kolom keluaran tetap.
+- `private_device_login_subject(p_device_id, p_user_id)`: mengembalikan `eligible = FALSE` bila peran pengguna pada cabang perangkat adalah `'owner'`, sehingga `device-login` dan `private_device_align_store` menolak seragam tanpa membocorkan status Pemilik.
+- Pencabutan sesi idempoten di blok `DO $$`: setiap `registered_device_sessions` aktif milik akun `'owner'` pada cabang perangkatnya dicabut melalui `private_revoke_user_device_sessions`.
+- `get_business_overview(p_days INTEGER DEFAULT 7)`: RPC baca `STABLE SECURITY DEFINER`, `search_path = pg_catalog, public`, `EXECUTE` hanya `authenticated` di antara peran API. Memeriksa `private_assert_session_active()`, membatasi ke cabang aktif dalam `current_organization_id()` yang dapat diakses dan memiliki `reports.view`, menjepit `p_days` `1..31`, menghitung hari & rentang dengan zona `Asia/Jakarta` serta definisi penjualan bersih identik dengan `get_daily_summaries` (subtotal minus diskon, void pada tanggal void). Mengembalikan `generated_at`, `days`, `totals`, dan daftar `stores` berikut deret `daily`, `open_shift_count`, `stale_open_shift_count` (`list_open_shifts`), dan `low_stock_count` (`is_active AND track_stock AND current_stock <= min_stock`), tanpa nominal kas laci.
+- Edge `create-employee`: menolak peran `'staff'` di `allowedRoles` (hanya `manager`, `cashier`, `warehouse`). `link_employee_account` serta seed `store_role_permissions` `'staff'` tetap utuh sementara sesuai K50.
+
+Lihat [paket review `db push`](ROLE_WORKSPACES_DB_PUSH_REVIEW.md).
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.
