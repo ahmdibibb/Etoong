@@ -64,8 +64,8 @@ void main() {
     (StoreRole.owner, '/business'),
     (StoreRole.manager, '/dashboard'),
     (StoreRole.cashier, '/pos'),
-    (StoreRole.warehouse, '/products'),
-    (StoreRole.staff, '/products'),
+    (StoreRole.warehouse, '/dashboard'),
+    (StoreRole.staff, '/dashboard'),
   ]) {
     test('$role masuk ke $route', () {
       expect(

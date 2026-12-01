@@ -8,17 +8,21 @@ import '../../config/app_navigation.dart';
 import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
 import '../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../features/purchasing/providers/purchasing_providers.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/connectivity_provider.dart';
+import '../../providers/inventory_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/stock_opname_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../utils/date_range.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/app_bar_navigation_lead.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
+import 'widgets/cashier_dashboard_view.dart';
 import 'widgets/open_shifts_overview_card.dart';
 import 'widgets/dashboard_cash_register_status.dart';
 import 'widgets/recent_transactions_section.dart';
@@ -31,6 +35,7 @@ import 'widgets/tablet_recent_transactions_card.dart';
 import 'widgets/tablet_dashboard_header.dart';
 import 'widgets/tablet_weekly_sales_chart_card.dart';
 import 'widgets/tablet_welcome_banner.dart';
+import 'widgets/warehouse_dashboard_view.dart';
 import '../../utils/date_format.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -43,17 +48,33 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   late final AppLifecycleListener _lifecycle;
 
+  bool _isWarehouseRole(String role) =>
+      role == StoreRole.warehouse || role == StoreRole.staff;
+
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _refreshCashRegister);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted &&
-          !ref.read(isOfflineProvider) &&
+      if (mounted) _refreshCashRegisterIfAuthorized();
+    });
+  }
+
+  Future<void> _refreshCashRegisterIfAuthorized() async {
+    try {
+      final access = ref.read(storeAccessProvider);
+      if (access.hasError) return;
+      final role = access.hasValue
+          ? access.requireValue.role
+          : (await ref.read(storeAccessProvider.future)).role;
+      if (!mounted || _isWarehouseRole(role)) return;
+      if (!ref.read(isOfflineProvider) &&
           !ref.read(activeShiftProvider).isLoading) {
         ref.invalidate(activeShiftProvider);
       }
-    });
+    } catch (_) {
+      // Izin gagal dibaca ditangani state permission screen.
+    }
   }
 
   @override
@@ -63,7 +84,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _refreshCashRegister() {
-    if (!ref.read(isOfflineProvider)) ref.invalidate(activeShiftProvider);
+    final role = ref.read(currentRoleProvider);
+    if (!_isWarehouseRole(role) && !ref.read(isOfflineProvider)) {
+      ref.invalidate(activeShiftProvider);
+    }
   }
 
   String _getGreeting() {
@@ -83,13 +107,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _refresh() async {
-    if (!ref.read(isOfflineProvider)) {
-      ref.invalidate(openShiftsOverviewProvider);
-      ref.invalidate(activeShiftProvider);
+    final role = ref.read(currentRoleProvider);
+    if (_isWarehouseRole(role)) {
+      if (ref.read(canProvider(Perm.purchasingReceive)) ||
+          ref.read(canProvider(Perm.purchasingManage))) {
+        ref.invalidate(purchaseInvoicesProvider);
+      }
+      if (ref.read(canProvider(Perm.opnameCount))) {
+        ref.invalidate(stockOpnameSessionsProvider);
+      }
+      if (ref.read(canProvider(Perm.inventoryView))) {
+        ref.invalidate(stockMovementsProvider);
+      }
+    } else {
+      if (!ref.read(isOfflineProvider)) {
+        ref.invalidate(openShiftsOverviewProvider);
+        ref.invalidate(activeShiftProvider);
+      }
+      ref.invalidate(todayStatsProvider);
+      ref.invalidate(recentTransactionsProvider);
+      ref.invalidate(dailySalesProvider);
     }
-    ref.invalidate(todayStatsProvider);
-    ref.invalidate(recentTransactionsProvider);
-    ref.invalidate(dailySalesProvider);
     ref.invalidate(profileProvider);
     ref.invalidate(productCountProvider);
     ref.invalidate(settingsProvider);
@@ -101,6 +139,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final products = ref.watch(activeProductsProvider);
     if (products.hasValue && products.requireValue.isEmpty) {
       return _buildEmptyDashboard(context, ref);
+    }
+    final accessAsync = ref.watch(storeAccessProvider);
+    if (!accessAsync.hasValue && !accessAsync.hasError) {
+      return const Scaffold(
+        backgroundColor: AppColors.bg,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final role = ref.watch(currentRoleProvider);
+    if (role == StoreRole.cashier) {
+      return CashierDashboardView(onRefresh: _refresh);
+    }
+    if (_isWarehouseRole(role)) {
+      return WarehouseDashboardView(onRefresh: _refresh);
     }
     if (context.isTablet) {
       return _buildTabletScreen(context, ref);

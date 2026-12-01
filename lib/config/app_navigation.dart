@@ -354,6 +354,9 @@ String homeRouteFor(
     return '/dashboard';
   }
   if (access.can(Perm.posSell)) return '/pos';
+  if (access.role == StoreRole.warehouse || access.role == StoreRole.staff) {
+    return '/dashboard';
+  }
 
   final context = NavigationContext(
     access: access,

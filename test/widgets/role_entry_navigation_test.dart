@@ -13,8 +13,14 @@ import 'package:etoong/features/pin/models/pin_models.dart';
 import 'package:etoong/features/pin/providers/pin_providers.dart';
 import 'package:etoong/features/pin/repositories/pin_repository.dart';
 import 'package:etoong/features/pin/widgets/pin_pad.dart';
+import 'package:etoong/features/purchasing/models/purchase_invoice.dart';
+import 'package:etoong/features/purchasing/providers/purchasing_providers.dart';
+import 'package:etoong/models/stock_movement.dart';
+import 'package:etoong/models/stock_opname_session.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/inventory_provider.dart';
+import 'package:etoong/providers/stock_opname_provider.dart';
 import 'package:etoong/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,6 +70,16 @@ class _PinRepository implements PinRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _EmptyPurchases extends PurchaseInvoicesNotifier {
+  @override
+  Future<List<PurchaseInvoice>> build() async => const [];
+}
+
+class _EmptyOpnames extends StockOpnameSessionsNotifier {
+  @override
+  Future<List<StockOpnameSession>> build() async => const [];
+}
+
 Future<void> _enterPin(WidgetTester tester) async {
   for (final digit in '246810'.split('')) {
     final button = find.descendant(
@@ -87,8 +103,8 @@ void main() {
     (StoreRole.owner, '/dashboard'),
     (StoreRole.manager, '/dashboard'),
     (StoreRole.cashier, '/pos'),
-    (StoreRole.warehouse, '/products'),
-    (StoreRole.staff, '/products'),
+    (StoreRole.warehouse, '/dashboard'),
+    (StoreRole.staff, '/dashboard'),
   ]) {
     testWidgets('$role masuk dengan PIN, lalu buka kunci di rute yang sama', (
       tester,
@@ -120,6 +136,9 @@ void main() {
             ),
           ),
           pinRepositoryProvider.overrideWithValue(_PinRepository()),
+          purchaseInvoicesProvider.overrideWith(_EmptyPurchases.new),
+          stockOpnameSessionsProvider.overrideWith(_EmptyOpnames.new),
+          stockMovementsProvider.overrideWith((_) async => const <StockMovement>[]),
           appAccessProvider.overrideWith(
             (ref) => ref.watch(_signedInEmployee) == null
                 ? AppAccessState.needsDeviceLogin

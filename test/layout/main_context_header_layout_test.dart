@@ -4,6 +4,12 @@ import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
+import 'package:etoong/features/purchasing/models/purchase_invoice.dart';
+import 'package:etoong/features/purchasing/providers/purchasing_providers.dart';
+import 'package:etoong/models/stock_movement.dart';
+import 'package:etoong/models/stock_opname_session.dart';
+import 'package:etoong/providers/inventory_provider.dart';
+import 'package:etoong/providers/stock_opname_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
 import 'package:etoong/screens/pos/pos_screen.dart';
@@ -27,6 +33,16 @@ const _viewports = [
   Size(800, 1280),
   Size(1280, 800),
 ];
+
+class _EmptyPurchases extends PurchaseInvoicesNotifier {
+  @override
+  Future<List<PurchaseInvoice>> build() async => const [];
+}
+
+class _EmptyOpnames extends StockOpnameSessionsNotifier {
+  @override
+  Future<List<StockOpnameSession>> build() async => const [];
+}
 
 void _target(WidgetTester tester, Finder finder) {
   final size = tester.getSize(finder);
@@ -70,6 +86,9 @@ Future<void> _pump(
         deviceRosterProvider.overrideWith(
           (_) async => (storeId: deviceStoreId, employees: <DeviceEmployee>[]),
         ),
+      purchaseInvoicesProvider.overrideWith(_EmptyPurchases.new),
+      stockOpnameSessionsProvider.overrideWith(_EmptyOpnames.new),
+      stockMovementsProvider.overrideWith((_) async => const <StockMovement>[]),
       appAccessProvider.overrideWith((_) => AppAccessState.ready),
     ],
   );
@@ -222,7 +241,7 @@ void main() {
     }
   }
 
-  testWidgets('Dashboard tablet menyembunyikan aksi POS tanpa izin jual', (
+  testWidgets('Dashboard Gudang/Staf menyembunyikan aksi POS dan kartu penjualan', (
     tester,
   ) async {
     await _pump(
@@ -233,15 +252,9 @@ void main() {
       role: StoreRole.staff,
     );
     expect(find.byType(DashboardScreen), findsOneWidget);
+    expect(find.text('Beranda Gudang'), findsOneWidget);
     expect(find.text('Buka Kasir POS'), findsNothing);
-    final badges = find.ancestor(
-      of: find.text('Tidak ada akses kasir'),
-      matching: find.byType(InkWell),
-    );
-    expect(badges, findsWidgets);
-    for (final element in badges.evaluate()) {
-      expect((element.widget as InkWell).onTap, isNull);
-    }
+    expect(find.text('Penjualan Bersih Hari Ini'), findsNothing);
   });
 
   for (final size in [const Size(360, 800), const Size(1280, 800)]) {
