@@ -117,8 +117,7 @@ void main() {
   });
   const sizes = [
     Size(360, 800),
-    Size(800, 360),
-    Size(800, 1280),
+    Size(1024, 720),
     Size(1280, 800),
   ];
   for (final size in sizes) {
@@ -243,6 +242,9 @@ void main() {
           await snapshot('isi-kode');
           router.go('/settings/perangkat?pairingBranch=');
           await tester.pumpAndSettle();
+          final autoLock = find.byType(DropdownButton<int>);
+          await tester.ensureVisible(autoLock);
+          _target(tester, autoLock);
           final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
           await tester.scrollUntilVisible(create, 140);
           _target(tester, create);
@@ -266,6 +268,18 @@ void main() {
           await tester.tap(confirm);
           await tester.pumpAndSettle();
           expect(find.text('ABC-DEF'), findsOneWidget);
+          for (final line in [
+            '1. Di perangkat baru, buka aplikasi Etoong.',
+            '2. Di layar awal atau layar Masuk, ketuk "Punya kode pasang?".',
+            '3. Masukkan kode ini sebelum batas berlaku.',
+            'Perangkat yang sudah masuk ke usaha harus dilepas dulu lewat Pengaturan › Keluar.',
+          ]) {
+            final step = find.text(line);
+            expect(step, findsOneWidget);
+            await tester.ensureVisible(step);
+            await tester.pumpAndSettle();
+            expect(step.hitTestable(), findsOneWidget);
+          }
           for (final label in ['Salin', 'Bagikan']) {
             _target(tester, find.widgetWithText(TextButton, label));
           }

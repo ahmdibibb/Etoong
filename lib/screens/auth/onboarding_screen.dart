@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../utils/responsive.dart';
+import 'widgets/device_pairing_link.dart';
 
 /// Onboarding / Welcome screen that adapts to Phone and Tablet layouts
 /// based on the Figma design (node 11:8 for Phone, node 11:42 for Tablet).
@@ -200,7 +201,7 @@ class _PhoneOnboardingView extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const _PairingLink(color: Colors.white),
+                        const DevicePairingLink(color: Colors.white),
                       ],
                     ),
 
@@ -436,7 +437,7 @@ class _TabletOnboardingView extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            const _PairingLink(color: Color(0xFF263047)),
+                            const DevicePairingLink(color: Color(0xFF263047)),
                           ],
                         ),
                       ),
@@ -450,24 +451,4 @@ class _TabletOnboardingView extends StatelessWidget {
       ],
     );
   }
-}
-
-class _PairingLink extends StatelessWidget {
-  const _PairingLink({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: () => context.push('/device-pair'),
-    style: TextButton.styleFrom(
-      foregroundColor: color,
-      minimumSize: const Size(48, 48),
-    ),
-    child: Text(
-      'Punya kode pasang?',
-      textAlign: TextAlign.center,
-      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500),
-    ),
-  );
 }

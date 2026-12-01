@@ -301,6 +301,13 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _submitWithActorPin(WidgetTester tester) async {
+  await _tapVisible(tester, find.byKey(_submit));
+  expect(find.text('Konfirmasi dengan PIN Anda'), findsOneWidget);
+  tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
+  await tester.pumpAndSettle();
+}
+
 Future<void> _enter(WidgetTester tester, String field, String value) async {
   final finder = find.byKey(Key('team-form-$field'));
   await tester.ensureVisible(finder);
@@ -339,10 +346,7 @@ void main() {
       tester.widget<TextField>(_profileInput('contact-email')).keyboardType,
       TextInputType.emailAddress,
     );
-    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
-    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(_submit));
+    await _submitWithActorPin(tester);
     expect(team.createdEmployee, {
       'name': 'Budi',
       'role': 'staff',
@@ -364,10 +368,7 @@ void main() {
     await _tapVisible(tester, find.byKey(const Key('team-add')));
     await _enter(tester, 'name', 'Budi');
     await _enter(tester, 'employee-number', '  ');
-    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
-    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(_submit));
+    await _submitWithActorPin(tester);
     expect(team.createdEmployee, {
       'name': 'Budi',
       'role': 'staff',
@@ -402,10 +403,7 @@ void main() {
       expect(find.byKey(Key('team-form-$field')), findsNothing);
     }
     expect(find.text('PIN awal: 123456'), findsOneWidget);
-    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
-    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(_submit));
+    await _submitWithActorPin(tester);
     expect(team.linkedAccount, {
       'employeeId': 'employee',
       'initialPin': null,
@@ -627,10 +625,7 @@ void main() {
       ),
     );
     await _enter(tester, 'name', 'Budi');
-    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
-    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(_submit));
+    await _submitWithActorPin(tester);
     expect(find.text(_duplicateNip), findsOneWidget);
   });
 
@@ -655,16 +650,57 @@ void main() {
     );
     expect(find.text('PIN awal: 123456'), findsOneWidget);
     final submit = find.byKey(const Key('team-form-submit'));
-    await tester.tap(submit);
-    await tester.pump();
-    expect(find.text('PIN Anda belum diisi'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('team-form-actor-pin')));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, submit);
+    expect(find.text('Konfirmasi dengan PIN Anda'), findsOneWidget);
+    expect(
+      find.text(
+        'Untuk keamanan, masukkan PIN Anda sebelum membuat akun karyawan.',
+      ),
+      findsOneWidget,
+    );
     tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
     await tester.pumpAndSettle();
-    await tester.tap(submit);
-    await tester.pumpAndSettle();
     expect(values.single.initialPin, isNull);
+    expect(values.single.actorPin, '246810');
+  });
+
+  testWidgets('batal konfirmasi PIN mempertahankan isian tambah karyawan', (
+    tester,
+  ) async {
+    final values = <TeamMemberFormValues>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TeamMemberForm(
+            title: 'Tambah Karyawan',
+            submitLabel: 'Simpan',
+            branches: const {'outlet': 'Cabang Satu'},
+            actorRole: 'owner',
+            onSubmit: (value) async => values.add(value),
+          ),
+        ),
+      ),
+    );
+    await _enter(tester, 'name', 'Budi');
+    await _enter(tester, 'position', 'Pekerja Lepas');
+    final branch = find.byKey(const Key('team-form-branch-outlet'));
+    await _tapVisible(tester, branch);
+    await _tapVisible(tester, find.byKey(_submit));
+    expect(find.text('Konfirmasi dengan PIN Anda'), findsOneWidget);
+    expect(
+      find.text('Untuk keamanan, masukkan PIN Anda sebelum menambah karyawan.'),
+      findsOneWidget,
+    );
+    await _tapVisible(tester, find.widgetWithText(TextButton, 'Batal'));
+    expect(find.text('Budi'), findsOneWidget);
+    expect(find.text('Pekerja Lepas'), findsWidgets);
+    expect(tester.widget<FilterChip>(branch).selected, isTrue);
+    expect(values, isEmpty);
+    expect(find.text('Isi PIN Anda'), findsNothing);
+    await _submitWithActorPin(tester);
+    expect(values.single.name, 'Budi');
+    expect(values.single.position, 'Pekerja Lepas');
+    expect(values.single.branchIds, ['outlet']);
     expect(values.single.actorPin, '246810');
   });
 
@@ -693,17 +729,10 @@ void main() {
           ),
         ),
       );
-      for (final (key, pin) in [
-        ('team-form-initial-pin', '123456'),
-        ('team-form-actor-pin', '246810'),
-      ]) {
-        await tester.tap(find.byKey(Key(key)));
-        await tester.pumpAndSettle();
-        tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted(pin);
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.byKey(const Key('team-form-submit')));
+      await _tapVisible(tester, find.byKey(const Key('team-form-initial-pin')));
+      tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('123456');
       await tester.pumpAndSettle();
+      await _submitWithActorPin(tester);
       expect(submitted?.initialPin, '123456');
       expect(find.text(_weakPin), findsOneWidget);
     },
@@ -992,31 +1021,17 @@ void main() {
       ),
     );
     await _enter(tester, 'name', 'Budi');
-    for (final key in ['team-form-initial-pin', 'team-form-actor-pin']) {
-      await _tapVisible(tester, find.byKey(Key(key)));
-      for (final digit in '123456'.split('')) {
-        await tester.tap(find.text(digit).last);
-        await tester.pump();
-      }
-      if (key == 'team-form-initial-pin') {
-        await tester.tap(
-          find.descendant(
-            of: find.byType(PinPad),
-            matching: find.widgetWithText(FilledButton, 'Lanjut'),
-          ),
-        );
-      }
-      await tester.pumpAndSettle();
-    }
-    final submit = find.byKey(const Key('team-form-submit'));
-    await _tapVisible(tester, submit);
+    await _tapVisible(tester, find.byKey(const Key('team-form-initial-pin')));
+    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('123456');
+    await tester.pumpAndSettle();
+    await _submitWithActorPin(tester);
     expect(
       find.textContaining('Karyawan belum dapat disimpan'),
       findsOneWidget,
     );
     expect(find.textContaining('detail internal'), findsNothing);
     expect(find.text('Budi'), findsOneWidget);
-    await _tapVisible(tester, submit);
+    await _submitWithActorPin(tester);
     expect(submitted, hasLength(2));
     expect(submitted.last, submitted.first);
   });
@@ -1061,68 +1076,79 @@ void main() {
     }
   }
 
-  testWidgets('Kasir dapat memilih beberapa cabang di form Tambah dan Ubah Akses', (
-    tester,
-  ) async {
-    final branches = [
-      Branch.fromJson({'id': 'branch-a', 'name': 'Cabang A'}),
-      Branch.fromJson({'id': 'branch-b', 'name': 'Cabang B'}),
-    ];
-    final member = _profileMember(
-      role: 'cashier',
-      homeStoreId: 'branch-a',
-    );
-    final team = await _pumpScreen(
-      tester,
-      role: 'owner',
-      members: [member],
-      storeId: 'branch-b',
-      branches: branches,
-    );
+  testWidgets(
+    'Kasir dapat memilih beberapa cabang di form Tambah dan Ubah Akses',
+    (tester) async {
+      final branches = [
+        Branch.fromJson({'id': 'branch-a', 'name': 'Cabang A'}),
+        Branch.fromJson({'id': 'branch-b', 'name': 'Cabang B'}),
+      ];
+      final member = _profileMember(role: 'cashier', homeStoreId: 'branch-a');
+      final team = await _pumpScreen(
+        tester,
+        role: 'owner',
+        members: [member],
+        storeId: 'branch-b',
+        branches: branches,
+      );
 
-    // Tambah karyawan: pilih Kasir, kedua cabang, teks bantu tampil.
-    await _tapVisible(tester, find.byKey(const Key('team-add')));
-    expect(
-      find.text('Satu PIN berlaku di semua cabang yang dipilih.'),
-      findsOneWidget,
-    );
-    await _enter(tester, 'name', 'Kasir Multi');
-    await _tapVisible(tester, find.byKey(const Key('team-form-branch-branch-a')));
-    await _tapVisible(tester, find.byKey(const Key('team-form-role')));
-    await _tapVisible(tester, find.text('Kasir').last);
-    // Pilihan cabang sebelumnya tidak dihapus saat peran berubah ke Kasir.
-    expect(
-      tester.widget<FilterChip>(find.byKey(const Key('team-form-branch-branch-a'))).selected,
-      isTrue,
-    );
-    await _tapVisible(tester, find.byKey(const Key('team-form-branch-branch-b')));
-    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
-    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(_submit));
-    expect(team.createdEmployee?['role'], 'cashier');
-    expect(
-      team.createdEmployee?['branchIds'],
-      containsAll(['branch-a', 'branch-b']),
-    );
+      // Tambah karyawan: pilih Kasir, kedua cabang, teks bantu tampil.
+      await _tapVisible(tester, find.byKey(const Key('team-add')));
+      expect(
+        find.text('Satu PIN berlaku di semua cabang yang dipilih.'),
+        findsOneWidget,
+      );
+      await _enter(tester, 'name', 'Kasir Multi');
+      await _tapVisible(
+        tester,
+        find.byKey(const Key('team-form-branch-branch-a')),
+      );
+      await _tapVisible(tester, find.byKey(const Key('team-form-role')));
+      await _tapVisible(tester, find.text('Kasir').last);
+      // Pilihan cabang sebelumnya tidak dihapus saat peran berubah ke Kasir.
+      expect(
+        tester
+            .widget<FilterChip>(
+              find.byKey(const Key('team-form-branch-branch-a')),
+            )
+            .selected,
+        isTrue,
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const Key('team-form-branch-branch-b')),
+      );
+      await _submitWithActorPin(tester);
+      expect(team.createdEmployee?['role'], 'cashier');
+      expect(
+        team.createdEmployee?['branchIds'],
+        containsAll(['branch-a', 'branch-b']),
+      );
 
-    // Ubah peran & cabang dari cabang B tetap memakai homeStoreId (branch-a).
-    await _tapVisible(tester, find.byTooltip('Aksi Ayu'));
-    await _tapVisible(tester, find.text('Ubah peran & cabang'));
-    expect(
-      find.text('Satu PIN berlaku di semua cabang yang dipilih.'),
-      findsOneWidget,
-    );
-    await _tapVisible(tester, find.byKey(const Key('access-branch-branch-a')));
-    await _tapVisible(tester, find.byKey(const Key('access-branch-branch-b')));
-    await _tapVisible(tester, find.byKey(const Key('access-submit')));
-    expect(team.accessUpdate?['storeId'], 'branch-a');
-    expect(team.accessUpdate?['role'], 'cashier');
-    expect(
-      team.accessUpdate?['branchIds'],
-      containsAll(['branch-a', 'branch-b']),
-    );
-  });
+      // Ubah peran & cabang dari cabang B tetap memakai homeStoreId (branch-a).
+      await _tapVisible(tester, find.byTooltip('Aksi Ayu'));
+      await _tapVisible(tester, find.text('Ubah peran & cabang'));
+      expect(
+        find.text('Satu PIN berlaku di semua cabang yang dipilih.'),
+        findsOneWidget,
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const Key('access-branch-branch-a')),
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const Key('access-branch-branch-b')),
+      );
+      await _tapVisible(tester, find.byKey(const Key('access-submit')));
+      expect(team.accessUpdate?['storeId'], 'branch-a');
+      expect(team.accessUpdate?['role'], 'cashier');
+      expect(
+        team.accessUpdate?['branchIds'],
+        containsAll(['branch-a', 'branch-b']),
+      );
+    },
+  );
 
   testWidgets('form menampilkan galat jelas bila langkah cabang kedua gagal', (
     tester,
@@ -1143,10 +1169,7 @@ void main() {
       ),
     );
     await _enter(tester, 'name', 'Budi');
-    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
-    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(_submit));
+    await _submitWithActorPin(tester);
     expect(
       find.text(
         'Karyawan dibuat di cabang ini, tetapi Anda tidak berizin mengatur cabang tambahan.',
@@ -1155,54 +1178,50 @@ void main() {
     );
   });
 
-  testWidgets('simpan ulang setelah EmployeeBranchAccessException memakai employeeId yang sama', (
-    tester,
-  ) async {
-    final submittedIds = <String>[];
-    var attempts = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: TeamMemberForm(
-            title: 'Tambah Karyawan',
-            submitLabel: 'Buat',
-            branches: const {'a': 'Cabang A', 'b': 'Cabang B'},
-            actorRole: 'owner',
-            onSubmit: (values) async {
-              attempts++;
-              submittedIds.add(values.employeeId);
-              if (attempts == 1) {
-                throw const EmployeeBranchAccessException(
-                  'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal disimpan. Simpan lagi untuk mengulang.',
-                );
-              }
-            },
+  testWidgets(
+    'simpan ulang setelah EmployeeBranchAccessException memakai employeeId yang sama',
+    (tester) async {
+      final submittedIds = <String>[];
+      var attempts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TeamMemberForm(
+              title: 'Tambah Karyawan',
+              submitLabel: 'Buat',
+              branches: const {'a': 'Cabang A', 'b': 'Cabang B'},
+              actorRole: 'owner',
+              onSubmit: (values) async {
+                attempts++;
+                submittedIds.add(values.employeeId);
+                if (attempts == 1) {
+                  throw const EmployeeBranchAccessException(
+                    'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal disimpan. Simpan lagi untuk mengulang.',
+                  );
+                }
+              },
+            ),
           ),
         ),
-      ),
-    );
-    await _enter(tester, 'name', 'Sari');
-    await _tapVisible(tester, find.byKey(const Key('team-form-role')));
-    await _tapVisible(tester, find.text('Kasir').last);
-    await _tapVisible(tester, find.byKey(const Key('team-form-branch-a')));
-    await _tapVisible(tester, find.byKey(const Key('team-form-branch-b')));
-    await _tapVisible(tester, find.byKey(const Key('team-form-actor-pin')));
-    tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
-    await tester.pumpAndSettle();
+      );
+      await _enter(tester, 'name', 'Sari');
+      await _tapVisible(tester, find.byKey(const Key('team-form-role')));
+      await _tapVisible(tester, find.text('Kasir').last);
+      await _tapVisible(tester, find.byKey(const Key('team-form-branch-a')));
+      await _tapVisible(tester, find.byKey(const Key('team-form-branch-b')));
+      await _submitWithActorPin(tester);
+      expect(
+        find.text(
+          'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal disimpan. Simpan lagi untuk mengulang.',
+        ),
+        findsOneWidget,
+      );
+      expect(submittedIds, hasLength(1));
 
-    final submit = find.byKey(_submit);
-    await _tapVisible(tester, submit);
-    expect(
-      find.text(
-        'Karyawan dibuat di cabang ini, tetapi akses cabang lain gagal disimpan. Simpan lagi untuk mengulang.',
-      ),
-      findsOneWidget,
-    );
-    expect(submittedIds, hasLength(1));
-
-    await _tapVisible(tester, submit);
-    expect(submittedIds, hasLength(2));
-    expect(submittedIds[1], submittedIds[0]);
-    expect(find.byType(TeamMemberForm), findsNothing);
-  });
+      await _submitWithActorPin(tester);
+      expect(submittedIds, hasLength(2));
+      expect(submittedIds[1], submittedIds[0]);
+      expect(find.byType(TeamMemberForm), findsNothing);
+    },
+  );
 }

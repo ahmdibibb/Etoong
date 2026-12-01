@@ -392,20 +392,22 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
     );
     final label = _branchLabel;
     final storeId = roster.value?.storeId;
-    final hasLabel =
-        label?.length == 3 && (storeId == null || storeId == label!.first);
+    final branchName =
+        label?.length == 3 && (storeId == null || storeId == label!.first)
+        ? label![2].trim()
+        : '';
+    final textTheme = Theme.of(context).textTheme;
     final identity = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         const AuthLogo(showText: false),
         const SizedBox(height: 12),
+        if (branchName.isNotEmpty) Text('Cabang', style: textTheme.bodySmall),
         Text(
-          hasLabel && label![1].isNotEmpty ? label[1] : 'Etoong',
+          branchName.isEmpty ? 'Etoong' : branchName,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall,
+          style: textTheme.headlineSmall,
         ),
-        if (hasLabel && label![2].isNotEmpty)
-          Text(label[2], textAlign: TextAlign.center),
       ],
     );
     final Widget form;

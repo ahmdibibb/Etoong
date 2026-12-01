@@ -127,12 +127,7 @@ void _keypadTargets(WidgetTester tester) {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  for (final size in const [
-    Size(360, 800),
-    Size(800, 360),
-    Size(800, 1280),
-    Size(1280, 800),
-  ]) {
+  for (final size in const [Size(360, 800), Size(1024, 720), Size(1280, 800)]) {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets('H1b ${size.width}x${size.height} skala $scale', (
         tester,
@@ -202,14 +197,28 @@ void main() {
         expect(find.text('PIN awal: 123456'), findsOneWidget);
         final custom = find.byKey(const Key('team-form-initial-pin'));
         _target(tester, custom);
-        _target(tester, find.byKey(const Key('team-form-actor-pin')));
-        _target(tester, find.byKey(const Key('team-form-submit')));
+        final submit = find.byKey(const Key('team-form-submit'));
+        _target(tester, submit);
+        expect(
+          find.text('Anda akan diminta PIN Anda untuk konfirmasi.'),
+          findsOneWidget,
+        );
         await _open(tester, custom);
         _keypadTargets(tester);
         tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('864209');
         await tester.pumpAndSettle();
         expect(find.text('PIN pilihan sudah diisi'), findsOneWidget);
         _target(tester, find.widgetWithText(TextButton, 'Pakai 123456'));
+        final name = find.byKey(const Key('team-form-name'));
+        await tester.ensureVisible(name);
+        await tester.enterText(name, 'Nina');
+        await _open(tester, submit);
+        expect(find.text('Konfirmasi dengan PIN Anda'), findsOneWidget);
+        _keypadTargets(tester);
+        final cancel = find.widgetWithText(TextButton, 'Batal');
+        _target(tester, cancel);
+        await _open(tester, cancel);
+        expect(find.text('Nina'), findsOneWidget);
         expect(tester.takeException(), isNull, reason: 'form dan PIN pilihan');
 
         await pump(

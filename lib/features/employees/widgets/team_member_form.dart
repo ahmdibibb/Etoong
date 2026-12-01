@@ -99,7 +99,6 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
   var _role = 'staff';
   final _branchIds = <String>{};
   String? _initialPin;
-  String? _actorPin;
   String? _error;
   bool _submitting = false;
 
@@ -119,21 +118,16 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
       .where((entry) => widget.actorRole != 'manager' || entry.key != 'manager')
       .toList();
 
-  Future<void> _pickPin({required bool initial}) async {
+  Future<void> _pickInitialPin() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final pin = await showPinPadSheet(
-      submitOnComplete: !initial,
       context: context,
-      title: initial ? 'PIN awal karyawan' : 'PIN Anda',
-      subtitle: initial ? 'Masukkan 6 digit.' : 'Konfirmasi tindakan',
+      title: 'PIN awal karyawan',
+      subtitle: 'Masukkan 6 digit.',
     );
     if (pin == null || !mounted) return;
     setState(() {
-      if (initial) {
-        _initialPin = pin;
-      } else {
-        _actorPin = pin;
-      }
+      _initialPin = pin;
       _error = null;
     });
   }
@@ -158,34 +152,40 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
       });
       return;
     }
-    if (!_editing && _actorPin == null) {
-      setState(() => _error = 'PIN Anda belum diisi');
-      return;
-    }
-    final values = TeamMemberFormValues(
-      employeeId: _employeeId,
-      name: name,
-      role: _role,
-      branchIds: _branchIds.toList(),
-      initialPin: _initialPin,
-      actorPin: _actorPin,
-      position: _blankToNull(_position.text.trim()),
-      phone: _blankToNull(stripPhoneSeparators(_phone.text)),
-      employeeNumber: _blankToNull(_employeeNumber.text.trim().toUpperCase()),
-      contactEmail: _blankToNull(_contactEmail.text.trim().toLowerCase()),
-    );
-    final submit = widget.onSubmit;
-    if (submit == null) {
-      Navigator.pop(context, values);
-      return;
-    }
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _submitting = true;
       _error = null;
     });
     try {
-      await submit(values);
+      final actorPin = _editing
+          ? null
+          : await showPinPadSheet(
+              context: context,
+              title: 'Konfirmasi dengan PIN Anda',
+              subtitle: widget.withAccessFields
+                  ? 'Untuk keamanan, masukkan PIN Anda sebelum menambah karyawan.'
+                  : 'Untuk keamanan, masukkan PIN Anda sebelum membuat akun karyawan.',
+              submitOnComplete: true,
+            );
+      if (!mounted) return;
+      if (!_editing && actorPin == null) {
+        setState(() => _submitting = false);
+        return;
+      }
+      final values = TeamMemberFormValues(
+        employeeId: _employeeId,
+        name: name,
+        role: _role,
+        branchIds: _branchIds.toList(),
+        initialPin: _initialPin,
+        actorPin: actorPin,
+        position: _blankToNull(_position.text.trim()),
+        phone: _blankToNull(stripPhoneSeparators(_phone.text)),
+        employeeNumber: _blankToNull(_employeeNumber.text.trim().toUpperCase()),
+        contactEmail: _blankToNull(_contactEmail.text.trim().toLowerCase()),
+      );
+      await widget.onSubmit?.call(values);
       if (mounted) Navigator.pop(context, values);
     } catch (error) {
       if (mounted) {
@@ -302,9 +302,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
-                    onPressed: _submitting
-                        ? null
-                        : () => _pickPin(initial: true),
+                    onPressed: _submitting ? null : _pickInitialPin,
                     icon: const Icon(Icons.pin_outlined),
                     label: const Text('Pakai PIN lain'),
                   ),
@@ -321,22 +319,6 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                             }),
                       child: const Text('Pakai 123456'),
                     ),
-                  const SizedBox(height: AppTheme.spacingSm),
-                  OutlinedButton.icon(
-                    key: const Key('team-form-actor-pin'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: _submitting
-                        ? null
-                        : () => _pickPin(initial: false),
-                    icon: const Icon(Icons.lock_outline),
-                    label: Text(
-                      _actorPin == null
-                          ? 'Isi PIN Anda'
-                          : 'PIN Anda sudah diisi',
-                    ),
-                  ),
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: AppTheme.spacingSm),
@@ -353,6 +335,13 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                   ),
                 ],
                 const SizedBox(height: AppTheme.spacingMd),
+                if (!_editing) ...[
+                  const Text(
+                    'Anda akan diminta PIN Anda untuk konfirmasi.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: AppTheme.spacingSm),
+                ],
                 FilledButton(
                   key: const Key('team-form-submit'),
                   style: FilledButton.styleFrom(

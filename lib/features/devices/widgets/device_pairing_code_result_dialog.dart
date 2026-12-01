@@ -9,6 +9,14 @@ import '../models/device_models.dart';
 String pairingCodeTime(DateTime value) =>
     '${AppDateFormat.dateTimeShortId.format(DateRange.toJakarta(value))} WIB';
 
+const _pairingSteps = [
+  'Di perangkat baru, buka aplikasi Etoong.',
+  'Di layar awal atau layar Masuk, ketuk "Punya kode pasang?".',
+  'Masukkan kode ini sebelum batas berlaku.',
+];
+const _detachNote =
+    'Perangkat yang sudah masuk ke usaha harus dilepas dulu lewat Pengaturan › Keluar.';
+
 class DevicePairingCodeResultDialog extends StatefulWidget {
   const DevicePairingCodeResultDialog({super.key, required this.pairing});
 
@@ -39,8 +47,9 @@ class _DevicePairingCodeResultDialogState
         ShareParams(
           text:
               'Kode pasang Etoong: ${widget.pairing.code}\n'
-              '$expiry\n'
-              'Buka Etoong, pilih “Punya kode pasang?”, lalu masukkan kode.',
+              '$expiry\n\n'
+              '${_pairingSteps.indexed.map((step) => '${step.$1 + 1}. ${step.$2}').join('\n')}'
+              '\n\n$_detachNote',
           sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
         ),
       );
@@ -64,14 +73,24 @@ class _DevicePairingCodeResultDialogState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            widget.pairing.code,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 24),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              widget.pairing.code,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 24),
+            ),
           ),
           const SizedBox(height: 12),
           Text(expiry),
           const SizedBox(height: 8),
           const Text('Kode ini hanya ditampilkan sekali.'),
+          const SizedBox(height: 12),
+          for (final (index, step) in _pairingSteps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('${index + 1}. $step'),
+            ),
+          const Text(_detachNote),
           if (_feedback case final feedback?)
             Padding(
               padding: const EdgeInsets.only(top: 8),

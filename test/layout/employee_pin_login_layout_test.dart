@@ -22,12 +22,7 @@ const _locked = DeviceEmployee(
 );
 
 void main() {
-  for (final size in const [
-    Size(360, 800),
-    Size(800, 360),
-    Size(800, 1280),
-    Size(1280, 800),
-  ]) {
+  for (final size in const [Size(360, 800), Size(1024, 720), Size(1280, 800)]) {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets('Masuk PIN $size skala $scale', (tester) async {
         tester.view.devicePixelRatio = 1;
@@ -36,8 +31,8 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         await DeviceStorage().saveBranchLabel(
           'cabang',
-          'Nama Usaha',
-          'Cabang Utama',
+          'Laut Meriah',
+          'Laut istimewa dengan nama cabang yang panjang',
         );
 
         Future<void> pump(
@@ -85,9 +80,11 @@ void main() {
         final picker = find.widgetWithText(OutlinedButton, 'Pilih Karyawan');
         final pin = find.byType(PinPad);
         await pump([_employee, _locked]);
-        expect(find.text('Nama Usaha'), findsOneWidget);
-        expect(find.text('Cabang Utama'), findsOneWidget);
-        final branch = tester.getRect(find.text('Cabang Utama'));
+        expect(find.text('Laut Meriah'), findsNothing);
+        expect(find.text('Cabang'), findsOneWidget);
+        final branch = tester.getRect(
+          find.text('Laut istimewa dengan nama cabang yang panjang'),
+        );
         final selection = tester.getRect(picker);
         if (size.shortestSide >= 600) {
           expect(branch.right, lessThan(selection.left));

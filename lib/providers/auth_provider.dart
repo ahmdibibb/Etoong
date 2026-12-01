@@ -107,15 +107,17 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
       return null;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
-      if (e is AuthException && !isNetworkError(e)) {
-        return switch (e.code) {
-          'invalid_whatsapp' => 'Masukkan nomor WhatsApp yang valid.',
-          'weak_password' => 'Gunakan kata sandi yang lebih kuat.',
-          'email_address_invalid' => 'Periksa kembali alamat email Anda.',
-          'over_email_send_rate_limit' || 'over_request_rate_limit' =>
-            'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
-          _ => 'Pendaftaran gagal. Coba lagi.',
-        };
+      if (e is AuthException) {
+        final rateLimit = _confirmationRateLimitMessage(e);
+        if (rateLimit != null) return rateLimit;
+        if (!isNetworkError(e)) {
+          return switch (e.code) {
+            'invalid_whatsapp' => 'Masukkan nomor WhatsApp yang valid.',
+            'weak_password' => 'Gunakan kata sandi yang lebih kuat.',
+            'email_address_invalid' => 'Periksa kembali alamat email Anda.',
+            _ => 'Pendaftaran gagal. Coba lagi.',
+          };
+        }
       }
       return userMessage(e, fallback: 'Pendaftaran gagal. Coba lagi.');
     }
@@ -129,8 +131,8 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
       return null;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
-      if (e is AuthException) return e.message;
-      return 'Tidak dapat mengirim tautan. Periksa koneksi lalu coba lagi.';
+      return (e is AuthException ? _confirmationRateLimitMessage(e) : null) ??
+          'Tidak dapat mengirim tautan. Periksa koneksi lalu coba lagi.';
     }
   }
 
@@ -146,3 +148,13 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
 final authNotifierProvider = NotifierProvider<AuthNotifier, AsyncValue<void>>(
   AuthNotifier.new,
 );
+
+String? _confirmationRateLimitMessage(
+  AuthException error,
+) => switch (error.code) {
+  'over_email_send_rate_limit' =>
+    'Batas pengiriman email konfirmasi sedang tercapai. Coba lagi dalam sekitar 1 jam.',
+  'over_request_rate_limit' =>
+    'Terlalu banyak percobaan dari jaringan ini. Tunggu beberapa menit lalu coba lagi.',
+  _ => null,
+};

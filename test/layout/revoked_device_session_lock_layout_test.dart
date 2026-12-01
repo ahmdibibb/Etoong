@@ -25,7 +25,10 @@ void main() {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
         addTearDown(tester.view.reset);
-        SharedPreferences.setMockInitialValues({});
+        const branchName = 'Laut istimewa dengan nama cabang yang panjang';
+        SharedPreferences.setMockInitialValues({
+          'device_branch_label': ['cabang', 'Laut Meriah', branchName],
+        });
         const employee = DeviceEmployee(
           employeeId: 'owner',
           name: 'Nina',
@@ -67,6 +70,11 @@ void main() {
           'Masukkan PIN untuk melanjutkan.',
         );
         expect(message.hitTestable(), findsOneWidget);
+        expect(find.text('Cabang'), findsOneWidget);
+        expect(find.text(branchName), findsOneWidget);
+        expect(find.text('Laut Meriah'), findsNothing);
+        await tester.ensureVisible(message);
+        await tester.pumpAndSettle();
         expect(
           tester
               .getRect(find.byType(ListView))

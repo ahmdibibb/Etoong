@@ -138,11 +138,14 @@ void main() {
               'role',
               'branch-branch',
               'initial-pin',
-              'actor-pin',
             ]) {
               _target(tester, find.byKey(Key('team-form-$control')));
             }
           }
+          expect(
+            find.text('Anda akan diminta PIN Anda untuk konfirmasi.'),
+            edit ? findsNothing : findsOneWidget,
+          );
           for (final field in [
             if (!edit) 'name',
             'position',

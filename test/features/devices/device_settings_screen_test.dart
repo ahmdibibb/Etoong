@@ -327,7 +327,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(shared, contains('ABC-DEF'));
         expect(shared, contains('WIB'));
-        expect(shared, contains('Punya kode pasang?'));
+        expect(shared, contains('1. Di perangkat baru, buka aplikasi Etoong.'));
+        expect(
+          shared,
+          contains(
+            '2. Di layar awal atau layar Masuk, ketuk "Punya kode pasang?".',
+          ),
+        );
+        expect(shared, contains('3. Masukkan kode ini sebelum batas berlaku.'));
+        expect(shared, contains('Pengaturan › Keluar.'));
         await tester.tap(find.text('Selesai'));
         await tester.pumpAndSettle();
         expect(find.text('ABC-DEF'), findsNothing);

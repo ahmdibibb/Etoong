@@ -10,6 +10,7 @@ import '../../utils/responsive.dart';
 import 'widgets/auth_logo.dart';
 import 'widgets/auth_text_field.dart';
 import 'widgets/auth_button.dart';
+import 'widgets/device_pairing_link.dart';
 
 /// Login Screen matching Figma designs:
 /// - Node 11:248 for Phone
@@ -84,6 +85,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
+            scrollable: true,
             backgroundColor: AppTheme.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -242,8 +244,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         isTablet
                             ? _buildTabletForm(isLoading)
                             : _buildPhoneForm(isLoading),
+                        const DevicePairingLink(color: Color(0xFF4D3CDD)),
                         if (ref.watch(deviceTokenProvider).value != null)
                           TextButton(
+                            style: _linkStyle,
                             onPressed: () => context.go('/device-login'),
                             child: const Text('Masuk dengan nama'),
                           ),
@@ -259,6 +263,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               top: 8,
               left: 12,
               child: IconButton(
+                tooltip: 'Kembali',
                 icon: const Icon(
                   Icons.arrow_back_ios_new,
                   size: 20,
@@ -278,6 +283,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
   }
+
+  static final _linkStyle = TextButton.styleFrom(
+    minimumSize: const Size(48, 48),
+    foregroundColor: const Color(0xFF4D3CDD),
+  );
+
+  Widget _registerLink() => TextButton(
+    style: _linkStyle,
+    onPressed: () => context.pushReplacement('/register'),
+    child: const Text('Daftar'),
+  );
+
+  Widget _supportLink() => TextButton(
+    style: _linkStyle,
+    onPressed: () {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Silakan hubungi support di support@etoong.id'),
+        ),
+      );
+    },
+    child: const Text('Hubungi Support'),
+  );
 
   // ───────────────────────────────────────────────────────────────────────────
   // TABLET FORM (Figma node 11:224 & 11:225 - side-by-side Email & Password)
@@ -309,8 +337,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   letterSpacing: -0.3,
                 ),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     'Belum memiliki akun? ',
@@ -319,17 +347,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       fontSize: 13,
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => context.pushReplacement('/register'),
-                    child: Text(
-                      'Daftar',
-                      style: GoogleFonts.inter(
-                        color: const Color(0xFF4D3CDD),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  _registerLink(),
                 ],
               ),
             ],
@@ -384,6 +402,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             alignment: WrapAlignment.end,
             children: [
               TextButton(
+                style: _linkStyle,
                 onPressed: _showForgotPasswordDialog,
                 child: Text(
                   'Lupa kata sandi?',
@@ -407,35 +426,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 20),
 
           // Footer: "Butuh bantuan? Hubungi Support"
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Butuh bantuan? ',
                 style: GoogleFonts.inter(
-                  color: const Color(0xFF94A3B8),
+                  color: const Color(0xFF64748B),
                   fontSize: 12,
                 ),
               ),
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Silakan hubungi support di support@etoong.id',
-                      ),
-                    ),
-                  );
-                },
-                child: Text(
-                  'Hubungi Support',
-                  style: GoogleFonts.inter(
-                    color: const Color(0xFF4D3CDD),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              _supportLink(),
             ],
           ),
         ],
@@ -474,6 +476,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Wrap(
             spacing: 4,
             runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Belum memiliki akun? ',
@@ -482,17 +485,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   fontSize: 13,
                 ),
               ),
-              GestureDetector(
-                onTap: () => context.pushReplacement('/register'),
-                child: Text(
-                  'Daftar',
-                  style: GoogleFonts.inter(
-                    color: const Color(0xFF4D3CDD),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              _registerLink(),
             ],
           ),
           const SizedBox(height: 22),
@@ -535,6 +528,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             alignment: WrapAlignment.end,
             children: [
               TextButton(
+                style: _linkStyle,
                 onPressed: _showForgotPasswordDialog,
                 child: Text(
                   'Lupa kata sandi?',
@@ -562,33 +556,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             alignment: WrapAlignment.center,
             spacing: 4,
             runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Butuh bantuan? ',
                 style: GoogleFonts.inter(
-                  color: const Color(0xFF94A3B8),
+                  color: const Color(0xFF64748B),
                   fontSize: 12,
                 ),
               ),
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Silakan hubungi support di support@etoong.id',
-                      ),
-                    ),
-                  );
-                },
-                child: Text(
-                  'Hubungi Support',
-                  style: GoogleFonts.inter(
-                    color: const Color(0xFF4D3CDD),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              _supportLink(),
             ],
           ),
         ],

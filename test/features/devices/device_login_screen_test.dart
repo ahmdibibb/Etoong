@@ -119,6 +119,22 @@ Future<void> _choose(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  for (final branch in ['Laut istimewa', '', null]) {
+    testWidgets('identitas PIN dari label cabang: $branch', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        if (branch != null)
+          'device_branch_label': ['id', 'Laut Meriah', branch],
+      });
+      await _pump(tester, const [
+        DeviceEmployee(employeeId: '1', name: 'Nina', locked: false),
+      ]);
+      final hasBranch = branch != null && branch.isNotEmpty;
+      expect(find.text('Laut Meriah'), findsNothing);
+      expect(find.text('Cabang'), hasBranch ? findsOneWidget : findsNothing);
+      expect(find.text(hasBranch ? branch : 'Etoong'), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'masuk offline tetap menampilkan form saat daftar belum tersimpan',
     (tester) async {
