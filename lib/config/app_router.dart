@@ -138,10 +138,17 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/home',
-        redirect: (_, _) => homeRouteFor(
-          ref.read(storeAccessProvider).requireValue,
-          workspace: ref.read(effectiveWorkspaceProvider),
-        ),
+        redirect: (_, _) {
+          final access = ref.read(storeAccessProvider).requireValue;
+          return homeRouteFor(
+            access,
+            workspace: resolveEffectiveWorkspace(
+              role: access.role,
+              cashierMode: ref.read(cashierModeProvider),
+              workspace: ref.read(workspaceProvider),
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/auth-loading',

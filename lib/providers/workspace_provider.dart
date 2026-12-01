@@ -10,12 +10,16 @@ import 'rbac_provider.dart';
 enum OwnerWorkspace { pusat, outlet }
 
 class WorkspaceNotifier extends Notifier<OwnerWorkspace> {
+  WorkspaceNotifier([this._initial = OwnerWorkspace.pusat]);
+
+  final OwnerWorkspace _initial;
+
   @override
   OwnerWorkspace build() {
     // Reset kembali ke pusat saat akun berganti atau keluar; tidak
     // menonton authEpochProvider karena switchBranch menaikkan authEpoch.
     ref.watch(currentUserIdProvider);
-    return OwnerWorkspace.pusat;
+    return _initial;
   }
 
   void enterOutlet() => state = OwnerWorkspace.outlet;
@@ -27,19 +31,26 @@ final workspaceProvider = NotifierProvider<WorkspaceNotifier, OwnerWorkspace>(
   WorkspaceNotifier.new,
 );
 
-/// Ruang kerja efektif yang dipakai UI (Header, Drawer, Settings, Laporan).
-///
-/// Hanya Pemilik tanpa token perangkat (HP Pemilik) yang bisa berada di ruang
-/// kerja [OwnerWorkspace.pusat]. Peran lain dan perangkat bertoken selalu
-/// berada di [OwnerWorkspace.outlet].
-final effectiveWorkspaceProvider = Provider<OwnerWorkspace>((ref) {
-  final access = ref.watch(storeAccessProvider);
-  final role = access.hasError ? '' : (access.value?.role ?? '');
-  final token = ref.watch(deviceTokenProvider);
-  final cashierMode =
-      token.isLoading || token.hasError ? null : token.requireValue != null;
+/// Menghitung ruang kerja efektif tanpa menambah rantai `Provider -> Provider`
+/// ke [currentRoleProvider] / [cashierModeProvider] (mencegah invalidasi
+/// berantai di tengah fase build Riverpod 3).
+OwnerWorkspace resolveEffectiveWorkspace({
+  required String role,
+  required bool? cashierMode,
+  required OwnerWorkspace workspace,
+}) {
   if (!isOwnerRole(role) || cashierMode == true) {
     return OwnerWorkspace.outlet;
   }
-  return ref.watch(workspaceProvider);
-});
+  return workspace;
+}
+
+/// Ruang kerja efektif untuk pemanggil tunggal yang tidak sudah menonton
+/// [currentRoleProvider] secara langsung.
+final effectiveWorkspaceProvider = Provider<OwnerWorkspace>(
+  (ref) => resolveEffectiveWorkspace(
+    role: ref.watch(currentRoleProvider),
+    cashierMode: ref.watch(cashierModeProvider),
+    workspace: ref.watch(workspaceProvider),
+  ),
+);

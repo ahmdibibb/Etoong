@@ -271,9 +271,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final profileAsync = ref.watch(profileProvider);
     final isTablet = context.isTablet;
     final showEmailAccess = ref.watch(hasEmailMembersProvider);
-    final isOwner = ref.watch(currentRoleProvider) == StoreRole.owner;
+    final role = ref.watch(currentRoleProvider);
+    final isOwner = role == StoreRole.owner;
     final token = isOwner ? ref.watch(deviceTokenProvider) : null;
-    final workspace = ref.watch(effectiveWorkspaceProvider);
+    final cashierMode = ref.watch(cashierModeProvider);
+    final workspace = resolveEffectiveWorkspace(
+      role: role,
+      cashierMode: cashierMode,
+      workspace: ref.watch(workspaceProvider),
+    );
     final inPusat = isOwner && workspace == OwnerWorkspace.pusat;
 
     const bgColor = Color(0xFFF7F9FB);

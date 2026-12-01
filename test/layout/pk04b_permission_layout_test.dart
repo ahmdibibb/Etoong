@@ -322,8 +322,8 @@ void main() {
             role: StoreRole.owner,
             permissions: Perm.rolePermissions[StoreRole.owner]!.toSet(),
             extra: [
-              effectiveWorkspaceProvider.overrideWithValue(
-                OwnerWorkspace.outlet,
+              workspaceProvider.overrideWith(
+                () => WorkspaceNotifier(OwnerWorkspace.outlet),
               ),
             ],
           ),

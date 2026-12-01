@@ -369,6 +369,7 @@ Future<void> _pumpWidgetWithViewport({
 
   await tester.pumpWidget(
     ProviderScope(
+      key: ValueKey(workspace),
       overrides: [
         currentUserProvider.overrideWithValue(null),
         currentUserIdProvider.overrideWithValue(
@@ -400,7 +401,7 @@ Future<void> _pumpWidgetWithViewport({
         if (canClose != null)
           canProvider(Perm.shiftClose).overrideWithValue(canClose),
         storeAccessProvider.overrideWith(_FakeAccessNotifier.new),
-        effectiveWorkspaceProvider.overrideWithValue(workspace),
+        workspaceProvider.overrideWith(() => WorkspaceNotifier(workspace)),
         profileProvider.overrideWith(
           (ref) async => Profile(
             id: 'u1',

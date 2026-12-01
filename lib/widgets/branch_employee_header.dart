@@ -23,8 +23,13 @@ class BranchEmployeeHeader extends ConsumerWidget {
     final employeeName =
         ref.watch(profileProvider).asData?.value?.fullName.trim() ?? '';
     final cashierMode = ref.watch(cashierModeProvider);
-    final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
-    final workspace = ref.watch(effectiveWorkspaceProvider);
+    final role = ref.watch(currentRoleProvider);
+    final isOwner = isOwnerRole(role);
+    final workspace = resolveEffectiveWorkspace(
+      role: role,
+      cashierMode: cashierMode,
+      workspace: ref.watch(workspaceProvider),
+    );
     final isOwnerPusat =
         isOwner && cashierMode != true && workspace == OwnerWorkspace.pusat;
     final isOwnerOutlet =

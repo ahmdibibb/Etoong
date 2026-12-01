@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/devices/providers/device_providers.dart';
 import '../models/financial_report.dart';
 import '../models/transaction.dart';
 import '../services/financial_report_service.dart';
 import 'auth_epoch_provider.dart';
+import 'rbac_provider.dart';
 import 'transaction_provider.dart' show transactionServiceProvider;
 import 'workspace_provider.dart';
 import '../models/report_filter.dart';
@@ -14,7 +16,11 @@ class ReportFilterNotifier extends Notifier<ReportFilterState> {
   @override
   ReportFilterState build() {
     ref.watch(authEpochProvider);
-    final workspace = ref.watch(effectiveWorkspaceProvider);
+    final workspace = resolveEffectiveWorkspace(
+      role: ref.watch(currentRoleProvider),
+      cashierMode: ref.watch(cashierModeProvider),
+      workspace: ref.watch(workspaceProvider),
+    );
     return ReportFilterState(
       scope: workspace == OwnerWorkspace.pusat
           ? ReportScope.organization
@@ -27,7 +33,11 @@ class ReportFilterNotifier extends Notifier<ReportFilterState> {
   /// Kembalikan filter dimensi (cabang/register/shift/metode) ke default,
   /// tanpa mengubah periode yang sedang dipilih.
   void resetDimensions() {
-    final workspace = ref.read(effectiveWorkspaceProvider);
+    final workspace = resolveEffectiveWorkspace(
+      role: ref.read(currentRoleProvider),
+      cashierMode: ref.read(cashierModeProvider),
+      workspace: ref.read(workspaceProvider),
+    );
     state = ReportFilterState(
       period: state.period,
       startDate: state.startDate,

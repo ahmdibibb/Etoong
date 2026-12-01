@@ -31,12 +31,17 @@ typedef ActivityLogScope = ({String userId, int epoch, String? deviceStoreId});
 ///   memanggil RPC lintas cabang (`null`).
 final activityLogScopeProvider = Provider.autoDispose<ActivityLogScope?>((ref) {
   if (!ref.watch(canProvider(Perm.reportsView))) return null;
-  final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
+  final role = ref.watch(currentRoleProvider);
+  final isOwner = isOwnerRole(role);
   final cashierMode = ref.watch(cashierModeProvider);
   if (!isOwner && cashierMode == null) return null;
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return null;
-  final workspace = ref.watch(effectiveWorkspaceProvider);
+  final workspace = resolveEffectiveWorkspace(
+    role: role,
+    cashierMode: cashierMode,
+    workspace: ref.watch(workspaceProvider),
+  );
 
   String? scopedStoreId;
   if (!isOwner && cashierMode == true) {

@@ -124,7 +124,7 @@ Future<void> pumpSettings(
       retry: (_, _) => null,
       overrides: [
         ...navigationOverrides(role),
-        effectiveWorkspaceProvider.overrideWithValue(workspace),
+        workspaceProvider.overrideWith(() => WorkspaceNotifier(workspace)),
       ],
       child: MaterialApp(
         theme: AppTheme.lightTheme,
