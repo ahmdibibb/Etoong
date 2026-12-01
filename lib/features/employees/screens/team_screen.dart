@@ -441,19 +441,23 @@ class _AccessDialog extends StatefulWidget {
 }
 
 class _AccessDialogState extends State<_AccessDialog> {
-  late String _role = widget.member.role.isEmpty ? 'staff' : widget.member.role;
+  late final List<MapEntry<String, String>> _roles = teamRoleLabels.entries
+      .where((entry) => entry.key != 'owner' && entry.key != 'staff')
+      .where(
+        (entry) =>
+            widget.actorRole != 'manager' ||
+            (entry.key != 'manager' && widget.member.role != 'manager'),
+      )
+      .toList();
+
+  late String _role = _roles.any((e) => e.key == widget.member.role)
+      ? widget.member.role
+      : (_roles.isNotEmpty ? _roles.first.key : 'cashier');
   late final Set<String> _branchIds = {...widget.member.branchIds};
 
   @override
   Widget build(BuildContext context) {
-    final roles = teamRoleLabels.entries
-        .where((entry) => entry.key != 'owner')
-        .where(
-          (entry) =>
-              widget.actorRole != 'manager' ||
-              (entry.key != 'manager' && widget.member.role != 'manager'),
-        )
-        .toList();
+    final isLegacyStaff = widget.member.role == 'staff';
     return AlertDialog(
       title: Text('Peran & cabang ${widget.member.name}'),
       content: SingleChildScrollView(
@@ -461,11 +465,18 @@ class _AccessDialogState extends State<_AccessDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (isLegacyStaff) ...[
+              const Text(
+                'Peran Staf tidak dipakai lagi. Pilih peran pengganti untuk karyawan ini.',
+                style: TextStyle(fontSize: 12, color: AppColors.warningOn),
+              ),
+              const SizedBox(height: AppTheme.spacingSm),
+            ],
             DropdownButtonFormField<String>(
               key: const Key('access-role'),
               initialValue: _role,
               decoration: const InputDecoration(labelText: 'Peran'),
-              items: roles
+              items: _roles
                   .map(
                     (entry) => DropdownMenuItem(
                       value: entry.key,

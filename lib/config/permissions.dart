@@ -183,15 +183,15 @@ class StoreRole {
   static const List<String> all = [owner, manager, cashier, warehouse, staff];
 
   /// Peran yang boleh diberikan pemilik lewat layar kelola akses.
-  /// `owner` tidak bisa ditetapkan dari UI (hanya pemilik toko).
-  static const List<String> assignable = [manager, cashier, warehouse, staff];
+  /// `owner` dan peran lama `staff` tidak dapat dipilih lagi (K50).
+  static const List<String> assignable = [manager, cashier, warehouse];
 
   static const Map<String, String> labels = {
     owner: 'Pemilik',
     manager: 'Manajer',
     cashier: 'Kasir',
     warehouse: 'Gudang',
-    staff: 'Staf',
+    staff: 'Staf (tidak dipakai lagi)',
   };
 
   static const Map<String, String> descriptions = {

@@ -83,9 +83,10 @@ void main() {
       },
     );
 
-    test('owner tidak bisa ditetapkan dari layar kelola akses', () {
+    test('owner dan peran lama staff tidak bisa ditetapkan dari layar kelola akses', () {
       expect(StoreRole.assignable.contains(StoreRole.owner), isFalse);
-      expect(StoreRole.assignable.length, 4);
+      expect(StoreRole.assignable.contains(StoreRole.staff), isFalse);
+      expect(StoreRole.assignable.length, 3);
     });
   });
 }

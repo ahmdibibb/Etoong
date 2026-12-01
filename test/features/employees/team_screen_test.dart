@@ -349,7 +349,7 @@ void main() {
     await _submitWithActorPin(tester);
     expect(team.createdEmployee, {
       'name': 'Budi',
-      'role': 'staff',
+      'role': 'cashier',
       'initialPin': null,
       'actorPin': '246810',
       'branchIds': [],
@@ -371,7 +371,7 @@ void main() {
     await _submitWithActorPin(tester);
     expect(team.createdEmployee, {
       'name': 'Budi',
-      'role': 'staff',
+      'role': 'cashier',
       'initialPin': null,
       'actorPin': '246810',
       'branchIds': [],
@@ -849,9 +849,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Manajer'), findsNothing);
-    expect(find.text('Kasir'), findsOneWidget);
+    expect(find.text('Kasir'), findsWidgets);
     expect(find.text('Gudang'), findsOneWidget);
-    expect(find.text('Staf'), findsWidgets);
+    expect(find.text('Staf'), findsNothing);
+    expect(find.text('Staf (tidak dipakai lagi)'), findsNothing);
   });
 
   testWidgets('Manajer tidak mendapat aksi untuk target Manajer', (
@@ -908,10 +909,10 @@ void main() {
       tester,
       role: 'owner',
       members: [
-        _member(name: 'A Aktif', active: true, status: 'active'),
-        _member(name: 'B Nonaktif', active: false, status: 'inactive'),
-        _member(name: 'C PIN', active: true, status: 'must_change_pin'),
-        _member(name: 'D Terkunci', active: true, status: 'locked'),
+        _member(name: 'A Aktif', role: 'cashier', active: true, status: 'active'),
+        _member(name: 'B Nonaktif', role: 'cashier', active: false, status: 'inactive'),
+        _member(name: 'C PIN', role: 'cashier', active: true, status: 'must_change_pin'),
+        _member(name: 'D Terkunci', role: 'cashier', active: true, status: 'locked'),
       ],
     );
 

@@ -187,9 +187,23 @@ class _MemberTile extends ConsumerWidget {
   final String actorRole;
   final String actorUserId;
 
+  void _openMenu(BuildContext tileContext) {
+    void visit(Element element) {
+      if (element is StatefulElement &&
+          element.state is PopupMenuButtonState<String>) {
+        (element.state as PopupMenuButtonState<String>).showButtonMenu();
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    tileContext.visitChildElements(visit);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isOwner = member.role == StoreRole.owner;
+    final isLegacyStaff = member.role == StoreRole.staff;
     final editable = _canEditMember(
       actorRole: actorRole,
       actorUserId: actorUserId,
@@ -246,6 +260,33 @@ class _MemberTile extends ConsumerWidget {
                     color: AppColors.textMuted,
                   ),
                 ),
+                if (isLegacyStaff) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        StoreRole.labelOf(member.role),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.warningOn,
+                        ),
+                      ),
+                      if (editable)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: () => _openMenu(context),
+                          child: const Text('Ganti peran'),
+                        ),
+                    ],
+                  ),
+                ],
                 if (lockedReason != null) ...[
                   const SizedBox(height: 4),
                   Text(

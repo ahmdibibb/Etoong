@@ -15,7 +15,7 @@ const teamRoleLabels = <String, String>{
   'manager': 'Manajer',
   'cashier': 'Kasir',
   'warehouse': 'Gudang',
-  'staff': 'Staf',
+  'staff': 'Staf (tidak dipakai lagi)',
 };
 
 class TeamMemberFormValues {
@@ -96,7 +96,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
   // Satu id per isian; server memakainya sebagai kunci idempotensi.
   late final String _employeeId = widget._member?.employeeId ?? uuidV4();
   bool get _editing => widget._member != null;
-  var _role = 'staff';
+  var _role = 'cashier';
   final _branchIds = <String>{};
   String? _initialPin;
   String? _error;
@@ -113,8 +113,8 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
   }
 
   List<MapEntry<String, String>> get _roles => teamRoleLabels.entries
-      .where((entry) => entry.key != 'owner')
-      // D-08: Manajer hanya boleh membuat/mengelola Kasir, Gudang, Staf.
+      .where((entry) => entry.key != 'owner' && entry.key != 'staff')
+      // D-08 & K50: Manajer hanya boleh membuat/mengelola Kasir dan Gudang.
       .where((entry) => widget.actorRole != 'manager' || entry.key != 'manager')
       .toList();
 
@@ -251,7 +251,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                         .toList(),
                     onChanged: _submitting
                         ? null
-                        : (value) => setState(() => _role = value ?? 'staff'),
+                        : (value) => setState(() => _role = value ?? 'cashier'),
                   ),
                   const SizedBox(height: AppTheme.spacingMd),
                   const Text(

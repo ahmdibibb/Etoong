@@ -8,7 +8,7 @@ const _teamRoleLabels = <String, String>{
   'manager': 'Manajer',
   'cashier': 'Kasir',
   'warehouse': 'Gudang',
-  'staff': 'Staf',
+  'staff': 'Staf (tidak dipakai lagi)',
 };
 
 const teamStatusLabels = <String, String>{
@@ -135,6 +135,44 @@ class TeamMemberTile extends StatelessWidget {
                 if (canManage) _buildMenu(context),
               ],
             ),
+            if (member.role == 'staff') ...[
+              const SizedBox(height: AppTheme.spacingSm),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.warningSurface,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+                child: Wrap(
+                  spacing: AppTheme.spacingSm,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Peran Staf tidak dipakai lagi.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.warningOn,
+                      ),
+                    ),
+                    if (canManage && member.hasAccount)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: onEditAccess,
+                        child: const Text('Ganti peran'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
