@@ -5,12 +5,13 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
-import '../../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../../features/cash_shift/providers/cash_register_status_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/date_format.dart';
+import 'dashboard_cash_register_status.dart';
 
 /// Top Welcome & Action Banner (Tablet Dashboard Style)
 /// Menampilkan sapaan kasir, toko, status shift, tanggal/waktu aktif,
@@ -34,19 +35,8 @@ class TabletWelcomeBanner extends ConsumerWidget {
         (s) => s.storeName.isEmpty ? 'Toko Utama' : s.storeName,
       ),
     );
-    final activeShiftAsync = ref.watch(activeShiftProvider);
+    final status = ref.watch(cashRegisterStatusProvider);
     final canSell = canWidget(ref, Perm.posSell);
-    final activeShift = activeShiftAsync.value;
-    final isShiftOpen = activeShift?.isOpen ?? false;
-    final isShiftUnavailable =
-        activeShiftAsync.isLoading || activeShiftAsync.hasError;
-    final shiftLabel = activeShiftAsync.isLoading
-        ? 'Memuat status kasir'
-        : activeShiftAsync.hasError
-        ? 'Status Tidak Tersedia'
-        : isShiftOpen
-        ? 'Kasir terbuka'
-        : 'Kasir belum dibuka';
 
     final now = DateRange.nowJakarta();
     final formattedDate = AppDateFormat.dayDateLongNId.format(now);
@@ -113,68 +103,7 @@ class TabletWelcomeBanner extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  // Shift badge
-                  InkWell(
-                    onTap: canSell ? () => context.go('/pos') : null,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isShiftUnavailable
-                            ? AppColors.surfaceMuted
-                            : isShiftOpen
-                            ? const Color(0xFFE0F2FE)
-                            : AppColors.surfaceMuted,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isShiftUnavailable
-                              ? AppColors.border
-                              : isShiftOpen
-                              ? const Color(0xFFBAE6FD)
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: isShiftUnavailable
-                                  ? AppColors.inkMuted
-                                  : isShiftOpen
-                                  ? AppColors.accentLight
-                                  : AppColors.inkMuted,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                shiftLabel,
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: isShiftUnavailable
-                                      ? AppColors.inkMuted
-                                      : isShiftOpen
-                                      ? const Color(0xFF006877)
-                                      : AppColors.inkMuted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  const DashboardCashRegisterChip(),
                 ],
               ),
 
@@ -255,8 +184,9 @@ class TabletWelcomeBanner extends ConsumerWidget {
                 ),
               ),
 
-              // Button 2: Buka Kasir POS
-              if (canSell)
+              if (status.mode == CashRegisterMode.openByOther)
+                const DashboardCloseRegisterButton()
+              else if (canSell)
                 ElevatedButton.icon(
                   onPressed: () => context.go('/pos'),
                   icon: const Icon(

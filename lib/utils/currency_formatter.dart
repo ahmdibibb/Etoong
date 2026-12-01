@@ -4,7 +4,7 @@ String formatCurrency(int amount) {
     RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
     (match) => '${match[1]}.',
   );
-  return 'Rp $formatted';
+  return amount < 0 ? '-Rp ${formatted.substring(1)}' : 'Rp $formatted';
 }
 
 class CurrencyFormatter {

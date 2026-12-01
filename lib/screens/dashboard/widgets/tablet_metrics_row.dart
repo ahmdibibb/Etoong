@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
-import '../../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../../config/permissions.dart';
+import '../../../features/cash_shift/providers/cash_register_status_provider.dart';
 import '../../../features/rekap_kas/providers/rekap_kas_providers.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import 'dashboard_cash_register_status.dart';
+import 'sales_void_note.dart';
 
 /// Key Metrics Row (4 Cards - Tablet Dashboard Style)
 /// Menampilkan: Penjualan Bersih Hari Ini, Total Pengeluaran, Kas di Laci, dan
@@ -23,8 +27,19 @@ class TabletMetricsRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final todayStatsAsync = ref.watch(todayStatsProvider);
     final todaySummaryAsync = ref.watch(todaySummaryProvider);
-    final activeShiftAsync = ref.watch(activeShiftProvider);
-    final activeShift = activeShiftAsync.value;
+    final registerStatus = ref.watch(cashRegisterStatusProvider);
+    final canReadOtherBalance = [
+      Perm.shiftOpen,
+      Perm.shiftClose,
+      Perm.reportsView,
+      Perm.shiftManage,
+    ].any((permission) => canWidget(ref, permission));
+    final expectedCash = switch (registerStatus.mode) {
+      CashRegisterMode.open => registerStatus.shift?.expectedCash,
+      CashRegisterMode.openByOther when canReadOtherBalance =>
+        registerStatus.shift?.expectedCash,
+      _ => null,
+    };
 
     final todayStats = todayStatsAsync.asData?.value;
     final todayTotal = (todayStats?['total'] as num?)?.toInt();
@@ -47,15 +62,19 @@ class TabletMetricsRow extends ConsumerWidget {
       icon: Icons.trending_up_rounded,
       iconBg: AppColors.accentSurface,
       iconColor: AppColors.accent,
-      bottomWidget: Text(
-        txCount == null
-            ? 'Data belum tersedia'
-            : todayGross == null
-            ? '$txCount pesanan selesai'
-            : '$txCount pesanan · bruto ${formatCurrency(todayGross)}',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+      bottomWidget: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            txCount == null
+                ? 'Data belum tersedia'
+                : todayGross == null
+                ? '$txCount pesanan selesai'
+                : '$txCount pesanan · bruto ${formatCurrency(todayGross)}',
+            style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+          ),
+          SalesVoidNote(stats: todayStats),
+        ],
       ),
     );
 
@@ -75,26 +94,14 @@ class TabletMetricsRow extends ConsumerWidget {
 
     final card3 = _MetricCard(
       title: 'Kas di Laci (Cash Drawer)',
-      amount: activeShift == null
-          ? '—'
-          : activeShift.expectedCash == null
-          ? '—'
-          : formatCurrency(activeShift.expectedCash!),
+      amount: expectedCash == null ? '—' : formatCurrency(expectedCash),
       amountColor: AppColors.accent,
       icon: Icons.savings_outlined,
       iconBg: AppColors.accentContainer,
       iconColor: const Color(0xFF006877),
       bottomWidget: Text(
-        activeShiftAsync.isLoading
-            ? 'Memuat status kasir…'
-            : activeShiftAsync.hasError
-            ? 'Status kasir tidak tersedia'
-            : activeShift == null
-            ? 'Kasir belum dibuka'
-            : 'Saldo laci yang sedang terbuka',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+        dashboardCashRegisterLabel(registerStatus),
+        style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted),
       ),
     );
 
@@ -114,8 +121,11 @@ class TabletMetricsRow extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 680) {
-          // 2x2 layout for 600dp mini tablet portrait
+        if (constraints.maxWidth < 380) {
+          return Column(spacing: 14, children: [card1, card2, card3, card4]);
+        }
+        final largeText = MediaQuery.textScalerOf(context).scale(12) > 16;
+        if (constraints.maxWidth < (largeText ? 1050 : 680)) {
           return Column(
             children: [
               Row(
@@ -176,6 +186,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -200,8 +211,6 @@ class _MetricCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,

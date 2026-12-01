@@ -228,6 +228,8 @@ class TransactionService {
           'tax': 0,
           'expenses': 0,
           'netProfit': 0,
+          'voidedCount': 0,
+          'voidedAmount': 0,
         };
       }
 
@@ -240,6 +242,8 @@ class TransactionService {
         'tax': (today['total_tax'] as num?)?.toInt() ?? 0,
         'expenses': (today['total_expenses'] as num?)?.toInt() ?? 0,
         'netProfit': (today['net_profit'] as num?)?.toInt() ?? 0,
+        'voidedCount': (today['voided_count'] as num?)?.toInt() ?? 0,
+        'voidedAmount': (today['voided_amount'] as num?)?.toInt() ?? 0,
       };
     } catch (e, stackTrace) {
       AppLogger.error(
@@ -274,6 +278,8 @@ class TransactionService {
           'gross': (entry['gross_total'] as num?)?.toInt() ?? 0,
           'expenses': (entry['total_expenses'] as num?)?.toInt() ?? 0,
           'count': (entry['transaction_count'] as num?)?.toInt() ?? 0,
+          'voidedCount': (entry['voided_count'] as num?)?.toInt() ?? 0,
+          'voidedAmount': (entry['voided_amount'] as num?)?.toInt() ?? 0,
         };
       }).toList();
 

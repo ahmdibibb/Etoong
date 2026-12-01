@@ -372,9 +372,10 @@ Future<void> _pumpWidgetWithViewport({
         currentUserIdProvider.overrideWithValue(
           hasRegisters == null && openShifts == null ? null : posUser,
         ),
+        if (openShifts != null || hasRegisters != null)
+          isOfflineProvider.overrideWithValue(false),
         if (openShifts != null) ...[
           cashierModeProvider.overrideWithValue(false),
-          isOfflineProvider.overrideWithValue(false),
           cashShiftRepositoryProvider.overrideWithValue(openShifts),
         ],
         authStateProvider.overrideWith(
@@ -387,7 +388,6 @@ Future<void> _pumpWidgetWithViewport({
           () => _FakeActiveShiftNotifier(open: registerOpen),
         ),
         if (hasRegisters != null) ...[
-          isOfflineProvider.overrideWithValue(false),
           authorizedRegistersProvider.overrideWith(
             (_) async => [if (hasRegisters) _posRegister],
           ),
@@ -479,6 +479,8 @@ void main() {
               widget: const DashboardScreen(),
               size: size,
               fontScale: fontScale,
+              hasRegisters: true,
+              openShifts: _OpenShiftsRepository(),
             );
 
             expect(tester.takeException(), isNull);

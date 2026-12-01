@@ -8,6 +8,7 @@ import '../../../providers/rbac_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import 'sales_void_note.dart';
 
 class StatsSection extends ConsumerWidget {
   const StatsSection({super.key});
@@ -77,7 +78,6 @@ class StatsSection extends ConsumerWidget {
                           fontWeight: FontWeight.w600,
                           color: Color(0xFF64748B),
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -149,10 +149,9 @@ class StatsSection extends ConsumerWidget {
                 : 'Penjualan bersih tanpa pajak · bruto '
                       '${formatCurrency(todayGross)} termasuk pajak '
                       '${formatCurrency(todayTax)}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
+            style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
           ),
+          SalesVoidNote(stats: stats),
           const SizedBox(height: 14),
 
           const Divider(height: 1, color: Color(0xFFF1F5F9)),

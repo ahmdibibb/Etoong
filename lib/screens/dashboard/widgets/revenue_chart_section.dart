@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../widgets/signed_sales_chart_scale.dart';
 
 class RevenueChartSection extends ConsumerWidget {
   const RevenueChartSection({super.key});
@@ -13,13 +14,16 @@ class RevenueChartSection extends ConsumerWidget {
     final dailySalesAsync = ref.watch(dailySalesProvider);
 
     return dailySalesAsync.when(
-      data: (dailySales) => _buildCard(dailySales),
+      data: (dailySales) => _buildCard(context, dailySales),
       loading: () => _buildLoadingCard(),
       error: (_, _) => _buildErrorCard(),
     );
   }
 
-  Widget _buildCard(List<Map<String, dynamic>> dailySales) {
+  Widget _buildCard(
+    BuildContext context,
+    List<Map<String, dynamic>> dailySales,
+  ) {
     final total7Days = dailySales.fold<int>(
       0,
       (sum, e) => sum + ((e['total'] as num?)?.toInt() ?? 0),
@@ -57,8 +61,6 @@ class RevenueChartSection extends ConsumerWidget {
                   children: [
                     Text(
                       'Tren Penjualan Bersih 7 Hari',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
@@ -154,23 +156,24 @@ class RevenueChartSection extends ConsumerWidget {
               ),
             )
           else
-            _buildLineChart(dailySales),
+            _buildLineChart(context, dailySales),
         ],
       ),
     );
   }
 
-  Widget _buildLineChart(List<Map<String, dynamic>> dailySales) {
+  Widget _buildLineChart(
+    BuildContext context,
+    List<Map<String, dynamic>> dailySales,
+  ) {
     final spots = <FlSpot>[];
-    double maxVal = 0;
 
     for (int i = 0; i < dailySales.length; i++) {
       final total = ((dailySales[i]['total'] as num?)?.toInt() ?? 0).toDouble();
       spots.add(FlSpot(i.toDouble(), total));
-      if (total > maxVal) maxVal = total;
     }
 
-    final maxY = maxVal == 0 ? 100000.0 : maxVal * 1.35;
+    final scale = SignedSalesChartScale(spots.map((spot) => spot.y));
 
     final dayLabels = dailySales.map((e) {
       final date = DateTime.parse(e['date'] as String);
@@ -183,9 +186,12 @@ class RevenueChartSection extends ConsumerWidget {
       width: double.infinity,
       child: LineChart(
         LineChartData(
-          minY: 0,
-          maxY: maxY,
-          clipData: const FlClipData.none(),
+          minX: -0.5,
+          maxX: spots.last.x + 0.5,
+          minY: scale.minY,
+          maxY: scale.maxY,
+          extraLinesData: SignedSalesChartScale.zeroLine,
+          clipData: const FlClipData.all(),
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
@@ -195,9 +201,7 @@ class RevenueChartSection extends ConsumerWidget {
             topTitles: const AxisTitles(
               sideTitles: SideTitles(showTitles: false),
             ),
-            leftTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
+            leftTitles: scale.amountTitles(context),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -207,6 +211,14 @@ class RevenueChartSection extends ConsumerWidget {
                   if (value % 1 != 0) return const SizedBox.shrink();
                   final idx = value.toInt();
                   if (idx < 0 || idx >= dayLabels.length) {
+                    return const SizedBox.shrink();
+                  }
+                  if (!showSalesDayLabel(
+                    context,
+                    meta,
+                    idx,
+                    dayLabels.length,
+                  )) {
                     return const SizedBox.shrink();
                   }
 
@@ -231,6 +243,8 @@ class RevenueChartSection extends ConsumerWidget {
           ),
           lineTouchData: LineTouchData(
             touchTooltipData: LineTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
               getTooltipColor: (_) => const Color(0xFF0F172A),
               tooltipBorder: BorderSide.none,
               tooltipPadding: const EdgeInsets.symmetric(
@@ -254,8 +268,6 @@ class RevenueChartSection extends ConsumerWidget {
           lineBarsData: [
             LineChartBarData(
               spots: spots,
-              isCurved: true,
-              curveSmoothness: 0.35,
               color: const Color(0xFF0F172A),
               barWidth: 2.2,
               isStrokeCapRound: true,
@@ -274,7 +286,9 @@ class RevenueChartSection extends ConsumerWidget {
                 },
               ),
               belowBarData: BarAreaData(
-                show: true,
+                show: !scale.hasNegative,
+                applyCutOffY: true,
+                cutOffY: 0,
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,

@@ -226,7 +226,7 @@ void main() {
     expect(find.byType(DashboardScreen), findsOneWidget);
     expect(find.text('Buka Kasir POS'), findsNothing);
     final badges = find.ancestor(
-      of: find.text('Kasir belum dibuka'),
+      of: find.text('Tidak ada akses kasir'),
       matching: find.byType(InkWell),
     );
     expect(badges, findsWidgets);

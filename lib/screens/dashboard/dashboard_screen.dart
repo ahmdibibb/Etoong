@@ -20,6 +20,7 @@ import '../../widgets/app_bar_navigation_lead.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
 import 'widgets/open_shifts_overview_card.dart';
+import 'widgets/dashboard_cash_register_status.dart';
 import 'widgets/recent_transactions_section.dart';
 import 'widgets/revenue_chart_section.dart';
 import 'widgets/stats_section.dart';
@@ -32,8 +33,38 @@ import 'widgets/tablet_weekly_sales_chart_card.dart';
 import 'widgets/tablet_welcome_banner.dart';
 import '../../utils/date_format.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
+
+  @override
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refreshCashRegister);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          !ref.read(isOfflineProvider) &&
+          !ref.read(activeShiftProvider).isLoading) {
+        ref.invalidate(activeShiftProvider);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refreshCashRegister() {
+    if (!ref.read(isOfflineProvider)) ref.invalidate(activeShiftProvider);
+  }
 
   String _getGreeting() {
     final hour = DateRange.nowJakarta().hour;
@@ -51,9 +82,10 @@ class DashboardScreen extends ConsumerWidget {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
-  Future<void> _refresh(WidgetRef ref) async {
+  Future<void> _refresh() async {
     if (!ref.read(isOfflineProvider)) {
       ref.invalidate(openShiftsOverviewProvider);
+      ref.invalidate(activeShiftProvider);
     }
     ref.invalidate(todayStatsProvider);
     ref.invalidate(recentTransactionsProvider);
@@ -65,7 +97,7 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final products = ref.watch(activeProductsProvider);
     if (products.hasValue && products.requireValue.isEmpty) {
       return _buildEmptyDashboard(context, ref);
@@ -93,7 +125,7 @@ class DashboardScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => _refresh(ref),
+          onRefresh: _refresh,
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -195,7 +227,7 @@ class DashboardScreen extends ConsumerWidget {
               child: RefreshIndicator(
                 color: AppColors.accent,
                 backgroundColor: Colors.white,
-                onRefresh: () async => _refresh(ref),
+                onRefresh: _refresh,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.symmetric(
@@ -293,7 +325,7 @@ class DashboardScreen extends ConsumerWidget {
         child: RefreshIndicator(
           color: Colors.white,
           backgroundColor: const Color(0xFF0F172A),
-          onRefresh: () async => _refresh(ref),
+          onRefresh: _refresh,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Stack(
@@ -444,6 +476,17 @@ class DashboardScreen extends ConsumerWidget {
                       ),
 
                       const SizedBox(height: 18),
+
+                      const Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          DashboardCashRegisterChip(),
+                          DashboardCloseRegisterButton(),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
 
                       // ─── Floating Hero Card (StatsSection overlapping header into body) ───
                       const StatsSection(),

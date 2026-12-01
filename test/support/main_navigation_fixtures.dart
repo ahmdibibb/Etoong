@@ -71,6 +71,7 @@ List<Override> mainNavigationOverrides({
   User? Function(Ref)? sessionUser,
   bool offline = false,
   bool hasProducts = true,
+  bool fakeRegister = true,
 }) => [
   currentUserProvider.overrideWith(sessionUser ?? (_) => null),
   profileProvider.overrideWith(
@@ -93,15 +94,20 @@ List<Override> mainNavigationOverrides({
   deviceTokenProvider.overrideWith(loadToken ?? (_) => null),
   isOfflineProvider.overrideWithValue(offline),
   hasEmailMembersProvider.overrideWithValue(false),
-  cashRegisterStatusProvider.overrideWithValue(
-    const CashRegisterStatus(CashRegisterMode.open),
-  ),
+  if (fakeRegister)
+    cashRegisterStatusProvider.overrideWithValue(
+      CashRegisterStatus(
+        role == StoreRole.staff
+            ? CashRegisterMode.noPermission
+            : CashRegisterMode.open,
+      ),
+    ),
   productsProvider.overrideWith(() => _Products(hasProducts)),
   productCategoriesProvider.overrideWith(_Categories.new),
   savedOrdersProvider.overrideWith(_SavedOrders.new),
-  activeShiftProvider.overrideWith(_ActiveShift.new),
+  if (fakeRegister) activeShiftProvider.overrideWith(_ActiveShift.new),
   shiftHistoryProvider.overrideWith(_ShiftHistory.new),
-  authorizedRegistersProvider.overrideWith((_) => []),
+  if (fakeRegister) authorizedRegistersProvider.overrideWith((_) => []),
   dailySalesProvider.overrideWith((_) => []),
   recentTransactionsProvider.overrideWith((_) => []),
   todayStatsProvider.overrideWith((_) => {'count': 0, 'total': 0}),

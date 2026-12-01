@@ -6,6 +6,7 @@ import '../../../config/app_theme.dart';
 import '../../../models/financial_report.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/signed_sales_chart_scale.dart';
 
 /// Grafik tren pendapatan.
 ///
@@ -146,7 +147,7 @@ class ReportRevenueChart extends StatelessWidget {
                 SizedBox(
                   height: chartHeight,
                   child: hasData
-                      ? _buildLineChart(series)
+                      ? _buildLineChart(context, series)
                       : _buildEmptyChart(),
                 ),
                 const SizedBox(height: 14),
@@ -253,17 +254,14 @@ class ReportRevenueChart extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Tidak ada data untuk digrafikkan',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: AppColors.inkMuted,
-            ),
+            style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLineChart(List<_ChartPoint> series) {
+  Widget _buildLineChart(BuildContext context, List<_ChartPoint> series) {
     final spots = <FlSpot>[];
     var maxVal = 0.0;
     var peakIndex = -1;
@@ -277,18 +275,21 @@ class ReportRevenueChart extends StatelessWidget {
       }
     }
 
-    final maxY = maxVal <= 0 ? 100000.0 : maxVal * 1.3;
+    final scale = SignedSalesChartScale(spots.map((spot) => spot.y));
     final labelStep = _labelStep(series.length);
 
     return LineChart(
       LineChartData(
-        minY: 0,
-        maxY: maxY,
-        clipData: const FlClipData.none(),
+        minX: -0.5,
+        maxX: spots.last.x + 0.5,
+        minY: scale.minY,
+        maxY: scale.maxY,
+        extraLinesData: SignedSalesChartScale.zeroLine,
+        clipData: const FlClipData.all(),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          horizontalInterval: maxY / 4,
+          horizontalInterval: scale.interval,
           getDrawingHorizontalLine: (value) => FlLine(
             color: AppColors.border.withValues(alpha: 0.7),
             strokeWidth: 1,
@@ -303,9 +304,7 @@ class ReportRevenueChart extends StatelessWidget {
           topTitles: const AxisTitles(
             sideTitles: SideTitles(showTitles: false),
           ),
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
+          leftTitles: scale.amountTitles(context),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -317,7 +316,15 @@ class ReportRevenueChart extends StatelessWidget {
                 if (index < 0 || index >= series.length) {
                   return const SizedBox.shrink();
                 }
-                if (index % labelStep != 0) return const SizedBox.shrink();
+                if (!showSalesDayLabel(
+                  context,
+                  meta,
+                  index,
+                  series.length,
+                  minStep: labelStep,
+                )) {
+                  return const SizedBox.shrink();
+                }
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
@@ -337,6 +344,8 @@ class ReportRevenueChart extends StatelessWidget {
         ),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
             getTooltipColor: (_) => Colors.white,
             tooltipBorder: const BorderSide(color: AppColors.border),
             tooltipPadding: const EdgeInsets.symmetric(
@@ -364,8 +373,6 @@ class ReportRevenueChart extends StatelessWidget {
         lineBarsData: [
           LineChartBarData(
             spots: spots,
-            isCurved: true,
-            curveSmoothness: 0.3,
             color: AppColors.accent,
             barWidth: 2.5,
             isStrokeCapRound: true,
@@ -382,7 +389,9 @@ class ReportRevenueChart extends StatelessWidget {
               },
             ),
             belowBarData: BarAreaData(
-              show: true,
+              show: !scale.hasNegative,
+              applyCutOffY: true,
+              cutOffY: 0,
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../config/app_theme.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../widgets/signed_sales_chart_scale.dart';
 
 /// Kartu grafik tren penjualan 7 hari terakhir pada dashboard tablet.
 ///
@@ -46,7 +47,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
         ],
       ),
       child: dailySalesAsync.when(
-        data: _buildContent,
+        data: (rows) => _buildContent(context, rows),
         loading: () => const SizedBox(
           height: 260,
           child: Center(
@@ -69,11 +70,15 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildContent(List<Map<String, dynamic>> dailySales) {
+  Widget _buildContent(
+    BuildContext context,
+    List<Map<String, dynamic>> dailySales,
+  ) {
     final totals = dailySales
         .map((e) => (e['total'] as num?)?.toInt() ?? 0)
         .toList(growable: false);
     final weekTotal = totals.fold<int>(0, (sum, value) => sum + value);
+    final hasData = totals.any((total) => total != 0);
     final daysCount = totals.isEmpty ? 1 : totals.length;
     final average = weekTotal ~/ daysCount;
 
@@ -116,18 +121,23 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.accentSurface,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                formatCurrency(weekTotal),
-                style: GoogleFonts.inter(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.accent,
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.accentSurface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  formatCurrency(weekTotal),
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent,
+                  ),
                 ),
               ),
             ),
@@ -136,10 +146,10 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
 
         const SizedBox(height: 20),
 
-        if (weekTotal == 0)
+        if (!hasData)
           _buildEmptyState()
         else
-          _buildBarChart(totals, dailySales),
+          _buildBarChart(context, totals, dailySales),
 
         const SizedBox(height: 16),
 
@@ -157,7 +167,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
             Expanded(
               child: _buildFooterMetric(
                 label: 'Hari terbaik',
-                value: weekTotal == 0
+                value: !hasData
                     ? '-'
                     : '${_labelFor(dailySales[bestIndex])} · '
                           '${formatCurrency(totals[bestIndex])}',
@@ -182,8 +192,6 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
       children: [
         Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
             fontSize: 11.5,
             fontWeight: FontWeight.w400,
@@ -193,8 +201,6 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
         const SizedBox(height: 2),
         Text(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -220,10 +226,8 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(
             'Belum ada transaksi dalam 7 hari terakhir',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: AppColors.inkMuted,
-            ),
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
           ),
         ],
       ),
@@ -231,14 +235,11 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
   }
 
   Widget _buildBarChart(
+    BuildContext context,
     List<int> totals,
     List<Map<String, dynamic>> dailySales,
   ) {
-    var maxTotal = 0;
-    for (final total in totals) {
-      if (total > maxTotal) maxTotal = total;
-    }
-    final maxY = maxTotal == 0 ? 100000.0 : maxTotal * 1.25;
+    final scale = SignedSalesChartScale(totals);
     final todayIndex = totals.length - 1;
 
     return SizedBox(
@@ -246,13 +247,16 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
       width: double.infinity,
       child: BarChart(
         BarChartData(
-          minY: 0,
-          maxY: maxY,
+          minY: scale.minY,
+          maxY: scale.maxY,
+          extraLinesData: SignedSalesChartScale.zeroLine,
           alignment: BarChartAlignment.spaceAround,
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
               getTooltipColor: (_) => AppColors.ink,
               tooltipBorder: BorderSide.none,
               tooltipPadding: const EdgeInsets.symmetric(
@@ -278,9 +282,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
             topTitles: const AxisTitles(
               sideTitles: SideTitles(showTitles: false),
             ),
-            leftTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
+            leftTitles: scale.amountTitles(context),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -290,6 +292,9 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                   if (index < 0 || index >= dailySales.length) {
                     return const SizedBox.shrink();
                   }
+                  if (!showSalesDayLabel(context, meta, index, totals.length)) {
+                    return const SizedBox.shrink();
+                  }
                   final isToday = index == todayIndex;
                   return Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -297,12 +302,8 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                       _labelFor(dailySales[index]),
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        fontWeight: isToday
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: isToday
-                            ? AppColors.ink
-                            : AppColors.inkMuted,
+                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                        color: isToday ? AppColors.ink : AppColors.inkMuted,
                       ),
                     ),
                   );
@@ -318,17 +319,16 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                   BarChartRodData(
                     toY: totals[i].toDouble(),
                     width: 18,
-                    color: i == todayIndex
+                    color: totals[i] < 0
+                        ? AppColors.errorText
+                        : i == todayIndex
                         ? AppColors.accent
-                        : AppColors.accentLight,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(6),
-                    ),
-                    backDrawRodData: BackgroundBarChartRodData(
-                      show: true,
-                      toY: maxY,
-                      color: AppColors.surfaceMuted,
-                    ),
+                        : AppColors.goldLight,
+                    borderRadius: totals[i] < 0
+                        ? const BorderRadius.vertical(
+                            bottom: Radius.circular(6),
+                          )
+                        : const BorderRadius.vertical(top: Radius.circular(6)),
                   ),
                 ],
               ),

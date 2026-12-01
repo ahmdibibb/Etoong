@@ -4,14 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
-import '../../../config/permissions.dart';
-import '../../../features/cash_shift/providers/cash_shift_providers.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/product_provider.dart';
-import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../../utils/date_format.dart';
 import '../../../widgets/hamburger_button.dart';
+import 'dashboard_cash_register_status.dart';
 
 /// Top App Bar untuk Tablet Dashboard (Tablet Dashboard Style).
 /// Menampilkan Search Input, Indikator Shift Kasir, Status Printer,
@@ -36,9 +33,6 @@ class TabletDashboardHeader extends ConsumerWidget {
     final printerName = ref.watch(
       settingsProvider.select((s) => s.printerName),
     );
-    final activeShiftAsync = ref.watch(activeShiftProvider);
-    final canSell = canWidget(ref, Perm.posSell);
-    final activeShift = activeShiftAsync.value;
     final productsAsync = ref.watch(productsProvider);
 
     final cashierName = profileAsync.when(
@@ -46,33 +40,12 @@ class TabletDashboardHeader extends ConsumerWidget {
       loading: () => null,
       error: (e, s) => null,
     );
-    final nameDisplay = (cashierName != null && cashierName.isNotEmpty)
-        ? cashierName.split(' ').first
-        : 'Kasir';
     final initials = _getInitials(cashierName ?? 'K');
 
     final hasPrinter = printerName != null && printerName.trim().isNotEmpty;
     final printerLabel = hasPrinter
         ? '$printerName Tersimpan'
         : 'Belum Ada Printer';
-
-    final isShiftOpen = activeShift?.isOpen ?? false;
-    final isShiftUnavailable =
-        activeShiftAsync.isLoading || activeShiftAsync.hasError;
-    final shiftTitle = activeShiftAsync.isLoading
-        ? 'Memuat status kasir'
-        : activeShiftAsync.hasError
-        ? 'Status kasir'
-        : isShiftOpen
-        ? 'Kasir terbuka'
-        : 'Kasir belum dibuka';
-    final shiftTimeDisplay = activeShiftAsync.isLoading
-        ? 'Memuat...'
-        : activeShiftAsync.hasError
-        ? 'Tidak tersedia'
-        : isShiftOpen
-        ? '${AppDateFormat.timeHm.format(activeShift!.openedAt)} - Aktif'
-        : 'Buka Kasir';
 
     final lowStockCount =
         productsAsync.value?.where((product) => product.isLowStock).length ?? 0;
@@ -154,89 +127,12 @@ class TabletDashboardHeader extends ConsumerWidget {
                 ),
               ),
 
-              const Spacer(),
-
-              // ─── Shift Status Pill (Wired to Real Active Shift) ───
-              InkWell(
-                onTap: canSell ? () => context.go('/pos') : null,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  constraints: BoxConstraints(
-                    minHeight: 48,
-                    maxWidth: constraints.maxWidth * 0.45,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isShiftUnavailable || isShiftOpen
-                        ? AppColors.surfaceMuted
-                        : const Color(0xFFFFFBEB),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isShiftUnavailable || isShiftOpen
-                          ? AppColors.border
-                          : const Color(0xFFFDE68A),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isShiftUnavailable
-                            ? Icons.sync_rounded
-                            : isShiftOpen
-                            ? Icons.schedule_rounded
-                            : Icons.lock_clock_outlined,
-                        size: 16,
-                        color: isShiftUnavailable
-                            ? AppColors.inkMuted
-                            : isShiftOpen
-                            ? AppColors.accent
-                            : const Color(0xFFD97706),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              isShiftOpen && !isCompactTablet
-                                  ? '$shiftTitle • $nameDisplay'
-                                  : shiftTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.inkMuted,
-                                height: 1.1,
-                              ),
-                            ),
-                            Text(
-                              isCompactTablet && isShiftOpen
-                                  ? 'Aktif'
-                                  : shiftTimeDisplay,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: isShiftUnavailable
-                                    ? AppColors.inkMuted
-                                    : isShiftOpen
-                                    ? AppColors.ink
-                                    : const Color(0xFFB45309),
-                                height: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+              const SizedBox(width: 12),
+              const Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: DashboardCashRegisterChip(),
                 ),
               ),
 
