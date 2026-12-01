@@ -3,7 +3,7 @@ import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
 import 'package:etoong/features/cash_shift/widgets/opening_cash_sheet.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
-import 'package:etoong/features/devices/screens/device_settings_screen.dart';
+import 'package:etoong/features/devices/screens/this_device_settings_screen.dart';
 import 'package:etoong/features/rekap_kas/widgets/cash_in_out_sheet.dart';
 import 'package:etoong/models/register.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
@@ -74,6 +74,7 @@ void main() {
               isOfflineProvider.overrideWithValue(false),
               canProvider(Perm.storeSettings).overrideWithValue(manage),
               canProvider(Perm.shiftManage).overrideWithValue(manage),
+              canProvider(Perm.posSell).overrideWithValue(true),
               deviceTokenProvider.overrideWith((_) async => 'perangkat-uji'),
               registeredDevicesProvider.overrideWith((_) async => const []),
               authorizedRegistersProvider.overrideWith(
@@ -189,7 +190,7 @@ void main() {
         expect(find.textContaining('Ditutup '), findsOneWidget);
         expect(find.textContaining('SH-'), findsNothing);
 
-        await show(const DeviceSettingsScreen());
+        await show(const ThisDeviceSettingsScreen());
         await target(
           find.widgetWithText(ListTile, 'Laci perangkat ini'),
           tap: true,

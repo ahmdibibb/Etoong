@@ -7,6 +7,8 @@ import 'package:etoong/features/devices/providers/device_connect_provider.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_connect_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/employees/models/team_member.dart';
+import 'package:etoong/features/employees/services/employee_service.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
@@ -55,6 +57,27 @@ class _Devices implements DeviceService {
 class _UnusedAuth extends AuthNotifier {
   @override
   Future<void> signOut() async {}
+}
+
+class _Employees implements EmployeeService {
+  @override
+  Future<List<TeamMember>> listTeam(String storeId) async => const [
+    TeamMember(
+      employeeId: 'emp-1',
+      userId: 'usr-1',
+      name: 'Kasir Uji',
+      role: 'cashier',
+      branchNames: ['Cabang Utama'],
+      branchIds: ['store-1'],
+      isActive: true,
+      status: 'active',
+      isInternal: true,
+      hasAccount: true,
+    ),
+  ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void _target(WidgetTester tester, Finder finder) {
@@ -117,6 +140,7 @@ void main() {
                 (ref) async => AppAccessState.ready,
               ),
               deviceServiceProvider.overrideWithValue(_Devices(onRegister)),
+              employeeServiceProvider.overrideWithValue(_Employees()),
               branchesProvider.overrideWith(
                 () => _Branches(
                   branches ??
