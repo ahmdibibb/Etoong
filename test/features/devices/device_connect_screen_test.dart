@@ -92,6 +92,7 @@ Future<_Harness> _pump(
   List<Branch>? branches,
   bool offline = false,
   bool pending = true,
+  bool requirePassword = false,
 }) async {
   tester.view.physicalSize = const Size(420, 900);
   tester.view.devicePixelRatio = 1;
@@ -110,7 +111,7 @@ Future<_Harness> _pump(
         path: '/device-connect',
         builder: (_, _) => const DeviceConnectScreen(),
       ),
-      for (final path in ['/dashboard', '/setup-complete', '/device-login'])
+      for (final path in ['/home', '/setup-complete', '/device-login'])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('at $path')),
@@ -131,7 +132,9 @@ Future<_Harness> _pump(
   );
   addTearDown(container.dispose);
   if (pending) {
-    container.read(deviceConnectProvider.notifier).start(setup: setup);
+    container
+        .read(deviceConnectProvider.notifier)
+        .start(setup: setup, requirePassword: requirePassword);
   }
 
   await tester.pumpWidget(
@@ -176,7 +179,29 @@ void main() {
     );
 
     expect(harness.devices.calls, 0);
-    expect(find.text('at /dashboard'), findsOneWidget);
+    expect(find.text('at /home'), findsOneWidget);
+  });
+
+  testWidgets('requirePassword selalu meminta kata sandi Pemilik (R1.b)', (
+    tester,
+  ) async {
+    final harness = await _pump(
+      tester,
+      setup: false,
+      requirePassword: true,
+      onRegister: _success,
+    );
+
+    expect(harness.devices.calls, 0);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'rahasia-pemilik');
+    await tester.tap(find.widgetWithText(FilledButton, 'Jadikan kasir outlet'));
+    await tester.pumpAndSettle();
+
+    expect(harness.devices.calls, 1);
+    expect(harness.devices.lastPassword, 'rahasia-pemilik');
+    expect(harness.auth.signedOut, isTrue);
+    expect(find.text('at /device-login'), findsOneWidget);
   });
 
   testWidgets('lebih dari satu cabang menanyakan cabang perangkat', (
@@ -267,9 +292,9 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Lewati untuk sekarang'));
+    await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
-    expect(find.text('at /dashboard'), findsOneWidget);
+    expect(find.text('at /home'), findsOneWidget);
   });
 
   testWidgets('galat lain memakai pesan aman dan punya jalan keluar', (
@@ -283,7 +308,7 @@ void main() {
     );
 
     expect(find.text('Terjadi kesalahan. Coba lagi.'), findsOneWidget);
-    await tester.tap(find.text('Lewati untuk sekarang'));
+    await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(find.text('at /setup-complete'), findsOneWidget);
   });

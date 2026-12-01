@@ -160,8 +160,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('layar-sukses-wizard'), findsOneWidget);
-      expect(container.read(deviceConnectProvider).pending, token == null);
-      expect(container.read(deviceConnectProvider).setup, token == null);
+      expect(container.read(deviceConnectProvider).pending, isFalse);
+      expect(container.read(deviceConnectProvider).setup, isFalse);
     });
   }
 }

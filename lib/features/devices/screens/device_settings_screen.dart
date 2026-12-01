@@ -19,6 +19,7 @@ import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import '../widgets/device_input_dialog.dart';
 import '../widgets/device_pairing_codes_section.dart';
+import '../widgets/make_cashier_device_action.dart';
 
 const _autoLockOptions = [0, 1, 2, 5, 10, 15];
 
@@ -81,11 +82,14 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
         automaticallyImplyLeading: false,
         title: const Text('Perangkat'),
         actions: [
-          IconButton(
-            tooltip: 'Daftarkan perangkat ini',
-            icon: const Icon(Icons.add_circle_outline_rounded),
-            onPressed: offline ? null : () => _register(context, ref),
-          ),
+          if (token.asData != null && token.asData?.value == null)
+            IconButton(
+              tooltip: 'Jadikan perangkat ini kasir outlet',
+              icon: const Icon(Icons.point_of_sale_outlined),
+              onPressed: offline
+                  ? null
+                  : () => startMakeCashierDeviceFlow(context, ref),
+            ),
         ],
       ),
       body: ListView(
@@ -239,42 +243,38 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                   ),
           ),
           if (pairingBranchId == null) pairingSection,
+          if (token.asData != null && token.asData?.value == null) ...[
+            const Divider(height: 32),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'HP Pemilik memakai sesi pemantau tanpa token. '
+                      'Jika perangkat ini akan ditinggal di outlet untuk kasir:',
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      icon: const Icon(Icons.point_of_sale_outlined),
+                      label: const Text('Jadikan perangkat ini kasir outlet'),
+                      onPressed: offline
+                          ? null
+                          : () => startMakeCashierDeviceFlow(context, ref),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
-  }
-
-  Future<void> _register(BuildContext context, WidgetRef ref) async {
-    final entered = await askDeviceInput(
-      context,
-      title: 'Nama perangkat',
-      action: 'Lanjut',
-      allowEmpty: true,
-    );
-    if (entered == null || !context.mounted) return;
-    final name = entered.isEmpty ? null : entered;
-    final password = await askDeviceInput(
-      context,
-      title: name == null ? 'Daftarkan perangkat' : 'Daftarkan $name',
-      action: 'Daftarkan',
-      password: true,
-    );
-    if (password == null || !context.mounted) return;
-
-    try {
-      final device = await ref
-          .read(deviceServiceProvider)
-          .registerDevice(name: name, password: password);
-      if (context.mounted) {
-        ref.invalidate(registeredDevicesProvider);
-        ref.invalidate(deviceTokenProvider);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Perangkat ${device.name} terdaftar.')),
-        );
-      }
-    } catch (error) {
-      if (context.mounted) _showError(context, error);
-    }
   }
 
   Future<void> _revoke(

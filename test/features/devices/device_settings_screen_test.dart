@@ -5,6 +5,7 @@ import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
+import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/auth_provider.dart';
@@ -18,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -190,6 +192,14 @@ class _Branches extends BranchesNotifier {
   ];
 }
 
+class _TeamList extends TeamListNotifier {
+  _TeamList(this.members);
+  final List<TeamMember> members;
+
+  @override
+  Future<List<TeamMember>> build() async => members;
+}
+
 Future<_Devices> _pump(
   WidgetTester tester, {
   String role = 'owner',
@@ -202,34 +212,65 @@ Future<_Devices> _pump(
   bool business = false,
   bool multiple = false,
   Object? settingsError,
+  List<TeamMember> team = const [],
+  bool withRouter = false,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        currentRoleProvider.overrideWithValue(role),
-        canProvider(Perm.storeSettings).overrideWithValue(canChangeSettings),
-        settingsProvider.overrideWith(() => _Settings(settingsError)),
-        isOfflineProvider.overrideWithValue(offline),
-        branchesProvider.overrideWith(() => _Branches(multiple: multiple)),
-        deviceServiceProvider.overrideWithValue(devices),
-        if (storage != null) deviceStorageProvider.overrideWithValue(storage),
-        deviceTokenProvider.overrideWith((_) async => storage?.token),
-        currentUserIdProvider.overrideWithValue('pemilik-uji'),
-        currentUserProvider.overrideWithValue(null),
-        profileProvider.overrideWith((_) async => null),
-        hasEmailMembersProvider.overrideWithValue(false),
-        cashRegisterStatusProvider.overrideWithValue(
-          const CashRegisterStatus(CashRegisterMode.closed),
-        ),
-        if (auth != null) authNotifierProvider.overrideWith(() => auth),
-        authorizedRegistersProvider.overrideWith((_) async => const []),
-      ],
-      child: MaterialApp(
-        home: business ? const SettingsScreen() : const DeviceSettingsScreen(),
-      ),
+  final overrides = [
+    currentRoleProvider.overrideWithValue(role),
+    canProvider(Perm.storeSettings).overrideWithValue(canChangeSettings),
+    settingsProvider.overrideWith(() => _Settings(settingsError)),
+    isOfflineProvider.overrideWithValue(offline),
+    branchesProvider.overrideWith(() => _Branches(multiple: multiple)),
+    deviceServiceProvider.overrideWithValue(devices),
+    if (storage != null) deviceStorageProvider.overrideWithValue(storage),
+    deviceTokenProvider.overrideWith((_) async => storage?.token),
+    teamListProvider.overrideWith(() => _TeamList(team)),
+    currentUserIdProvider.overrideWithValue('pemilik-uji'),
+    currentUserProvider.overrideWithValue(null),
+    profileProvider.overrideWith((_) async => null),
+    hasEmailMembersProvider.overrideWithValue(false),
+    cashRegisterStatusProvider.overrideWithValue(
+      const CashRegisterStatus(CashRegisterMode.closed),
     ),
-  );
+    if (auth != null) authNotifierProvider.overrideWith(() => auth),
+    authorizedRegistersProvider.overrideWith((_) async => const []),
+  ];
+  if (withRouter) {
+    final router = GoRouter(
+      initialLocation: '/settings/perangkat',
+      routes: [
+        GoRoute(
+          path: '/settings/perangkat',
+          builder: (_, _) => const DeviceSettingsScreen(),
+        ),
+        GoRoute(
+          path: '/device-connect',
+          builder: (_, _) => const Scaffold(body: Text('at /device-connect')),
+        ),
+        GoRoute(
+          path: '/settings/karyawan',
+          builder: (_, _) => const Scaffold(body: Text('at /settings/karyawan')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+  } else {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp(
+          home: business ? const SettingsScreen() : const DeviceSettingsScreen(),
+        ),
+      ),
+    );
+  }
   await tester.pumpAndSettle();
   return devices;
 }
@@ -464,32 +505,77 @@ void main() {
     expect(find.textContaining('10:35'), findsOneWidget);
   });
 
-  testWidgets('registration asks for a password and refreshes the list', (
+  testWidgets(
+    'Jadikan perangkat ini kasir outlet menolak jika belum ada karyawan non-Pemilik (R1.b)',
+    (tester) async {
+      await _pump(
+        tester,
+        withRouter: true,
+        team: const [
+          TeamMember(
+            employeeId: 'own',
+            userId: 'pemilik-uji',
+            name: 'Pemilik',
+            role: 'owner',
+            branchNames: ['Cabang Utama'],
+            branchIds: ['store'],
+            isActive: true,
+            status: 'active',
+            isInternal: false,
+            hasAccount: true,
+          ),
+        ],
+      );
+      final cta = find.text('Jadikan perangkat ini kasir outlet');
+      await tester.scrollUntilVisible(cta, 180);
+      await tester.ensureVisible(cta);
+      await tester.pumpAndSettle();
+      await tester.tap(cta);
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada karyawan'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Tambah karyawan'));
+      await tester.pumpAndSettle();
+      expect(find.text('at /settings/karyawan'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Jadikan perangkat ini kasir outlet masuk ke /device-connect bila karyawan siap (R1.b)',
+    (tester) async {
+      await _pump(
+        tester,
+        withRouter: true,
+        team: const [
+          TeamMember(
+            employeeId: 'emp-1',
+            userId: 'kasir-1',
+            name: 'Sari',
+            role: 'cashier',
+            branchNames: ['Cabang Utama'],
+            branchIds: ['store'],
+            isActive: true,
+            status: 'active',
+            isInternal: true,
+            hasAccount: true,
+          ),
+        ],
+      );
+      final cta = find.text('Jadikan perangkat ini kasir outlet');
+      await tester.scrollUntilVisible(cta, 180);
+      await tester.ensureVisible(cta);
+      await tester.pumpAndSettle();
+      await tester.tap(cta);
+      await tester.pumpAndSettle();
+      expect(find.text('at /device-connect'), findsOneWidget);
+    },
+  );
+
+  testWidgets('tombol kasir outlet disembunyikan saat perangkat sudah bertoken', (
     tester,
   ) async {
-    await _pump(tester);
-    await tester.tap(find.byTooltip('Daftarkan perangkat ini'));
-    await tester.pumpAndSettle();
-    await _fillDialog(tester, 'Kasir Belakang', 'Lanjut');
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).obscureText,
-      isTrue,
-    );
-    await _fillDialog(tester, 'password', 'Daftarkan');
-    expect(find.text('Kasir Belakang'), findsOneWidget);
-  });
-
-  testWidgets('nama kosong memakai nama otomatis dari server', (tester) async {
-    final service = await _pump(tester);
-    await tester.tap(find.byTooltip('Daftarkan perangkat ini'));
-    await tester.pumpAndSettle();
-    expect(find.text('Kosongkan untuk nama otomatis'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Lanjut'));
-    await tester.pumpAndSettle();
-    await _fillDialog(tester, 'password', 'Daftarkan');
-
-    expect(service.lastName, isNull);
-    expect(find.text('Perangkat 1 · Usaha Uji'), findsOneWidget);
+    await _pump(tester, storage: _Storage('dev-1'));
+    expect(find.text('Jadikan perangkat ini kasir outlet'), findsNothing);
+    expect(find.byTooltip('Jadikan perangkat ini kasir outlet'), findsNothing);
   });
 
   testWidgets('daftar menyebut cabang aktif', (tester) async {
@@ -544,14 +630,14 @@ void main() {
   ) async {
     await _pump(tester, role: 'manager');
     expect(find.text('Kasir Depan'), findsNothing);
-    expect(find.byTooltip('Daftarkan perangkat ini'), findsNothing);
+    expect(find.byTooltip('Jadikan perangkat ini kasir outlet'), findsNothing);
   });
 
   testWidgets('offline Owner cannot change registration', (tester) async {
     await _pump(tester, offline: true);
     final register = find.widgetWithIcon(
       IconButton,
-      Icons.add_circle_outline_rounded,
+      Icons.point_of_sale_outlined,
     );
     expect(tester.widget<IconButton>(register).onPressed, isNull);
   });

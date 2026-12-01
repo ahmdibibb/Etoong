@@ -530,6 +530,58 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
     child: const Text('Muat ulang'),
   );
 
+  Future<void> _unlinkOwnerDevice() async {
+    if (_forgettingDevice) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lepas perangkat ini?'),
+        content: const Text(
+          'Mode kasir outlet di perangkat ini akan dihentikan dan '
+          'Anda akan diarahkan ke layar masuk akun Pemilik (email).',
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Lepas & masuk email'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() {
+      _forgettingDevice = true;
+      _status = null;
+    });
+    final container = ProviderScope.containerOf(context);
+    try {
+      await container.read(deviceStorageProvider).clearToken();
+      container.invalidate(deviceTokenProvider);
+      if (mounted) GoRouter.maybeOf(context)?.go('/login');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _status = 'Tidak dapat melepas perangkat.');
+      }
+    } finally {
+      if (mounted) setState(() => _forgettingDevice = false);
+    }
+  }
+
+  Widget _ownerUnlinkButton() => TextButton(
+    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+    onPressed: _forgettingDevice ? null : _unlinkOwnerDevice,
+    child: const Text(
+      'Apakah Anda Pemilik? Lepas perangkat',
+      textAlign: TextAlign.center,
+    ),
+  );
+
   Widget _buildForm(
     List<DeviceEmployee> list,
     DateTime now, {
@@ -548,7 +600,16 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
             'Belum ada karyawan di cabang ini.',
             textAlign: TextAlign.center,
           ),
+          if (!_lockMode) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Pemilik tidak masuk lewat perangkat kasir. Tambah karyawan '
+              'dari HP Pemilik atau lepas perangkat ini.',
+              textAlign: TextAlign.center,
+            ),
+          ],
           _reloadButton(enabled: !refreshing),
+          if (!_lockMode) _ownerUnlinkButton(),
         ],
       );
     }
@@ -628,6 +689,10 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
           statusMessage: selected?.locked == true ? null : _status,
           onStatusShown: () => setState(() => _status = null),
         ),
+        if (!_lockMode) ...[
+          const SizedBox(height: 8),
+          _ownerUnlinkButton(),
+        ],
       ],
     );
   }
@@ -650,6 +715,10 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
             onPressed: onRetry ?? _reload,
             child: const Text('Coba lagi'),
           ),
+        if (!_lockMode) ...[
+          const SizedBox(height: 8),
+          _ownerUnlinkButton(),
+        ],
       ],
     );
   }

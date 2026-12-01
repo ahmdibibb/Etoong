@@ -9,6 +9,7 @@ class DeviceConnectState {
     this.pending = false,
     this.branchChosen = false,
     this.setup = false,
+    this.requirePassword = false,
   });
 
   final bool pending;
@@ -16,19 +17,27 @@ class DeviceConnectState {
 
   /// `true` bila dimulai dari persiapan sistem, bukan dari Masuk.
   final bool setup;
+
+  /// `true` bila dipicu dari aksi eksplisit "Jadikan perangkat ini kasir outlet".
+  final bool requirePassword;
 }
 
 class DeviceConnectNotifier extends Notifier<DeviceConnectState> {
   @override
   DeviceConnectState build() => const DeviceConnectState();
 
-  void start({required bool setup}) =>
-      state = DeviceConnectState(pending: true, setup: setup);
+  void start({required bool setup, bool requirePassword = false}) =>
+      state = DeviceConnectState(
+        pending: true,
+        setup: setup,
+        requirePassword: requirePassword,
+      );
 
   void markBranchChosen() => state = DeviceConnectState(
     pending: state.pending,
     branchChosen: true,
     setup: state.setup,
+    requirePassword: state.requirePassword,
   );
 
   void clear() => state = const DeviceConnectState();

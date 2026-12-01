@@ -74,6 +74,15 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
         return;
       }
     }
+    if (state.requirePassword) {
+      setState(() {
+        _phase = _Phase.password;
+        _errorText =
+            'Masukkan kata sandi Pemilik untuk menjadikan perangkat ini '
+            'kasir outlet ${_branchName()}.';
+      });
+      return;
+    }
     await _register();
   }
 
@@ -178,7 +187,16 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
     if (selected == null || !mounted) return;
     if (selected == current?.id) {
       ref.read(deviceConnectProvider.notifier).markBranchChosen();
-      await _register();
+      if (ref.read(deviceConnectProvider).requirePassword) {
+        setState(() {
+          _phase = _Phase.password;
+          _errorText =
+              'Masukkan kata sandi Pemilik untuk menjadikan perangkat ini '
+              'kasir outlet ${_branchName()}.';
+        });
+      } else {
+        await _register();
+      }
       return;
     }
 
@@ -203,7 +221,18 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
     final access = await ref.read(appAccessProvider.future);
     if (!mounted) return;
     setState(() => _busy = false);
-    if (access == AppAccessState.needsDeviceConnect) await _register();
+    if (access == AppAccessState.needsDeviceConnect) {
+      if (ref.read(deviceConnectProvider).requirePassword) {
+        setState(() {
+          _phase = _Phase.password;
+          _errorText =
+              'Masukkan kata sandi Pemilik untuk menjadikan perangkat ini '
+              'kasir outlet ${_branchName()}.';
+        });
+      } else {
+        await _register();
+      }
+    }
   }
 
   Future<void> _leave() async {
@@ -215,7 +244,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
       // Galat status akun sudah punya layarnya sendiri.
     }
     if (!mounted) return;
-    context.go(setup ? '/setup-complete' : '/dashboard');
+    context.go(setup ? '/setup-complete' : '/home');
   }
 
   @override
@@ -248,7 +277,9 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
                           const Icon(Icons.phonelink_lock_outlined, size: 56),
                           const SizedBox(height: 16),
                           Text(
-                            setup ? 'Sistem siap' : 'Hubungkan perangkat ini',
+                            setup
+                                ? 'Sistem siap'
+                                : 'Jadikan perangkat ini kasir outlet',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
@@ -260,14 +291,14 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
                               minimumSize: const Size(48, 48),
                             ),
                             onPressed: _leave,
-                            child: const Text('Lewati untuk sekarang'),
+                            child: const Text('Batal'),
                           ),
                           const Text(
-                            'Lewati bila HP ini dipakai untuk mengelola semua cabang.',
+                            'Bila HP ini dipakai untuk memantau semua outlet, tekan Batal.',
                             textAlign: TextAlign.center,
                           ),
                           const Text(
-                            'Perangkat ini bisa dihubungkan nanti di '
+                            'Perangkat ini bisa diubah kapan saja di '
                             'Pengaturan > Perangkat.',
                             textAlign: TextAlign.center,
                           ),
@@ -302,6 +333,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
           ),
         ];
       case _Phase.password:
+        final explicit = ref.read(deviceConnectProvider).requirePassword;
         return [
           Text(
             _errorText ?? 'Masuk ulang dengan kata sandi.',
@@ -327,7 +359,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
                     if (value.isEmpty) return;
                     _register(password: value);
                   },
-            child: const Text('Coba lagi'),
+            child: Text(explicit ? 'Jadikan kasir outlet' : 'Coba lagi'),
           ),
         ];
       case _Phase.error:

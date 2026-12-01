@@ -101,7 +101,7 @@ void main() {
                 path: '/device-connect',
                 builder: (_, _) => const DeviceConnectScreen(),
               ),
-              for (final path in ['/dashboard', '/setup-complete'])
+              for (final path in ['/home', '/setup-complete'])
                 GoRoute(
                   path: path,
                   builder: (_, _) => Scaffold(body: Text('at $path')),
@@ -160,15 +160,15 @@ void main() {
         );
         _target(
           tester,
-          find.widgetWithText(TextButton, 'Lewati untuk sekarang'),
+          find.widgetWithText(TextButton, 'Batal'),
         );
         expect(
-          find.text('Lewati bila HP ini dipakai untuk mengelola semua cabang.'),
+          find.text('Bila HP ini dipakai untuk memantau semua outlet, tekan Batal.'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull, reason: 'menghubungkan');
-        await tapVisible(find.text('Lewati untuk sekarang'));
-        expect(find.text('at /dashboard'), findsOneWidget);
+        await tapVisible(find.text('Batal'));
+        expect(find.text('at /home'), findsOneWidget);
 
         // Pilih cabang: pertanyaan, lalu lembar pilihan cabang.
         await pump(
@@ -191,8 +191,8 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'lembar cabang');
         await tester.tapAt(const Offset(4, 4));
         await tester.pumpAndSettle();
-        await tapVisible(find.text('Lewati untuk sekarang'));
-        expect(find.text('at /dashboard'), findsOneWidget);
+        await tapVisible(find.text('Batal'));
+        expect(find.text('at /home'), findsOneWidget);
 
         // Kata sandi: galat 42501 membuka isian kata sandi.
         await pump(
@@ -205,7 +205,7 @@ void main() {
         _target(tester, find.widgetWithText(FilledButton, 'Coba lagi'));
         _target(
           tester,
-          find.widgetWithText(TextButton, 'Lewati untuk sekarang'),
+          find.widgetWithText(TextButton, 'Batal'),
         );
         expect(tester.takeException(), isNull, reason: 'kata sandi');
 
@@ -230,7 +230,7 @@ void main() {
         );
         _target(
           tester,
-          find.widgetWithText(TextButton, 'Lewati untuk sekarang'),
+          find.widgetWithText(TextButton, 'Batal'),
         );
         expect(tester.takeException(), isNull, reason: 'offline');
       });

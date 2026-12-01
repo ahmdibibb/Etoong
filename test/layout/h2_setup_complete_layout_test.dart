@@ -36,13 +36,16 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
 
         expect(find.text('Sistem siap dipakai'), findsOneWidget);
-        final cta = find.widgetWithText(ElevatedButton, 'Lanjut ke dashboard');
+        final cta = find.widgetWithText(
+          ElevatedButton,
+          'Lanjut ke Ringkasan Usaha',
+        );
         expect(cta, findsOneWidget);
         final ctaSize = tester.getSize(cta);
         expect(ctaSize.width, greaterThanOrEqualTo(48));
         expect(ctaSize.height, greaterThanOrEqualTo(48));
         expect(tester.takeException(), isNull);
-        expect(navigated, ['/dashboard']);
+        expect(navigated, ['/home']);
       });
     }
   }

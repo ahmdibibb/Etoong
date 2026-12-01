@@ -115,6 +115,27 @@ void main() {
   });
 
   test(
+    'masuk email di HP tanpa token tidak memicu sambung perangkat otomatis (K44)',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(_Auth()),
+          deviceTokenProvider.overrideWith((ref) async => null),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        await container
+            .read(authNotifierProvider.notifier)
+            .signIn('owner@example.com', 'rahasia'),
+        isTrue,
+      );
+      expect(container.read(deviceConnectProvider).pending, isFalse);
+    },
+  );
+
+  test(
     'masuk email tidak menawarkan sambung saat token gagal dibaca',
     () async {
       final container = ProviderContainer(

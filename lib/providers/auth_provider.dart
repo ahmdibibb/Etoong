@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../features/devices/providers/device_connect_provider.dart';
-import '../features/devices/providers/device_providers.dart';
 import '../utils/app_error_message.dart';
 import '../services/auth_service.dart';
 import '../models/profile.dart';
@@ -64,20 +63,9 @@ class AuthNotifier extends Notifier<AsyncValue<void>> {
         );
       }
       state = const AsyncValue.data(null);
-      // Masuk dengan email pada perangkat yang belum terdaftar menawarkan
-      // sambung otomatis. Perangkat bertoken atau status yang gagal dibaca
-      // tidak boleh ditawari, agar sambung tidak menimpa pasangan lama.
-      final connect = ref.read(deviceConnectProvider.notifier);
-      try {
-        final hasDevice = await ref.read(deviceTokenProvider.future) != null;
-        if (hasDevice) {
-          connect.clear();
-        } else {
-          connect.start(setup: false);
-        }
-      } catch (_) {
-        connect.clear();
-      }
+      // HP Pemilik adalah perangkat pemantau tanpa token (K44):
+      // masuk dengan email tidak pernah memicu /device-connect otomatis.
+      ref.read(deviceConnectProvider.notifier).clear();
       _bumpAuthEpoch();
       return true;
     } catch (e, st) {

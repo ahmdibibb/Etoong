@@ -30,7 +30,7 @@ void main() {
     expect(navigations, isEmpty);
 
     await tester.pump(SetupCompleteScreen.autoRedirect);
-    expect(navigations, ['/dashboard']);
+    expect(navigations, ['/home']);
   });
 
   testWidgets('sentuhan membatalkan pengalihan otomatis', (tester) async {
@@ -46,10 +46,10 @@ void main() {
   testWidgets('tombol lanjut tersedia tanpa menunggu timer', (tester) async {
     final navigations = await _pump(tester);
 
-    await tester.tap(find.text('Lanjut ke dashboard'));
+    await tester.tap(find.text('Lanjut ke Ringkasan Usaha'));
     await tester.pumpAndSettle();
 
-    expect(navigations, ['/dashboard']);
+    expect(navigations, ['/home']);
   });
 
   testWidgets('tidak ada tombol perangkat atau lewati', (tester) async {

@@ -53,7 +53,7 @@ class _SetupCompleteScreenState extends ConsumerState<SetupCompleteScreen> {
     context.go(location);
   }
 
-  void _goToDashboard() => _goTo('/dashboard');
+  void _goToDashboard() => _goTo('/home');
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +108,7 @@ class _SetupCompleteScreenState extends ConsumerState<SetupCompleteScreen> {
                                   _cancelTimer();
                                   _goToDashboard();
                                 },
-                                child: const Text('Lanjut ke dashboard'),
+                                child: const Text('Lanjut ke Ringkasan Usaha'),
                               ),
                             ),
                             const SizedBox(height: 8),
