@@ -278,7 +278,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final workspace = resolveEffectiveWorkspace(
       role: role,
       cashierMode: cashierMode,
-      workspace: ref.watch(workspaceProvider),
+      readWorkspace: () => ref.watch(workspaceProvider),
     );
     final inPusat = isOwner && workspace == OwnerWorkspace.pusat;
 

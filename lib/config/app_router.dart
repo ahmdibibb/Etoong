@@ -145,7 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             workspace: resolveEffectiveWorkspace(
               role: access.role,
               cashierMode: ref.read(cashierModeProvider),
-              workspace: ref.read(workspaceProvider),
+              readWorkspace: () => ref.read(workspaceProvider),
             ),
           );
         },

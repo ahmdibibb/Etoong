@@ -19,7 +19,7 @@ class ReportFilterNotifier extends Notifier<ReportFilterState> {
     final workspace = resolveEffectiveWorkspace(
       role: ref.watch(currentRoleProvider),
       cashierMode: ref.watch(cashierModeProvider),
-      workspace: ref.watch(workspaceProvider),
+      readWorkspace: () => ref.watch(workspaceProvider),
     );
     return ReportFilterState(
       scope: workspace == OwnerWorkspace.pusat
@@ -36,7 +36,7 @@ class ReportFilterNotifier extends Notifier<ReportFilterState> {
     final workspace = resolveEffectiveWorkspace(
       role: ref.read(currentRoleProvider),
       cashierMode: ref.read(cashierModeProvider),
-      workspace: ref.read(workspaceProvider),
+      readWorkspace: () => ref.read(workspaceProvider),
     );
     state = ReportFilterState(
       period: state.period,

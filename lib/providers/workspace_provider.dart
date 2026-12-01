@@ -33,16 +33,18 @@ final workspaceProvider = NotifierProvider<WorkspaceNotifier, OwnerWorkspace>(
 
 /// Menghitung ruang kerja efektif tanpa menambah rantai `Provider -> Provider`
 /// ke [currentRoleProvider] / [cashierModeProvider] (mencegah invalidasi
-/// berantai di tengah fase build Riverpod 3).
+/// berantai di tengah fase build Riverpod 3). Parameter [readWorkspace] hanya
+/// dipanggil bila peran adalah Pemilik di luar mode kasir, sehingga jalur lain
+/// tidak ikut membaca `currentUserIdProvider` (Supabase) saat uji unit terisolasi.
 OwnerWorkspace resolveEffectiveWorkspace({
   required String role,
   required bool? cashierMode,
-  required OwnerWorkspace workspace,
+  required OwnerWorkspace Function() readWorkspace,
 }) {
   if (!isOwnerRole(role) || cashierMode == true) {
     return OwnerWorkspace.outlet;
   }
-  return workspace;
+  return readWorkspace();
 }
 
 /// Ruang kerja efektif untuk pemanggil tunggal yang tidak sudah menonton
@@ -51,6 +53,6 @@ final effectiveWorkspaceProvider = Provider<OwnerWorkspace>(
   (ref) => resolveEffectiveWorkspace(
     role: ref.watch(currentRoleProvider),
     cashierMode: ref.watch(cashierModeProvider),
-    workspace: ref.watch(workspaceProvider),
+    readWorkspace: () => ref.watch(workspaceProvider),
   ),
 );

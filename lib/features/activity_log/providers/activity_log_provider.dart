@@ -40,7 +40,7 @@ final activityLogScopeProvider = Provider.autoDispose<ActivityLogScope?>((ref) {
   final workspace = resolveEffectiveWorkspace(
     role: role,
     cashierMode: cashierMode,
-    workspace: ref.watch(workspaceProvider),
+    readWorkspace: () => ref.watch(workspaceProvider),
   );
 
   String? scopedStoreId;

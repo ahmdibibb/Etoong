@@ -28,7 +28,7 @@ class BranchEmployeeHeader extends ConsumerWidget {
     final workspace = resolveEffectiveWorkspace(
       role: role,
       cashierMode: cashierMode,
-      workspace: ref.watch(workspaceProvider),
+      readWorkspace: () => ref.watch(workspaceProvider),
     );
     final isOwnerPusat =
         isOwner && cashierMode != true && workspace == OwnerWorkspace.pusat;
