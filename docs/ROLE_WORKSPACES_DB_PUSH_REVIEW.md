@@ -41,7 +41,49 @@ Fase A mencakup C1–C5 dan D1–D3. Koreksi D1 menambah bagian 5 di migration y
 2. **Deploy Edge Function `create-employee`** (dan verifikasi penolakan `'staff'` serta pesan seragam `device-login`).
 3. **Build dan rilis aplikasi Flutter** yang memuat R1–R4.
 
-## Perintah Fase B persis (belum dijalankan di Fase A)
+## Bukti Fase B: terhenti di B1 (2 Desember 2026)
+
+PO memberi persetujuan di percakapan. Preflight baca-saja ke `yxqfxlcduvbfbfyrpvbg`
+gagal dengan HTTP 400 / SQLSTATE `42501`: `permission denied for function
+private_store_role_of`. Karena satu kueri mencakup hitungan sesi perangkat
+Pemilik, kueri itu tidak mengembalikan hasil. Jumlah sesi Pemilik belum diketahui.
+
+Kueri status baca-saja mengonfirmasi 44 migration, terakhir `20261205000000`,
+43 tabel publik, 221 nama fungsi publik, `get_business_overview(integer)` belum
+ada, dan `list_devices()` lama masih ada. `has_function_privilege` menunjukkan
+role kueri tidak punya `EXECUTE` pada helper tersebut.
+
+Kedua perintah hosted yang dijalankan adalah `supabase db query
+--remote=yxqfxlcduvbfbfyrpvbg --read-only -o json $q`, dengan `$q` masing-masing:
+
+```sql
+SELECT
+  (SELECT count(*)::int FROM supabase_migrations.schema_migrations) AS migrations,
+  (SELECT max(version) FROM supabase_migrations.schema_migrations) AS latest,
+  (SELECT count(DISTINCT p.proname)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public') AS public_function_names,
+  EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'get_business_overview') AS overview_exists,
+  (SELECT count(*)::int FROM public.registered_device_sessions s JOIN public.registered_devices d ON d.id = s.device_id WHERE s.revoked_at IS NULL AND public.private_store_role_of(d.store_id, s.user_id) = 'owner') AS active_owner_device_sessions,
+  (SELECT count(*)::int FROM public.stores WHERE name = 'QA Laci Bersama') AS permanent_qa_stores,
+  (SELECT count(*)::int FROM public.profiles p JOIN public.stores st ON st.id = p.store_id WHERE st.name = 'QA Laci Bersama') AS permanent_qa_profiles,
+  (SELECT count(*)::int FROM public.profiles p JOIN public.stores st ON st.id = p.store_id WHERE st.name = 'QA Laci Bersama' AND st.owner_id = p.id) AS permanent_qa_owner_in_store;
+```
+
+```sql
+SELECT
+  (SELECT count(*)::int FROM supabase_migrations.schema_migrations) AS migrations,
+  (SELECT max(version) FROM supabase_migrations.schema_migrations) AS latest,
+  (SELECT count(DISTINCT p.proname)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public') AS public_function_names,
+  (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public') AS public_tables,
+  to_regprocedure('public.get_business_overview(integer)') IS NOT NULL AS overview_exists,
+  to_regprocedure('public.list_devices()') IS NOT NULL AS old_list_devices_exists,
+  has_function_privilege(current_user, 'public.private_store_role_of(uuid,uuid)', 'EXECUTE') AS can_execute_role_helper;
+```
+
+B2–B7 belum dijalankan: belum ada backup, dry-run, push migration, deploy,
+smoke, regresi, atau rekonsiliasi. Tidak ada fixture baru dari paket ini.
+Build 6, instalasi, dan push Git belum dijalankan.
+
+## Rencana perintah Fase B yang belum dijalankan
 
 ### Tahap B1: Backup, preflight baca-saja, dan dry-run (harus tepat 1 migration)
 

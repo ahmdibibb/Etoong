@@ -2719,6 +2719,13 @@ Functions 95/95; `build:fresh` 60 sumber, 43 tabel dan 223 nama fungsi;
 | D1 | PGlite: daftar belum mengembalikan kolom outlet, buka blokir lintas cabang ditolak `P0002`, dan pesan penolakan berbeda. Setelah koreksi, tiga kasus baru lulus; pencabutan kedua di suite `phase2_16` kini memeriksa `42501` yang seragam. |
 | D2 | Widget: judul outlet belum tampil; logout pada klien terisolasi tidak terpanggil setelah aksi berhasil atau gagal. Setelah koreksi, aksi outlet nonaktif bagi akun memakai ID perangkatnya, C1 berhasil tanpa pindah cabang, dan logout hanya menutup sesi terisolasi. `device_pairing_code_entry_and_management_layout_test.dart`: 9/9 kombinasi dengan dua outlet, nama panjang, target menu dan dialog yang diuji ≥48 dp, tanpa overflow. |
 
+**Fase B terhenti di B1:** hitungan sesi perangkat Pemilik gagal dengan
+`42501` karena role kueri baca-saja tidak punya `EXECUTE` pada
+`private_store_role_of`. Kueri status mengonfirmasi 44 migration, terakhir
+`20261205000000`, 43 tabel/221 nama fungsi publik, dan Ringkasan Usaha belum ada
+di hosted. [Perintah dan hasil](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#bukti-fase-b-terhenti-di-b1-2-desember-2026).
+Belum ada mutasi hosted, build 6, atau uji perangkat.
+
 | Task | Ringkasan perubahan dan bukti | Skill |
 |---|---|---|
 | S1–S8 | `private_device_employees` & `private_device_login_subject` mengeluarkan peran `owner`; blok `DO` mencabut `registered_device_sessions` & `auth.sessions` milik Pemilik di perangkat outlet (idempoten); RPC `public.get_business_overview(p_days)` (`STABLE SECURITY DEFINER`) menghitung penjualan bersih, void tanggal void, laci terbuka/stale, dan stok menipis per cabang berizin `reports.view`; Edge `create-employee` menghapus `'staff'` dari `allowedRoles`. | `brainstorming`, `ponytail`, `test-driven-development` |
