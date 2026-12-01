@@ -1961,7 +1961,7 @@ target sentuh minimal 48 dp.
 | K | Kelancaran, ukuran, dan memori | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Gunakan aplikasi 10 menit. Catat kelancaran, ukuran aplikasi terpasang, dan `adb shell dumpsys meminfo com.etoong.etoong`. | Ketiga pengamatan tercatat untuk kedua perangkat. | | |
 | L | L1 tujuan masuk | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Masuk PIN sebagai Pemilik, Manajer, Kasir, Gudang, Staf; uji buka kunci dan akses Beranda. | Pemilik & Manajer ke Beranda dengan tombol “Buka Kasir POS”; Kasir ke POS; Gudang & Staf ke Produk. Buka kunci mempertahankan rute. Menu Beranda tetap bisa dibuka Kasir. | | |
 | M | L1 header | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Periksa strip di Beranda, POS, Produk, Laporan, Pengaturan; ketuk gembok dan cek nama panjang pada font terbesar. | Strip “Nama cabang - Nama karyawan” dan gembok tampil di semua layar utama; gembok mengunci; nama panjang terpotong rapi di HP font terbesar; tidak ada gembok ganda di POS. | | |
-| N | L1 mode kasir dan mode pemilik | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Di tablet bertoken cek drawer dan `/branches`. Di HP Pemilik tekan “Lewati untuk sekarang” di “Hubungkan perangkat ini”, cek menu Cabang dan ketuk nama cabang di header. | Di tablet bertoken tidak ada menu Cabang, blok Cabang aktif, atau akses `/branches`. Di HP Pemilik mode pemilik, menu Cabang ada dan nama cabang di header membuka halaman Cabang. | | |
+| N | Mode kasir dan mode pemilik (K35 final) | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Di perangkat bertoken, cek drawer dan `/branches` sebagai Pemilik, Manajer, dan Kasir. Di HP tanpa token, masuk sebagai Pemilik dan pilih “Lewati untuk sekarang” di “Hubungkan perangkat ini”. | Pemilik melihat menu Cabang dan dapat membuka halaman Cabang, baik dengan maupun tanpa token. Pada perangkat bertoken, Manajer dan Kasir tidak melihat menu Cabang atau blok Cabang aktif; `/branches` dialihkan ke tujuan awal peran. | | |
 | O | H5 kode pasang | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Pemilik buat kode di Pengaturan › Perangkat (kata sandi); di perangkat lain pilih “Punya kode pasang?” dan masukkan kode; uji kode terpakai dan kode dicabut. | Kode muncul sekali; perangkat terhubung dan masuk ke Pilih Karyawan + PIN; kode yang sudah dipakai atau dicabut ditolak. | | |
 | P | H6a Kasir dua cabang | Xiaomi + Pixel Tablet (2 cabang berbeda) | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Tugaskan Kasir ke dua cabang; Kasir masuk PIN di perangkat cabang A lalu perangkat cabang B; lalu cabut akses salah satu cabang. | Sesi di A terputus saat masuk di B (K24); akses ke cabang yang dicabut hilang (K25). | | |
 | Q | H6b wizard cabang | Xiaomi (mode pemilik) + Pixel Tablet | HP portrait / tablet landscape × 3 font (normal, besar, terbesar) | Pemilik buat cabang baru lewat wizard 3 langkah, salin produk dari cabang lain, centang karyawan, lalu ketuk “Pasang tablet”; uji juga putus jaringan saat salin katalog lalu coba lagi. | Produk tersalin dengan stok mulai 0; karyawan tertugaskan; “Pasang tablet” membuka kode pasang cabang baru; gagal salin dapat dicoba lagi. | | |
@@ -1970,18 +1970,64 @@ target sentuh minimal 48 dp.
 #### Putaran 2 (build 4)
 
 Build 4 terpasang di Xiaomi (`versionCode` 2004, ARM64) pada 1 Desember 2026.
-ADB mengonfirmasi versi terpasang; hasil UAT perangkat masih menunggu PO.
-Skenario B, G, I, J, K, O, dan Q dari daftar di atas tetap wajib. Ulangi S, V,
-W, dan X di Pixel Tablet setelah emulator pulih.
+ADB mengonfirmasi versi terpasang. Tabel ini mencatat hasil yang dilaporkan PO.
+Hasil I belum dilaporkan.
 
 | Skenario | Perangkat | Kombinasi | Langkah | Hasil yang diharapkan | Hasil PO | Catatan |
 |---|---|---|---|---|---|---|
-| S: Layar hitam saat ganti karyawan | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ganti Pemilik, Manajer, dan Kasir sedikitnya 10 kali melalui layar kunci dan Keluar Kasir. Uji kedua pilihan pengingat PIN bawaan: **Ganti** dan **Nanti**. | Layar tidak pernah hitam. Setelah pengingat selesai, Pemilik dan Manajer masuk ke Beranda; Kasir masuk ke POS. | | Uji ulang bug L1.T8. |
-| T: Daftar dengan WhatsApp | Xiaomi | HP portrait × 3 font | Daftar dengan nomor `08…`, `+62…`, lalu nomor salah format. Periksa field Nama Lengkap dan teks persetujuan syarat serta privasi. | Nomor valid tersimpan; nomor salah ditolak. Tidak ada pengisian Nama Lengkap kedua atau tautan pada teks persetujuan. | | L3.T3 menunggu teks dan URL dari PO. |
-| U: Keranjang dan daftar produk | Xiaomi | HP portrait × 3 font | Isi keranjang, lalu pindah POS → Beranda → Produk → POS. Amati daftar produk saat dibuka kembali. | Isi keranjang tetap. Daftar produk tampil segera tanpa berkedip. | | Regresi L1.T8. |
-| V: Pemilik di perangkat bertoken | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Di perangkat bertoken, masuk sebagai Pemilik, buka menu Cabang dan wizard buat cabang, lalu pilih **Gunakan cabang** untuk cabang selain cabang perangkat. Di perangkat yang sama, masuk sebagai Manajer dan Kasir. | Pemilik bisa memakai menu dan wizard Cabang serta berpindah cabang. Header menampilkan **Bukan cabang perangkat**. Manajer dan Kasir tidak melihat menu Cabang. | | Uji ulang N dan P untuk akses Pemilik (K35 final). |
-| W: Kartu Laci terbuka | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Dengan laci terbuka, bandingkan Beranda Pemilik, Manajer, dan Kasir. Jika ada shift dari hari sebelumnya, cek penandanya. Tutup semua laci dan buka kembali Beranda. | Pemilik dan Manajer melihat kartu per cabang berizin dengan tautan **Tutup Kasir**, tanpa nominal. Shift dari hari sebelumnya ditandai bila ada. Kasir tidak melihat kartu; kartu hilang setelah semua laci ditutup. | | L2. |
-| X: Log Aktivitas | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Buka dan tutup laci, tambah karyawan, ganti PIN, dan void transaksi. Cek menu tiap peran serta entri yang memakai PIN bawaan. Coba filter keenam kelompok, cabang, dan pelaku. Uji muat lagi dengan lebih dari 50 entri, hasil kosong, dan mode offline. | Menu tampil untuk Pemilik dan Manajer; Kasir tidak melihatnya. Aksi tampil dengan nama pelaku dan badge **PIN bawaan** bila relevan. JSON, PIN, kode, dan email tidak tampil. Keenam kelompok, termasuk **Lainnya**, serta filter cabang dan pelaku bekerja. Halaman berikutnya dapat dimuat setelah 50 entri. Kondisi kosong dan offline tampil jelas. | | L4. |
+| B: Detail karyawan | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ikuti skenario B di atas. | Detail, NIP, dan izin Manajer sesuai skenario. | Lulus | |
+| G: Kunci otomatis | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ikuti skenario G di atas. | Kunci otomatis tersimpan dan PIN sendiri membuka layar. | Tidak lulus di Xiaomi; lulus di tablet | K24 mencabut sesi saat akun masuk PIN di cabang lain (F1). Waktu pencabutan belum diperiksa di hosted. |
+| I: Tata letak | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ikuti skenario I di atas. | Layar terbaca tanpa overflow; target sentuh ≥ 48 dp. | Belum dilaporkan | |
+| J: Waktu masuk POS | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ikuti skenario J di atas. | Lima waktu masuk tercatat. | Pembatasan tidak muncul; waktu belum dicatat | Uji ulang. |
+| K: Kelancaran, ukuran, dan memori | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ikuti skenario K di atas. | Ketiga pengamatan tercatat. | Lulus | |
+| O: Kode pasang | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ikuti skenario O di atas. | Perangkat baru menemukan pintu masuk, menerima kode aktif, dan menolak kode yang sudah dipakai atau dicabut. | Ragu | Pintu masuk kode tidak ditemukan (F6). |
+| Q: Wizard cabang | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ikuti skenario Q di atas. | Salin produk, penugasan, dan pasang perangkat sesuai skenario. | Lulus | |
+| S: Layar hitam saat ganti karyawan | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Ganti Pemilik, Manajer, dan Kasir sedikitnya 10 kali melalui layar kunci dan Keluar Kasir. Uji kedua pilihan pengingat PIN bawaan: **Ganti** dan **Nanti**. | Layar tidak pernah hitam. Setelah pengingat selesai, Pemilik dan Manajer masuk ke Beranda; Kasir masuk ke POS. | Lulus | Uji ulang bug L1.T8. |
+| T: Daftar dengan WhatsApp | Xiaomi | HP portrait × 3 font | Daftar dengan nomor `08…`, `+62…`, lalu nomor salah format. Periksa field Nama Lengkap dan teks persetujuan syarat serta privasi. | Nomor valid tersimpan; nomor salah ditolak. Tidak ada pengisian Nama Lengkap kedua atau tautan pada teks persetujuan. | Ragu | Diblokir batas pengiriman email Supabase Auth (F7, uji ulang). L3.T3 menunggu teks dan URL dari PO. |
+| U: Keranjang dan daftar produk | Xiaomi | HP portrait × 3 font | Isi keranjang, lalu pindah POS → Beranda → Produk → POS. Amati daftar produk saat dibuka kembali. | Isi keranjang tetap. Daftar produk tampil segera tanpa berkedip. | Lulus | Regresi L1.T8. |
+| V: Pemilik di perangkat bertoken | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Di perangkat bertoken, masuk sebagai Pemilik, buka menu Cabang dan wizard buat cabang, lalu pilih **Gunakan cabang** untuk cabang selain cabang perangkat. Di perangkat yang sama, masuk sebagai Manajer dan Kasir. | Pemilik bisa memakai menu dan wizard Cabang serta berpindah cabang. Header menampilkan **Bukan cabang perangkat**. Manajer dan Kasir tidak melihat menu Cabang. | Lulus dengan catatan | Identitas cabang di layar PIN perlu diperjelas (F4). |
+| W: Kartu Laci terbuka | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Dengan laci terbuka, bandingkan Beranda Pemilik, Manajer, dan Kasir. Jika ada shift dari hari sebelumnya, cek penandanya. Tutup semua laci dan buka kembali Beranda. | Pemilik dan Manajer melihat kartu per cabang berizin dengan tautan **Tutup Kasir**, tanpa nominal. Shift dari hari sebelumnya ditandai bila ada. Kasir tidak melihat kartu; kartu hilang setelah semua laci ditutup. | Ragu | Status laci berkontradiksi di tablet (F2). |
+| X: Log Aktivitas | Xiaomi + Pixel Tablet | HP portrait / tablet landscape × 3 font | Buka dan tutup laci, tambah karyawan, ganti PIN, dan void transaksi. Cek menu tiap peran serta entri yang memakai PIN bawaan. Coba filter keenam kelompok, cabang, dan pelaku. Uji muat lagi dengan lebih dari 50 entri, hasil kosong, dan mode offline. | Menu tampil untuk Pemilik dan Manajer; Kasir tidak melihatnya. Aksi tampil dengan nama pelaku dan badge **PIN bawaan** bila relevan. JSON, PIN, kode, dan email tidak tampil. Keenam kelompok, termasuk **Lainnya**, serta filter cabang dan pelaku bekerja. Halaman berikutnya dapat dimuat setelah 50 entri. Kondisi kosong dan offline tampil jelas. | Lulus dengan catatan | PIN pelaku saat tambah karyawan perlu dipindahkan ke saat Simpan (F5). |
+| Grafik minus | Beranda HP/tablet dan Laporan | HP portrait / tablet landscape × 3 font | Batalkan transaksi dari hari sebelumnya sehingga penjualan bersih tanggal pembatalan negatif. | Grafik memasukkan nilai minus dan kartu hari ini menjelaskan pembatalan. | Temuan | Skala grafik berhenti di nol dan kartu belum menjelaskan pembatalan (F3). |
+
+#### Putaran 3 (build 5)
+
+Status UAT: belum diuji di perangkat. Gunakan Xiaomi portrait dan Pixel Tablet
+landscape; ulangi untuk tiga skala teks (1,0; 1,5; 2,0) bila terkait tampilan.
+
+| Skenario | Uji ulang | Kondisi lulus | Hasil PO |
+|---|---|---|---|
+| G (F1) | Pemilik masuk PIN di cabang A lalu B. Di A, ubah kunci otomatis atau lakukan aksi tulis, lalu masukkan PIN sendiri. Ulangi dengan perangkat yang memang dicabut. | A terkunci dengan penjelasan. PIN benar membuat sesi baru dengan token perangkat yang sama. Bila daftar karyawan mengonfirmasi perangkat dicabut, kembali ke Masuk dengan email. | |
+| W (F2) | Perangkat B melihat laci belum dibuka, A membuka laci dengan akun lain, lalu B menarik untuk menyegarkan. Ulangi setelah membuka ulang Beranda dan kembali dari latar belakang. | Status di B selaras: nama pembuka tampil, tidak ada aksi Buka Kasir untuk laci itu, Tutup Kasir hanya berizin; nominal mengikuti izin lama. | |
+| V (F4) | Pasang perangkat pada cabang bernama panjang dan lihat layar masuk PIN dan kunci, termasuk setelah Pemilik berpindah cabang aktif. | Label Cabang dan nama cabang perangkat tampil; nama usaha tidak tampil. Akses Pemilik tetap mengikuti K35 final. | |
+| X (F5) | Tambah karyawan, ketuk Simpan, batalkan konfirmasi PIN, lalu simpan lagi dengan PIN benar. Ubah data karyawan yang sudah ada. | Batal mempertahankan isian; PIN saat Simpan mengizinkan penyimpanan. Ubah data tidak meminta PIN baru; PIN awal karyawan tetap seperti sebelumnya. | |
+| O (F6) | Buat kode, baca dialog dan teks Bagikan, lalu dari layar Masuk perangkat lain gunakan **Punya kode pasang?**. | Tiga langkah dan catatan pelepasan terbaca. Tautan membuka layar isi kode; kode aktif dapat dipakai sekali. | |
+| T (F7) | Setelah kuota tersedia, ulangi daftar WhatsApp dan kirim ulang konfirmasi. Catat waktu jika Supabase menolak karena batas email atau permintaan. | Daftar valid berhasil ketika kuota tersedia; bila muncul pembatasan, pesan membedakan batas email dan percobaan dari jaringan. | |
+| J | Catat lima waktu dari digit PIN keenam sampai POS siap pada tiap perangkat; catat jam bila muncul pembatasan. | Lima waktu per perangkat tercatat, dengan kondisi jaringan. | |
+| Grafik minus (F3) | Pada hari tanpa penjualan, void transaksi Rp 75.000 dari hari sebelumnya dan bandingkan grafik Beranda serta Laporan. | Void masuk pada tanggal void. Nilai minus berada di bawah garis nol, tooltip bertanda minus, dan kartu hari ini menjelaskan pembatalan. | |
+
+Gate lokal sebelum build 5:
+
+| Pemeriksaan | Baseline | Hasil |
+|---|---|---|
+| `flutter analyze` | 0 masalah | 0 masalah |
+| `flutter test` via Git Bash (`npm test`) | 1.954 lulus, 18 dilewati | 2.012 lulus, 18 dilewati |
+| `npm --prefix supabase/tests run test:pglite` | 649/649 | 649/649 |
+| `npm run test:functions` | 94/94 | 94/94 |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel/222 fungsi | 43 tabel/222 fungsi |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `git diff --check` | Exit 0 | Exit 0 |
+
+APK build 5 dibuat lokal, tanpa pemasangan. Di `build/app/outputs/flutter-apk/`:
+
+| Berkas | Ukuran | `versionCode` | SHA-256 |
+|---|---|---|---|
+| `app-arm64-v8a-release.apk` | 28.775.281 byte (27,44 MiB) | 2005 | `f2635976e1d97f784fce57fc54f3a8797c1eaeff4c837005f3b792a4c045335a` |
+| `app-armeabi-v7a-release.apk` | 27.052.731 byte (25,80 MiB) | 1005 | `158a8b33efa4a15bca91c8f68508cd778b7fb26f60d9600f02bd5d7e8eb64704` |
+| `app-x86_64-release.apk` | 30.374.466 byte (28,97 MiB) | 4005 | `9d7670b1d51a4b935e02ae7c6739791b512b607b05ad5dc3bf0ad9879e7a25ff` |
+
+`apksigner` memverifikasi ketiganya dengan SHA-256 sertifikat
+`001dd61d86fc207ad316ba0e60e69a524e4d8a0f1ac26ee6142be4e3469ed92e`.
 
 ### Temuan kosmetik build
 

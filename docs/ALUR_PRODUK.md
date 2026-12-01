@@ -201,7 +201,7 @@ Kesimpulan:
 
 **Perubahan:**
 - Owner masuk daftar karyawan otomatis saat setup dengan PIN 123456.
-- Form tambah karyawan: PIN awal opsional dengan default 123456. Sekarang wajib diisi lewat PIN pad, ditambah PIN aktor.
+- Form tambah karyawan: PIN awal opsional dengan default 123456 atau **Pakai PIN lain**. Saat Simpan valid, pelaku memasukkan PIN sendiri pada **Konfirmasi dengan PIN Anda** (K42).
 - Server: `must_change_pin` tidak dinyalakan untuk PIN awal, baik PIN bawaan maupun PIN yang diketik Owner (D9, K1). Reset kembali ke 123456 dan menyalakan `must_change_pin` (D9c). Aturan PIN lemah berlaku saat pengguna memilih PIN baru. Penanda PIN bawaan dipakai untuk pengingat (a) dan log (c).
 
 ### 3.5 Masuk dengan PIN, kunci layar, dan ganti karyawan
@@ -213,16 +213,19 @@ Pilih Karyawan + PIN yang sama. Diimplementasi lokal (H3R-e, Fase A).
 |---|---|---|
 | Buka layar masuk | Karyawan terakhir yang berhasil masuk, bila masih ada di daftar | Buka sesi atas nama karyawan terpilih |
 | Kunci manual, kunci otomatis, atau sesi dipulihkan (K15) | Karyawan yang sedang aktif | PIN sendiri kembali ke layar terakhir dengan keranjang tetap. PIN karyawan lain membuka sesi baru. |
+| Sesi dicabut saat akun masuk di cabang lain (K24, K40) | Karyawan yang sedang aktif | PIN sendiri membuat sesi baru melalui `device-login`; token perangkat tetap ada. |
 | Setelah Keluar Kasir | Karyawan terakhir, dapat diganti dari dropdown | Masuk sebagai orang yang dipilih |
 | Kunci sesi email tanpa token | Hanya pengguna aktif, sudah terpilih | Kembali ke layar terakhir dengan keranjang tetap |
 
 Aturan:
-- Buka kunci memakai `verify_my_pin`; ganti karyawan memakai `device-login`. Keduanya butuh koneksi. Saat offline, PIN pad tetap tampil dalam keadaan nonaktif dan menjelaskan alasannya. Buka kunci offline masuk PK-09.
+- Buka kunci sesi yang masih aktif memakai `verify_my_pin`; pemulihan sesi yang dicabut dan ganti karyawan memakai `device-login`. Keduanya butuh koneksi. Saat offline, PIN pad tetap tampil dalam keadaan nonaktif dan menjelaskan alasannya. Buka kunci offline masuk PK-09.
 - **Kunci layar** tidak menutup laci. Untuk kembali ke sesi yang sama, masukkan PIN orang yang sedang masuk.
 - Untuk ganti karyawan, pilih nama lain dari dropdown dan masukkan PIN orang itu. Saat login berhasil, sesi lama berakhir dan laci tetap terbuka. Pengguna berikutnya hanya dapat memakai laci itu setelah laci ditutup sesuai izin dan dibuka atas namanya.
 - PIN terkirim saat digit keenam. Bila PIN salah, isian kosong dan bisa diketik lagi. Akun terkunci menampilkan “Terkunci. Coba lagi dalam mm:ss.” Daftar dimuat ulang saat waktu habis. PIN pad aktif setelah server menyatakan akun bisa masuk. Bila server tidak mengirim batas waktu, tampilkan “Terkunci. Coba lagi beberapa saat lagi.”
 - Saat aplikasi dibuka kembali, sesi yang dipulihkan di perangkat bertoken langsung terkunci (K15). Jika sesi belum dapat diperiksa, layar tetap tertutup dan pengguna bisa mencoba lagi. Kunci otomatis saat diam tetap tidak berjalan ketika offline.
-- Saat terkunci tidak ada AppBar “Masuk”, tombol kembali, atau tombol “Ganti pengguna”. Back Android tidak melewati kunci. Jika sesi perangkat dicabut, aplikasi membersihkan token dan kembali ke layar masuk email.
+- Saat terkunci tidak ada AppBar “Masuk”, tombol kembali, atau tombol “Ganti pengguna”. Back Android tidak melewati kunci.
+- K24 berlaku untuk semua peran, termasuk Pemilik. Saat aplikasi mendeteksi sesi perangkat dicabut, layar terkunci dan menjelaskan bahwa akun masuk di perangkat cabang lain. PIN sendiri membuka sesi baru tanpa menghapus token (K40). Token dibuang dan aplikasi kembali ke Masuk dengan email hanya jika perangkatnya sendiri tidak lagi sah.
+- Layar masuk PIN dan layar kunci menampilkan label **Cabang** dan nama cabang perangkat, atau **Etoong** bila nama cabang belum tersedia (K39).
 - Lima PIN salah: orang itu terkunci 15 menit (sudah ada).
 - Masuk dengan email tetap tersedia untuk pemulihan atau perangkat baru dari Selamat datang, bukan dari layar masuk PIN atau layar kunci.
 
