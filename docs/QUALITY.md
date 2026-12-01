@@ -2029,6 +2029,21 @@ APK build 5 dibuat lokal, tanpa pemasangan. Di `build/app/outputs/flutter-apk/`:
 `apksigner` memverifikasi ketiganya dengan SHA-256 sertifikat
 `001dd61d86fc207ad316ba0e60e69a524e4d8a0f1ac26ee6142be4e3469ed92e`.
 
+### Gerbang hosted PK-04a (1 Desember 2026)
+
+Satu-satunya akses hosted sebelum Putaran 3. Approval PO tertulis:
+`menyetujui test:hosted:pk04a ke yxqfxlcduvbfbfyrpvbg dengan APPROVE_SMOKE_TULIS=1 dan cleanup-nya.`
+
+- Jam Jakarta mulai 15:28:51, selesai 15:29:03 WIB (dalam jendela 07:00-23:30).
+- Preflight baca-saja: `schema_migrations` 44 baris, versi terakhir `20261205000000`.
+- `npm --prefix supabase/tests run test:hosted:pk04a` dengan `APPROVE_SMOKE_TULIS=1`:
+  **10/10 lulus**, exit 0, `runId` `mx4fqqgs2de356`.
+- Cleanup berjalan di blok `finally` skrip. Verifikasi baca-saja pasca-smoke:
+  0 user `qa_pk04a_%`, 0 store, 0 organization, 0 produk, dan 0 entri audit
+  `product.price_changed`/`store.settings_updated` dalam satu jam terakhir.
+- Tidak ada `db push`, deploy, perubahan secret/Auth, `pk06b`, atau SQL tulis
+  di luar cleanup skrip.
+
 ### Temuan kosmetik build
 
 - Flutter memperingatkan aset font `packages/cupertino_icons/CupertinoIcons`
