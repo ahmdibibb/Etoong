@@ -10,9 +10,11 @@ import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../business_onboarding/providers/business_onboarding_provider.dart';
+import '../../employees/services/employee_service.dart';
 import '../models/device_models.dart';
 import '../providers/device_connect_provider.dart';
 import '../providers/device_providers.dart';
+import '../widgets/make_cashier_device_action.dart';
 
 enum _Phase { connecting, choice, password, error }
 
@@ -111,6 +113,27 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
       _errorText = null;
     });
     try {
+      final branches = await ref.read(branchesProvider.future);
+      final targetStoreId =
+          branches.where((branch) => branch.isCurrent).firstOrNull?.id ??
+          ref.read(businessOnboardingProvider).value?.storeId;
+      if (targetStoreId != null && targetStoreId.isNotEmpty) {
+        final team = await ref
+            .read(employeeServiceProvider)
+            .listTeam(targetStoreId);
+        if (!mounted) return;
+        if (!hasEligibleOutletEmployee(team)) {
+          setState(() {
+            _busy = false;
+            _phase = _Phase.password;
+            _errorText =
+                'Cabang ini belum memiliki karyawan aktif non-Pemilik.';
+          });
+          final goTeam = await showNoEligibleEmployeeDialog(context);
+          if (goTeam && mounted) context.push('/settings/karyawan');
+          return;
+        }
+      }
       await ref.read(deviceServiceProvider).registerDevice(password: password);
       if (!mounted) return;
       final storage = ref.read(deviceStorageProvider);
@@ -299,7 +322,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
                           ),
                           const Text(
                             'Perangkat ini bisa diubah kapan saja di '
-                            'Pengaturan > Perangkat.',
+                            'Pengaturan › Perangkat & kode pasang.',
                             textAlign: TextAlign.center,
                           ),
                         ],

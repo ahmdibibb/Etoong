@@ -15,6 +15,7 @@ import '../../../utils/responsive.dart';
 import '../../lock/providers/lock_provider.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
+import '../services/device_service.dart';
 import '../../pin/providers/pin_providers.dart';
 import '../../pin/widgets/pin_pad.dart';
 
@@ -508,6 +509,7 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
             pinIsDefault: current.pinIsDefault,
           )
         : current;
+    final sessionEnded = ref.watch(deviceSessionEndedProvider);
     final list = [
       if (fromRoster == null) active,
       for (final employee in employees)
@@ -521,6 +523,11 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
       current: active,
       canReload: hasRoster,
       rosterError: hasRoster ? roster.error : null,
+      showLockOwnerUnlink:
+          sessionEnded &&
+          hasRoster &&
+          roster.asData?.value != null &&
+          fromRoster == null,
     );
   }
 
@@ -532,41 +539,59 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
 
   Future<void> _unlinkOwnerDevice() async {
     if (_forgettingDevice) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Lepas perangkat ini?'),
-        content: const Text(
-          'Mode kasir outlet di perangkat ini akan dihentikan dan '
-          'Anda akan diarahkan ke layar masuk akun Pemilik (email).',
-        ),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Lepas & masuk email'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !mounted) return;
+    if (ref.read(isOfflineProvider)) {
+      setState(() {
+        _status = 'Sambungkan internet untuk melepas perangkat.';
+      });
+      return;
+    }
     setState(() {
       _forgettingDevice = true;
       _status = null;
     });
     final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final router = GoRouter.maybeOf(context);
+    final onUnlocked = widget.onUnlocked;
+    final storeId = ref.read(deviceRosterProvider).asData?.value.storeId;
     try {
-      await container.read(deviceStorageProvider).clearToken();
+      final outcome = await showDialog<
+          ({OwnerUnlinkResult result, bool signedIn})>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _OwnerUnlinkDialog(
+          onSubmit: (email, password) async {
+            final unlinkResult = await container
+                .read(deviceServiceProvider)
+                .unlinkDeviceAsOwner(
+                  email: email,
+                  password: password,
+                  expectedStoreId: storeId,
+                );
+            final signedIn = await container
+                .read(authNotifierProvider.notifier)
+                .signIn(email, password);
+            return (result: unlinkResult, signedIn: signedIn);
+          },
+        ),
+      );
+      if (outcome == null) return;
       container.invalidate(deviceTokenProvider);
-      if (mounted) GoRouter.maybeOf(context)?.go('/login');
-    } catch (_) {
-      if (mounted) {
-        setState(() => _status = 'Tidak dapat melepas perangkat.');
+      container.invalidate(deviceRosterProvider);
+      if (outcome.result == OwnerUnlinkResult.revokedLocallyOnly) {
+        messenger?.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Cabut juga perangkat ini dari daftar di Pengaturan › Perangkat & kode pasang.',
+            ),
+          ),
+        );
+      }
+      if (onUnlocked != null) onUnlocked();
+      if (outcome.signedIn) {
+        router?.go('/business');
+      } else {
+        router?.go('/login');
       }
     } finally {
       if (mounted) setState(() => _forgettingDevice = false);
@@ -577,7 +602,7 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
     style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
     onPressed: _forgettingDevice ? null : _unlinkOwnerDevice,
     child: const Text(
-      'Apakah Anda Pemilik? Lepas perangkat',
+      'Lepaskan perangkat ini (Pemilik)',
       textAlign: TextAlign.center,
     ),
   );
@@ -590,7 +615,9 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
     DeviceEmployee? current,
     bool canReload = true,
     Object? rosterError,
+    bool showLockOwnerUnlink = false,
   }) {
+    final showOwnerUnlink = !_lockMode || showLockOwnerUnlink;
     final selected =
         list.where((e) => e.employeeId == _selectedId).firstOrNull ?? current;
     if (list.isEmpty && !offline) {
@@ -689,7 +716,7 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
           statusMessage: selected?.locked == true ? null : _status,
           onStatusShown: () => setState(() => _status = null),
         ),
-        if (!_lockMode) ...[
+        if (showOwnerUnlink) ...[
           const SizedBox(height: 8),
           _ownerUnlinkButton(),
         ],
@@ -843,4 +870,154 @@ class _EmployeePickerState extends State<_EmployeePicker> {
       );
     },
   );
+}
+
+final _ownerEmailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+class _OwnerUnlinkDialog extends StatefulWidget {
+  const _OwnerUnlinkDialog({required this.onSubmit});
+
+  final Future<({OwnerUnlinkResult result, bool signedIn})> Function(
+    String email,
+    String password,
+  )
+  onSubmit;
+
+  @override
+  State<_OwnerUnlinkDialog> createState() => _OwnerUnlinkDialogState();
+}
+
+class _OwnerUnlinkDialogState extends State<_OwnerUnlinkDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _submitting = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    if (_formKey.currentState?.validate() != true) return;
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    try {
+      final result = await widget.onSubmit(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
+      if (mounted) Navigator.of(context).pop(result);
+    } on DeviceOwnerUnlinkException catch (error) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _errorText = error.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _errorText = 'Tidak dapat melepas perangkat. Coba lagi.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Lepaskan perangkat ini (Pemilik)'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Masukkan email dan kata sandi akun Pemilik cabang ini untuk '
+                'mencabut perangkat dan kembali ke Ringkasan Usaha.',
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _emailController,
+                enabled: !_submitting,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Email Pemilik',
+                  hintText: 'pemilik@usaha.com',
+                ),
+                validator: (value) {
+                  final trimmed = value?.trim() ?? '';
+                  if (trimmed.isEmpty || !_ownerEmailPattern.hasMatch(trimmed)) {
+                    return 'Masukkan email Pemilik yang valid.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _passwordController,
+                enabled: !_submitting,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                decoration: const InputDecoration(labelText: 'Kata sandi'),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Masukkan kata sandi Pemilik.';
+                  }
+                  return null;
+                },
+              ),
+              if (_errorText != null) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _errorText!,
+                    style: TextStyle(color: colorScheme.error),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Lepas perangkat'),
+        ),
+      ],
+    );
+  }
 }

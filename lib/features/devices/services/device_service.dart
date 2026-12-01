@@ -9,6 +9,17 @@ import '../../../utils/app_error_message.dart';
 import '../models/device_models.dart';
 import 'device_storage.dart';
 
+enum OwnerUnlinkResult { revoked, revokedLocallyOnly }
+
+class DeviceOwnerUnlinkException implements Exception {
+  const DeviceOwnerUnlinkException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Pemanggilan Edge Function perangkat dan RPC terautentikasi.
 class DeviceService {
   DeviceService({
@@ -174,6 +185,121 @@ class DeviceService {
       params: {'p_device_id': id},
     );
     return response is Map && response['sessions_deleted'] == true;
+  }
+
+  /// Melepas perangkat dari `/device-login` atau layar kunci setelah verifikasi
+  /// Pemilik lewat klien Auth terisolasi agar token lokal tidak terhapus saat gagal.
+  Future<OwnerUnlinkResult> unlinkDeviceAsOwner({
+    required String email,
+    required String password,
+    String? expectedStoreId,
+  }) async {
+    final trimmedEmail = email.trim();
+    final isolated = _createIsolatedClient();
+    try {
+      try {
+        await isolated.auth.signInWithPassword(
+          email: trimmedEmail,
+          password: password,
+        );
+      } on AuthException catch (error) {
+        if (error.statusCode == '429' ||
+            error.message.toLowerCase().contains('rate')) {
+          throw const DeviceOwnerUnlinkException(
+            'Terlalu banyak percobaan. Coba lagi nanti.',
+          );
+        }
+        throw const DeviceOwnerUnlinkException('Email atau kata sandi salah.');
+      } catch (error) {
+        if (isNetworkError(error)) {
+          throw const DeviceOwnerUnlinkException(
+            'Koneksi bermasalah. Periksa internet lalu coba lagi.',
+          );
+        }
+        throw const DeviceOwnerUnlinkException('Email atau kata sandi salah.');
+      }
+
+      final bool isOwner;
+      try {
+        if (expectedStoreId != null && expectedStoreId.isNotEmpty) {
+          final rows = await isolated.rpc('list_authorized_branches');
+          isOwner =
+              rows is List &&
+              rows.any(
+                (row) =>
+                    row is Map &&
+                    row['id'] == expectedStoreId &&
+                    row['role'] == 'owner',
+              );
+        } else {
+          final role = await isolated.rpc('current_store_role');
+          isOwner = role == 'owner';
+        }
+      } catch (error) {
+        if (isNetworkError(error)) {
+          throw const DeviceOwnerUnlinkException(
+            'Koneksi bermasalah. Periksa internet lalu coba lagi.',
+          );
+        }
+        if (error is PostgrestException && error.code == '42501') {
+          throw const DeviceOwnerUnlinkException(
+            'Hanya Pemilik yang dapat melepas perangkat.',
+          );
+        }
+        throw const DeviceOwnerUnlinkException(
+          'Tidak dapat memeriksa akun. Coba lagi.',
+        );
+      }
+
+      if (!isOwner) {
+        throw const DeviceOwnerUnlinkException(
+          'Hanya Pemilik yang dapat melepas perangkat.',
+        );
+      }
+
+      final deviceId = await _storage.readDeviceId();
+      if (deviceId != null && deviceId.isNotEmpty) {
+        try {
+          await isolated.rpc(
+            'revoke_device',
+            params: {'p_device_id': deviceId},
+          );
+        } on PostgrestException catch (error) {
+          if (error.code == '42501') {
+            throw const DeviceOwnerUnlinkException(
+              'Hanya Pemilik yang dapat melepas perangkat.',
+            );
+          }
+          if (error.code == '53400') {
+            throw DeviceOwnerUnlinkException(
+              DeviceApiException(
+                429,
+                retryAfter: int.tryParse('${error.details ?? ''}'),
+              ).message,
+            );
+          }
+          throw const DeviceOwnerUnlinkException(
+            'Tidak dapat mencabut perangkat di server. Coba lagi.',
+          );
+        } catch (error) {
+          if (isNetworkError(error)) {
+            throw const DeviceOwnerUnlinkException(
+              'Koneksi bermasalah. Periksa internet lalu coba lagi.',
+            );
+          }
+          throw const DeviceOwnerUnlinkException(
+            'Tidak dapat mencabut perangkat di server. Coba lagi.',
+          );
+        }
+        await _storage.clearToken();
+        return OwnerUnlinkResult.revoked;
+      }
+
+      await _storage.clearToken();
+      return OwnerUnlinkResult.revokedLocallyOnly;
+    } finally {
+      await isolated.dispose();
+    }
   }
 
   Future<void> unlockDevice(String id, {required String password}) async {

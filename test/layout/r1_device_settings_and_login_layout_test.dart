@@ -151,7 +151,7 @@ void main() {
             tester,
             find.widgetWithText(
               TextButton,
-              'Apakah Anda Pemilik? Lepas perangkat',
+              'Lepaskan perangkat ini (Pemilik)',
             ),
           );
         },

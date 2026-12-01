@@ -14,7 +14,6 @@ import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _RejectedLogin implements DeviceService {
@@ -494,27 +493,13 @@ void main() {
     expect(await storage.readLastEmployee(), isNull);
   });
 
-  testWidgets('Pemilik dapat melepas perangkat saat roster kosong atau aktif (R1.c)', (
+  testWidgets('Pemilik melihat aksi lepas perangkat terverifikasi di roster kosong maupun aktif (C1)', (
     tester,
   ) async {
-    Future<_MemoryDeviceStorage> pumpWithRouter(
+    Future<_MemoryDeviceStorage> pumpWithRoster(
       List<DeviceEmployee> roster,
     ) async {
       final storage = _MemoryDeviceStorage();
-      final router = GoRouter(
-        initialLocation: '/device-login',
-        routes: [
-          GoRoute(
-            path: '/device-login',
-            builder: (_, _) => const DeviceLoginScreen(),
-          ),
-          GoRoute(
-            path: '/login',
-            builder: (_, _) => const Scaffold(body: Text('at /login')),
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -522,24 +507,29 @@ void main() {
             deviceStorageProvider.overrideWithValue(storage),
             deviceTokenProvider.overrideWith((_) async => storage.token),
             deviceRosterProvider.overrideWith(
-              (_) async => (storeId: null, employees: roster),
+              (_) async => (storeId: 'store-1', employees: roster),
             ),
           ],
-          child: MaterialApp.router(routerConfig: router),
+          child: const MaterialApp(home: DeviceLoginScreen()),
         ),
       );
       await tester.pumpAndSettle();
       return storage;
     }
 
-    final storage = await pumpWithRouter(const []);
-    expect(find.text('Apakah Anda Pemilik? Lepas perangkat'), findsOneWidget);
-    await tester.tap(find.text('Apakah Anda Pemilik? Lepas perangkat'));
+    final emptyStorage = await pumpWithRoster(const []);
+    expect(find.text('Lepaskan perangkat ini (Pemilik)'), findsOneWidget);
+    await tester.tap(find.text('Lepaskan perangkat ini (Pemilik)'));
     await tester.pumpAndSettle();
-    expect(find.text('Lepas perangkat ini?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Lepas & masuk email'));
+    expect(find.text('Email Pemilik'), findsOneWidget);
+    expect(find.text('Kata sandi'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Batal'));
     await tester.pumpAndSettle();
-    expect(find.text('at /login'), findsOneWidget);
-    expect(storage.token, isNull);
+    expect(emptyStorage.token, 'token-outlet');
+
+    await pumpWithRoster(const [
+      DeviceEmployee(employeeId: 'kasir-1', name: 'Nina', locked: false),
+    ]);
+    expect(find.text('Lepaskan perangkat ini (Pemilik)'), findsOneWidget);
   });
 }

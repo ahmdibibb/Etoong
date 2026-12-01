@@ -4,6 +4,8 @@ import 'package:etoong/features/devices/providers/device_connect_provider.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_connect_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/employees/models/team_member.dart';
+import 'package:etoong/features/employees/services/employee_service.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
@@ -34,11 +36,25 @@ class _Branches extends BranchesNotifier {
   String? switchedTo;
 
   @override
-  Future<List<Branch>> build() async => list;
+  Future<List<Branch>> build() async => [
+    for (final branch in list)
+      Branch(
+        id: branch.id,
+        organizationId: branch.organizationId,
+        organizationName: branch.organizationName,
+        name: branch.name,
+        inventoryEnabled: branch.inventoryEnabled,
+        isActive: branch.isActive,
+        role: branch.role,
+        isCurrent: switchedTo == null ? branch.isCurrent : branch.id == switchedTo,
+        canManage: branch.canManage,
+      ),
+  ];
 
   @override
   Future<String?> switchBranch(String branchId) async {
     switchedTo = branchId;
+    state = AsyncData(await build());
     return null;
   }
 }
@@ -71,16 +87,47 @@ class _Auth extends AuthNotifier {
   }
 }
 
+class _Employees implements EmployeeService {
+  _Employees(this.byStore);
+
+  final Map<String, List<TeamMember>> byStore;
+  final List<String> checkedStores = [];
+
+  @override
+  Future<List<TeamMember>> listTeam(String storeId) async {
+    checkedStores.add(storeId);
+    return byStore[storeId] ?? const [];
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+TeamMember _cashier(String storeId) => TeamMember(
+  employeeId: 'emp-$storeId',
+  userId: 'usr-$storeId',
+  name: 'Kasir $storeId',
+  role: 'cashier',
+  branchNames: [storeId],
+  branchIds: [storeId],
+  isActive: true,
+  status: 'active',
+  isInternal: true,
+  hasAccount: true,
+);
+
 class _Harness {
   _Harness({
     required this.devices,
     required this.auth,
+    required this.employees,
     this.branches,
     this.offline = false,
   });
 
   final _Devices devices;
   final _Auth auth;
+  final _Employees employees;
   final _Branches? branches;
   final bool offline;
 }
@@ -90,6 +137,8 @@ Future<_Harness> _pump(
   required bool setup,
   required Future<RegisteredDevice> Function(String?, String?) onRegister,
   List<Branch>? branches,
+  Map<String, List<TeamMember>>? teamByStore,
+  AppAccessState accessState = AppAccessState.ready,
   bool offline = false,
   bool pending = true,
   bool requirePassword = false,
@@ -100,8 +149,11 @@ Future<_Harness> _pump(
 
   final devices = _Devices(onRegister);
   final auth = _Auth();
-  final branchesNotifier = _Branches(
-    branches ?? [_branch('store-1', 'Cabang Utama', current: true)],
+  final branchList =
+      branches ?? [_branch('store-1', 'Cabang Utama', current: true)];
+  final branchesNotifier = _Branches(branchList);
+  final employees = _Employees(
+    teamByStore ?? {for (final b in branchList) b.id: [_cashier(b.id)]},
   );
 
   final router = GoRouter(
@@ -111,7 +163,7 @@ Future<_Harness> _pump(
         path: '/device-connect',
         builder: (_, _) => const DeviceConnectScreen(),
       ),
-      for (final path in ['/home', '/setup-complete', '/device-login'])
+      for (final path in ['/home', '/setup-complete', '/device-login', '/settings/karyawan'])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('at $path')),
@@ -127,7 +179,8 @@ Future<_Harness> _pump(
       branchesProvider.overrideWith(() => branchesNotifier),
       deviceTokenProvider.overrideWith((ref) async => null),
       isOfflineProvider.overrideWithValue(offline),
-      appAccessProvider.overrideWith((ref) async => AppAccessState.ready),
+      appAccessProvider.overrideWith((ref) async => accessState),
+      employeeServiceProvider.overrideWithValue(employees),
     ],
   );
   addTearDown(container.dispose);
@@ -147,6 +200,7 @@ Future<_Harness> _pump(
   return _Harness(
     devices: devices,
     auth: auth,
+    employees: employees,
     branches: branchesNotifier,
     offline: offline,
   );
@@ -311,5 +365,41 @@ void main() {
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(find.text('at /setup-complete'), findsOneWidget);
+  });
+
+  testWidgets('cabang aktif punya Kasir, cabang terpilih kosong -> dialog Belum ada karyawan dan tidak mendaftar (C2)', (
+    tester,
+  ) async {
+    final branches = [
+      _branch('store-1', 'Cabang Utama', current: true),
+      _branch('store-2', 'Cabang Kosong'),
+    ];
+    final harness = await _pump(
+      tester,
+      setup: false,
+      requirePassword: true,
+      accessState: AppAccessState.needsDeviceConnect,
+      branches: branches,
+      teamByStore: {
+        'store-1': [_cashier('store-1')],
+        'store-2': const [],
+      },
+      onRegister: _success,
+    );
+
+    await tester.tap(find.text('Pilih cabang'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cabang Kosong'));
+    await tester.pump();
+    await tester.tap(find.text('Pakai cabang ini'));
+    await tester.pumpAndSettle();
+
+    // Setelah switchBranch ke store-2, cabang terpilih tidak punya karyawan.
+    await tester.enterText(find.byType(TextField), 'rahasia-pemilik');
+    await tester.tap(find.widgetWithText(FilledButton, 'Jadikan kasir outlet'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belum ada karyawan'), findsOneWidget);
+    expect(harness.devices.calls, 0);
   });
 }
