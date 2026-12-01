@@ -11,8 +11,10 @@ import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../screens/pos/widgets/open_cash_register_popup.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../lock/providers/lock_provider.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import '../widgets/device_input_dialog.dart';
@@ -162,15 +164,23 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                   ? null
                   : (value) async {
                       if (value == null) return;
-                      final ok = await ref
-                          .read(settingsProvider.notifier)
-                          .updateAutoLockMinutes(value);
-                      if (!ok && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Gagal menyimpan kunci otomatis.'),
-                          ),
-                        );
+                      String? message;
+                      try {
+                        final saved = await ref
+                            .read(settingsProvider.notifier)
+                            .updateAutoLockMinutes(value);
+                        if (!saved) message = 'Cabang aktif belum tersedia.';
+                      } catch (error) {
+                        if (!context.mounted ||
+                            ref.read(deviceSessionEndedProvider)) {
+                          return;
+                        }
+                        message = userMessage(error);
+                      }
+                      if (message != null && context.mounted) {
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(message)));
                       }
                     },
             ),

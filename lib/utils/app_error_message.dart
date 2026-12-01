@@ -3,6 +3,11 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+bool isRevokedDeviceSession(String? code, String? message) =>
+    code == '42501' &&
+    (message == 'Sesi perangkat sudah dicabut' ||
+        message == 'Sesi perangkat tidak aktif');
+
 /// Pesan galat yang aman ditampilkan ke pengguna.
 ///
 /// Satu pintu masuk untuk seluruh aplikasi. Kode dibaca langsung dari
@@ -86,8 +91,7 @@ const _networkMarkers = <String>[
 
 /// `true` bila galat berasal dari jaringan atau waktu tunggu habis.
 ///
-/// Tipe galat jaringan `package:http` tidak diimpor di sini karena paket itu
-/// bukan dependensi aplikasi; jejaknya dikenali dari penanda teksnya.
+/// Jejak jaringan dari galat yang dibungkus SDK dikenali dari penanda teksnya.
 bool isNetworkError(Object? error) {
   if (error is SocketException || error is TimeoutException) return true;
   final text = error?.toString() ?? '';

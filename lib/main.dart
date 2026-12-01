@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/supabase_config.dart';
 import 'app.dart';
+import 'features/lock/providers/lock_provider.dart';
 import 'utils/app_logger.dart';
 import 'utils/orientation.dart';
 
@@ -35,9 +36,18 @@ void main() async {
     debugPrint('Flutter Error: ${details.exceptionAsString()}');
   };
 
+  final container = ProviderContainer();
   try {
-    await SupabaseConfig.initialize();
+    await SupabaseConfig.initialize(
+      onRevokedSession: (accessToken) => lockRevokedDeviceSession(
+        container,
+        accessToken: accessToken,
+        readCurrentAccessToken: () =>
+            SupabaseConfig.client.auth.currentSession?.accessToken,
+      ),
+    );
   } catch (e, stack) {
+    container.dispose();
     debugPrint('Supabase initialization failed: $e\n$stack');
     runApp(
       MaterialApp(
@@ -58,5 +68,5 @@ void main() async {
     return;
   }
 
-  runApp(const ProviderScope(child: App()));
+  runApp(UncontrolledProviderScope(container: container, child: const App()));
 }

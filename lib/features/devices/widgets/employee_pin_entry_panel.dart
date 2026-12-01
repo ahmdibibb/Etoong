@@ -10,7 +10,9 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../screens/auth/widgets/auth_logo.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/responsive.dart';
+import '../../lock/providers/lock_provider.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import '../../pin/providers/pin_providers.dart';
@@ -210,28 +212,51 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
       _loading = true;
       _status = null;
     });
+    var renewSession =
+        verifyCurrent && token != null && ref.read(deviceSessionEndedProvider);
     try {
-      if (verifyCurrent) {
-        final result = await ref.read(pinRepositoryProvider).verify(pin);
-        if (!mounted ||
-            _deviceRevoked ||
-            ref.read(currentUserIdProvider) != employeeId) {
-          return;
+      if (verifyCurrent && !renewSession) {
+        try {
+          final result = await ref.read(pinRepositoryProvider).verify(pin);
+          if (!mounted ||
+              _deviceRevoked ||
+              ref.read(currentUserIdProvider) != employeeId) {
+            return;
+          }
+          if (result.ok) {
+            if (token != null && ref.read(deviceSessionEndedProvider)) {
+              renewSession = true;
+            } else {
+              widget.onUnlocked!();
+              return;
+            }
+          } else {
+            setState(() {
+              _verifiedLockedUntil = result.lockedUntil;
+              _status = result.lockedUntil != null
+                  ? null
+                  : result.reason == 'locked'
+                  ? _lockedMessage
+                  : result.message;
+            });
+            if (result.lockedUntil != null && token != null) {
+              unawaited(_reload());
+            }
+            return;
+          }
+        } on PostgrestException catch (error) {
+          if (token == null ||
+              !isRevokedDeviceSession(error.code, error.message)) {
+            rethrow;
+          }
+          if (!mounted ||
+              _deviceRevoked ||
+              ref.read(currentUserIdProvider) != employeeId) {
+            return;
+          }
+          renewSession = true;
+          ref.read(deviceSessionEndedProvider.notifier).lock();
         }
-        if (result.ok) {
-          widget.onUnlocked!();
-        } else {
-          setState(() {
-            _verifiedLockedUntil = result.lockedUntil;
-            _status = result.lockedUntil != null
-                ? null
-                : result.reason == 'locked'
-                ? _lockedMessage
-                : result.message;
-          });
-          if (result.lockedUntil != null && token != null) unawaited(_reload());
-        }
-        return;
       }
 
       final service = ref.read(deviceServiceProvider);
@@ -260,24 +285,23 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
             ? 'PIN atau akun tidak dapat diverifikasi.'
             : error.message,
       );
-      if (error.throttled || error.unauthorized) unawaited(_reload());
-    } on PostgrestException catch (error) {
-      if (!mounted) return;
-      if (verifyCurrent &&
-          error.code == '42501' &&
-          error.message == 'Sesi perangkat sudah dicabut') {
-        await _forgetDevice();
-      } else {
-        setState(
-          () => _status = verifyCurrent
-              ? 'Tidak dapat memeriksa PIN. Coba lagi.'
-              : 'Tidak dapat masuk. Periksa koneksi dan coba lagi.',
-        );
+      if (renewSession && error.unauthorized) {
+        // device-login juga mengembalikan 401 untuk PIN salah.
+        await _reload();
+      } else if (error.throttled || error.unauthorized) {
+        unawaited(_reload());
       }
+    } on PostgrestException {
+      if (!mounted) return;
+      setState(
+        () => _status = verifyCurrent && !renewSession
+            ? 'Tidak dapat memeriksa PIN. Coba lagi.'
+            : 'Tidak dapat masuk. Periksa koneksi dan coba lagi.',
+      );
     } catch (_) {
       if (mounted) {
         setState(
-          () => _status = verifyCurrent
+          () => _status = verifyCurrent && !renewSession
               ? 'Tidak dapat memeriksa PIN. Periksa koneksi.'
               : 'Tidak dapat masuk. Periksa koneksi dan coba lagi.',
         );
@@ -531,9 +555,21 @@ class _EmployeePinEntryPanelState extends ConsumerState<EmployeePinEntryPanel> {
         rosterError is DeviceApiException && rosterError.unauthorized;
     final canVerify =
         selected != null && selected.employeeId == current?.employeeId;
+    final sessionEnded = _lockMode && ref.watch(deviceSessionEndedProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (sessionEnded)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Semantics(
+              liveRegion: true,
+              child: const Text(
+                'Sesi Anda berakhir karena akun ini masuk di perangkat cabang lain. '
+                'Masukkan PIN untuk melanjutkan.',
+              ),
+            ),
+          ),
         _EmployeePicker(
           employees: list,
           selected: selected,

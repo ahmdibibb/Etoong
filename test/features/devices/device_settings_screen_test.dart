@@ -48,11 +48,16 @@ class _Storage implements DeviceStorage {
 }
 
 class _Settings extends SettingsNotifier {
+  _Settings(this.error);
+
+  final Object? error;
+
   @override
   SettingsState build() => SettingsState.initial().copyWith(storeId: 'store');
 
   @override
   Future<bool> updateAutoLockMinutes(int minutes) async {
+    if (error case final failure?) throw failure;
     state = state.copyWith(autoLockMinutes: minutes);
     return true;
   }
@@ -196,6 +201,7 @@ Future<_Devices> _pump(
   _Auth? auth,
   bool business = false,
   bool multiple = false,
+  Object? settingsError,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
   await tester.pumpWidget(
@@ -203,7 +209,7 @@ Future<_Devices> _pump(
       overrides: [
         currentRoleProvider.overrideWithValue(role),
         canProvider(Perm.storeSettings).overrideWithValue(canChangeSettings),
-        settingsProvider.overrideWith(_Settings.new),
+        settingsProvider.overrideWith(() => _Settings(settingsError)),
         isOfflineProvider.overrideWithValue(offline),
         branchesProvider.overrideWith(() => _Branches(multiple: multiple)),
         deviceServiceProvider.overrideWithValue(devices),
@@ -243,6 +249,31 @@ void main() {
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
+  });
+
+  testWidgets('galat server saat menyimpan kunci otomatis dipetakan', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      settingsError: const PostgrestException(
+        code: '42501',
+        message: 'Detail izin internal',
+      ),
+    );
+    final dropdown = find.byType(DropdownButton<int>);
+    await tester.ensureVisible(dropdown);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10 menit').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Anda tidak berhak melakukan tindakan ini.'),
+      findsOneWidget,
+    );
+    expect(find.text('Detail izin internal'), findsNothing);
+    expect(find.text('Gagal menyimpan kunci otomatis.'), findsNothing);
+    expect(tester.widget<DropdownButton<int>>(dropdown).value, 5);
   });
 
   testWidgets('non-Pemilik tidak melihat bagian kode pasang', (tester) async {

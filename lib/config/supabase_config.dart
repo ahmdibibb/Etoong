@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'device_session_http_client.dart';
 
 class SupabaseConfig {
   /// Supabase project URL — wajib di-set lewat `--dart-define-from-file=.env`.
@@ -12,7 +17,9 @@ class SupabaseConfig {
   );
 
   /// Validates that environment variables are provided, then initializes Supabase.
-  static Future<void> initialize() async {
+  static Future<void> initialize({
+    required FutureOr<void> Function(String accessToken) onRevokedSession,
+  }) async {
     if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
       throw StateError(
         'Supabase credentials tidak di-set!\n'
@@ -25,6 +32,10 @@ class SupabaseConfig {
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: supabaseAnonKey,
+      httpClient: DeviceSessionHttpClient(
+        http.Client(),
+        onRevokedSession: onRevokedSession,
+      ),
     );
   }
 

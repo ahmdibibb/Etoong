@@ -410,17 +410,14 @@ class SettingsNotifier extends Notifier<SettingsState> {
   Future<bool> updateAutoLockMinutes(int minutes) async {
     final storeId = state.storeId;
     if (storeId == null) return false;
-    try {
-      await _storeService.updateStore(storeId, {'auto_lock_minutes': minutes});
+    final epoch = ref.read(authEpochProvider);
+    await _storeService.updateStore(storeId, {'auto_lock_minutes': minutes});
+    if (ref.mounted &&
+        ref.read(authEpochProvider) == epoch &&
+        state.storeId == storeId) {
       state = state.copyWith(autoLockMinutes: minutes);
-      return true;
-    } catch (e) {
-      AppLogger.error(
-        'Gagal menyimpan kunci otomatis: $e',
-        tag: 'SettingsNotifier',
-      );
-      return false;
     }
+    return true;
   }
 
   void updatePrinter(String? mac, String? name) {

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:etoong/config/app_access.dart';
+import 'package:etoong/config/device_session_http_client.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
 import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
@@ -32,6 +35,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -72,9 +77,10 @@ class _KnownDevice extends Notifier<bool> {
 }
 
 class _DeviceLogin implements DeviceService {
-  _DeviceLogin(this.onLogin);
+  _DeviceLogin(this.onLogin, this.error);
 
   final ValueChanged<String> onLogin;
+  final DeviceApiException? error;
   final submissions = <(String, String, String)>[];
 
   @override
@@ -84,6 +90,7 @@ class _DeviceLogin implements DeviceService {
     required String pin,
   }) async {
     submissions.add((token, employeeId, pin));
+    if (error case final failure?) throw failure;
     onLogin(employeeId);
   }
 
@@ -173,6 +180,8 @@ Future<ProviderContainer> _pump(
   bool rosterUnavailable = false,
   bool useStoredToken = false,
   bool failTokenClear = false,
+  DeviceApiException? loginError,
+  DeviceApiException? rosterErrorAfterLogin,
   Object? startupError,
 }) async {
   final container = ProviderContainer(
@@ -217,12 +226,19 @@ Future<ProviderContainer> _pump(
         deviceTokenProvider.overrideWith(
           (ref) async => ref.watch(_knownDevice) ? deviceToken : null,
         ),
-      deviceRosterProvider.overrideWith((_) async {
+      deviceRosterProvider.overrideWith((ref) async {
+        if (rosterErrorAfterLogin != null &&
+            (ref.read(deviceServiceProvider) as _DeviceLogin)
+                .submissions
+                .isNotEmpty) {
+          throw rosterErrorAfterLogin;
+        }
         if (rosterUnavailable) throw const DeviceApiException(503);
         return (storeId: 'cabang', employees: [_nina, _sari]);
       }),
       deviceServiceProvider.overrideWith(
-        (ref) => _DeviceLogin(ref.read(_signedInUser.notifier).change),
+        (ref) =>
+            _DeviceLogin(ref.read(_signedInUser.notifier).change, loginError),
       ),
       if (!useStoredToken || failTokenClear)
         deviceStorageProvider.overrideWith(
@@ -374,7 +390,6 @@ void main() {
       expect(calls, isEmpty);
     },
   );
-
 
   testWidgets('kunci manual bekerja saat timer otomatis dinonaktifkan', (
     tester,
@@ -573,12 +588,16 @@ void main() {
   );
 
   testWidgets(
-    'sesi perangkat dicabut saat verifikasi, token dibersihkan dan kembali ke email',
+    'sesi dicabut saat verifikasi, PIN yang sama membuat sesi baru tanpa melepas perangkat',
     (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'device_storage_installed': true,
+      });
+      FlutterSecureStorage.setMockInitialValues({'device_token': 'token'});
       final container = await _pump(
         tester,
         0,
-        deviceToken: 'token',
+        useStoredToken: true,
         verify: () async => throw const PostgrestException(
           code: '42501',
           message: 'Sesi perangkat sudah dicabut',
@@ -588,8 +607,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(_picker, findsOneWidget);
       await _enterPin(tester);
-      expect(container.read(deviceTokenProvider).requireValue, isNull);
-      expect(find.text('Masuk dengan email'), findsOneWidget);
+      final login = container.read(deviceServiceProvider) as _DeviceLogin;
+      expect(login.submissions, [('token', 'kasir-uji', '123456')]);
+      expect(container.read(authEpochProvider), 1);
+      expect(container.read(deviceTokenProvider).requireValue, 'token');
+      expect(await DeviceStorage().readToken(), 'token');
+      expect(find.text('Keranjang'), findsOneWidget);
       expect(find.byType(PinPad), findsNothing);
     },
   );
@@ -641,7 +664,7 @@ void main() {
   });
 
   testWidgets(
-    'sesi dicabut tetap keluar jika penyimpanan gagal menghapus token',
+    'perangkat dicabut tetap keluar jika penyimpanan gagal menghapus token',
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'device_storage_installed': true,
@@ -654,6 +677,8 @@ void main() {
         0,
         useStoredToken: true,
         failTokenClear: true,
+        loginError: const DeviceApiException(401),
+        rosterErrorAfterLogin: const DeviceApiException(401),
         verify: () async => throw const PostgrestException(
           code: '42501',
           message: 'Sesi perangkat sudah dicabut',
@@ -662,11 +687,115 @@ void main() {
       container.read(lockProvider.notifier).lock();
       await tester.pumpAndSettle();
       await _enterPin(tester);
+      expect(
+        (container.read(deviceServiceProvider) as _DeviceLogin).submissions,
+        [('token-dicabut', 'kasir-uji', '123456')],
+      );
       expect(container.read(currentUserIdProvider), isNull);
       expect(container.read(deviceTokenProvider).requireValue, isNull);
       expect(find.text('Masuk dengan email'), findsOneWidget);
     },
   );
+
+  for (final deviceRevoked in [true, false]) {
+    testWidgets('401 saat pemulihan sesi, perangkat dicabut: $deviceRevoked', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'device_storage_installed': true,
+      });
+      FlutterSecureStorage.setMockInitialValues({'device_token': 'token'});
+      final container = await _pump(
+        tester,
+        0,
+        useStoredToken: true,
+        loginError: const DeviceApiException(401),
+        rosterErrorAfterLogin: deviceRevoked
+            ? const DeviceApiException(401)
+            : null,
+        verify: () async => throw const PostgrestException(
+          code: '42501',
+          message: 'Sesi perangkat tidak aktif',
+        ),
+      );
+      container.read(lockProvider.notifier).lock();
+      await tester.pumpAndSettle();
+      await _enterPin(tester);
+      expect(await DeviceStorage().readToken(), deviceRevoked ? null : 'token');
+      expect(
+        find.text(
+          deviceRevoked
+              ? 'Masuk dengan email'
+              : 'PIN atau akun tidak dapat diverifikasi.',
+        ),
+        findsOneWidget,
+      );
+      if (!deviceRevoked) expect(container.read(lockProvider), isTrue);
+    });
+  }
+
+  for (final (token, message, sameSession, shouldLock) in [
+    ('token', 'Sesi perangkat sudah dicabut', true, true),
+    ('token', 'Sesi perangkat tidak aktif', true, true),
+    ('token', 'Sesi perangkat tidak aktif', false, false),
+    ('token', 'Detail internal izin', true, false),
+    (null, 'Sesi perangkat sudah dicabut', true, false),
+  ]) {
+    testWidgets('UPDATE stores: $token, $message, sesi aktif=$sameSession', (
+      tester,
+    ) async {
+      final container = await _pump(tester, 0, deviceToken: token);
+      expect(await container.read(deviceTokenProvider.future), token);
+      final body = jsonEncode({'code': '42501', 'message': message});
+      String jwt(String id, int exp) =>
+          'a.${base64Url.encode(utf8.encode(jsonEncode({'session_id': id, 'exp': exp})))}.z';
+      final client = PostgrestClient(
+        'https://example.test/rest/v1',
+        headers: {'Authorization': 'Bearer ${jwt('old', 1)}'},
+        httpClient: DeviceSessionHttpClient(
+          MockClient((request) async {
+            expect(request.method, 'PATCH');
+            expect(request.url.path, '/rest/v1/stores');
+            return http.Response(
+              body,
+              403,
+              request: request,
+              headers: {'content-type': 'application/json'},
+            );
+          }),
+          onRevokedSession: (accessToken) => lockRevokedDeviceSession(
+            container,
+            accessToken: accessToken,
+            readCurrentAccessToken: () => jwt(sameSession ? 'old' : 'new', 2),
+          ),
+        ),
+      );
+      await expectLater(
+        client
+            .from('stores')
+            .update({'auto_lock_minutes': 10})
+            .eq('id', 'cabang'),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'message',
+            message,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(lockProvider), shouldLock);
+      expect(container.read(deviceTokenProvider).requireValue, token);
+      expect(
+        find.textContaining('Sesi Anda berakhir karena akun ini masuk'),
+        shouldLock ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Keranjang'),
+        shouldLock ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 
   testWidgets(
     'K15 offline memakai nama terakhir saat daftar dan profil tidak tersedia',

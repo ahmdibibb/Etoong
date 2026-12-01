@@ -165,10 +165,13 @@ class _LockHostState extends ConsumerState<LockHost>
       _startupUnlocked = true;
     }
     final restoredLocked = startup.value == true && !_startupUnlocked;
+    final sessionEnded = ref.watch(deviceSessionEndedProvider);
     final locked =
+        sessionEnded ||
         restoredLocked ||
         (ref.watch(lockProvider) && (widget.enabled || widget.allowManualLock));
-    final accessError = restoredLocked && widget.accessCheckFailed;
+    final accessError =
+        !sessionEnded && restoredLocked && widget.accessCheckFailed;
     _blocksBack = pending || locked;
     return PopScope(
       canPop: !_blocksBack,
