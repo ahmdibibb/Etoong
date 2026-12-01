@@ -113,6 +113,9 @@ SupabaseClient _mockAuthClient({
   bool offlineOnSignIn = false,
   List<String>? rpcLog,
   Map<String, dynamic>? revokeParams,
+  List<String>? logoutScopes,
+  int logoutStatus = 204,
+  bool otherActiveBranch = false,
 }) {
   return SupabaseClient(
     'https://example.supabase.co',
@@ -120,6 +123,13 @@ SupabaseClient _mockAuthClient({
     authOptions: const AuthClientOptions(autoRefreshToken: false),
     httpClient: MockClient((request) async {
       final path = request.url.path;
+      if (path == '/auth/v1/logout') {
+        logoutScopes?.add(request.url.queryParameters['scope'] ?? '');
+        return Response(
+          logoutStatus == 204 ? '' : '{"message":"Logout gagal"}',
+          logoutStatus,
+        );
+      }
       if (path == '/auth/v1/token') {
         if (offlineOnSignIn) throw const SocketException('offline');
         if (wrongPassword) {
@@ -150,12 +160,18 @@ SupabaseClient _mockAuthClient({
         rpcLog?.add('list_authorized_branches');
         return Response(
           jsonEncode([
+            if (otherActiveBranch)
+              {'id': 'store-2', 'role': 'owner', 'is_current': true},
             {'id': branchId, 'name': 'Cabang Utama', 'role': branchRole},
           ]),
           200,
           headers: {'content-type': 'application/json'},
           request: request,
         );
+      }
+      if (path == '/rest/v1/rpc/switch_active_branch') {
+        rpcLog?.add('switch_active_branch');
+        return Response('{"message":"Cabang tidak boleh diganti"}', 400);
       }
       if (path == '/rest/v1/rpc/current_store_role') {
         rpcLog?.add('current_store_role');
@@ -285,6 +301,7 @@ void main() {
     test('revoke_device gagal membiarkan token lokal utuh', () async {
       final storage = _MemoryStorage();
       final rpcLog = <String>[];
+      final logoutScopes = <String>[];
       final mainClient = SupabaseClient(
         'https://example.supabase.co',
         'anon-key',
@@ -299,6 +316,8 @@ void main() {
           email: 'owner@etoong.test',
           revokeStatus: 500,
           rpcLog: rpcLog,
+          logoutScopes: logoutScopes,
+          logoutStatus: 500,
         ),
       );
 
@@ -313,12 +332,14 @@ void main() {
       expect(storage.token, 'token-outlet');
       expect(storage.clearCalls, 0);
       expect(rpcLog, ['list_authorized_branches', 'revoke_device']);
+      expect(logoutScopes, ['local']);
     });
 
-    test('Pemilik terverifikasi mencabut deviceId di server dan menghapus token', () async {
+    test('Pemilik mencabut perangkat cabang lain dan menutup sesi terisolasi', () async {
       final storage = _MemoryStorage(token: 'token-outlet', deviceId: 'dev-99');
       final rpcLog = <String>[];
       final revokeParams = <String, dynamic>{};
+      final logoutScopes = <String>[];
       final mainClient = SupabaseClient(
         'https://example.supabase.co',
         'anon-key',
@@ -333,6 +354,8 @@ void main() {
           email: 'owner@etoong.test',
           rpcLog: rpcLog,
           revokeParams: revokeParams,
+          otherActiveBranch: true,
+          logoutScopes: logoutScopes,
         ),
       );
 
@@ -343,6 +366,7 @@ void main() {
       );
       expect(result, OwnerUnlinkResult.revoked);
       expect(rpcLog, ['list_authorized_branches', 'revoke_device']);
+      expect(logoutScopes, ['local']);
       expect(revokeParams, {'p_device_id': 'dev-99'});
       expect(storage.token, isNull);
       expect(storage.clearCalls, 1);
@@ -376,6 +400,44 @@ void main() {
       expect(storage.token, isNull);
       expect(storage.clearCalls, 1);
     });
+  });
+
+  group('DeviceService.verifyCurrentPassword', () {
+    for (final isolatedUser in ['owner-1', 'owner-2']) {
+      test('menutup sesi terisolasi jika login menghasilkan $isolatedUser', () async {
+        final mainClient = _mockAuthClient(
+          userId: 'owner-1',
+          email: 'owner@etoong.test',
+        );
+        addTearDown(mainClient.dispose);
+        await mainClient.auth.signInWithPassword(
+          email: 'owner@etoong.test',
+          password: 'benar',
+        );
+        final logoutScopes = <String>[];
+        final service = DeviceService(
+          client: mainClient,
+          createIsolatedClient: () => _mockAuthClient(
+            userId: isolatedUser,
+            email: 'owner@etoong.test',
+            logoutScopes: logoutScopes,
+            logoutStatus: 500,
+          ),
+        );
+        if (isolatedUser == 'owner-1') {
+          await service.verifyCurrentPassword('benar');
+        } else {
+          await expectLater(
+            service.verifyCurrentPassword('benar'),
+            throwsA(isA<AuthException>().having(
+              (error) => error.message, 'message', 'Sesi pengguna berubah.',
+            )),
+          );
+        }
+        expect(logoutScopes, ['local']);
+        expect(mainClient.auth.currentUser?.id, 'owner-1');
+      });
+    }
   });
 
   group('UI Lepaskan perangkat ini (Pemilik) di /device-login & layar kunci (C1)', () {

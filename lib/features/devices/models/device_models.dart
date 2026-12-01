@@ -33,12 +33,16 @@ class RegisteredDevice {
     required this.name,
     this.createdAt,
     this.lastUsedAt,
+    this.storeId,
+    this.storeName,
   });
 
   final String id;
   final String name;
   final DateTime? createdAt;
   final DateTime? lastUsedAt;
+  final String? storeId;
+  final String? storeName;
 
   factory RegisteredDevice.fromJson(Map<String, dynamic> json) =>
       RegisteredDevice(
@@ -50,6 +54,8 @@ class RegisteredDevice {
         lastUsedAt: DateTime.tryParse(
           json['last_used_at'] as String? ?? '',
         )?.toLocal(),
+        storeId: json['store_id'] as String?,
+        storeName: json['store_name'] as String?,
       );
 }
 

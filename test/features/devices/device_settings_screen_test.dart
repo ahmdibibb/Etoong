@@ -74,6 +74,7 @@ class _Devices implements DeviceService {
   String? lastName;
   String? lastPassword;
   String? revokedId;
+  String? unlockedId;
   bool verifiedPassword = false;
   String? pairingStore;
   String? revokedCode;
@@ -155,7 +156,9 @@ class _Devices implements DeviceService {
   }
 
   @override
-  Future<void> unlockDevice(String id, {required String password}) async {}
+  Future<void> unlockDevice(String id, {required String password}) async {
+    unlockedId = id;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -610,13 +613,50 @@ void main() {
     expect(find.byTooltip('Jadikan perangkat ini kasir outlet'), findsNothing);
   });
 
-  testWidgets('daftar menyebut cabang aktif', (tester) async {
-    await _pump(tester);
+  testWidgets('daftar dikelompokkan dan aksi bekerja di cabang lain', (tester) async {
+    final service = _Devices();
+    service.devices
+      ..clear()
+      ..addAll([
+        RegisteredDevice.fromJson({
+          'id': 'active-device',
+          'name': 'Kasir Depan',
+          'store_id': 'store',
+          'store_name': 'Cabang Utama',
+        }),
+        RegisteredDevice.fromJson({
+          'id': 'other-device',
+          'name': 'Kasir Belakang',
+          'store_id': 'outlet',
+          'store_name': 'Cabang Kedua',
+        }),
+      ]);
+    await _pump(tester, service: service, multiple: true);
+    expect(find.textContaining('Daftar perangkat di cabang'), findsNothing);
+    final first = find.text('Cabang Utama');
+    final second = find.text('Cabang Kedua');
+    final device = find.widgetWithText(ListTile, 'Kasir Belakang');
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(second).dy));
+    expect(tester.getTopLeft(second).dy, lessThan(tester.getTopLeft(device).dy));
 
-    expect(
-      find.text('Daftar perangkat di cabang Cabang Utama.'),
-      findsOneWidget,
+    final menu = find.descendant(
+      of: device,
+      matching: find.byType(PopupMenuButton<String>),
     );
+    await tester.ensureVisible(menu);
+    await tester.pumpAndSettle();
+    for (final action in ['Buka blokir', 'Cabut perangkat']) {
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      await _fillDialog(tester, 'password', action);
+    }
+
+    expect(service.unlockedId, 'other-device');
+    expect(service.revokedId, 'other-device');
+    expect(device, findsNothing);
+    expect(find.text('Kasir Depan'), findsOneWidget);
   });
 
   testWidgets('revoking a device removes it and shows the empty state', (

@@ -24,6 +24,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 const _evidenceFont = String.fromEnvironment('H5B_SCREENSHOT_FONT');
+const _longOutlet = 'Cabang Jalan Merdeka Barat dekat Pintu Utama Pasar Kota';
 
 class _Branches extends BranchesNotifier {
   @override
@@ -63,7 +64,20 @@ class _Devices implements DeviceService {
   String? pairingStore;
 
   @override
-  Future<List<RegisteredDevice>> listDevices() async => const [];
+  Future<List<RegisteredDevice>> listDevices() async => [
+    RegisteredDevice.fromJson({
+      'id': 'tablet-utama',
+      'name': 'Tablet Kasir Utama',
+      'store_id': 'main',
+      'store_name': 'Cabang Pasar Kota',
+    }),
+    RegisteredDevice.fromJson({
+      'id': 'tablet-outlet',
+      'name': 'Tablet Kasir Dekat Pintu Masuk',
+      'store_id': 'outlet',
+      'store_name': _longOutlet,
+    }),
+  ];
 
   @override
   Future<List<PairingCode>> listPairingCodes(String storeId) async => [
@@ -244,6 +258,33 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(DropdownButton<int>), findsNothing);
           expect(find.text('Laci perangkat ini'), findsNothing);
+          expect(find.text('Cabang Pasar Kota'), findsOneWidget);
+          final outlet = find.text(_longOutlet);
+          await tester.ensureVisible(outlet);
+          await tester.pumpAndSettle();
+          expect(outlet.hitTestable(), findsOneWidget);
+          final tablet = find.widgetWithText(
+            ListTile, 'Tablet Kasir Dekat Pintu Masuk',
+          );
+          final menu = find.descendant(
+            of: tablet, matching: find.byType(PopupMenuButton<String>),
+          );
+          await tester.ensureVisible(menu);
+          await tester.pumpAndSettle();
+          expect(menu.hitTestable(), findsOneWidget);
+          _target(tester, menu);
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          final unlock = find.widgetWithText(PopupMenuItem<String>, 'Buka blokir');
+          _target(tester, unlock);
+          _target(tester, find.widgetWithText(PopupMenuItem<String>, 'Cabut perangkat'));
+          await tester.tap(unlock);
+          await tester.pumpAndSettle();
+          _target(tester, find.widgetWithText(FilledButton, 'Buka blokir'));
+          final cancel = find.widgetWithText(TextButton, 'Batal');
+          _target(tester, cancel);
+          await tester.tap(cancel);
+          await tester.pumpAndSettle();
           final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
           await tester.scrollUntilVisible(create, 140);
           _target(tester, create);

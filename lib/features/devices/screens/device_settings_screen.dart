@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../models/branch.dart';
 import '../../../providers/auth_provider.dart';
-import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/date_format.dart';
@@ -49,11 +47,6 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final token = ref.watch(deviceTokenProvider);
     final deviceId = ref.watch(currentDeviceIdProvider).asData?.value;
     final offline = ref.watch(isOfflineProvider);
-    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
-    var branchName = '';
-    for (final branch in branches) {
-      if (branch.isCurrent) branchName = branch.name;
-    }
     final initialBranchId = widget.initialPairingBranchId?.trim();
     final pairingBranchId = initialBranchId?.isNotEmpty == true
         ? initialBranchId
@@ -96,12 +89,6 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
             'Perangkat terdaftar',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 4),
-          Text(
-            branchName.isEmpty
-                ? 'Daftar perangkat di cabang aktif.'
-                : 'Daftar perangkat di cabang $branchName.',
-          ),
           const SizedBox(height: 8),
           devices.when(
             loading: () => const Center(
@@ -119,30 +106,50 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                 ),
               ],
             ),
-            data: (list) => list.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Text('Belum ada perangkat terdaftar.'),
-                  )
-                : Column(
-                    children: [
-                      for (final device in list)
-                        _DeviceTile(
-                          device: device,
-                          onRevoke:
-                              offline ||
-                                  token.asData == null ||
-                                  (token.value != null &&
-                                      (deviceId == null ||
-                                          device.id == deviceId))
-                              ? null
-                              : () => _revoke(context, ref, device),
-                          onUnlock: offline
-                              ? null
-                              : () => _unlock(context, ref, device),
+            data: (list) {
+              if (list.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Text('Belum ada perangkat terdaftar.'),
+                );
+              }
+              final byOutlet = <String?, List<RegisteredDevice>>{};
+              for (final device in list) {
+                byOutlet.putIfAbsent(device.storeId, () => []).add(device);
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final outlet in byOutlet.values) ...[
+                    if (outlet.first.storeName case final name?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 4),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            name,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
                         ),
-                    ],
-                  ),
+                      ),
+                    for (final device in outlet)
+                      _DeviceTile(
+                        device: device,
+                        onRevoke:
+                            offline ||
+                                token.asData == null ||
+                                (token.value != null &&
+                                    (deviceId == null || device.id == deviceId))
+                            ? null
+                            : () => _revoke(context, ref, device),
+                        onUnlock: offline
+                            ? null
+                            : () => _unlock(context, ref, device),
+                      ),
+                  ],
+                ],
+              );
+            },
           ),
           if (pairingBranchId == null) pairingSection,
           if (token.asData != null && token.asData?.value == null) ...[

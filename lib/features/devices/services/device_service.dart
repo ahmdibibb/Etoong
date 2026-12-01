@@ -71,7 +71,7 @@ class DeviceService {
         throw const AuthException('Sesi pengguna berubah.');
       }
     } finally {
-      await isolated.dispose();
+      await _closeIsolatedClient(isolated);
     }
   }
 
@@ -297,6 +297,16 @@ class DeviceService {
 
       await _storage.clearToken();
       return OwnerUnlinkResult.revokedLocallyOnly;
+    } finally {
+      await _closeIsolatedClient(isolated);
+    }
+  }
+
+  Future<void> _closeIsolatedClient(SupabaseClient isolated) async {
+    try {
+      await isolated.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {
+      // Galat logout tidak boleh menutupi hasil aksi perangkat.
     } finally {
       await isolated.dispose();
     }
