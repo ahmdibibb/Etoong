@@ -338,3 +338,143 @@ REVOKE ALL ON FUNCTION public.get_business_overview(INTEGER)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_business_overview(INTEGER)
   TO authenticated;
+
+-- 5. Pengelolaan perangkat memakai cabang perangkat, bukan cabang aktif akun.
+DROP FUNCTION IF EXISTS public.list_devices();
+CREATE OR REPLACE FUNCTION public.list_devices(p_store_id UUID DEFAULT NULL)
+RETURNS TABLE (
+  id UUID,
+  name TEXT,
+  created_at TIMESTAMPTZ,
+  last_used_at TIMESTAMPTZ,
+  store_id UUID,
+  store_name TEXT
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_org UUID := public.current_organization_id();
+  v_user UUID := auth.uid();
+BEGIN
+  PERFORM public.private_assert_session_active();
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.stores s
+    WHERE s.organization_id = v_org
+      AND s.is_active
+      AND (p_store_id IS NULL OR s.id = p_store_id)
+      AND public.private_store_role_of(s.id, v_user) = 'owner'
+  ) THEN
+    RAISE EXCEPTION 'Hanya Pemilik yang boleh melihat perangkat'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT d.id, d.name, d.created_at, d.last_used_at, s.id, s.name
+  FROM public.registered_devices d
+  JOIN public.stores s ON s.id = d.store_id
+  WHERE s.organization_id = v_org
+    AND s.is_active
+    AND (p_store_id IS NULL OR s.id = p_store_id)
+    AND public.private_store_role_of(s.id, v_user) = 'owner'
+    AND d.revoked_at IS NULL
+  ORDER BY s.name, d.name, d.id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.revoke_device(p_device_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID;
+  v_deleted BOOLEAN;
+  v_limit JSONB;
+BEGIN
+  PERFORM public.private_assert_session_active();
+
+  SELECT d.store_id INTO v_store
+  FROM public.registered_devices d
+  WHERE d.id = p_device_id AND d.revoked_at IS NULL;
+
+  IF v_store IS NULL
+     OR public.private_store_role_of(v_store, auth.uid()) IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'Hanya Pemilik yang boleh mencabut perangkat'
+      USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM public.private_assert_password_amr(300);
+
+  v_limit := public.private_rate_limit_hit('admin', v_store::TEXT, 3600, 10);
+  IF NOT (v_limit->>'allowed')::BOOLEAN THEN
+    RAISE EXCEPTION 'Terlalu banyak aksi perangkat'
+      USING ERRCODE = '53400', DETAIL = (v_limit->>'retry_after');
+  END IF;
+
+  UPDATE public.registered_devices
+  SET revoked_at = now(), revoked_by = auth.uid()
+  WHERE id = p_device_id AND store_id = v_store AND revoked_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Hanya Pemilik yang boleh mencabut perangkat'
+      USING ERRCODE = '42501';
+  END IF;
+
+  v_deleted := public.private_revoke_device_sessions(p_device_id);
+
+  RETURN jsonb_build_object('ok', TRUE, 'sessions_deleted', v_deleted);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.unlock_device(p_device_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_store UUID;
+BEGIN
+  PERFORM public.private_assert_session_active();
+
+  SELECT d.store_id INTO v_store
+  FROM public.registered_devices d
+  WHERE d.id = p_device_id AND d.revoked_at IS NULL;
+
+  IF v_store IS NULL
+     OR public.private_store_role_of(v_store, auth.uid()) IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'Hanya Pemilik yang boleh mencabut perangkat'
+      USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM public.private_assert_password_amr(300);
+
+  UPDATE public.registered_devices
+  SET blocked_until = NULL
+  WHERE id = p_device_id AND store_id = v_store AND revoked_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Hanya Pemilik yang boleh mencabut perangkat'
+      USING ERRCODE = '42501';
+  END IF;
+
+  DELETE FROM public.security_rate_limits
+  WHERE kind IN ('device', 'device_fail')
+    AND (key = p_device_id::TEXT OR key LIKE p_device_id::TEXT || ':%');
+
+  RETURN jsonb_build_object('ok', TRUE);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_devices(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.revoke_device(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.unlock_device(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_devices(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.revoke_device(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.unlock_device(UUID) TO authenticated;

@@ -290,7 +290,7 @@ test('list_devices: Pemilik melihat perangkat aktif, Kasir ditolak', async () =>
   );
 });
 
-test('revoke_device: menandai perangkat dan sesi, pencabutan kedua P0002', async () => {
+test('revoke_device: menandai perangkat dan sesi, pencabutan kedua ditolak seragam', async () => {
   const id = await deviceId(HASH_B);
   await actAs(db, ids.owner, { amrAgeSeconds: 10 });
   await db.query(
@@ -324,9 +324,9 @@ test('revoke_device: menandai perangkat dan sesi, pencabutan kedua P0002', async
   );
   assert.equal(authSession.rows.length, 0);
 
-  await expectError(
+  await assert.rejects(
     () => db.query(`SELECT public.revoke_device($1);`, [id]),
-    /Perangkat tidak ditemukan/,
+    { code: '42501', message: 'Hanya Pemilik yang boleh mencabut perangkat' },
   );
 });
 

@@ -13,7 +13,7 @@ import { initRunState, readRunState, recordRunState } from './hosted_run_state.m
 
 const project = 'yxqfxlcduvbfbfyrpvbg';
 const suite = 'open-shifts-activity-log';
-const requiredMigrations = ['20261204000000', '20261205000000'];
+const requiredMigrations = ['20261204000000', '20261205000000', '20261206000000'];
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 if (process.env.SUPABASE_PROJECT_REF && process.env.SUPABASE_PROJECT_REF !== project) {
@@ -312,12 +312,14 @@ async function exercise(qa, anon, state) {
     const dev = ok(await rpc(owner, 'register_device', {
       p_name: `${prefixOf(runId)} ${suffix}`, p_token_hash: sha256(tok),
     }), `register_device ${suffix}`);
-    return { id: uuid(dev.device_id), token: tok };
+    const id = uuid(dev.device_id);
+    record({ devices: [...readRunState(runId).devices, id] });
+    return { id, token: tok };
   };
   const devMgr = await makeDevice('dev-mgr');
   const devCash = await makeDevice('dev-cash');
   const deviceIds = [devMgr.id, devCash.id];
-  record({ devices: deviceIds });
+  const devToRevoke = await makeDevice('dev-revoke');
 
   const userIds = {};
   for (const [index, role] of ['manager', 'cashier'].entries()) {
@@ -484,6 +486,18 @@ async function exercise(qa, anon, state) {
     'get_business_overview Kasir tanpa reports.view harus kosong.');
   console.log('PASS c2. get_business_overview & K46 roster tanpa Pemilik');
 
+  step = 'c3. Pemilik dengan cabang aktif berbeda mencabut perangkat cabang lain';
+  const [active] = cli(`SELECT store_id FROM public.profiles WHERE id='${fixture.owner}'`);
+  check(active?.store_id === branchB, 'Cabang aktif Pemilik harus berbeda dari cabang perangkat.');
+  const listed = ok(await rpc(owner, 'list_devices', {}), 'list_devices tanpa argumen');
+  check(listed.some((d) => d.id === devToRevoke.id && d.store_id === branchA && d.store_name),
+    'Daftar perangkat pusat tidak memuat perangkat cabang lain.');
+  const revoked = ok(await rpc(owner, 'revoke_device', { p_device_id: devToRevoke.id }), 'revoke_device lintas cabang');
+  check(revoked.ok && revoked.sessions_deleted, 'Cabut perangkat lintas cabang gagal.');
+  const afterRevoke = ok(await rpc(owner, 'list_devices', { p_store_id: branchA }), 'list_devices cabang A');
+  check(!afterRevoke.some((d) => d.id === devToRevoke.id), 'Perangkat yang dicabut masih terdaftar.');
+  console.log(`PASS ${step}`);
+
   step = 'd. signup WhatsApp (SKIP)';
   console.log('SKIP d. signup publik dengan WhatsApp: tidak dijalankan di hosted karena mengirim email konfirmasi dan memakan batas laju Auth (lihat pk06b); kontrak schema/CHECK/trigger dicek pada butir a dan diuji manual di UAT B & Q.');
 }
@@ -502,7 +516,8 @@ function cleanup() {
     AND id<>'${fixture.store}' AND name IN (${names})`;
   const foundBranches = cli(`SELECT id FROM public.stores WHERE ${branchScope}`).map(({ id }) => uuid(id));
   const branchIds = idList([...new Set([...resources.branches, ...foundBranches])]);
-  const deviceNames = [prefixOf(runId), `${prefixOf(runId)} dev-mgr`, `${prefixOf(runId)} dev-cash`].map(literal).join(',');
+  const deviceNames = ['', ' dev-mgr', ' dev-cash', ' dev-revoke']
+    .map((suffix) => literal(`${prefixOf(runId)}${suffix}`)).join(',');
   const foundDevices = cli(`SELECT id FROM public.registered_devices
     WHERE store_id IN (${branchIds}) AND name IN (${deviceNames})`).map(({ id }) => uuid(id));
   const deviceIds = idList([...new Set([...state.devices, ...foundDevices])]);

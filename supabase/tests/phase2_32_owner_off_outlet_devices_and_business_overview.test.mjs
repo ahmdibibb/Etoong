@@ -28,7 +28,7 @@ async function seedDevice(db, storeId, { name = 'Tablet Outlet', tokenByte = 'a'
   await db.query(
     `INSERT INTO public.registered_devices (id, store_id, name, token_hash)
      VALUES ($1, $2, $3, $4)`,
-    [deviceId, storeId, name, tokenByte.repeat(64)],
+    [deviceId, storeId, name, tokenByte.repeat(64 / tokenByte.length)],
   );
   return deviceId;
 }
@@ -68,6 +68,82 @@ test('merah-sebelum-migration: get_business_overview belum ada dan Pemilik masih
 // ─── Suite utama setelah migration ───────────────────────────────────────────
 const { db } = await createPhase2Database();
 after(() => db.close());
+
+test('D1: Pemilik melihat perangkat aktif dari semua cabangnya dan bisa memfilter cabang', async () => {
+  const s = await seedStore(db, { suffix: 'd1' });
+  const foreign = await seedStore(db, { suffix: 'd2' });
+  const branch = await seedDeviceBranch(db, s.store);
+  const a = await seedDevice(db, s.store, { name: 'Tablet Utama', tokenByte: 'd1' });
+  const b = await seedDevice(db, branch, { name: 'Tablet Kedua', tokenByte: 'd2' });
+  const revoked = await seedDevice(db, branch, { name: 'Tablet Lama', tokenByte: 'd3' });
+  await seedDevice(db, foreign.store, { tokenByte: 'd4' });
+  await db.query('UPDATE public.registered_devices SET revoked_at = now() WHERE id = $1', [revoked]);
+
+  await asUser(db, s.owner, async () => {
+    const all = await db.query('SELECT id, store_id, store_name FROM public.list_devices()');
+    const onlyBranch = await db.query('SELECT id, store_id, store_name FROM public.list_devices($1)', [branch]);
+    const branchRow = { id: b, store_id: branch, store_name: 'Outlet Kedua' };
+    assert.deepEqual(all.rows, [branchRow, { id: a, store_id: s.store, store_name: 'Toko d1' }]);
+    assert.deepEqual(onlyBranch.rows, [branchRow]);
+    await assert.rejects(
+      db.query('SELECT * FROM public.list_devices($1)', [foreign.store]),
+      { code: '42501', message: 'Hanya Pemilik yang boleh melihat perangkat' },
+    );
+  });
+});
+
+test('D1: Pemilik membuka blokir dan mencabut perangkat tanpa pindah cabang', async () => {
+  const s = await seedStore(db, { suffix: 'd3' });
+  const branch = await seedDeviceBranch(db, s.store);
+  const device = await seedDevice(db, branch, { tokenByte: 'd5' });
+  await db.query(`UPDATE public.registered_devices SET blocked_until = now() + interval '1 hour' WHERE id = $1`, [device]);
+  const session = await seedDeviceSession(db, { deviceId: device, userId: s.cashier });
+
+  await asUser(db, s.owner, async () => {
+    assert.deepEqual((await db.query('SELECT public.unlock_device($1) AS result', [device])).rows[0].result,
+      { ok: true });
+    assert.deepEqual((await db.query('SELECT public.revoke_device($1) AS result', [device])).rows[0].result,
+      { ok: true, sessions_deleted: true });
+  }, passwordClaims());
+
+  const { rows: [row] } = await db.query(`SELECT d.blocked_until, d.revoked_by, p.store_id AS active_store,
+      (SELECT count(*)::int FROM auth.sessions WHERE id = $2) AS auth_sessions,
+      (SELECT count(*)::int FROM public.security_rate_limits WHERE kind = 'admin' AND key = $3) AS branch_limits
+    FROM public.registered_devices d JOIN public.profiles p ON p.id = d.revoked_by
+    WHERE d.id = $1`, [device, session, branch]);
+  assert.deepEqual(row, {
+    blocked_until: null, revoked_by: s.owner, active_store: s.store, auth_sessions: 0, branch_limits: 1,
+  });
+});
+
+test('D1: Manajer dan Pemilik asing mendapat penolakan yang sama dengan ID acak', async () => {
+  const s = await seedStore(db, { suffix: 'd4' });
+  const foreign = await seedStore(db, { suffix: 'd5' });
+  const device = await seedDevice(db, s.store, { tokenByte: 'd6' });
+  for (const user of [s.manager, foreign.owner]) {
+    await asUser(db, user, async () => {
+      for (const fn of ['revoke_device', 'unlock_device']) {
+        for (const id of [device, randomUUID()]) {
+          await assert.rejects(db.query(`SELECT public.${fn}($1)`, [id]), {
+            code: '42501', message: 'Hanya Pemilik yang boleh mencabut perangkat',
+          });
+        }
+      }
+    }, passwordClaims());
+  }
+});
+
+async function seedDeviceBranch(db, store) {
+  const id = randomUUID();
+  await db.query(`INSERT INTO public.stores (id, name, owner_id, organization_id, onboarding_state)
+    SELECT $2, 'Outlet Kedua', owner_id, organization_id, 'ready'
+    FROM public.stores WHERE id = $1`, [store, id]);
+  return id;
+}
+
+function passwordClaims() {
+  return { amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }] };
+}
 
 test('S1: roster perangkat mengeluarkan Pemilik (stores.owner_id, org owner/admin, store_members owner)', async () => {
   const s = await seedStore(db, { suffix: 'a1' });
