@@ -49,6 +49,7 @@ class RoutePattern {
 class RouteAccessRule {
   const RouteAccessRule({
     required this.pattern,
+    this.roles = const {},
     this.anyOf = const {},
     this.allOf = const {},
     this.feature,
@@ -56,6 +57,7 @@ class RouteAccessRule {
   });
 
   final RoutePattern pattern;
+  final Set<String> roles;
   final Set<String> anyOf;
   final Set<String> allOf;
   final AppFeature? feature;
@@ -82,12 +84,17 @@ class RouteAccessPolicy {
   RouteAccessDecision evaluate({
     required Uri uri,
     required Set<String> permissions,
+    String? role,
     bool isRekapKasEnabled = true,
     bool isAttendanceEnabled = true,
     bool? canAccessBranches,
   }) {
     final rule = ruleFor(uri);
     if (rule == null) return RouteAccessDecision.notManaged;
+
+    if (rule.roles.isNotEmpty && !rule.roles.contains(role)) {
+      return RouteAccessDecision.denied;
+    }
 
     final hasAny =
         rule.anyOf.isEmpty ||
@@ -121,6 +128,11 @@ const productCategoriesRoute = '/products/categories';
 
 final defaultRouteAccessPolicy = RouteAccessPolicy(const [
   RouteAccessRule(pattern: RoutePattern('/home')),
+  RouteAccessRule(
+    pattern: RoutePattern('/business'),
+    roles: {StoreRole.owner},
+    anyOf: {Perm.reportsView},
+  ),
   RouteAccessRule(pattern: RoutePattern('/dashboard')),
   RouteAccessRule(pattern: RoutePattern('/pos'), anyOf: {Perm.posSell}),
   RouteAccessRule(pattern: RoutePattern('/cart'), anyOf: {Perm.posSell}),

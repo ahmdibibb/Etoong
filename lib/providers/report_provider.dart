@@ -5,6 +5,7 @@ import '../models/transaction.dart';
 import '../services/financial_report_service.dart';
 import 'auth_epoch_provider.dart';
 import 'transaction_provider.dart' show transactionServiceProvider;
+import 'workspace_provider.dart';
 import '../models/report_filter.dart';
 
 export '../models/report_filter.dart';
@@ -13,7 +14,12 @@ class ReportFilterNotifier extends Notifier<ReportFilterState> {
   @override
   ReportFilterState build() {
     ref.watch(authEpochProvider);
-    return ReportFilterState();
+    final workspace = ref.watch(effectiveWorkspaceProvider);
+    return ReportFilterState(
+      scope: workspace == OwnerWorkspace.pusat
+          ? ReportScope.organization
+          : ReportScope.store,
+    );
   }
 
   void update(ReportFilterState newState) => state = newState;
@@ -21,10 +27,14 @@ class ReportFilterNotifier extends Notifier<ReportFilterState> {
   /// Kembalikan filter dimensi (cabang/register/shift/metode) ke default,
   /// tanpa mengubah periode yang sedang dipilih.
   void resetDimensions() {
+    final workspace = ref.read(effectiveWorkspaceProvider);
     state = ReportFilterState(
       period: state.period,
       startDate: state.startDate,
       endDate: state.endDate,
+      scope: workspace == OwnerWorkspace.pusat
+          ? ReportScope.organization
+          : ReportScope.store,
     );
   }
 }

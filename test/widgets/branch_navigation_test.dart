@@ -21,6 +21,7 @@ import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/cart_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/widgets/app_drawer.dart';
 
 class NavigationBranchesNotifier extends BranchesNotifier {
@@ -103,17 +104,25 @@ Future<void> pumpNavigationWidget(
   FutureOr<String?> Function(Ref)? loadToken,
   String role = 'owner',
   List<Branch>? branches,
+  OwnerWorkspace workspace = OwnerWorkspace.outlet,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
+  final container = ProviderContainer(
+    overrides: [
+      ...navigationOverrides(role: role, branches: branches),
+      deviceTokenProvider.overrideWith(loadToken ?? (_) async => deviceToken),
+    ],
+  );
+  addTearDown(container.dispose);
+  if (workspace == OwnerWorkspace.outlet) {
+    container.read(workspaceProvider.notifier).enterOutlet();
+  }
   await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        ...navigationOverrides(role: role, branches: branches),
-        deviceTokenProvider.overrideWith(loadToken ?? (_) async => deviceToken),
-      ],
+    UncontrolledProviderScope(
+      container: container,
       child: MaterialApp(home: Scaffold(body: child)),
     ),
   );
@@ -151,10 +160,10 @@ void main() {
     await pumpNavigationWidget(
       tester,
       const AppDrawer(currentRoute: '/branches'),
+      workspace: OwnerWorkspace.pusat,
     );
 
-    expect(find.text('Cabang aktif'), findsOneWidget);
-    expect(find.text('Cabang Utama'), findsOneWidget);
+    expect(find.text('Ringkasan Usaha'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Cabang'),
       300,
@@ -170,6 +179,7 @@ void main() {
       tester,
       const AppDrawer(currentRoute: '/branches'),
       size: const Size(1280, 800),
+      workspace: OwnerWorkspace.pusat,
     );
     await tester.scrollUntilVisible(
       find.text('Cabang'),
@@ -189,6 +199,7 @@ void main() {
       tester,
       const AppDrawer(currentRoute: '/dashboard'),
       size: const Size(1280, 800),
+      role: StoreRole.manager,
     );
     await tester.scrollUntilVisible(
       find.text('Riwayat Transaksi'),
@@ -284,8 +295,9 @@ void main() {
       const AppDrawer(),
       loadToken: (_) => pending.future,
       role: StoreRole.owner,
+      workspace: OwnerWorkspace.pusat,
     );
-    expect(find.text('Cabang aktif'), findsOneWidget);
+    expect(find.text('Ringkasan Usaha'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Cabang'),
       300,
@@ -321,7 +333,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cabang'), findsOneWidget);
-    expect(find.text('Cabang aktif'), findsOneWidget);
+    expect(find.text('Buat cabang'), findsOneWidget);
   });
 
   testWidgets('tablet membuka dan menutup drawer lewat tombol menu', (
@@ -333,7 +345,7 @@ void main() {
 
     final container = ProviderContainer(
       overrides: [
-        ...navigationOverrides(),
+        ...navigationOverrides(role: StoreRole.manager),
         appAccessProvider.overrideWith((ref) async => AppAccessState.ready),
         deviceTokenProvider.overrideWith((_) async => null),
       ],
@@ -400,6 +412,7 @@ void main() {
 
     final container = ProviderContainer(overrides: navigationOverrides());
     addTearDown(container.dispose);
+    container.read(workspaceProvider.notifier).enterOutlet();
     await container.read(storeAccessProvider.future);
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -433,6 +446,7 @@ void main() {
 
       final container = ProviderContainer(overrides: navigationOverrides());
       addTearDown(container.dispose);
+      container.read(workspaceProvider.notifier).enterOutlet();
       await container.read(storeAccessProvider.future);
       await tester.pumpWidget(
         UncontrolledProviderScope(

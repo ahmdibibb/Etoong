@@ -75,6 +75,7 @@ void main() {
     };
 
     const cases = <String, Set<String>>{
+      '/business': {StoreRole.owner},
       '/dashboard': all,
       '/pos': ownerManagerCashier,
       '/cart': ownerManagerCashier,
@@ -114,6 +115,7 @@ void main() {
           final decision = defaultRouteAccessPolicy.evaluate(
             uri: Uri.parse(entry.key),
             permissions: Perm.rolePermissions[role]!.toSet(),
+            role: role,
           );
 
           expect(

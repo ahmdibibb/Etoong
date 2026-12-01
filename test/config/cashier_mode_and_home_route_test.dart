@@ -6,6 +6,7 @@ import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/store_member.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +61,7 @@ void main() {
   );
 
   for (final (role, route) in const [
-    (StoreRole.owner, '/dashboard'),
+    (StoreRole.owner, '/business'),
     (StoreRole.manager, '/dashboard'),
     (StoreRole.cashier, '/pos'),
     (StoreRole.warehouse, '/products'),
@@ -79,6 +80,19 @@ void main() {
     });
   }
 
+  test('owner di ruang kerja outlet masuk ke /dashboard', () {
+    expect(
+      homeRouteFor(
+        StoreAccess(
+          role: StoreRole.owner,
+          permissions: Perm.rolePermissions[StoreRole.owner]!.toSet(),
+        ),
+        workspace: OwnerWorkspace.outlet,
+      ),
+      '/dashboard',
+    );
+  });
+
   test('tujuan POS mengikuti izin efektif, kecuali Pemilik dan Manajer', () {
     expect(
       homeRouteFor(const StoreAccess(role: StoreRole.cashier, permissions: {})),
@@ -90,16 +104,25 @@ void main() {
       ),
       '/pos',
     );
-    for (final role in [StoreRole.owner, StoreRole.manager]) {
-      expect(
-        homeRouteFor(StoreAccess(role: role, permissions: const {})),
-        '/dashboard',
-      );
-    }
+    expect(
+      homeRouteFor(
+        const StoreAccess(role: StoreRole.owner, permissions: {}),
+        workspace: OwnerWorkspace.outlet,
+      ),
+      '/dashboard',
+    );
+    expect(
+      homeRouteFor(const StoreAccess(role: StoreRole.manager, permissions: {})),
+      '/dashboard',
+    );
   });
 
-  test('pemilik tetap melihat Cabang di semua mode; manajer disembunyikan di mode kasir/belum diketahui', () {
-    List<String> routes(String role, bool? mode) => [
+  test('pemilik mengikuti ruang kerja pusat/outlet; manajer Cabang disembunyikan di mode kasir', () {
+    List<String> routes(
+      String role,
+      bool? mode, {
+      OwnerWorkspace workspace = OwnerWorkspace.outlet,
+    }) => [
       for (final item in visibleDestinations(
         NavigationContext(
           access: StoreAccess(
@@ -120,16 +143,23 @@ void main() {
             ),
           ],
           isCashierMode: mode,
+          workspace: workspace,
         ),
       ))
         ?item.destination.route,
     ];
-    for (final mode in [false, true, null]) {
-      expect(
-        routes(StoreRole.owner, mode),
-        containsAll(['/branches', '/dashboard', '/pos', '/settings']),
-      );
-    }
+    expect(
+      routes(StoreRole.owner, false, workspace: OwnerWorkspace.pusat),
+      containsAll(['/business', '/branches', '/reports', '/settings']),
+    );
+    expect(
+      routes(StoreRole.owner, false, workspace: OwnerWorkspace.outlet),
+      containsAll(['/dashboard', '/pos', '/settings']),
+    );
+    expect(
+      routes(StoreRole.owner, true, workspace: OwnerWorkspace.outlet),
+      containsAll(['/branches', '/dashboard', '/pos', '/settings']),
+    );
     final managerOwnerMode = routes(StoreRole.manager, false);
     expect(managerOwnerMode, contains('/branches'));
     final withoutBranches = managerOwnerMode.where((r) => r != '/branches');

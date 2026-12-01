@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../providers/settings_provider.dart';
+import '../../../providers/workspace_provider.dart';
 import '../../devices/providers/device_providers.dart';
 import '../models/activity_log_entry.dart';
 import '../repositories/activity_log_repository.dart';
@@ -33,17 +36,32 @@ final activityLogScopeProvider = Provider.autoDispose<ActivityLogScope?>((ref) {
   if (!isOwner && cashierMode == null) return null;
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return null;
-  final scopeByDevice = !isOwner && cashierMode == true;
-  final deviceStoreId = scopeByDevice
-      ? ref.watch(
-          deviceRosterProvider.select((roster) => roster.asData?.value.storeId),
-        )
-      : null;
-  if (scopeByDevice && deviceStoreId == null) return null;
+  final workspace = ref.watch(effectiveWorkspaceProvider);
+
+  String? scopedStoreId;
+  if (!isOwner && cashierMode == true) {
+    scopedStoreId = ref.watch(
+      deviceRosterProvider.select((roster) => roster.asData?.value.storeId),
+    );
+    if (scopedStoreId == null) return null;
+  } else if (isOwner &&
+      cashierMode != true &&
+      workspace == OwnerWorkspace.outlet) {
+    scopedStoreId =
+        ref.watch(
+          branchesProvider.select(
+            (branches) =>
+                branches.asData?.value.where((b) => b.isCurrent).firstOrNull?.id,
+          ),
+        ) ??
+        ref.watch(settingsProvider.select((s) => s.storeId));
+    if (scopedStoreId == null || scopedStoreId.isEmpty) return null;
+  }
+
   return (
     userId: userId,
     epoch: ref.watch(authEpochProvider),
-    deviceStoreId: deviceStoreId,
+    deviceStoreId: scopedStoreId,
   );
 });
 

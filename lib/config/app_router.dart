@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,6 +27,7 @@ import '../features/business_onboarding/screens/business_info_screen.dart';
 import '../features/business_onboarding/screens/initial_setup_screen.dart';
 import '../features/business_onboarding/screens/setup_complete_screen.dart';
 import '../features/business_onboarding/screens/system_preparation_screen.dart';
+import '../features/business_overview/screens/business_overview_screen.dart';
 import '../features/employees/screens/team_screen.dart';
 import '../features/rekap_kas/screens/add_expense_screen.dart';
 import '../features/rekap_kas/screens/manage_categories_screen.dart';
@@ -38,6 +40,7 @@ import '../models/branch.dart';
 import '../models/store_member.dart';
 import 'permissions.dart';
 import '../providers/auth_provider.dart';
+import '../providers/workspace_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/onboarding_screen.dart';
 import '../screens/auth/register_screen.dart';
@@ -63,7 +66,32 @@ import 'feature_flags.dart';
 import 'route_access_policy.dart';
 
 class RouterRefreshNotifier extends ChangeNotifier {
-  void refresh() => notifyListeners();
+  bool _disposed = false;
+  bool _scheduled = false;
+
+  void refresh() {
+    if (_disposed) return;
+    // Riverpod dapat mengevaluasi ulang provider turunan saat build/layout
+    // (mis. effectiveWorkspaceProvider), sehingga memanggil notifyListeners()
+    // langsung akan memicu Router.setState() di tengah fase build.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_scheduled) return;
+      _scheduled = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _scheduled = false;
+        if (!_disposed) notifyListeners();
+      });
+      return;
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -73,6 +101,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(storeAccessProvider, (_, _) => refresh.refresh());
   ref.listen(branchesProvider, (_, _) => refresh.refresh());
   ref.listen(cashierModeProvider, (_, _) => refresh.refresh());
+  ref.listen(effectiveWorkspaceProvider, (_, _) => refresh.refresh());
 
   return GoRouter(
     initialLocation: '/home',
@@ -135,8 +164,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/home',
-        redirect: (_, _) =>
-            homeRouteFor(ref.read(storeAccessProvider).requireValue),
+        redirect: (_, _) => homeRouteFor(
+          ref.read(storeAccessProvider).requireValue,
+          workspace: ref.read(effectiveWorkspaceProvider),
+        ),
       ),
       GoRoute(
         path: '/auth-loading',
@@ -207,6 +238,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, _, child) =>
             NoTransitionPage(child: MainShell(child: child)),
         routes: [
+          GoRoute(
+            path: '/business',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: BusinessOverviewScreen()),
+          ),
           GoRoute(
             path: '/dashboard',
             pageBuilder: (_, _) =>
@@ -481,6 +517,7 @@ RoutePermissionResolution resolveRoutePermission({
   final decision = defaultRouteAccessPolicy.evaluate(
     uri: uri,
     permissions: resolvedAccess.permissions,
+    role: resolvedAccess.role,
     isRekapKasEnabled: isRekapKasEnabled,
     isAttendanceEnabled: isAttendanceEnabled,
     canAccessBranches: canAccessBranches,

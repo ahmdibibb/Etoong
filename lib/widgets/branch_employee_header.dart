@@ -11,6 +11,7 @@ import '../providers/branch_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/rbac_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/workspace_provider.dart';
 import '../utils/responsive.dart';
 
 class BranchEmployeeHeader extends ConsumerWidget {
@@ -23,7 +24,14 @@ class BranchEmployeeHeader extends ConsumerWidget {
         ref.watch(profileProvider).asData?.value?.fullName.trim() ?? '';
     final cashierMode = ref.watch(cashierModeProvider);
     final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
+    final workspace = ref.watch(effectiveWorkspaceProvider);
+    final isOwnerPusat =
+        isOwner && cashierMode != true && workspace == OwnerWorkspace.pusat;
+    final isOwnerOutlet =
+        isOwner && cashierMode != true && workspace == OwnerWorkspace.outlet;
     final canOpenBranches =
+        !isOwnerPusat &&
+        !isOwnerOutlet &&
         (cashierMode == false || isOwner) &&
         (ref
                 .watch(branchesProvider)
@@ -88,37 +96,84 @@ class BranchEmployeeHeader extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          if (branchName.isNotEmpty)
-                            Flexible(
-                              child: canOpenBranches
-                                  ? TextButton(
-                                      style: TextButton.styleFrom(
-                                        alignment:
-                                            AlignmentDirectional.centerStart,
-                                        minimumSize: const Size(48, 48),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                        ),
-                                        visualDensity: VisualDensity.standard,
-                                      ),
-                                      onPressed: () => context.go('/branches'),
-                                      child: name(branchName, link: true),
-                                    )
-                                  : name(branchName),
-                            ),
-                          if (branchName.isNotEmpty && employeeName.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
+                      if (isOwnerPusat)
+                        Text(
+                          employeeName.isEmpty
+                              ? 'Ringkasan Usaha'
+                              : 'Ringkasan Usaha · $employeeName',
+                          maxLines: maxLines,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        )
+                      else if (isOwnerOutlet)
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          children: [
+                            Text(
+                              [
+                                if (branchName.isNotEmpty) 'Outlet $branchName',
+                                if (employeeName.isNotEmpty) employeeName,
+                              ].join(' · '),
+                              maxLines: maxLines,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: colors.onSurface,
                               ),
-                              child: ExcludeSemantics(child: name('·')),
                             ),
-                          if (employeeName.isNotEmpty)
-                            Flexible(child: name(employeeName)),
-                        ],
-                      ),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                              ),
+                              onPressed: () {
+                                ref
+                                    .read(workspaceProvider.notifier)
+                                    .enterPusat();
+                                GoRouter.maybeOf(context)?.go('/business');
+                              },
+                              child: const Text('Ringkasan Usaha'),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            if (branchName.isNotEmpty)
+                              Flexible(
+                                child: canOpenBranches
+                                    ? TextButton(
+                                        style: TextButton.styleFrom(
+                                          alignment:
+                                              AlignmentDirectional.centerStart,
+                                          minimumSize: const Size(48, 48),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          visualDensity: VisualDensity.standard,
+                                        ),
+                                        onPressed: () =>
+                                            context.go('/branches'),
+                                        child: name(branchName, link: true),
+                                      )
+                                    : name(branchName),
+                              ),
+                            if (branchName.isNotEmpty &&
+                                employeeName.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: ExcludeSemantics(child: name('·')),
+                              ),
+                            if (employeeName.isNotEmpty)
+                              Flexible(child: name(employeeName)),
+                          ],
+                        ),
                       if (showBranchMismatch)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),

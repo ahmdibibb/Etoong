@@ -15,6 +15,7 @@ import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -261,6 +262,37 @@ void main() {
         expect(scope, isNotNull);
         expect(scope!.deviceStoreId, isNull);
       }
+    });
+
+    test('Pemilik di ruang kerja outlet (tanpa token) menyaring ke outlet aktif (R2.e)', () async {
+      final container = ProviderContainer.test(
+        overrides: [
+          currentUserIdProvider.overrideWithValue('user-1'),
+          currentRoleProvider.overrideWithValue(StoreRole.owner),
+          canProvider(Perm.reportsView).overrideWithValue(true),
+          cashierModeProvider.overrideWithValue(false),
+          branchesProvider.overrideWith(
+            () => _FakeBranchesNotifier(const [
+              Branch(
+                id: 'store-a',
+                organizationId: 'org-1',
+                organizationName: 'Usaha',
+                name: 'Cabang Pusat',
+                inventoryEnabled: true,
+                isActive: true,
+                role: StoreRole.owner,
+                isCurrent: true,
+                canManage: true,
+              ),
+            ]),
+          ),
+        ],
+      );
+      await container.read(branchesProvider.future);
+      container.read(workspaceProvider.notifier).enterOutlet();
+      final scope = container.read(activityLogScopeProvider);
+      expect(scope, isNotNull);
+      expect(scope!.deviceStoreId, 'store-a');
     });
 
     test('Manajer di mode pemilik null; mode kasir hanya cabang perangkat; mode belum diketahui null scope', () async {

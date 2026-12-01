@@ -1,0 +1,1019 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../../config/app_theme.dart';
+import '../../../providers/branch_provider.dart';
+import '../../../providers/connectivity_provider.dart';
+import '../../../providers/workspace_provider.dart';
+import '../../../utils/app_error_message.dart';
+import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
+import '../../../utils/responsive.dart';
+import '../../../widgets/app_drawer.dart';
+import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/signed_sales_chart_scale.dart';
+import '../../activity_log/models/activity_log_entry.dart';
+import '../../devices/widgets/make_cashier_device_action.dart';
+import '../../employees/models/team_member.dart';
+import '../../employees/providers/team_providers.dart';
+import '../models/business_overview.dart';
+import '../providers/business_overview_provider.dart';
+
+/// Ruang kerja pusat Pemilik (K45): Ringkasan seluruh outlet yang diizinkan.
+class BusinessOverviewScreen extends ConsumerStatefulWidget {
+  const BusinessOverviewScreen({super.key});
+
+  @override
+  ConsumerState<BusinessOverviewScreen> createState() =>
+      _BusinessOverviewScreenState();
+}
+
+class _BusinessOverviewScreenState
+    extends ConsumerState<BusinessOverviewScreen> {
+  String? _enteringStoreId;
+
+  Future<void> _refresh() async {
+    ref.invalidate(businessOverviewProvider);
+    ref.invalidate(businessActivityPreviewProvider);
+    ref.invalidate(teamListProvider);
+    try {
+      await ref.read(businessOverviewProvider.future);
+    } catch (_) {
+      // Galat ditangani state error pada layar.
+    }
+  }
+
+  Future<void> _enterOutlet(BusinessOverviewStore store) async {
+    if (_enteringStoreId != null) return;
+    if (ref.read(isOfflineProvider)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sambungkan internet untuk masuk ke outlet.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _enteringStoreId = store.storeId);
+    try {
+      final branches = ref.read(branchesProvider).asData?.value;
+      final currentId = branches
+          ?.where((branch) => branch.isCurrent)
+          .firstOrNull
+          ?.id;
+      if (currentId != store.storeId) {
+        final error = await ref
+            .read(branchesProvider.notifier)
+            .switchBranch(store.storeId);
+        if (!mounted) return;
+        if (error != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error)));
+          return;
+        }
+      }
+      ref.read(workspaceProvider.notifier).enterOutlet();
+      if (mounted) GoRouter.maybeOf(context)?.go('/dashboard');
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(userMessage(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _enteringStoreId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final overviewAsync = ref.watch(businessOverviewProvider);
+    final activityAsync = ref.watch(businessActivityPreviewProvider);
+    final teamAsync = ref.watch(teamListProvider);
+    final offline = ref.watch(isOfflineProvider);
+    final isTablet = context.isTablet;
+
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      drawer: const AppDrawer(),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isTablet ? 1120 : double.infinity,
+              ),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  isTablet ? 28 : 16,
+                  16,
+                  isTablet ? 28 : 16,
+                  32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _HeaderRow(onRefresh: offline ? null : _refresh),
+                    if (offline) ...[
+                      const SizedBox(height: 12),
+                      const _OfflineNotice(),
+                    ],
+                    const SizedBox(height: 16),
+                    overviewAsync.when(
+                      loading: () => const _LoadingState(),
+                      error: (error, _) => _ErrorState(
+                        message: userMessage(error),
+                        onRetry: _refresh,
+                      ),
+                      data: (overview) => _buildContent(
+                        context,
+                        overview: overview,
+                        activityAsync: activityAsync,
+                        team: teamAsync.asData?.value ?? const [],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context, {
+    required BusinessOverview overview,
+    required AsyncValue<List<ActivityLogEntry>> activityAsync,
+    required List<TeamMember> team,
+  }) {
+    final totals = overview.totals;
+    final hasEmployees = hasEligibleOutletEmployee(team);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _KpiGrid(totals: totals),
+        const SizedBox(height: 16),
+        _OnboardingChecklistCard(
+          hasEmployees: hasEmployees,
+          onAddEmployee: () =>
+              GoRouter.maybeOf(context)?.push('/settings/karyawan'),
+          onOpenPairing: () =>
+              GoRouter.maybeOf(context)?.push('/settings/perangkat'),
+          onMakeCashier: () => startMakeCashierDeviceFlow(context, ref),
+        ),
+        const SizedBox(height: 16),
+        _SalesTrendCard(
+          totalRange: totals.netSalesRange,
+          daysCount: overview.days,
+          daily: overview.aggregatedDaily,
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Daftar Outlet (${overview.stores.length})',
+          style: GoogleFonts.inter(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (overview.stores.isEmpty)
+          const _SectionCard(
+            child: Text(
+              'Belum ada outlet aktif yang dapat ditampilkan.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+          )
+        else
+          _StoreListGrid(
+            stores: overview.stores,
+            enteringStoreId: _enteringStoreId,
+            onEnterOutlet: _enterOutlet,
+          ),
+        const SizedBox(height: 20),
+        _ActivityPreviewSection(
+          activityAsync: activityAsync,
+          onSeeAll: () => GoRouter.maybeOf(context)?.go('/activity-log'),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow({required this.onRefresh});
+
+  final VoidCallback? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const AppHamburgerButton(size: 48),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'Ringkasan Usaha',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: context.isTablet ? 24 : 21,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              letterSpacing: -0.4,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Muat ulang',
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          icon: const Icon(Icons.refresh_rounded),
+          onPressed: onRefresh,
+        ),
+      ],
+    );
+  }
+}
+
+class _OfflineNotice extends StatelessWidget {
+  const _OfflineNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.warningSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 18, color: AppColors.warningOn),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Sedang offline. Ringkasan terbaru butuh koneksi internet.',
+              style: TextStyle(color: AppColors.warningOn, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 12),
+            Text('Memuat ringkasan usaha…'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Column(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 36,
+            color: AppColors.errorText,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: onRetry,
+            child: const Text('Coba lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _KpiGrid extends StatelessWidget {
+  const _KpiGrid({required this.totals});
+
+  final BusinessOverviewTotals totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final voidSub = totals.voidedCountToday > 0
+        ? '${totals.voidedCountToday} void (${formatCurrency(totals.voidedAmountToday)})'
+        : 'Semua outlet hari ini';
+    final shiftSub = totals.staleOpenShiftCount > 0
+        ? '${totals.staleOpenShiftCount} laci lama belum tutup'
+        : 'Sedang aktif sekarang';
+    final cards = [
+      _KpiItem(
+        label: 'Penjualan bersih hari ini',
+        value: formatCurrency(totals.netSalesToday),
+        subtitle: voidSub,
+        icon: Icons.payments_outlined,
+        accent: AppColors.accent,
+      ),
+      _KpiItem(
+        label: 'Transaksi hari ini',
+        value: '${totals.transactionCountToday}',
+        subtitle: 'Total di semua outlet',
+        icon: Icons.receipt_long_outlined,
+        accent: AppColors.goldBase,
+      ),
+      _KpiItem(
+        label: 'Laci terbuka',
+        value: '${totals.openShiftCount}',
+        subtitle: shiftSub,
+        icon: Icons.point_of_sale_outlined,
+        accent: totals.staleOpenShiftCount > 0
+            ? AppColors.warningOn
+            : AppColors.textSecondary,
+        highlightWarning: totals.staleOpenShiftCount > 0,
+      ),
+      _KpiItem(
+        label: 'Stok menipis',
+        value: '${totals.lowStockCount} produk',
+        subtitle: totals.lowStockCount > 0
+            ? 'Perlu restok segera'
+            : 'Stok seluruh outlet aman',
+        icon: Icons.inventory_2_outlined,
+        accent: totals.lowStockCount > 0
+            ? AppColors.warningOn
+            : AppColors.success,
+        highlightWarning: totals.lowStockCount > 0,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 760 ? 4 : 2;
+        final spacing = 12.0;
+        final itemWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final item in cards)
+              SizedBox(
+                width: itemWidth,
+                child: _KpiCard(item: item),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _KpiItem {
+  const _KpiItem({
+    required this.label,
+    required this.value,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    this.highlightWarning = false,
+  });
+
+  final String label;
+  final String value;
+  final String subtitle;
+  final IconData icon;
+  final Color accent;
+  final bool highlightWarning;
+}
+
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.item});
+
+  final _KpiItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: item.highlightWarning ? AppColors.warningSurface : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: item.highlightWarning
+              ? AppColors.warning
+              : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(item.icon, size: 18, color: item.accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.value,
+            style: GoogleFonts.inter(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.subtitle,
+            style: GoogleFonts.inter(
+              fontSize: 11.5,
+              color: item.highlightWarning
+                  ? AppColors.warningOn
+                  : AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OnboardingChecklistCard extends StatelessWidget {
+  const _OnboardingChecklistCard({
+    required this.hasEmployees,
+    required this.onAddEmployee,
+    required this.onOpenPairing,
+    required this.onMakeCashier,
+  });
+
+  final bool hasEmployees;
+  final VoidCallback onAddEmployee;
+  final VoidCallback onOpenPairing;
+  final VoidCallback onMakeCashier;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Langkah awal perangkat & tim',
+            style: GoogleFonts.inter(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'HP ini berfungsi sebagai pemantau usaha. Pasang perangkat outlet '
+            'ketika karyawan siap.',
+            style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          _ChecklistRow(
+            icon: hasEmployees
+                ? Icons.check_circle_rounded
+                : Icons.person_add_alt_1_outlined,
+            iconColor: hasEmployees ? AppColors.success : AppColors.accent,
+            title: hasEmployees ? 'Karyawan aktif tersedia' : 'Tambah karyawan',
+            actionLabel: hasEmployees ? 'Kelola tim' : 'Tambah karyawan',
+            onPressed: onAddEmployee,
+          ),
+          const Divider(height: 12, color: AppColors.border),
+          _ChecklistRow(
+            icon: Icons.qr_code_2_outlined,
+            iconColor: AppColors.accent,
+            title: 'Pasang tablet outlet dengan kode pasang',
+            actionLabel: 'Kode pasang',
+            onPressed: onOpenPairing,
+          ),
+          const Divider(height: 12, color: AppColors.border),
+          _ChecklistRow(
+            icon: Icons.point_of_sale_outlined,
+            iconColor: AppColors.textSecondary,
+            title: 'Atau pakai HP ini di meja kasir outlet',
+            actionLabel: 'Jadikan perangkat ini kasir outlet',
+            onPressed: onMakeCashier,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChecklistRow extends StatelessWidget {
+  const _ChecklistRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.actionLabel,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String actionLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: iconColor),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: onPressed,
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SalesTrendCard extends StatelessWidget {
+  const _SalesTrendCard({
+    required this.totalRange,
+    required this.daysCount,
+    required this.daily,
+  });
+
+  final int totalRange;
+  final int daysCount;
+  final List<BusinessOverviewDay> daily;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasNonZero = daily.any((d) => d.netSales != 0);
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Tren Penjualan Bersih $daysCount Hari',
+            style: GoogleFonts.inter(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Total gabungan: ${formatCurrency(totalRange)} (tanpa pajak)',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (daily.isEmpty || !hasNonZero)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Text(
+                  'Belum ada penjualan dalam 7 hari terakhir.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            )
+          else
+            _buildChart(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChart(BuildContext context) {
+    final spots = [
+      for (var i = 0; i < daily.length; i++)
+        FlSpot(i.toDouble(), daily[i].netSales.toDouble()),
+    ];
+    final scale = SignedSalesChartScale(spots.map((s) => s.y));
+    const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    final labels = [for (final d in daily) days[d.date.weekday % 7]];
+
+    return SizedBox(
+      height: 160,
+      width: double.infinity,
+      child: LineChart(
+        LineChartData(
+          minX: -0.5,
+          maxX: spots.last.x + 0.5,
+          minY: scale.minY,
+          maxY: scale.maxY,
+          extraLinesData: SignedSalesChartScale.zeroLine,
+          clipData: const FlClipData.all(),
+          gridData: const FlGridData(show: false),
+          borderData: FlBorderData(show: false),
+          titlesData: FlTitlesData(
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            leftTitles: scale.amountTitles(context),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                interval: 1,
+                reservedSize: 28,
+                getTitlesWidget: (value, meta) {
+                  if (value % 1 != 0) return const SizedBox.shrink();
+                  final idx = value.toInt();
+                  if (idx < 0 || idx >= labels.length) {
+                    return const SizedBox.shrink();
+                  }
+                  if (!showSalesDayLabel(context, meta, idx, labels.length)) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      labels[idx],
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: idx == labels.length - 1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          lineBarsData: [
+            LineChartBarData(
+              spots: spots,
+              isCurved: false,
+              color: AppColors.accent,
+              barWidth: 2.5,
+              dotData: const FlDotData(show: true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StoreListGrid extends StatelessWidget {
+  const _StoreListGrid({
+    required this.stores,
+    required this.enteringStoreId,
+    required this.onEnterOutlet,
+  });
+
+  final List<BusinessOverviewStore> stores;
+  final String? enteringStoreId;
+  final ValueChanged<BusinessOverviewStore> onEnterOutlet;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 760 ? 2 : 1;
+        final spacing = 12.0;
+        final width = (constraints.maxWidth - spacing * (cols - 1)) / cols;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final store in stores)
+              SizedBox(
+                width: width,
+                child: _StoreOverviewCard(
+                  store: store,
+                  entering: enteringStoreId == store.storeId,
+                  busyAny: enteringStoreId != null,
+                  onEnter: () => onEnterOutlet(store),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StoreOverviewCard extends StatelessWidget {
+  const _StoreOverviewCard({
+    required this.store,
+    required this.entering,
+    required this.busyAny,
+    required this.onEnter,
+  });
+
+  final BusinessOverviewStore store;
+  final bool entering;
+  final bool busyAny;
+  final VoidCallback onEnter;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.storefront_outlined,
+                size: 20,
+                color: AppColors.accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  store.name,
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              _MiniMetric(
+                label: 'Hari ini',
+                value: formatCurrency(store.netSalesToday),
+              ),
+              _MiniMetric(
+                label: 'Transaksi',
+                value: '${store.transactionCountToday}',
+              ),
+              _MiniMetric(
+                label: 'Laci aktif',
+                value: store.staleOpenShiftCount > 0
+                    ? '${store.openShiftCount} (${store.staleOpenShiftCount} lama)'
+                    : '${store.openShiftCount}',
+                warn: store.staleOpenShiftCount > 0,
+              ),
+              _MiniMetric(
+                label: 'Stok menipis',
+                value: '${store.lowStockCount}',
+                warn: store.lowStockCount > 0,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            icon: entering
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.login_rounded, size: 18),
+            label: Text(entering ? 'Membuka outlet…' : 'Masuk outlet'),
+            onPressed: busyAny ? null : onEnter,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniMetric extends StatelessWidget {
+  const _MiniMetric({
+    required this.label,
+    required this.value,
+    this.warn = false,
+  });
+
+  final String label;
+  final String value;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: warn ? AppColors.warningOn : AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ActivityPreviewSection extends StatelessWidget {
+  const _ActivityPreviewSection({
+    required this.activityAsync,
+    required this.onSeeAll,
+  });
+
+  final AsyncValue<List<ActivityLogEntry>> activityAsync;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Log aktivitas terbaru',
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onSeeAll,
+                child: const Text('Lihat semua'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          activityAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+            error: (_, _) => const Text(
+              'Log aktivitas belum dapat dimuat.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            data: (items) {
+              if (items.isEmpty) {
+                return const Text(
+                  'Belum ada aktivitas tercatat.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                );
+              }
+              return Column(
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 12, color: AppColors.border),
+                    _ActivityPreviewRow(entry: items[i]),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityPreviewRow extends StatelessWidget {
+  const _ActivityPreviewRow({required this.entry});
+
+  final ActivityLogEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = entry.summaryDetail;
+    final actor = entry.actorName?.trim();
+    final meta = [
+      entry.storeName,
+      if (actor != null && actor.isNotEmpty) actor,
+      AppDateFormat.timeHm.format(entry.createdAt.toLocal()),
+    ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            entry.actionLabel,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          if (detail != null)
+            Text(
+              detail,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          Text(
+            meta,
+            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}

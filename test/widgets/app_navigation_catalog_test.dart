@@ -2,6 +2,7 @@ import 'package:etoong/config/app_navigation.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/store_member.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 StoreAccess accessFor(String role) =>
@@ -50,6 +51,7 @@ List<String> labelsFor(
   bool rekapEnabled = true,
   bool attendanceEnabled = true,
   bool hasEmailMembers = true,
+  OwnerWorkspace workspace = OwnerWorkspace.pusat,
 }) {
   return visibleDestinations(
     NavigationContext(
@@ -58,6 +60,7 @@ List<String> labelsFor(
       isRekapKasEnabled: rekapEnabled,
       isAttendanceEnabled: attendanceEnabled,
       hasEmailMembers: hasEmailMembers,
+      workspace: workspace,
     ),
   ).map((item) => item.destination.label).toList();
 }
@@ -70,8 +73,25 @@ void main() {
     );
   });
 
-  test('owner destination order is complete', () {
-    expect(labelsFor(StoreRole.owner), [
+  test('owner pusat destination order is complete', () {
+    expect(labelsFor(StoreRole.owner, workspace: OwnerWorkspace.pusat), [
+      'Ringkasan Usaha',
+      'Rekap Kas',
+      'Laporan',
+      'Pengaturan',
+      'Kategori Produk',
+      'Cabang',
+      'Karyawan',
+      'Akun Email',
+      'Perangkat',
+      'Log Aktivitas',
+      'Keluar Kasir',
+    ]);
+  });
+
+  test('owner outlet destination order is complete', () {
+    expect(labelsFor(StoreRole.owner, workspace: OwnerWorkspace.outlet), [
+      'Ringkasan Usaha',
       'Beranda',
       'Kasir',
       'Produk',
@@ -82,9 +102,6 @@ void main() {
       'Absensi',
       'Laporan',
       'Pengaturan',
-      'Kategori Produk',
-      'Cabang',
-      'Akun Email',
       'Log Aktivitas',
       'Riwayat Transaksi',
       'Keluar Kasir',

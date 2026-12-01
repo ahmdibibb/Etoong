@@ -17,7 +17,9 @@ import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/settings_provider.dart';
-import '../providers/rbac_provider.dart';import '../screens/pos/widgets/open_cash_register_popup.dart';
+import '../providers/rbac_provider.dart';
+import '../providers/workspace_provider.dart';
+import '../screens/pos/widgets/open_cash_register_popup.dart';
 
 class AppDrawer extends ConsumerWidget {
   final String? currentRoute;
@@ -26,9 +28,13 @@ class AppDrawer extends ConsumerWidget {
 
   void _navigate(
     BuildContext context,
+    WidgetRef ref,
     String targetRoute, {
     bool isPush = false,
   }) {
+    if (targetRoute == '/business') {
+      ref.read(workspaceProvider.notifier).enterPusat();
+    }
     // Tutup drawer terlebih dahulu
     final navigator = Navigator.of(context, rootNavigator: true);
     if (navigator.canPop()) {
@@ -54,7 +60,9 @@ class AppDrawer extends ConsumerWidget {
     final branchesAsync = ref.watch(branchesProvider);
     final cashierMode = ref.watch(cashierModeProvider);
     final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
-    final activeBranchName = (cashierMode == false || isOwner)
+    final workspace = ref.watch(effectiveWorkspaceProvider);
+    final activeBranchName =
+        (workspace == OwnerWorkspace.outlet && (cashierMode == false || isOwner))
         ? ref.watch(activeBranchNameProvider)
         : null;
 
@@ -82,6 +90,7 @@ class AppDrawer extends ConsumerWidget {
         isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
         hasEmailMembers: ref.watch(hasEmailMembersProvider),
         isCashierMode: cashierMode,
+        workspace: workspace,
       ),
     );
     final activeUri = Uri.parse(activeRoute);
@@ -104,9 +113,11 @@ class AppDrawer extends ConsumerWidget {
             // ─── Header Drawer ───
             _buildDrawerHeader(
               context,
+              ref,
               profileAsync,
               settings,
               activeBranchName,
+              isPusat: isOwner && workspace == OwnerWorkspace.pusat,
             ),
 
             // ─── Navigation List ───
@@ -129,6 +140,7 @@ class AppDrawer extends ConsumerWidget {
               ))
                 _buildMenuItem(
                   context: context,
+                  ref: ref,
                   icon: item.destination.icon,
                   activeIcon: item.destination.activeIcon,
                   title: item.destination.label,
@@ -151,13 +163,15 @@ class AppDrawer extends ConsumerWidget {
 
   Widget _buildDrawerHeader(
     BuildContext context,
+    WidgetRef ref,
     AsyncValue<dynamic> profileAsync,
     SettingsState settings,
-    String? activeBranchName,
-  ) {
-    final storeName = settings.storeName.isNotEmpty
-        ? settings.storeName
-        : 'Toko Utama';
+    String? activeBranchName, {
+    bool isPusat = false,
+  }) {
+    final subtitle = isPusat
+        ? 'Ringkasan Usaha'
+        : (settings.storeName.isNotEmpty ? settings.storeName : 'Toko Utama');
 
     return Container(
       width: double.infinity,
@@ -178,7 +192,7 @@ class AppDrawer extends ConsumerWidget {
             children: [
               Expanded(
                 child: InkWell(
-                  onTap: () => _navigate(context, '/settings'),
+                  onTap: () => _navigate(context, ref, '/settings'),
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -187,11 +201,11 @@ class AppDrawer extends ConsumerWidget {
                         final name = profile?.fullName?.trim() ?? '';
                         return _buildProfile(
                           name.isNotEmpty ? name : 'Kasir',
-                          storeName,
+                          subtitle,
                         );
                       },
-                      loading: () => _buildProfile('Memuat...', storeName),
-                      error: (_, _) => _buildProfile('Kasir', storeName),
+                      loading: () => _buildProfile('Memuat...', subtitle),
+                      error: (_, _) => _buildProfile('Kasir', subtitle),
                     ),
                   ),
                 ),
@@ -320,6 +334,7 @@ class AppDrawer extends ConsumerWidget {
 
   Widget _buildMenuItem({
     required BuildContext context,
+    required WidgetRef ref,
     required IconData icon,
     required IconData activeIcon,
     required String title,
@@ -377,7 +392,7 @@ class AppDrawer extends ConsumerWidget {
                 );
                 return;
               }
-              _navigate(context, route, isPush: isPush);
+              _navigate(context, ref, route, isPush: isPush);
             },
             borderRadius: BorderRadius.circular(10),
             child: Container(

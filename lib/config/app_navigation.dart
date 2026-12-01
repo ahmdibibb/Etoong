@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/branch.dart';
 import '../models/store_member.dart';
+import '../providers/workspace_provider.dart';
 import 'feature_flags.dart';
 import 'permissions.dart';
 import 'route_access_policy.dart';
@@ -18,6 +19,7 @@ class NavigationContext {
     this.isAttendanceEnabled = true,
     this.hasEmailMembers = false,
     this.isCashierMode = false,
+    this.workspace = OwnerWorkspace.outlet,
   });
 
   final StoreAccess? access;
@@ -26,6 +28,7 @@ class NavigationContext {
   final bool isAttendanceEnabled;
   final bool hasEmailMembers;
   final bool? isCashierMode;
+  final OwnerWorkspace workspace;
 }
 
 class AppDestination {
@@ -36,10 +39,12 @@ class AppDestination {
     required this.group,
     this.route,
     this.patterns = const [],
+    this.roles = const {},
     this.anyOf = const {},
     this.allOf = const {},
     this.feature,
     this.requiresBranchContext = false,
+    this.ownerWorkspace,
     this.isPush = false,
     this.action = AppDestinationAction.navigate,
   });
@@ -50,10 +55,15 @@ class AppDestination {
   final AppDestinationGroup group;
   final String? route;
   final List<RoutePattern> patterns;
+  final Set<String> roles;
   final Set<String> anyOf;
   final Set<String> allOf;
   final AppFeature? feature;
   final bool requiresBranchContext;
+
+  /// Bila diisi, membatasi tampilan destinasi hanya pada ruang kerja Pemilik tersebut
+  /// ([OwnerWorkspace.pusat] atau [OwnerWorkspace.outlet]). Peran lain tidak terpengaruh.
+  final OwnerWorkspace? ownerWorkspace;
   final bool isPush;
   final AppDestinationAction action;
 
@@ -63,6 +73,17 @@ class AppDestination {
     if (action == AppDestinationAction.logout) return true;
     final access = context.access;
     if (access == null) return false;
+    if (roles.isNotEmpty && !roles.contains(access.role)) return false;
+
+    final isOwner = access.role == StoreRole.owner;
+    final allowLegacyK35Branch =
+        isOwner && route == '/branches' && context.isCashierMode == true;
+    if (isOwner &&
+        !allowLegacyK35Branch &&
+        ownerWorkspace != null &&
+        context.workspace != ownerWorkspace) {
+      return false;
+    }
 
     final hasAny =
         anyOf.isEmpty || anyOf.any((permission) => access.can(permission));
@@ -73,8 +94,7 @@ class AppDestination {
     if (requiresBranchContext) {
       final branches = context.branches;
       if (branches == null) return false;
-      // K35: Pemilik akses Cabang di semua mode perangkat; peran lain hanya mode pemilik.
-      final isOwner = context.access?.role == StoreRole.owner;
+      // K35: Pemilik akses Cabang sesuai ruang kerja; peran lain hanya mode pemilik.
       if (!isOwner && context.isCashierMode != false) return false;
       return branches.length > 1 || branches.any((branch) => branch.canManage);
     }
@@ -103,11 +123,22 @@ class VisibleAppDestination {
 
 const appDestinations = <AppDestination>[
   AppDestination(
+    icon: Icons.business_outlined,
+    activeIcon: Icons.business_rounded,
+    label: 'Ringkasan Usaha',
+    route: '/business',
+    patterns: [RoutePattern('/business')],
+    roles: {StoreRole.owner},
+    anyOf: {Perm.reportsView},
+    group: AppDestinationGroup.main,
+  ),
+  AppDestination(
     icon: Icons.dashboard_outlined,
     activeIcon: Icons.dashboard_rounded,
     label: 'Beranda',
     route: '/dashboard',
     patterns: [RoutePattern('/dashboard'), RoutePattern('/')],
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -117,6 +148,7 @@ const appDestinations = <AppDestination>[
     route: '/pos',
     patterns: [RoutePattern('/pos'), RoutePattern('/cart')],
     anyOf: {Perm.posSell},
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -129,6 +161,7 @@ const appDestinations = <AppDestination>[
       RoutePattern('/products/create'),
       RoutePattern('/products/edit/:id'),
     ],
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -143,6 +176,7 @@ const appDestinations = <AppDestination>[
       RoutePattern('/purchasing/:id/edit'),
     ],
     anyOf: {Perm.purchasingManage, Perm.purchasingReceive},
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -156,6 +190,7 @@ const appDestinations = <AppDestination>[
       RoutePattern('/stock-opname/:id/review'),
     ],
     anyOf: {Perm.opnameCount},
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -165,6 +200,7 @@ const appDestinations = <AppDestination>[
     route: '/inventory',
     patterns: [RoutePattern('/inventory')],
     anyOf: {Perm.inventoryView},
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -190,6 +226,7 @@ const appDestinations = <AppDestination>[
     patterns: [RoutePattern('/absensi'), RoutePattern('/absensi/rekap')],
     anyOf: {Perm.attendanceView},
     feature: AppFeature.attendance,
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -211,8 +248,6 @@ const appDestinations = <AppDestination>[
       RoutePattern('/settings/tax'),
       RoutePattern('/settings/receipt'),
       RoutePattern('/settings/registers'),
-      RoutePattern('/settings/karyawan'),
-      RoutePattern('/settings/perangkat'),
     ],
     group: AppDestinationGroup.management,
   ),
@@ -223,6 +258,7 @@ const appDestinations = <AppDestination>[
     route: productCategoriesRoute,
     patterns: [RoutePattern(productCategoriesRoute)],
     anyOf: {Perm.productsManage},
+    ownerWorkspace: OwnerWorkspace.pusat,
     group: AppDestinationGroup.management,
   ),
   AppDestination(
@@ -232,6 +268,18 @@ const appDestinations = <AppDestination>[
     route: '/branches',
     patterns: [RoutePattern('/branches')],
     requiresBranchContext: true,
+    ownerWorkspace: OwnerWorkspace.pusat,
+    group: AppDestinationGroup.management,
+  ),
+  AppDestination(
+    icon: Icons.people_outline_rounded,
+    activeIcon: Icons.people_rounded,
+    label: 'Karyawan',
+    route: '/settings/karyawan',
+    patterns: [RoutePattern('/settings/karyawan')],
+    roles: {StoreRole.owner},
+    anyOf: {Perm.staffManage},
+    ownerWorkspace: OwnerWorkspace.pusat,
     group: AppDestinationGroup.management,
   ),
   AppDestination(
@@ -241,6 +289,18 @@ const appDestinations = <AppDestination>[
     route: '/access',
     patterns: [RoutePattern('/access')],
     anyOf: {Perm.staffManage},
+    ownerWorkspace: OwnerWorkspace.pusat,
+    group: AppDestinationGroup.management,
+  ),
+  AppDestination(
+    icon: Icons.devices_other_rounded,
+    activeIcon: Icons.devices_other_rounded,
+    label: 'Perangkat',
+    route: '/settings/perangkat',
+    patterns: [RoutePattern('/settings/perangkat')],
+    roles: {StoreRole.owner},
+    anyOf: {Perm.storeSettings},
+    ownerWorkspace: OwnerWorkspace.pusat,
     group: AppDestinationGroup.management,
   ),
   AppDestination(
@@ -259,6 +319,7 @@ const appDestinations = <AppDestination>[
     route: '/all-transactions',
     patterns: [RoutePattern('/all-transactions')],
     anyOf: {Perm.reportsView, Perm.posSell},
+    ownerWorkspace: OwnerWorkspace.outlet,
     isPush: true,
     group: AppDestinationGroup.quick,
   ),
@@ -282,8 +343,14 @@ List<VisibleAppDestination> visibleDestinations(NavigationContext context) {
   ];
 }
 
-String homeRouteFor(StoreAccess access) {
-  if (access.role == StoreRole.owner || access.role == StoreRole.manager) {
+String homeRouteFor(
+  StoreAccess access, {
+  OwnerWorkspace workspace = OwnerWorkspace.pusat,
+}) {
+  if (access.role == StoreRole.owner) {
+    return workspace == OwnerWorkspace.pusat ? '/business' : '/dashboard';
+  }
+  if (access.role == StoreRole.manager) {
     return '/dashboard';
   }
   if (access.can(Perm.posSell)) return '/pos';

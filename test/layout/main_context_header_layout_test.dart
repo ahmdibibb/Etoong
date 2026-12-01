@@ -4,6 +4,7 @@ import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
 import 'package:etoong/screens/pos/pos_screen.dart';
 import 'package:etoong/screens/pos/widgets/product_card.dart';
@@ -39,10 +40,11 @@ Future<void> _pump(
   String path,
   Size size,
   double scale, {
-  String role = StoreRole.owner,
+  String role = StoreRole.manager,
   bool hasProducts = true,
   String? deviceToken,
   String? deviceStoreId,
+  bool enterOutlet = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -58,6 +60,9 @@ Future<void> _pump(
     overrides: [
       ...mainNavigationOverrides(
         role: role,
+        branches: navigationBranches(
+          canManage: role == StoreRole.owner || role == StoreRole.manager,
+        ),
         hasProducts: hasProducts,
         loadToken: (_) => deviceToken,
       ),
@@ -68,6 +73,9 @@ Future<void> _pump(
       appAccessProvider.overrideWith((_) => AppAccessState.ready),
     ],
   );
+  if (enterOutlet) {
+    container.read(workspaceProvider.notifier).enterOutlet();
+  }
   final router = container.read(routerProvider);
   addTearDown(router.dispose);
   router.go(path);
@@ -168,6 +176,7 @@ void main() {
           scale,
           role: size.width > size.height ? StoreRole.manager : StoreRole.owner,
           hasProducts: false,
+          enterOutlet: size.width <= size.height,
         );
         final pos = find.widgetWithText(OutlinedButton, 'Buka Kasir POS');
         await tester.ensureVisible(pos);
@@ -245,6 +254,7 @@ void main() {
             '/branches',
             size,
             scale,
+            role: StoreRole.owner,
             deviceToken: 'token-uji',
             deviceStoreId: 'outlet-b',
           );

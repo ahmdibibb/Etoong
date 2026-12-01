@@ -11,6 +11,7 @@ import '../../models/profile.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/workspace_provider.dart';
 import '../../features/employees/providers/team_providers.dart';
 import '../../features/cash_shift/widgets/cash_register_actions.dart';
 import '../../features/devices/providers/device_providers.dart';
@@ -272,6 +273,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final showEmailAccess = ref.watch(hasEmailMembersProvider);
     final isOwner = ref.watch(currentRoleProvider) == StoreRole.owner;
     final token = isOwner ? ref.watch(deviceTokenProvider) : null;
+    final workspace = ref.watch(effectiveWorkspaceProvider);
+    final inPusat = isOwner && workspace == OwnerWorkspace.pusat;
 
     const bgColor = Color(0xFFF7F9FB);
 
@@ -307,7 +310,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final canDeviceSettings = canWidget(ref, Perm.posSell);
 
     final operationalChildren = <Widget>[
-      if (canStoreSettings) ...[
+      if (!inPusat && canStoreSettings) ...[
         SettingItemTile(
           icon: Icons.storefront_rounded,
           title: 'Profil Toko',
@@ -328,7 +331,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onTap: () => BankAccountSheet.show(context),
         ),
       ],
-      if (canStoreTax)
+      if (!inPusat && canStoreTax)
         SettingItemTile(
           icon: Icons.receipt_long_rounded,
           title: 'Pajak & Biaya',
@@ -346,7 +349,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           onTap: () => context.push('/settings/tax'),
         ),
-      if (canDeviceSettings)
+      if (!inPusat && canDeviceSettings)
         SettingItemTile(
           icon: Icons.description_outlined,
           title: 'Format Struk',
@@ -368,7 +371,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final canManageRegisters = canStoreSettings;
 
     final deviceChildren = <Widget>[
-      if (canViewRegisters)
+      if (!inPusat && canViewRegisters)
         SettingItemTile(
           icon: Icons.point_of_sale_outlined,
           title: 'Register kasir',
@@ -383,7 +386,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           onTap: () => context.push('/settings/registers'),
         ),
-      if (canDeviceSettings)
+      if (!inPusat && canDeviceSettings)
         SettingItemTile(
           icon: Icons.print_outlined,
           title: 'Printer Thermal',
@@ -403,52 +406,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     // ─── SECTION 3: Tim & Karyawan ───
     final canManageTeam = canWidget(ref, Perm.staffManage);
+    final timChildren = <Widget>[
+      if (canManageTeam && (inPusat || !isOwner))
+        SettingItemTile(
+          icon: Icons.people_outline_rounded,
+          title: 'Karyawan',
+          subtitle: 'Tambah karyawan tanpa email, atur peran dan cabang',
+          onTap: () => context.push('/settings/karyawan'),
+        ),
+      if (canManageTeam && showEmailAccess && (inPusat || !isOwner))
+        SettingItemTile(
+          icon: Icons.mail_outline_rounded,
+          title: 'Akun Email',
+          subtitle: 'Tambah akun email yang sudah terdaftar (jalur lama)',
+          trailingBadge: _buildBadge(
+            text: 'Email',
+            textColor: const Color(0xFF1D4ED8),
+            bgColor: const Color(0xFFDBEAFE),
+          ),
+          onTap: () => context.push('/access'),
+        ),
+      if (inPusat && canStoreSettings)
+        SettingItemTile(
+          icon: Icons.devices_other_rounded,
+          title: 'Perangkat & kode pasang',
+          subtitle: 'Daftar perangkat kasir, kode pasang, dan kunci otomatis',
+          showDivider: false,
+          onTap: () => context.push('/settings/perangkat'),
+        ),
+      if (!inPusat && canManageTeam)
+        SettingItemTile(
+          icon: Icons.badge_outlined,
+          title: 'Presensi Karyawan',
+          subtitle: 'Absensi harian dan rekap kehadiran',
+          showDivider: false,
+          onTap: () => context.push('/absensi'),
+        ),
+    ];
 
-    final sectionTim = !canManageTeam
+    final sectionTim = timChildren.isEmpty
         ? null
-        : SettingGroupCard(
-            title: 'TIM & HAK AKSES',
-            children: [
-              SettingItemTile(
-                icon: Icons.people_outline_rounded,
-                title: 'Karyawan',
-                subtitle: 'Tambah karyawan tanpa email, atur peran dan cabang',
-                trailingBadge: _buildBadge(
-                  text: 'Baru',
-                  textColor: const Color(0xFF047857),
-                  bgColor: const Color(0xFFD1FAE5),
-                ),
-                onTap: () => context.push('/settings/karyawan'),
-              ),
-              if (showEmailAccess)
-                SettingItemTile(
-                  icon: Icons.mail_outline_rounded,
-                  title: 'Akun Email',
-                  subtitle:
-                      'Tambah akun email yang sudah terdaftar (jalur lama)',
-                  trailingBadge: _buildBadge(
-                    text: 'Email',
-                    textColor: const Color(0xFF1D4ED8),
-                    bgColor: const Color(0xFFDBEAFE),
-                  ),
-                  onTap: () => context.push('/access'),
-                ),
-              if (canWidget(ref, Perm.storeSettings))
-                SettingItemTile(
-                  icon: Icons.devices_other_rounded,
-                  title: 'Perangkat',
-                  subtitle: 'Daftar perangkat kasir dan kunci otomatis',
-                  onTap: () => context.push('/settings/perangkat'),
-                ),
-              SettingItemTile(
-                icon: Icons.badge_outlined,
-                title: 'Presensi Karyawan',
-                subtitle: 'Absensi harian dan rekap kehadiran',
-                showDivider: false,
-                onTap: () => context.push('/absensi'),
-              ),
-            ],
-          );
+        : SettingGroupCard(title: 'TIM & HAK AKSES', children: timChildren);
 
     // ─── SECTION 4: Akun & Sesi ───
     final sectionAkun = SettingGroupCard(

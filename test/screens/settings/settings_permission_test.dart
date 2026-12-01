@@ -13,6 +13,7 @@ import 'package:etoong/providers/cart_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,32 +94,40 @@ Future<void> _pump(
   WidgetTester tester,
   String role, {
   List<TeamMember> members = const [],
+  OwnerWorkspace workspace = OwnerWorkspace.pusat,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  await tester.pumpWidget(
-    ProviderScope(
-      retry: (_, _) => null,
-      overrides: [
-        currentUserProvider.overrideWithValue(null),
-        branchesProvider.overrideWith(_BranchesNotifier.new),
-        cartProvider.overrideWith(_CartNotifier.new),
-        settingsProvider.overrideWith(_SettingsNotifier.new),
-        teamListProvider.overrideWith(() => _TeamNotifier(members)),
-        storeAccessProvider.overrideWith(() => _AccessNotifier(role)),
-        registerManagementProvider.overrideWith(_RegistersNotifier.new),
-        profileProvider.overrideWith(
-          (ref) async => Profile(
-            id: 'user-a',
-            fullName: 'Pengguna',
-            email: 'user@example.com',
-            storeId: 'store-a',
-            createdAt: DateTime.utc(2026, 1, 1),
-          ),
+  final container = ProviderContainer(
+    retry: (_, _) => null,
+    overrides: [
+      currentUserProvider.overrideWithValue(null),
+      branchesProvider.overrideWith(_BranchesNotifier.new),
+      cartProvider.overrideWith(_CartNotifier.new),
+      settingsProvider.overrideWith(_SettingsNotifier.new),
+      teamListProvider.overrideWith(() => _TeamNotifier(members)),
+      storeAccessProvider.overrideWith(() => _AccessNotifier(role)),
+      registerManagementProvider.overrideWith(_RegistersNotifier.new),
+      profileProvider.overrideWith(
+        (ref) async => Profile(
+          id: 'user-a',
+          fullName: 'Pengguna',
+          email: 'user@example.com',
+          storeId: 'store-a',
+          createdAt: DateTime.utc(2026, 1, 1),
         ),
-      ],
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  if (workspace == OwnerWorkspace.outlet) {
+    container.read(workspaceProvider.notifier).enterOutlet();
+  }
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
       child: MaterialApp(
         theme: AppTheme.lightTheme,
         home: const SettingsScreen(),
@@ -134,8 +143,44 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  testWidgets('Owner melihat seluruh bagian yang dapat diubah', (tester) async {
-    await _pump(tester, StoreRole.owner, members: [_member(StoreRole.manager)]);
+  testWidgets('Owner di pusat hanya melihat pengaturan usaha, tim, perangkat, dan akun (R2.d)', (tester) async {
+    await _pump(
+      tester,
+      StoreRole.owner,
+      members: [_member(StoreRole.manager)],
+      workspace: OwnerWorkspace.pusat,
+    );
+
+    for (final label in [
+      'Karyawan',
+      'Akun Email',
+      'Perangkat & kode pasang',
+      'Ganti PIN',
+      'Lupa PIN',
+      'Keluar',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    for (final hidden in [
+      'Profil Toko',
+      'Rekening Transfer',
+      'Pajak & Biaya',
+      'Format Struk',
+      'Register kasir',
+      'Printer Thermal',
+      'Presensi Karyawan',
+    ]) {
+      expect(find.text(hidden), findsNothing, reason: hidden);
+    }
+  });
+
+  testWidgets('Owner di ruang kerja outlet melihat seluruh pengaturan outlet yang dapat diubah', (tester) async {
+    await _pump(
+      tester,
+      StoreRole.owner,
+      members: [_member(StoreRole.manager)],
+      workspace: OwnerWorkspace.outlet,
+    );
 
     for (final label in [
       'Profil Toko',
@@ -144,12 +189,13 @@ void main() {
       'Format Struk',
       'Register kasir',
       'Printer Thermal',
-      'Akun Email',
-      'Perangkat',
       'Ganti PIN',
       'Keluar',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
+    }
+    for (final hidden in ['Karyawan', 'Akun Email', 'Perangkat & kode pasang']) {
+      expect(find.text(hidden), findsNothing, reason: hidden);
     }
     expect(find.text('Kelola'), findsWidgets);
     // Tidak ada lagi bagian yang digembok: modul Presensi Karyawan aktif.

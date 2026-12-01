@@ -8,6 +8,7 @@ import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/lock/providers/lock_provider.dart';
 import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/widgets/branch_employee_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -65,10 +66,16 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  testWidgets('cabang aktif dan karyawan; nama cabang membuka Cabang', (
+  testWidgets('cabang aktif dan karyawan; nama cabang membuka Cabang (manajer)', (
     tester,
   ) async {
-    final (_, router) = await _pump(tester, mainNavigationOverrides());
+    final (_, router) = await _pump(
+      tester,
+      mainNavigationOverrides(
+        role: StoreRole.manager,
+        branches: navigationBranches(canManage: true),
+      ),
+    );
     expect(_headerText(outletName), findsOneWidget);
     expect(_headerText(employeeName), findsOneWidget);
     expect(_headerText('·'), findsOneWidget);
@@ -80,8 +87,14 @@ void main() {
     expect(find.byType(BranchEmployeeHeader), findsOneWidget);
   });
 
-  testWidgets('tombol cabang bisa dibuka dengan keyboard', (tester) async {
-    final (_, router) = await _pump(tester, mainNavigationOverrides());
+  testWidgets('tombol cabang bisa dibuka dengan keyboard (manajer)', (tester) async {
+    final (_, router) = await _pump(
+      tester,
+      mainNavigationOverrides(
+        role: StoreRole.manager,
+        branches: navigationBranches(canManage: true),
+      ),
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
@@ -95,6 +108,22 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/branches');
   });
 
+  testWidgets('header Pemilik menampilkan Ringkasan Usaha di pusat dan tombol kembali di outlet (R2.f)', (
+    tester,
+  ) async {
+    final (container, router) = await _pump(tester, mainNavigationOverrides());
+    expect(_headerText('Ringkasan Usaha · $employeeName'), findsOneWidget);
+    expect(find.text('Ringkasan Usaha'), findsNothing);
+
+    container.read(workspaceProvider.notifier).enterOutlet();
+    await tester.pumpAndSettle();
+    expect(_headerText('Outlet $outletName · $employeeName'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Ringkasan Usaha'));
+    await tester.pumpAndSettle();
+    expect(container.read(workspaceProvider), OwnerWorkspace.pusat);
+    expect(router.routeInformationProvider.value.uri.path, '/business');
+  });
+
   for (final (storeName, userName) in [
     ('Nama dari pengaturan', ''),
     ('', employeeName),
@@ -106,7 +135,8 @@ void main() {
         await _pump(
           tester,
           mainNavigationOverrides(
-            branches: [],
+            role: StoreRole.manager,
+            branches: const [],
             settingsName: storeName,
             userName: userName,
           ),
@@ -144,7 +174,7 @@ void main() {
   }
 
   for (final mode in ['token-uji', null]) {
-    testWidgets('pemilik tetap membuka Cabang dari header (token $mode)', (
+    testWidgets('pemilik di mode kasir tetap membuka Cabang; saat token tertunda tetap di pusat (token $mode)', (
       tester,
     ) async {
       final pending = Completer<String?>();
@@ -163,12 +193,16 @@ void main() {
         settle: false,
       );
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextButton, outletName), findsOneWidget);
       expect(find.text('Bukan cabang perangkat'), findsNothing);
-      await tester.tap(_headerText(outletName));
-      await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/branches');
-      expect(find.text('Buat cabang'), findsOneWidget);
+      if (mode != null) {
+        expect(find.widgetWithText(TextButton, outletName), findsOneWidget);
+        await tester.tap(_headerText(outletName));
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/branches');
+        expect(find.text('Buat cabang'), findsOneWidget);
+      } else {
+        expect(_headerText('Ringkasan Usaha · $employeeName'), findsOneWidget);
+      }
     });
   }
 
