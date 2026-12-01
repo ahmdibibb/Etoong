@@ -1106,6 +1106,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       register: register,
       shift: cashRegister.shift,
       userId: userId,
+      canSelectRegister: ref.read(canProvider(Perm.shiftManage)),
     );
     if (blockReason != null || cashRegister.mode != CashRegisterMode.open) {
       if (mounted) {

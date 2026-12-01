@@ -375,6 +375,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // ─── SECTION 2: Perangkat Kasir ───
     final canViewRegisters = canWidget(ref, Perm.shiftManage);
     final canManageRegisters = canStoreSettings;
+    final canThisDevice = canDeviceSettings || canViewRegisters;
 
     final deviceChildren = <Widget>[
       if (!inPusat && canViewRegisters)
@@ -391,6 +392,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             bgColor: const Color(0xFFDBEAFE),
           ),
           onTap: () => context.push('/settings/registers'),
+        ),
+      if (!inPusat && canThisDevice)
+        SettingItemTile(
+          icon: Icons.tablet_android_outlined,
+          title: 'Perangkat ini',
+          subtitle: 'Pilih laci perangkat ini dan kunci otomatis',
+          showDivider: canDeviceSettings,
+          onTap: () => context.push('/settings/this-device'),
         ),
       if (!inPusat && canDeviceSettings)
         SettingItemTile(

@@ -1,6 +1,7 @@
 import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
+import 'package:etoong/features/devices/screens/this_device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:etoong/config/permissions.dart';
@@ -8,6 +9,7 @@ import 'package:etoong/features/cash_shift/providers/cash_register_status_provid
 import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
+import 'package:etoong/models/register.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
@@ -200,25 +202,49 @@ class _TeamList extends TeamListNotifier {
   Future<List<TeamMember>> build() async => members;
 }
 
+class _SelectedReg extends SelectedRegisterNotifier {
+  _SelectedReg(this.initial);
+
+  final Register? initial;
+
+  @override
+  Future<Register?> build() async => initial;
+
+  @override
+  Future<void> select(Register? register) async {
+    state = AsyncData(register);
+  }
+}
+
 Future<_Devices> _pump(
   WidgetTester tester, {
   String role = 'owner',
   bool offline = false,
   bool sessionsDeleted = true,
   bool canChangeSettings = true,
+  bool? canSelectRegister,
   _Devices? service,
   _Storage? storage,
   _Auth? auth,
   bool business = false,
+  bool thisDevice = false,
   bool multiple = false,
   Object? settingsError,
   List<TeamMember> team = const [],
+  List<Register> registers = const [],
+  Register? selectedRegister,
   bool withRouter = false,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
+  final rolePerms = Perm.rolePermissions[role]?.toSet() ?? const <String>{};
+  final allowSettings = canChangeSettings && role == StoreRole.owner;
+  final allowShiftManage =
+      canSelectRegister ?? rolePerms.contains(Perm.shiftManage);
   final overrides = [
     currentRoleProvider.overrideWithValue(role),
-    canProvider(Perm.storeSettings).overrideWithValue(canChangeSettings),
+    canProvider(Perm.storeSettings).overrideWithValue(allowSettings),
+    canProvider(Perm.shiftManage).overrideWithValue(allowShiftManage),
+    canProvider(Perm.posSell).overrideWithValue(rolePerms.contains(Perm.posSell)),
     settingsProvider.overrideWith(() => _Settings(settingsError)),
     isOfflineProvider.overrideWithValue(offline),
     branchesProvider.overrideWith(() => _Branches(multiple: multiple)),
@@ -234,7 +260,8 @@ Future<_Devices> _pump(
       const CashRegisterStatus(CashRegisterMode.closed),
     ),
     if (auth != null) authNotifierProvider.overrideWith(() => auth),
-    authorizedRegistersProvider.overrideWith((_) async => const []),
+    authorizedRegistersProvider.overrideWith((_) async => registers),
+    selectedRegisterProvider.overrideWith(() => _SelectedReg(selectedRegister)),
   ];
   if (withRouter) {
     final router = GoRouter(
@@ -266,7 +293,11 @@ Future<_Devices> _pump(
       ProviderScope(
         overrides: overrides,
         child: MaterialApp(
-          home: business ? const SettingsScreen() : const DeviceSettingsScreen(),
+          home: business
+            ? const SettingsScreen()
+            : thisDevice
+            ? const ThisDeviceSettingsScreen()
+            : const DeviceSettingsScreen(),
         ),
       ),
     );
@@ -292,11 +323,12 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  testWidgets('galat server saat menyimpan kunci otomatis dipetakan', (
+  testWidgets('galat server saat menyimpan kunci otomatis dipetakan (Perangkat ini)', (
     tester,
   ) async {
     await _pump(
       tester,
+      thisDevice: true,
       settingsError: const PostgrestException(
         code: '42501',
         message: 'Detail izin internal',
@@ -611,8 +643,13 @@ void main() {
     expect(find.textContaining('masih berlaku'), findsOneWidget);
   });
 
-  testWidgets('Owner can update the idle interval', (tester) async {
+  testWidgets('Owner di Perangkat ini dapat mengubah kunci otomatis dan pusat menyembunyikannya (C4)', (tester) async {
     await _pump(tester);
+    expect(find.text('Laci perangkat ini'), findsNothing);
+    expect(find.text('Kunci otomatis'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(tester, thisDevice: true);
     await tester.tap(find.byType(DropdownButton<int>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('15 menit').last);
@@ -623,6 +660,72 @@ void main() {
           .value,
       15,
     );
+  });
+
+  testWidgets('Manajer bertoken dapat mengganti laci dan melihat kunci otomatis Diatur Pemilik (C4)', (
+    tester,
+  ) async {
+    const regA = Register(
+      id: 'r1',
+      storeId: 'store',
+      code: 'KSR-01',
+      name: 'Kasir Utama',
+      isActive: true,
+    );
+    const regB = Register(
+      id: 'r2',
+      storeId: 'store',
+      code: 'KSR-02',
+      name: 'Kasir Express',
+      isActive: true,
+    );
+    await _pump(
+      tester,
+      role: StoreRole.manager,
+      thisDevice: true,
+      storage: _Storage('dev-1'),
+      registers: const [regA, regB],
+      selectedRegister: regA,
+    );
+
+    expect(find.text('Laci perangkat ini'), findsOneWidget);
+    expect(find.text('Kasir Utama'), findsOneWidget);
+    expect(find.byType(DropdownButton<int>), findsNothing);
+    expect(find.text('Diatur Pemilik'), findsOneWidget);
+
+    await tester.tap(find.text('Laci perangkat ini'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kasir Express'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kasir Express'), findsOneWidget);
+  });
+
+  testWidgets('Kasir di Perangkat ini melihat laci dan kunci otomatis baca-saja (C4)', (
+    tester,
+  ) async {
+    const regA = Register(
+      id: 'r1',
+      storeId: 'store',
+      code: 'KSR-01',
+      name: 'Kasir Utama',
+      isActive: true,
+    );
+    await _pump(
+      tester,
+      role: StoreRole.cashier,
+      thisDevice: true,
+      storage: _Storage('dev-1'),
+      registers: const [regA],
+      selectedRegister: regA,
+    );
+
+    expect(find.text('Diatur Manajer'), findsOneWidget);
+    expect(find.text('Diatur Pemilik'), findsOneWidget);
+    expect(find.byType(DropdownButton<int>), findsNothing);
+
+    await tester.tap(find.text('Laci perangkat ini'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih laci perangkat ini'), findsNothing);
   });
 
   testWidgets('non-Owner does not see the device list or registration action', (

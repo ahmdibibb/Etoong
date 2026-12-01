@@ -18,12 +18,15 @@ String? checkoutRegisterShiftBlockReason({
   required Register? register,
   required CashShift? shift,
   required String? userId,
+  bool canSelectRegister = false,
 }) {
   if (userId == null) {
     return 'Sesi login telah berakhir. Silakan login ulang.';
   }
   if (register == null || !register.isActive) {
-    return 'Pilih laci untuk perangkat ini di Pengaturan > Perangkat.';
+    return canSelectRegister
+        ? 'Pilih laci di Pengaturan › Perangkat ini.'
+        : 'Minta Manajer memilih laci perangkat ini.';
   }
   if (shift == null ||
       !shift.isOpen ||

@@ -242,9 +242,8 @@ void main() {
           await snapshot('isi-kode');
           router.go('/settings/perangkat?pairingBranch=');
           await tester.pumpAndSettle();
-          final autoLock = find.byType(DropdownButton<int>);
-          await tester.ensureVisible(autoLock);
-          _target(tester, autoLock);
+          expect(find.byType(DropdownButton<int>), findsNothing);
+          expect(find.text('Laci perangkat ini'), findsNothing);
           final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
           await tester.scrollUntilVisible(create, 140);
           _target(tester, create);

@@ -51,23 +51,26 @@ class CashRegisterStatus {
         'Tutup kasir dulu untuk mulai kasir baru.';
   }
 
-  String? paymentBlockReason({required bool canManageRegisters}) =>
-      switch (mode) {
-        CashRegisterMode.open => null,
-        CashRegisterMode.openByOther => occupiedMessage(canClose: true),
-        CashRegisterMode.loading => 'Status kasir masih dimuat.',
-        CashRegisterMode.error => 'Status kasir gagal dimuat. Coba lagi.',
-        CashRegisterMode.noPermission =>
-          'Anda tidak punya izin menerima pembayaran.',
-        CashRegisterMode.noActive =>
-          canManageRegisters
-              ? 'Belum ada laci aktif di cabang ini.'
-              : 'Belum ada laci aktif. Hubungi Pemilik atau Manajer.',
-        CashRegisterMode.unselected =>
-          'Pilih laci untuk perangkat ini di Pengaturan > Perangkat.',
-        CashRegisterMode.closed =>
-          'Buka kasir dulu sebelum menerima pembayaran.',
-      };
+  String? paymentBlockReason({
+    required bool canManageRegisters,
+    bool? canSelectRegister,
+  }) => switch (mode) {
+    CashRegisterMode.open => null,
+    CashRegisterMode.openByOther => occupiedMessage(canClose: true),
+    CashRegisterMode.loading => 'Status kasir masih dimuat.',
+    CashRegisterMode.error => 'Status kasir gagal dimuat. Coba lagi.',
+    CashRegisterMode.noPermission =>
+      'Anda tidak punya izin menerima pembayaran.',
+    CashRegisterMode.noActive =>
+      canManageRegisters
+          ? 'Belum ada laci aktif di cabang ini.'
+          : 'Belum ada laci aktif. Hubungi Pemilik atau Manajer.',
+    CashRegisterMode.unselected =>
+      (canSelectRegister ?? canManageRegisters)
+          ? 'Pilih laci di Pengaturan › Perangkat ini.'
+          : 'Minta Manajer memilih laci perangkat ini.',
+    CashRegisterMode.closed => 'Buka kasir dulu sebelum menerima pembayaran.',
+  };
 }
 
 final cashRegisterStatusProvider = Provider<CashRegisterStatus>((ref) {

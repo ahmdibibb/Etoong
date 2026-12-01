@@ -44,7 +44,16 @@ void main() {
 
       expect(
         reason,
-        'Pilih laci untuk perangkat ini di Pengaturan > Perangkat.',
+        'Minta Manajer memilih laci perangkat ini.',
+      );
+      expect(
+        checkoutRegisterShiftBlockReason(
+          register: null,
+          shift: null,
+          userId: 'user-a',
+          canSelectRegister: true,
+        ),
+        'Pilih laci di Pengaturan › Perangkat ini.',
       );
       expect(proceeded, isFalse);
       expect(checkoutCalls, 0);

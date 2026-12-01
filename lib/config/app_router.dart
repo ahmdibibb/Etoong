@@ -11,6 +11,7 @@ import '../features/inventory/screens/stock_movement_screen.dart';
 import '../features/devices/screens/device_connect_screen.dart';
 import '../features/devices/screens/device_login_screen.dart';
 import '../features/devices/screens/device_settings_screen.dart';
+import '../features/devices/screens/this_device_settings_screen.dart';
 import '../features/devices/screens/device_pairing_code_entry_screen.dart';
 import '../features/devices/providers/device_providers.dart';
 import '../features/pin/screens/change_pin_screen.dart';
@@ -310,6 +311,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     state.uri.queryParameters['pairingBranch'],
               ),
             ),
+          ),
+          GoRoute(
+            path: '/settings/this-device',
+            pageBuilder: (_, _) =>
+                const NoTransitionPage(child: ThisDeviceSettingsScreen()),
           ),
         ],
       ),

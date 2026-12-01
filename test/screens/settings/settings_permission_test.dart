@@ -167,6 +167,7 @@ void main() {
       'Pajak & Biaya',
       'Format Struk',
       'Register kasir',
+      'Perangkat ini',
       'Printer Thermal',
       'Presensi Karyawan',
     ]) {
@@ -188,6 +189,7 @@ void main() {
       'Pajak & Biaya',
       'Format Struk',
       'Register kasir',
+      'Perangkat ini',
       'Printer Thermal',
       'Ganti PIN',
       'Keluar',
@@ -204,7 +206,7 @@ void main() {
   });
 
   testWidgets(
-    'Manajer melihat register pantau dan tim, bukan pengaturan perangkat',
+    'Manajer melihat register pantau, Perangkat ini, dan tim, bukan Perangkat & kode pasang',
     (tester) async {
       await _pump(
         tester,
@@ -219,6 +221,7 @@ void main() {
       for (final label in [
         'Format Struk',
         'Register kasir',
+        'Perangkat ini',
         'Printer Thermal',
         'Ganti PIN',
       ]) {
@@ -229,7 +232,7 @@ void main() {
         'Rekening Transfer',
         'Pajak & Biaya',
         'Akun Email',
-        'Perangkat',
+        'Perangkat & kode pasang',
       ]) {
         expect(find.text(hidden), findsNothing, reason: hidden);
       }
@@ -244,12 +247,13 @@ void main() {
     },
   );
 
-  testWidgets('Kasir hanya melihat format struk, printer, dan akun', (
+  testWidgets('Kasir hanya melihat format struk, Perangkat ini, printer, dan akun', (
     tester,
   ) async {
     await _pump(tester, StoreRole.cashier);
 
     expect(find.text('Format Struk'), findsOneWidget);
+    expect(find.text('Perangkat ini'), findsOneWidget);
     expect(find.text('Printer Thermal'), findsOneWidget);
     expect(find.text('Ganti PIN'), findsOneWidget);
     expect(find.text('Register kasir'), findsNothing);
@@ -267,6 +271,7 @@ void main() {
       expect(find.text('Lupa PIN'), findsOneWidget);
       expect(find.text('Keluar Akun'), findsNothing);
       expect(find.text('Format Struk'), findsNothing);
+      expect(find.text('Perangkat ini'), findsNothing);
       expect(find.text('Printer Thermal'), findsNothing);
       expect(find.text('Register kasir'), findsNothing);
       expect(find.text('Akun Email'), findsNothing);

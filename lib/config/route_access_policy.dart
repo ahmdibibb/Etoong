@@ -235,6 +235,10 @@ final defaultRouteAccessPolicy = RouteAccessPolicy(const [
     anyOf: {Perm.storeSettings},
   ),
   RouteAccessRule(
+    pattern: RoutePattern('/settings/this-device'),
+    anyOf: {Perm.posSell, Perm.shiftManage},
+  ),
+  RouteAccessRule(
     pattern: RoutePattern('/settings/tax'),
     anyOf: {Perm.storeTax},
   ),

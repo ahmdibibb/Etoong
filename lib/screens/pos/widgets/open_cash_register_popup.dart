@@ -150,8 +150,9 @@ class CashRegisterNotice extends ConsumerWidget {
     final occupied = status.mode == CashRegisterMode.openByOther;
     final canClose = ref.watch(canProvider(Perm.shiftClose));
     final offline = ref.watch(isOfflineProvider);
+    final canSelectRegister = ref.watch(canProvider(Perm.shiftManage));
     final manage =
-        ref.watch(canProvider(Perm.shiftManage)) &&
+        canSelectRegister &&
         ref.watch(canProvider(Perm.storeSettings));
     final text = occupied
         ? status.occupiedMessage(canClose: canClose)
@@ -159,7 +160,10 @@ class CashRegisterNotice extends ConsumerWidget {
         ? 'Kasir kemarin belum ditutup'
         : status.mode == CashRegisterMode.closed && closedMessage != null
         ? closedMessage
-        : status.paymentBlockReason(canManageRegisters: manage);
+        : status.paymentBlockReason(
+            canManageRegisters: manage,
+            canSelectRegister: canSelectRegister,
+          );
     if (text == null) return const SizedBox.shrink();
     final (label, action) = switch (status.mode) {
       CashRegisterMode.openByOther || CashRegisterMode.open

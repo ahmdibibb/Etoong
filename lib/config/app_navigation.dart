@@ -216,6 +216,7 @@ const appDestinations = <AppDestination>[
     ],
     anyOf: {Perm.reportsView, Perm.expensesRecord},
     feature: AppFeature.rekapKas,
+    ownerWorkspace: OwnerWorkspace.outlet,
     group: AppDestinationGroup.main,
   ),
   AppDestination(
@@ -245,6 +246,7 @@ const appDestinations = <AppDestination>[
     route: '/settings',
     patterns: [
       RoutePattern('/settings'),
+      RoutePattern('/settings/this-device'),
       RoutePattern('/settings/tax'),
       RoutePattern('/settings/receipt'),
       RoutePattern('/settings/registers'),

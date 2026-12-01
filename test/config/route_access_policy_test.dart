@@ -104,6 +104,7 @@ void main() {
       '/settings': all,
       '/settings/karyawan': ownerManager,
       '/settings/perangkat': {StoreRole.owner},
+      '/settings/this-device': ownerManagerCashier,
       '/settings/tax': {StoreRole.owner},
       '/settings/receipt': ownerManagerCashier,
       '/settings/registers': ownerManager,

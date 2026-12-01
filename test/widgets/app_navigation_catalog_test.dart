@@ -73,10 +73,11 @@ void main() {
     );
   });
 
-  test('owner pusat destination order is complete', () {
-    expect(labelsFor(StoreRole.owner, workspace: OwnerWorkspace.pusat), [
+  test('owner pusat destination order is complete (C3: Rekap Kas hanya outlet)', () {
+    final labels = labelsFor(StoreRole.owner, workspace: OwnerWorkspace.pusat);
+    expect(labels, isNot(contains('Rekap Kas')));
+    expect(labels, [
       'Ringkasan Usaha',
-      'Rekap Kas',
       'Laporan',
       'Pengaturan',
       'Kategori Produk',

@@ -2,28 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../config/permissions.dart';
 import '../../../models/branch.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
-import '../../../providers/register_provider.dart';
-import '../../../providers/settings_provider.dart';
-import '../../../screens/pos/widgets/open_cash_register_popup.dart';
-import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
-import '../../lock/providers/lock_provider.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import '../widgets/device_input_dialog.dart';
 import '../widgets/device_pairing_codes_section.dart';
 import '../widgets/make_cashier_device_action.dart';
 
-const _autoLockOptions = [0, 1, 2, 5, 10, 15];
-
-/// Pengaturan perangkat terdaftar dan gembok otomatis. Hanya Pemilik.
+/// Pengaturan perangkat terdaftar dan kode pasang di ruang kerja Pusat (Pemilik).
 class DeviceSettingsScreen extends ConsumerStatefulWidget {
   const DeviceSettingsScreen({super.key, this.initialPairingBranchId});
 
@@ -42,7 +34,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
         appBar: AppBar(
           leading: appBarNavigationLead(context),
           automaticallyImplyLeading: false,
-          title: const Text('Perangkat'),
+          title: const Text('Perangkat & kode pasang'),
         ),
         body: const Center(
           child: Padding(
@@ -57,11 +49,6 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final token = ref.watch(deviceTokenProvider);
     final deviceId = ref.watch(currentDeviceIdProvider).asData?.value;
     final offline = ref.watch(isOfflineProvider);
-    final settings = ref.watch(settingsProvider);
-    final minutes = settings.autoLockMinutes;
-    final canChangeRegister = ref.watch(canProvider(Perm.storeSettings));
-    final register = ref.watch(selectedRegisterProvider);
-    final registers = ref.watch(authorizedRegistersProvider);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     var branchName = '';
     for (final branch in branches) {
@@ -80,7 +67,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
       appBar: AppBar(
         leading: appBarNavigationLead(context),
         automaticallyImplyLeading: false,
-        title: const Text('Perangkat'),
+        title: const Text('Perangkat & kode pasang'),
         actions: [
           if (token.asData != null && token.asData?.value == null)
             IconButton(
@@ -101,95 +88,10 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
             const Divider(height: 32),
           ],
           if (offline)
-            const Text('Sambungkan ke internet untuk mengubah perangkat.'),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            minTileHeight: 48,
-            title: const Text('Laci perangkat ini'),
-            subtitle: Text(
-              register.when(
-                data: (value) =>
-                    value?.name ??
-                    (registers.value?.isEmpty == true
-                        ? 'Belum ada laci aktif.'
-                        : 'Belum dipilih.'),
-                loading: () => 'Memuat pilihan laci…',
-                error: (_, _) =>
-                    'Pilihan laci gagal dimuat. Ketuk untuk mencoba lagi.',
-              ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text('Sambungkan ke internet untuk mengubah perangkat.'),
             ),
-            onTap: offline || !canChangeRegister
-                ? null
-                : () async {
-                    if (register.hasError || registers.hasError) {
-                      ref.invalidate(authorizedRegistersProvider);
-                      return;
-                    }
-                    final list = registers.asData?.value;
-                    if (list == null || list.isEmpty) return;
-                    final user = ref.read(currentUserIdProvider);
-                    final selected = await pickCashRegister(context, list);
-                    if (selected == null ||
-                        !context.mounted ||
-                        user != ref.read(currentUserIdProvider)) {
-                      return;
-                    }
-                    try {
-                      await ref
-                          .read(selectedRegisterProvider.notifier)
-                          .select(selected);
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Pilihan laci gagal disimpan. Coba lagi.',
-                            ),
-                          ),
-                        );
-                      }
-                    }
-                  },
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Kunci otomatis'),
-            subtitle: const Text('Layar terkunci setelah tidak ada interaksi.'),
-            trailing: DropdownButton<int>(
-              value: minutes,
-              items: [
-                for (final value in _autoLockOptions)
-                  DropdownMenuItem(
-                    value: value,
-                    child: Text(value == 0 ? 'Mati' : '$value menit'),
-                  ),
-              ],
-              onChanged: offline
-                  ? null
-                  : (value) async {
-                      if (value == null) return;
-                      String? message;
-                      try {
-                        final saved = await ref
-                            .read(settingsProvider.notifier)
-                            .updateAutoLockMinutes(value);
-                        if (!saved) message = 'Cabang aktif belum tersedia.';
-                      } catch (error) {
-                        if (!context.mounted ||
-                            ref.read(deviceSessionEndedProvider)) {
-                          return;
-                        }
-                        message = userMessage(error);
-                      }
-                      if (message != null && context.mounted) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text(message)));
-                      }
-                    },
-            ),
-          ),
-          const Divider(height: 32),
           const Text(
             'Perangkat terdaftar',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),

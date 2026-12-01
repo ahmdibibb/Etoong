@@ -254,8 +254,18 @@ void main() {
     );
     expect(status.mode, CashRegisterMode.unselected);
     expect(
-      status.paymentBlockReason(canManageRegisters: false),
-      contains('Pengaturan'),
+      status.paymentBlockReason(
+        canManageRegisters: false,
+        canSelectRegister: false,
+      ),
+      'Minta Manajer memilih laci perangkat ini.',
+    );
+    expect(
+      status.paymentBlockReason(
+        canManageRegisters: false,
+        canSelectRegister: true,
+      ),
+      'Pilih laci di Pengaturan › Perangkat ini.',
     );
   });
 

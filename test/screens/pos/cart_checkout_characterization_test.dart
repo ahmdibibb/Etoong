@@ -469,7 +469,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Pilih laci untuk perangkat ini di Pengaturan > Perangkat.'),
+      find.text('Minta Manajer memilih laci perangkat ini.'),
       findsOneWidget,
     );
     expect(sales.calls, isEmpty);

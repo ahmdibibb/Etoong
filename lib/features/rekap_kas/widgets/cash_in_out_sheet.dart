@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
+import '../../../providers/rbac_provider.dart';
 import '../../../utils/idempotency.dart';
 import '../../cash_shift/models/cash_shift.dart';
 import '../../cash_shift/providers/cash_register_status_provider.dart';
@@ -106,7 +108,10 @@ class _CashInOutSheetState extends ConsumerState<CashInOutSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            status.paymentBlockReason(canManageRegisters: false) ??
+            status.paymentBlockReason(
+                  canManageRegisters: false,
+                  canSelectRegister: ref.read(canProvider(Perm.shiftManage)),
+                ) ??
                 'Status laci berubah. Tutup dan coba lagi.',
           ),
         ),
