@@ -274,14 +274,14 @@ async function run() {
     'Gudang QA H3', manifest.pins.warehouse);
 
   step = 'b can_supervise dan store_id';
-  await check('b can_supervise Owner/Manajer TRUE, Kasir/Gudang FALSE + store_id', async () => {
+  await check('b can_supervise Manajer TRUE, Kasir/Gudang FALSE + Owner keluar roster + store_id', async () => {
     const res = await edge(null, 'device-employees', { device_token: deviceToken });
     ok(res, 'daftar nama');
     requireThat(res.data.store_id === owner.fixture.id && uuid.test(String(res.data.store_id)),
       'store_id bukan UUID cabang fixture.');
     const byId = new Map(res.data.employees.map((row) => [row.employee_id, row]));
+    requireThat(!byId.has(owner.fixture.id), 'Owner tidak boleh tampil di roster perangkat (K46).');
     for (const [label, id, expected] of [
-      ['Owner', owner.fixture.id, true],
       ['Manajer', manager.authUserId, true],
       ['Kasir', cashier.authUserId, false],
       ['Gudang', warehouse.authUserId, false],
@@ -300,18 +300,21 @@ async function run() {
   });
 
   step = 'c saklar show_owner_in_pos';
-  await check('c Pemilik tetap tampil saat show_owner_in_pos FALSE', async () => {
+  await check('c Pemilik tetap keluar dari roster saat show_owner_in_pos FALSE maupun TRUE', async () => {
     ok(await admin(table('stores', { id: eq(owner.fixture.id) }), {
       method: 'PATCH', body: { show_owner_in_pos: false },
     }), 'set pengaturan lama ke FALSE');
     const roster = ok(await edge(null, 'device-employees', { device_token: deviceToken }), 'daftar perangkat');
-    requireThat(roster.employees.some((row) => row.employee_id === owner.fixture.id),
-      'Pemilik hilang saat show_owner_in_pos FALSE.');
+    requireThat(!roster.employees.some((row) => row.employee_id === owner.fixture.id),
+      'Pemilik muncul saat show_owner_in_pos FALSE.');
     const mgr = roster.employees.find((row) => row.employee_id === manager.authUserId);
     requireThat(mgr?.can_supervise === true, 'Manajer harus tetap pengawas.');
     ok(await admin(table('stores', { id: eq(owner.fixture.id) }), {
       method: 'PATCH', body: { show_owner_in_pos: true },
     }), 'pulihkan pengaturan lama ke TRUE');
+    const rosterTrue = ok(await edge(null, 'device-employees', { device_token: deviceToken }), 'daftar perangkat TRUE');
+    requireThat(!rosterTrue.employees.some((row) => row.employee_id === owner.fixture.id),
+      'Pemilik muncul saat show_owner_in_pos TRUE.');
   });
 
   step = 'd pergantian sesi dan PIN tutup kasir';

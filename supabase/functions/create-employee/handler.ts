@@ -16,7 +16,7 @@ import {
   type HandlerInput,
 } from "../_shared/types.ts";
 
-const allowedRoles = new Set(["manager", "cashier", "warehouse", "staff"]);
+const allowedRoles = new Set(["manager", "cashier", "warehouse"]);
 const duplicateEmployeeNumberMessage = "NIP sudah dipakai karyawan lain.";
 
 function trimOptionalText(value: unknown): string | null | undefined {

@@ -207,13 +207,13 @@ test('h. Cabang menyisakan satu laci aktif dan laci dapat diaktifkan lagi', asyn
   assert.equal((await change(second, false)).is_active, false);
 });
 
-test('i. Pemilik selalu tampil dan hanya kunci PIN yang masih berlaku membawa batas waktu', async () => {
+test('i. Hanya kunci PIN yang masih berlaku membawa batas waktu; Pemilik dikeluarkan dari roster', async () => {
   const ids = await fixture('aa');
   await seedPin(db, ids.owner);
   await seedPin(db, ids.cashier);
   await seedPin(db, ids.manager);
   const device = crypto.randomUUID();
-  await db.query('UPDATE public.stores SET show_owner_in_pos = FALSE WHERE id = $1', [ids.store]);
+  await db.query('UPDATE public.stores SET show_owner_in_pos = TRUE WHERE id = $1', [ids.store]);
   await db.query(`INSERT INTO public.registered_devices (id, store_id, name, token_hash)
     VALUES ($1, $2, 'Perangkat uji', repeat('a', 64))`, [device, ids.store]);
   const future = (await db.query(`UPDATE public.user_pins SET locked_until = now() + interval '5 minutes'
@@ -224,7 +224,6 @@ test('i. Pemilik selalu tampil dan hanya kunci PIN yang masih berlaku membawa ba
   const entries = Object.fromEntries(rows.map(({ employee_id, locked, locked_until }) =>
     [employee_id, { locked, locked_until }]));
   assert.deepEqual(entries, {
-    [ids.owner]: { locked: false, locked_until: null },
     [ids.cashier]: { locked: true, locked_until: future },
     [ids.manager]: { locked: false, locked_until: null },
   });

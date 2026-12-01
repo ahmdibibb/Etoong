@@ -348,7 +348,7 @@ async function run() {
   }
   const aId = await ensureEmployee(owner, store, 'Kasir A', 'cashier');
   const bId = await ensureEmployee(owner, store, 'Kasir B', 'cashier');
-  const staffId = await ensureEmployee(owner, store, 'Staf', 'staff');
+  const warehouseId = await ensureEmployee(owner, store, 'Gudang', 'warehouse');
   const [register] = await rows('registers', { store_id: eq(store), code: 'eq.REG-01', select: 'id,is_active' });
   check(register?.is_active, 'REG-01 fixture tidak aktif.');
   const reg = uuid(register.id);
@@ -381,7 +381,7 @@ async function run() {
     p_name: storeName,
   })).id);
   Object.assign(manifest, { registerId: reg, register2Id: reg2, deviceId: device, productId: product, categoryId: category,
-    actorIds: { a: aId, b: bId, staff: staffId } });
+    actorIds: { a: aId, b: bId, warehouse: warehouseId } });
   save();
 
   step = 'pulihkan laci QA dari run sebelumnya';
@@ -482,15 +482,15 @@ async function run() {
   }
   check(expenseIds[0] !== expenseIds[1], 'Kedua pengeluaran harus tercatat terpisah.');
 
-  step = 'e. Staf tidak punya izin jual atau tutup';
-  const staff = await login('Staf', staffId);
+  step = 'e. Gudang tidak punya izin jual atau tutup';
+  const warehouse = await login('Gudang', warehouseId);
   for (const [name, body, permission] of [
-    ['create_transaction_with_items_v2', saleBody(staffId, 'staff-sale'), 'pos.sell'],
-    ['close_cash_shift_v3', closeBody(shift, 0, 'staff-close'), 'shift.close'],
+    ['create_transaction_with_items_v2', saleBody(warehouseId, 'wh-sale'), 'pos.sell'],
+    ['close_cash_shift_v3', closeBody(shift, 0, 'wh-close'), 'shift.close'],
   ]) {
-    const denied = await call(staff, name, body);
+    const denied = await call(warehouse, name, body);
     check(!denied.ok && denied.data?.code === '42501' && denied.data.message?.includes(permission),
-      `Staf tidak ditolak dengan izin ${permission}.`);
+      `Gudang tidak ditolak dengan izin ${permission}.`);
   }
   pass(step);
   step = 'a. Kasir A berhasil menjual, Kasir B ditolak';

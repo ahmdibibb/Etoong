@@ -1,0 +1,81 @@
+# Review DB push: Pemilik keluar dari perangkat outlet dan Ringkasan Usaha (K44–K50)
+
+Fase A lokal. Fase B menunggu persetujuan tertulis PO (tidak ada perintah hosted yang dijalankan pada Fase A).
+
+- Migration forward-only: [`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`](../supabase/migrations/20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql)
+- SHA-256: `DC222022CEA2BE75BCD3F43A653A9D01BAC378F7EF8B45804CE52F8A26F9DFD8`
+- Edge Function diubah: [`create-employee/handler.ts`](../supabase/functions/create-employee/handler.ts) (`allowedRoles` menghapus `'staff'`; `migrate-employee` dan `link_employee_account` tidak diubah dan tetap memakai `'staff'` sebagai peran sementara sebelum diisi di Pengaturan Tim)
+- Hitungan `build:fresh`: `60` file sumber -> **`43` tabel publik | `223` fungsi publik** (naik +1 dari `222` berkat `public.get_business_overview`).
+
+## Ringkasan perubahan S1–S4 dan S7
+
+| Butir | Objek | Perubahan |
+|---|---|---|
+| S1 | `public.private_device_employees(uuid)` | Dibangun ulang (`DROP FUNCTION` + `CREATE FUNCTION` dari definisi terakhir di `phase2_25:586`) dengan mengecualikan subjek yang memiliki `public.private_store_role_of(v_store_id, p.id) = 'owner'` (mencakup `stores.owner_id`, `organization_members` `owner`/`admin`, dan `store_members` `owner`). Signature & kolom keluaran tetap `(employee_id, name, locked, pin_is_default, can_supervise, locked_until)` sehingga Edge `device-employees` tidak berubah. ACL tetap `REVOKE ALL FROM PUBLIC, anon, authenticated; GRANT EXECUTE TO service_role`. |
+| S2 | `public.private_device_login_subject(uuid, uuid)` | Didefinisikan ulang dari definisi terakhir di `phase2_20:897`. Mengembalikan `eligible = FALSE` bila `public.private_store_role_of(v_store_id, p_user_id) = 'owner'`. Dengan demikian Edge `device-login` dan `private_device_align_store` menolak Pemilik dengan respons seragam `401 {"error":"Permintaan masuk ditolak"}` / `42501` tanpa membocorkan bahwa akun tersebut adalah Pemilik. ACL tetap hanya `service_role`. |
+| S3 | Blok `DO` pencabutan sesi perangkat Pemilik | Mengidentifikasi setiap `registered_device_sessions` aktif (`revoked_at IS NULL`) yang `private_store_role_of(d.store_id, rds.user_id) = 'owner'`, memanggil helper `private_revoke_user_device_sessions(user_id, store_ids, NULL)` agar baris `registered_device_sessions` dicabut dan baris `auth.sessions` ikut terhapus, dengan cadangan pengisian `revoked_at` langsung. Idempoten (menjalankan ulang saat sudah 0 sesi Pemilik aktif tetap aman tanpa perubahan baris). Sesi perangkat karyawan non-Pemilik tidak tersentuh. |
+| S4 | `public.get_business_overview(integer DEFAULT 7)` | RPC baru `STABLE SECURITY DEFINER`, `SET search_path = pg_catalog, public`. Memanggil `private_assert_session_active()`, menolak `auth.uid() IS NULL` (`42501`), mengunci `organization_id = current_organization_id()` pada cabang aktif yang memenuhi `can_access_store` + `has_store_permission('reports.view')`. `p_days` dijepit ke `1..31`, rentang dihitung dari jam server zona `Asia/Jakarta`. Definisi penjualan bersih identik dengan `get_daily_summaries` (`subtotal - discount_amount`, void dibalik pada `timezone('Asia/Jakarta', voided_at)::date`), `open_shift_count`/`stale_open_shift_count` identik dengan `list_open_shifts`, dan `low_stock_count` identik dengan `Product.isLowStock` (`is_active AND track_stock AND current_stock <= min_stock`). Tanpa nominal kas laci. ACL: `REVOKE ALL FROM PUBLIC, anon, authenticated, service_role; GRANT EXECUTE TO authenticated`. |
+| S7 | Edge `create-employee` | Menghapus `'staff'` dari `allowedRoles` (`['manager', 'cashier', 'warehouse']`). Permintaan dengan `role: 'staff'` kini ditolak HTTP 400 tanpa panggilan Auth admin. `migrate-employee` dan `link_employee_account` tidak diubah (pekerjaan lanjutan jika peran `'staff'` akan dihapus dari basis data). |
+
+## Dampak dan risiko
+
+- **Dampak operasional langsung setelah migration diterapkan:**
+  1. Akun Pemilik (`stores.owner_id`, `organization_members` `owner`/`admin`, `store_members` `owner`) keluar dari daftar nama perangkat outlet.
+  2. Setiap sesi perangkat bertoken milik Pemilik yang sedang aktif di tablet/HP akan dicabut oleh blok S3 (termasuk penghapusan baris `auth.sessions`), sehingga tablet yang sedang masuk sebagai Pemilik akan diminta memilih karyawan atau melepas perangkat.
+  3. Build aplikasi lama (`< K44–K50`) yang mengandalkan masuk PIN Pemilik di perangkat bertoken tidak dapat lagi masuk sebagai Pemilik.
+  4. Pemilik pada perangkat tanpa token (HP email login) tidak terkena pencabutan S3, dan PIN Pemilik tetap berfungsi untuk bukti aksi (`void`, `close_shift`, `reset_pin`, konfirmasi tambah karyawan) serta layar kunci lokal.
+- **Risiko dan mitigasi:**
+  - Migration forward-only (rollback = migration perbaikan baru).
+  - Risiko outlet hanya memiliki Pemilik saat pemakaian pertama disiasati di klien (`R1.b`) dengan pre-check minimal 1 karyawan PIN aktif non-Pemilik sebelum mengizinkan tombol `"Jadikan perangkat ini kasir outlet"`, dan di layar `/device-login` (`R1.c`) dengan tombol keluar perangkat Pemilik apabila daftar karyawan kosong atau Pemilik baru saja keluar dari roster.
+  - Uji PGlite (`654/654`) dan unit handler Edge (`95/95`) sudah memverifikasi kesesuaian ACL, idempotensi pencabutan, dan paritas hitung `get_business_overview` terhadap `get_daily_summaries` + `list_open_shifts`.
+
+## Urutan rilis Fase B (wajib berurutan, menunggu approval PO)
+
+1. **Database migration** (`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`) -> verifikasi katalog & smoke baca/tulis.
+2. **Deploy Edge Function `create-employee`** (dan verifikasi penolakan `'staff'` serta pesan seragam `device-login`).
+3. **Build dan rilis aplikasi Flutter** yang memuat R1–R4.
+
+## Perintah Fase B persis (belum dijalankan di Fase A)
+
+### Tahap B1: Backup, preflight baca-saja, dan dry-run (harus tepat 1 migration)
+
+```powershell
+# 1. Backup skema & katalog pra-push
+powershell -NoProfile -ExecutionPolicy Bypass -File supabase\scripts\backup_staging.ps1 -ProjectRef yxqfxlcduvbfbfyrpvbg
+
+# 2. Dry-run: WAJIB hanya menampilkan tepat 1 berkas:
+#    20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql
+supabase db push --dry-run --remote=yxqfxlcduvbfbfyrpvbg
+```
+
+### Tahap B2: Push migration dan deploy Edge `create-employee` (approval terpisah)
+
+```powershell
+# 1. Push migration ke hosted
+supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes
+
+# 2. Deploy Edge Function create-employee (--no-verify-jwt sesuai CLIENT_ROLLOUT_RUNBOOK §3)
+supabase functions deploy create-employee --project-ref yxqfxlcduvbfbfyrpvbg --no-verify-jwt
+```
+
+### Tahap B3: Smoke hosted dan regresi berurutan (approval tulis QA)
+
+```powershell
+# Dry-run baca-saja terlebih dahulu:
+node supabase/tests/hosted_open_shifts_and_activity_log_smoke_test.mjs --dry-run
+
+# Setelah approval tulis QA:
+$env:APPROVE_SMOKE_TULIS = '1'
+npm --prefix supabase/tests run test:hosted:open-shifts-activity-log
+npm --prefix supabase/tests run test:hosted:pk06c
+node supabase/tests/hosted_pk06c_extra_smoke_test.mjs
+npm --prefix supabase/tests run test:hosted:h1
+npm --prefix supabase/tests run test:hosted:h2
+npm --prefix supabase/tests run test:hosted:h3
+npm --prefix supabase/tests run test:hosted:shared-register-shift
+npm --prefix supabase/tests run test:hosted:employee-profile-details
+npm --prefix supabase/tests run test:hosted:employee-multi-branch-access
+npm --prefix supabase/tests run test:hosted:pk06b
+# Lalu pk04a pada jendela 07:00-23:30 WIB sesuai jadwal:
+npm --prefix supabase/tests run test:hosted:pk04a
+```

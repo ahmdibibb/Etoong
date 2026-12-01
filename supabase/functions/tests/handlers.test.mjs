@@ -116,6 +116,16 @@ test("create: sukses tanpa email/PIN di respons", async () => {
   });
 });
 
+test("create: peran staff ditolak 400 tanpa panggilan Auth", async () => {
+  const admin = fakeAdmin();
+  const result = await create(
+    { actorId: ACTOR, body: createBody({ role: "staff" }) },
+    deps(admin),
+  );
+  assert.deepEqual(result, { status: 400, body: { error: "Peran tidak valid" } });
+  assert.deepEqual(admin.calls.map((c) => c.name), ["authorize_employee_creation"]);
+});
+
 test("create: detail dinormalisasi untuk RPC, Auth tetap memakai email internal", async () => {
   const admin = fakeAdmin();
   const position = "📦".repeat(60);

@@ -600,7 +600,7 @@ test('H1.T4 Owner tanpa baris mendapat PIN bawaan dan non-Owner ditolak', async 
   assert.equal((await accountPin(db, a.cashier)).pin_hash, '');
 });
 
-test('H1.T6 daftar perangkat membawa pin_is_default dan selalu memuat Pemilik', async () => {
+test('H1.T6 daftar perangkat membawa pin_is_default dan mengeluarkan Pemilik', async () => {
   const { db } = await createPhase2Database();
   const a = await seedStore(db, { suffix: '80' });
   const device = '90000000-0000-0000-0000-000000000080';
@@ -615,6 +615,7 @@ test('H1.T6 daftar perangkat membawa pin_is_default dan selalu memuat Pemilik', 
      WHERE user_id = $1;`,
     [a.cashier],
   );
+  await seedPin(db, a.manager, TYPED_PIN);
   await seedPin(db, a.owner, TYPED_PIN);
 
   const list = await db.query(
@@ -622,9 +623,11 @@ test('H1.T6 daftar perangkat membawa pin_is_default dan selalu memuat Pemilik', 
     [device],
   );
   const cashier = list.rows.find((row) => row.employee_id === a.cashier);
+  const manager = list.rows.find((row) => row.employee_id === a.manager);
   const owner = list.rows.find((row) => row.employee_id === a.owner);
   assert.equal(cashier.pin_is_default, true);
-  assert.equal(owner.pin_is_default, false);
+  assert.equal(manager.pin_is_default, false);
+  assert.equal(owner, undefined);
 
   const subject = await db.query(
     `SELECT public.private_device_login_subject($1, $2) AS payload;`,
@@ -633,14 +636,14 @@ test('H1.T6 daftar perangkat membawa pin_is_default dan selalu memuat Pemilik', 
   assert.equal(subject.rows[0].payload.pin_is_default, true);
 
   await db.query(
-    `UPDATE public.stores SET show_owner_in_pos = FALSE WHERE id = $1;`,
+    `UPDATE public.stores SET show_owner_in_pos = TRUE WHERE id = $1;`,
     [a.store],
   );
   const roster = await db.query(
     `SELECT * FROM public.private_device_employees($1);`,
     [device],
   );
-  assert.equal(roster.rows.some((row) => row.employee_id === a.owner), true);
+  assert.equal(roster.rows.some((row) => row.employee_id === a.owner), false);
   assert.equal(roster.rows.some((row) => row.employee_id === a.cashier), true);
 });
 

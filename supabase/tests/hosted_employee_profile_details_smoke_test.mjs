@@ -300,7 +300,7 @@ async function exercise(credentials) {
       SELECT prefix, (SELECT coalesce(max(right(e.employee_number,4)::integer),0)+1
         FROM public.employees e WHERE e.organization_id=qa.id AND e.employee_number ~
           ('^' || qa.prefix || '[0-9]{4}$')) AS next FROM qa`);
-    automatic = await add(owner, 'staff');
+    automatic = await add(owner, 'cashier');
     check(expected.next <= 9999 &&
       automatic.employee_number === `${expected.prefix}${String(expected.next).padStart(4, '0')}` &&
       automatic.position === null && automatic.phone === null && automatic.contact_email === null,
@@ -319,7 +319,7 @@ async function exercise(credentials) {
 
   await runCase('c. NIP ganda berbeda kapital tanpa akun yatim', async () => {
     const target = reserveEmployee('duplikat');
-    const response = await create(owner, target, 'staff', { employee_number: manualNumber });
+    const response = await create(owner, target, 'warehouse', { employee_number: manualNumber });
     check(response.status === 400 && response.data?.error === 'NIP sudah dipakai karyawan lain.',
       'SQLSTATE 23514 untuk NIP ganda tidak dipetakan ke HTTP 400 dan pesan NIP.');
     assertAbsent(target.id);
@@ -331,7 +331,7 @@ async function exercise(credentials) {
       ['contact_email', 'a@@example.test', 'Email kontak'],
     ]) {
       const target = reserveEmployee(field);
-      const response = await create(null, target, 'staff', { [field]: value });
+      const response = await create(null, target, 'warehouse', { [field]: value });
       check(response.status === 400 && response.data?.error?.startsWith(message),
         `Validasi ${field} tidak memberi HTTP 400 dan pesan field.`);
       assertAbsent(target.id);

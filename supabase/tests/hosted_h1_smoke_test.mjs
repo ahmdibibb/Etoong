@@ -363,10 +363,10 @@ async function main() {
 
   // c. PIN lemah ditolak, PIN kuat diterima.
   await pinProof(owner);
-  const weak = await addEmployee(owner, store.id, 'staff', 'Staf QA H1 lemah', '111111');
+  const weak = await addEmployee(owner, store.id, 'warehouse', 'Gudang QA H1 lemah', '111111');
   denies(weak.response, 400, weakMessage, 'tolak PIN lemah');
   await pinProof(owner);
-  const strong = await addEmployee(owner, store.id, 'staff', 'Staf QA H1 kuat', '482915');
+  const strong = await addEmployee(owner, store.id, 'warehouse', 'Gudang QA H1 kuat', '482915');
   assert.equal(strong.response.status, 200, `tambah PIN kuat: ${strong.response.status}`);
   const [strongRow] = await lookup('user_pins', { user_id: `eq.${strong.authUserId}` });
   assert.equal(strongRow.is_default, false, 'PIN kuat harus bukan bawaan');
@@ -412,20 +412,22 @@ async function main() {
   }
   console.log(`PASS f log pin.default_used ${defaultUsed.length} baris`);
 
-  // H4 (phase2_25) membatalkan D1. Owner tetap tampil pada kedua nilai.
+  // K46 (phase2_32): Pemilik tidak tampil di roster perangkat dan ditolak login perangkat.
   const [disabled] = ok(await http(table('stores', { id: `eq.${store.id}` }), {
     method: 'PATCH', jwt: owner.jwt, body: { show_owner_in_pos: false },
   }), 'set show_owner_in_pos ke FALSE');
   assert.equal(disabled?.show_owner_in_pos, false);
   const rosterWhenOff = ok(await invoke(null, 'device-employees', { device_token: deviceToken }), 'daftar saat FALSE');
-  assert.ok(rosterWhenOff.employees.some((row) => row.employee_id === owner.id), 'Owner hilang saat show_owner_in_pos FALSE');
+  assert.equal(rosterWhenOff.employees.some((row) => row.employee_id === owner.id), false, 'Owner masih tampil saat show_owner_in_pos FALSE');
   const [enabled] = ok(await http(table('stores', { id: `eq.${store.id}` }), {
     method: 'PATCH', jwt: owner.jwt, body: { show_owner_in_pos: true },
   }), 'pulihkan show_owner_in_pos ke TRUE');
   assert.equal(enabled?.show_owner_in_pos, true);
   const rosterWhenOn = ok(await invoke(null, 'device-employees', { device_token: deviceToken }), 'daftar saat TRUE');
-  assert.ok(rosterWhenOn.employees.some((row) => row.employee_id === owner.id), 'Owner hilang saat show_owner_in_pos TRUE');
-  console.log('PASS g Owner selalu tampil (H4)');
+  assert.equal(rosterWhenOn.employees.some((row) => row.employee_id === owner.id), false, 'Owner masih tampil saat show_owner_in_pos TRUE');
+  const ownerDeviceDenied = await deviceLogin(deviceToken, owner.id, '123456');
+  assert.equal(ownerDeviceDenied.status, 401, 'Owner harus ditolak seragam pada device-login');
+  console.log('PASS g Owner keluar dari roster dan ditolak pada device-login (K46)');
 
   console.log(`\nHasil H1 hosted selesai; manifest ${file}`);
 }

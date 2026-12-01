@@ -83,6 +83,7 @@ await db.query(
 );
 
 await seedPin(db, ids.owner);
+await seedPin(db, ids.manager);
 await seedPin(db, ids.cashier, '135790');
 await seedPin(db, '50000000-0000-0000-0000-000000000001');
 await seedPin(db, '50000000-0000-0000-0000-000000000002');
@@ -440,7 +441,7 @@ test('private_device_bind_session: ganti pengguna mencabut sesi lama', async () 
 
   await db.query(
     `SELECT public.private_device_bind_session($1, $2, $3);`,
-    [id, ids.owner, SESSION_2],
+    [id, ids.manager, SESSION_2],
   );
 
   const old = await db.query(
@@ -509,9 +510,9 @@ test('trigger sesi: tulis terjaga ditolak untuk sesi internal tanpa catatan', as
 });
 
 test('assert_session_active: sesi internal tercatat aktif lolos', async () => {
-  await actAs(db, ids.owner, {
+  await actAs(db, ids.manager, {
     sessionId: SESSION_2,
-    email: 'owner-internal@etoong.internal',
+    email: 'manager-internal@etoong.internal',
   });
   await db.query(`SELECT public.private_assert_session_active();`);
 });
@@ -563,7 +564,7 @@ test('ganti pengguna: hapus sesi Auth ditolak, login tetap berhasil dan sesi lam
   await withDeniedSessionDelete(async () => {
     const result = await db.query(
       `SELECT public.private_device_bind_session($1, $2, $3) AS payload;`,
-      [id, ids.owner, newSession],
+      [id, ids.manager, newSession],
     );
     assert.equal(result.rows[0].payload.ok, true);
     assert.equal(result.rows[0].payload.sessions_deleted, false);
@@ -590,7 +591,7 @@ test('ganti pengguna: hapus sesi Auth ditolak, login tetap berhasil dan sesi lam
       /Sesi perangkat sudah dicabut/,
     );
 
-    await actAs(db, ids.owner, { sessionId: newSession });
+    await actAs(db, ids.manager, { sessionId: newSession });
     await db.query(`SELECT public.private_assert_session_active();`);
   });
 });
@@ -628,7 +629,7 @@ test('ganti pengguna berulang: hapus sesi Auth ditolak, hanya satu catatan aktif
 
     const two = await db.query(
       `SELECT public.private_device_bind_session($1, $2, $3) AS payload;`,
-      [id, ids.owner, second],
+      [id, ids.manager, second],
     );
     assert.equal(two.rows[0].payload.ok, true);
     assert.equal(two.rows[0].payload.sessions_deleted, false);
@@ -676,7 +677,7 @@ test('identitas ikatan sesi tidak berubah saat pencatatan diulang', async () => 
   );
   await db.query(
     `SELECT public.private_device_bind_session($1, $2, $3);`,
-    [id, ids.owner, SESSION_2],
+    [id, ids.manager, SESSION_2],
   );
   const current = await db.query(
     `SELECT id, device_id, user_id, created_at

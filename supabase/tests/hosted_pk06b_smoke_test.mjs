@@ -225,8 +225,8 @@ async function main() {
       const resCashierCall = await invokeFn(cashierSession.accessToken, anon, 'create-employee', {
         store_id: ownerId,
         employee_id: crypto.randomUUID(),
-        full_name: 'Staf Ilegal',
-        role: 'staff',
+        full_name: 'Gudang Ilegal',
+        role: 'warehouse',
         initial_pin: '647291',
       });
       assert.equal(resCashierCall.status, 403);
@@ -410,8 +410,8 @@ async function main() {
       const createAtt = await invokeFn(jwtOwner, anon, 'create-employee', {
         store_id: ownerId,
         employee_id: attEmpId,
-        full_name: 'Staf Absensi QA',
-        role: 'staff',
+        full_name: 'Gudang Absensi QA',
+        role: 'warehouse',
         initial_pin: '205817',
         branch_ids: [ownerId],
       });
@@ -563,7 +563,7 @@ async function main() {
         store_id: ownerId,
         employee_id: orphanEmpId,
         full_name: 'Orphan Reused',
-        role: 'staff',
+        role: 'warehouse',
         initial_pin: '391562',
         branch_ids: [ownerId],
       });
@@ -591,7 +591,7 @@ async function main() {
         store_id: ownerId,
         employee_id: freshEmpId,
         full_name: 'Fresh Failed Comp',
-        role: 'staff',
+        role: 'warehouse',
         initial_pin: '418073',
       });
       assert.equal(resFail.status, 403);
@@ -623,7 +623,7 @@ async function main() {
         store_id: ownerId,
         employee_id: orphanEmp2Id,
         full_name: 'Orphan 2 Failed',
-        role: 'staff',
+        role: 'warehouse',
         initial_pin: '418073',
       });
       assert.equal(resFailOrphan.status, 403);
@@ -695,7 +695,7 @@ async function main() {
         store_id: ownerId,
         employee_id: deactEmpId,
         full_name: 'Target Deaktif QA',
-        role: 'staff',
+        role: 'warehouse',
         initial_pin: '836140',
         branch_ids: [ownerId],
       });

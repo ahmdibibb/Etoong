@@ -268,7 +268,7 @@ test('Kasir multi-cabang: daftar perangkat B, login & align ke B, buka kasir & j
   assert.equal(saleA.rows[0].payload.store_id, env.storeA);
 });
 
-test('K24: login di perangkat B mencabut sesi di perangkat A; perangkat lain di B tidak dicabut; Pemilik ikut aturan ini', async () => {
+test('K24: login di perangkat B mencabut sesi di perangkat A; perangkat lain di B tidak dicabut; berlaku per karyawan multi-cabang', async () => {
   const env = await setupMultiBranchOrg('a2');
   const kasir = await seedInternalEmployee({
     actor: env.owner,
@@ -276,7 +276,12 @@ test('K24: login di perangkat B mencabut sesi di perangkat A; perangkat lain di 
     name: 'Kasir K24',
     role: 'cashier',
   });
-  await seedPin(db, env.owner, '135790');
+  const manajer = await seedInternalEmployee({
+    actor: env.owner,
+    storeId: env.storeA,
+    name: 'Manajer K24',
+    role: 'manager',
+  });
 
   const devA = await registerTestDevice(env.owner, env.storeA, 'Dev A1');
   const devB1 = await registerTestDevice(env.owner, env.storeB, 'Dev B1');
@@ -287,6 +292,10 @@ test('K24: login di perangkat B mencabut sesi di perangkat A; perangkat lain di 
   await db.query(
     `SELECT public.update_employee_access($1, $2, 'cashier', $3)`,
     [kasir.employeeId, env.storeA, [env.storeA, env.storeB]],
+  );
+  await db.query(
+    `SELECT public.update_employee_access($1, $2, 'manager', $3)`,
+    [manajer.employeeId, env.storeA, [env.storeA, env.storeB]],
   );
   await db.exec('RESET ROLE');
 
@@ -322,21 +331,22 @@ test('K24: login di perangkat B mencabut sesi di perangkat A; perangkat lain di 
   );
   assert.deepEqual(authLeft.rows.map((r) => r.id).sort(), [sessB1Extra, sKasirB2.sessionId].sort());
 
-  // Pemilik juga mengikuti aturan K24
-  const sOwnerA = await bindSession(devA, env.owner);
-  const sOwnerB1 = await bindSession(devB1, env.owner);
-  const checkOwnerA = await db.query(
+  // Manajer multi-cabang juga mengikuti aturan K24; Pemilik ditolak di perangkat outlet (K46)
+  const sManA = await bindSession(devA, manajer.userId);
+  const sManB1 = await bindSession(devB1, manajer.userId);
+  const checkManA = await db.query(
     `SELECT revoked_at FROM public.registered_device_sessions WHERE session_id = $1`,
-    [sOwnerA.sessionId],
+    [sManA.sessionId],
   );
-  assert.ok(checkOwnerA.rows[0].revoked_at, 'Sesi Pemilik di cabang A harus dicabut saat masuk di cabang B');
-  const authOwnerA = await db.query(`SELECT id FROM auth.sessions WHERE id = $1`, [sOwnerA.sessionId]);
-  assert.equal(authOwnerA.rows.length, 0);
-  const checkOwnerB1 = await db.query(
+  assert.ok(checkManA.rows[0].revoked_at, 'Sesi Manajer di cabang A harus dicabut saat masuk di cabang B');
+  const authManA = await db.query(`SELECT id FROM auth.sessions WHERE id = $1`, [sManA.sessionId]);
+  assert.equal(authManA.rows.length, 0);
+  const checkManB1 = await db.query(
     `SELECT revoked_at FROM public.registered_device_sessions WHERE session_id = $1`,
-    [sOwnerB1.sessionId],
+    [sManB1.sessionId],
   );
-  assert.equal(checkOwnerB1.rows[0].revoked_at, null);
+  assert.equal(checkManB1.rows[0].revoked_at, null);
+  assert.equal((await loginSubject(devA, env.owner)).eligible, false);
 });
 
 test('K25: mencabut cabang B menonaktifkan membership B, mencabut sesi B, menghapus dari roster B, mempertahankan laci dan cabang A', async () => {

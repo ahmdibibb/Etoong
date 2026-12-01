@@ -380,7 +380,7 @@ async function main() {
       });
       cases.push(['missing-id', res]);
 
-      const inactive = await createStaff(ownerA.session, storeA, 'staff', '334455', 'Nonaktif Extra');
+      const inactive = await createStaff(ownerA.session, storeA, 'warehouse', '334455', 'Nonaktif Extra');
       const deact = await adminCall(`/rest/v1/employees?id=eq.${inactive.empId}`, {
         method: 'PATCH',
         body: { is_active: false },
@@ -391,7 +391,9 @@ async function main() {
 
       res = await deviceLogin(devA.token, crypto.randomUUID(), '123456');
       cases.push(['non-member', res]);
-      res = await deviceLogin(devA.token, ownerA.id, '000000');
+      res = await deviceLogin(devA.token, ownerA.id, pin);
+      cases.push(['owner-rejected', res]);
+      res = await deviceLogin(devA.token, manager.userId, '000000');
       cases.push(['wrong-pin', res]);
 
       const elapsed = Date.now() - t0;
@@ -408,18 +410,19 @@ async function main() {
 
     // ── c. kunci akun 15 menit ───────────────────────────────────────────
     await check('c', 'c 5 PIN salah -> locked_until 15m; terkunci lintas perangkat; reset', async () => {
+      const cashierB = await createStaff(ownerB.session, ownerB.id, 'cashier', '641827', 'Kasir Lock Extra');
       const d1 = await registerDeviceRaw(ownerB.session, `Lock1 ${runId}`);
       const d2 = await registerDeviceRaw(ownerB.session, `Lock2 ${runId}`);
       for (let i = 0; i < 5; i += 1) {
-        const w = await deviceLogin(d1.token, ownerB.id, '999999');
+        const w = await deviceLogin(d1.token, cashierB.userId, '999999');
         assert.equal(w.status, 401, `wrong #${i + 1}: ${brief(w)}`);
       }
       const lockRow = sqlRows(
-        `SELECT failed_count, locked_until FROM public.user_pins WHERE user_id='${ownerB.id}';`,
+        `SELECT failed_count, locked_until FROM public.user_pins WHERE user_id='${cashierB.userId}';`,
       )[0];
-      const lockedLogin = await deviceLogin(d1.token, ownerB.id, pin);
-      const crossLogin = await deviceLogin(d2.token, ownerB.id, pin);
-      const reset = await adminCall(`/rest/v1/user_pins?user_id=eq.${ownerB.id}`, {
+      const lockedLogin = await deviceLogin(d1.token, cashierB.userId, cashierB.pin);
+      const crossLogin = await deviceLogin(d2.token, cashierB.userId, cashierB.pin);
+      const reset = await adminCall(`/rest/v1/user_pins?user_id=eq.${cashierB.userId}`, {
         method: 'PATCH',
         body: {
           locked_until: new Date(Date.now() - 60_000).toISOString(),
@@ -428,7 +431,7 @@ async function main() {
         prefer: 'return=representation',
       });
       assert.equal(reset.ok, true, `reset simulasi gagal: ${brief(reset)}`);
-      const okLogin = await deviceLogin(d1.token, ownerB.id, pin);
+      const okLogin = await deviceLogin(d1.token, cashierB.userId, cashierB.pin);
 
       assert.equal(lockRow.failed_count, 5);
       assert.ok(new Date(lockRow.locked_until).getTime() > Date.now(), 'locked_until tidak di masa depan');
@@ -444,17 +447,17 @@ async function main() {
     // ── d. penguncian massal + unlock ───────────────────────────────────
     await check('d', 'd 10 akun gagal -> device 429; Owner unlock; non-Owner 42501', async () => {
       const dev = await registerDeviceRaw(ownerD.session, `Mass ${runId}`);
+      const staffD = await createStaff(ownerD.session, storeD, 'warehouse', '556677', 'Gudang D Extra');
       const statuses = [];
       for (let i = 0; i < 10; i += 1) {
         const r = await deviceLogin(dev.token, crypto.randomUUID(), '123456');
         statuses.push(r.status);
       }
-      const blocked = await deviceLogin(dev.token, ownerD.id, pin);
+      const blocked = await deviceLogin(dev.token, staffD.userId, staffD.pin);
       const blockRow = sqlRows(
         `SELECT blocked_until FROM public.registered_devices WHERE id='${dev.deviceId}';`,
       )[0];
 
-      const staffD = await createStaff(ownerD.session, storeD, 'staff', '556677', 'Staf D Extra');
       const staffSession = await signIn(staffD.email, staffD.password, anon);
       const nonOwner = await rpc(staffSession.accessToken, anon, 'unlock_device', {
         p_device_id: dev.deviceId,
@@ -463,7 +466,7 @@ async function main() {
       const unlock = await rpc(fresh.accessToken, anon, 'unlock_device', {
         p_device_id: dev.deviceId,
       });
-      const after = await deviceLogin(dev.token, ownerD.id, pin);
+      const after = await deviceLogin(dev.token, staffD.userId, staffD.pin);
 
       // Akun ke-10 yang gagal langsung mengembalikan 429: private_device_failure
       // memblokir device saat v_accounts >= 10 pada tulisan ke-10 itu sendiri.
@@ -510,7 +513,7 @@ async function main() {
 
     // ── f. karyawan dua cabang ───────────────────────────────────────────
     await check('f', 'f karyawan dua cabang: login di perangkat cabang B -> store_id = B', async () => {
-      const staffF = await createStaff(ownerF.session, storeF, 'staff', '667788', 'Staf Dua Cabang');
+      const staffF = await createStaff(ownerF.session, storeF, 'warehouse', '667788', 'Gudang Dua Cabang');
       const branch = await rpc(ownerF.session.accessToken, anon, 'create_branch', {
         p_name: `Cabang B ${runId}`,
       });
@@ -525,7 +528,7 @@ async function main() {
         body: {
           store_id: branchId,
           user_id: staffF.userId,
-          role: 'staff',
+          role: 'warehouse',
           is_active: true,
           invited_by: ownerF.id,
         },
@@ -622,10 +625,11 @@ async function main() {
 
     // ── h. konkurensi ────────────────────────────────────────────────────
     await check('h', 'h konkurensi: 2 login / revoke||login / 10 PIN salah paralel', async () => {
+      const cashierH = await createStaff(ownerA.session, storeA, 'cashier', '519274', 'Kasir Conc Extra');
       const dev1 = await registerDeviceRaw(ownerA.session, `Conc1 ${runId}`);
       const [l1, l2] = await Promise.all([
-        deviceLogin(dev1.token, ownerA.id, pin),
-        deviceLogin(dev1.token, ownerA.id, pin),
+        deviceLogin(dev1.token, cashierH.userId, cashierH.pin),
+        deviceLogin(dev1.token, cashierH.userId, cashierH.pin),
       ]);
       const active1 = sqlRows(
         `SELECT count(*)::int AS c FROM public.registered_device_sessions
@@ -633,11 +637,11 @@ async function main() {
       )[0].c;
 
       const dev2 = await registerDeviceRaw(ownerA.session, `Conc2 ${runId}`);
-      await deviceLogin(dev2.token, ownerA.id, pin);
+      await deviceLogin(dev2.token, cashierH.userId, cashierH.pin);
       const fresh = await signIn(ownerAEmail, password, anon);
       const [, loginDuringRevoke] = await Promise.all([
         rpc(fresh.accessToken, anon, 'revoke_device', { p_device_id: dev2.deviceId }),
-        deviceLogin(dev2.token, ownerA.id, pin),
+        deviceLogin(dev2.token, cashierH.userId, cashierH.pin),
       ]);
       const active2 = sqlRows(
         `SELECT count(*)::int AS c FROM public.registered_device_sessions
@@ -680,7 +684,7 @@ async function main() {
 
     // ── i. must_change_pin ───────────────────────────────────────────────
     await check('i', 'i must_change_pin: true karyawan baru -> false setelah change_my_pin', async () => {
-      const staff = await createStaff(ownerA.session, storeA, 'staff', '778899', 'Staf MustChange');
+      const staff = await createStaff(ownerA.session, storeA, 'warehouse', '778899', 'Gudang MustChange');
       const login1 = await deviceLogin(devA.token, staff.userId, staff.pin);
       assert.equal(login1.status, 200, `login baru gagal: ${brief(login1)}`);
       const changed = await rpc(login1.data.access_token, anon, 'change_my_pin', {
@@ -702,10 +706,11 @@ async function main() {
     // ── j. 25 login tanpa 429 ────────────────────────────────────────────
     await freshWindow();
     await check('j', 'j 25 login sukses tanpa HTTP 429', async () => {
+      const cashierJ = await createStaff(ownerJ.session, ownerJ.id, 'cashier', '641827', 'Kasir 25x Extra');
       const dev = await registerDeviceRaw(ownerJ.session, `NoEmail ${runId}`);
       const statuses = [];
       for (let i = 0; i < 25; i += 1) {
-        const r = await deviceLogin(dev.token, ownerJ.id, pin);
+        const r = await deviceLogin(dev.token, cashierJ.userId, cashierJ.pin);
         statuses.push(r.status);
         if (r.status !== 200) break;
       }

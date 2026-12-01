@@ -260,21 +260,37 @@ async function run() {
   requireOtp(expired, old.fixture, false);
   await check('d OTP ditolak bila setup sudah 31 menit', () => rejectsOtp(expired));
 
-  await check('f Owner tampil dan bisa masuk dengan PIN bawaan', async () => {
+  await check('f Owner tidak tampil dan ditolak perangkat; Kasir masuk PIN bawaan', async () => {
     const pin = ok(await rpc(jwt, 'ensure_owner_default_pin', {}), 'buat PIN bawaan');
     requireThat(pin?.created === true, 'PIN bawaan Owner tidak dibuat.');
+    const proof = ok(await rpc(jwt, 'verify_my_pin', { p_pin: '123456', p_purpose: 'reset_pin' }), 'proofOwner');
+    requireThat(proof?.ok === true, 'Bukti PIN Pemilik gagal.');
+    const empId = crypto.randomUUID();
+    const empRes = ok(await edge('create-employee', {
+      store_id: owner.fixture.id, employee_id: empId, full_name: 'Kasir QA H2',
+      role: 'cashier', branch_ids: [owner.fixture.id],
+    }, jwt), 'create-employee QA H2');
+    const cashierUid = empRes?.employee?.user_id;
+    requireThat(uuid.test(String(cashierUid)), 'user_id Kasir H2 tidak valid.');
     const users = ok(await edge('device-employees', { device_token: device.token }), 'daftar nama');
+    requireThat(!users?.employees?.some((row) => row.employee_id === owner.fixture.id),
+      'Pemilik tidak boleh tampil pada roster perangkat (K46).');
     requireThat(users?.employees?.some((row) =>
-      row.employee_id === owner.fixture.id && row.pin_is_default === true), 'Owner dengan PIN bawaan tidak tampil.');
-    const login = ok(await edge('device-login', {
+      row.employee_id === cashierUid && row.pin_is_default === true), 'Kasir dengan PIN bawaan tidak tampil.');
+    const ownerDenied = await edge('device-login', {
       device_token: device.token, employee_id: owner.fixture.id, pin: '123456',
-    }), 'masuk PIN Owner');
+    });
+    requireThat(ownerDenied.status === 401 && ownerDenied.data?.error === 'Permintaan masuk ditolak',
+      'Login perangkat Pemilik harus ditolak seragam 401 (K46).');
+    const login = ok(await edge('device-login', {
+      device_token: device.token, employee_id: cashierUid, pin: '123456',
+    }), 'masuk PIN Kasir');
     const session = claims(login?.access_token);
-    requireThat(session.sub === owner.fixture.id && uuid.test(session.session_id) &&
+    requireThat(session.sub === cashierUid && uuid.test(session.session_id) &&
       login.store_id === owner.fixture.id && login.pin_is_default === true && login.must_change_pin === false,
-    'Sesi PIN Owner tidak cocok.');
+    'Sesi PIN Kasir tidak cocok.');
     const active = await lookup('registered_device_sessions', {
-      device_id: eq(device.id), user_id: eq(owner.fixture.id),
+      device_id: eq(device.id), user_id: eq(cashierUid),
       session_id: eq(session.session_id), revoked_at: 'is.null',
     });
     requireThat(active.length === 1, 'Sesi PIN belum tercatat pada perangkat.');

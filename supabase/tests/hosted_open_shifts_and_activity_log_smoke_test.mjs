@@ -454,6 +454,36 @@ async function exercise(qa, anon, state) {
   }
   console.log('PASS c. list_activity_log (lintas cabang, izin Manajer, Kasir 0 baris, filter/exclude, keyset, sanitasi detail)');
 
+  step = 'c2. get_business_overview & roster tanpa Pemilik (K45/K46)';
+  const rosterMgr = ok(await edge('device-employees', { device_token: devMgr.token }), 'device-employees K46');
+  check(!rosterMgr.employees.some((r) => r.employee_id === fixture.owner),
+    'Pemilik masih muncul pada daftar perangkat.');
+  check(rosterMgr.employees.some((r) => r.employee_id === userIds.manager && r.can_supervise === true) &&
+    rosterMgr.employees.some((r) => r.employee_id === userIds.cashier && r.can_supervise === false),
+  'Manajer/Kasir tidak sesuai pada daftar perangkat.');
+  const ownerDenied = await edge('device-login', {
+    device_token: devMgr.token, employee_id: fixture.owner, pin: qa.pin,
+  });
+  check(ownerDenied.status === 401 && ownerDenied.data?.error === 'Permintaan masuk ditolak',
+    'Login perangkat Pemilik harus ditolak seragam 401.');
+
+  const overviewOwner = ok(await rpc(owner, 'get_business_overview', { p_days: 7 }), 'owner get_business_overview');
+  check(overviewOwner.days === 7 && Array.isArray(overviewOwner.stores), 'Struktur get_business_overview tidak valid.');
+  const ovA = overviewOwner.stores.find((s) => s.store_id === branchA);
+  const ovB = overviewOwner.stores.find((s) => s.store_id === branchB);
+  check(ovA && ovB && ovA.open_shift_count >= 1 && ovB.open_shift_count >= 1 &&
+    ovA.low_stock_count >= 0 && ovA.daily.length === 7,
+  'get_business_overview Pemilik belum memuat cabang aktif atau hitungan tidak valid.');
+
+  const overviewMgr = ok(await rpc(manager, 'get_business_overview', { p_days: 7 }), 'manager get_business_overview');
+  check(overviewMgr.stores.length === 1 && overviewMgr.stores[0].store_id === branchA,
+    'get_business_overview Manajer harus terbatas pada cabang berizin.');
+
+  const overviewCashier = ok(await rpc(cashier, 'get_business_overview', { p_days: 7 }), 'cashier get_business_overview');
+  check(overviewCashier.stores.length === 0 && overviewCashier.totals.net_sales_today === 0,
+    'get_business_overview Kasir tanpa reports.view harus kosong.');
+  console.log('PASS c2. get_business_overview & K46 roster tanpa Pemilik');
+
   step = 'd. signup WhatsApp (SKIP)';
   console.log('SKIP d. signup publik dengan WhatsApp: tidak dijalankan di hosted karena mengirim email konfirmasi dan memakan batas laju Auth (lihat pk06b); kontrak schema/CHECK/trigger dicek pada butir a dan diuji manual di UAT B & Q.');
 }

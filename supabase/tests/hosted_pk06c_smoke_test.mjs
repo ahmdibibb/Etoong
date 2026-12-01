@@ -285,8 +285,8 @@ async function main() {
     const createdC = await invokeFn(ownerA.session.accessToken, anon, 'create-employee', {
       store_id: storeA,
       employee_id: employeeC,
-      full_name: 'Staf QA PK06c',
-      role: 'staff',
+      full_name: 'Gudang QA PK06c',
+      role: 'warehouse',
       initial_pin: '724905',
       branch_ids: [storeA],
     });
@@ -335,10 +335,14 @@ async function main() {
       assert.ok(!JSON.stringify(res.data).includes('@'), 'email bocor di daftar nama');
     });
 
-    // ── 2. Login perangkat: sesi server + tepat satu catatan ──────────────
+    // ── 2. Login perangkat: Pemilik ditolak, karyawan mendapat sesi server ──
     let firstSession = null;
-    await check('device-login: sesi server, satu catatan aktif, tanpa token_hash', async () => {
-      const res = await deviceLogin(deviceA.token, ownerA.id, pin);
+    await check('device-login: Pemilik ditolak seragam 401; karyawan sesi server tanpa token_hash', async () => {
+      const ownerDenied = await deviceLogin(deviceA.token, ownerA.id, pin);
+      assert.equal(ownerDenied.status, 401, brief(ownerDenied));
+      assert.deepEqual(ownerDenied.data, { error: 'Permintaan masuk ditolak' });
+
+      const res = await deviceLogin(deviceA.token, userC, '724905');
       assert.equal(res.status, 200, brief(res));
       assert.equal(typeof res.data.access_token, 'string');
       assert.equal(typeof res.data.refresh_token, 'string');
@@ -351,7 +355,7 @@ async function main() {
 
       const claims = jwtClaims(res.data.access_token);
       assert.ok(claims.session_id, 'access token tanpa session_id');
-      assert.equal(claims.email, ownerEmail);
+      assert.equal(claims.email, emailC);
 
       const rows = sqlRows(`
         SELECT device_id, user_id, revoked_at
@@ -360,7 +364,7 @@ async function main() {
       `);
       assert.equal(rows.length, 1);
       assert.equal(rows[0].device_id, deviceA.deviceId);
-      assert.equal(rows[0].user_id, ownerA.id);
+      assert.equal(rows[0].user_id, userC);
       assert.equal(rows[0].revoked_at, null);
 
       const active = sqlRows(`
@@ -554,12 +558,25 @@ async function main() {
     await check('batas laju aplikasi: login ke-26 ditolak 429 dengan retry_after', async () => {
       const ownerB = await createOwner(ownerRateEmail, 'Owner QA Rate');
       const deviceB = await registerDevice(ownerB.session, `Rate QA ${runId}`);
+      const empRateId = crypto.randomUUID();
+      await makePinProof(ownerB.session);
+      const createdRate = await invokeFn(ownerB.session.accessToken, anon, 'create-employee', {
+        store_id: ownerB.id,
+        employee_id: empRateId,
+        full_name: 'Kasir Rate PK06c',
+        role: 'cashier',
+        initial_pin: '641827',
+        branch_ids: [ownerB.id],
+      });
+      assert.equal(createdRate.status, 200, `Gagal buat kasir rate: ${brief(createdRate)}`);
+      fixtureEmployeeIds.push(empRateId);
+      const userRate = authIdOf(empRateId);
 
       const statuses = [];
       let firstReject = null;
       let rejectBody = null;
       for (let index = 1; index <= 30; index += 1) {
-        const res = await deviceLogin(deviceB.token, ownerB.id, pin);
+        const res = await deviceLogin(deviceB.token, userRate, '641827');
         statuses.push(res.status);
         if (res.status === 429 && firstReject === null) {
           firstReject = index;

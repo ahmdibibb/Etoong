@@ -19,21 +19,21 @@ await db.query(
 const roster = async () =>
   (await db.query('SELECT * FROM public.private_device_employees($1)', [device])).rows;
 
-test('roster perangkat membedakan pengawas dari peran lain di cabang perangkat', async () => {
+test('roster perangkat membedakan pengawas dari peran lain di cabang perangkat (tanpa Pemilik)', async () => {
   assert.deepEqual(
     Object.fromEntries((await roster()).map((row) => [row.employee_id, row.can_supervise])),
     {
-      [ids.owner]: true, [ids.manager]: true, [ids.cashier]: false,
+      [ids.manager]: true, [ids.cashier]: false,
       [ids.warehouse]: false, [ids.staff]: false,
     },
   );
 });
 
-test('Pemilik tetap muncul saat show_owner_in_pos salah; urutan nama tetap', async () => {
+test('Pemilik tetap keluar dari roster meski show_owner_in_pos diubah; urutan nama karyawan tetap', async () => {
   await db.query('UPDATE public.stores SET show_owner_in_pos = false WHERE id = $1', [ids.store]);
   assert.deepEqual(
     (await roster()).map((row) => row.employee_id),
-    [ids.cashier, ids.manager, ids.owner, ids.staff, ids.warehouse],
+    [ids.cashier, ids.manager, ids.staff, ids.warehouse],
   );
 });
 

@@ -8,7 +8,7 @@
 //      dan employee_branch_assignments di A dan B (K22/K23).
 //   b. device-employees cabang B memuat kasir; login PIN di Dev B1 -> store_id B.
 //   c. K24: login kasir di Dev B2 mencabut sesi cabang A, membiarkan sesi Dev B1;
-//      login Pemilik lintas A -> B mencabut sesi Pemilik di A.
+//      Pemilik ditolak di perangkat outlet (K46) dan Manajer lintas A -> B mencabut sesi A.
 //   d. K26/K25: laci dibuka di B tetap `open`; cabut B menonaktifkan store_members B,
 //      mencabut sesi perangkat B, menghapus nama dari roster B, akses A tetap aktif.
 //   e. K27: peran berubah serempak di A dan B; Manajer yang hanya memegang A ditolak 42501.
@@ -335,7 +335,7 @@ async function exercise(qa) {
 
   const devB1 = extraDevices[0];
   const devB2 = extraDevices[1];
-  let sessionA, sessionB1, sessionB2, sessionBd, ownerA, ownerB1;
+  let sessionA, sessionB1, sessionB2, sessionBd;
 
   await runCase('b. roster cabang B dan login PIN kasir di Dev B1', async () => {
     const listB = expectOk(await roster(devB1.token), 'device-employees B');
@@ -361,13 +361,23 @@ async function exercise(qa) {
       bindingRevoked(sessionB2) && !sessionAlive(sessionB2),
     'Login cabang A tidak mencabut sesi kasir di cabang B.');
 
-    ownerA = await loginDevice(fixture.device, qa.deviceToken, fixture.owner, qa.ownerPin,
-      fixture.store, 'login Pemilik Dev A');
-    ownerB1 = await loginDevice(devB1.id, devB1.token, fixture.owner, qa.ownerPin,
-      branch.id, 'login Pemilik Dev B1');
-    check(bindingActive(ownerB1), 'Sesi Pemilik Dev B1 tidak aktif.');
-    check(bindingRevoked(ownerA) && !sessionAlive(ownerA),
-      'Sesi Pemilik di Dev A tidak dicabut oleh login lintas cabang.');
+    const ownerDenied = await edgeCall('device-login', {
+      device_token: qa.deviceToken, employee_id: fixture.owner, pin: qa.ownerPin,
+    });
+    check(ownerDenied.status === 401 && ownerDenied.data?.error === 'Permintaan masuk ditolak',
+      'Login perangkat Pemilik harus ditolak seragam 401 (K46).');
+
+    expectOk(await setAccess(ownerSession.jwt, manager, 'manager', [fixture.store, branch.id]),
+      'set akses manajer [A,B] untuk K24');
+    const mgrA = await loginDevice(fixture.device, qa.deviceToken, manager.userId, defaultEmployeePin,
+      fixture.store, 'login Manajer Dev A');
+    const mgrB1 = await loginDevice(devB1.id, devB1.token, manager.userId, defaultEmployeePin,
+      branch.id, 'login Manajer Dev B1');
+    check(bindingActive(mgrB1), 'Sesi Manajer Dev B1 tidak aktif.');
+    check(bindingRevoked(mgrA) && !sessionAlive(mgrA),
+      'Sesi Manajer di Dev A tidak dicabut oleh login lintas cabang.');
+    expectOk(await setAccess(ownerSession.jwt, manager, 'manager', [fixture.store]),
+      'pulihkan akses manajer [A]');
   });
 
   let shiftId;
