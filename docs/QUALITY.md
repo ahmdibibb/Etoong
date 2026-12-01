@@ -2695,16 +2695,16 @@ Persetujuan tertulis PO diterima untuk `yxqfxlcduvbfbfyrpvbg`. Urutan `backup_st
 
 Fase A lokal, 1 Desember 2026 (`implemented` dan `verified locally`; **belum** `db push`, deploy Edge, build APK, maupun UAT perangkat). Migration forward-only [`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`](../supabase/migrations/20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql), SHA-256 `DC222022CEA2BE75BCD3F43A653A9D01BAC378F7EF8B45804CE52F8A26F9DFD8`. Paket review dan perintah Fase B lengkap: [`ROLE_WORKSPACES_DB_PUSH_REVIEW.md`](ROLE_WORKSPACES_DB_PUSH_REVIEW.md).
 
-| Gate lokal | Baseline (build 5) | R1–R4 (Fase A lokal) |
-|---|---:|---:|
-| `flutter analyze` | 0 isu | 0 isu (`11,5 detik`) |
-| `flutter test` (lengkap) | 2.012 lulus, 18 dilewati | 2.108 lulus, 18 dilewati, 0 gagal (`02:37`) |
-| `npm --prefix supabase/tests run test:pglite` | 649/649 | 654/654 (`215,6 detik`) |
-| `npm run test:functions` | 94/94 | 95/95 (`883,7 ms`) |
-| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 222 fungsi | 43 tabel, 223 fungsi (`60` file sumber) |
-| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
-| `node --check supabase/tests/hosted_*.mjs` | — | 29/29 exit 0 (syntax only, tidak dijalankan ke hosted) |
-| `git diff --check` | bersih | bersih |
+| Gate lokal | Baseline (build 5) | R1–R4 (Fase A lokal) | Koreksi C1–C5 (Gate A) |
+|---|---:|---:|---:|
+| `flutter analyze` | 0 isu | 0 isu (`11,5 detik`) | 0 isu (`10,1 detik`) |
+| `flutter test` (lengkap) | 2.012 lulus, 18 dilewati | 2.108 lulus, 18 dilewati, 0 gagal (`02:37`) | 2.153 lulus, 18 dilewati, 0 gagal (`02:21`) |
+| `npm --prefix supabase/tests run test:pglite` | 649/649 | 654/654 (`215,6 detik`) | 654/654 (`228,2 detik`) |
+| `npm run test:functions` | 94/94 | 95/95 (`883,7 ms`) | 95/95 (`275,8 ms`) |
+| `npm --prefix supabase/tests run build:fresh` | 43 tabel, 222 fungsi | 43 tabel, 223 fungsi (`60` file sumber) | 43 tabel, 223 fungsi (`60` file sumber) |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus | Lulus |
+| `node --check supabase/tests/hosted_*.mjs` | — | 29/29 exit 0 (syntax only, tidak dijalankan ke hosted) | 29/29 exit 0 (syntax only, tidak dijalankan ke hosted) |
+| `git diff --check` | bersih | bersih | bersih |
 
 | Task | Ringkasan perubahan dan bukti | Skill |
 |---|---|---|
@@ -2713,13 +2713,16 @@ Fase A lokal, 1 Desember 2026 (`implemented` dan `verified locally`; **belum** `
 | R2 (K45, K47) | `WorkspaceNotifier` + `resolveEffectiveWorkspace` memisahkan ruang kerja `pusat` vs `outlet`; layar [`BusinessOverviewScreen`](../lib/features/business_overview/screens/business_overview_screen.dart) (`/business`), tombol *"Masuk outlet"* -> `/dashboard`, tombol *"Ringkasan Usaha"* di header outlet, pemisahan menu `AppDrawer` dan `SettingsScreen`, serta cakupan organisasi (`ReportFilterNotifier`) vs outlet aktif (`activityLogScopeProvider`). Menghilangkan *diamond dependency* Riverpod 3 pada `effectiveWorkspaceProvider` dengan fungsi murni `resolveEffectiveWorkspace` + pembacaan malas `readWorkspace`. | `brainstorming`, `ponytail`, `antislop`, `ui-ux-pro-max` |
 | R3 (K48, K49) | `homeRouteFor` mengarahkan `cashier` ke `/pos`, `warehouse` ke `/dashboard`; `DashboardScreen` bercabang ke `CashierDashboardView` (status laci, penjualan & transaksi saya hari ini, Buka/Tutup Kasir POS) dan `WarehouseDashboardView` (stok menipis, pembelian menunggu diterima, opname berjalan/menunggu review, mutasi terakhir, tanpa kartu penjualan). | `brainstorming`, `ponytail`, `antislop`, `ui-ux-pro-max` |
 | R4 (K50) | `StoreRole.assignable` menghapus `'staff'`; `StoreRole.labels['staff'] = 'Staf (tidak dipakai lagi)'`; formulir tambah anggota default `'cashier'` tanpa pilihan `'staff'`; daftar Tim & Kelola Akses menampilkan badge peringatan serta tombol *"Ganti peran"* untuk karyawan `'staff'` lama. Data & izin `'staff'` DB dipertahankan sementara untuk `link_employee_account`. | `ponytail`, `antislop`, `ui-ux-pro-max`, `verification-before-completion` |
+| C1–C5 (K51) | **C1:** `_OwnerUnlinkDialog` mewajibkan email + kata sandi Pemilik melalui klien terisolasi (`autoRefreshToken: false`) + pemeriksaan peran `'owner'` + `revoke_device` sebelum menghapus token lokal & masuk `/business` (tampil di `/device-login` dan layar kunci saat sesi dicabut & pengguna tidak di roster). **C2:** Pre-check `hasEligibleOutletEmployee` dijalankan pada cabang terpilih sebelum `registerDevice`. **C3:** *Rekap Kas* diberi `ownerWorkspace: OwnerWorkspace.outlet`. **C4:** Memecah **Perangkat & kode pasang** (`/settings/perangkat`, pusat) vs **Perangkat ini** (`/settings/this-device`, outlet: laci oleh `shift.manage`, kunci otomatis oleh `store.settings`); Kasir tanpa laci melihat *"Minta Manajer memilih laci perangkat ini."* **C5:** Pembaruan `PLAN_ALUR_PRODUK.md` (`K51`), `ALUR_PRODUK.md`, `ROLE_WORKSPACES_DB_PUSH_REVIEW.md`, dan `QUALITY.md`. | `brainstorming`, `ponytail`, `antislop`, `ui-ux-pro-max` |
 
-| Matriks layout R1–R4 | Ukuran & skala | Hasil |
+| Matriks layout R1–R4 & C1–C4 | Ukuran & skala | Hasil |
 |---|---|---|
-| `r1_device_settings_and_login_layout_test.dart` (Pengaturan Perangkat + `/device-login` kosong) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 9/9 lulus |
+| `r1_device_settings_and_login_layout_test.dart` (Perangkat & kode pasang + `/device-login` kosong) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 9/9 lulus |
+| `c1_owner_unlink_layout_test.dart` (`_OwnerUnlinkDialog` + 2 lokasi tautan lepas perangkat) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 9/9 lulus |
 | `r2_business_overview_and_header_layout_test.dart` (Ringkasan Usaha + Header Outlet) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 18/18 lulus |
 | `r3_role_dashboards_layout_test.dart` (Beranda Kasir + Beranda Gudang + Beranda Manajer) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 27/27 lulus |
 | `r4_deprecate_staff_layout_test.dart` (Tim + Kelola Akses dengan peran `staff` lama) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 18/18 lulus |
+| `c4_this_device_settings_layout_test.dart` (Pengaturan **Perangkat ini** Manajer + Pemilik outlet) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 18/18 lulus |
 
 #### Putaran 4 (R1–R4 — menunggu Fase B dan build uji)
 
@@ -2729,3 +2732,8 @@ Fase A lokal, 1 Desember 2026 (`implemented` dan `verified locally`; **belum** `
 | R2 (Pusat vs Outlet Pemilik) | Pemilik buka **Ringkasan Usaha** (`/business`), pilih rentang hari, masuk salah satu outlet (**Masuk outlet**), periksa drawer/pengaturan/laporan/log aktivitas outlet, lalu kembali lewat **Ringkasan Usaha** di header. | Header, menu drawer, pengaturan, laporan, dan log aktivitas mengikuti ruang kerja `pusat` vs `outlet` aktif tanpa stale state atau overflow. |
 | R3 (Beranda Kasir & Gudang) | Masuk PIN sebagai Kasir (verifikasi langsung `/pos`, lalu buka **Beranda Kasir**) dan sebagai Gudang (verifikasi langsung ke **Beranda Gudang** `/dashboard`). | Kasir melihat laci, penjualan & transaksi pribadinya, dan CTA POS; Gudang melihat stok menipis, pembelian menunggu, opname, dan mutasi tanpa kartu penjualan. |
 | R4 (Penghentian UI Staf) | Tambah karyawan baru & ubah peran di **Karyawan** / **Kelola Akses**; pastikan tidak ada pilihan Staf. Jika ada akun `staff` lama, uji tombol **Ganti peran**. | Opsi `Staf` absen; akun lama tampil *"Staf (tidak dipakai lagi)"* dengan tombol **Ganti peran** yang berhasil mengubah peran. |
+| C1 (Lepas perangkat Pemilik) | Di `/device-login`, ketuk *"Lepaskan perangkat ini (Pemilik)"*; uji sandi salah, akun non-Pemilik, lalu email + kata sandi Pemilik yang benar. | Sandi salah / non-Pemilik menjaga token tetap; email + kata sandi Pemilik memanggil `revoke_device`, menghapus token, dan masuk ke `/business`. |
+| C4a (Manajer ganti laci di tablet) | Masuk PIN sebagai Manajer di tablet outlet, buka Pengaturan › **Perangkat ini**, pilih/ganti laci, dan periksa *Kunci otomatis*. | Laci perangkat berubah & tersimpan per instalasi; *Kunci otomatis* tampil baca-saja (*"Diatur Pemilik"*). |
+| C4b (Pesan laci untuk Kasir) | Pada cabang >1 laci tanpa laci terpilih, masuk PIN sebagai Kasir dan buka POS / Keranjang / Rekap Kas. | Kasir melihat *"Minta Manajer memilih laci perangkat ini."*, bukan instruksi memilih sendiri. |
+| C3 (Menu pusat tanpa Rekap Kas) | Buka drawer Pemilik saat berada di **Ringkasan Usaha** (pusat), lalu masuk ke salah satu outlet. | *Rekap Kas* tidak muncul di menu pusat dan muncul saat berada di ruang kerja outlet. |
+| C1b (Xiaomi sesi Pemilik dicabut) | Pada Xiaomi yang sebelum `20261206000000` login sebagai Pemilik, buka layar kunci setelah migration & ketuk *"Lepaskan perangkat ini (Pemilik)"*. | Aksi tampil di layar kunci karena Pemilik tidak ada di roster; verifikasi Pemilik berhasil melepaskan perangkat dan mendarat di `/business`. |

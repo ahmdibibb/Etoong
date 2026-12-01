@@ -406,7 +406,7 @@ Belum buka ──(Buka Kasir)──▶ Berjalan ──(Tutup Kasir)──▶ Dit
 | Langkah | Aturan |
 |---|---|
 | Pemicu | Popup satu ketukan di POS: "Halo Bob, sudah siap menerima pesanan? **Buka Kasir**". |
-| Laci perangkat | Satu laci aktif dipakai langsung. Jika ada beberapa, pilih sekali ketika membuka kasir; Pemilik dapat mengubahnya di Pengaturan › Perangkat. Tanpa laci aktif, tidak ada popup dan pembayaran ditahan. |
+| Laci perangkat | Satu laci aktif dipakai langsung. Jika ada beberapa, pilih di Pengaturan › **Perangkat ini** (`shift.manage`); Pemilik mengatur kunci otomatis cabang di layar yang sama. Kasir tanpa laci terpilih mendapat pesan **"Minta Manajer memilih laci perangkat ini."** |
 | Isi | Modal awal opsional dengan nilai awal Rp0. Kasir mengetik sendiri bila ada modal. Catatan opsional. |
 | Validasi server | Register aktif milik cabang ini dan belum punya shift terbuka. Pembuka boleh membuka laci lain bila berizin. |
 | Hasil | H4 memeriksa di server bahwa pembuka yang menjalankan operasi baru. Izin `pos.sell` tetap wajib dan `cashier_id` adalah orang yang masuk. |
@@ -499,12 +499,12 @@ dan mencatat orang yang menghapus.
 
 ## 11. Perangkat
 
-| Aksi | Siapa | Aturan |
+| Aksi | Tempat | Siapa & aturan |
 |---|---|---|
-| Terhubung | Otomatis | Setelah setup atau Masuk (3.3) |
-| Ganti nama / register | Owner | Pengaturan › Perangkat |
-| Cabut | Owner | Sesi di perangkat itu berakhir |
-| Buka blokir massal | Owner | Bila banyak PIN salah |
+| Pasang tablet | Kode pasang / *Jadikan perangkat ini kasir outlet* | Kode pasang dari pusat (Pemilik) atau tombol eksplisit *"Jadikan perangkat ini kasir outlet"* dengan kata sandi Pemilik dan minimal 1 karyawan aktif non-Pemilik (`K44`) |
+| Daftar perangkat & kode pasang | Pengaturan › **Perangkat & kode pasang** (pusat) | Khusus Pemilik tanpa token (`K51`) |
+| Lepas perangkat ini (Pemilik) | `/device-login` atau layar kunci saat sesi Pemilik dicabut | Memverifikasi email + kata sandi Pemilik melalui klien terisolasi lalu memanggil `revoke_device` sebelum menghapus token lokal dan masuk ke **Ringkasan Usaha** (`/business`) |
+| Pilih laci perangkat & kunci otomatis | Pengaturan › **Perangkat ini** (outlet) | Laci perangkat ini diubah oleh pemegang `shift.manage` (lokal per instalasi; Kasir baca-saja). Kunci otomatis outlet diubah hanya oleh pemegang `store.settings` (Pemilik); peran lain melihat baca-saja *"Diatur Pemilik"* (`K51`) |
 
 Penetapan laci perangkat disimpan di aplikasi per cabang. Server H4 menolak
 penonaktifan laci aktif terakhir. Jika cabang lama belum punya laci aktif,

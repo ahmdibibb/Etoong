@@ -1,6 +1,6 @@
 # Review DB push: Pemilik keluar dari perangkat outlet dan Ringkasan Usaha (K44–K50)
 
-Fase A lokal. Fase B menunggu persetujuan tertulis PO (tidak ada perintah hosted yang dijalankan pada Fase A).
+Fase A lokal (+ koreksi C1–C5, 1 Desember 2026). Fase B menunggu persetujuan tertulis PO (tidak ada perintah hosted yang dijalankan pada Fase A). SHA-256 migration tidak berubah.
 
 - Migration forward-only: [`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`](../supabase/migrations/20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql)
 - SHA-256: `DC222022CEA2BE75BCD3F43A653A9D01BAC378F7EF8B45804CE52F8A26F9DFD8`
@@ -27,7 +27,8 @@ Fase A lokal. Fase B menunggu persetujuan tertulis PO (tidak ada perintah hosted
 - **Risiko dan mitigasi:**
   - Migration forward-only (rollback = migration perbaikan baru).
   - Risiko outlet hanya memiliki Pemilik saat pemakaian pertama disiasati di klien (`R1.b`) dengan pre-check minimal 1 karyawan PIN aktif non-Pemilik sebelum mengizinkan tombol `"Jadikan perangkat ini kasir outlet"`, dan di layar `/device-login` (`R1.c`) dengan tombol keluar perangkat Pemilik apabila daftar karyawan kosong atau Pemilik baru saja keluar dari roster.
-  - Uji PGlite (`654/654`) dan unit handler Edge (`95/95`) sudah memverifikasi kesesuaian ACL, idempotensi pencabutan, dan paritas hitung `get_business_overview` terhadap `get_daily_summaries` + `list_open_shifts`.
+  - Risiko **daftar perangkat semua cabang di Pusat (K51):** `list_devices()` pada migration `20261120000000` masih menyaring `d.store_id = current_store_id()`. Karena koreksi Fase A tidak menambah migration baru, perluasan `list_devices` lintas cabang dicatat sebagai temuan lanjutan setelah Fase B ini.
+- Uji PGlite (`654/654`) dan unit handler Edge (`95/95`) sudah memverifikasi kesesuaian ACL, idempotensi pencabutan, dan paritas hitung `get_business_overview` terhadap `get_daily_summaries` + `list_open_shifts`.
 
 ## Urutan rilis Fase B (wajib berurutan, menunggu approval PO)
 
