@@ -12,8 +12,12 @@ import 'settings_provider.dart';
 const _lastActiveBranchMessage = 'Usaha harus punya minimal satu outlet aktif.';
 
 String branchStatusErrorMessage(Object error) {
-  if (error is PostgrestException) {
-    final message = error.message;
+  final message = switch (error) {
+    PostgrestException(:final message) => message,
+    String value => value,
+    _ => null,
+  };
+  if (message != null) {
     if (message.contains(
       'Organisasi harus memiliki minimal satu branch aktif',
     )) {
@@ -22,6 +26,7 @@ String branchStatusErrorMessage(Object error) {
     if (message.contains('Branch aktif saat ini tidak dapat dinonaktifkan')) {
       return 'Outlet sedang aktif di akun. Pindahkan outlet aktif lalu coba lagi.';
     }
+    if (error is String) return error;
   }
   return userMessage(error);
 }
