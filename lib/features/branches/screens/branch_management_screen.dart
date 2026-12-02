@@ -48,6 +48,12 @@ class _BranchManagementScreenState
       readWorkspace: () => ref.watch(workspaceProvider),
     );
     final inPusat = isOwner && workspace == OwnerWorkspace.pusat;
+    final viewAsync = inPusat
+        ? _mergePusatBranches(
+            ref.watch(organizationBranchesProvider),
+            branchesAsync,
+          )
+        : branchesAsync;
     final offline = ref.watch(isOfflineProvider);
     final tokenReadFailed = ref.watch(deviceTokenProvider).hasError;
 
@@ -86,7 +92,7 @@ class _BranchManagementScreenState
                             ),
                     )
                   else
-                    branchesAsync.when(
+                    viewAsync.when(
                       loading: () => const SliverFillRemaining(
                         hasScrollBody: false,
                         child: _LoadingState(),
@@ -94,8 +100,12 @@ class _BranchManagementScreenState
                       error: (_, _) => SliverFillRemaining(
                         hasScrollBody: false,
                         child: _ErrorState(
-                          onRetry: () =>
-                              ref.read(branchesProvider.notifier).refresh(),
+                          onRetry: () {
+                            if (inPusat) {
+                              ref.invalidate(organizationBranchesProvider);
+                            }
+                            ref.read(branchesProvider.notifier).refresh();
+                          },
                         ),
                       ),
                       data: (branches) {
@@ -197,18 +207,20 @@ class _BranchManagementScreenState
         .read(branchesProvider.notifier)
         .setBranchActive(branchId: branch.id, isActive: nextActive);
     if (!mounted) return;
+    if (error == null) ref.invalidate(organizationBranchesProvider);
     setState(() => _togglingBranchId = null);
+    final displayError = error != null ? branchStatusErrorMessage(error) : null;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            error ??
+            displayError ??
                 (nextActive
                     ? '${branch.name} diaktifkan.'
                     : '${branch.name} dinonaktifkan.'),
           ),
-          backgroundColor: error == null
+          backgroundColor: displayError == null
               ? AppColors.textPrimary
               : AppColors.error,
         ),
@@ -314,6 +326,41 @@ class _BranchManagementScreenState
   }
 
   String? _optional(String value) => value.trim().isEmpty ? null : value.trim();
+
+  static AsyncValue<List<Branch>> _mergePusatBranches(
+    AsyncValue<List<Branch>> orgAsync,
+    AsyncValue<List<Branch>> authAsync,
+  ) {
+    return orgAsync.whenData((orgList) {
+      final authList = authAsync.value ?? const <Branch>[];
+      final authById = {for (final b in authList) b.id: b};
+      final orgId = authList.firstOrNull?.organizationId;
+      final orgName = authList.firstOrNull?.organizationName ?? '';
+      final merged = [
+        for (final branch in orgList)
+          authById[branch.id] == null
+              ? branch.copyWith(
+                  organizationId: branch.organizationId ?? orgId,
+                  organizationName: branch.organizationName.isEmpty
+                      ? orgName
+                      : branch.organizationName,
+                )
+              : branch.copyWith(
+                  organizationId: authById[branch.id]!.organizationId,
+                  organizationName: authById[branch.id]!.organizationName,
+                  inventoryEnabled: authById[branch.id]!.inventoryEnabled,
+                  isCurrent: authById[branch.id]!.isCurrent,
+                  taxEnabled: authById[branch.id]!.taxEnabled,
+                  taxRate: authById[branch.id]!.taxRate,
+                ),
+      ];
+      merged.sort((a, b) {
+        if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
+        return 0;
+      });
+      return merged;
+    });
+  }
 
   Future<void> _showBranchForm(Branch branch) async {
     await showDialog<void>(
@@ -649,9 +696,13 @@ class _BranchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final region = [
+      branch.city?.trim() ?? '',
+      branch.province?.trim() ?? '',
+    ].where((part) => part.isNotEmpty).join(', ');
     final location = [
       branch.address?.trim() ?? '',
-      branch.city?.trim() ?? '',
+      region,
     ].where((part) => part.isNotEmpty).join(', ');
     final highlightCurrent = !inPusat && branch.isCurrent;
 

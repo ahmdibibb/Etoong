@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/branch.dart';
 import '../services/branch_service.dart';
@@ -8,7 +9,29 @@ import 'auth_epoch_provider.dart';
 import 'auth_provider.dart';
 import 'settings_provider.dart';
 
+const _lastActiveBranchMessage = 'Usaha harus punya minimal satu outlet aktif.';
+
+String branchStatusErrorMessage(Object error) {
+  final message = error is PostgrestException ? error.message : '$error';
+  if (message.contains(
+    'Organisasi harus memiliki minimal satu branch aktif',
+  )) {
+    return _lastActiveBranchMessage;
+  }
+  if (message.contains('Branch aktif saat ini tidak dapat dinonaktifkan')) {
+    return 'Outlet sedang aktif di akun. Pindahkan outlet aktif lalu coba lagi.';
+  }
+  return userMessage(error);
+}
+
 final branchServiceProvider = Provider<BranchService>((ref) => BranchService());
+
+final organizationBranchesProvider = FutureProvider<List<Branch>>((ref) async {
+  ref.watch(authEpochProvider);
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return const [];
+  return ref.watch(branchServiceProvider).fetchOrganizationBranches();
+});
 
 final activeBranchNameProvider = Provider<String>((ref) {
   final branches = ref.watch(branchesProvider).asData?.value;
@@ -137,6 +160,7 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
 
   Future<List<Branch>> reloadForBranchWizard() async {
     final userId = ref.read(currentUserIdProvider);
+    ref.invalidate(organizationBranchesProvider);
     final branches = await ref
         .read(branchServiceProvider)
         .fetchBranches()
@@ -187,16 +211,59 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
     required String branchId,
     required bool isActive,
   }) async {
-    return _mutateBranch(() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return 'Sesi pengguna tidak tersedia.';
+    if (!isActive) {
+      final orgList =
+          ref.read(organizationBranchesProvider).asData?.value ??
+          const <Branch>[];
+      final authList = state.asData?.value ?? const <Branch>[];
+      final byId = <String, Branch>{
+        for (final branch in orgList) branch.id: branch,
+        for (final branch in authList) branch.id: branch,
+      };
+      if (byId.isNotEmpty) {
+        final otherActive = byId.values
+            .where((branch) => branch.isActive && branch.id != branchId)
+            .firstOrNull;
+        if (otherActive == null) {
+          return _lastActiveBranchMessage;
+        }
+        final currentId =
+            authList.where((branch) => branch.isCurrent).firstOrNull?.id ??
+            ref.read(settingsProvider).storeId;
+        if (currentId == branchId) {
+          final switchError = await switchBranch(otherActive.id);
+          if (switchError != null) return switchError;
+        }
+      }
+    }
+    try {
       await ref
           .read(branchServiceProvider)
           .setBranchActive(branchId: branchId, isActive: isActive);
-    });
+      if (ref.mounted && ref.read(currentUserIdProvider) == userId) {
+        ref.invalidate(organizationBranchesProvider);
+        state = AsyncValue.data(
+          await ref.read(branchServiceProvider).fetchBranches(),
+        );
+      }
+      return null;
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Gagal menyimpan status branch',
+        tag: 'BranchProvider',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return branchStatusErrorMessage(error);
+    }
   }
 
   Future<String?> _mutateBranch(Future<void> Function() mutation) async {
     try {
       await mutation();
+      ref.invalidate(organizationBranchesProvider);
       state = AsyncValue.data(
         await ref.read(branchServiceProvider).fetchBranches(),
       );

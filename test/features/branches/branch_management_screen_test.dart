@@ -247,6 +247,9 @@ Future<void> pumpScreen(
         deviceTokenProvider.overrideWith(loadToken ?? (_) => null),
         currentRoleProvider.overrideWithValue(role),
         branchesProvider.overrideWith(notifier),
+        organizationBranchesProvider.overrideWith(
+          (ref) => ref.watch(branchesProvider.future),
+        ),
         cartProvider.overrideWith(EmptyCartNotifier.new),
         currentUserIdProvider.overrideWithValue('owner'),
         settingsProvider.overrideWith(_Settings.new),
@@ -382,9 +385,16 @@ void main() {
     expect(activateNotifier.lastActiveBranchId, 'store-b');
     expect(activateNotifier.lastActiveValue, isTrue);
 
-    for (final serverMsg in [
-      'Branch aktif saat ini tidak dapat dinonaktifkan',
-      'Organisasi harus memiliki minimal satu branch aktif',
+    // K1d: pesan server mentah dipetakan ke bahasa Indonesia yang jelas tanpa istilah branch.
+    for (final (serverMsg, expectedMsg) in [
+      (
+        'Branch aktif saat ini tidak dapat dinonaktifkan',
+        'Outlet sedang aktif di akun. Pindahkan outlet aktif lalu coba lagi.',
+      ),
+      (
+        'Organisasi harus memiliki minimal satu branch aktif',
+        'Usaha harus punya minimal satu outlet aktif.',
+      ),
     ]) {
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpScreen(
@@ -401,7 +411,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
       await tester.pumpAndSettle();
-      expect(find.text(serverMsg), findsOneWidget);
+      expect(find.text(expectedMsg), findsOneWidget);
     }
   });
 

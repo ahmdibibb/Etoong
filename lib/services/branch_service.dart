@@ -43,6 +43,19 @@ class BranchService {
         .toList(growable: false);
   }
 
+  Future<List<Branch>> fetchOrganizationBranches() async {
+    final response = await _client.rpc('list_organization_branches');
+    return (response as List)
+        .map(
+          (row) => Branch.fromJson({
+            ...Map<String, dynamic>.from(row as Map),
+            'role': 'owner',
+            'can_manage': true,
+          }),
+        )
+        .toList(growable: false);
+  }
+
   Future<Branch> switchActiveBranch(String branchId) async {
     final response = await _client.rpc(
       'switch_active_branch',

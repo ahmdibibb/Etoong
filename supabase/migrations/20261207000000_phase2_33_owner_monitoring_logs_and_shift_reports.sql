@@ -311,3 +311,55 @@ REVOKE ALL ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPT
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPTZ, UUID, INTEGER, TEXT[])
   TO authenticated;
+
+CREATE FUNCTION public.list_organization_branches()
+RETURNS TABLE (
+  id UUID,
+  name TEXT,
+  address TEXT,
+  phone TEXT,
+  province TEXT,
+  city TEXT,
+  is_active BOOLEAN,
+  business_type_code TEXT,
+  created_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_org UUID;
+BEGIN
+  PERFORM public.private_assert_session_active();
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  v_org := public.current_organization_id();
+  IF v_org IS NULL
+     OR COALESCE(public.organization_role_of(v_org, v_actor), '') NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Akses organisasi ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    s.id,
+    s.name,
+    s.address,
+    s.phone,
+    s.province,
+    s.city,
+    s.is_active,
+    s.business_type,
+    s.created_at
+  FROM public.stores s
+  WHERE s.organization_id = v_org
+  ORDER BY s.is_active DESC, s.created_at, s.name, s.id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_organization_branches()
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_organization_branches() TO authenticated;

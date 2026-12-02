@@ -186,6 +186,7 @@ test('M6: API roles can execute only the intended RPCs', async () => {
     ['log_cashier_exit()', true],
     ['list_cash_shift_reports(uuid[],date,date,timestamptz,uuid,integer)', true],
     ['list_product_category_usage()', true],
+    ['list_organization_branches()', true],
   ]) {
     const { rows: [acl] } = await db.query(`SELECT
       has_function_privilege('anon', $1, 'EXECUTE') AS anon,
@@ -215,4 +216,83 @@ test('log preview resolves drawer codes from the logged outlet only', async () =
     assert.equal(details[1].register_code, undefined);
     assert.equal(details[2].register_code, 'REG-01');
   });
+});
+
+test('K1: list_organization_branches shows active and inactive branches for owner/admin with city and province, and blocks others', async () => {
+  const s = await seedStore(db, { suffix: 'e1' });
+  const other = await seedStore(db, { suffix: 'e2' });
+
+  const { rows: [storeMeta] } = await db.query(
+    `SELECT organization_id FROM public.stores WHERE id = $1`,
+    [s.store],
+  );
+  const { rows: [inactiveBranch] } = await db.query(`
+    INSERT INTO public.stores (name, owner_id, organization_id, onboarding_state, is_active, address, phone, province, city, business_type)
+    VALUES ('Cabang Nonaktif K1', $1, $2, 'ready', FALSE, 'Jl. Lama 9', '022-777', 'Jawa Barat', 'Kota Cimahi', 'retail_grocery')
+    RETURNING id`, [s.owner, storeMeta.organization_id]);
+  await db.query(`
+    UPDATE public.stores SET province = 'Jawa Barat', city = 'Kota Bandung' WHERE id = $1`,
+    [s.store]);
+
+  const adminId = randomUUID();
+  await db.query(`
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ($1, $2, now())`,
+    [adminId, `admin-${adminId}@example.com`]);
+  await db.query(`
+    INSERT INTO public.profiles (id, full_name, email, store_id)
+    VALUES ($1, 'Admin Org', $2, $3)`,
+    [adminId, `admin-${adminId}@example.com`, s.store]);
+  await db.query(`
+    INSERT INTO public.organization_members (organization_id, user_id, role, is_active)
+    VALUES ($1, $2, 'admin', TRUE)`,
+    [storeMeta.organization_id, adminId]);
+
+  await asUser(s.owner, async () => {
+    const { rows } = await db.query(`SELECT * FROM public.list_organization_branches()`);
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].id, s.store);
+    assert.equal(rows[0].is_active, true);
+    assert.equal(rows[0].province, 'Jawa Barat');
+    assert.equal(rows[0].city, 'Kota Bandung');
+    assert.equal(rows[1].id, inactiveBranch.id);
+    assert.equal(rows[1].is_active, false);
+    assert.equal(rows[1].address, 'Jl. Lama 9');
+    assert.equal(rows[1].phone, '022-777');
+    assert.equal(rows[1].province, 'Jawa Barat');
+    assert.equal(rows[1].city, 'Kota Cimahi');
+    assert.equal(rows[1].business_type_code, 'retail_grocery');
+    assert.ok(!rows.some(r => r.id === other.store));
+  });
+
+  await asUser(adminId, async () => {
+    const { rows } = await db.query(`SELECT id, is_active FROM public.list_organization_branches()`);
+    assert.deepEqual(rows.map(r => [r.id, r.is_active]), [
+      [s.store, true],
+      [inactiveBranch.id, false],
+    ]);
+  });
+
+  for (const deniedUser of [s.manager, s.cashier]) {
+    await asUser(deniedUser, async () => {
+      await assert.rejects(
+        () => db.query(`SELECT * FROM public.list_organization_branches()`),
+        { code: '42501' },
+      );
+    });
+  }
+
+  const devId = await device(s.store);
+  const revokedSession = randomUUID();
+  await db.query(`INSERT INTO auth.sessions (id) VALUES ($1)`, [revokedSession]);
+  await db.query(
+    `INSERT INTO public.registered_device_sessions (device_id, user_id, session_id, revoked_at)
+     VALUES ($1, $2, $3, now())`,
+    [devId, s.owner, revokedSession],
+  );
+  await asUser(s.owner, async () => {
+    await assert.rejects(
+      () => db.query(`SELECT * FROM public.list_organization_branches()`),
+      { code: '42501' },
+    );
+  }, revokedSession);
 });
