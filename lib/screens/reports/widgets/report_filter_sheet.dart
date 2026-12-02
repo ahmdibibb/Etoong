@@ -18,11 +18,91 @@ class ReportFilterOption {
   final String? subtitle;
 }
 
+class ReportOutletField extends StatelessWidget {
+  const ReportOutletField({
+    super.key,
+    required this.storeId,
+    required this.activeName,
+    required this.outlets,
+    this.onChanged,
+  });
+
+  final String? storeId;
+  final String activeName;
+  final List<ReportFilterOption> outlets;
+  final ValueChanged<String?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = outlets.any((outlet) => outlet.id == storeId)
+        ? storeId!
+        : '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Outlet', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 4),
+        Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Semantics(
+              label: 'Outlet',
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  itemHeight: null,
+                  value: onChanged == null ? null : selected,
+                  disabledHint: Text(
+                    activeName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  items: [
+                    for (final option in [
+                      const ReportFilterOption(id: '', label: 'Semua outlet'),
+                      ...outlets,
+                    ])
+                      DropdownMenuItem(
+                        value: option.id,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              option.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                  onChanged: onChanged == null
+                      ? null
+                      : (value) => onChanged!(value == '' ? null : value),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class ReportFilterSheet extends StatefulWidget {
   const ReportFilterSheet({
     super.key,
     required this.initial,
     required this.branches,
+    required this.activeOutletName,
     required this.registers,
     required this.shifts,
     required this.onApply,
@@ -30,6 +110,7 @@ class ReportFilterSheet extends StatefulWidget {
 
   final ReportFilterState initial;
   final List<ReportFilterOption> branches;
+  final String activeOutletName;
   final List<ReportFilterOption> registers;
   final List<ReportFilterOption> shifts;
   final ValueChanged<ReportFilterState> onApply;
@@ -39,13 +120,12 @@ class ReportFilterSheet extends StatefulWidget {
 }
 
 class _ReportFilterSheetState extends State<ReportFilterSheet> {
-  late ReportScope _scope = widget.initial.scope;
   late String? _storeId = widget.initial.storeId;
   late String? _registerId = widget.initial.registerId;
   late String? _shiftId = widget.initial.shiftId;
   late String? _paymentMethod = widget.initial.paymentMethod;
 
-  bool get _isOrganization => _scope == ReportScope.organization;
+  bool get _isOrganization => widget.initial.scope == ReportScope.organization;
 
   @override
   Widget build(BuildContext context) {
@@ -96,60 +176,13 @@ class _ReportFilterSheetState extends State<ReportFilterSheet> {
                 ],
               ),
               const SizedBox(height: 6),
-              Text('Cakupan', style: _labelStyle),
-              const SizedBox(height: 6),
-              SegmentedButton<ReportScope>(
-                segments: const [
-                  ButtonSegment(
-                    value: ReportScope.store,
-                    label: Text('Cabang ini'),
-                    icon: Icon(Icons.storefront_outlined, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: ReportScope.organization,
-                    label: Text('Semua cabang'),
-                    icon: Icon(Icons.apartment_rounded, size: 16),
-                  ),
-                ],
-                selected: {_scope},
-                onSelectionChanged: (selection) {
-                  setState(() {
-                    _scope = selection.first;
-                    // Register/shift milik satu cabang; keduanya tidak bisa
-                    // dipakai saat agregasi lintas cabang.
-                    if (_isOrganization) {
-                      _registerId = null;
-                      _shiftId = null;
-                    }
-                  });
-                },
-                style: SegmentedButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  textStyle: GoogleFonts.inter(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (_isOrganization) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Agregasi semua cabang yang boleh Anda lihat. Daftar transaksi '
-                  'per nota tidak ditampilkan pada cakupan ini.',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: const Color(0xFF64748B),
-                    height: 1.35,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              _DropdownField(
-                label: 'Cabang',
-                hint: _isOrganization ? 'Semua cabang' : 'Cabang aktif',
-                value: _storeId,
-                options: widget.branches,
-                onChanged: (value) => setState(() => _storeId = value),
+              ReportOutletField(
+                activeName: widget.activeOutletName,
+                storeId: _storeId,
+                outlets: _isOrganization ? widget.branches : const [],
+                onChanged: _isOrganization
+                    ? (value) => setState(() => _storeId = value)
+                    : null,
               ),
               const SizedBox(height: 14),
               _DropdownField(
@@ -216,7 +249,6 @@ class _ReportFilterSheetState extends State<ReportFilterSheet> {
                     child: OutlinedButton(
                       onPressed: () {
                         setState(() {
-                          _scope = ReportScope.store;
                           _storeId = null;
                           _registerId = null;
                           _shiftId = null;
@@ -224,7 +256,7 @@ class _ReportFilterSheetState extends State<ReportFilterSheet> {
                         });
                       },
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
+                        minimumSize: const Size.fromHeight(48),
                         foregroundColor: const Color(0xFF0F172A),
                         side: const BorderSide(color: Color(0xFFE2E8F0)),
                         shape: RoundedRectangleBorder(
@@ -247,7 +279,6 @@ class _ReportFilterSheetState extends State<ReportFilterSheet> {
                       onPressed: () {
                         widget.onApply(
                           widget.initial.copyWith(
-                            scope: _scope,
                             storeId: _storeId,
                             registerId: _registerId,
                             shiftId: _shiftId,
@@ -261,7 +292,7 @@ class _ReportFilterSheetState extends State<ReportFilterSheet> {
                         Navigator.pop(context);
                       },
                       style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
+                        minimumSize: const Size.fromHeight(48),
                         backgroundColor: const Color(0xFF0F172A),
                         foregroundColor: Colors.white,
                         elevation: 0,
@@ -325,6 +356,7 @@ class _DropdownField extends StatelessWidget {
         DropdownButtonFormField<String?>(
           initialValue: hasValue ? value : null,
           isExpanded: true,
+          itemHeight: null,
           decoration: InputDecoration(
             isDense: true,
             filled: true,
@@ -433,7 +465,7 @@ class _MethodChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             color: selected ? AppColors.accent : Colors.white,

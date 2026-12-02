@@ -4,22 +4,27 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../config/permissions.dart';
+import '../../features/cash_shift/models/cash_shift_report.dart';
 import '../../models/financial_report.dart';
 import '../../models/transaction.dart';
 import '../../providers/report_provider.dart';
 import '../../providers/rbac_provider.dart';
+import '../../providers/branch_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/workspace_provider.dart';
 import '../../services/report_excel_service.dart';
 import '../../services/report_pdf_service.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/app_error_message.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/hamburger_button.dart';
 import '../dashboard/widgets/transaction_detail_sheet.dart';
 import '../dashboard/widgets/transaction_tile.dart';
+import 'providers/report_shift_provider.dart';
+import 'widgets/close_report_detail_sheet.dart';
 import 'widgets/report_date_filter.dart';
 import 'widgets/report_dimension_filter.dart';
 import 'widgets/close_report_history_tile.dart';
-import '../../features/cash_shift/providers/cash_shift_providers.dart';
 import 'widgets/report_empty.dart';
 import 'widgets/report_error.dart';
 import 'widgets/report_expenses_section.dart';
@@ -48,6 +53,7 @@ class ReportScreen extends ConsumerStatefulWidget {
 class _ReportScreenState extends ConsumerState<ReportScreen> {
   bool _exportingPdf = false;
   bool _exportingExcel = false;
+  bool _openingShift = false;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +78,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           onRefresh: () async {
             ref.invalidate(reportDataProvider);
             ref.invalidate(reportTransactionsProvider);
+            ref.invalidate(reportShiftProvider);
             await ref.read(reportDataProvider.future);
           },
           child: SingleChildScrollView(
@@ -85,9 +92,22 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: const [
-                      ReportDateFilter(),
-                      ReportDimensionFilter(),
+                    children: [
+                      if (context.isTablet)
+                        const Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 3, child: ReportDateFilter()),
+                            SizedBox(width: 16),
+                            Expanded(flex: 2, child: ReportOutletFilter()),
+                          ],
+                        )
+                      else ...[
+                        const ReportDateFilter(),
+                        const SizedBox(height: 10),
+                        const ReportOutletFilter(),
+                      ],
+                      const ReportDimensionFilter(),
                     ],
                   ),
                 ),
@@ -119,40 +139,117 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   // berlabel lengkap tetap tersedia di footer ("Unduh PDF"/"Unduh Excel"),
   // jadi tidak ada aksi yang hilang.
   Widget _buildCloseHistory() {
-    final history = ref.watch(shiftHistoryProvider);
+    final history = ref.watch(reportShiftProvider);
+    final filter = ref.watch(reportFilterProvider);
+    final showOutlet =
+        filter.scope == ReportScope.organization && filter.storeId == null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Tutup Kasir', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Buka & Tutup Kasir',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           ...history.when<List<Widget>>(
-            loading: () => [const Text('Memuat riwayat tutup kasir…')],
+            skipLoadingOnRefresh: false,
+            loading: () => [const Text('Memuat riwayat buka dan tutup kasir…')],
             error: (_, _) => [
-              const Text('Riwayat tutup kasir gagal dimuat.'),
+              const Text('Riwayat kasir gagal dimuat.'),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: () => ref.invalidate(shiftHistoryProvider),
+                  onPressed: () => ref.invalidate(reportShiftProvider),
                   child: const Text('Coba lagi'),
                 ),
               ),
             ],
-            data: (rows) {
-              final closed = rows.where((row) => !row.isOpen);
-              return closed.isEmpty
-                  ? [const Text('Belum ada riwayat tutup kasir.')]
-                  : [
-                      for (final row in closed)
-                        CloseReportHistoryTile(shift: row),
-                    ];
-            },
+            data: (page) => [
+              if (page.rows.isEmpty)
+                const Text('Belum ada riwayat kasir pada periode ini.'),
+              for (final row in page.rows)
+                CloseReportHistoryTile(
+                  shift: row,
+                  showOutlet: showOutlet,
+                  onTap: _openingShift ? null : () => _showShift(row),
+                ),
+              if (page.loadMoreError)
+                const Text('Halaman berikutnya gagal dimuat.'),
+              if (page.hasMore)
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: page.loadingMore
+                      ? null
+                      : ref.read(reportShiftProvider.notifier).loadMore,
+                  child: Text(page.loadingMore ? 'Memuat…' : 'Muat lagi'),
+                ),
+            ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _showShift(CashShiftReport row) async {
+    if (_openingShift) return;
+    setState(() => _openingShift = true);
+    try {
+      if (ref.read(reportActiveOutletIdProvider) != row.storeId) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            scrollable: true,
+            title: const Text('Masuk outlet untuk melihat detail?'),
+            content: Text('Detail kasir ini ada di ${row.storeName}.'),
+            actions: [
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Masuk outlet'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        final error = await ref
+            .read(branchesProvider.notifier)
+            .switchBranch(row.storeId);
+        if (!mounted) return;
+        if (error != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error)));
+          return;
+        }
+        ref.read(workspaceProvider.notifier).enterOutlet();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Anda sekarang di outlet ${row.storeName}.')),
+        );
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (_) => CloseReportDetailSheet(shiftId: row.id),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(userMessage(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _openingShift = false);
+    }
   }
 
   Widget _buildHeader() {
@@ -382,7 +479,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               TextButton(
                 onPressed: () => context.push('/all-transactions'),
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 36),
+                  minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   foregroundColor: const Color(0xFF0F172A),
                 ),
@@ -458,7 +555,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                             label: const Text('Coba lagi'),
                             style: TextButton.styleFrom(
                               foregroundColor: const Color(0xFF0F172A),
-                              minimumSize: const Size(44, 40),
+                              minimumSize: const Size(48, 48),
                             ),
                           ),
                         ],

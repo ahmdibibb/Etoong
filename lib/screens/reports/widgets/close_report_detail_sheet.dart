@@ -8,6 +8,7 @@ import '../../../services/shift_close_report_pdf_service.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/date_range.dart';
 import '../../../features/cash_shift/models/cash_shift.dart';
 import '../../../features/cash_shift/models/shift_close_report.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
@@ -16,13 +17,13 @@ import '../../../features/cash_shift/widgets/close_report_view.dart';
 /// Detail shift dari ringkasan server, termasuk koreksi setelah tutup.
 /// Snapshot shift tertutup tidak berubah; koreksi tampil sebagai blok terpisah.
 class CloseReportDetailSheet extends ConsumerWidget {
-  const CloseReportDetailSheet({super.key, required this.shift});
+  const CloseReportDetailSheet({super.key, required this.shiftId});
 
-  final CashShift shift;
+  final String shiftId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final summaryAsync = ref.watch(shiftSummaryProvider(shift.id));
+    final summaryAsync = ref.watch(shiftSummaryProvider(shiftId));
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
@@ -36,13 +37,8 @@ class CloseReportDetailSheet extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'No. tutup kasir: ${shift.shiftNumber}',
+              'Detail buka & tutup kasir',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${shift.statusLabel} · ${AppDateFormat.dateTimeShortId.format(shift.openedAt)}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             const SizedBox(height: 12),
             Flexible(
@@ -63,9 +59,14 @@ class CloseReportDetailSheet extends ConsumerWidget {
                 data: (summary) => ListView(
                   shrinkWrap: true,
                   children: [
+                    Text(
+                      '${summary.shiftNumber} · ${summary.statusLabel} · '
+                      '${AppDateFormat.dateTimeShortId.format(DateRange.toJakarta(summary.openedAt))} WIB',
+                    ),
+                    const SizedBox(height: 12),
                     _shiftNumbers(summary),
                     _corrections(summary),
-                    if (!shift.isOpen) _reprintSection(context, ref),
+                    if (!summary.isOpen) _reprintSection(context, ref),
                   ],
                 ),
               ),
@@ -80,7 +81,7 @@ class CloseReportDetailSheet extends ConsumerWidget {
   /// ditambah blok koreksi setelah tutup yang terpisah. Shift yang ditutup
   /// sebelum PK-02 tidak punya laporan; tombolnya jujur menyatakan itu.
   Widget _reprintSection(BuildContext context, WidgetRef ref) {
-    final reportAsync = ref.watch(shiftCloseReportProvider(shift.id));
+    final reportAsync = ref.watch(shiftCloseReportProvider(shiftId));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,11 +122,17 @@ class CloseReportDetailSheet extends ConsumerWidget {
                   runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () => _printThermal(context, ref, envelope),
                       icon: const Icon(Icons.print_outlined, size: 16),
                       label: const Text('Cetak ulang laporan'),
                     ),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () => ShiftCloseReportPdfService.export(
                         report,
                         corrections: envelope.postCloseCorrections,
@@ -134,6 +141,9 @@ class CloseReportDetailSheet extends ConsumerWidget {
                       label: const Text('PDF laporan'),
                     ),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () =>
                           ShiftCloseReportPdfService.exportItemsSold(report),
                       icon: const Icon(Icons.list_alt_outlined, size: 16),
@@ -187,13 +197,12 @@ class CloseReportDetailSheet extends ConsumerWidget {
             -summary.priorShiftVoidCash,
           ),
         const Divider(),
-        CashShiftDetailRow(
-          'Uang seharusnya',
-          summary.computedExpectedCash,
-          bold: true,
-        ),
-        CashShiftDetailRow('Uang dihitung', summary.closingCash ?? 0),
-        CashShiftDetailRow('Selisih', summary.cashDifference ?? 0, bold: true),
+        if (summary.expectedCash case final amount?)
+          CashShiftDetailRow('Uang seharusnya', amount, bold: true),
+        if (summary.closingCash case final amount?)
+          CashShiftDetailRow('Uang dihitung', amount),
+        if (summary.cashDifference case final amount?)
+          CashShiftDetailRow('Selisih', amount, bold: true),
         if (summary.expectedCash == null)
           const Padding(
             padding: EdgeInsets.only(top: 6),

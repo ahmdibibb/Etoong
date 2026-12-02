@@ -3,8 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../config/supabase_config.dart';
 import '../../../config/supabase_tables.dart';
 import '../../../utils/app_logger.dart';
+import '../../../utils/date_range.dart';
 import '../../../utils/idempotency.dart';
 import '../models/cash_shift.dart';
+import '../models/cash_shift_report.dart';
 import '../models/open_shift_overview.dart';
 import '../models/shift_close_report.dart';
 
@@ -35,6 +37,29 @@ class CashShiftRepository {
     );
     return (rows as List)
         .map((row) => OpenShiftOverview.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<CashShiftReport>> fetchShiftReports({
+    required List<String>? storeIds,
+    required DateTime start,
+    required DateTime end,
+    CashShiftReport? before,
+    required int limit,
+  }) async {
+    final rows = await _client.rpc(
+      'list_cash_shift_reports',
+      params: {
+        'p_store_ids': storeIds,
+        'p_start': DateRange.toDateString(start),
+        'p_end': DateRange.toDateString(end),
+        'p_before_opened_at': before?.openedAt.toUtc().toIso8601String(),
+        'p_before_id': before?.id,
+        'p_limit': limit,
+      },
+    );
+    return (rows as List)
+        .map((row) => CashShiftReport.fromJson(row as Map<String, dynamic>))
         .toList();
   }
 

@@ -9,8 +9,12 @@ import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/financial_report.dart';
 import 'package:etoong/models/register.dart';
 import 'package:etoong/providers/branch_provider.dart';
+import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/report_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/screens/reports/widgets/report_dimension_filter.dart';
 
 class _FakeBranches extends BranchesNotifier {
@@ -59,6 +63,7 @@ Future<void> _pump(
   WidgetTester tester, {
   double fontScale = 1.0,
   double width = 390,
+  bool central = false,
 }) async {
   tester.view.physicalSize = Size(width, 844);
   tester.view.devicePixelRatio = 1.0;
@@ -67,6 +72,14 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        currentUserIdProvider.overrideWithValue('owner'),
+        currentRoleProvider.overrideWithValue('owner'),
+        cashierModeProvider.overrideWithValue(false),
+        workspaceProvider.overrideWith(
+          () => WorkspaceNotifier(
+            central ? OwnerWorkspace.pusat : OwnerWorkspace.outlet,
+          ),
+        ),
         branchesProvider.overrideWith(_FakeBranches.new),
         shiftHistoryProvider.overrideWith(_FakeShiftHistory.new),
         authorizedRegistersProvider.overrideWith(
@@ -94,7 +107,9 @@ Future<void> _pump(
             ),
             child: const SingleChildScrollView(
               padding: EdgeInsets.all(16),
-              child: ReportDimensionFilter(),
+              child: Column(
+                children: [ReportOutletFilter(), ReportDimensionFilter()],
+              ),
             ),
           ),
         ),
@@ -120,21 +135,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Cakupan'), findsOneWidget);
-    expect(find.text('Cabang ini'), findsOneWidget);
-    expect(find.text('Semua cabang'), findsOneWidget);
+    expect(find.text('Outlet'), findsNWidgets(2));
+    expect(find.text('Cabang Utama'), findsNWidgets(2));
+    expect(find.text('Semua outlet'), findsNothing);
     expect(find.text('Metode bayar'), findsOneWidget);
     expect(find.text('Terapkan filter'), findsOneWidget);
   });
 
-  testWidgets('memilih cakupan semua cabang menonaktifkan register & shift', (
+  testWidgets('Outlet di lembar filter tersinkron dengan Outlet di atas', (
     tester,
   ) async {
-    await _pump(tester);
+    await _pump(tester, central: true);
     await tester.tap(find.text('Filter laporan'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Semua cabang'));
     await tester.pumpAndSettle();
 
     // Register dan shift milik satu cabang: alasannya dinyatakan, bukan
@@ -143,17 +155,22 @@ void main() {
       find.text('Register hanya berlaku untuk satu cabang.'),
       findsOneWidget,
     );
+    await tester.tap(find.text('Semua outlet').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cabang Dua').last);
+    await tester.pumpAndSettle();
     expect(
       find.text('Sesi kasir hanya berlaku untuk satu cabang.'),
       findsOneWidget,
     );
-
     await tester.tap(find.text('Terapkan filter'));
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ReportDimensionFilter)),
     );
+    expect(container.read(reportFilterProvider).storeId, 'st2');
+    expect(find.text('Cabang Dua'), findsOneWidget);
     expect(
       container.read(reportFilterProvider).scope,
       ReportScope.organization,
@@ -181,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Filter laporan (2)'), findsOneWidget);
-    expect(find.text('Cabang: Cabang Utama'), findsOneWidget);
+    expect(find.text('Outlet: Cabang Utama'), findsOneWidget);
     expect(find.text('Metode: Tunai'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

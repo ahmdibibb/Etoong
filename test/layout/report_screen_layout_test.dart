@@ -1,13 +1,21 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
+import 'package:etoong/features/cash_shift/models/cash_shift_report.dart';
 import 'package:etoong/features/cash_shift/providers/cash_shift_providers.dart';
+import 'package:etoong/features/cash_shift/repositories/cash_shift_repository.dart';
+import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/financial_report.dart';
 import 'package:etoong/models/store_member.dart';
@@ -17,7 +25,12 @@ import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/report_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/reports/report_screen.dart';
+import 'package:etoong/screens/reports/widgets/close_report_history_tile.dart';
+import 'package:etoong/screens/reports/widgets/report_revenue_chart.dart';
+import 'package:etoong/services/financial_report_service.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 /// Data panjang & nominal besar: nama produk 60 karakter, nama cabang panjang,
 /// dan nominal ratusan juta. Semua harus tetap terbaca tanpa overflow pada
@@ -164,14 +177,129 @@ class _EmptyActiveShift extends ActiveShiftNotifier {
   Future<CashShift?> build() async => null;
 }
 
-class _EmptyBranches extends BranchesNotifier {
+class _TestBranches extends BranchesNotifier {
+  static const outlets = [
+    Branch(
+      id: 'st1',
+      name: 'Outlet Aktif dengan Nama Sangat Panjang',
+      organizationId: 'org',
+      organizationName: 'Usaha',
+      isActive: true,
+      isCurrent: true,
+      role: 'owner',
+      inventoryEnabled: true,
+      canManage: true,
+    ),
+    Branch(
+      id: 'st2',
+      name: 'Outlet Seberang dengan Nama Sangat Panjang',
+      organizationId: 'org',
+      organizationName: 'Usaha',
+      isActive: true,
+      isCurrent: false,
+      role: 'owner',
+      inventoryEnabled: true,
+      canManage: true,
+    ),
+  ];
+
   @override
-  Future<List<Branch>> build() async => const [];
+  Future<List<Branch>> build() async => outlets;
+
+  @override
+  Future<String?> switchBranch(String storeId) async {
+    state = AsyncData([
+      for (final outlet in outlets)
+        outlet.copyWith(isCurrent: outlet.id == storeId),
+    ]);
+    return null;
+  }
 }
+
+Map<String, Object?> _shiftRow(int i, {String storeId = 'st1'}) => {
+  'shift_id': 'shift-$i',
+  'store_id': storeId,
+  'store_name': _TestBranches.outlets
+      .firstWhere((outlet) => outlet.id == storeId)
+      .name,
+  'register_id': 'register-$storeId',
+  'register_code': 'REG-01',
+  'opened_by_name': 'Nama pembuka laci yang panjang sekali',
+  'opened_at': '2026-11-04T00:00:00.123456Z',
+  'closed_by_name': i == 0 ? null : 'Nama penutup laci yang panjang sekali',
+  'closed_at': i == 0 ? null : '2026-11-04T08:00:00Z',
+  'status': i == 0 ? 'open' : 'closed',
+  'is_stale': i == 0,
+  'opening_cash': 0,
+  'closing_cash': i == 0 ? null : 100000,
+  'cash_difference': i == 0 ? null : -5000,
+};
 
 class _EmptyShiftHistory extends ShiftHistoryNotifier {
   @override
   Future<List<CashShift>> build() async => const [];
+}
+
+class _ShiftRepository extends CashShiftRepository {
+  _ShiftRepository({this.paginate = false});
+
+  final bool paginate;
+  final requests = <({List<String>? outlets, CashShiftReport? before})>[];
+  final details = <String>[];
+
+  @override
+  Future<List<CashShiftReport>> fetchShiftReports({
+    required List<String>? storeIds,
+    required DateTime start,
+    required DateTime end,
+    CashShiftReport? before,
+    required int limit,
+  }) async {
+    requests.add((outlets: storeIds, before: before));
+    final rows = [
+      if (before != null)
+        _shiftRow(limit)
+      else if (storeIds != null)
+        _shiftRow(0, storeId: storeIds.single)
+      else ...[
+        _shiftRow(0, storeId: 'st2'),
+        for (var i = 1; i < (paginate ? limit : 2); i++) _shiftRow(i),
+      ],
+    ];
+    return rows.map(CashShiftReport.fromJson).toList();
+  }
+
+  @override
+  Future<CashShift> fetchSummary(String shiftId) async {
+    details.add(shiftId);
+    return CashShift(
+      id: shiftId,
+      storeId: 'st2',
+      shiftNumber: 'SH-DETAIL',
+      status: 'open',
+      openingCash: 0,
+      expectedCash: 2000,
+      openedAt: DateTime.utc(2026, 11, 4),
+    );
+  }
+}
+
+class _ReportService extends FinancialReportService {
+  final stores = <String?>[];
+
+  @override
+  Future<FinancialReport> fetchReport({
+    required DateTime start,
+    required DateTime end,
+    ReportScope scope = ReportScope.store,
+    String? storeId,
+    String? registerId,
+    String? shiftId,
+    String? paymentMethod,
+  }) async {
+    stores.add(storeId);
+    return FinancialReport.fromJson({});
+  }
 }
 
 class _ReportsAccess extends StoreAccessNotifier {
@@ -187,6 +315,9 @@ Future<void> _pump(
   required Size size,
   required double fontScale,
   required FinancialReport report,
+  _ShiftRepository? shifts,
+  _ReportService? reportService,
+  bool central = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -194,19 +325,32 @@ Future<void> _pump(
 
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       overrides: [
         currentUserProvider.overrideWithValue(null),
         currentUserIdProvider.overrideWithValue(null),
+        cashierModeProvider.overrideWithValue(false),
+        workspaceProvider.overrideWith(
+          () => WorkspaceNotifier(
+            central ? OwnerWorkspace.pusat : OwnerWorkspace.outlet,
+          ),
+        ),
         authStateProvider.overrideWith(
           (ref) => const Stream<AuthState>.empty(),
         ),
         settingsProvider.overrideWith(_FakeSettings.new),
         storeAccessProvider.overrideWith(_ReportsAccess.new),
         activeShiftProvider.overrideWith(_EmptyActiveShift.new),
-        branchesProvider.overrideWith(_EmptyBranches.new),
+        branchesProvider.overrideWith(_TestBranches.new),
         authorizedRegistersProvider.overrideWith((ref) async => const []),
         shiftHistoryProvider.overrideWith(_EmptyShiftHistory.new),
-        reportDataProvider.overrideWith((ref) async => report),
+        if (reportService == null)
+          reportDataProvider.overrideWith((ref) async => report),
+        if (reportService != null)
+          financialReportServiceProvider.overrideWithValue(reportService),
+        cashShiftRepositoryProvider.overrideWithValue(
+          shifts ?? _ShiftRepository(),
+        ),
         reportTransactionsProvider.overrideWith((ref) async => const []),
       ],
       child: MaterialApp(
@@ -214,13 +358,13 @@ Future<void> _pump(
           fontFamily: 'Inter',
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F172A)),
         ),
-        home: MediaQuery(
-          data: MediaQueryData(
-            size: size,
-            textScaler: TextScaler.linear(fontScale),
-          ),
-          child: const ReportScreen(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(fontScale)),
+          child: child!,
         ),
+        home: const ReportScreen(),
       ),
     ),
   );
@@ -238,6 +382,7 @@ void main() {
     Size(430, 932),
     Size(600, 960),
     Size(800, 1280),
+    Size(1024, 720),
     Size(1280, 800),
   ];
 
@@ -256,11 +401,186 @@ void main() {
 
             expect(tester.takeException(), isNull);
             expect(find.text('Laporan'), findsOneWidget);
+            expect(find.text('Outlet'), findsOneWidget);
+            expect(find.text('Buka & Tutup Kasir'), findsOneWidget);
+            for (final tooltip in ['Ekspor Excel', 'Ekspor PDF']) {
+              final target = tester.getSize(find.byTooltip(tooltip));
+              expect(target.width, greaterThanOrEqualTo(48));
+              expect(target.height, greaterThanOrEqualTo(48));
+            }
+            expect(
+              find.text('Total pengeluaran 04 Nov 2026: Rp 123.456.789'),
+              findsOneWidget,
+            );
+            final outlet = find.byKey(const ValueKey('report-outlet-filter'));
+            final dropdown = find.descendant(
+              of: outlet,
+              matching: find.byType(DropdownButton<String>),
+            );
+            expect(tester.getSize(dropdown).height, greaterThanOrEqualTo(48));
+            await tester.tap(dropdown);
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.text(_TestBranches.outlets.last.name).last.hitTestable(),
+            );
+            await tester.pumpAndSettle();
+            final advanced = find
+                .textContaining('Filter laporan')
+                .hitTestable();
+            await tester.tap(advanced);
+            await tester.pumpAndSettle();
+            final apply = find.widgetWithText(
+              ElevatedButton,
+              'Terapkan filter',
+            );
+            await tester.ensureVisible(apply);
+            await tester.pumpAndSettle();
+            expect(tester.getSize(apply).height, greaterThanOrEqualTo(48));
+            await tester.tap(apply);
+            await tester.pumpAndSettle();
+            final chart = tester.widget<LineChart>(
+              find.descendant(
+                of: find.byType(ReportRevenueChart),
+                matching: find.byType(LineChart),
+              ),
+            );
+            expect(
+              chart.data.lineBarsData.single.color,
+              ReportRevenueChart.incomeColor,
+            );
+            expect(chart.data.lineBarsData.single.spots.map((spot) => spot.y), [
+              400000000,
+              587654321,
+            ]);
+            expect(find.text('Masih terbuka · Kasir kemarin'), findsOneWidget);
+            final tile = find.byType(CloseReportHistoryTile).last;
+            await tester.ensureVisible(tile);
+            await tester.pumpAndSettle();
+            expect(tester.getSize(tile).height, greaterThanOrEqualTo(48));
+            await tester.tap(tile);
+            await tester.pumpAndSettle();
+            expect(
+              find.text('Masuk outlet untuk melihat detail?'),
+              findsOneWidget,
+            );
+            final confirm = find.widgetWithText(FilledButton, 'Masuk outlet');
+            expect(tester.getSize(confirm).height, greaterThanOrEqualTo(48));
+            await tester.tap(confirm);
+            await tester.pumpAndSettle();
+            expect(find.text('Detail buka & tutup kasir'), findsOneWidget);
+            expect(tester.takeException(), isNull);
           },
         );
       }
     }
   });
+
+  test(
+    'Repository laporan mengirim p_store_id, tanggal WIB dan keyset lengkap',
+    () async {
+      final calls = <String, Map<String, dynamic>>{};
+      final api = SupabaseClient(
+        'https://example.test',
+        'anon',
+        httpClient: MockClient((request) async {
+          final rpc = request.url.pathSegments.last;
+          final params = jsonDecode(request.body) as Map<String, dynamic>;
+          calls[rpc] = params;
+          final Object data = switch (rpc) {
+            'get_financial_report' => <String, Object>{},
+            'list_cash_shift_reports' => [_shiftRow(0, storeId: 'st2')],
+            _ => throw StateError(rpc),
+          };
+          return http.Response(
+            jsonEncode(data),
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }),
+      );
+      addTearDown(api.dispose);
+      final day = DateTime.utc(2026, 11, 4);
+      await FinancialReportService(client: api).fetchReport(
+        start: day,
+        end: day,
+        scope: ReportScope.organization,
+        storeId: 'st2',
+      );
+      await CashShiftRepository(client: api).fetchShiftReports(
+        storeIds: ['st2'],
+        start: day,
+        end: day,
+        before: CashShiftReport.fromJson(_shiftRow(0)),
+        limit: 30,
+      );
+      expect(calls['get_financial_report']?['p_store_id'], 'st2');
+      expect(calls['list_cash_shift_reports'], {
+        'p_store_ids': ['st2'],
+        'p_start': '2026-11-04',
+        'p_end': '2026-11-04',
+        'p_before_opened_at': '2026-11-04T00:00:00.123456Z',
+        'p_before_id': 'shift-0',
+        'p_limit': 30,
+      });
+    },
+  );
+
+  testWidgets(
+    'Filter outlet, halaman lanjut, dan konfirmasi sebelum membuka detail outlet lain',
+    (tester) async {
+      final shifts = _ShiftRepository(paginate: true);
+      final financial = _ReportService();
+      await _pump(
+        tester,
+        size: const Size(360, 800),
+        fontScale: 1,
+        report: _longReport(),
+        shifts: shifts,
+        reportService: financial,
+      );
+      final more = find.widgetWithText(TextButton, 'Muat lagi');
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(shifts.requests.last.before?.id, 'shift-29');
+      expect(find.byType(CloseReportHistoryTile), findsNWidgets(31));
+
+      final dropdown = find.descendant(
+        of: find.byKey(const ValueKey('report-outlet-filter')),
+        matching: find.byType(DropdownButton<String>),
+      );
+      await tester.ensureVisible(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(_TestBranches.outlets.last.name).last.hitTestable(),
+      );
+      await tester.pumpAndSettle();
+      expect(financial.stores.last, 'st2');
+      expect(shifts.requests.last.outlets, ['st2']);
+      expect(shifts.requests.last.before, isNull);
+
+      final row = find.textContaining('Dibuka ');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Masuk outlet untuk melihat detail?'), findsOneWidget);
+      expect(shifts.details, isEmpty);
+      await tester.tap(find.widgetWithText(FilledButton, 'Masuk outlet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Detail buka & tutup kasir'), findsOneWidget);
+      expect(shifts.details, ['shift-0']);
+      expect(find.text('Uang seharusnya'), findsOneWidget);
+      expect(find.text('Uang dihitung'), findsNothing);
+      final filter = tester.widget<DropdownButton<String>>(dropdown);
+      expect(filter.onChanged, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('banner rekonsiliasi tampil dan menyebut selisihnya', (
     tester,

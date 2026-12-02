@@ -46,7 +46,11 @@ void main() {
           'totals': {'net_sales': 140000},
           'daily': [
             for (final row in rows)
-              {'date': row['date'], 'net_sales': row['total']},
+              {
+                'date': row['date'],
+                'net_sales': row['total'],
+                'expenses': 10000,
+              },
           ],
         });
         await tester.pumpWidget(
@@ -104,12 +108,24 @@ void main() {
         );
         expect(find.text('-Rp 75.000'), findsAtLeastNWidgets(2));
         expect(find.text('Rp 20.000/hari'), findsOneWidget);
-        expect(find.text('Rata-rata: Rp 20.000'), findsOneWidget);
+        expect(find.text('Pemasukan (penjualan bersih)'), findsOneWidget);
+        expect(find.text('Pengeluaran'), findsOneWidget);
+        final reportChart = tester.widget<LineChart>(
+          find.descendant(
+            of: find.byType(ReportRevenueChart),
+            matching: find.byType(LineChart),
+          ),
+        );
+        final [income, expenses] = reportChart.data.lineBarsData;
+        expect(income.color, const Color(0xFF166534));
+        expect(expenses.color, const Color(0xFFB91C1C));
+        expect(expenses.dashArray, isNotEmpty);
+        expect(expenses.spots.every((spot) => spot.y == 10000), isTrue);
         for (final line in tester.widgetList<LineChart>(
           find.byType(LineChart),
         )) {
           final data = line.data;
-          final series = data.lineBarsData.single;
+          final series = data.lineBarsData.first;
           expect(data.minY, lessThan(-75000));
           expect(data.maxY, greaterThan(50000));
           expect(data.extraLinesData.horizontalLines.single.y, 0);

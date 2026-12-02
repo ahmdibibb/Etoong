@@ -1,5 +1,6 @@
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/models/cash_shift.dart';
+import 'package:etoong/features/cash_shift/models/cash_shift_report.dart';
 import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
 import 'package:etoong/features/cash_shift/widgets/opening_cash_sheet.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
@@ -184,10 +185,34 @@ void main() {
         }
 
         await show(
-          Scaffold(body: CloseReportHistoryTile(shift: _shift(open: false))),
+          Scaffold(
+            body: SingleChildScrollView(
+              child: CloseReportHistoryTile(
+                shift: CashShiftReport.fromJson({
+                  'shift_id': 'kasir-a',
+                  'store_id': 'store-a',
+                  'store_name': _register.name,
+                  'register_id': _register.id,
+                  'register_code': _register.code,
+                  'opened_by_name': 'Nama pembuka laci yang panjang',
+                  'opened_at': '2026-11-25T00:00:00Z',
+                  'closed_by_name': 'Nama penutup laci yang panjang',
+                  'closed_at': '2026-11-26T00:00:00Z',
+                  'status': 'closed',
+                  'opening_cash': 0,
+                  'closing_cash': 500000,
+                  'cash_difference': -100000,
+                }),
+                showOutlet: true,
+                onTap: () {},
+              ),
+            ),
+          ),
         );
         await target(find.byType(InkWell).first);
         expect(find.textContaining('Ditutup '), findsOneWidget);
+        expect(find.text('Laci REG-01'), findsOneWidget);
+        expect(find.text('Kurang Rp 100.000'), findsOneWidget);
         expect(find.textContaining('SH-'), findsNothing);
 
         await show(const ThisDeviceSettingsScreen());

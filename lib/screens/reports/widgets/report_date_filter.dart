@@ -98,8 +98,12 @@ class ReportDateFilter extends ConsumerWidget {
                 child: InkWell(
                   onTap: () => _handlePillTap(context, ref, filter),
                   borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 4,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -148,7 +152,9 @@ class ReportDateFilter extends ConsumerWidget {
                 icon: const Icon(Icons.chevron_right_rounded, size: 22),
                 color: canShiftForward ? _textPrimary : const Color(0xFFCBD5E1),
                 tooltip: 'Periode Berikutnya',
-                onPressed: canShiftForward ? () => _shiftDate(ref, filter, 1) : null,
+                onPressed: canShiftForward
+                    ? () => _shiftDate(ref, filter, 1)
+                    : null,
               ),
             ],
           ),
@@ -163,28 +169,32 @@ class ReportDateFilter extends ConsumerWidget {
       case ReportPeriod.daily:
         final nextDate = filter.endDate.add(Duration(days: direction));
         if (direction > 0 && nextDate.isAfter(now)) return;
-        ref.read(reportFilterProvider.notifier).update(
-          filter.copyWith(endDate: nextDate, startDate: nextDate),
-        );
+        ref
+            .read(reportFilterProvider.notifier)
+            .update(filter.copyWith(endDate: nextDate, startDate: nextDate));
         break;
       case ReportPeriod.weekly:
         final nextDate = filter.endDate.add(Duration(days: direction * 7));
         if (direction > 0 && nextDate.isAfter(now)) return;
-        ref.read(reportFilterProvider.notifier).update(
-          filter.copyWith(endDate: nextDate),
-        );
+        ref
+            .read(reportFilterProvider.notifier)
+            .update(filter.copyWith(endDate: nextDate));
         break;
       case ReportPeriod.monthly:
         final currentMonth = filter.endDate;
-        final nextMonth = DateTime(currentMonth.year, currentMonth.month + direction, 1);
+        final nextMonth = DateTime(
+          currentMonth.year,
+          currentMonth.month + direction,
+          1,
+        );
         if (direction > 0 &&
             (nextMonth.year > now.year ||
                 (nextMonth.year == now.year && nextMonth.month > now.month))) {
           return;
         }
-        ref.read(reportFilterProvider.notifier).update(
-          filter.copyWith(endDate: nextMonth),
-        );
+        ref
+            .read(reportFilterProvider.notifier)
+            .update(filter.copyWith(endDate: nextMonth));
         break;
       case ReportPeriod.custom:
         break;
@@ -200,7 +210,8 @@ class ReportDateFilter extends ConsumerWidget {
         return filter.endDate.isBefore(DateRange.startOfDay(now));
       case ReportPeriod.monthly:
         return filter.endDate.year < now.year ||
-            (filter.endDate.year == now.year && filter.endDate.month < now.month);
+            (filter.endDate.year == now.year &&
+                filter.endDate.month < now.month);
       case ReportPeriod.custom:
         return false;
     }
@@ -216,53 +227,65 @@ class ReportDateFilter extends ConsumerWidget {
   }) {
     final isSelected = period == current;
     return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          if (period == ReportPeriod.custom) {
-            _pickCustomDateRange(context, ref);
-          } else {
-            ref.read(reportFilterProvider.notifier).update(
-              ref.read(reportFilterProvider).copyWith(
-                period: period,
-                endDate: DateRange.nowJakarta(),
-              ),
-            );
-          }
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? _navyPrimary : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(
-                        icon,
-                        size: 15,
-                        color: isSelected ? Colors.white : _textSecondary,
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            if (period == ReportPeriod.custom) {
+              _pickCustomDateRange(context, ref);
+            } else {
+              ref
+                  .read(reportFilterProvider.notifier)
+                  .update(
+                    ref
+                        .read(reportFilterProvider)
+                        .copyWith(
+                          period: period,
+                          endDate: DateRange.nowJakarta(),
+                        ),
+                  );
+            }
+          },
+          child: AnimatedContainer(
+            constraints: const BoxConstraints(minHeight: 48),
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: isSelected ? _navyPrimary : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(
+                          icon,
+                          size: 15,
+                          color: isSelected ? Colors.white : _textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        label ?? '',
+                        maxLines: 1,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: isSelected ? Colors.white : _textSecondary,
+                        ),
                       ),
-                      const SizedBox(width: 4),
                     ],
-                    Text(
-                      label ?? '',
-                      maxLines: 1,
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                        color: isSelected ? Colors.white : _textSecondary,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -369,10 +392,7 @@ class ReportDateFilter extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  icon: const Icon(
-                    Icons.chevron_left,
-                    color: AppColors.ink,
-                  ),
+                  icon: const Icon(Icons.chevron_left, color: AppColors.ink),
                   onPressed: () {
                     setDialogState(() => selectedYear--);
                   },
@@ -386,10 +406,7 @@ class ReportDateFilter extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(
-                    Icons.chevron_right,
-                    color: AppColors.ink,
-                  ),
+                  icon: const Icon(Icons.chevron_right, color: AppColors.ink),
                   onPressed: selectedYear < now.year
                       ? () {
                           setDialogState(() => selectedYear++);

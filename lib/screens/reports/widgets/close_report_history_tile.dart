@@ -1,103 +1,108 @@
 import 'package:flutter/material.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../features/cash_shift/models/cash_shift_report.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
-import '../../../features/cash_shift/models/cash_shift.dart';
-import 'close_report_detail_sheet.dart';
+import '../../../utils/date_range.dart';
 
 class CloseReportHistoryTile extends StatelessWidget {
-  const CloseReportHistoryTile({super.key, required this.shift});
+  const CloseReportHistoryTile({
+    super.key,
+    required this.shift,
+    required this.showOutlet,
+    required this.onTap,
+  });
 
-  final CashShift shift;
+  final CashShiftReport shift;
+  final bool showOutlet;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final difference = shift.cashDifference;
+    final closingCash = shift.closingCash;
+    final closedAt = shift.closedAt;
+    final issue = switch (difference) {
+      null => null,
+      0 => 'Sesuai',
+      final int amount =>
+        '${amount < 0 ? 'Kurang' : 'Lebih'} ${formatCurrency(amount.abs())}',
+    };
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          showDragHandle: true,
-          builder: (_) => CloseReportDetailSheet(shift: shift),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.border),
         ),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Ditutup ${AppDateFormat.dateTimeShortId.format(shift.closedAt ?? shift.openedAt)}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Dibuka ${AppDateFormat.dateTimeShortId.format(shift.openedAt)}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        shift.isOpen
-                            ? 'Berjalan'
-                            : CurrencyFormatter.format(shift.closingCash ?? 0),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (showOutlet)
+                        Text(
+                          shift.storeName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
+                      Text(
+                        'Dibuka ${shift.openedByName ?? 'Pengguna'} · ${_wib(shift.openedAt)}',
                       ),
-                    ),
-                    if (!shift.isOpen && difference != null)
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          difference == 0
-                              ? 'Sesuai'
-                              : 'Selisih ${CurrencyFormatter.format(difference)}',
+                      if (shift.isOpen)
+                        Text(
+                          shift.isStale
+                              ? 'Masih terbuka · Kasir kemarin'
+                              : 'Masih terbuka',
+                        )
+                      else
+                        Text(
+                          'Ditutup ${shift.closedByName ?? 'Pengguna'}'
+                          '${closedAt == null ? '' : ' · ${_wib(closedAt)}'}',
+                        ),
+                      if (!shift.isOpen)
+                        Text(
+                          closingCash == null
+                              ? 'Kas akhir belum tersedia'
+                              : 'Kas akhir ${formatCurrency(closingCash)}',
+                        ),
+                      if (issue != null)
+                        Text(
+                          issue,
                           style: TextStyle(
-                            fontSize: 11,
                             color: difference == 0
-                                ? AppColors.success
-                                : AppColors.error,
+                                ? AppColors.textPrimary
+                                : AppColors.errorText,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
+                      Text(
+                        'Laci ${shift.registerCode}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: AppColors.textMuted,
-              ),
-            ],
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static String _wib(DateTime time) =>
+      '${AppDateFormat.dateTimeShortId.format(DateRange.toJakarta(time))} WIB';
 }

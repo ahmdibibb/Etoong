@@ -16,9 +16,8 @@ class ReportHeaderAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 44,
-      height: 44,
+    return SizedBox.square(
+      dimension: 48,
       child: IconButton(
         onPressed: onTap,
         tooltip: tooltip,

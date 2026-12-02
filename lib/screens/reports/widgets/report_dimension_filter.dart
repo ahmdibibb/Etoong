@@ -4,8 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_constants.dart';
 import '../../../config/app_theme.dart';
+import '../../../config/permissions.dart';
 import '../../../features/cash_shift/models/cash_shift.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
+import '../../../models/branch.dart';
 import '../../../models/financial_report.dart';
 import '../../../models/register.dart';
 import '../../../providers/branch_provider.dart';
@@ -14,6 +16,52 @@ import '../../../providers/report_provider.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../utils/date_format.dart';
 import 'report_filter_sheet.dart';
+
+List<ReportFilterOption> _outletOptions(AsyncValue<List<Branch>> branches) {
+  final outlets = branches.asData?.value ?? const <Branch>[];
+  final current = outlets.where((outlet) => outlet.isCurrent).firstOrNull;
+  if (current == null) return const [];
+  return [
+    for (final outlet in outlets)
+      if (outlet.isActive &&
+          outlet.organizationId == current.organizationId &&
+          (Perm.rolePermissions[outlet.role]?.contains(Perm.reportsView) ??
+              false))
+        ReportFilterOption(id: outlet.id, label: outlet.name),
+  ];
+}
+
+class ReportOutletFilter extends ConsumerWidget {
+  const ReportOutletFilter({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(reportFilterProvider);
+    final branches = ref.watch(branchesProvider);
+    final unlocked = filter.scope == ReportScope.organization;
+    final name = ref.watch(activeBranchNameProvider);
+    return ReportOutletField(
+      key: const ValueKey('report-outlet-filter'),
+      storeId: filter.storeId,
+      outlets: unlocked ? _outletOptions(branches) : const [],
+      activeName: unlocked
+          ? 'Semua outlet'
+          : (name.isEmpty ? 'Outlet aktif' : name),
+      onChanged: unlocked && branches.hasValue
+          ? (value) => ref
+                .read(reportFilterProvider.notifier)
+                .update(
+                  filter.copyWith(
+                    storeId: value,
+                    clearStoreId: value == null,
+                    clearRegisterId: true,
+                    clearShiftId: true,
+                  ),
+                )
+          : null,
+    );
+  }
+}
 
 /// Filter dimensi laporan: cakupan cabang, cabang, register, shift, dan
 /// metode bayar.
@@ -46,7 +94,7 @@ class ReportDimensionFilter extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => _openSheet(context, ref),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
+                    minimumSize: const Size.fromHeight(48),
                     foregroundColor: textPrimary,
                     side: const BorderSide(color: border),
                     backgroundColor: Colors.white,
@@ -69,14 +117,14 @@ class ReportDimensionFilter extends ConsumerWidget {
               if (chips.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 SizedBox(
-                  height: 44,
+                  height: 48,
                   child: TextButton(
                     onPressed: () => ref
                         .read(reportFilterProvider.notifier)
                         .resetDimensions(),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.accent,
-                      minimumSize: const Size(44, 44),
+                      minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                     child: Text(
@@ -130,9 +178,6 @@ class ReportDimensionFilter extends ConsumerWidget {
   /// Ringkasan filter aktif, dipakai untuk chip dan jumlah di tombol.
   List<String> _activeChips(WidgetRef ref, ReportFilterState filter) {
     final chips = <String>[];
-    if (filter.scope == ReportScope.organization) {
-      chips.add('Semua cabang');
-    }
     if (filter.storeId != null) {
       final branches = ref.watch(branchesProvider).asData?.value ?? const [];
       final name = _firstWhere<String>(
@@ -140,7 +185,7 @@ class ReportDimensionFilter extends ConsumerWidget {
             .where((branch) => branch.id == filter.storeId)
             .map((branch) => branch.name),
       );
-      chips.add('Cabang: ${name ?? 'terpilih'}');
+      chips.add('Outlet: ${name ?? 'terpilih'}');
     }
     if (filter.registerId != null) {
       final registers =
@@ -180,7 +225,7 @@ class ReportDimensionFilter extends ConsumerWidget {
 
   Future<void> _openSheet(BuildContext context, WidgetRef ref) async {
     final filter = ref.read(reportFilterProvider);
-    final branches = ref.read(branchesProvider).asData?.value ?? const [];
+    final branches = _outletOptions(ref.read(branchesProvider));
     final registers =
         ref.read(authorizedRegistersProvider).asData?.value ??
         const <Register>[];
@@ -195,11 +240,8 @@ class ReportDimensionFilter extends ConsumerWidget {
       barrierColor: Colors.black54,
       builder: (ctx) => ReportFilterSheet(
         initial: filter,
-        branches: branches
-            .map(
-              (branch) => ReportFilterOption(id: branch.id, label: branch.name),
-            )
-            .toList(growable: false),
+        branches: branches,
+        activeOutletName: ref.read(activeBranchNameProvider),
         registers: registers
             .map(
               (register) => ReportFilterOption(
@@ -221,7 +263,17 @@ class ReportDimensionFilter extends ConsumerWidget {
             )
             .toList(growable: false),
         onApply: (updated) {
-          ref.read(reportFilterProvider.notifier).update(updated);
+          final current = ref.read(reportFilterProvider);
+          if (current.scope != filter.scope) return;
+          ref
+              .read(reportFilterProvider.notifier)
+              .update(
+                updated.copyWith(
+                  period: current.period,
+                  startDate: current.startDate,
+                  endDate: current.endDate,
+                ),
+              );
         },
       ),
     );
