@@ -211,6 +211,12 @@ function verifyCatalog() {
     },
     private_normalize_indonesian_phone: { types: 'text', anon: false, authenticated: false, service: false },
   };
+  const verifyLogTriggers = !dryRun || fixture.migrated.includes('20261207000000');
+  if (verifyLogTriggers) {
+    const privateTrigger = { types: '', anon: false, authenticated: false, service: false };
+    sigs.private_log_device_login = privateTrigger;
+    sigs.private_log_attendance = privateTrigger;
+  }
   const procs = cli(`SELECT proname AS name, oidvectortypes(proargtypes) AS types,
       pg_get_userbyid(proowner) AS owner, prosecdef AS definer,
       has_function_privilege('anon', oid, 'EXECUTE') AS anon,
@@ -218,7 +224,8 @@ function verifyCatalog() {
       has_function_privilege('service_role', oid, 'EXECUTE') AS service
     FROM pg_proc WHERE pronamespace='public'::regnamespace
       AND proname IN (${Object.keys(sigs).map(literal).join(',')});`);
-  check(procs.length === Object.keys(sigs).length, 'Fungsi target L2/L4 belum lengkap atau duplikat.');
+  same(procs.map((proc) => proc.name).sort(), Object.keys(sigs).sort(),
+    'Fungsi target katalog belum lengkap atau duplikat.');
   for (const proc of procs) {
     const exp = sigs[proc.name];
     check(proc.types === exp.types && proc.owner === 'postgres', `Signature/pemilik ${proc.name} tidak sesuai: ${proc.types}.`);
@@ -227,6 +234,26 @@ function verifyCatalog() {
       `ACL ${proc.name} keliru (anon=${proc.anon}, auth=${proc.authenticated}, service=${proc.service}).`);
   }
   console.log('PASS a. katalog profiles.whatsapp, CHECK, list_open_shifts, list_activity_log, dan ACL aman');
+
+  if (verifyLogTriggers) {
+    step = 'S3. katalog trigger log';
+    const triggers = cli(`SELECT t.tgname AS name, c.relname AS relation,
+        p.proname AS handler
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid=t.tgrelid
+      JOIN pg_proc p ON p.oid=t.tgfoid
+      WHERE NOT t.tgisinternal AND t.tgenabled IN ('O', 'A')
+        AND p.pronamespace='public'::regnamespace
+        AND t.tgrelid IN ('public.attendance_records'::regclass, 'public.registered_device_sessions'::regclass)
+        AND t.tgname IN ('log_attendance_clock_in', 'log_attendance_clock_out', 'log_device_login')
+      ORDER BY t.tgname`);
+    same(triggers.map(({ name, relation, handler }) => [name, relation, handler]), [
+      ['log_attendance_clock_in', 'attendance_records', 'private_log_attendance'],
+      ['log_attendance_clock_out', 'attendance_records', 'private_log_attendance'],
+      ['log_device_login', 'registered_device_sessions', 'private_log_device_login'],
+    ], 'Trigger log tidak lengkap, tidak aktif, atau terpasang pada tabel/fungsi yang salah.');
+    console.log(`PASS ${step} dan fungsi trigger tanpa EXECUTE klien`);
+  }
 }
 
 function baselineCounts(store) {
@@ -287,11 +314,15 @@ async function exercise(qa, anon, state) {
   }), 'login Pemilik QA');
   const owner = remember(auth, fixture.owner);
 
+  const city = 'Bandung';
+  const province = 'Jawa Barat';
   const createBranch = async (label) => {
     const created = ok(await rpc(owner, 'create_branch', {
       p_name: `${prefixOf(runId)} ${label}`,
       p_address: 'Jalan Uji',
       p_phone: '081200000000',
+      p_city: city,
+      p_province: province,
       p_business_type: 'other',
       p_inventory_enabled: fixture.inventory_enabled,
     }), `create_branch ${label}`);
@@ -307,6 +338,17 @@ async function exercise(qa, anon, state) {
   const branchB = await createBranch(branchLabels[1]);
   await switchBranch(branchA);
 
+  step = 'S2. laci bawaan create_branch';
+  const drawers = cli(`SELECT id, store_id, code, name FROM public.registers
+    WHERE store_id IN (${idList([branchA, branchB])}) AND code='REG-01'`);
+  same(drawers.map(({ store_id, code, name }) => [store_id, code, name]).sort(),
+    [branchA, branchB].map((id) => [id, 'REG-01', 'Laci 1']).sort(),
+    'Kedua cabang sementara harus memiliki REG-01 bernama Laci 1.');
+  const regA1 = uuid(drawers.find((row) => row.store_id === branchA)?.id);
+  const regB1 = uuid(drawers.find((row) => row.store_id === branchB)?.id);
+  console.log(`PASS ${step} (REG-01, Laci 1)`);
+
+  step = 'fixture perangkat dan pegawai';
   const makeDevice = async (suffix) => {
     const tok = randomBytes(32).toString('base64url');
     const dev = ok(await rpc(owner, 'register_device', {
@@ -343,9 +385,26 @@ async function exercise(qa, anon, state) {
   }), 'device-login cashier'), userIds.cashier);
   verifyLoginBudget(budget, branchA, deviceIds);
 
-  const regA1 = uuid(cli(`SELECT id FROM public.registers WHERE store_id='${branchA}' AND code='REG-01'`)[0]?.id);
+  step = 'S1. list_organization_branches';
+  const setBranchBActive = async (isActive) => ok(await rpc(owner, 'set_branch_active', {
+    p_store_id: branchB, p_is_active: isActive,
+  }), 'set_branch_active Cabang B');
+  await setBranchBActive(false);
+  const branches = ok(await rpc(owner, 'list_organization_branches', {}), 'owner list_organization_branches');
+  for (const [id, isActive] of [[branchA, true], [branchB, false]]) {
+    const branch = branches.find((row) => row.id === id);
+    check(branch?.is_active === isActive && branch.city === city && branch.province === province,
+      `Cabang ${id} harus memiliki is_active=${isActive}, city=${city}, province=${province}.`);
+  }
+  for (const [role, jwt] of [['manager', manager], ['cashier', cashier]]) {
+    const denied = await rpc(jwt, 'list_organization_branches', {});
+    check(!denied.ok && denied.data?.code === '42501', `${role} harus ditolak dengan 42501.`);
+  }
+  await setBranchBActive(true);
+  console.log(`PASS ${step} (aktif/nonaktif, kota/provinsi, Manajer/Kasir ditolak 42501)`);
+
+  step = 'fixture shift';
   const regA2 = uuid(ok(await rpc(owner, 'create_register', { p_code: 'REG-02', p_name: 'Laci Dua QA' }), 'create_register REG-02').id);
-  const regB1 = uuid(cli(`SELECT id FROM public.registers WHERE store_id='${branchB}' AND code='REG-01'`)[0]?.id);
 
   // Buka shift dengan nominal 0 agar tidak menulis financial_ledger_entries append-only.
   const openShift = async (jwt, regId, key) => {
