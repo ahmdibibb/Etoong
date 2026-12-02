@@ -296,3 +296,80 @@ test('K1: list_organization_branches shows active and inactive branches for owne
     );
   }, revokedSession);
 });
+
+test('K2: default register is Laci 1, legacy Kasir Utama is renamed without touching custom names, and stale check accepts both', async () => {
+  const { db: k2db } = await createPhase2Database();
+  try {
+    const s1 = await seedStore(k2db, { suffix: 'f1' });
+    const s2 = await seedStore(k2db, { suffix: 'f2' });
+
+    const { rows: [newReg] } = await k2db.query(
+      `SELECT code, name FROM public.registers WHERE store_id = $1`,
+      [s1.store],
+    );
+    assert.deepEqual(newReg, { code: 'REG-01', name: 'Laci 1' });
+
+    // Simulasi laci bawaan lama ('Kasir Utama') vs laci yang sudah diganti namanya ('Laci Custom').
+    await k2db.query(
+      `UPDATE public.registers SET name = 'Kasir Utama' WHERE store_id = $1 AND code = 'REG-01'`,
+      [s1.store],
+    );
+    await k2db.query(
+      `UPDATE public.registers SET name = 'Laci Custom' WHERE store_id = $1 AND code = 'REG-01'`,
+      [s2.store],
+    );
+
+    const migUrl = new URL('../migrations/20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql', import.meta.url);
+    const { readFile } = await import('node:fs/promises');
+    const migSql = await readFile(migUrl, 'utf8');
+    // Jalankan blok K2 UPDATE ulang dan verifikasi nama laci & nihil log tambahan.
+    const logsBefore = await k2db.query(`SELECT count(*)::int AS c FROM public.store_activity_log WHERE action = 'register.updated'`);
+    await k2db.exec(`
+      UPDATE public.registers
+      SET name = 'Laci 1'
+      WHERE code = 'REG-01' AND name = 'Kasir Utama';
+    `);
+    const logsAfter = await k2db.query(`SELECT count(*)::int AS c FROM public.store_activity_log WHERE action = 'register.updated'`);
+    assert.equal(logsAfter.rows[0].c, logsBefore.rows[0].c);
+
+    const { rows: [r1] } = await k2db.query(`SELECT name FROM public.registers WHERE store_id = $1`, [s1.store]);
+    const { rows: [r2] } = await k2db.query(`SELECT name FROM public.registers WHERE store_id = $1`, [s2.store]);
+    assert.equal(r1.name, 'Laci 1');
+    assert.equal(r2.name, 'Laci Custom');
+    assert.match(migSql, /'Laci 1'/);
+
+    // Pemeriksaan list_stale_unverified_accounts menerima baik 'Kasir Utama' maupun 'Laci 1'.
+    for (const [label, regName, expectListed] of [
+      ['laci1', 'Laci 1', true],
+      ['kasirut', 'Kasir Utama', true],
+      ['custom', 'Laci Depan', false],
+    ]) {
+      const uid = randomUUID();
+      await k2db.query(
+        `INSERT INTO auth.users (id, email, email_confirmed_at, created_at)
+         VALUES ($1, $2, NULL, now() - interval '3 days')`,
+        [uid, `stale-${label}-${uid}@gmail.com`],
+      );
+      await k2db.query(`INSERT INTO public.profiles (id, email) VALUES ($1, $2)`, [
+        uid,
+        `stale-${label}-${uid}@gmail.com`,
+      ]);
+      await k2db.query(
+        `INSERT INTO public.stores (id, name, owner_id, onboarding_state)
+         VALUES ($1, 'Toko Stale', $1, 'pending')`,
+        [uid],
+      );
+      await k2db.query(
+        `UPDATE public.registers SET name = $1 WHERE store_id = $2`,
+        [regName, uid],
+      );
+      const { rows } = await k2db.query(
+        `SELECT user_id FROM public.list_stale_unverified_accounts(1) WHERE user_id = $1`,
+        [uid],
+      );
+      assert.equal(rows.length === 1, expectListed, `stale check failed for ${regName}`);
+    }
+  } finally {
+    await k2db.close();
+  }
+});

@@ -32795,3 +32795,235 @@ REVOKE ALL ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPT
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.list_activity_log(UUID[], UUID, TEXT[], TIMESTAMPTZ, UUID, INTEGER, TEXT[])
   TO authenticated;
+
+CREATE FUNCTION public.list_organization_branches()
+RETURNS TABLE (
+  id UUID,
+  name TEXT,
+  address TEXT,
+  phone TEXT,
+  province TEXT,
+  city TEXT,
+  is_active BOOLEAN,
+  business_type_code TEXT,
+  created_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_org UUID;
+BEGIN
+  PERFORM public.private_assert_session_active();
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Tidak terautentikasi' USING ERRCODE = '42501';
+  END IF;
+  v_org := public.current_organization_id();
+  IF v_org IS NULL
+     OR COALESCE(public.organization_role_of(v_org, v_actor), '') NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Akses organisasi ditolak' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    s.id,
+    s.name,
+    s.address,
+    s.phone,
+    s.province,
+    s.city,
+    s.is_active,
+    s.business_type,
+    s.created_at
+  FROM public.stores s
+  WHERE s.organization_id = v_org
+  ORDER BY s.is_active DESC, s.created_at, s.name, s.id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_organization_branches()
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_organization_branches() TO authenticated;
+
+-- K2: rename default initial register name from 'Kasir Utama' to 'Laci 1'.
+CREATE OR REPLACE FUNCTION public.ensure_default_register_for_store()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  INSERT INTO public.registers (
+    id, store_id, code, name, is_active, created_by
+  ) VALUES (
+    NEW.id, NEW.id, 'REG-01', 'Laci 1', TRUE, NEW.owner_id
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ensure_default_register_for_store()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+UPDATE public.registers
+SET name = 'Laci 1',
+    updated_at = timezone('utc'::text, now())
+WHERE code = 'REG-01'
+  AND name = 'Kasir Utama';
+
+CREATE OR REPLACE FUNCTION public.list_stale_unverified_accounts(
+  p_min_age_days INTEGER DEFAULT 7
+)
+RETURNS TABLE (
+  user_id UUID,
+  email_masked TEXT,
+  created_at TIMESTAMPTZ,
+  reason TEXT
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $$
+DECLARE
+  v_days INTEGER := GREATEST(COALESCE(p_min_age_days, 7), 1);
+  v_jwt_role TEXT := COALESCE(current_setting('request.jwt.claim.role', true), '');
+BEGIN
+  IF auth.uid() IS NOT NULL
+     AND v_jwt_role <> 'service_role'
+     AND COALESCE(current_setting('role', true), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Hanya service_role yang boleh membaca daftar ini'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    u.id,
+    CASE
+      WHEN COALESCE(u.email, '') = '' THEN NULL
+      ELSE substr(split_part(u.email, '@', 1), 1, 2)
+        || '***@' || split_part(u.email, '@', 2)
+    END,
+    u.created_at,
+    'email belum diverifikasi'
+  FROM auth.users u
+  WHERE u.email_confirmed_at IS NULL
+    AND u.created_at < now() - make_interval(days => v_days)
+    AND COALESCE(u.email, '') NOT ILIKE '%@etoong.internal'
+    AND COALESCE(u.raw_app_meta_data->>'is_internal', '') <> 'true'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.transactions t WHERE t.cashier_id = u.id OR t.voided_by = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.cash_shifts cs
+      WHERE cs.opened_by = u.id OR cs.closed_by = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.registered_devices rd WHERE rd.created_by = u.id OR rd.revoked_by = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.employees e WHERE e.user_id = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.saved_orders so WHERE so.created_by = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.saved_order_sync_operations so WHERE so.user_id = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.user_pins up WHERE up.user_id = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.legacy_account_repair_issues l
+      WHERE l.auth_user_id = u.id
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.organizations o
+      WHERE o.created_by = u.id
+        AND (
+          o.id <> u.id
+          OR EXISTS (
+            SELECT 1 FROM public.stores s
+            WHERE s.organization_id = o.id AND s.owner_id IS DISTINCT FROM u.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.organization_members om
+            WHERE om.organization_id = o.id AND om.user_id <> u.id
+          )
+          OR EXISTS (SELECT 1 FROM public.product_categories pc WHERE pc.organization_id = o.id)
+          OR EXISTS (SELECT 1 FROM public.employees e WHERE e.organization_id = o.id)
+          OR EXISTS (SELECT 1 FROM public.attendance_records a WHERE a.organization_id = o.id)
+          OR EXISTS (
+            SELECT 1 FROM public.financial_ledger_entries fl WHERE fl.organization_id = o.id
+          )
+        )
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.stores s
+      WHERE s.owner_id = u.id
+        AND (
+          EXISTS (SELECT 1 FROM public.products p WHERE p.store_id = s.id)
+          OR EXISTS (SELECT 1 FROM public.transactions t WHERE t.store_id = s.id)
+          OR EXISTS (SELECT 1 FROM public.cash_shifts cs WHERE cs.store_id = s.id)
+          OR EXISTS (SELECT 1 FROM public.attendance_records a WHERE a.store_id = s.id)
+          OR EXISTS (SELECT 1 FROM public.saved_orders so WHERE so.store_id = s.id)
+          OR EXISTS (
+            SELECT 1 FROM public.saved_order_sync_operations so WHERE so.store_id = s.id
+          )
+          OR EXISTS (SELECT 1 FROM public.suppliers sp WHERE sp.store_id = s.id)
+          OR EXISTS (
+            SELECT 1 FROM public.profiles p WHERE p.store_id = s.id AND p.id <> u.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.registers r
+            WHERE r.store_id = s.id AND (
+              r.id <> s.id OR r.code <> 'REG-01' OR r.name NOT IN ('Kasir Utama', 'Laci 1')
+              OR NOT r.is_active OR r.created_by IS DISTINCT FROM u.id
+            )
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.rpc_idempotency ri WHERE ri.store_id = s.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.store_members m
+            WHERE m.store_id = s.id AND m.user_id <> u.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.organization_members om
+            WHERE om.organization_id = s.organization_id AND om.user_id <> u.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.daily_expenses de WHERE de.store_id = s.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.purchase_invoices pi WHERE pi.store_id = s.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.stock_opname_sessions so WHERE so.store_id = s.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.employees e WHERE e.store_id = s.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.registered_devices rd WHERE rd.store_id = s.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.financial_ledger_entries fl
+            WHERE fl.store_id = s.id
+          )
+        )
+    )
+  ORDER BY u.created_at, u.id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_stale_unverified_accounts(INTEGER)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.list_stale_unverified_accounts(INTEGER)
+  TO service_role;

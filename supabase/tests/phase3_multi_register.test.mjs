@@ -144,7 +144,7 @@ test('B1 register foundation: default register deterministik, code normalized, d
       id: ids.store,
       store_id: ids.store,
       code: 'REG-01',
-      name: 'Kasir Utama',
+      name: 'Laci 1',
       is_active: true,
     },
   ]);

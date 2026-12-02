@@ -204,7 +204,7 @@ test('create_branch: panggilan 5 named argument lama tetap bekerja dan mewarisi 
     `SELECT code, name, is_active FROM public.registers WHERE store_id = $1;`,
     [payload.id],
   );
-  assert.deepEqual(regs, [{ code: 'REG-01', name: 'Kasir Utama', is_active: true }]);
+  assert.deepEqual(regs, [{ code: 'REG-01', name: 'Laci 1', is_active: true }]);
 
   const { rows: members } = await db.query(
     `SELECT role, is_active FROM public.store_members WHERE store_id = $1 AND user_id = $2;`,
