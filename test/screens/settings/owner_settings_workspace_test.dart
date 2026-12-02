@@ -61,12 +61,11 @@ class _AccessNotifier extends StoreAccessNotifier {
 
 class _BranchesNotifier extends BranchesNotifier {
   _BranchesNotifier({
-    this.organizationName = 'Usaha Kopi Nusantara',
     this.empty = false,
     this.profileError,
   });
 
-  String organizationName;
+  String organizationName = 'Usaha Kopi Nusantara';
   final bool empty;
   Object? profileError;
   String? updatedOrgId;

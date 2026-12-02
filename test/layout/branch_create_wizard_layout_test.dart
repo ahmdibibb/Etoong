@@ -185,10 +185,14 @@ void main() {
         await tester.pumpAndSettle();
         _target(tester, create);
         expect(create.hitTestable(), findsOneWidget);
+        // U11: Pemilik di ruang kerja pusat mengelola cabang via Buat cabang, Ubah,
+        // dan Nonaktifkan/Aktifkan tanpa tombol "Gunakan cabang".
+        expect(find.text('Gunakan cabang'), findsNothing);
         for (final button in [
           find.widgetWithText(OutlinedButton, 'Ubah').first,
           find.widgetWithText(OutlinedButton, 'Ubah').last,
-          find.widgetWithText(FilledButton, 'Gunakan cabang'),
+          find.widgetWithText(OutlinedButton, 'Nonaktifkan').first,
+          find.widgetWithText(OutlinedButton, 'Nonaktifkan').last,
         ]) {
           _target(tester, button);
         }
