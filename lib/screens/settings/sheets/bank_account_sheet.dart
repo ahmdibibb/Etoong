@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/settings_provider.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/outlet_change_notice.dart';
 
 /// Rekening tujuan transfer yang dicetak di struk pembayaran.
 ///
@@ -71,14 +72,16 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
     setState(() => _isSaving = false);
 
     if (saved) {
-      navigator.pop();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Rekening transfer berhasil disimpan.'),
-          backgroundColor: Color(0xFF10B981),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showOutletChangeNotice(
+        context,
+        ref,
+        'rekening',
+        fallbackMessage: 'Rekening transfer berhasil disimpan.',
+        backgroundColor: const Color(0xFF10B981),
+        behavior: SnackBarBehavior.floating,
+        messenger: messenger,
       );
+      navigator.pop();
     } else {
       messenger.showSnackBar(
         const SnackBar(

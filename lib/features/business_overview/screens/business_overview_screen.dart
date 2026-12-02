@@ -56,6 +56,31 @@ class _BusinessOverviewScreenState
       return;
     }
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: Text('Masuk ke outlet ${store.name}?'),
+        content: const Text(
+          'Data dan transaksi yang Anda lihat berikutnya milik outlet ini.',
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Masuk outlet'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _enteringStoreId = store.storeId);
     try {
       final branches = ref.read(branchesProvider).asData?.value;
@@ -69,14 +94,17 @@ class _BusinessOverviewScreenState
             .switchBranch(store.storeId);
         if (!mounted) return;
         if (error != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(error)));
+          messenger?.showSnackBar(SnackBar(content: Text(error)));
           return;
         }
       }
       ref.read(workspaceProvider.notifier).enterOutlet();
-      if (mounted) GoRouter.maybeOf(context)?.go('/dashboard');
+      if (mounted) {
+        GoRouter.maybeOf(context)?.go('/dashboard');
+        messenger?.showSnackBar(
+          SnackBar(content: Text('Anda sekarang di outlet ${store.name}.')),
+        );
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(

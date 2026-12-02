@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/idempotency.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../models/goods_receipt.dart';
 import '../models/purchase_invoice.dart';
 import '../providers/purchasing_providers.dart';
@@ -188,10 +189,15 @@ class _PurchaseReceiveSheetState extends ConsumerState<PurchaseReceiveSheet> {
     setState(() => _saving = false);
 
     if (error == null) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Penerimaan barang diposting')),
+      final messenger = ScaffoldMessenger.of(context);
+      showOutletChangeNotice(
+        context,
+        ref,
+        'penerimaan barang',
+        fallbackMessage: 'Penerimaan barang diposting',
+        messenger: messenger,
       );
+      Navigator.of(context).pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: AppColors.error),

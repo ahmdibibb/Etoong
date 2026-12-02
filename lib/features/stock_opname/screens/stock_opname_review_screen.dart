@@ -12,6 +12,7 @@ import '../../../services/stock_opname_service.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
 
 /// Review & persetujuan stok opname.
@@ -397,9 +398,12 @@ class _StockOpnameReviewScreenState
     setState(() => _busy = false);
 
     if (error == null) {
-      ScaffoldMessenger.of(
+      showOutletChangeNotice(
         context,
-      ).showSnackBar(SnackBar(content: Text(successText)));
+        ref,
+        'stok opname',
+        fallbackMessage: successText,
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: AppColors.error),

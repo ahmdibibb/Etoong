@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/receipt_service.dart';
+import '../../utils/outlet_change_notice.dart';
 import 'sheets/receipt_display_edit_sheets.dart';
 
 class ReceiptDisplaySettingsScreen extends ConsumerWidget {
@@ -94,12 +95,15 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
                       title: '58 mm (Kompak)',
                       subtitle: 'Printer Bluetooth Portabel / Mobile POS',
                       isSelected: settings.paperSize == '58mm',
-                      onTap: () {
-                        ref
+                      onTap: () async {
+                        final saved = await ref
                             .read(settingsProvider.notifier)
                             .updateSettings(
                               settings.copyWith(paperSize: '58mm'),
                             );
+                        if (saved && context.mounted) {
+                          showOutletChangeNotice(context, ref, 'format struk');
+                        }
                       },
                     ),
                   ),
@@ -109,12 +113,15 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
                       title: '80 mm (Lebar)',
                       subtitle: 'Printer Desktop Kasir / USB / LAN',
                       isSelected: settings.paperSize == '80mm',
-                      onTap: () {
-                        ref
+                      onTap: () async {
+                        final saved = await ref
                             .read(settingsProvider.notifier)
                             .updateSettings(
                               settings.copyWith(paperSize: '80mm'),
                             );
+                        if (saved && context.mounted) {
+                          showOutletChangeNotice(context, ref, 'format struk');
+                        }
                       },
                     ),
                   ),

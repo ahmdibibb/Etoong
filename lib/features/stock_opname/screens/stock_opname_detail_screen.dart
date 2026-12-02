@@ -14,6 +14,7 @@ import '../../../services/stock_opname_service.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
 
 /// Layar hitung stok opname.
@@ -522,6 +523,8 @@ class _StockOpnameDetailScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: AppColors.error),
       );
+    } else {
+      showOutletChangeNotice(context, ref, 'stok opname');
     }
   }
 
@@ -571,6 +574,8 @@ class _StockOpnameDetailScreenState
       if (conflict) {
         ref.invalidate(stockOpnameItemsProvider(session.id));
       }
+    } else {
+      showOutletChangeNotice(context, ref, 'stok opname');
     }
   }
 
@@ -658,8 +663,11 @@ class _StockOpnameDetailScreenState
 
     if (!mounted) return;
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sesi diajukan untuk persetujuan')),
+      showOutletChangeNotice(
+        context,
+        ref,
+        'stok opname',
+        fallbackMessage: 'Sesi diajukan untuk persetujuan',
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(

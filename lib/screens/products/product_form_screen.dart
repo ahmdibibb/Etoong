@@ -15,6 +15,7 @@ import '../../models/store_member.dart';
 import '../../config/app_constants.dart';
 import '../../features/business_onboarding/providers/business_types_provider.dart';
 import '../../utils/app_error_message.dart';
+import '../../utils/outlet_change_notice.dart';
 import 'product_update_payload.dart';
 
 class ProductFormScreen extends ConsumerStatefulWidget {
@@ -222,19 +223,22 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
     if (errorMessage == null) {
       final messenger = ScaffoldMessenger.of(context);
-      _leaveForm();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            isEditing
-                ? 'Produk berhasil diperbarui'
-                : 'Produk berhasil ditambahkan',
-          ),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
+      final priceChanged =
+          isEditing &&
+          int.tryParse(_priceController.text.trim()) != _existingProduct!.price;
+      showOutletChangeNotice(
+        context,
+        ref,
+        priceChanged ? 'harga produk' : 'produk',
+        fallbackMessage: isEditing
+            ? 'Produk berhasil diperbarui'
+            : 'Produk berhasil ditambahkan',
+        backgroundColor: AppColors.success,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        messenger: messenger,
       );
+      _leaveForm();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -259,14 +263,19 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _isLoading = false;
       if (error == null) _isActive = active;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          error ??
-              (active ? 'Produk diaktifkan kembali.' : 'Produk dinonaktifkan.'),
-        ),
-      ),
-    );
+    if (error == null) {
+      showOutletChangeNotice(
+        context,
+        ref,
+        'produk',
+        fallbackMessage:
+            active ? 'Produk diaktifkan kembali.' : 'Produk dinonaktifkan.',
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    }
   }
 
   Future<void> _handleDelete() async {
@@ -301,8 +310,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           .deleteProduct(widget.productId!);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
+      showOutletChangeNotice(
+        context,
+        ref,
+        'produk',
+        fallbackMessage: 'Produk dihapus.',
+        messenger: messenger,
+      );
       _leaveForm();
-      messenger.showSnackBar(const SnackBar(content: Text('Produk dihapus.')));
     } catch (error) {
       if (!mounted) return;
       setState(() => _isLoading = false);

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../config/app_theme.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../models/expense_category.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
@@ -161,6 +162,9 @@ class _ManageCategoriesScreenState
           .read(rekapKasRepositoryProvider)
           .createCategory(name: name, icon: selectedEmoji);
       ref.invalidate(expenseCategoriesProvider);
+      if (mounted) {
+        showOutletChangeNotice(context, ref, 'kategori pengeluaran');
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -212,6 +216,9 @@ class _ManageCategoriesScreenState
     try {
       await ref.read(rekapKasRepositoryProvider).deleteCategory(category.id);
       ref.invalidate(expenseCategoriesProvider);
+      if (mounted) {
+        showOutletChangeNotice(context, ref, 'kategori pengeluaran');
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

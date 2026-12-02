@@ -11,6 +11,7 @@ import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
 import '../models/purchase_invoice.dart';
 import '../providers/purchasing_providers.dart';
@@ -449,8 +450,13 @@ class _PurchaseFormScreenState extends ConsumerState<PurchaseFormScreen> {
     setState(() => _saving = false);
 
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Faktur pembelian disimpan')),
+      final messenger = ScaffoldMessenger.of(context);
+      showOutletChangeNotice(
+        context,
+        ref,
+        'pembelian',
+        fallbackMessage: 'Faktur pembelian disimpan',
+        messenger: messenger,
       );
       context.pop();
     } else {

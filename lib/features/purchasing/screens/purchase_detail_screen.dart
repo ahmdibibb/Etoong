@@ -6,6 +6,7 @@ import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
 import '../models/goods_receipt.dart';
 import '../models/purchase_invoice.dart';
@@ -177,9 +178,12 @@ class PurchaseDetailScreen extends ConsumerWidget {
 
     if (!context.mounted) return;
     if (error == null) {
-      ScaffoldMessenger.of(
+      showOutletChangeNotice(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Faktur dibatalkan')));
+        ref,
+        'pembelian',
+        fallbackMessage: 'Faktur dibatalkan',
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: AppColors.error),
@@ -210,9 +214,12 @@ class PurchaseDetailScreen extends ConsumerWidget {
 
     if (!context.mounted) return;
     if (error == null) {
-      ScaffoldMessenger.of(
+      showOutletChangeNotice(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Penerimaan dibatalkan')));
+        ref,
+        'penerimaan barang',
+        fallbackMessage: 'Penerimaan dibatalkan',
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: AppColors.error),

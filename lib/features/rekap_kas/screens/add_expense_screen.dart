@@ -10,6 +10,7 @@ import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/idempotency.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../../cash_shift/providers/cash_register_status_provider.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
@@ -131,29 +132,34 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       ref.invalidate(shiftHistoryProvider);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: Colors.white,
-                  size: 20,
+        final messenger = ScaffoldMessenger.of(context);
+        showOutletChangeNotice(
+          context,
+          ref,
+          'pengeluaran',
+          fallbackMessage:
+              'Pengeluaran ${formatCurrency(_currentAmount)} berhasil dicatat',
+          backgroundColor: const Color(0xFF16A34A),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+          messenger: messenger,
+          contentBuilder: (message) => Row(
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w500),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Pengeluaran ${formatCurrency(_currentAmount)} berhasil dicatat',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFF16A34A),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
+              ),
+            ],
           ),
         );
         Navigator.of(context).pop(true);

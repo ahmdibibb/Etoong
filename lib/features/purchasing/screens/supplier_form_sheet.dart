@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../models/supplier.dart';
 import '../providers/purchasing_providers.dart';
 
@@ -152,10 +153,15 @@ class _SupplierFormSheetState extends ConsumerState<_SupplierFormSheet> {
     setState(() => _saving = false);
 
     if (error == null) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(
+      final messenger = ScaffoldMessenger.of(context);
+      showOutletChangeNotice(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Pemasok disimpan')));
+        ref,
+        'pemasok',
+        fallbackMessage: 'Pemasok disimpan',
+        messenger: messenger,
+      );
+      Navigator.of(context).pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: AppColors.error),

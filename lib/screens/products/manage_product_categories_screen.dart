@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/product_category.dart';
 import '../../providers/product_provider.dart';
 import '../../utils/app_error_message.dart';
+import '../../utils/outlet_change_notice.dart';
 import '../../widgets/app_bar_navigation_lead.dart';
 
 class ManageProductCategoriesScreen extends ConsumerStatefulWidget {
@@ -18,9 +19,9 @@ class _ManageProductCategoriesScreenState
     extends ConsumerState<ManageProductCategoriesScreen> {
   bool _changingStatus = false;
 
-  Future<void> _edit([ProductCategory? category]) {
+  Future<void> _edit([ProductCategory? category]) async {
     final notifier = ref.read(productCategoriesProvider.notifier);
-    return showDialog<void>(
+    final saved = await showDialog<bool>(
       context: context,
       builder: (_) => _CategoryNameDialog(
         originalName: category?.name,
@@ -29,6 +30,9 @@ class _ManageProductCategoriesScreenState
             : (name) => notifier.renameCategory(category.id, name),
       ),
     );
+    if (saved == true && mounted) {
+      showOutletChangeNotice(context, ref, 'kategori produk');
+    }
   }
 
   Future<void> _toggle(ProductCategory category) async {
@@ -62,6 +66,9 @@ class _ManageProductCategoriesScreenState
       await ref
           .read(productCategoriesProvider.notifier)
           .setCategoryActive(category.id, !category.isActive);
+      if (mounted) {
+        showOutletChangeNotice(context, ref, 'kategori produk');
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -248,7 +255,7 @@ class _CategoryNameDialogState extends State<_CategoryNameDialog> {
     });
     try {
       await widget.save(_name.text.trim());
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
         setState(() {

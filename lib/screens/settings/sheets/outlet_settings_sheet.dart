@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../features/business_onboarding/models/business_type.dart';
 import '../../../features/business_onboarding/providers/business_types_provider.dart';
 
@@ -70,14 +71,16 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
     setState(() => _isSaving = false);
 
     if (saved) {
-      navigator.pop();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Informasi outlet berhasil disimpan!'),
-          backgroundColor: Color(0xFF10B981),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showOutletChangeNotice(
+        context,
+        ref,
+        'profil toko',
+        fallbackMessage: 'Informasi outlet berhasil disimpan!',
+        backgroundColor: const Color(0xFF10B981),
+        behavior: SnackBarBehavior.floating,
+        messenger: messenger,
       );
+      navigator.pop();
     } else {
       messenger.showSnackBar(
         const SnackBar(
@@ -121,6 +124,13 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
           backgroundColor: const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
         ),
+      );
+    } else {
+      showOutletChangeNotice(
+        context,
+        ref,
+        'profil toko',
+        messenger: messenger,
       );
     }
   }
@@ -438,15 +448,14 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
           (result['product_categories_added'] as num?)?.toInt() ?? 0;
       final addedExpense =
           (result['expense_categories_added'] as num?)?.toInt() ?? 0;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            addedProduct + addedExpense == 0
-                ? 'Semua kategori template sudah ada.'
-                : 'Kategori ditambahkan: $addedProduct produk, '
-                      '$addedExpense pengeluaran.',
-          ),
-        ),
+      showOutletChangeNotice(
+        context,
+        ref,
+        'kategori',
+        fallbackMessage: addedProduct + addedExpense == 0
+            ? 'Semua kategori template sudah ada.'
+            : 'Kategori ditambahkan: $addedProduct produk, '
+                  '$addedExpense pengeluaran.',
       );
     } catch (_) {
       if (!mounted) return;

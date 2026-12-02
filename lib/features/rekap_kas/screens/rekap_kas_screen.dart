@@ -10,6 +10,7 @@ import '../../../providers/rbac_provider.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/permission_gate_screen.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
@@ -474,11 +475,12 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         ref.invalidate(shiftHistoryProvider);
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Catatan pengeluaran berhasil dihapus'),
-              behavior: SnackBarBehavior.floating,
-            ),
+          showOutletChangeNotice(
+            context,
+            ref,
+            'pengeluaran',
+            fallbackMessage: 'Catatan pengeluaran berhasil dihapus',
+            behavior: SnackBarBehavior.floating,
           );
         }
         return true;

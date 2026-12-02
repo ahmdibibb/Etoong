@@ -12,6 +12,7 @@ import '../providers/workspace_provider.dart';
 import '../utils/responsive.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/branch_employee_header.dart';
+import '../widgets/owner_outlet_banner.dart';
 import '../widgets/tablet_side_menu.dart';
 
 /// Kerangka aplikasi untuk semua halaman yang butuh navigasi.
@@ -155,6 +156,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     final contentColumn = Column(
       children: [
         const BranchEmployeeHeader(),
+        const OwnerOutletBanner(),
         Expanded(
           child: Builder(
             builder: (context) => MediaQuery.removePadding(

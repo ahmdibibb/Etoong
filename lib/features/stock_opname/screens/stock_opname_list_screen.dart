@@ -8,6 +8,7 @@ import '../../../providers/stock_opname_provider.dart';
 import '../../../models/stock_opname_session.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
 
 class StockOpnameListScreen extends ConsumerStatefulWidget {
@@ -337,9 +338,12 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(userMessage(error))));
       } else if (mounted) {
-        ScaffoldMessenger.of(
+        showOutletChangeNotice(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Sesi berhasil dibuat')));
+          ref,
+          'stok opname',
+          fallbackMessage: 'Sesi berhasil dibuat',
+        );
       }
     }
 

@@ -10,6 +10,7 @@ import '../../../providers/register_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../../../utils/app_error_message.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
 import '../../lock/providers/lock_provider.dart';
 
@@ -116,6 +117,13 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
                       await ref
                           .read(selectedRegisterProvider.notifier)
                           .select(selected);
+                      if (context.mounted) {
+                        showOutletChangeNotice(
+                          context,
+                          ref,
+                          'pengaturan perangkat ini',
+                        );
+                      }
                     } catch (_) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -166,6 +174,12 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
                                   .updateAutoLockMinutes(value);
                               if (!saved) {
                                 message = 'Cabang aktif belum tersedia.';
+                              } else if (context.mounted) {
+                                showOutletChangeNotice(
+                                  context,
+                                  ref,
+                                  'pengaturan perangkat ini',
+                                );
                               }
                             } on PostgrestException catch (error) {
                               if (!context.mounted ||

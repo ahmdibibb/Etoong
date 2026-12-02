@@ -113,37 +113,16 @@ class BranchEmployeeHeader extends ConsumerWidget {
                           ),
                         )
                       else if (isOwnerOutlet)
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 6,
-                          children: [
-                            Text(
-                              [
-                                if (branchName.isNotEmpty) 'Outlet $branchName',
-                                if (employeeName.isNotEmpty) employeeName,
-                              ].join(' · '),
-                              maxLines: maxLines,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 48),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                              ),
-                              onPressed: () {
-                                ref
-                                    .read(workspaceProvider.notifier)
-                                    .enterPusat();
-                                GoRouter.maybeOf(context)?.go('/business');
-                              },
-                              child: const Text('Ringkasan Usaha'),
-                            ),
-                          ],
+                        Text(
+                          [
+                            if (branchName.isNotEmpty) 'Outlet $branchName',
+                            if (employeeName.isNotEmpty) employeeName,
+                          ].join(' · '),
+                          maxLines: maxLines,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.onSurface,
+                          ),
                         )
                       else
                         Row(

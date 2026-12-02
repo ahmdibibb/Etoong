@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../utils/adaptive_modal.dart';
+import '../../utils/outlet_change_notice.dart';
 
 class TaxSettingsScreen extends ConsumerStatefulWidget {
   const TaxSettingsScreen({super.key});
@@ -282,14 +283,18 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                       );
                       if (!saved) return;
 
-                      navigator.pop();
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text('Pengaturan pajak berhasil disimpan!'),
-                          backgroundColor: Color(0xFF10B981),
+                      if (sheetContext.mounted) {
+                        showOutletChangeNotice(
+                          sheetContext,
+                          ref,
+                          'pajak',
+                          fallbackMessage: 'Pengaturan pajak berhasil disimpan!',
+                          backgroundColor: const Color(0xFF10B981),
                           behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                          messenger: messenger,
+                        );
+                      }
+                      navigator.pop();
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1A2B48),
@@ -358,7 +363,12 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 subtitle: 'Berlaku atas harga produk.',
                 isEnabled: settings.taxEnabled,
                 onToggle: (val) async {
-                  await _recordAuditAndSave(settings.copyWith(taxEnabled: val));
+                  final saved = await _recordAuditAndSave(
+                    settings.copyWith(taxEnabled: val),
+                  );
+                  if (saved && context.mounted) {
+                    showOutletChangeNotice(context, ref, 'pajak');
+                  }
                 },
                 onConfigure: _showTaxConfigDialog,
               ),

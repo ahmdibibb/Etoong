@@ -225,9 +225,15 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          final backBtn = find.widgetWithText(TextButton, 'Ringkasan Usaha');
-          expect(backBtn, findsOneWidget);
-          _expectTarget(tester, backBtn);
+          // U4 (F1-3b): tombol Ringkasan Usaha dipindah ke pita outlet.
+          expect(
+            find.widgetWithText(TextButton, 'Ringkasan Usaha'),
+            findsNothing,
+          );
+          expect(
+            find.textContaining('Outlet $outletName'),
+            findsOneWidget,
+          );
           _expectTarget(tester, find.byTooltip('Kunci layar'));
           expect(tester.takeException(), isNull);
         },

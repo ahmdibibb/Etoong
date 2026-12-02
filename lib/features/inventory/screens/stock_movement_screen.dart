@@ -11,6 +11,7 @@ import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
 
@@ -500,11 +501,16 @@ class _StockAdjustmentSheetState extends ConsumerState<_StockAdjustmentSheet> {
     setState(() => _saving = false);
 
     if (error == null) {
+      final messenger = ScaffoldMessenger.of(context);
+      showOutletChangeNotice(
+        context,
+        ref,
+        'penyesuaian stok',
+        fallbackMessage: 'Stok berhasil dikoreksi',
+        messenger: messenger,
+      );
       Navigator.of(context).pop();
       ref.invalidate(stockMovementsProvider);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Stok berhasil dikoreksi')));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error), backgroundColor: AppColors.error),

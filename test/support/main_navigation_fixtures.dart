@@ -72,6 +72,9 @@ List<Override> mainNavigationOverrides({
   bool offline = false,
   bool hasProducts = true,
   bool fakeRegister = true,
+  bool fakeBranches = true,
+  bool fakeSettings = true,
+  bool fakeProducts = true,
 }) => [
   currentUserProvider.overrideWith(sessionUser ?? (_) => null),
   profileProvider.overrideWith(
@@ -82,12 +85,13 @@ List<Override> mainNavigationOverrides({
       createdAt: DateTime(2026),
     ),
   ),
-  settingsProvider.overrideWith(() => _Settings(settingsName)),
-  branchesProvider.overrideWith(
-    () => _Branches(
-      branches ?? navigationBranches(canManage: role == StoreRole.owner),
+  if (fakeSettings) settingsProvider.overrideWith(() => _Settings(settingsName)),
+  if (fakeBranches)
+    branchesProvider.overrideWith(
+      () => _Branches(
+        branches ?? navigationBranches(canManage: role == StoreRole.owner),
+      ),
     ),
-  ),
   storeAccessProvider.overrideWith(
     () => _Access(loadAccess ?? () => navigationAccess(role)),
   ),
@@ -102,8 +106,8 @@ List<Override> mainNavigationOverrides({
             : CashRegisterMode.open,
       ),
     ),
-  productsProvider.overrideWith(() => _Products(hasProducts)),
-  productCategoriesProvider.overrideWith(_Categories.new),
+  if (fakeProducts) productsProvider.overrideWith(() => _Products(hasProducts)),
+  if (fakeProducts) productCategoriesProvider.overrideWith(_Categories.new),
   savedOrdersProvider.overrideWith(_SavedOrders.new),
   if (fakeRegister) activeShiftProvider.overrideWith(_ActiveShift.new),
   shiftHistoryProvider.overrideWith(_ShiftHistory.new),

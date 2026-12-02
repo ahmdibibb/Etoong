@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/outlet_change_notice.dart';
 
 /// Sheet untuk mengubah tampilan struk: ukuran kertas, pesan footer, dan jenis
 /// struk.
@@ -36,14 +37,18 @@ class ReceiptDisplayEditSheets {
     }
 
     if (saved) {
-      navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(successMessage),
+      if (sheetContext.mounted) {
+        showOutletChangeNotice(
+          sheetContext,
+          ref,
+          'format struk',
+          fallbackMessage: successMessage,
           backgroundColor: const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
-        ),
-      );
+          messenger: messenger,
+        );
+      }
+      navigator.pop();
     } else {
       messenger.showSnackBar(
         const SnackBar(

@@ -6,6 +6,7 @@ import '../../../config/permissions.dart';
 import '../../../models/register.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
+import '../../../utils/outlet_change_notice.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../widgets/register_form_dialog.dart';
 import '../widgets/register_status_dialog.dart';
@@ -87,20 +88,29 @@ class RegisterManagementScreen extends ConsumerWidget {
     WidgetRef ref, {
     Register? register,
   }) {
+    final messenger = ScaffoldMessenger.of(context);
     return showDialog<void>(
       context: context,
-      builder: (context) => RegisterFormDialog(
+      builder: (dialogContext) => RegisterFormDialog(
         register: register,
-        onSubmit: ({required code, required name}) {
+        onSubmit: ({required code, required name}) async {
           final notifier = ref.read(registerManagementProvider.notifier);
-          if (register == null) {
-            return notifier.create(code: code, name: name);
+          final error = register == null
+              ? await notifier.create(code: code, name: name)
+              : await notifier.updateRegister(
+                  registerId: register.id,
+                  code: code,
+                  name: name,
+                );
+          if (error == null && context.mounted) {
+            showOutletChangeNotice(
+              context,
+              ref,
+              'register',
+              messenger: messenger,
+            );
           }
-          return notifier.updateRegister(
-            registerId: register.id,
-            code: code,
-            name: name,
-          );
+          return error;
         },
       ),
     );
@@ -111,13 +121,29 @@ class RegisterManagementScreen extends ConsumerWidget {
     WidgetRef ref,
     Register register,
   ) {
+    final messenger = ScaffoldMessenger.of(context);
     return showDialog<void>(
       context: context,
-      builder: (context) => RegisterStatusDialog(
+      builder: (dialogContext) => RegisterStatusDialog(
         register: register,
-        onSubmit: ({required isActive, reason}) => ref
-            .read(registerManagementProvider.notifier)
-            .setActive(register: register, isActive: isActive, reason: reason),
+        onSubmit: ({required isActive, reason}) async {
+          final error = await ref
+              .read(registerManagementProvider.notifier)
+              .setActive(
+                register: register,
+                isActive: isActive,
+                reason: reason,
+              );
+          if (error == null && context.mounted) {
+            showOutletChangeNotice(
+              context,
+              ref,
+              'register',
+              messenger: messenger,
+            );
+          }
+          return error;
+        },
       ),
     );
   }

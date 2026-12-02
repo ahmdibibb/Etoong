@@ -95,33 +95,39 @@ void main() {
         branches: navigationBranches(canManage: true),
       ),
     );
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.pump();
+    // Pada viewport uji 800x600 (tablet), menu samping permanen mendahului
+    // header dalam urutan fokus; Tab hingga tombol cabang menerima fokus.
+    final branchButton = find.widgetWithText(TextButton, outletName);
+    final branchTextElement = tester.element(
+      find.descendant(of: branchButton, matching: find.text(outletName)),
+    );
+    var focusedBranch = false;
+    for (var i = 0; i < 40; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (Focus.of(branchTextElement).hasFocus) {
+        focusedBranch = true;
+        break;
+      }
+    }
+    expect(focusedBranch, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/branches');
   });
 
-  testWidgets('header Pemilik menampilkan Ringkasan Usaha di pusat dan tombol kembali di outlet (R2.f)', (
+  testWidgets('header Pemilik menampilkan Ringkasan Usaha di pusat dan label outlet tanpa tombol ganda (R2.f, U4)', (
     tester,
   ) async {
-    final (container, router) = await _pump(tester, mainNavigationOverrides());
+    final (container, _) = await _pump(tester, mainNavigationOverrides());
     expect(_headerText('Ringkasan Usaha · $employeeName'), findsOneWidget);
     expect(find.text('Ringkasan Usaha'), findsNothing);
 
     container.read(workspaceProvider.notifier).enterOutlet();
     await tester.pumpAndSettle();
     expect(_headerText('Outlet $outletName · $employeeName'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Ringkasan Usaha'));
-    await tester.pumpAndSettle();
-    expect(container.read(workspaceProvider), OwnerWorkspace.pusat);
-    expect(router.routeInformationProvider.value.uri.path, '/business');
+    // U4 (F1-3b): tombol kembali ke Ringkasan Usaha dipindah ke OwnerOutletBanner.
+    expect(find.widgetWithText(TextButton, 'Ringkasan Usaha'), findsNothing);
   });
 
   for (final (storeName, userName) in [
@@ -146,7 +152,13 @@ void main() {
         }
         if (userName.isNotEmpty) expect(_headerText(userName), findsOneWidget);
         expect(_headerText('·'), findsNothing);
-        expect(find.byTooltip('Kunci layar'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(BranchEmployeeHeader),
+            matching: find.byTooltip('Kunci layar'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   }
@@ -248,10 +260,13 @@ void main() {
         tester,
         mainNavigationOverrides(offline: offline),
       );
-      final lock = find.byTooltip(
-        offline
-            ? 'Kunci layar: butuh internet untuk membuka kunci.'
-            : 'Kunci layar',
+      final lock = find.descendant(
+        of: find.byType(BranchEmployeeHeader),
+        matching: find.byTooltip(
+          offline
+              ? 'Kunci layar: butuh internet untuk membuka kunci.'
+              : 'Kunci layar',
+        ),
       );
       expect(lock, findsOneWidget);
       final button = find.ancestor(of: lock, matching: find.byType(IconButton));

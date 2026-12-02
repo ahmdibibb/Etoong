@@ -31,7 +31,6 @@ import 'package:etoong/providers/report_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/transaction_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
-import 'package:etoong/widgets/branch_employee_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -360,14 +359,25 @@ void main() {
     await tester.tap(secondEnter);
     await tester.pumpAndSettle();
 
+    // U4 (F1-3a): dialog konfirmasi sebelum masuk outlet.
+    expect(find.text('Masuk ke outlet Cabang Barat?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Masuk outlet'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     expect(branchesNotifier.switchedTo, ['outlet-b']);
     expect(container.read(workspaceProvider), OwnerWorkspace.outlet);
     expect(router.routeInformationProvider.value.uri.path, '/dashboard');
     expect(find.text('Outlet Cabang Barat · $employeeName'), findsOneWidget);
 
-    final backToPusat = find.descendant(
-      of: find.byType(BranchEmployeeHeader),
-      matching: find.widgetWithText(TextButton, 'Ringkasan Usaha'),
+    // U4 (F1-3b): tombol kembali ada di pita outlet permanen, bukan di header.
+    final backToPusat = find.widgetWithText(
+      FilledButton,
+      'Kembali ke Ringkasan Usaha',
     );
     expect(backToPusat, findsOneWidget);
     await tester.tap(backToPusat);
