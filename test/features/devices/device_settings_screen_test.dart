@@ -16,6 +16,7 @@ import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -57,7 +58,10 @@ class _Settings extends SettingsNotifier {
   final Object? error;
 
   @override
-  SettingsState build() => SettingsState.initial().copyWith(storeId: 'store');
+  SettingsState build() => SettingsState.initial().copyWith(
+    storeId: 'store',
+    storeName: 'Cabang Utama',
+  );
 
   @override
   Future<bool> updateAutoLockMinutes(int minutes) async {
@@ -219,6 +223,10 @@ class _SelectedReg extends SelectedRegisterNotifier {
   }
 }
 
+class _Workspace extends WorkspaceNotifier {
+  _Workspace(super.initial);
+}
+
 Future<_Devices> _pump(
   WidgetTester tester, {
   String role = 'owner',
@@ -231,6 +239,7 @@ Future<_Devices> _pump(
   _Auth? auth,
   bool business = false,
   bool thisDevice = false,
+  OwnerWorkspace workspace = OwnerWorkspace.pusat,
   bool multiple = false,
   Object? settingsError,
   List<TeamMember> team = const [],
@@ -263,6 +272,7 @@ Future<_Devices> _pump(
       const CashRegisterStatus(CashRegisterMode.closed),
     ),
     if (auth != null) authNotifierProvider.overrideWith(() => auth),
+    workspaceProvider.overrideWith(() => _Workspace(workspace)),
     authorizedRegistersProvider.overrideWith((_) async => registers),
     selectedRegisterProvider.overrideWith(() => _SelectedReg(selectedRegister)),
   ];
@@ -738,6 +748,59 @@ void main() {
     await tester.tap(find.text('Kasir Express'));
     await tester.pumpAndSettle();
     expect(find.text('Kasir Express'), findsOneWidget);
+    // K3b: pilih laci memakai snackbar khusus, bukan alert perubahan outlet.
+    expect(find.text('Laci perangkat ini: Kasir Express.'), findsOneWidget);
+    expect(find.textContaining('Anda baru saja mengubah'), findsNothing);
+  });
+
+  testWidgets('K3b Pemilik di outlet: pilih laci menampilkan snackbar Laci perangkat ini, kunci otomatis menampilkan alert perubahan outlet', (
+    tester,
+  ) async {
+    const regA = Register(
+      id: 'r1',
+      storeId: 'store',
+      code: 'KSR-01',
+      name: 'Kasir Utama',
+      isActive: true,
+    );
+    const regB = Register(
+      id: 'r2',
+      storeId: 'store',
+      code: 'KSR-02',
+      name: 'Kasir Express',
+      isActive: true,
+    );
+    await _pump(
+      tester,
+      role: StoreRole.owner,
+      thisDevice: true,
+      workspace: OwnerWorkspace.outlet,
+      registers: const [regA, regB],
+      selectedRegister: regA,
+    );
+
+    await tester.tap(find.text('Laci perangkat ini'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kasir Express'));
+    await tester.pumpAndSettle();
+    expect(find.text('Laci perangkat ini: Kasir Express.'), findsOneWidget);
+    expect(find.textContaining('Anda baru saja mengubah'), findsNothing);
+
+    ScaffoldMessenger.of(
+      tester.element(find.byType(ThisDeviceSettingsScreen)),
+    ).clearSnackBars();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10 menit').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Anda baru saja mengubah pengaturan perangkat ini di outlet Cabang Utama.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Kasir di Perangkat ini melihat laci dan kunci otomatis baca-saja (C4)', (

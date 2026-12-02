@@ -118,11 +118,15 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
                           .read(selectedRegisterProvider.notifier)
                           .select(selected);
                       if (context.mounted) {
-                        showOutletChangeNotice(
-                          context,
-                          ref,
-                          'pengaturan perangkat ini',
-                        );
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Laci perangkat ini: ${selected.name}.',
+                              ),
+                            ),
+                          );
                       }
                     } catch (_) {
                       if (context.mounted) {

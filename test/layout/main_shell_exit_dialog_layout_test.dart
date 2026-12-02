@@ -92,6 +92,12 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('Keluar dari aplikasi?'), findsOneWidget);
+          expect(
+            find.text(
+              'Data tetap tersimpan. Pilih Kunci layar bila hanya meninggalkan perangkat sebentar.',
+            ),
+            findsOneWidget,
+          );
           final batal = find.widgetWithText(TextButton, 'Batal');
           final keluar = find.widgetWithText(FilledButton, 'Keluar');
           expect(tester.getSize(batal).height, greaterThanOrEqualTo(48));

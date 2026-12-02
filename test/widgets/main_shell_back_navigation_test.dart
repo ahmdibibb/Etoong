@@ -250,6 +250,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Keluar dari aplikasi?'), findsOneWidget);
+        expect(
+          find.text(
+            'Data tetap tersimpan. Pilih Kunci layar bila hanya meninggalkan perangkat sebentar.',
+          ),
+          findsOneWidget,
+        );
         final cancelBtn = find.widgetWithText(TextButton, 'Batal');
         final exitBtn = find.widgetWithText(FilledButton, 'Keluar');
         expect(cancelBtn, findsOneWidget);

@@ -126,6 +126,9 @@ class _MainShellState extends ConsumerState<MainShell> {
         builder: (dialogContext) => AlertDialog(
           scrollable: true,
           title: const Text('Keluar dari aplikasi?'),
+          content: const Text(
+            'Data tetap tersimpan. Pilih Kunci layar bila hanya meninggalkan perangkat sebentar.',
+          ),
           actions: [
             TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
