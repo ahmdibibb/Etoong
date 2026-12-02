@@ -3,8 +3,8 @@
 Fase A lokal. Baseline hosted dari [review sebelumnya](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b7-rekonsiliasi-baca-saja-setelah-b6): 45 migration, terakhir `20261206000000`. Fase B menunggu persetujuan PO.
 
 - Migration: [`20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql`](../supabase/migrations/20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql)
-- SHA-256: `5A3B12EE8E36579F6F984C1E7EC0AA5C3153DFF9BC3237DBA251B6F707036691`
-- `build:fresh`: 61 file sumber, 43 tabel publik, 228 nama fungsi publik.
+- SHA-256: `1A5F13C9026E5CB4690DEF922152563961C9B930D3F76E2D5E107B1C054D9907`
+- `build:fresh`: 61 file sumber, 43 tabel publik, 229 nama fungsi publik (`93` RPC `lib/`, `23` `SupaTables`).
 
 | Butir | Perubahan |
 |---|---|
@@ -14,8 +14,10 @@ Fase A lokal. Baseline hosted dari [review sebelumnya](ROLE_WORKSPACES_DB_PUSH_R
 | M4 | `list_cash_shift_reports` mengiriskan outlet aktif satu organisasi dengan izin `reports.view` atau `shift.manage`. Rentang memakai tanggal buka WIB, termasuk laci lama yang masih terbuka bila rentang memuat hari ini. Nominal tertutup dari snapshot server; halaman berikut memakai pasangan waktu buka dan ID. |
 | M5 | `list_product_category_usage` menghitung produk aktif dan total per kategori dan outlet berizin; `NULL` menandai kategori kosong dan pasangan tanpa produk menghasilkan 0. |
 | U5 | `list_activity_log` (signature dan ACL tetap) menambahkan kode laci dari outlet yang sama pada aksi laci yang mengacu ke register atau shift lama. Tidak mempercayai `register_code` dari payload log. |
+| K1 | `list_organization_branches()` mengembalikan seluruh cabang aktif dan nonaktif pada organisasi pemanggil (`id, name, address, phone, province, city, is_active, business_type_code, created_at`), urut aktif dulu lalu nonaktif. Wajib `private_assert_session_active()` dan `organization_role_of IN ('owner', 'admin')`; `EXECUTE` hanya `authenticated`; `list_authorized_branches` tidak diubah. |
+| K2 | Mendefinisikan ulang `ensure_default_register_for_store()` memakai `'Laci 1'`, memperbarui `UPDATE public.registers SET name = 'Laci 1' WHERE code = 'REG-01' AND name = 'Kasir Utama'` (membiarkan laci yang sudah dinamai ulang), dan memperbarui `list_stale_unverified_accounts(INTEGER)` agar menerima `'Kasir Utama'` maupun `'Laci 1'`. ACL trigger dan `service_role` dipertahankan. Dampak log `UPDATE registers`: `0 * N = 0` entri `store_activity_log` karena tidak ada trigger `UPDATE` pada `public.registers`. |
 
-Dampak: volume log bertambah setiap login PIN dan absen masuk/pulang, serta saat Keluar Kasir berhasil dicatat. Tidak ada backfill. Log keluar bisa tidak sampai saat luring atau saat permintaan habis waktu. Tinjau pertumbuhan tabel log setelah rilis; query shift dan kategori memakai filter outlet berizin. Penambahan nilai pada CHECK `security_rate_limits` perlu lock tabel selama DDL. Perbaikan sesudah rilis memakai migration forward-only baru.
+Dampak: volume log bertambah setiap login PIN dan absen masuk/pulang, serta saat Keluar Kasir berhasil dicatat. Tidak ada backfill log untuk pergantian nama laci bawaan (`0` entri audit tambahan). Log keluar bisa tidak sampai saat luring atau saat permintaan habis waktu. Penambahan nilai pada CHECK `security_rate_limits` perlu lock singkat; `UPDATE public.registers` hanya menyentuh baris `code = 'REG-01' AND name = 'Kasir Utama'`. Perbaikan sesudah rilis memakai migration forward-only baru.
 
 ## Fase B: perintah setelah persetujuan PO
 
@@ -45,13 +47,15 @@ SELECT p.oid::regprocedure::text AS signature, p.prosecdef,
   has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_role
 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
   AND p.proname IN ('private_log_device_login', 'private_log_attendance',
-    'log_cashier_exit', 'list_cash_shift_reports', 'list_product_category_usage', 'list_activity_log')
+    'log_cashier_exit', 'list_cash_shift_reports', 'list_product_category_usage',
+    'list_activity_log', 'list_organization_branches',
+    'ensure_default_register_for_store', 'list_stale_unverified_accounts')
 ORDER BY signature;
 '@
 supabase db query --remote=yxqfxlcduvbfbfyrpvbg --read-only -o json $acl
 ```
 
-Harapan: 46 migration, terakhir `20261207000000`, 43 tabel. Semua fungsi di kueri adalah security definer; `anon` dan `service_role` tidak memiliki `EXECUTE`, `authenticated` hanya pada RPC publik.
+Harapan: 46 migration, terakhir `20261207000000`, 43 tabel, `0` laci `code = 'REG-01'` yang masih bernama `'Kasir Utama'`. Semua fungsi di kueri adalah security definer; `anon` tidak memiliki `EXECUTE`, `authenticated` hanya pada RPC publik (dan `list_stale_unverified_accounts` tetap hanya `service_role`).
 
 Setelah persetujuan smoke tulis, dengan kredensial QA yang sama seperti [smoke sebelumnya](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md#urutan-tahap-eksekusi-masing-masing-butuh-approval-tertulis-po-terpisah):
 
