@@ -275,12 +275,19 @@ void main() {
           _target(tester, menu);
           await tester.tap(menu);
           await tester.pumpAndSettle();
-          final unlock = find.widgetWithText(PopupMenuItem<String>, 'Buka blokir');
-          _target(tester, unlock);
-          _target(tester, find.widgetWithText(PopupMenuItem<String>, 'Cabut perangkat'));
-          await tester.tap(unlock);
+          // U13: menu titik tiga hanya berisi "Cabut perangkat" (Buka blokir dihapus).
+          expect(find.text('Buka blokir'), findsNothing);
+          final revokeMenu = find.widgetWithText(
+            PopupMenuItem<String>,
+            'Cabut perangkat',
+          );
+          _target(tester, revokeMenu);
+          await tester.tap(revokeMenu);
           await tester.pumpAndSettle();
-          _target(tester, find.widgetWithText(FilledButton, 'Buka blokir'));
+          _target(
+            tester,
+            find.widgetWithText(FilledButton, 'Cabut perangkat'),
+          );
           final cancel = find.widgetWithText(TextButton, 'Batal');
           _target(tester, cancel);
           await tester.tap(cancel);

@@ -24,12 +24,14 @@ class ReportOutletField extends StatelessWidget {
     required this.storeId,
     required this.activeName,
     required this.outlets,
+    this.allLabel = 'Semua outlet',
     this.onChanged,
   });
 
   final String? storeId;
   final String activeName;
   final List<ReportFilterOption> outlets;
+  final String allLabel;
   final ValueChanged<String?>? onChanged;
 
   @override
@@ -66,7 +68,7 @@ class ReportOutletField extends StatelessWidget {
                   ),
                   items: [
                     for (final option in [
-                      const ReportFilterOption(id: '', label: 'Semua outlet'),
+                      ReportFilterOption(id: '', label: allLabel),
                       ...outlets,
                     ])
                       DropdownMenuItem(

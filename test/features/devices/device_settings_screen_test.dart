@@ -645,15 +645,15 @@ void main() {
     );
     await tester.ensureVisible(menu);
     await tester.pumpAndSettle();
-    for (final action in ['Buka blokir', 'Cabut perangkat']) {
-      await tester.tap(menu);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(action));
-      await tester.pumpAndSettle();
-      await _fillDialog(tester, 'password', action);
-    }
+    // U13: menu titik tiga hanya berisi "Cabut perangkat" (Buka blokir dihapus dari layar).
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text('Buka blokir'), findsNothing);
+    await tester.tap(find.text('Cabut perangkat'));
+    await tester.pumpAndSettle();
+    await _fillDialog(tester, 'password', 'Cabut perangkat');
 
-    expect(service.unlockedId, 'other-device');
+    expect(service.unlockedId, isNull);
     expect(service.revokedId, 'other-device');
     expect(device, findsNothing);
     expect(find.text('Kasir Depan'), findsOneWidget);
@@ -784,4 +784,91 @@ void main() {
     );
     expect(tester.widget<IconButton>(register).onPressed, isNull);
   });
+
+  testWidgets(
+    'F3-5 menampilkan filter Semua outlet / per outlet beserta jumlah, kartu rapi, dan hanya Cabut perangkat (U13)',
+    (tester) async {
+      final service = _Devices();
+      service.devices
+        ..clear()
+        ..addAll([
+          RegisteredDevice.fromJson({
+            'id': 'dev-1',
+            'name': 'Kasir Depan',
+            'store_id': 'store',
+            'store_name': 'Cabang Utama',
+            'last_used_at': '2026-12-01T10:15:00Z',
+          }),
+          RegisteredDevice.fromJson({
+            'id': 'dev-2',
+            'name': 'Kasir Belakang',
+            'store_id': 'outlet',
+            'store_name': 'Cabang Kedua',
+          }),
+        ]);
+      await _pump(tester, service: service, multiple: true);
+
+      final outletFilter = find.byKey(const Key('device-outlet-filter'));
+      expect(outletFilter, findsOneWidget);
+      expect(find.text('Semua outlet (2)'), findsWidgets);
+      expect(find.text('Outlet: Cabang Utama'), findsOneWidget);
+      expect(find.text('Outlet: Cabang Kedua'), findsOneWidget);
+      expect(find.textContaining('Terakhir dipakai'), findsOneWidget);
+      expect(find.text('Belum pernah dipakai'), findsOneWidget);
+
+      await tester.tap(outletFilter);
+      await tester.pumpAndSettle();
+      expect(find.text('Cabang Utama (1)').last, findsOneWidget);
+      expect(find.text('Cabang Kedua (1)').last, findsOneWidget);
+      await tester.tap(find.text('Cabang Kedua (1)').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kasir Belakang'), findsOneWidget);
+      expect(find.text('Kasir Depan'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'F3-5 menampilkan state kosong per outlet dan state galat beserta muat ulang',
+    (tester) async {
+      final service = _Devices();
+      await _pump(tester, service: service, multiple: true);
+
+      final outletFilter = find.byKey(const Key('device-outlet-filter'));
+      await tester.tap(outletFilter);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cabang Kedua (0)').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Belum ada perangkat aktif di outlet ini.'),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentRoleProvider.overrideWithValue('owner'),
+            currentUserIdProvider.overrideWithValue('pemilik-uji'),
+            deviceTokenProvider.overrideWith((_) async => null),
+            isOfflineProvider.overrideWithValue(false),
+            registeredDevicesProvider.overrideWith(
+              (_) => Future<List<RegisteredDevice>>.error(
+                Exception('gagal memuat'),
+              ),
+            ),
+            branchesProvider.overrideWith(() => _Branches()),
+          ],
+          child: const MaterialApp(home: DeviceSettingsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Daftar perangkat tidak dapat dimuat.'),
+        findsOneWidget,
+      );
+      expect(find.text('Coba lagi'), findsOneWidget);
+    },
+  );
 }

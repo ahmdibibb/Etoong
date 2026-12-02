@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../config/app_theme.dart';
+import '../../../models/branch.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../screens/reports/widgets/report_filter_sheet.dart';
 import '../../../utils/date_format.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
 import '../models/device_models.dart';
@@ -25,6 +29,8 @@ class DeviceSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
+  String? _selectedStoreId;
+
   @override
   Widget build(BuildContext context) {
     if (ref.watch(currentRoleProvider) != 'owner') {
@@ -44,6 +50,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     }
 
     final devices = ref.watch(registeredDevicesProvider);
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final token = ref.watch(deviceTokenProvider);
     final deviceId = ref.watch(currentDeviceIdProvider).asData?.value;
     final offline = ref.watch(isOfflineProvider);
@@ -113,40 +120,93 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                   child: Text('Belum ada perangkat terdaftar.'),
                 );
               }
-              final byOutlet = <String?, List<RegisteredDevice>>{};
+              final counts = <String, int>{};
+              final outletNames = <String, String>{
+                for (final branch in branches)
+                  if (branch.isActive) branch.id: branch.name,
+              };
               for (final device in list) {
+                final storeId = device.storeId;
+                if (storeId == null || storeId.isEmpty) continue;
+                counts[storeId] = (counts[storeId] ?? 0) + 1;
+                outletNames.putIfAbsent(
+                  storeId,
+                  () => (device.storeName?.isNotEmpty ?? false)
+                      ? device.storeName!
+                      : 'Outlet',
+                );
+              }
+              final selectedStoreId =
+                  _selectedStoreId != null &&
+                      outletNames.containsKey(_selectedStoreId)
+                  ? _selectedStoreId
+                  : null;
+              final visible = selectedStoreId == null
+                  ? list
+                  : list
+                        .where((device) => device.storeId == selectedStoreId)
+                        .toList();
+              final byOutlet = <String?, List<RegisteredDevice>>{};
+              for (final device in visible) {
                 byOutlet.putIfAbsent(device.storeId, () => []).add(device);
               }
+              final selectedLabel = selectedStoreId == null
+                  ? 'Semua outlet (${list.length})'
+                  : '${outletNames[selectedStoreId]} (${counts[selectedStoreId] ?? 0})';
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final outlet in byOutlet.values) ...[
-                    if (outlet.first.storeName case final name?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12, bottom: 4),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            name,
-                            style: Theme.of(context).textTheme.titleSmall,
+                  if (outletNames.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    ReportOutletField(
+                      key: const Key('device-outlet-filter'),
+                      storeId: selectedStoreId,
+                      activeName: selectedLabel,
+                      allLabel: 'Semua outlet (${list.length})',
+                      outlets: [
+                        for (final entry in outletNames.entries)
+                          ReportFilterOption(
+                            id: entry.key,
+                            label: '${entry.value} (${counts[entry.key] ?? 0})',
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _selectedStoreId = value),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (visible.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Text('Belum ada perangkat aktif di outlet ini.'),
+                    )
+                  else
+                    for (final outlet in byOutlet.values) ...[
+                      if (outlet.first.storeName case final name?
+                          when name.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12, bottom: 6),
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              name,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
                           ),
                         ),
-                      ),
-                    for (final device in outlet)
-                      _DeviceTile(
-                        device: device,
-                        onRevoke:
-                            offline ||
-                                token.asData == null ||
-                                (token.value != null &&
-                                    (deviceId == null || device.id == deviceId))
-                            ? null
-                            : () => _revoke(context, ref, device),
-                        onUnlock: offline
-                            ? null
-                            : () => _unlock(context, ref, device),
-                      ),
-                  ],
+                      for (final device in outlet)
+                        _DeviceTile(
+                          device: device,
+                          onRevoke:
+                              offline ||
+                                  token.asData == null ||
+                                  (token.value != null &&
+                                      (deviceId == null ||
+                                          device.id == deviceId))
+                              ? null
+                              : () => _revoke(context, ref, device),
+                        ),
+                    ],
                 ],
               );
             },
@@ -223,32 +283,6 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     }
   }
 
-  Future<void> _unlock(
-    BuildContext context,
-    WidgetRef ref,
-    RegisteredDevice device,
-  ) async {
-    final password = await askDeviceInput(
-      context,
-      title: 'Buka blokir ${device.name}',
-      action: 'Buka blokir',
-      password: true,
-    );
-    if (password == null || !context.mounted) return;
-    try {
-      await ref
-          .read(deviceServiceProvider)
-          .unlockDevice(device.id, password: password);
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${device.name} dibuka.')));
-      }
-    } catch (error) {
-      if (context.mounted) _showError(context, error);
-    }
-  }
-
   void _showError(BuildContext context, Object error) {
     final text = switch (error) {
       PostgrestException(code: '23505') => 'Nama perangkat sudah dipakai.',
@@ -261,42 +295,68 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
 }
 
 class _DeviceTile extends StatelessWidget {
-  const _DeviceTile({
-    required this.device,
-    required this.onRevoke,
-    required this.onUnlock,
-  });
+  const _DeviceTile({required this.device, required this.onRevoke});
 
   final RegisteredDevice device;
   final VoidCallback? onRevoke;
-  final VoidCallback? onUnlock;
 
   @override
   Widget build(BuildContext context) {
     final used = device.lastUsedAt == null
         ? 'Belum pernah dipakai'
         : 'Terakhir dipakai ${AppDateFormat.dateTimeShort.format(device.lastUsedAt!)}';
+    final outletName = device.storeName?.trim() ?? '';
 
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.devices_other_rounded),
-      title: Text(device.name),
-      subtitle: Text(used),
-      trailing: PopupMenuButton<String>(
-        enabled: onRevoke != null || onUnlock != null,
-        onSelected: (value) {
-          if (value == 'revoke') onRevoke?.call();
-          if (value == 'unlock') onUnlock?.call();
-        },
-        itemBuilder: (_) => [
-          if (onUnlock != null)
-            const PopupMenuItem(value: 'unlock', child: Text('Buka blokir')),
-          if (onRevoke != null)
-            const PopupMenuItem(
-              value: 'revoke',
-              child: Text('Cabut perangkat'),
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppTheme.spacingSm),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: const Icon(Icons.devices_other_rounded),
+        title: Text(
+          device.name,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (outletName.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Outlet: $outletName',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            const SizedBox(height: 2),
+            Text(
+              used,
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
-        ],
+          ],
+        ),
+        trailing: PopupMenuButton<String>(
+          enabled: onRevoke != null,
+          tooltip: 'Aksi ${device.name}',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          style: IconButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            visualDensity: VisualDensity.standard,
+          ),
+          onSelected: (value) {
+            if (value == 'revoke') onRevoke?.call();
+          },
+          itemBuilder: (_) => [
+            if (onRevoke != null)
+              const PopupMenuItem(
+                value: 'revoke',
+                child: Text('Cabut perangkat'),
+              ),
+          ],
+        ),
       ),
     );
   }
