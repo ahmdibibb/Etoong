@@ -6,6 +6,7 @@ import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/outlet_change_notice.dart';
 
 class PrinterSettingsSheet extends ConsumerStatefulWidget {
   const PrinterSettingsSheet({super.key});
@@ -83,18 +84,20 @@ class _PrinterSettingsSheetState extends ConsumerState<PrinterSettingsSheet> {
 
   void _savePrinter() {
     if (_selectedDevice != null) {
+      final messenger = ScaffoldMessenger.of(context);
       ref
           .read(settingsProvider.notifier)
           .updatePrinter(_selectedDevice!.address, _selectedDevice!.name);
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
+      showOutletChangeNotice(
+        context,
+        ref,
+        'printer thermal',
+        fallbackMessage:
             'Printer ${_selectedDevice!.name ?? "Thermal"} berhasil disimpan!',
-          ),
-          backgroundColor: const Color(0xFF10B981),
-          behavior: SnackBarBehavior.floating,
-        ),
+        backgroundColor: const Color(0xFF10B981),
+        behavior: SnackBarBehavior.floating,
+        messenger: messenger,
       );
     }
   }

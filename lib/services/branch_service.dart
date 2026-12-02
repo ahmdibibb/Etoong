@@ -113,4 +113,15 @@ class BranchService {
       },
     );
   }
+
+  Future<String> updateOrganizationProfile({
+    required String organizationId,
+    required String name,
+  }) async {
+    final response = await _client.rpc(
+      'update_organization_profile',
+      params: {'p_organization_id': organizationId, 'p_name': name},
+    );
+    return (response as Map)['name'] as String? ?? name;
+  }
 }

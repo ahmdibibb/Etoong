@@ -2,42 +2,59 @@ import 'package:flutter/material.dart';
 
 class SettingGroupCard extends StatelessWidget {
   final String title;
+  final String? subtitle;
   final List<Widget> children;
   final Widget? trailing;
 
   const SettingGroupCard({
     super.key,
     required this.title,
+    this.subtitle,
     required this.children,
     this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
+    final description = subtitle?.trim() ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Flexible + ellipsis: judul bagian tidak mendorong badge keluar
-              // layar pada text scale 2.0.
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF475569),
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  description,
                   style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
                     color: Color(0xFF475569),
-                    letterSpacing: 0.3,
+                    height: 1.35,
                   ),
                 ),
-              ),
-              ?trailing,
+              ],
             ],
           ),
         ),

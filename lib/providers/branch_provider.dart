@@ -169,6 +169,20 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
     });
   }
 
+  Future<String?> updateOrganizationProfile({
+    required String organizationId,
+    required String name,
+  }) async {
+    return _mutateBranch(() async {
+      await ref
+          .read(branchServiceProvider)
+          .updateOrganizationProfile(
+            organizationId: organizationId,
+            name: name,
+          );
+    });
+  }
+
   Future<String?> _mutateBranch(Future<void> Function() mutation) async {
     try {
       await mutation();

@@ -7,8 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../config/app_access.dart';
 import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
+import '../../models/branch.dart';
 import '../../models/profile.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/branch_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/workspace_provider.dart';
@@ -268,6 +270,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final profileAsync = ref.watch(profileProvider);
+    final branchesAsync = ref.watch(branchesProvider);
     final isTablet = context.isTablet;
     final showEmailAccess = ref.watch(hasEmailMembersProvider);
     final role = ref.watch(currentRoleProvider);
@@ -280,6 +283,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       readWorkspace: () => ref.watch(workspaceProvider),
     );
     final inPusat = isOwner && workspace == OwnerWorkspace.pusat;
+    final offline = ref.watch(isOfflineProvider);
+    final branches = branchesAsync.asData?.value ?? const <Branch>[];
+    final currentBranch =
+        branches.where((b) => b.isCurrent).firstOrNull ?? branches.firstOrNull;
+    final organizationId = currentBranch?.organizationId;
+    final organizationName = currentBranch?.organizationName.trim() ?? '';
+    final outletName = ref.watch(activeBranchNameProvider).trim();
 
     const bgColor = Color(0xFFF7F9FB);
 
@@ -364,10 +374,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
     ];
 
+    String sectionTitle(String base) =>
+        !inPusat && outletName.isNotEmpty ? '$base · $outletName' : base;
+
+    final sectionProfilUsaha = inPusat
+        ? SettingGroupCard(
+            title: 'PROFIL USAHA',
+            subtitle: 'Atur identitas usaha yang berlaku untuk semua outlet.',
+            children: [
+              SettingItemTile(
+                icon: Icons.business_rounded,
+                title: 'Nama usaha',
+                subtitle: organizationName.isNotEmpty
+                    ? organizationName
+                    : (branchesAsync.isLoading
+                          ? 'Memuat nama usaha...'
+                          : 'Atur nama usaha Anda'),
+                showDivider: false,
+                onTap: () {
+                  if (offline) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Sambungkan internet untuk mengubah nama usaha.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  if (organizationId == null || organizationId.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Profil usaha belum tersedia.'),
+                      ),
+                    );
+                    return;
+                  }
+                  _editOrganizationProfile(
+                    context,
+                    organizationId: organizationId,
+                    currentName: organizationName,
+                  );
+                },
+              ),
+            ],
+          )
+        : null;
+
     final sectionOperasionalToko = operationalChildren.isEmpty
         ? null
         : SettingGroupCard(
-            title: 'OPERASIONAL TOKO',
+            title: sectionTitle('OPERASIONAL TOKO'),
+            subtitle:
+                'Atur profil outlet, rekening transfer, pajak, dan format struk.',
             children: operationalChildren,
           );
 
@@ -414,7 +473,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sectionPerangkat = deviceChildren.isEmpty
         ? null
         : SettingGroupCard(
-            title: 'PERANGKAT & HARDWARE',
+            title: sectionTitle('PERANGKAT KASIR'),
+            subtitle:
+                'Atur register kasir, laci perangkat ini, dan printer thermal.',
             children: deviceChildren,
           );
 
@@ -426,6 +487,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: Icons.people_outline_rounded,
           title: 'Karyawan',
           subtitle: 'Tambah karyawan tanpa email, atur peran dan cabang',
+          showDivider: (showEmailAccess && (inPusat || !isOwner)) ||
+              (!inPusat && canManageTeam),
           onTap: () => context.push('/settings/karyawan'),
         ),
       if (canManageTeam && showEmailAccess && (inPusat || !isOwner))
@@ -438,15 +501,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             textColor: const Color(0xFF1D4ED8),
             bgColor: const Color(0xFFDBEAFE),
           ),
+          showDivider: !inPusat && canManageTeam,
           onTap: () => context.push('/access'),
-        ),
-      if (inPusat && canStoreSettings)
-        SettingItemTile(
-          icon: Icons.devices_other_rounded,
-          title: 'Perangkat & kode pasang',
-          subtitle: 'Daftar perangkat kasir, kode pasang, dan kunci otomatis',
-          showDivider: false,
-          onTap: () => context.push('/settings/perangkat'),
         ),
       if (!inPusat && canManageTeam)
         SettingItemTile(
@@ -460,11 +516,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final sectionTim = timChildren.isEmpty
         ? null
-        : SettingGroupCard(title: 'TIM & HAK AKSES', children: timChildren);
+        : SettingGroupCard(
+            title: inPusat
+                ? 'TIM & HAK AKSES'
+                : sectionTitle('TIM & PRESENSI'),
+            subtitle: inPusat
+                ? 'Kelola karyawan dan akses masuk tim Anda.'
+                : 'Kelola tim outlet dan pantau presensi karyawan.',
+            children: timChildren,
+          );
+
+    final sectionPerangkatPusat = (inPusat && canStoreSettings)
+        ? SettingGroupCard(
+            title: 'PERANGKAT',
+            subtitle: 'Kelola perangkat kasir aktif dan kode pasang outlet.',
+            children: [
+              SettingItemTile(
+                icon: Icons.devices_other_rounded,
+                title: 'Perangkat & kode pasang',
+                subtitle: 'Daftar perangkat kasir dan kode pasang outlet',
+                showDivider: false,
+                onTap: () => context.push('/settings/perangkat'),
+              ),
+            ],
+          )
+        : null;
 
     // ─── SECTION 4: Akun & Sesi ───
     final sectionAkun = SettingGroupCard(
-      title: 'AKUN & SESI KASIR',
+      title: 'AKUN & SESI',
+      subtitle: 'Lihat profil akun serta ubah atau pulihkan PIN Anda.',
       children: [
         profileAsync.when(
           data: (profile) => SettingItemTile(
@@ -523,6 +604,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: Icons.help_outline_rounded,
           title: 'Lupa PIN',
           subtitle: 'Pulihkan PIN dengan kata sandi akun',
+          showDivider: false,
           onTap: () => showForgotPinSheet(context),
         ),
       ],
@@ -557,8 +639,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         const SizedBox(width: 14),
                         Expanded(
                           child: Text(
-                            'Pengaturan',
-                            maxLines: 1,
+                            !inPusat && outletName.isNotEmpty
+                                ? 'Pengaturan · $outletName'
+                                : 'Pengaturan',
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: isTablet ? 26 : 24,
@@ -575,12 +659,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     // Content Layout: Adaptive 2-Columns on Wide Tablet, 1 Column on Mobile / Narrow Tablet
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final leftSections = [sectionOperasionalToko];
-                        final rightSections = [
-                          sectionPerangkat,
-                          sectionTim,
-                          sectionAkun,
-                        ];
+                        final leftSections = inPusat
+                            ? [sectionProfilUsaha, sectionTim]
+                            : [sectionOperasionalToko];
+                        final rightSections = inPusat
+                            ? [sectionPerangkatPusat, sectionAkun]
+                            : [sectionPerangkat, sectionTim, sectionAkun];
                         final canUseTwoColumns =
                             isTablet &&
                             constraints.maxWidth >= 720 &&
@@ -590,13 +674,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Left Column: Operasional Toko
                               Expanded(
                                 flex: 11,
                                 child: _stackSections(leftSections),
                               ),
                               const SizedBox(width: 24),
-                              // Right Column: Hardware, Tim, Akun
                               Expanded(
                                 flex: 10,
                                 child: _stackSections(rightSections),
@@ -674,6 +756,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _editOrganizationProfile(
+    BuildContext context, {
+    required String organizationId,
+    required String currentName,
+  }) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _OrganizationProfileDialog(
+        initialName: currentName,
+        onSave: (name) => ref
+            .read(branchesProvider.notifier)
+            .updateOrganizationProfile(
+              organizationId: organizationId,
+              name: name,
+            ),
+      ),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nama usaha berhasil diperbarui.')),
+      );
+    }
+  }
+
   Widget _buildPrinterStatusBadge(String? printerName) {
     final hasConfiguration = printerName != null && printerName.isNotEmpty;
     return Container(
@@ -716,6 +822,99 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _OrganizationProfileDialog extends StatefulWidget {
+  const _OrganizationProfileDialog({
+    required this.initialName,
+    required this.onSave,
+  });
+
+  final String initialName;
+  final Future<String?> Function(String name) onSave;
+
+  @override
+  State<_OrganizationProfileDialog> createState() =>
+      _OrganizationProfileDialogState();
+}
+
+class _OrganizationProfileDialogState
+    extends State<_OrganizationProfileDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.initialName,
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await widget.onSave(_nameController.text.trim());
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Ubah nama usaha'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppTheme.kMaxModalWidth),
+        child: Form(
+          key: _formKey,
+          child: TextFormField(
+            controller: _nameController,
+            autofocus: true,
+            readOnly: _saving,
+            textInputAction: TextInputAction.done,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: 'Nama usaha',
+              errorText: _error,
+              errorMaxLines: 4,
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onFieldSubmitted: (_) => _submit(),
+            validator: (value) => (value?.trim().isEmpty ?? true)
+                ? 'Nama usaha wajib diisi.'
+                : null,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Menyimpan' : 'Simpan'),
+        ),
+      ],
     );
   }
 }

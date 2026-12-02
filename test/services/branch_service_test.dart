@@ -95,6 +95,21 @@ void main() {
     );
   }
 
+  test('updateOrganizationProfile memanggil RPC update_organization_profile', () async {
+    final service = _service(
+      {'id': 'org-1', 'name': 'Kopi Baru'},
+      rpc: 'update_organization_profile',
+      params: {'p_organization_id': 'org-1', 'p_name': 'Kopi Baru'},
+    );
+    expect(
+      await service.updateOrganizationProfile(
+        organizationId: 'org-1',
+        name: 'Kopi Baru',
+      ),
+      'Kopi Baru',
+    );
+  });
+
   test('galat wizard singkat dan tidak meneruskan detail teknis', () {
     expect(
       branchWizardErrorMessage(
