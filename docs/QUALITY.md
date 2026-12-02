@@ -2801,3 +2801,38 @@ push Git belum dijalankan. [Bukti Fase B](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b6-s
 | [`outlet_workspace_banner_layout_test.dart`](../test/layout/outlet_workspace_banner_layout_test.dart) (pita `OwnerOutletBanner` + dialog *"Masuk ke outlet [nama]?"* nama panjang) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 9/9 lulus |
 | [`main_context_header_layout_test.dart`](../test/layout/main_context_header_layout_test.dart) (semua layar utama, header, pita outlet & `/branches`) | `360×800`, `800×360`, `800×1280`, `1280×800` × `1.0/1.5/2.0` | 91/91 lulus |
 | [`r2_business_overview_and_header_layout_test.dart`](../test/layout/r2_business_overview_and_header_layout_test.dart) (Ringkasan Usaha & header tanpa tombol ganda) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 18/18 lulus |
+
+### Tampilan Pemilik Fase 2 (lokal saja)
+
+Baseline pada `b795d8e`, working tree bersih, `master` sembilan commit di depan `origin/master`. Tiga commit awal: `b795d8e` (plan Fase 1), `8f3efee` (guard workspace/cabang), `e3d50d0` (menu pusat tanpa aksi kasir). Baseline hosted `20261206000000` berasal dari dokumen review.
+
+| Gate | Baseline | Fase 2 |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` | 2.211 lulus, 18 dilewati, 0 gagal | 2.246 lulus, 18 dilewati, 0 gagal |
+| `npm test` (Git Bash) | Gate Flutter dijalankan langsung | Exit 0; redaction guard lulus |
+| `test:pglite` | 658/658 | 665/665 |
+| `test:functions` | 95/95 | 95/95 |
+| `build:fresh` | 60 sumber, 43 tabel, 223 nama fungsi | 61 sumber, 43 tabel, 228 nama fungsi |
+| `smoke:fresh` | Lulus | Lulus |
+| `node --check` skrip smoke hosted | Tidak ada perubahan saat baseline | Lulus; skrip tidak dijalankan |
+| `git diff --check` terhadap baseline | Exit 0 | Exit 0 |
+
+| Task | Bukti merah ke hijau | Skill |
+|---|---|---|
+| M1–M7 | Sebelum migration, binding dan absensi tidak menghasilkan log, ketiga RPC belum ada, dan ACL belum bisa diperiksa. Tes penelusuran kode laci juga merah untuk log lama tanpa `register_id`, lalu hijau dengan relasi shift dari outlet yang sama. Suite baru 7/7; gate PGlite penuh 665/665. `migration_integrity.test.mjs` diperbarui karena rantai resmi bertambah satu migration. | `brainstorming`, `ponytail`, `antislop` mode 1 |
+| F2-1 | Tes filter merah: `get_financial_report` tidak dipanggil. Setelah implementasi, tes membuktikan rentang WIB, jumlah ember, nilai negatif, lima log, dan navigasi. Layout awal HP skala 2.0 overflow 31 px di header log; judul dan tautan kini membungkus. Tes lama disesuaikan dari 10 menjadi 5 log dan diperluas dengan fixture 2 dan 7 outlet. | `brainstorming`, `ponytail`, `antislop` mode 1, `ui-ux-pro-max` |
+| F2-2 | Tes awal gagal karena Outlet dan legenda tidak tampil. Regresi tambahan merah saat detail shift terbuka menampilkan “Uang dihitung” nol palsu, pengeluaran historis berlabel “hari ini”, dan tombol ekspor hanya 44 dp; semuanya hijau setelah perbaikan. Tes sheet lama memakai state outlet bersama, tes grafik lama mengganti ekspektasi rata-rata dengan dua deret server, dan tes tile lama memakai DTO riwayat baru. Widget test memeriksa pilihan, kursor, konfirmasi pindah dan detail. | `brainstorming`, `ponytail`, `antislop` mode 1, `ui-ux-pro-max` |
+| F2-3 | Sebelum perubahan, aksi baru berlabel `Aktivitas sistem`, anggota cabang tanpa log belum muncul dan audit keluar belum dipanggil. Regresi tambahan membuktikan keluar tetap berjalan jika pemicu UI hilang saat RPC tertunda. Tes lama diperbarui untuk kalimat bersama dan fallback aman tanpa JSON mentah. | `brainstorming`, `ponytail`, `antislop` mode 1, `ui-ux-pro-max` |
+
+**Matriks yang diminta:** HP `360×800`, tablet `1024×720` dan `1280×800`, masing-masing pada skala teks `1.0`, `1.5`, `2.0`. Tes widget di bawah memeriksa target sentuh ≥48 dp pada kontrol yang diuji dan tidak melaporkan overflow.
+
+| Layar | Bukti |
+|---|---|
+| Ringkasan Usaha | [`r2_business_overview_and_header_layout_test.dart`](../test/layout/r2_business_overview_and_header_layout_test.dart): 27/27, termasuk 18 kombinasi grid 2 dan 7 outlet (nama panjang) dan 9 kasus header outlet. |
+| Laporan | [`report_screen_layout_test.dart`](../test/layout/report_screen_layout_test.dart): 18 kombinasi layar, pemilih outlet, sheet filter, grafik per jam, tile riwayat, konfirmasi dan detail. [`signed_sales_charts_layout_test.dart`](../test/layout/signed_sales_charts_layout_test.dart): 9 kombinasi grafik multi-hari bertanda. [`report_dimension_filter_test.dart`](../test/screens/reports/report_dimension_filter_test.dart): 5 kasus sheet dan sinkronisasi. |
+| Log Aktivitas | [`activity_log_layout_test.dart`](../test/layout/activity_log_layout_test.dart): 45/45, meliputi daftar dengan nama panjang, sheet cabang/orang, kosong, galat, luring, dan filter Lainnya. |
+
+**Arah UI:** tetap memakai bahasa visual operasional Etoong dari Fase 1: tenang, ritme bervariasi sesuai data, tanpa gerak dekoratif (ENERGY 1 / RHYTHM 2 / MOTION 1). Grid outlet memudahkan perbandingan dan berubah menjadi satu kolom pada HP dengan teks besar. Warna grafik bermakna: hijau pemasukan **7,13:1**, merah pengeluaran **6,47:1** terhadap putih; label dan garis putus-putus membedakan deret tanpa bergantung pada warna. Ikon yang dipertahankan berasal dari navigasi dan kategori operasional yang sudah dikenal.
+
+Validasi interaksi melalui Flutter widget test: filter KPI dan tren mengubah permintaan; Masuk outlet membuka konfirmasi; Lihat semua membuka Log Aktivitas; Outlet utama dan sheet berbagi pilihan; Muat lagi membawa kursor lengkap; detail outlet lain dibuka setelah konfirmasi; menu cabang/orang menyaring anggota; Keluar Kasir tetap keluar saat audit gagal, luring atau habis waktu. Belum ada verifikasi perangkat nyata, keyboard fisik, printer, atau Fase B hosted.

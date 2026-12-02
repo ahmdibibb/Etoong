@@ -694,7 +694,7 @@ Lihat [paket review L4](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md).
 
 ### Struktur per peran (R1–R4, Fase A lokal, 1 Desember 2026)
 
-`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql` terverifikasi lokal di Fase A (belum di-push ke `Etoong Dev`):
+`20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql` terverifikasi lokal di Fase A dan diterapkan ke `Etoong Dev` pada 2 Desember 2026 (lihat bukti Fase B pada paket review):
 
 - `private_device_employees(p_device_id)`: mengecualikan anggota/pemilik yang `private_store_role_of(store, user) = 'owner'` (termasuk `stores.owner_id`, `organization_members owner/admin`, dan `store_members owner`). Signature dan 6 kolom keluaran tetap.
 - `private_device_login_subject(p_device_id, p_user_id)`: mengembalikan `eligible = FALSE` bila peran pengguna pada cabang perangkat adalah `'owner'`, sehingga `device-login` dan `private_device_align_store` menolak seragam tanpa membocorkan status Pemilik.
@@ -703,6 +703,21 @@ Lihat [paket review L4](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md).
 - Edge `create-employee`: menolak peran `'staff'` di `allowedRoles` (hanya `manager`, `cashier`, `warehouse`). `link_employee_account` serta seed `store_role_permissions` `'staff'` tetap utuh sementara sesuai K50.
 
 Lihat [paket review `db push`](ROLE_WORKSPACES_DB_PUSH_REVIEW.md).
+
+### Pemantauan Pemilik dan laporan laci (Fase 2, lokal)
+
+[`20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql`](../supabase/migrations/20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql) menambah objek berikut. Fungsi memakai `SECURITY DEFINER` dan `search_path = pg_catalog, public`; kedua fungsi trigger tidak dapat dieksekusi peran API, dan ketiga RPC baru hanya untuk `authenticated`. RPC memeriksa `private_assert_session_active()`.
+
+| Objek | Kontrak |
+|---|---|
+| `private_log_device_login()` / `log_device_login` | `AFTER INSERT` pada `registered_device_sessions`: `employee.device_login`, outlet dan nama perangkat, aktor `NEW.user_id`. Kesalahan tulis log memberi peringatan tanpa menggagalkan binding. |
+| `private_log_attendance()` / `log_attendance_clock_in`, `log_attendance_clock_out` | `AFTER INSERT` dan `AFTER UPDATE` hanya saat `clock_out` berubah dari NULL ke nilai. Aksi `attendance.clocked_in` / `attendance.clocked_out`, aktor pengguna karyawan atau `auth.uid()`, tanpa detail. Kesalahan log tidak membatalkan absensi. |
+| `log_cashier_exit()` | Hanya mencatat `employee.cashier_exit` dari JWT dengan sesi perangkat aktif milik pemanggil. `security_rate_limits` menerima `cashier_exit`; batas tetap 30 per pengguna per jam, kelebihan diabaikan. |
+| `list_cash_shift_reports(uuid[], date, date, timestamptz, uuid, integer)` | Cakupan `list_open_shifts` (`reports.view` atau `shift.manage`). Tanggal buka WIB dalam rentang, ditambah shift terbuka lama bila rentang memuat hari ini. Urutan `opened_at DESC, id DESC`, pasangan kursor wajib lengkap (`22023`), bawaan 30 dan batas `1..100`. Nama tanpa `@`; nominal dari kolom server, termasuk snapshot kas shift tertutup. |
+| `list_product_category_usage()` | Kategori organisasi × outlet aktif yang dapat dilihat melalui `products.manage`, `reports.view`, atau `inventory.view`. Mengembalikan hitungan aktif/total, termasuk kategori tanpa produk dan grup `category_id = NULL`. |
+| `list_activity_log(...)` | Signature, izin, dan paginasi tetap. `detail.register_code` berasal dari sumber register/shift tepercaya di outlet yang sama. |
+
+Lihat [paket review Fase B](OWNER_MONITORING_LOGS_AND_SHIFT_REPORTS_DB_PUSH_REVIEW.md).
 
 ## Backup dan recovery
 
