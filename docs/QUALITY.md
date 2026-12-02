@@ -2730,10 +2730,14 @@ perangkat Pemilik aktif. [Perintah dan hasil](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#
 cocok; dry-run hanya memuat `20261206000000`. Push migration exit 0.
 Verifikasi: 45 migration, terakhir `20261206000000`, 43 tabel/222 nama fungsi
 publik, ACL keenam RPC sesuai, dan sesi perangkat Pemilik aktif turun dari
-1 menjadi 0. Deploy `create-employee` berhenti di B5: CLI mode agent meminta
-`--yes`. Setelah gagal, tujuh Edge Function tetap sama (`create-employee`
-v3, `ACTIVE`, `verify_jwt=false`). Smoke, regresi, rekonsiliasi, build 6, dan
-uji perangkat belum dijalankan. [Bukti backup dan deploy](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b2b4-backup-dry-run-dan-penerapan-migration).
+1 menjadi 0. `create-employee` dideploy ulang menjadi **v4**, `ACTIVE`,
+`verify_jwt=false`; enam fungsi lain tidak berubah. B6 lulus `open-shifts`,
+`pk06c`, `shared-register-shift`, `h2` 7/7, `h3` 6/6, `h1` 7/7, `pk06a`,
+dan `employee-profile-details`; berhenti di `employee-multi-branch-access`
+butir g (`Login serentak gagal: HTTP 500/200`, dua kali). Rekonsiliasi
+baca-saja: 45 migration; toko QA permanen dan Pemilik utuh; 0 toko/organisasi/
+karyawan QA sementara. Build 6, sisa smoke, dan uji perangkat belum dijalankan.
+[Bukti Fase B](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b6-smoke-hosted-berurutan-terhenti-di-employee-multi-branch-access).
 
 | Task | Ringkasan perubahan dan bukti | Skill |
 |---|---|---|

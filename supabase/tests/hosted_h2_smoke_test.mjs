@@ -95,7 +95,7 @@ function ok(result, label) {
 const admin = (path, options = {}) => request(path, { ...options, key: service, jwt: service });
 const post = (path, body, jwt) => request(path, { method: 'POST', body, jwt });
 const rpc = (jwt, name, body) => post(`/rest/v1/rpc/${name}`, body, jwt);
-const edge = (name, body) => post(`/functions/v1/${name}`, body);
+const edge = (name, body, jwt) => post(`/functions/v1/${name}`, body, jwt);
 const eq = (value) => `eq.${value}`;
 const table = (name, filters) => `/rest/v1/${name}?${new URLSearchParams(filters)}`;
 const nameFor = (slot) => `${manifest.runId}_${slot}`;
@@ -270,8 +270,13 @@ async function run() {
       store_id: owner.fixture.id, employee_id: empId, full_name: 'Kasir QA H2',
       role: 'cashier', branch_ids: [owner.fixture.id],
     }, jwt), 'create-employee QA H2');
-    const cashierUid = empRes?.employee?.user_id;
+    const cashierEmpId = empRes?.employee?.employee_id;
+    requireThat(uuid.test(String(cashierEmpId)), 'employee_id Kasir H2 tidak valid.');
+    const [cashier] = sqlRows(`SELECT user_id FROM public.employees WHERE id = '${cashierEmpId}'::uuid;`);
+    const cashierUid = cashier?.user_id;
     requireThat(uuid.test(String(cashierUid)), 'user_id Kasir H2 tidak valid.');
+    owner.fixture.employees = [{ id: cashierEmpId, user_id: cashierUid }];
+    save();
     const users = ok(await edge('device-employees', { device_token: device.token }), 'daftar nama');
     requireThat(!users?.employees?.some((row) => row.employee_id === owner.fixture.id),
       'Pemilik tidak boleh tampil pada roster perangkat (K46).');
@@ -329,24 +334,29 @@ async function verifyFixture(fixture) {
     (auth || (!stores.length && !org && !profile)), 'Ada toko, usaha, atau profil di luar fixture.');
 
   const storeScope = { store_id: eq(id) };
+  const allowedUsers = new Set([id, ...(fixture.employees ?? []).map((row) => row.user_id)]);
   const devices = await lookup('registered_devices', storeScope, 'id,created_by');
   requireThat(devices.every((row) => row.created_by === id && fixture.devices.includes(row.id)),
     'Ada perangkat di luar manifest fixture.');
   for (const device of devices) {
     const sessions = await lookup('registered_device_sessions', { device_id: eq(device.id) }, 'user_id');
-    requireThat(sessions.every((row) => row.user_id === id), 'Ada sesi perangkat di luar fixture.');
+    requireThat(sessions.every((row) => allowedUsers.has(row.user_id)), 'Ada sesi perangkat di luar fixture.');
   }
   for (const [tableName, scope] of [
     ['store_members', storeScope],
     ['organization_members', { organization_id: eq(id) }],
   ]) {
-    requireThat((await lookup(tableName, scope, 'user_id')).every((row) => row.user_id === id),
+    requireThat((await lookup(tableName, scope, 'user_id')).every((row) => allowedUsers.has(row.user_id)),
       `Ada anggota di luar fixture pada ${tableName}.`);
   }
-  for (const tableName of ['cash_shifts', 'transactions', 'employee_branch_assignments']) {
+  for (const tableName of ['cash_shifts', 'transactions']) {
     requireThat((await lookup(tableName, storeScope, '*')).length === 0,
       `Cleanup dihentikan: ada data ${tableName} pada toko fixture.`);
   }
+  const allowedEmployees = new Set((fixture.employees ?? []).map((row) => row.id));
+  requireThat((await lookup('employee_branch_assignments', storeScope, 'employee_id'))
+    .every((row) => allowedEmployees.has(row.employee_id)),
+  'Cleanup dihentikan: ada penugasan cabang di luar fixture.');
   return auth ? { id, fixture } : null;
 }
 
@@ -401,6 +411,11 @@ async function cleanup() {
     }
     await remove('stores', { id: eq(id), owner_id: eq(id), organization_id: eq(id) });
     await remove('organizations', { id: eq(id), created_by: eq(id) });
+    for (const employee of fixture.employees ?? []) {
+      await deleteAuthUser(employee.user_id);
+      requireThat(sqlRows(`SELECT id FROM auth.users WHERE id = '${employee.user_id}'::uuid;`).length === 0,
+        'Akun Auth karyawan fixture masih tersisa setelah cleanup.');
+    }
     await deleteAuthUser(id);
 
     for (const name of requiredAfterStoreTables) {
@@ -431,10 +446,14 @@ try {
     new Set(manifest.fixtures.map((fixture) => fixture.slot)).size === manifest.fixtures.length &&
     manifest.fixtures.every((fixture) => slots.includes(fixture.slot) &&
       (fixture.id === null || uuid.test(fixture.id)) &&
-      Array.isArray(fixture.devices) && fixture.devices.every((id) => uuid.test(id))),
+      Array.isArray(fixture.devices) && fixture.devices.every((id) => uuid.test(id)) &&
+      (fixture.employees === undefined ||
+        (Array.isArray(fixture.employees) && fixture.employees.every((row) =>
+          uuid.test(row.id) && uuid.test(row.user_id))))),
   'Manifest bukan fixture H2 Etoong Dev.');
   await (mode === 'cleanup' ? cleanup() : run());
 } catch (error) {
+  if (process.env.DEBUG_SMOKE) console.error(error);
   console.error(`STOP ${step}: ${error instanceof SmokeFailure ? error.message : 'galat lokal atau jaringan'}.`);
   if (manifest?.project === project && existsSync(file)) console.error(`Periksa manifest: ${file}`);
   process.exitCode = 1;

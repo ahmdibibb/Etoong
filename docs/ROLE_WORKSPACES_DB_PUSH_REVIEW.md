@@ -197,29 +197,82 @@ SELECT
   (SELECT jsonb_agg(to_jsonb(acl) ORDER BY signature) FROM acl) AS function_acl;
 ```
 
-### B5: deploy Edge ditolak CLI
+### B5: deploy Edge
 
 ```powershell
 supabase functions list --remote=yxqfxlcduvbfbfyrpvbg -o json
-supabase functions deploy create-employee --project-ref yxqfxlcduvbfbfyrpvbg --no-verify-jwt
-supabase db query --remote=yxqfxlcduvbfbfyrpvbg --read-only -o json 'SELECT count(*)::int AS migrations, max(version) AS latest FROM supabase_migrations.schema_migrations'
+supabase functions deploy create-employee --project-ref yxqfxlcduvbfbfyrpvbg --no-verify-jwt --yes
 supabase functions list --remote=yxqfxlcduvbfbfyrpvbg -o json
 ```
 
-Deploy exit 1, `HostedMutationConsentRequiredError`. CLI v3.0.0 membutuhkan
-konfirmasi `--yes` di mode agent dan melaporkan `Nothing was changed`.
-Deploy tidak diulang. Pemeriksaan baca-saja setelah penghentian: migration
-tetap 45 (`20261206000000`); semua Edge Function tetap `ACTIVE` dengan
-`verify_jwt=false` dan versi serta `updated_at` sama dengan baseline B5:
-`activate-employee` v1, `create-employee` v3, `deactivate-employee` v1,
-`device-employees` v4, `device-login` v2, `device-pair` v1, `migrate-employee` v2.
+Percobaan pertama tanpa `--yes` berhenti dengan
+`HostedMutationConsentRequiredError` dan `Nothing was changed`; PO menyetujui
+lanjutan. Deploy kedua exit 0: `Deployed Functions`. Bukti: tujuh fungsi
+terdaftar; `create-employee` naik dari v3 ke **v4**, `ACTIVE`, dan
+`verify_jwt=false`. Enam fungsi lain tidak berubah (`activate-employee` v1,
+`deactivate-employee` v1, `device-employees` v4, `device-login` v2,
+`device-pair` v1, `migrate-employee` v2).
+
+### B6: smoke hosted berurutan (terhenti di employee-multi-branch-access)
+
+```powershell
+$env:APPROVE_SMOKE_TULIS = '1'
+node supabase/tests/hosted_open_shifts_and_activity_log_smoke_test.mjs
+node supabase/tests/hosted_pk06c_smoke_test.mjs
+node supabase/tests/hosted_shared_register_shift_smoke_test.mjs
+node supabase/tests/hosted_h2_smoke_test.mjs run <manifest>
+node supabase/tests/hosted_h2_smoke_test.mjs cleanup <manifest>
+node supabase/tests/hosted_h3_smoke_test.mjs run <manifest>
+node supabase/tests/hosted_h3_smoke_test.mjs cleanup <manifest>
+node supabase/tests/hosted_h1_smoke_test.mjs run <manifest>
+node supabase/tests/hosted_pk06a_concurrency_test.mjs
+node supabase/tests/hosted_employee_profile_details_smoke_test.mjs
+node supabase/tests/hosted_employee_multi_branch_access_smoke_test.mjs
+```
+
+| Suite | Hasil |
+|---|---|
+| `open-shifts-activity-log` | Exit 0. Residu cleanup 0 untuk audit, auth, cabang, bucket, perangkat, sesi, karyawan, idempotensi, ledger, PIN, register, shift; `owner_restored=1`. |
+| `pk06c` | Exit 0. |
+| `shared-register-shift` | Exit 0, 9/9. Residu append-only sesuai rancangan: 8 ledger, 1 transaksi. |
+| `h2` | **7/7**, exit 0. Cleanup exit 0: 2 bucket IP baru dihapus, sembilan row count kembali ke baseline. |
+| `h3` | **6/6**, exit 0. Cleanup exit 0: sepuluh row count kembali ke baseline. |
+| `h1` | **7/7**, exit 0. Cleanup otomatis: fixture terhapus, row count kembali ke baseline. |
+| `pk06a` | Exit 0. |
+| `employee-profile-details` | Exit 0, a–i. Sisa cleanup seluruh metrik 0. |
+| `employee-multi-branch-access` | a–f dan h lulus; cleanup 0. **g gagal** dua kali berturut-turut: `Login serentak gagal: HTTP 500/200`. Residu audit cabang A 29, jatah rate limit terpakai 8–11. |
+
+**Perbaikan tes h2 (bukan perubahan produk):** helper `edge()` tidak meneruskan
+JWT sehingga `create-employee` dijawab 401; `create-employee` tidak
+mengembalikan `user_id` sehingga tes kini membacanya dari `employees`; manifest
+mencatat karyawan yang dibuat; cleanup mengizinkan sesi/keanggotaan/penugasan
+karyawan tersebut lalu menghapus akun Auth-nya. Sesudah perbaikan, h2 lulus
+dan cleanup mengembalikan baseline. Tidak ada perubahan Edge atau migration
+dari perbaikan ini.
+
+`employee-multi-branch-access` sebelumnya dicatat lulus pada 26 November.
+`device-login` hosted tetap v2 dan tidak diubah paket ini; migration
+`20261206000000` hanya menambah penolakan Pemilik pada subjek login. Kegagalan
+g adalah dua login bersamaan akun yang sama ke dua perangkat cabang yang sama:
+satu 200, satu 500, berulang. Ini bukan kegagalan izin 42501 dan bukan residu
+cleanup. B6 dihentikan sebelum `branch-wizard-catalog-copy`,
+`device-pairing-codes`, putaran kedua `open-shifts-activity-log`, dan `pk04a`.
+
+### B7: rekonsiliasi baca-saja setelah B6
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `schema_migrations` | 45, terakhir `20261206000000`. |
+| Toko permanen `QA Laci Bersama` | 1, aktif, `onboarding_state='ready'`, Pemilik utuh. |
+| Profil di toko permanen | 5: 1 Pemilik + 4 karyawan QA (`Kasir A`, `Kasir B`, `Staf`, `Gudang`). |
+| Toko/organisasi/karyawan QA sementara | 0/0/0. |
+| Profil bernama `QA ...` di luar toko permanen | 8 (tanpa toko/organisasi sementara yang tersisa). |
+| `employee-multi-branch-access` cleanup | Seluruh metrik 0: assignments, auth users, bindings, branch, branch bindings, branch devices, employees, members, pin proofs, sessions. |
 
 ### B6–B8 dan build
 
-B6 dan B7 belum dijalankan. Tidak ada fixture baru dari percobaan ini;
-rekonsiliasi pasca-smoke belum dilakukan. B8 mencatat status parsial:
-migration terpasang, Edge belum dideploy, dan belum diuji di perangkat.
-Build 6, instalasi, dan push Git belum dijalankan.
+B6 terhenti di `employee-multi-branch-access` butir g. B8 mencatat status ini;
+build 6, instalasi, dan push Git belum dijalankan. Sisa suite belum dijalankan.
 
 ### Rencana smoke hosted dan regresi berurutan (belum dijalankan)
 
