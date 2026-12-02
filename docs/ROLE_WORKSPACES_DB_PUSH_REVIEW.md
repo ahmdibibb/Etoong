@@ -41,7 +41,9 @@ Fase A mencakup C1–C5 dan D1–D3. Koreksi D1 menambah bagian 5 di migration y
 2. **Deploy Edge Function `create-employee`** (dan verifikasi penolakan `'staff'` serta pesan seragam `device-login`).
 3. **Build dan rilis aplikasi Flutter** yang memuat R1–R4.
 
-## Bukti Fase B: terhenti di B1 (2 Desember 2026)
+## Bukti Fase B (2 Desember 2026)
+
+### Percobaan awal B1
 
 PO memberi persetujuan di percakapan. Preflight baca-saja ke `yxqfxlcduvbfbfyrpvbg`
 gagal dengan HTTP 400 / SQLSTATE `42501`: `permission denied for function
@@ -79,34 +81,147 @@ SELECT
   has_function_privilege(current_user, 'public.private_store_role_of(uuid,uuid)', 'EXECUTE') AS can_execute_role_helper;
 ```
 
-B2–B7 belum dijalankan: belum ada backup, dry-run, push migration, deploy,
-smoke, regresi, atau rekonsiliasi. Tidak ada fixture baru dari paket ini.
+Pada percobaan pertama, pekerjaan berhenti sebelum B2.
+
+### Lanjutan: predikat sesi Pemilik
+
+PO menyetujui baseline `master` dan `origin/master` di `e42ec0a` serta
+kelanjutan Fase B ke `yxqfxlcduvbfbfyrpvbg`.
+Hitungan hanya membaca sesi yang belum dicabut. Cabang perangkat harus aktif,
+dan pengguna memenuhi salah satu kondisi: `stores.owner_id`, anggota organisasi
+aktif berperan `owner`/`admin`, atau anggota cabang aktif berperan `owner`.
+Kasus `B1` di `phase2_32_owner_off_outlet_devices_and_business_overview.test.mjs`
+membandingkan predikat dengan `private_store_role_of` pada 12 pasangan sesi.
+Empat pasangan di cabang aktif cocok sebagai Pemilik. Manajer, Kasir, semua
+pasangan di cabang nonaktif, dan sesi yang sudah dicabut tidak dihitung.
+PGlite lulus 658/658 (baseline 657/657). SHA-256 migration tetap sama.
+
+**B1 lulus:** `supabase db query --remote=yxqfxlcduvbfbfyrpvbg --read-only -o json $q`
+dengan kueri di bawah. Hasil: 44 migration, terakhir `20261205000000`, 43 tabel,
+221 nama fungsi publik, `get_business_overview(integer)` belum ada,
+`list_devices()` lama ada, dan 1 sesi perangkat Pemilik aktif. Baseline
+`QA Laci Bersama`: 1 toko, 4 profil, dan 1 profil Pemilik di toko tersebut.
+
+```sql
+SELECT
+  (SELECT count(*)::int FROM supabase_migrations.schema_migrations) AS migrations,
+  (SELECT max(version) FROM supabase_migrations.schema_migrations) AS latest,
+  (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public') AS public_tables,
+  (SELECT count(DISTINCT proname)::int FROM pg_proc WHERE pronamespace = 'public'::regnamespace) AS public_function_names,
+  to_regprocedure('public.get_business_overview(integer)') IS NOT NULL AS overview_exists,
+  to_regprocedure('public.list_devices()') IS NOT NULL AS old_list_devices_exists,
+  (SELECT count(*)::int
+   FROM public.registered_device_sessions rds
+   JOIN public.registered_devices d ON d.id = rds.device_id
+   JOIN public.stores s ON s.id = d.store_id
+   WHERE rds.revoked_at IS NULL AND s.is_active AND (
+     s.owner_id = rds.user_id
+     OR EXISTS (
+       SELECT 1 FROM public.organization_members om
+       WHERE om.organization_id = s.organization_id AND om.user_id = rds.user_id
+         AND om.is_active AND om.role IN ('owner', 'admin')
+     )
+     OR EXISTS (
+       SELECT 1 FROM public.store_members sm
+       WHERE sm.store_id = s.id AND sm.user_id = rds.user_id
+         AND sm.is_active AND sm.role = 'owner'
+     )
+   )) AS active_owner_device_sessions,
+  (SELECT count(*)::int FROM public.stores WHERE name = 'QA Laci Bersama') AS permanent_qa_stores,
+  (SELECT count(*)::int FROM public.profiles p JOIN public.stores s ON s.id = p.store_id WHERE s.name = 'QA Laci Bersama') AS permanent_qa_profiles,
+  (SELECT count(*)::int FROM public.profiles p JOIN public.stores s ON s.id = p.store_id AND s.owner_id = p.id WHERE s.name = 'QA Laci Bersama') AS permanent_qa_owner_in_store;
+```
+
+### B2–B4: backup, dry-run, dan penerapan migration
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File supabase\scripts\backup_staging.ps1 -ProjectRef yxqfxlcduvbfbfyrpvbg
+supabase db push --dry-run --remote=yxqfxlcduvbfbfyrpvbg
+supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes
+supabase db query --remote=yxqfxlcduvbfbfyrpvbg --read-only -o json $q
+```
+
+- **B2 lulus:** backup `D:\Etoong-db-backups\20261202_143004`.
+  Validasi encoding, row count, dan JSON masing-masing 0 masalah. Ketiga daftar
+  `manifest.validation` kosong; 331/331 checksum cocok. SHA-256
+  `checksums.sha256`: `391A6C4C53848AC6C657B695C9AF68FADF83A17F46EAA60E2CA41FCB63EB127D`.
+- **B3 lulus:** `DRY RUN: migrations will *not* be pushed to the database.`
+  `Would push these migrations:` hanya berisi
+  `20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql`.
+  Ringkasan JSON menunjukkan satu migration, `seeds: []`, `roles: []`, dan
+  target yang disetujui. SHA-256 migration cocok. Pemeriksa teks lokal sempat
+  menghitung baris teks dan entri JSON sebagai dua kemunculan; ringkasan JSON
+  dari run yang sama mengonfirmasi satu migration. Dry-run tidak diulang.
+- **B4 lulus:** `Confirmed by --yes: Apply 1 migration` lalu
+  `Applying migration 20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql...`
+  Exit 0, tanpa seed atau role tambahan. Verifikasi baca-saja: 45 migration,
+  terakhir `20261206000000`, 43 tabel, 222 nama fungsi publik, dan 0 sesi
+  perangkat Pemilik aktif (predikat B1). `list_devices()` tidak ada sebagai
+  overload; `list_devices(uuid)` punya satu argumen default.
+
+| RPC | SECURITY DEFINER | `anon` | `authenticated` | `service_role` | `PUBLIC` |
+|---|---|---|---|---|---|
+| `get_business_overview(integer)` | Ya | Tidak | Ya | Tidak | Tidak |
+| `list_devices(uuid)` | Ya | Tidak | Ya | Ya | Tidak |
+| `revoke_device(uuid)` | Ya | Tidak | Ya | Ya | Tidak |
+| `unlock_device(uuid)` | Ya | Tidak | Ya | Ya | Tidak |
+| `private_device_employees(uuid)` | Ya | Tidak | Tidak | Ya | Tidak |
+| `private_device_login_subject(uuid,uuid)` | Ya | Tidak | Tidak | Ya | Tidak |
+
+Kueri verifikasi B4 membaca `schema_migrations`, `pg_tables`, dan `pg_proc`,
+memeriksa ACL dengan `has_function_privilege` dan `aclexplode`, serta memakai
+ulang subkueri `active_owner_device_sessions` dari B1:
+
+```sql
+WITH expected(signature) AS (VALUES
+  ('public.get_business_overview(integer)'), ('public.list_devices(uuid)'),
+  ('public.revoke_device(uuid)'), ('public.unlock_device(uuid)'),
+  ('public.private_device_employees(uuid)'), ('public.private_device_login_subject(uuid,uuid)')
+), acl AS (
+  SELECT e.signature, p.oid IS NOT NULL AS present, p.prosecdef AS security_definer,
+    p.pronargdefaults AS default_args,
+    has_function_privilege('anon', p.oid, 'EXECUTE') AS anon,
+    has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated,
+    has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_role,
+    EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+      WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_execute
+  FROM expected e LEFT JOIN pg_proc p ON p.oid = to_regprocedure(e.signature)
+)
+SELECT
+  (SELECT count(*)::int FROM supabase_migrations.schema_migrations) AS migrations,
+  (SELECT max(version) FROM supabase_migrations.schema_migrations) AS latest,
+  (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public') AS public_tables,
+  (SELECT count(DISTINCT proname)::int FROM pg_proc WHERE pronamespace = 'public'::regnamespace) AS public_function_names,
+  to_regprocedure('public.list_devices()') IS NOT NULL AS old_list_devices_exists,
+  ($pred) AS active_owner_device_sessions,
+  (SELECT jsonb_agg(to_jsonb(acl) ORDER BY signature) FROM acl) AS function_acl;
+```
+
+### B5: deploy Edge ditolak CLI
+
+```powershell
+supabase functions list --remote=yxqfxlcduvbfbfyrpvbg -o json
+supabase functions deploy create-employee --project-ref yxqfxlcduvbfbfyrpvbg --no-verify-jwt
+supabase db query --remote=yxqfxlcduvbfbfyrpvbg --read-only -o json 'SELECT count(*)::int AS migrations, max(version) AS latest FROM supabase_migrations.schema_migrations'
+supabase functions list --remote=yxqfxlcduvbfbfyrpvbg -o json
+```
+
+Deploy exit 1, `HostedMutationConsentRequiredError`. CLI v3.0.0 membutuhkan
+konfirmasi `--yes` di mode agent dan melaporkan `Nothing was changed`.
+Deploy tidak diulang. Pemeriksaan baca-saja setelah penghentian: migration
+tetap 45 (`20261206000000`); semua Edge Function tetap `ACTIVE` dengan
+`verify_jwt=false` dan versi serta `updated_at` sama dengan baseline B5:
+`activate-employee` v1, `create-employee` v3, `deactivate-employee` v1,
+`device-employees` v4, `device-login` v2, `device-pair` v1, `migrate-employee` v2.
+
+### B6–B8 dan build
+
+B6 dan B7 belum dijalankan. Tidak ada fixture baru dari percobaan ini;
+rekonsiliasi pasca-smoke belum dilakukan. B8 mencatat status parsial:
+migration terpasang, Edge belum dideploy, dan belum diuji di perangkat.
 Build 6, instalasi, dan push Git belum dijalankan.
 
-## Rencana perintah Fase B yang belum dijalankan
-
-### Tahap B1: Backup, preflight baca-saja, dan dry-run (harus tepat 1 migration)
-
-```powershell
-# 1. Backup skema & katalog pra-push
-powershell -NoProfile -ExecutionPolicy Bypass -File supabase\scripts\backup_staging.ps1 -ProjectRef yxqfxlcduvbfbfyrpvbg
-
-# 2. Dry-run: WAJIB hanya menampilkan tepat 1 berkas:
-#    20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql
-supabase db push --dry-run --remote=yxqfxlcduvbfbfyrpvbg
-```
-
-### Tahap B2: Push migration dan deploy Edge `create-employee` (approval terpisah)
-
-```powershell
-# 1. Push migration ke hosted
-supabase db push --remote=yxqfxlcduvbfbfyrpvbg --yes
-
-# 2. Deploy Edge Function create-employee (--no-verify-jwt sesuai CLIENT_ROLLOUT_RUNBOOK §3)
-supabase functions deploy create-employee --project-ref yxqfxlcduvbfbfyrpvbg --no-verify-jwt
-```
-
-### Tahap B3: Smoke hosted dan regresi berurutan (approval tulis QA)
+### Rencana smoke hosted dan regresi berurutan (belum dijalankan)
 
 ```powershell
 # Dry-run baca-saja terlebih dahulu:

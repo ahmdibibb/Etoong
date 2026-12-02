@@ -145,6 +145,73 @@ function passwordClaims() {
   return { amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }] };
 }
 
+test('B1: predikat sesi perangkat Pemilik setara dengan private_store_role_of', async () => {
+  const s = await seedStore(db, { suffix: 'b1' });
+  const inactiveBranch = await seedDeviceBranch(db, s.store);
+  await db.query('UPDATE public.stores SET is_active = FALSE WHERE id = $1', [inactiveBranch]);
+
+  const storeMemberOwner = randomUUID();
+  await db.query('INSERT INTO auth.users (id, email) VALUES ($1, $2)', [
+    storeMemberOwner, 'store-owner-b1@example.com',
+  ]);
+  await db.query(
+    'INSERT INTO public.profiles (id, full_name, email, store_id) VALUES ($1, $2, $3, $4)',
+    [storeMemberOwner, 'Pemilik anggota cabang', 'store-owner-b1@example.com', s.store],
+  );
+  await db.query(`
+    INSERT INTO public.store_members (store_id, user_id, role, is_active)
+    VALUES ($1, $2, 'owner', TRUE)
+  `, [s.store, storeMemberOwner]);
+  await db.query(`
+    INSERT INTO public.organization_members (organization_id, user_id, role, is_active)
+    SELECT organization_id, $2::uuid, 'owner', TRUE FROM public.stores WHERE id = $1
+    UNION ALL
+    SELECT organization_id, $3::uuid, 'admin', TRUE FROM public.stores WHERE id = $1
+  `, [s.store, s.warehouse, s.staff]);
+
+  const activeDevice = await seedDevice(db, s.store, { tokenByte: 'b1' });
+  const inactiveDevice = await seedDevice(db, inactiveBranch, { tokenByte: 'b2' });
+  const owners = [s.owner, s.warehouse, s.staff, storeMemberOwner];
+  for (const deviceId of [activeDevice, inactiveDevice]) {
+    for (const userId of [...owners, s.manager, s.cashier]) {
+      await seedDeviceSession(db, { deviceId, userId });
+    }
+  }
+  const revoked = await seedDeviceSession(db, { deviceId: activeDevice, userId: s.owner });
+  await db.query('UPDATE public.registered_device_sessions SET revoked_at = now() WHERE session_id = $1', [revoked]);
+
+  const { rows } = await db.query(`
+    SELECT rds.device_id, rds.user_id,
+      (public.private_store_role_of(s.id, rds.user_id) = 'owner') IS TRUE AS helper_owner,
+      s.is_active AND (
+        s.owner_id = rds.user_id
+        OR EXISTS (
+          SELECT 1 FROM public.organization_members om
+          WHERE om.organization_id = s.organization_id AND om.user_id = rds.user_id
+            AND om.is_active AND om.role IN ('owner', 'admin')
+        )
+        OR EXISTS (
+          SELECT 1 FROM public.store_members sm
+          WHERE sm.store_id = s.id AND sm.user_id = rds.user_id
+            AND sm.is_active AND sm.role = 'owner'
+        )
+      ) AS predicate_owner
+    FROM public.registered_device_sessions rds
+    JOIN public.registered_devices d ON d.id = rds.device_id
+    JOIN public.stores s ON s.id = d.store_id
+    WHERE rds.revoked_at IS NULL AND d.id IN ($1, $2)
+  `, [activeDevice, inactiveDevice]);
+
+  assert.equal(rows.length, 12);
+  for (const row of rows) {
+    assert.equal(row.predicate_owner, row.helper_owner, JSON.stringify(row));
+  }
+  assert.deepEqual(
+    rows.filter((row) => row.predicate_owner).map((row) => row.user_id).sort(),
+    owners.sort(),
+  );
+});
+
 test('S1: roster perangkat mengeluarkan Pemilik (stores.owner_id, org owner/admin, store_members owner)', async () => {
   const s = await seedStore(db, { suffix: 'a1' });
   const orgAdmin = randomUUID();

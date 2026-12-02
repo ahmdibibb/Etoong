@@ -2719,12 +2719,21 @@ Functions 95/95; `build:fresh` 60 sumber, 43 tabel dan 223 nama fungsi;
 | D1 | PGlite: daftar belum mengembalikan kolom outlet, buka blokir lintas cabang ditolak `P0002`, dan pesan penolakan berbeda. Setelah koreksi, tiga kasus baru lulus; pencabutan kedua di suite `phase2_16` kini memeriksa `42501` yang seragam. |
 | D2 | Widget: judul outlet belum tampil; logout pada klien terisolasi tidak terpanggil setelah aksi berhasil atau gagal. Setelah koreksi, aksi outlet nonaktif bagi akun memakai ID perangkatnya, C1 berhasil tanpa pindah cabang, dan logout hanya menutup sesi terisolasi. `device_pairing_code_entry_and_management_layout_test.dart`: 9/9 kombinasi dengan dua outlet, nama panjang, target menu dan dialog yang diuji ≥48 dp, tanpa overflow. |
 
-**Fase B terhenti di B1:** hitungan sesi perangkat Pemilik gagal dengan
-`42501` karena role kueri baca-saja tidak punya `EXECUTE` pada
-`private_store_role_of`. Kueri status mengonfirmasi 44 migration, terakhir
-`20261205000000`, 43 tabel/221 nama fungsi publik, dan Ringkasan Usaha belum ada
-di hosted. [Perintah dan hasil](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#bukti-fase-b-terhenti-di-b1-2-desember-2026).
-Belum ada mutasi hosted, build 6, atau uji perangkat.
+**Preflight Fase B:** percobaan awal gagal `42501` karena role CLI baca-saja
+tidak punya `EXECUTE` pada `private_store_role_of`. Uji PGlite membuktikan
+predikat tabel pengganti identik pada 12 pasangan sesi (4 sesi Pemilik
+di cabang aktif); suite lulus 658/658. Preflight ulang lulus: 44 migration,
+terakhir `20261205000000`, 43 tabel/221 nama fungsi publik, dan 1 sesi
+perangkat Pemilik aktif. [Perintah dan hasil](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#lanjutan-predikat-sesi-pemilik).
+
+**Fase B parsial (2 Desember 2026):** backup lulus dengan 331/331 checksum
+cocok; dry-run hanya memuat `20261206000000`. Push migration exit 0.
+Verifikasi: 45 migration, terakhir `20261206000000`, 43 tabel/222 nama fungsi
+publik, ACL keenam RPC sesuai, dan sesi perangkat Pemilik aktif turun dari
+1 menjadi 0. Deploy `create-employee` berhenti di B5: CLI mode agent meminta
+`--yes`. Setelah gagal, tujuh Edge Function tetap sama (`create-employee`
+v3, `ACTIVE`, `verify_jwt=false`). Smoke, regresi, rekonsiliasi, build 6, dan
+uji perangkat belum dijalankan. [Bukti backup dan deploy](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b2b4-backup-dry-run-dan-penerapan-migration).
 
 | Task | Ringkasan perubahan dan bukti | Skill |
 |---|---|---|
