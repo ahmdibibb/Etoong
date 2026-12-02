@@ -579,6 +579,27 @@ hosted belum disetujui. Implementasi F1 mengikuti kontrak server K24.
 
 ---
 
+### Tampilan Pemilik (Fase 1–3)
+
+#### Fase 1: Kerangka dan navigasi (LOKAL SAJA, 2 Desember 2026)
+
+**Lingkup:** Flutter dan dokumen lokal saja. Tidak ada perubahan SQL, Edge Function, `db push`, build APK, atau push Git.
+
+- [x] **F1-1 (U1):** Menu samping permanen `TabletSideMenu` (`lib/widgets/tablet_side_menu.dart`) di sisi kiri `MainShell` untuk tablet (`context.isTablet`): sempit 72 dp (ikon + tooltip) dan melebar menjadi 236 dp (ikon + nama) lewat `AppHamburgerButton`, menggunakan sumber tunggal `AppDrawer.resolveDestinations` (`visibleDestinations` + `ownerWorkspace`), daftar tujuan gulir mandiri, dan footer tetap di bawah. Drawer ganda dihapus dari 11 layar operasional (`activity_log_screen`, `attendance_screen`, `business_overview_screen`, `rekap_kas_screen`, `dashboard_screen`, `cashier_dashboard_view`, `warehouse_dashboard_view`, `pos_screen`, `product_list_screen`, `report_screen`, `settings_screen`); HP tetap memakai `AppDrawer`. Perbaikan overflow POS (`CartPanel`, `ProductCard`) dan grid produk tablet pada `1024×720` / `1280×800` skala `2.0`. (`verified locally`)
+- [x] **F1-2 (U10 bagian navigasi):** Penangan Back terpusat di `MainShell` (`PopScope`): menutup drawer HP bila terbuka -> memanggil `router.pop()` bila rute internal didorong (`push`) -> dari rute menu selain beranda ruang kerja (`homeRouteFor`) menavigasi (`go`) ke `homeRouteFor` (`/business`, `/dashboard`, atau `/pos`) -> pada beranda ruang kerja menampilkan dialog `"Keluar dari aplikasi?"` (*Batal* / *Keluar*, ≥ 48 dp) yang memanggil `SystemNavigator.pop()`. Layar anak yang dibuka lewat `push` tetap pop biasa dan `appBarNavigationLead` memakai `Navigator.maybePop(context)` agar tetap menghormati `PopScope` konfirmasi perubahan belum disimpan. `LockHost` tetap menahan Back saat terkunci. (`verified locally`)
+- [x] **F1-3 (U4):** Masuk outlet di `BusinessOverviewScreen` menampilkan dialog konfirmasi *"Masuk ke outlet [nama]?"* / *"Data dan transaksi yang Anda lihat berikutnya milik outlet ini."* (*Batal* / *Masuk outlet*) serta snackbar *"Anda sekarang di outlet [nama]."* Selama Pemilik berada di ruang kerja outlet, `OwnerOutletBanner` tampil tetap di bawah `BranchEmployeeHeader` bertuliskan *"Anda di outlet [nama]"* + tombol *"Kembali ke Ringkasan Usaha"* (≥ 48 dp, kontras WCAG AA `13,9:1` & `14,1:1`, kembali langsung tanpa konfirmasi + snackbar *"Kembali ke Ringkasan Usaha."*), dan duplikat tombol *"Ringkasan Usaha"* di header dihapus. Helper satu pintu `showOutletChangeNotice(context, ref, objek)` dipasang pada semua titik simpan sukses data master dan pengaturan di ruang kerja outlet (tanpa menyentuh transaksi jual, buka/tutup kasir, void, dan kas masuk/keluar). (`verified locally`)
+- [x] **F1-4 (U15):** Footer `AppDrawer` dan `TabletSideMenu` menyembunyikan aksi kasir (*Buka Kasir*, *Tutup Kasir*, dan `CashRegisterNotice`) ketika Pemilik berada di ruang kerja pusat (`OwnerWorkspace.pusat`), hanya menyisakan *Kunci layar*. Saat Pemilik masuk ke ruang kerja outlet, aksi kasir tampil sesuai izin dan status laci. (`verified locally`)
+
+#### Fase 2: Pusat dan operasional outlet lanjutan (direncanakan)
+
+- [ ] **F2-1:** Penyempurnaan tampilan Ringkasan Usaha lintas outlet serta filter/analisis ruang kerja pusat sesuai keputusan PO berikutnya.
+
+#### Fase 3: Pelaporan, audit lanjutan, dan uji perangkat (direncanakan)
+
+- [ ] **F3-1:** Verifikasi UAT perangkat nyata (HP + tablet) dan penyempurnaan pelaporan/audit Tampilan Pemilik.
+
+---
+
 ## 6. Dibawa dari master plan lama
 
 | ID | Isi | Kapan |
@@ -676,6 +697,10 @@ Isi kolom "Jawaban PO" sebelum paket dimulai. "K" adalah keputusan baru yang dit
 | D7 | Absen otomatis saat masuk? | Tidak | — | — | |
 | D8 | Notifikasi Owner | Tunda | — | — | |
 | D13 | Peran Admin | Tunda | — | — | |
+| U1 | Bagaimana tata letak navigasi menu utama di tablet vs HP? | Tablet memakai menu samping permanen kiri berbasis ikon (`context.isTablet`), tidak ikut tergulir (ber-scroll sendiri bila melebihi tinggi), dengan footer tetap di bawah; tombol hamburger melebarkannya menjadi ikon + nama tanpa menyimpan status lebar. HP tetap drawer geser. | Semua layar di dalam `ShellRoute` memakai satu kerangka `MainShell` tanpa drawer/hamburger ganda. | Tampilan Pemilik Fase 1 | PO, 2 Desember 2026: disetujui |
+| U4 | Bagaimana transisi masuk/keluar ruang kerja outlet Pemilik dan penanda perubahannya? | Masuk outlet lewat dialog konfirmasi (`"Masuk ke outlet [nama]?"` / `"Data dan transaksi yang Anda lihat berikutnya milik outlet ini."`) + snackbar; di ruang kerja outlet tampil pita tetap `"Anda di outlet [nama]"` + `"Kembali ke Ringkasan Usaha"` (≥ 48 dp, kontras WCAG AA, kembali tanpa konfirmasi + snackbar) dan tombol ganda di header dihapus; simpan data master & pengaturan di outlet menampilkan *"Anda baru saja mengubah [objek] di outlet [nama]."* lewat helper satu pintu. | Penjualan POS, buka/tutup kasir, void, serta kas masuk/keluar tidak memakai alert ini. | Tampilan Pemilik Fase 1 | PO, 2 Desember 2026: disetujui |
+| U10 (bagian navigasi) | Bagaimana perilaku tombol Back di halaman menu vs beranda dan halaman push? | Di halaman menu (`go`) selain halaman utama ruang kerja, Back kembali ke `homeRouteFor`; di halaman utama muncul dialog konfirmasi *"Keluar dari aplikasi?"* (*Batal* / *Keluar*). Halaman yang dibuka dengan `push` tetap pop biasa dan `appBarNavigationLead` mengikuti `maybePop`. Layar kunci tetap menahan Back. | Keluar dari halaman sub-menu tidak langsung menutup aplikasi dan perubahan belum disimpan pada form `push` tetap terlindungi. | Tampilan Pemilik Fase 1 | PO, 2 Desember 2026: disetujui |
+| U15 | Apakah *Buka Kasir* / *Tutup Kasir* tampil di ruang kerja pusat Pemilik? | Tidak. Footer menu ruang kerja pusat Pemilik hanya menampilkan *Kunci layar*; *Buka Kasir*, *Tutup Kasir*, dan pemberitahuan laci hanya tampil di ruang kerja outlet. | Pemilik membuka atau menutup laci setelah Masuk outlet. | Tampilan Pemilik Fase 1 | PO, 2 Desember 2026: disetujui |
 
 ---
 
@@ -728,6 +753,7 @@ Perbarui setiap kali laporan lulus review. Isi hanya dengan bukti.
 | L4 | Deployed ke Etoong Dev (migration `20261204000000` dan `20261205000000`; Edge tidak ada) | Flutter 1.954 lulus/18 dilewati; PGlite 649/649; Functions 94/94; `build:fresh` 43 tabel/222 nama fungsi unik. Smoke hosted `fb0a6df2`: a, b, c, e lulus; `is_stale=true` dilewati (PGlite dan UAT W jika ada shift hari sebelumnya), signup WhatsApp dilewati (UAT B/Q/T). Regresi: 9 dari 10 suite lulus; `pk04a` belum dijalankan. | Ya, `20261204000000` dan `20261205000000` | 30 November 2026 | Log Aktivitas (K36–K38), filter *Lainnya* (L4.T5), satu pelaku per entri (L4.T6), dan akses penuh Pemilik (K35 final). [Bukti Fase B](ACTIVITY_LOG_OVERVIEW_DB_PUSH_REVIEW.md#bukti-fase-b-gabungan-20261204000000--20261205000000-30-november-2026). |
 | Perbaikan UAT putaran 2 | F1-F7 `implemented` dan `verified locally`; belum diuji di perangkat. | [Skenario uji ulang dan build 5](QUALITY.md#putaran-3-build-5): `flutter analyze` 0; Flutter 2.012 lulus/18 dilewati; PGlite 649/649; Functions 94/94; `build:fresh` 43 tabel/222 fungsi; `smoke:fresh` lulus; `git diff --check` exit 0; gerbang hosted PK-04a 10/10 lulus, residu 0 | n/a (tanpa server) | 1 Desember 2026 | Task 0 dilewati sesuai toggle PO. Commit lokal `4cab336`, `e8570bd`, `e96964c`; APK build 5 2005/1005/4005 belum dipasang. |
 | Struktur per peran | Migration dan Edge `create-employee` v4 deployed ke Etoong Dev. Build 6 dibuat; belum diuji di perangkat. | Flutter 2.155 lulus/18 dilewati; PGlite 658/658; Functions 95/95; fresh 43 tabel/223 nama fungsi; B1–B7 lulus, B6 seluruh suite termasuk `pk04a` 10/10. Temuan: satu 500 pada dua login bersamaan akun sama, lulus setelah retry. | Ya, `20261206000000` | 2 Desember 2026 | [Bukti Fase B](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b6-smoke-hosted-berurutan-lulus) dan [skenario Putaran 4](QUALITY.md#putaran-4-r1r4). APK 2006/1006/4006 belum dipasang. |
+| Tampilan Pemilik — Fase 1 | F1-1..F1-4 `implemented` dan `verified locally` (Flutter lokal saja); belum diuji di perangkat. | [Gate & matriks layout](QUALITY.md#tampilan-pemilik--fase-1-2-desember-2026-lokal-saja): `flutter analyze` 0; Flutter 2.211 lulus/18 dilewati; PGlite 658/658; Functions 95/95; `smoke:fresh` lulus; `git diff --check` exit 0 | n/a (Flutter lokal saja) | 2 Desember 2026 | Keputusan U1, U4, U10 (navigasi), dan U15. Tanpa SQL/Edge/build APK/push. |
 | UAT | Hasil PO build 4 tercatat. Putaran 3 menunggu uji perangkat. | [Putaran 2](QUALITY.md#putaran-2-build-4), [Putaran 3](QUALITY.md#putaran-3-build-5) | n/a | 1 Desember 2026 | Ulangi G, W, V, X, O, T, J, dan grafik minus. |
 | PK-09 | Belum | | | | |
 

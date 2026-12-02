@@ -2775,3 +2775,29 @@ push Git belum dijalankan. [Bukti Fase B](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b6-s
 | C1b (Xiaomi sesi Pemilik dicabut) | Pada Xiaomi yang sebelum `20261206000000` login sebagai Pemilik, buka layar kunci setelah migration & ketuk *"Lepaskan perangkat ini (Pemilik)"*. | Aksi tampil di layar kunci karena Pemilik tidak ada di roster; verifikasi Pemilik berhasil melepaskan perangkat dan mendarat di `/business`. |
 | D1 (Lepas perangkat saat cabang aktif Pemilik berbeda) | Aktifkan outlet A di HP Pemilik. Pada perangkat outlet B, pilih **Lepaskan perangkat ini (Pemilik)** dan konfirmasi email serta kata sandi Pemilik. | Perangkat B dicabut, token lokal dihapus dan layar berpindah ke Ringkasan Usaha. Cabang aktif Pemilik tetap A. |
 | D2 (Daftar perangkat semua outlet di pusat) | Buka **Perangkat & kode pasang** sebagai Pemilik dengan perangkat di dua outlet. Buka blokir dan cabut perangkat uji di outlet nonaktif bagi akun. | Perangkat dikelompokkan di bawah nama outletnya. Kedua aksi berhasil tanpa pindah outlet, dan perangkat yang dicabut hilang dari daftar. |
+
+### Tampilan Pemilik — Fase 1 (2 Desember 2026, LOKAL SAJA)
+
+| Gate lokal | Baseline (`9332ae6`) | Tampilan Pemilik — Fase 1 |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu |
+| `flutter test` (lengkap) | 2.155 lulus, 18 dilewati, 0 gagal | 2.211 lulus, 18 dilewati, 0 gagal (`02:28`) |
+| `npm --prefix supabase/tests run test:pglite` | 658/658 | 658/658 (`0` gagal) |
+| `npm run test:functions` | 95/95 | 95/95 (`0` gagal) |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `git diff --check` | Bersih (exit 0) | Bersih (exit 0) |
+
+| Task | Bukti merah → hijau | Skill |
+|---|---|---|
+| **F1-1 (U1)** | Merah: `tablet_side_menu_layout_test.dart` `1/14` (belum ada `TabletSideMenu` & overflow horizontal POS `154 px` / `172 px` serta transisi `AnimatedContainer` `11 px`, serta grid produk tablet `31 px` pada skala `2.0`). Hijau: `TabletSideMenu` dengan `LayoutBuilder` anti-transisi-overflow, penghapusan drawer ganda dari 11 layar `ShellRoute`, dan perbaikan `CartPanel`/`ProductCard`/`ProductListScreen` lulus `14/14`, serta `main_context_header_layout_test.dart` `91/91` -> `110/110` setelah pita outlet ditambah. | `brainstorming`, `ponytail`, `antislop`, `ui-ux-pro-max` |
+| **F1-2 (U10)** | Merah: `main_shell_back_navigation_test.dart` `3/11` (Back pada `/products/categories`, `/reports`, `/settings/karyawan` tidak kembali ke `homeRouteFor`; Back di beranda tidak menampilkan `"Keluar dari aplikasi?"`; `appBarNavigationLead` melewati `PopScope`). Hijau: `PopScope` terpusat di `MainShell` dan `Navigator.maybePop` pada `appBarNavigationLead` lulus `11/11` plus `pk07_layout_test.dart` `31/31` dan `main_shell_exit_dialog_layout_test.dart` `9/9`. | `ponytail`, `antislop`, `ui-ux-pro-max` |
+| **F1-3 (U4)** | Merah: `outlet_workspace_banner_and_notice_test.dart` + `outlet_workspace_banner_layout_test.dart` `4/17` (`_enterOutlet` tanpa dialog konfirmasi, tanpa `OwnerOutletBanner`, tanpa `showOutletChangeNotice`). Hijau: dialog konfirmasi + pita `OwnerOutletBanner` (kontras WCAG AA ≥ 4,5:1, penyesuaian lebar `800×1280 × 2.0`), dan helper satu pintu `showOutletChangeNotice` dengan guard uji terisolasi di 12 ranah lulus `13/13` fungsional + `9/9` layout + `tax_audit_test.dart`. | `brainstorming`, `ponytail`, `antislop`, `ui-ux-pro-max` |
+| **F1-4 (U15)** | Merah: `owner_pusat_footer_test.dart` `0/3` (footer drawer & menu samping pusat masih menampilkan *Buka Kasir* / `CashRegisterNotice`). Hijau: guard `isOwnerPusat` pada `AppDrawer` dan `TabletSideMenu` lulus `3/3` di HP dan tablet serta tidak mengganggu outlet (`27/27` gabungan menu). | `ponytail`, `antislop`, `ui-ux-pro-max` |
+
+| Matriks layout Fase 1 | Ukuran & skala | Hasil |
+|---|---|---|
+| [`tablet_side_menu_layout_test.dart`](../test/layout/tablet_side_menu_layout_test.dart) (menu samping 5 peran, gulir independen, HP drawer, sempit/lebar + POS tablet skala 2.0) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 14/14 lulus |
+| [`main_shell_exit_dialog_layout_test.dart`](../test/layout/main_shell_exit_dialog_layout_test.dart) (dialog *"Keluar dari aplikasi?"*) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 9/9 lulus |
+| [`outlet_workspace_banner_layout_test.dart`](../test/layout/outlet_workspace_banner_layout_test.dart) (pita `OwnerOutletBanner` + dialog *"Masuk ke outlet [nama]?"* nama panjang) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 9/9 lulus |
+| [`main_context_header_layout_test.dart`](../test/layout/main_context_header_layout_test.dart) (semua layar utama, header, pita outlet & `/branches`) | `360×800`, `800×360`, `800×1280`, `1280×800` × `1.0/1.5/2.0` | 91/91 lulus |
+| [`r2_business_overview_and_header_layout_test.dart`](../test/layout/r2_business_overview_and_header_layout_test.dart) (Ringkasan Usaha & header tanpa tombol ganda) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 18/18 lulus |
