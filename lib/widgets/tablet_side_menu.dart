@@ -54,6 +54,10 @@ class TabletSideMenu extends ConsumerWidget {
       AppDrawer.resolveActiveRoute(context, currentRoute),
     );
     final cartCount = ref.watch(cartProvider).length;
+    final isOwnerPusat =
+        isOwnerRole(role) &&
+        cashierMode != true &&
+        workspace == OwnerWorkspace.pusat;
     final disableAnim = MediaQuery.disableAnimationsOf(context);
 
     return AnimatedContainer(
@@ -133,7 +137,10 @@ class TabletSideMenu extends ConsumerWidget {
                   ),
                 ),
                 const Divider(height: 1, color: AppColors.border),
-                _SideMenuFooter(expanded: showExpanded),
+                _SideMenuFooter(
+                  expanded: showExpanded,
+                  isOwnerPusat: isOwnerPusat,
+                ),
               ],
             ),
           );
@@ -293,9 +300,13 @@ class _SideMenuItem extends StatelessWidget {
 }
 
 class _SideMenuFooter extends ConsumerWidget {
-  const _SideMenuFooter({required this.expanded});
+  const _SideMenuFooter({
+    required this.expanded,
+    this.isOwnerPusat = false,
+  });
 
   final bool expanded;
+  final bool isOwnerPusat;
 
   void _showNoticeDialog(BuildContext context, CashRegisterStatus status) {
     showDialog<void>(
@@ -420,7 +431,9 @@ class _SideMenuFooter extends ConsumerWidget {
       );
     }
 
-    final Widget? cashItem = switch (status.mode) {
+    final Widget? cashItem = isOwnerPusat
+        ? null
+        : switch (status.mode) {
       CashRegisterMode.closed ||
       CashRegisterMode.unselected when canOpen => actionTile(
         icon: Icons.point_of_sale_outlined,
@@ -464,7 +477,7 @@ class _SideMenuFooter extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ?cashItem,
-            if (status.shift?.isStale == true) noticeWidget(),
+            if (!isOwnerPusat && status.shift?.isStale == true) noticeWidget(),
             actionTile(
               icon: Icons.lock_outline,
               label: 'Kunci layar',

@@ -204,7 +204,14 @@ class AppDrawer extends ConsumerWidget {
                 ),
             ],
             const Divider(),
-            _buildDrawerFooter(context, ref),
+            _buildDrawerFooter(
+              context,
+              ref,
+              isOwnerPusat:
+                  isOwner &&
+                  cashierMode != true &&
+                  workspace == OwnerWorkspace.pusat,
+            ),
           ],
         ),
       ),
@@ -512,7 +519,11 @@ class AppDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildDrawerFooter(BuildContext context, WidgetRef ref) {
+  Widget _buildDrawerFooter(
+    BuildContext context,
+    WidgetRef ref, {
+    bool isOwnerPusat = false,
+  }) {
     final status = ref.watch(cashRegisterStatusProvider);
     final offline = ref.watch(isOfflineProvider);
     final canOpen = ref.watch(canProvider(Perm.shiftOpen));
@@ -530,7 +541,9 @@ class AppDrawer extends ConsumerWidget {
       enabled: onTap != null,
       onTap: onTap,
     );
-    final cashItem = switch (status.mode) {
+    final cashItem = isOwnerPusat
+        ? null
+        : switch (status.mode) {
       CashRegisterMode.closed ||
       CashRegisterMode.unselected when canOpen => item(
         Icons.point_of_sale_outlined,
@@ -570,7 +583,7 @@ class AppDrawer extends ConsumerWidget {
     return Column(
       children: [
         ?cashItem,
-        if (status.shift?.isStale == true)
+        if (!isOwnerPusat && status.shift?.isStale == true)
           Padding(
             padding: const EdgeInsets.all(16),
             child: CashRegisterNotice(status: status),
