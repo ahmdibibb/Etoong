@@ -357,9 +357,15 @@ async function exercise({ password, ownerPin, cashierPin, token }) {
     !persisted.includes(normalized), 'List, hash, atau penyimpanan kode tidak cocok.');
   pass(step);
 
-  step = 'b. Pemilik sesi perangkat tidak dapat membuat kode';
-  const deviceOwner = await deviceLogin(fixture.owner, ownerPin, token);
-  denied(await create(deviceOwner), '42501', passwordGuard);
+  step = 'b. Pemilik tidak dapat masuk perangkat (K46)';
+  const ownerDevice = await edge('device-login', {
+    device_token: token, employee_id: fixture.owner, pin: ownerPin,
+  });
+  check(ownerDevice.status === 401 && ownerDevice.data?.error === 'Permintaan masuk ditolak',
+    'Login perangkat Pemilik harus ditolak seragam 401 (K46).');
+  const [ownerSession] = sql(`SELECT count(*)::int AS c FROM public.registered_device_sessions
+    WHERE user_id='${fixture.owner}' AND device_id='${fixture.device}' AND revoked_at IS NULL`);
+  check(ownerSession.c === 0, 'Sesi perangkat Pemilik tidak boleh tercatat (K46).');
   pass(step);
 
   step = 'c. Kasir sesi perangkat ditolak';
@@ -370,7 +376,6 @@ async function exercise({ password, ownerPin, cashierPin, token }) {
   pass(step);
 
   await closeSession(cashier, 'Kasir sesi perangkat');
-  await closeSession(deviceOwner, 'Pemilik sesi perangkat');
 
   step = 'd. lima kode aktif';
   const pool = [first];

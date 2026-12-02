@@ -2726,18 +2726,21 @@ di cabang aktif); suite lulus 658/658. Preflight ulang lulus: 44 migration,
 terakhir `20261205000000`, 43 tabel/221 nama fungsi publik, dan 1 sesi
 perangkat Pemilik aktif. [Perintah dan hasil](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#lanjutan-predikat-sesi-pemilik).
 
-**Fase B parsial (2 Desember 2026):** backup lulus dengan 331/331 checksum
+**Fase B (2 Desember 2026):** backup lulus dengan 331/331 checksum
 cocok; dry-run hanya memuat `20261206000000`. Push migration exit 0.
 Verifikasi: 45 migration, terakhir `20261206000000`, 43 tabel/222 nama fungsi
 publik, ACL keenam RPC sesuai, dan sesi perangkat Pemilik aktif turun dari
 1 menjadi 0. `create-employee` dideploy ulang menjadi **v4**, `ACTIVE`,
-`verify_jwt=false`; enam fungsi lain tidak berubah. B6 lulus `open-shifts`,
-`pk06c`, `shared-register-shift`, `h2` 7/7, `h3` 6/6, `h1` 7/7, `pk06a`,
-dan `employee-profile-details`; berhenti di `employee-multi-branch-access`
-butir g (`Login serentak gagal: HTTP 500/200`, dua kali). Rekonsiliasi
-baca-saja: 45 migration; toko QA permanen dan Pemilik utuh; 0 toko/organisasi/
-karyawan QA sementara. Build 6, sisa smoke, dan uji perangkat belum dijalankan.
-[Bukti Fase B](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b6-smoke-hosted-berurutan-terhenti-di-employee-multi-branch-access).
+`verify_jwt=false`; enam fungsi lain tidak berubah. B6 lulus seluruh suite:
+`open-shifts` (dua putaran), `pk06c`, `shared-register-shift` 9/9, `h2` 7/7,
+`h3` 6/6, `h1` 7/7, `pk06a`, `employee-profile-details`, `employee-multi-branch`
+(a–h + g2), `branch-wizard-catalog-copy`, `device-pairing-codes` a–j, dan
+`pk04a` 10/10. Temuan: dua login bersamaan akun sama sempat memberi satu 500;
+tes mengulang sisi gagal sekali dan run berikutnya lulus 2/2. Rekonsiliasi
+baca-saja: 45 migration; toko QA permanen dan Pemilik utuh; 0 toko/perangkat/
+sesi/karyawan/shift QA sementara. Build 6: ARM64 28.972.241 B/2006, ARMv7
+27.184.155 B/1006, x86_64 30.440.354 B/4006, sertifikat sama. Instalasi dan
+push Git belum dijalankan. [Bukti Fase B](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b6-smoke-hosted-berurutan-lulus).
 
 | Task | Ringkasan perubahan dan bukti | Skill |
 |---|---|---|

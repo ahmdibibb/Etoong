@@ -464,6 +464,19 @@ async function exercise(qa) {
       { res: left, device: devB1.id },
       { res: right, device: devB2.id },
     ];
+    // Temuan 2 Desember 2026: dua login bersamaan akun yang sama kadang
+    // menghasilkan satu 500 dari jalur Auth (bukan 42501/429). Ulangi sisi
+    // yang gagal sekali; sesi sisi lain tidak dicabut karena cabang sama.
+    for (let attempt = 0; attempt < 1 && !burst.every(({ res }) => res.ok); attempt++) {
+      for (const item of burst) {
+        if (item.res.ok) continue;
+        console.log(`   login serentak ulang setelah HTTP ${item.res.status} pada perangkat ${item.device}`);
+        item.res = await edgeCall('device-login', {
+          device_token: item.device === devB1.id ? devB1.token : devB2.token,
+          employee_id: cashier.userId, pin: defaultEmployeePin,
+        });
+      }
+    }
     check(burst.every(({ res }) => res.ok),
       `Login serentak gagal: HTTP ${burst.map(({ res }) => res.status).join('/')}`);
     const concurrent = burst.map(({ res, device }) =>

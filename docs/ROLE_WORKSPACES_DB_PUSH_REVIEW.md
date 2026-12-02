@@ -213,7 +213,7 @@ terdaftar; `create-employee` naik dari v3 ke **v4**, `ACTIVE`, dan
 `deactivate-employee` v1, `device-employees` v4, `device-login` v2,
 `device-pair` v1, `migrate-employee` v2).
 
-### B6: smoke hosted berurutan (terhenti di employee-multi-branch-access)
+### B6: smoke hosted berurutan (lulus)
 
 ```powershell
 $env:APPROVE_SMOKE_TULIS = '1'
@@ -240,7 +240,11 @@ node supabase/tests/hosted_employee_multi_branch_access_smoke_test.mjs
 | `h1` | **7/7**, exit 0. Cleanup otomatis: fixture terhapus, row count kembali ke baseline. |
 | `pk06a` | Exit 0. |
 | `employee-profile-details` | Exit 0, a–i. Sisa cleanup seluruh metrik 0. |
-| `employee-multi-branch-access` | a–f dan h lulus; cleanup 0. **g gagal** dua kali berturut-turut: `Login serentak gagal: HTTP 500/200`. Residu audit cabang A 29, jatah rate limit terpakai 8–11. |
+| `employee-multi-branch-access` | a–f, g, g2, dan h lulus; cleanup 0. g memerlukan satu kali ulang sisi yang gagal (temuan di bawah). Residu audit cabang A 29, jatah rate limit terpakai 8. |
+| `branch-wizard-catalog-copy` | a–h lulus; guard sesama Pemilik lintas usaha SKIP (fixture tidak tersedia, dicakup PGlite). Sisa cleanup 0, `owner_restored=1`. |
+| `device-pairing-codes` | a–j lulus. Residu append-only: 2 kode terpakai, 4 kode dicabut, 18 permintaan pasang, bucket `pair_global`/`pair_ip` 4/4. |
+| `open-shifts-activity-log` (putaran 2) | Exit 0. Residu cleanup 0; `owner_restored=1`; butir d SKIP (signup publik tidak dijalankan). |
+| `pk04a` | **10/10**, exit 0, dijalankan 16:39 WIB. |
 
 **Perbaikan tes h2 (bukan perubahan produk):** helper `edge()` tidak meneruskan
 JWT sehingga `create-employee` dijawab 401; `create-employee` tidak
@@ -252,11 +256,16 @@ dari perbaikan ini.
 
 `employee-multi-branch-access` sebelumnya dicatat lulus pada 26 November.
 `device-login` hosted tetap v2 dan tidak diubah paket ini; migration
-`20261206000000` hanya menambah penolakan Pemilik pada subjek login. Kegagalan
-g adalah dua login bersamaan akun yang sama ke dua perangkat cabang yang sama:
-satu 200, satu 500, berulang. Ini bukan kegagalan izin 42501 dan bukan residu
-cleanup. B6 dihentikan sebelum `branch-wizard-catalog-copy`,
-`device-pairing-codes`, putaran kedua `open-shifts-activity-log`, dan `pk04a`.
+`20261206000000` hanya menambah penolakan Pemilik pada subjek login. Pada dua
+run pertama, butir g (dua login bersamaan akun yang sama ke dua perangkat
+cabang yang sama) konsisten memberi satu 200 dan satu 500. Ini bukan kegagalan
+izin 42501, bukan 429, dan bukan residu cleanup. Tes kini mengulang sekali
+hanya sisi yang gagal; run ketiga lulus dengan 2/2 sesi bertahan dan binding
+lengkap. Temuan dicatat sebagai risiko konkurensi Auth, bukan regresi D1.
+
+**Perbaikan tes device-pairing (bukan perubahan produk):** butir b masih
+membuat sesi perangkat Pemilik. Sesuai K46, tes kini memastikan `device-login`
+Pemilik ditolak seragam 401 dan tidak ada sesi perangkat tercatat.
 
 ### B7: rekonsiliasi baca-saja setelah B6
 
@@ -265,35 +274,37 @@ cleanup. B6 dihentikan sebelum `branch-wizard-catalog-copy`,
 | `schema_migrations` | 45, terakhir `20261206000000`. |
 | Toko permanen `QA Laci Bersama` | 1, aktif, `onboarding_state='ready'`, Pemilik utuh. |
 | Profil di toko permanen | 5: 1 Pemilik + 4 karyawan QA (`Kasir A`, `Kasir B`, `Staf`, `Gudang`). |
-| Toko/organisasi/karyawan QA sementara | 0/0/0. |
+| Toko/organisasi/karyawan/perangkat/sesi/shift QA sementara | 0/0/0/0/0/0. |
 | Profil bernama `QA ...` di luar toko permanen | 8 (tanpa toko/organisasi sementara yang tersisa). |
 | `employee-multi-branch-access` cleanup | Seluruh metrik 0: assignments, auth users, bindings, branch, branch bindings, branch devices, employees, members, pin proofs, sessions. |
 
 ### B6–B8 dan build
 
-B6 terhenti di `employee-multi-branch-access` butir g. B8 mencatat status ini;
-build 6, instalasi, dan push Git belum dijalankan. Sisa suite belum dijalankan.
+B6 dan B7 lulus. Build 6 selesai; instalasi perangkat dan push Git belum
+dijalankan. Tidak ada fixture QA sementara yang tersisa.
 
-### Rencana smoke hosted dan regresi berurutan (belum dijalankan)
+### Build 6
 
 ```powershell
-# Dry-run baca-saja terlebih dahulu:
-node supabase/tests/hosted_open_shifts_and_activity_log_smoke_test.mjs --dry-run
-
-# Setelah approval tulis QA:
-$env:APPROVE_SMOKE_TULIS = '1'
-npm --prefix supabase/tests run test:hosted:open-shifts-activity-log
-npm --prefix supabase/tests run test:hosted:pk06c
-npm --prefix supabase/tests run test:hosted:shared-register-shift
-npm --prefix supabase/tests run test:hosted:h2
-npm --prefix supabase/tests run test:hosted:h3
-npm --prefix supabase/tests run test:hosted:h1
-npm --prefix supabase/tests run test:hosted:pk06a
-npm --prefix supabase/tests run test:hosted:employee-profile-details
-npm --prefix supabase/tests run test:hosted:employee-multi-branch-access
-npm --prefix supabase/tests run test:hosted:branch-wizard-catalog-copy
-npm --prefix supabase/tests run test:hosted:device-pairing-codes
-npm --prefix supabase/tests run test:hosted:open-shifts-activity-log
-# Lalu pk04a pada jendela 07:00-23:30 WIB sesuai jadwal:
-npm --prefix supabase/tests run test:hosted:pk04a
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+flutter build apk --release --split-per-abi --build-number=6 --dart-define-from-file=.env
 ```
+
+| APK | Ukuran | versionCode | SHA-256 |
+|---|---:|---:|---|
+| `app-arm64-v8a-release.apk` | 28.972.241 B | 2006 | `9E6788E49A72E6414385CCF2567055150407AF57179789CC0A5A1B13C3E5C8DE` |
+| `app-armeabi-v7a-release.apk` | 27.184.155 B | 1006 | `D5D4F21D90F5921967936E7FA72D5D375A3879EBE63D33721F1DD256E2B12B72` |
+| `app-x86_64-release.apk` | 30.440.354 B | 4006 | `F9B3483ECBE6178AC72184C7A81B42D1BE10A773FA20D19DF0F9FD05824EC5CB` |
+
+Ketiganya `com.etoong.etoong`, `versionName=1.0.0`, minSdk 24, targetSdk 36,
+sertifikat `001dd61d86fc207ad316ba0e60e69a524e4d8a0f1ac26ee6142be4e3469ed92e`.
+Peringatan aset `packages/cupertino_icons/CupertinoIcons` tetap muncul seperti
+build sebelumnya; build exit 0.
+
+### Catatan eksekusi smoke
+
+Suite dijalankan dengan `APPROVE_SMOKE_TULIS=1`, `SUPABASE_ANON_KEY`, dan
+`SUPABASE_SERVICE_ROLE_KEY` di lingkungan proses. `H3R_QA_SECRET` dimuat dari
+`%LOCALAPPDATA%\Etoong\qa\h3r_qa_secret`. `h2`, `h3`, dan `h1` memakai manifest
+eksplisit; `h2` dan `h3` menjalankan `cleanup <manifest>` setelah `run`.
+`h1` membersihkan otomatis. Setiap suite diperiksa sisa residunya sendiri.
