@@ -6,7 +6,7 @@ import '../../../utils/date_range.dart';
 /// Enam kelompok filter jenis aktivitas (K38).
 enum ActivityFilterGroup {
   cashierAndDrawer('Kasir dan laci'),
-  employeesAndPin('Karyawan dan PIN'),
+  employeesAndPin('Karyawan, absensi, dan PIN'),
   devicesAndPairing('Perangkat dan kode pasang'),
   productsAndStock('Produk dan stok'),
   settingsAndBranches('Pengaturan dan cabang'),
@@ -22,13 +22,17 @@ const Map<String, ActivityFilterGroup> _actionGroupMap = {
   'shift.opened': ActivityFilterGroup.cashierAndDrawer,
   'shift.closed': ActivityFilterGroup.cashierAndDrawer,
   'shift.cash_movement': ActivityFilterGroup.cashierAndDrawer,
+  'employee.device_login': ActivityFilterGroup.cashierAndDrawer,
+  'employee.cashier_exit': ActivityFilterGroup.cashierAndDrawer,
   'transaction.void': ActivityFilterGroup.cashierAndDrawer,
   'expense.recorded': ActivityFilterGroup.cashierAndDrawer,
   'expense.deleted': ActivityFilterGroup.cashierAndDrawer,
   'expense_category.created': ActivityFilterGroup.cashierAndDrawer,
   'expense_category.deleted': ActivityFilterGroup.cashierAndDrawer,
 
-  // Karyawan dan PIN
+  // Karyawan, absensi, dan PIN
+  'attendance.clocked_in': ActivityFilterGroup.employeesAndPin,
+  'attendance.clocked_out': ActivityFilterGroup.employeesAndPin,
   'employee.created': ActivityFilterGroup.employeesAndPin,
   'employee.activated': ActivityFilterGroup.employeesAndPin,
   'employee.deactivated': ActivityFilterGroup.employeesAndPin,
@@ -85,6 +89,10 @@ const Map<String, String> _actionLabels = {
   'shift.opened': 'Buka kasir',
   'shift.closed': 'Tutup kasir',
   'shift.cash_movement': 'Kas masuk/keluar',
+  'employee.device_login': 'Masuk di perangkat',
+  'employee.cashier_exit': 'Keluar kasir',
+  'attendance.clocked_in': 'Absen masuk',
+  'attendance.clocked_out': 'Absen pulang',
   'transaction.void': 'Batalkan transaksi',
   'expense.recorded': 'Catat pengeluaran',
   'expense.deleted': 'Hapus pengeluaran',
@@ -253,6 +261,7 @@ class ActivityLogEntry {
 
   /// `true` bila log menandai penggunaan PIN bawaan (D19c).
   bool get usesDefaultPin {
+    if (!_actionLabels.containsKey(action)) return false;
     if (action == 'pin.default_used') return true;
     final d = detail;
     if (d == null) return false;
@@ -281,8 +290,9 @@ class ActivityLogEntry {
       case 'shift.closed':
         final parts = <String>[];
         final closing = _asInt(d['closing_cash']);
-        if (closing != null)
+        if (closing != null) {
           parts.add('Kas akhir ${CurrencyFormatter.format(closing)}');
+        }
         final diff = _asInt(d['difference']);
         if (diff != null && diff != 0) {
           final sign = diff > 0 ? '+' : '-';
@@ -358,6 +368,9 @@ class ActivityLogEntry {
           _ => null,
         };
         return purpose == null ? null : 'Untuk: $purpose';
+
+      case 'employee.device_login':
+        return _nonEmpty(d['device_name']);
 
       case 'device.registered':
       case 'product.reactivated':

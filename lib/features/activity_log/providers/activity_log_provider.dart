@@ -11,6 +11,8 @@ import '../../../providers/rbac_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/workspace_provider.dart';
 import '../../devices/providers/device_providers.dart';
+import '../../employees/models/team_member.dart';
+import '../../employees/services/employee_service.dart';
 import '../models/activity_log_entry.dart';
 import '../repositories/activity_log_repository.dart';
 
@@ -20,6 +22,12 @@ final activityLogRepositoryProvider = Provider<ActivityLogRepository>(
 
 /// Ukuran halaman keyset; dapat di-override di test.
 final activityLogPageSizeProvider = Provider<int>((ref) => 50);
+
+final activityLogTeamProvider = FutureProvider.autoDispose
+    .family<List<TeamMember>, String>((ref, storeId) {
+      ref.watch(authEpochProvider);
+      return ref.watch(employeeServiceProvider).listTeam(storeId);
+    });
 
 typedef ActivityLogScope = ({String userId, int epoch, String? deviceStoreId});
 
@@ -55,8 +63,10 @@ final activityLogScopeProvider = Provider.autoDispose<ActivityLogScope?>((ref) {
     scopedStoreId =
         ref.watch(
           branchesProvider.select(
-            (branches) =>
-                branches.asData?.value.where((b) => b.isCurrent).firstOrNull?.id,
+            (branches) => branches.asData?.value
+                .where((b) => b.isCurrent)
+                .firstOrNull
+                ?.id,
           ),
         ) ??
         ref.watch(settingsProvider.select((s) => s.storeId));
@@ -118,10 +128,12 @@ class ActivityLogState {
       loadMoreError: identical(loadMoreError, _unset)
           ? this.loadMoreError
           : loadMoreError,
-      selectedStoreId:
-          selectedStoreId != null ? selectedStoreId() : this.selectedStoreId,
-      selectedActorId:
-          selectedActorId != null ? selectedActorId() : this.selectedActorId,
+      selectedStoreId: selectedStoreId != null
+          ? selectedStoreId()
+          : this.selectedStoreId,
+      selectedActorId: selectedActorId != null
+          ? selectedActorId()
+          : this.selectedActorId,
       selectedGroups: selectedGroups ?? this.selectedGroups,
     );
   }
@@ -148,7 +160,7 @@ class ActivityLogNotifier extends Notifier<ActivityLogState> {
         unawaited(refresh());
       }
     });
-    _requestSeq++;
+    final seq = ++_requestSeq;
     _cursorCreatedAt = null;
     _cursorId = null;
     _activeScope = scope;
@@ -156,8 +168,8 @@ class ActivityLogNotifier extends Notifier<ActivityLogState> {
       return const ActivityLogState();
     }
     Future.microtask(() {
-      if (ref.mounted) {
-        unawaited(_fetchInitial(_requestSeq, scope));
+      if (ref.mounted && seq == _requestSeq) {
+        unawaited(_fetchInitial(seq, scope));
       }
     });
     return const ActivityLogState(isLoading: true);
@@ -184,15 +196,14 @@ class ActivityLogNotifier extends Notifier<ActivityLogState> {
     if (state.selectedStoreId == storeId) return;
     state = state.copyWith(
       selectedStoreId: () => storeId,
+      selectedActorId: () => null,
     );
     await refresh();
   }
 
   Future<void> setActorFilter(String? actorId) async {
     if (state.selectedActorId == actorId) return;
-    state = state.copyWith(
-      selectedActorId: () => actorId,
-    );
+    state = state.copyWith(selectedActorId: () => actorId);
     await refresh();
   }
 

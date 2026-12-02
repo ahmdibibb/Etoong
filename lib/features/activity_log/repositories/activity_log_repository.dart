@@ -10,6 +10,10 @@ class ActivityLogRepository {
 
   SupabaseClient get _client => _providedClient ?? SupabaseConfig.client;
 
+  Future<void> logCashierExit() async {
+    await _client.rpc('log_cashier_exit');
+  }
+
   Future<List<ActivityLogEntry>> fetchActivityLog({
     List<String>? storeIds,
     String? actorId,

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/permissions.dart';
+import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../../../utils/app_error_message.dart';
+import '../../activity_log/providers/activity_log_provider.dart';
 import '../../devices/providers/device_providers.dart';
 import '../../lock/providers/lock_provider.dart';
 import '../models/cash_shift.dart';
@@ -185,9 +187,26 @@ Future<void> leaveCashier(BuildContext context, WidgetRef ref) async {
       ref.read(deviceTokenProvider).asData?.value != token) {
     return;
   }
+  final container = ProviderScope.containerOf(context, listen: false);
+  final epoch = container.read(authEpochProvider);
   Scaffold.maybeOf(context)?.closeDrawer();
+  if (!container.read(isOfflineProvider)) {
+    try {
+      await container
+          .read(activityLogRepositoryProvider)
+          .logCashierExit()
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // The audit is optional; releasing the cashier session is not.
+    }
+  }
   try {
-    await ref.read(authNotifierProvider.notifier).signOut();
+    if (container.read(authEpochProvider) != epoch ||
+        container.read(currentUserIdProvider) != userId ||
+        container.read(deviceTokenProvider).asData?.value != token) {
+      return;
+    }
+    await container.read(authNotifierProvider.notifier).signOut();
   } catch (_) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

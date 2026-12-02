@@ -140,15 +140,15 @@ void main() {
     ),
   ];
 
-  // 2 viewport (HP portrait + tablet landscape) x 3 text scale x 4 state = 24 kombinasi.
-  const viewports = [Size(360, 800), Size(1024, 720)];
+  const viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
   const scales = [1.0, 1.5, 2.0];
-  final scenarios = <String, ({List<ActivityLogEntry> rows, bool fail, bool offline})>{
-    'daftar dan filter': (rows: sampleRows, fail: false, offline: false),
-    'kosong': (rows: const [], fail: false, offline: false),
-    'galat': (rows: const [], fail: true, offline: false),
-    'offline': (rows: const [], fail: false, offline: true),
-  };
+  final scenarios =
+      <String, ({List<ActivityLogEntry> rows, bool fail, bool offline})>{
+        'daftar dan filter': (rows: sampleRows, fail: false, offline: false),
+        'kosong': (rows: const [], fail: false, offline: false),
+        'galat': (rows: const [], fail: true, offline: false),
+        'offline': (rows: const [], fail: false, offline: true),
+      };
 
   for (final size in viewports) {
     for (final scale in scales) {
@@ -167,6 +167,32 @@ void main() {
 
             expect(tester.takeException(), isNull);
             expect(find.text('Log Aktivitas'), findsOneWidget);
+            if (scenario.key == 'daftar dan filter') {
+              await tester.tap(
+                find.widgetWithText(OutlinedButton, 'Semua cabang'),
+              );
+              await tester.pumpAndSettle();
+              final option = find.widgetWithText(
+                ListTile,
+                'Cabang Pusat Jalan Merdeka Panjang',
+              );
+              expect(tester.getSize(option).height, greaterThanOrEqualTo(48));
+              await tester.tap(option);
+              await tester.pumpAndSettle();
+              await tester.tap(
+                find.widgetWithText(OutlinedButton, 'Semua orang'),
+              );
+              await tester.pumpAndSettle();
+              final person = find.widgetWithText(
+                ListTile,
+                'Ratna Dewi Kusumawardani',
+              );
+              expect(tester.getSize(person).height, greaterThanOrEqualTo(48));
+              expect(find.widgetWithText(ListTile, 'Budi'), findsNothing);
+              await tester.tap(person);
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
 
             for (final button in tester.widgetList<ButtonStyleButton>(
               find.bySubtype<ButtonStyleButton>(),
@@ -218,13 +244,13 @@ void main() {
           await tester.pumpAndSettle();
 
           await tester.scrollUntilVisible(
-            find.text('Aktivitas sistem'),
+            find.textContaining('Aktivitas sistem di'),
             200,
             scrollable: find.byType(Scrollable).first,
           );
 
           expect(tester.takeException(), isNull);
-          expect(find.text('Aktivitas sistem'), findsOneWidget);
+          expect(find.textContaining('Aktivitas sistem di'), findsOneWidget);
           for (final chip in tester.widgetList<FilterChip>(
             find.byType(FilterChip),
           )) {

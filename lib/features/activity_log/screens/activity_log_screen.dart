@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
-import '../../../features/employees/providers/team_providers.dart';
+import '../../../features/employees/models/team_member.dart';
 import '../../../models/branch.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
@@ -40,17 +40,57 @@ class ActivityLogScreen extends ConsumerWidget {
 
     final state = ref.watch(activityLogProvider);
     final scope = ref.watch(activityLogScopeProvider);
-    final branches = ref.watch(branchesProvider).asData?.value ?? const <Branch>[];
-    final canManageStaff = ref.watch(canProvider(Perm.staffManage));
-    final team = canManageStaff
-        ? (ref.watch(teamListProvider).asData?.value ?? const [])
-        : const [];
+    final visibleBranches =
+        ref.watch(branchesProvider).asData?.value ?? const <Branch>[];
+    final activeBranch = visibleBranches
+        .where((branch) => branch.isCurrent)
+        .firstOrNull;
+    final branches = [
+      for (final branch in visibleBranches)
+        if (branch.isActive &&
+            activeBranch != null &&
+            branch.organizationId == activeBranch.organizationId &&
+            (Perm.rolePermissions[branch.role]?.contains(Perm.reportsView) ??
+                false))
+          branch,
+    ];
     final disconnected = ref.watch(isOfflineProvider);
     final networkError = state.error != null && isNetworkError(state.error!);
     final offline = disconnected || networkError;
 
-    final actorOptions = _collectActors(team, state.items);
-    final canPickBranch = scope?.deviceStoreId == null && branches.length > 1;
+    final storeId = scope?.deviceStoreId ?? state.selectedStoreId;
+    final teamIds =
+        !disconnected &&
+            scope != null &&
+            ref.watch(canProvider(Perm.staffManage))
+        ? [
+            for (final branch in branches)
+              if ((storeId == null || branch.id == storeId) &&
+                  (Perm.rolePermissions[branch.role]?.contains(
+                        Perm.staffManage,
+                      ) ??
+                      false))
+                branch.id,
+          ]
+        : const <String>[];
+    final teams = [
+      for (final id in teamIds) ref.watch(activityLogTeamProvider(id)),
+    ];
+    final actorOptions = _collectActors(
+      [for (final team in teams) ...?team.asData?.value],
+      [
+        if (storeId == null ||
+            teams.isEmpty ||
+            teams.any((team) => team.hasError))
+          for (final entry in state.items)
+            if (storeId == null || entry.storeId == storeId) entry,
+      ],
+      ownerId: isOwnerRole(ref.watch(currentRoleProvider))
+          ? scope?.userId
+          : null,
+    );
+    final canPickBranch =
+        scope != null && scope.deviceStoreId == null && branches.length > 1;
     final selectedBranchName = state.selectedStoreId == null
         ? 'Semua cabang'
         : branches
@@ -67,6 +107,15 @@ class ActivityLogScreen extends ConsumerWidget {
               'Karyawan terpilih';
 
     final notifier = ref.read(activityLogProvider.notifier);
+    final loadingPeople = teams.any((team) => team.isLoading);
+    final peopleError = teams.any((team) => team.hasError);
+
+    Future<void> refresh() {
+      for (final id in teamIds) {
+        ref.invalidate(activityLogTeamProvider(id));
+      }
+      return notifier.refresh();
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -76,7 +125,7 @@ class ActivityLogScreen extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 960),
             child: RefreshIndicator(
-              onRefresh: notifier.refresh,
+              onRefresh: refresh,
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
@@ -85,9 +134,9 @@ class ActivityLogScreen extends ConsumerWidget {
                     sliver: SliverToBoxAdapter(
                       child: _Header(
                         scopeLabel: scope?.deviceStoreId != null
-                            ? 'Hanya cabang perangkat ini'
+                            ? 'Hanya cabang ini'
                             : 'Semua cabang yang diizinkan',
-                        onRefresh: offline ? null : notifier.refresh,
+                        onRefresh: offline ? null : refresh,
                       ),
                     ),
                   ),
@@ -106,25 +155,30 @@ class ActivityLogScreen extends ConsumerWidget {
                               )
                             : null,
                         actorLabel: selectedActorName,
-                        onPickActor: () => _showActorSheet(
-                          context,
-                          actorOptions,
-                          state.selectedActorId,
-                          notifier.setActorFilter,
-                        ),
+                        onPickActor: loadingPeople
+                            ? null
+                            : () => _showActorSheet(
+                                context,
+                                actorOptions,
+                                state.selectedActorId,
+                                notifier.setActorFilter,
+                              ),
                         selectedGroups: state.selectedGroups,
                         onToggleGroup: notifier.toggleGroupFilter,
                         hasActiveFilters: state.hasActiveFilters,
                         onReset: notifier.resetFilters,
+                        peopleStatus: loadingPeople
+                            ? 'Memuat anggota cabang…'
+                            : peopleError
+                            ? 'Daftar anggota belum lengkap. Muat ulang untuk mencoba lagi.'
+                            : null,
                       ),
                     ),
                   ),
                   if (offline && state.items.isNotEmpty)
                     const SliverPadding(
                       padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      sliver: SliverToBoxAdapter(
-                        child: _OfflineBanner(),
-                      ),
+                      sliver: SliverToBoxAdapter(child: _OfflineBanner()),
                     ),
                   ..._buildBodySlivers(
                     context,
@@ -329,24 +383,32 @@ class ActivityLogScreen extends ConsumerWidget {
 typedef _ActorOption = ({String id, String name});
 
 List<_ActorOption> _collectActors(
-  List<dynamic> teamMembers,
-  List<ActivityLogEntry> entries,
-) {
+  List<TeamMember> teamMembers,
+  List<ActivityLogEntry> entries, {
+  required String? ownerId,
+}) {
   final map = <String, String>{};
   for (final member in teamMembers) {
-    final uid = member.userId as String?;
-    final name = (member.name as String).trim();
-    if (uid != null && uid.isNotEmpty && name.isNotEmpty && !name.contains('@')) {
+    final uid = member.userId;
+    final name = member.name.trim();
+    if (uid != null &&
+        uid.isNotEmpty &&
+        name.isNotEmpty &&
+        !name.contains('@')) {
       map[uid] = name;
     }
   }
   for (final entry in entries) {
     final uid = entry.actorId;
     final name = entry.actorName?.trim() ?? '';
-    if (uid != null && uid.isNotEmpty && name.isNotEmpty && !name.contains('@')) {
+    if (uid != null &&
+        uid.isNotEmpty &&
+        name.isNotEmpty &&
+        !name.contains('@')) {
       map.putIfAbsent(uid, () => name);
     }
   }
+  if (ownerId != null) map.putIfAbsent(ownerId, () => 'Pemilik');
   final list = [for (final e in map.entries) (id: e.key, name: e.value)];
   list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   return list;
@@ -368,8 +430,8 @@ List<_DayGroup> _groupByJakartaDay(List<ActivityLogEntry> entries) {
         label: DateRange.isSameDay(entry.key, today)
             ? 'Hari ini'
             : DateRange.isSameDay(entry.key, yesterday)
-                ? 'Kemarin'
-                : AppDateFormat.dateLongId.format(entry.key),
+            ? 'Kemarin'
+            : AppDateFormat.dateLongId.format(entry.key),
         entries: entry.value,
       ),
   ];
@@ -428,17 +490,19 @@ class _FilterPanel extends StatelessWidget {
     required this.onToggleGroup,
     required this.hasActiveFilters,
     required this.onReset,
+    this.peopleStatus,
   });
 
   final bool canPickBranch;
   final String branchLabel;
   final VoidCallback? onPickBranch;
   final String actorLabel;
-  final VoidCallback onPickActor;
+  final VoidCallback? onPickActor;
   final Set<ActivityFilterGroup> selectedGroups;
   final ValueChanged<ActivityFilterGroup> onToggleGroup;
   final bool hasActiveFilters;
   final VoidCallback onReset;
+  final String? peopleStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -483,6 +547,11 @@ class _FilterPanel extends StatelessWidget {
                 ),
             ],
           ),
+          if (peopleStatus case final status?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(status, style: Theme.of(context).textTheme.bodySmall),
+            ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -517,12 +586,7 @@ class _ActivityLogRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final timeText =
-        '${AppDateFormat.timeHmId.format(DateRange.toJakarta(entry.createdAt))} WIB';
-    final actor = entry.actorName?.trim().isNotEmpty == true
-        ? entry.actorName!.trim()
-        : 'Sistem';
-    final detail = entry.summaryDetail;
+    final activity = describeActivity(entry);
     final defaultPin = entry.usesDefaultPin;
 
     return Container(
@@ -557,19 +621,21 @@ class _ActivityLogRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  entry.actionLabel,
+                  activity.sentence,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '$timeText · $actor · ${entry.storeName}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                if (activity.detail case final detail?) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    detail,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-                ),
+                ],
                 if (defaultPin) ...[
                   const SizedBox(height: 6),
                   Container(
@@ -587,15 +653,6 @@ class _ActivityLogRow extends StatelessWidget {
                         color: AppColors.warningOn,
                         fontWeight: FontWeight.w600,
                       ),
-                    ),
-                  ),
-                ],
-                if (detail != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    detail,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
@@ -759,7 +816,10 @@ class _SelectionSheet extends StatelessWidget {
                       minTileHeight: 48,
                       title: Text(option.label),
                       trailing: selected
-                          ? const Icon(Icons.check_rounded, color: AppColors.accent)
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: AppColors.accent,
+                            )
                           : null,
                       onTap: () => onSelect(option.id),
                     );
