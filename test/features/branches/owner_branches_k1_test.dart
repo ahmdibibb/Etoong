@@ -30,12 +30,10 @@ class _FakeBranchService extends BranchService {
   _FakeBranchService({
     required this.authorized,
     required this.organization,
-    this.setActiveError,
   });
 
   List<Branch> authorized;
   List<Branch> organization;
-  Object? setActiveError;
   final calls = <String>[];
   String? switchedTo;
 
@@ -67,7 +65,6 @@ class _FakeBranchService extends BranchService {
     required bool isActive,
   }) async {
     calls.add('setBranchActive:$branchId:$isActive');
-    if (setActiveError != null) throw setActiveError!;
     organization = [
       for (final b in organization)
         if (b.id == branchId) b.copyWith(isActive: isActive) else b,
