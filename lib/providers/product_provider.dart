@@ -163,6 +163,13 @@ final productCategoriesProvider =
       ProductCategoriesNotifier.new,
     );
 
+final productCategoryUsageProvider = FutureProvider<List<ProductCategoryUsage>>(
+  (ref) async {
+    ref.watch(authEpochProvider);
+    return ref.watch(productServiceProvider).fetchCategoryUsage();
+  },
+);
+
 class PosCategoryNotifier extends Notifier<String?> {
   @override
   String? build() {

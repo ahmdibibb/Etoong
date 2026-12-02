@@ -128,4 +128,15 @@ class ProductService {
       params: {'p_category_id': id, 'p_is_active': active},
     );
   }
+
+  Future<List<ProductCategoryUsage>> fetchCategoryUsage() async {
+    final response = await _client.rpc('list_product_category_usage');
+    return (response as List)
+        .map(
+          (json) => ProductCategoryUsage.fromJson(
+            Map<String, dynamic>.from(json as Map),
+          ),
+        )
+        .toList();
+  }
 }

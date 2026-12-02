@@ -193,7 +193,10 @@ void main() {
             ),
           ];
         await _mount(tester, categories, scale: scale);
-        expect(find.text('Berlaku untuk semua cabang'), findsOneWidget);
+        expect(
+          find.text('Perubahan kategori berlaku untuk semua outlet.'),
+          findsOneWidget,
+        );
         await tester.ensureVisible(find.text('Ubah nama'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ubah nama'));
