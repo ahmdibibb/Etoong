@@ -12,14 +12,16 @@ import 'settings_provider.dart';
 const _lastActiveBranchMessage = 'Usaha harus punya minimal satu outlet aktif.';
 
 String branchStatusErrorMessage(Object error) {
-  final message = error is PostgrestException ? error.message : '$error';
-  if (message.contains(
-    'Organisasi harus memiliki minimal satu branch aktif',
-  )) {
-    return _lastActiveBranchMessage;
-  }
-  if (message.contains('Branch aktif saat ini tidak dapat dinonaktifkan')) {
-    return 'Outlet sedang aktif di akun. Pindahkan outlet aktif lalu coba lagi.';
+  if (error is PostgrestException) {
+    final message = error.message;
+    if (message.contains(
+      'Organisasi harus memiliki minimal satu branch aktif',
+    )) {
+      return _lastActiveBranchMessage;
+    }
+    if (message.contains('Branch aktif saat ini tidak dapat dinonaktifkan')) {
+      return 'Outlet sedang aktif di akun. Pindahkan outlet aktif lalu coba lagi.';
+    }
   }
   return userMessage(error);
 }

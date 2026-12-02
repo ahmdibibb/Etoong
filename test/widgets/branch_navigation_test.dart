@@ -24,6 +24,23 @@ import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/widgets/app_drawer.dart';
 
+const _defaultNavigationBranches = [
+  Branch(
+    id: 'store-a',
+    organizationId: 'organization-a',
+    organizationName: 'Usaha Keluarga',
+    name: 'Cabang Utama',
+    address: 'Jl. Merdeka 1',
+    phone: '021-555',
+    businessType: 'retail_store',
+    inventoryEnabled: true,
+    isActive: true,
+    role: 'owner',
+    isCurrent: true,
+    canManage: true,
+  ),
+];
+
 class NavigationBranchesNotifier extends BranchesNotifier {
   NavigationBranchesNotifier([this.branches]);
 
@@ -31,23 +48,7 @@ class NavigationBranchesNotifier extends BranchesNotifier {
 
   @override
   Future<List<Branch>> build() async =>
-      branches ??
-      const [
-        Branch(
-          id: 'store-a',
-          organizationId: 'organization-a',
-          organizationName: 'Usaha Keluarga',
-          name: 'Cabang Utama',
-          address: 'Jl. Merdeka 1',
-          phone: '021-555',
-          businessType: 'retail_store',
-          inventoryEnabled: true,
-          isActive: true,
-          role: 'owner',
-          isCurrent: true,
-          canManage: true,
-        ),
-      ];
+      branches ?? _defaultNavigationBranches;
 }
 
 class NavigationCartNotifier extends CartNotifier {
@@ -81,6 +82,9 @@ List<Override> navigationOverrides({
 }) => [
   currentUserProvider.overrideWithValue(null),
   branchesProvider.overrideWith(() => NavigationBranchesNotifier(branches)),
+  organizationBranchesProvider.overrideWith(
+    (ref) async => branches ?? _defaultNavigationBranches,
+  ),
   cartProvider.overrideWith(NavigationCartNotifier.new),
   settingsProvider.overrideWith(NavigationSettingsNotifier.new),
   storeAccessProvider.overrideWith(() => NavigationAccessNotifier(role)),
