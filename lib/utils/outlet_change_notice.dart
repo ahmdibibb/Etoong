@@ -10,14 +10,18 @@ import '../providers/workspace_provider.dart';
 bool isOwnerOutletSession(WidgetRef ref) {
   final role = ref.read(currentRoleProvider);
   final cashierMode = ref.read(cashierModeProvider);
-  final workspace = resolveEffectiveWorkspace(
-    role: role,
-    cashierMode: cashierMode,
-    readWorkspace: () => ref.read(workspaceProvider),
-  );
-  return isOwnerRole(role) &&
-      cashierMode != true &&
-      workspace == OwnerWorkspace.outlet;
+  if (!isOwnerRole(role) || cashierMode == true) return false;
+  try {
+    final workspace = resolveEffectiveWorkspace(
+      role: role,
+      cashierMode: cashierMode,
+      readWorkspace: () => ref.read(workspaceProvider),
+    );
+    return workspace == OwnerWorkspace.outlet;
+  } catch (_) {
+    // Uji widget terisolasi dapat memompa form tanpa inisialisasi Supabase/workspaceProvider.
+    return false;
+  }
 }
 
 /// Menentukan pesan pemberitahuan perubahan master data / pengaturan di outlet.
@@ -30,7 +34,12 @@ String? resolveOutletChangeMessage(
   String? fallbackMessage,
 }) {
   if (!isOwnerOutletSession(ref)) return fallbackMessage;
-  final branchName = ref.read(activeBranchNameProvider).trim();
+  String branchName;
+  try {
+    branchName = ref.read(activeBranchNameProvider).trim();
+  } catch (_) {
+    branchName = '';
+  }
   if (branchName.isNotEmpty) {
     return 'Anda baru saja mengubah $objectLabel di outlet $branchName.';
   }
