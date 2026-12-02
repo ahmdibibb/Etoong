@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_theme.dart';
 import '../providers/cart_provider.dart';
 import '../screens/main_shell.dart';
+import '../utils/responsive.dart';
 
-/// Membuka drawer secara aman dari context manapun,
-/// baik dari scaffold lokal maupun Scaffold milik MainShell.
+/// Membuka drawer di ponsel atau melebarkan/menyempitkan menu samping tablet.
 void openAppDrawer(BuildContext context) {
+  if (context.isTablet) {
+    MainShell.toggleTabletMenuOf(context);
+    return;
+  }
   final scaffold = Scaffold.maybeOf(context);
   if (scaffold != null && scaffold.hasDrawer) {
     scaffold.openDrawer();
@@ -30,7 +34,7 @@ class AppHamburgerButton extends ConsumerWidget {
     super.key,
     this.backgroundColor,
     this.iconColor,
-    this.size = 42,
+    this.size = 48,
     this.onPressed,
     this.showCartBadge = true,
   });
@@ -38,12 +42,15 @@ class AppHamburgerButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cartCount = showCartBadge ? ref.watch(cartProvider).length : 0;
+    final expanded =
+        context.isTablet && MainShell.isTabletMenuExpandedOf(context);
+    final label = expanded ? 'Sempitkan menu' : 'Buka menu';
 
     return Tooltip(
-      message: 'Buka menu',
+      message: label,
       child: Semantics(
         button: true,
-        label: 'Buka menu',
+        label: label,
         child: Material(
           color: Colors.transparent,
           child: InkWell(

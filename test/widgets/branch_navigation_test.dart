@@ -363,43 +363,40 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Tertutup: layar memakai seluruh lebar, tanpa rail permanen.
-    expect(find.byType(AppDrawer).hitTestable(), findsNothing);
+    // Menu samping permanen tampil sempit di tablet; tombol hamburger
+    // melebarkannya menjadi ikon + nama dan menyempitkannya kembali (U1).
+    final sideMenu = find.byKey(const ValueKey('tablet-side-menu'));
+    expect(sideMenu, findsOneWidget);
+    expect(find.byType(AppDrawer), findsNothing);
     await tester.tap(find.byTooltip('Buka menu'));
     await tester.pumpAndSettle();
-    final drawerList = find
-        .descendant(
-          of: find.byType(AppDrawer),
-          matching: find.byType(Scrollable),
-        )
+    final menuList = find
+        .descendant(of: sideMenu, matching: find.byType(Scrollable))
         .first;
-    await tester.scrollUntilVisible(
-      find.text('Kunci layar'),
-      300,
-      scrollable: drawerList,
+    expect(
+      find.descendant(of: sideMenu, matching: find.text('Kunci layar')),
+      findsOneWidget,
     );
-    expect(find.text('Kunci layar'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.byTooltip('Tutup menu'),
-      -300,
-      scrollable: drawerList,
-    );
-    await tester.tap(find.byTooltip('Tutup menu'));
+    await tester.tap(find.byTooltip('Sempitkan menu'));
     await tester.pumpAndSettle();
-    expect(find.byType(AppDrawer).hitTestable(), findsNothing);
+    expect(
+      find.descendant(of: sideMenu, matching: find.text('Kunci layar')),
+      findsNothing,
+    );
 
-    // Memilih tujuan menutup drawer dan membuka layarnya.
+    // Melebarkan kembali dan memilih tujuan menavigasi ke layar tersebut.
     await tester.tap(find.byTooltip('Buka menu'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Kasir'),
+      find.descendant(of: sideMenu, matching: find.text('Kasir')),
       -300,
-      scrollable: drawerList,
+      scrollable: menuList,
     );
-    await tester.tap(find.text('Kasir'));
+    await tester.tap(
+      find.descendant(of: sideMenu, matching: find.text('Kasir')),
+    );
     await tester.pumpAndSettle();
-    expect(find.byType(AppDrawer).hitTestable(), findsNothing);
     expect(router.routeInformationProvider.value.uri.path, '/pos');
   });
 

@@ -19,7 +19,6 @@ import '../../../providers/stock_opname_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
-import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
 
 /// Beranda khusus peran Gudang (K49) dan fallback Staf lama:
@@ -102,7 +101,6 @@ class WarehouseDashboardView extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      drawer: const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: onRefresh,

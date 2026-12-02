@@ -12,8 +12,6 @@ import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
-import '../../../utils/responsive.dart';
-import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../models/activity_log_entry.dart';
 import '../providers/activity_log_provider.dart';
@@ -26,7 +24,6 @@ class ActivityLogScreen extends ConsumerWidget {
     if (!ref.watch(canProvider(Perm.reportsView))) {
       return Scaffold(
         backgroundColor: AppColors.bg,
-        drawer: context.isTablet ? null : const AppDrawer(),
         body: const SafeArea(
           child: Center(
             child: Padding(
@@ -73,7 +70,6 @@ class ActivityLogScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,

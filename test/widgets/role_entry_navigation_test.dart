@@ -21,7 +21,7 @@ import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/inventory_provider.dart';
 import 'package:etoong/providers/stock_opname_provider.dart';
-import 'package:etoong/widgets/app_drawer.dart';
+import 'package:etoong/widgets/branch_employee_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -188,13 +188,17 @@ void main() {
       access.complete(navigationAccess(role));
       await tester.pumpAndSettle();
       expect(path(), expectedHome);
-      expect(find.byTooltip('Kunci layar'), findsOneWidget);
+      final headerLock = find.descendant(
+        of: find.byType(BranchEmployeeHeader),
+        matching: find.byTooltip('Kunci layar'),
+      );
+      expect(headerLock, findsOneWidget);
 
       if (role == StoreRole.cashier) {
         await tester.tap(find.byTooltip('Buka menu').first);
         await tester.pumpAndSettle();
         final homeMenu = find.descendant(
-          of: find.byType(AppDrawer),
+          of: find.byKey(const ValueKey('tablet-side-menu')),
           matching: find.text('Beranda'),
         );
         await tester.tap(homeMenu);
@@ -205,7 +209,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       final beforeLock = path();
-      await tester.tap(find.byTooltip('Kunci layar'));
+      await tester.tap(headerLock);
       await tester.pumpAndSettle();
       expect(container.read(lockProvider), isTrue);
       await _enterPin(tester);

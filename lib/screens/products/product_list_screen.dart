@@ -12,7 +12,6 @@ import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/hamburger_button.dart';
-import '../../widgets/app_drawer.dart';
 
 class ProductListScreen extends ConsumerStatefulWidget {
   const ProductListScreen({super.key});
@@ -52,7 +51,6 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: NestedScrollView(
           headerSliverBuilder: (_, _) => [
@@ -446,7 +444,10 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             mainAxisSpacing: 12,
             mainAxisExtent:
                 132 +
-                (MediaQuery.textScalerOf(context).scale(72) - 72).clamp(0, 144),
+                (MediaQuery.textScalerOf(context).scale(110) - 110).clamp(
+                  0,
+                  220,
+                ),
           ),
           itemCount: products.length,
           itemBuilder: (context, index) {
@@ -579,6 +580,8 @@ class _ProductGridCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       formatCurrency(product.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 16,

@@ -26,7 +26,69 @@ class AppDrawer extends ConsumerWidget {
 
   const AppDrawer({super.key, this.currentRoute});
 
-  void _navigate(
+  static String resolveActiveRoute(BuildContext context, String? currentRoute) {
+    final route = currentRoute ?? '';
+    if (route.isNotEmpty) return route;
+    try {
+      return GoRouterState.of(context).uri.toString();
+    } catch (_) {
+      try {
+        return GoRouter.of(
+          context,
+        ).routerDelegate.currentConfiguration.uri.toString();
+      } catch (_) {
+        return '/dashboard';
+      }
+    }
+  }
+
+  static List<VisibleAppDestination> resolveDestinations(
+    WidgetRef ref, {
+    required OwnerWorkspace workspace,
+  }) {
+    final accessAsync = ref.watch(storeAccessProvider);
+    final branchesAsync = ref.watch(branchesProvider);
+    final cashierMode = ref.watch(cashierModeProvider);
+    return visibleDestinations(
+      NavigationContext(
+        access: accessAsync.hasError ? null : accessAsync.value,
+        branches: branchesAsync.asData?.value,
+        isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
+        isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
+        hasEmailMembers: ref.watch(hasEmailMembersProvider),
+        isCashierMode: cashierMode,
+        workspace: workspace,
+      ),
+    );
+  }
+
+  static void showLockedSnackBar(BuildContext context, String title) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(
+              Icons.lock_outline_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Fitur $title sedang dalam pemeliharaan (Segera hadir)',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFF0F172A),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  static void goToDestination(
     BuildContext context,
     WidgetRef ref,
     String targetRoute, {
@@ -35,6 +97,19 @@ class AppDrawer extends ConsumerWidget {
     if (targetRoute == '/business') {
       ref.read(workspaceProvider.notifier).enterPusat();
     }
+    if (isPush) {
+      context.push(targetRoute);
+    } else {
+      context.go(targetRoute);
+    }
+  }
+
+  void _navigate(
+    BuildContext context,
+    WidgetRef ref,
+    String targetRoute, {
+    bool isPush = false,
+  }) {
     // Tutup drawer terlebih dahulu
     final navigator = Navigator.of(context, rootNavigator: true);
     if (navigator.canPop()) {
@@ -44,11 +119,7 @@ class AppDrawer extends ConsumerWidget {
     // Navigasi ke rute tujuan
     Future.microtask(() {
       if (!context.mounted) return;
-      if (isPush) {
-        context.push(targetRoute);
-      } else {
-        context.go(targetRoute);
-      }
+      goToDestination(context, ref, targetRoute, isPush: isPush);
     });
   }
 
@@ -57,7 +128,6 @@ class AppDrawer extends ConsumerWidget {
     final profileAsync = ref.watch(profileProvider);
     final settings = ref.watch(settingsProvider);
     final cartCount = ref.watch(cartProvider).length;
-    final branchesAsync = ref.watch(branchesProvider);
     final cashierMode = ref.watch(cashierModeProvider);
     final role = ref.watch(currentRoleProvider);
     final isOwner = isOwnerRole(role);
@@ -71,33 +141,8 @@ class AppDrawer extends ConsumerWidget {
         ? ref.watch(activeBranchNameProvider)
         : null;
 
-    // Deteksi route aktif saat ini
-    String activeRoute = currentRoute ?? '';
-    if (activeRoute.isEmpty) {
-      try {
-        activeRoute = GoRouterState.of(context).uri.toString();
-      } catch (_) {
-        try {
-          activeRoute = GoRouter.of(
-            context,
-          ).routerDelegate.currentConfiguration.uri.toString();
-        } catch (_) {
-          activeRoute = '/dashboard';
-        }
-      }
-    }
-    final accessAsync = ref.watch(storeAccessProvider);
-    final destinations = visibleDestinations(
-      NavigationContext(
-        access: accessAsync.hasError ? null : accessAsync.value,
-        branches: branchesAsync.asData?.value,
-        isRekapKasEnabled: FeatureFlags.isRekapKasEnabled,
-        isAttendanceEnabled: FeatureFlags.isAbsensiEnabled,
-        hasEmailMembers: ref.watch(hasEmailMembersProvider),
-        isCashierMode: cashierMode,
-        workspace: workspace,
-      ),
-    );
+    final activeRoute = resolveActiveRoute(context, currentRoute);
+    final destinations = resolveDestinations(ref, workspace: workspace);
     final activeUri = Uri.parse(activeRoute);
 
     return Drawer(
@@ -368,33 +413,7 @@ class AppDrawer extends ConsumerWidget {
                 if (navigator.canPop()) {
                   navigator.pop();
                 }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Row(
-                      children: [
-                        const Icon(
-                          Icons.lock_outline_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Fitur $title sedang dalam pemeliharaan (Segera hadir)',
-                            style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    backgroundColor: const Color(0xFF0F172A),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                );
+                showLockedSnackBar(context, title);
                 return;
               }
               _navigate(context, ref, route, isPush: isPush);

@@ -20,7 +20,6 @@ import '../../features/pin/widgets/pin_settings_sheets.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
-import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
 
 import 'widgets/setting_group_card.dart';
@@ -531,7 +530,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       backgroundColor: bgColor,
-      drawer: const AppDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

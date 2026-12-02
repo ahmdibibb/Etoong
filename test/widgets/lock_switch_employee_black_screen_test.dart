@@ -40,7 +40,7 @@ import 'package:etoong/providers/saved_order_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/transaction_provider.dart';
 import 'package:etoong/services/rbac_service.dart';
-import 'package:etoong/widgets/app_drawer.dart';
+import 'package:etoong/widgets/branch_employee_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -475,8 +475,13 @@ void main() {
     final container = await _pumpRealApp(tester, env);
     _assertRenderedNotBlackScreen(tester, container, stage: 'awal kasir-a');
 
-    // Kunci layar
-    await tester.tap(find.byTooltip('Kunci layar'));
+    // Kunci layar via header (di tablet menu samping juga punya Kunci layar).
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BranchEmployeeHeader),
+        matching: find.byTooltip('Kunci layar'),
+      ),
+    );
     await tester.pumpAndSettle();
     _assertRenderedNotBlackScreen(tester, container, stage: 'terkunci');
 
@@ -499,11 +504,12 @@ void main() {
     _assertRenderedNotBlackScreen(tester, container, stage: 'setelah ketuk Nanti');
     expect(container.read(routerProvider).state.uri.path, '/dashboard');
 
-    // Pastikan tombol menu drawer tetap berfungsi dengan scaffoldKey per-instance.
+    // Pastikan tombol menu samping permanen tetap berfungsi dengan shell stabil.
     await tester.tap(find.byTooltip('Buka menu').first);
     await tester.pumpAndSettle();
-    expect(find.byType(AppDrawer), findsOneWidget);
-    _assertRenderedNotBlackScreen(tester, container, stage: 'drawer terbuka');
+    expect(find.byKey(const ValueKey('tablet-side-menu')), findsOneWidget);
+    expect(find.byTooltip('Sempitkan menu'), findsOneWidget);
+    _assertRenderedNotBlackScreen(tester, container, stage: 'menu tablet melebar');
   });
 
   testWidgets('H-a (Ganti): lock -> ganti ke karyawan PIN bawaan -> ketuk Ganti dan selesai', (
@@ -513,7 +519,12 @@ void main() {
     addTearDown(env.dispose);
 
     final container = await _pumpRealApp(tester, env);
-    await tester.tap(find.byTooltip('Kunci layar'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BranchEmployeeHeader),
+        matching: find.byTooltip('Kunci layar'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await _selectEmployee(tester, 'Manajer Budi (PIN 123456)');
@@ -550,7 +561,12 @@ void main() {
     expect(container.read(routerProvider).state.uri.path, '/pos');
 
     Future<void> switchOnLock(String name, String expectedPath) async {
-      await tester.tap(find.byTooltip('Kunci layar'));
+      await tester.tap(
+      find.descendant(
+        of: find.byType(BranchEmployeeHeader),
+        matching: find.byTooltip('Kunci layar'),
+      ),
+    );
       await tester.pumpAndSettle();
       gate = Completer<void>();
       await _selectEmployee(tester, name);

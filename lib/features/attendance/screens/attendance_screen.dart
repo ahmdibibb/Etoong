@@ -11,7 +11,6 @@ import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../utils/adaptive_modal.dart';
-import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../models/attendance_record.dart';
 import '../models/employee.dart';
@@ -85,8 +84,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      // Di tablet drawer milik MainShell yang dibuka tombol menu.
-      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Column(
           children: [

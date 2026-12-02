@@ -16,7 +16,6 @@ import '../../../providers/transaction_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/responsive.dart';
-import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
 import 'dashboard_cash_register_status.dart';
 import 'transaction_detail_sheet.dart';
@@ -52,7 +51,6 @@ class CashierDashboardView extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      drawer: const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: onRefresh,

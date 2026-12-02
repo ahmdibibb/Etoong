@@ -304,13 +304,20 @@ class CartPanel extends ConsumerWidget {
                   color: _textSecondary,
                 ),
               ),
-              Text(
-                formatCurrency(totals.total),
-                style: GoogleFonts.inter(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  color: _navy,
-                  letterSpacing: -0.4,
+              const SizedBox(width: 8),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    formatCurrency(totals.total),
+                    style: GoogleFonts.inter(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: _navy,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -363,12 +370,17 @@ class CartPanel extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          value,
-          style: GoogleFonts.inter(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: valueColor ?? _navy,
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: valueColor ?? _navy,
+            ),
           ),
         ),
       ],

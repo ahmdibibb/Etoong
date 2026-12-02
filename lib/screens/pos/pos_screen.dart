@@ -17,7 +17,6 @@ import '../../providers/settings_provider.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/responsive.dart';
-import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
 import 'widgets/cart_panel.dart';
 import 'widgets/open_cash_register_popup.dart';
@@ -150,7 +149,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           title: const Text('Kasir'),
           leading: const AppHamburgerButton(size: 48),
         ),
-        drawer: context.isTablet ? null : const AppDrawer(),
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -175,7 +173,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
         final pos = Scaffold(
           backgroundColor: const Color(0xFFF7F9FB),
-          drawer: isTablet ? null : const AppDrawer(),
           body: SafeArea(
             child: Column(
               children: [

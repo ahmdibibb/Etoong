@@ -20,7 +20,6 @@ import '../../providers/transaction_provider.dart';
 import '../../utils/date_range.dart';
 import '../../utils/responsive.dart';
 import '../../widgets/app_bar_navigation_lead.dart';
-import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
 import 'widgets/cashier_dashboard_view.dart';
 import 'widgets/open_shifts_overview_card.dart';
@@ -371,7 +370,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FB),
-      drawer: const AppDrawer(),
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: RefreshIndicator(

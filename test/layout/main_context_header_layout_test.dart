@@ -137,7 +137,11 @@ void main() {
         ) async {
           await _pump(tester, path, size, scale);
           final header = find.byType(BranchEmployeeHeader);
-          final lock = find.byTooltip('Kunci layar');
+          // Di tablet, footer menu samping permanen juga punya tooltip "Kunci layar".
+          final lock = find.descendant(
+            of: header,
+            matching: find.byTooltip('Kunci layar'),
+          );
           expect(find.byType(screen), findsOneWidget);
           expect(header, findsOneWidget);
           expect(lock, findsOneWidget);
@@ -212,31 +216,35 @@ void main() {
         await _pump(tester, '/branches', size, scale);
         final create = find.widgetWithText(FilledButton, 'Buat cabang');
         final use = find.widgetWithText(FilledButton, 'Gunakan cabang');
+        final pageScroll = find.byType(Scrollable).last;
         for (final button in [create, use]) {
-          await tester.scrollUntilVisible(
-            button,
-            120,
-            scrollable: find.byType(Scrollable).first,
-          );
+          await tester.scrollUntilVisible(button, 120, scrollable: pageScroll);
           await tester.pumpAndSettle();
           _target(tester, button);
         }
         final menu = find.byTooltip('Buka menu');
-        await tester.scrollUntilVisible(
-          menu,
-          -120,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
+        if (menu.hitTestable().evaluate().isEmpty) {
+          await tester.scrollUntilVisible(menu, -120, scrollable: pageScroll);
+          await tester.pumpAndSettle();
+        }
         _target(tester, menu);
         await tester.tap(menu);
         await tester.pumpAndSettle();
-        final drawer = find.byType(AppDrawer);
-        expect(
-          find.descendant(of: drawer, matching: find.text('Cabang aktif')),
-          findsOneWidget,
-        );
-        _target(tester, find.byTooltip('Tutup menu'));
+        if (size.shortestSide >= 600) {
+          final sideMenu = find.byKey(const ValueKey('tablet-side-menu'));
+          expect(
+            find.descendant(of: sideMenu, matching: find.text('Kunci layar')),
+            findsOneWidget,
+          );
+          _target(tester, find.byTooltip('Sempitkan menu'));
+        } else {
+          final drawer = find.byType(AppDrawer);
+          expect(
+            find.descendant(of: drawer, matching: find.text('Cabang aktif')),
+            findsOneWidget,
+          );
+          _target(tester, find.byTooltip('Tutup menu'));
+        }
       });
     }
   }
@@ -273,7 +281,10 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           expect(find.text('Bukan cabang perangkat'), findsOneWidget);
-          final lock = find.byTooltip('Kunci layar');
+          final lock = find.descendant(
+            of: find.byType(BranchEmployeeHeader),
+            matching: find.byTooltip('Kunci layar'),
+          );
           _target(tester, lock);
           _target(tester, find.widgetWithText(TextButton, outletName));
           expect(

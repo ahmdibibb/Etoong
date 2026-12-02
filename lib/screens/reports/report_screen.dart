@@ -13,7 +13,6 @@ import '../../services/report_excel_service.dart';
 import '../../services/report_pdf_service.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/responsive.dart';
-import '../../widgets/app_drawer.dart';
 import '../../widgets/hamburger_button.dart';
 import '../dashboard/widgets/transaction_detail_sheet.dart';
 import '../dashboard/widgets/transaction_tile.dart';
@@ -66,8 +65,6 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      // Di tablet drawer milik MainShell yang dibuka tombol menu.
-      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
           color: const Color(0xFF0F172A),
@@ -213,7 +210,6 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   Widget _buildNoAccessScaffold() {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: SingleChildScrollView(
           child: ConstrainedBox(

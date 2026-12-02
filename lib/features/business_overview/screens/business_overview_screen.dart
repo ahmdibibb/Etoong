@@ -12,7 +12,6 @@ import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
-import '../../../widgets/app_drawer.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../../../widgets/signed_sales_chart_scale.dart';
 import '../../activity_log/models/activity_log_entry.dart';
@@ -99,7 +98,6 @@ class _BusinessOverviewScreenState
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      drawer: const AppDrawer(),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refresh,

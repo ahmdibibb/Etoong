@@ -11,7 +11,6 @@ import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
-import '../../../widgets/app_drawer.dart';
 import '../../../widgets/permission_gate_screen.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../../cash_shift/providers/cash_register_status_provider.dart';
@@ -123,8 +122,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      // Di tablet drawer milik MainShell yang dibuka tombol menu.
-      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Column(
           children: [
@@ -191,7 +188,6 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      drawer: context.isTablet ? null : const AppDrawer(),
       body: SafeArea(
         child: Column(
           children: [

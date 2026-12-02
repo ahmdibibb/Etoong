@@ -23,7 +23,6 @@ import 'package:etoong/features/rekap_kas/screens/rekap_kas_screen.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/cart_provider.dart';
 import 'package:etoong/utils/date_range.dart';
-import 'package:etoong/widgets/app_drawer.dart';
 import 'package:etoong/widgets/hamburger_button.dart';
 
 /// Tablet landscape 10", ponsel umum, dan ponsel sempit — semuanya dalam
@@ -279,8 +278,9 @@ void main() {
         reason: 'ponsel membuka navigasi lewat tombol drawer',
       );
 
+      // Kepemilikan drawer dipindahkan terpusat ke MainShell (F1-1c) agar tidak ganda.
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-      expect(scaffold.drawer, isA<AppDrawer>());
+      expect(scaffold.drawer, isNull);
     });
 
     // Kombinasi ukuran x text scale: setiap kombinasi harus benar-benar bebas
@@ -394,8 +394,9 @@ void main() {
       _expectNoOverflow(tester, 'AttendanceScreen ponsel');
 
       expect(_gridDelegate(tester), isNull);
+      // Kepemilikan drawer dipindahkan terpusat ke MainShell (F1-1c) agar tidak ganda.
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-      expect(scaffold.drawer, isA<AppDrawer>());
+      expect(scaffold.drawer, isNull);
     });
 
     for (final size in [_phone, _smallPhone, _tablet]) {
