@@ -9,6 +9,7 @@ import 'package:etoong/features/business_overview/repositories/business_overview
 import 'package:etoong/features/business_overview/screens/business_overview_screen.dart';
 import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
+import 'package:etoong/models/financial_report.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/widgets/branch_employee_header.dart';
@@ -20,13 +21,13 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../support/main_navigation_fixtures.dart';
 
-const _viewports = [
-  Size(360, 800),
-  Size(1024, 720),
-  Size(1280, 800),
-];
+const _viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
 
 class _OverviewRepo extends BusinessOverviewRepository {
+  _OverviewRepo(this.outlets);
+
+  final int outlets;
+
   @override
   Future<BusinessOverview> fetchOverview({int days = 7}) async {
     final today = DateTime(2026, 12, 1);
@@ -44,10 +45,10 @@ class _OverviewRepo extends BusinessOverviewRepository {
         lowStockCount: 5,
       ),
       stores: [
-        for (final id in ['outlet', 'outlet-b'])
+        for (var i = 0; i < outlets; i++)
           BusinessOverviewStore(
-            storeId: id,
-            name: id == 'outlet' ? outletName : 'Cabang Barat',
+            storeId: 'outlet-$i',
+            name: '$outletName $i',
             netSalesToday: 1725000,
             transactionCountToday: 21,
             voidedCountToday: 1,
@@ -61,7 +62,7 @@ class _OverviewRepo extends BusinessOverviewRepository {
                 ),
             ],
             openShiftCount: 1,
-            staleOpenShiftCount: id == 'outlet' ? 1 : 0,
+            staleOpenShiftCount: i == 0 ? 1 : 0,
             lowStockCount: 2,
           ),
       ],
@@ -107,6 +108,7 @@ Future<void> _pumpOverview(
   WidgetTester tester,
   Size size,
   double scale,
+  int outlets,
 ) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -118,7 +120,18 @@ Future<void> _pumpOverview(
       overrides: [
         ...mainNavigationOverrides(role: StoreRole.owner),
         currentUserIdProvider.overrideWithValue('owner-1'),
-        businessOverviewRepositoryProvider.overrideWithValue(_OverviewRepo()),
+        businessOverviewRepositoryProvider.overrideWithValue(
+          _OverviewRepo(outlets),
+        ),
+        businessFinancialReportProvider.overrideWith(
+          (_, _) async => FinancialReport.fromJson({
+            'totals': {'net_sales': 12345000, 'transaction_count': 78},
+            'daily': [
+              {'date': '2026-12-01', 'net_sales': 12345000},
+              {'date': '2026-11-30', 'net_sales': -45000},
+            ],
+          }),
+        ),
         activityLogRepositoryProvider.overrideWithValue(_ActivityRepo()),
         teamListProvider.overrideWith(_TeamNotifier.new),
       ],
@@ -152,42 +165,70 @@ void main() {
 
   for (final size in _viewports) {
     for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets(
-        'Ringkasan Usaha & Header Pusat tanpa overflow ${size.width}x${size.height} x $scale',
-        (tester) async {
-          await _pumpOverview(tester, size, scale);
-          expect(tester.takeException(), isNull);
-          _expectTarget(tester, find.byTooltip('Buka menu'));
-          _expectTarget(tester, find.byTooltip('Muat ulang'));
-          _expectTarget(tester, find.byTooltip('Kunci layar'));
+      for (final outlets in [2, 7]) {
+        testWidgets(
+          'Ringkasan Usaha $outlets outlet ${size.width}x${size.height} x $scale',
+          (tester) async {
+            await _pumpOverview(tester, size, scale, outlets);
+            _expectTarget(tester, find.byTooltip('Buka menu'));
+            _expectTarget(tester, find.byTooltip('Muat ulang'));
+            _expectTarget(tester, find.byTooltip('Kunci layar'));
 
-          final scrollable = find.byType(Scrollable).first;
-          final makeCashier = find.widgetWithText(
-            TextButton,
-            'Jadikan perangkat ini kasir outlet',
-          );
-          await tester.scrollUntilVisible(
-            makeCashier,
-            180,
-            scrollable: scrollable,
-          );
-          await tester.pumpAndSettle();
-          _expectTarget(tester, makeCashier);
+            final scrollable = find.byType(Scrollable).first;
+            final makeCashier = find.widgetWithText(
+              TextButton,
+              'Jadikan perangkat ini kasir outlet',
+            );
+            await tester.scrollUntilVisible(
+              makeCashier,
+              180,
+              scrollable: scrollable,
+            );
+            await tester.pumpAndSettle();
+            _expectTarget(tester, makeCashier);
 
-          final enterOutlet = find.widgetWithText(
-            FilledButton,
-            'Masuk outlet',
-          ).first;
-          await tester.scrollUntilVisible(
-            enterOutlet,
-            180,
-            scrollable: scrollable,
-          );
-          await tester.pumpAndSettle();
-          _expectTarget(tester, enterOutlet);
-          expect(tester.takeException(), isNull);
-        },
-      );
+            final buttons = find.widgetWithText(FilledButton, 'Masuk outlet');
+            final enterOutlet = buttons.first;
+            await tester.scrollUntilVisible(
+              enterOutlet,
+              180,
+              scrollable: scrollable,
+            );
+            await tester.pumpAndSettle();
+            final byRow = <double, int>{};
+            for (final i in Iterable<int>.generate(outlets)) {
+              final label = find.text('$outletName $i');
+              final top = tester.getTopLeft(label).dy;
+              byRow[top] = (byRow[top] ?? 0) + 1;
+              _expectTarget(tester, buttons.at(i));
+            }
+            final columns = size.shortestSide >= 600
+                ? 3
+                : scale >= 1.5
+                ? 1
+                : 2;
+            expect(byRow.values.first, outlets < columns ? outlets : columns);
+            final picker = find.byKey(const ValueKey('business-trend-period'));
+            _expectTarget(tester, picker);
+            if (size.shortestSide >= 600) {
+              await tester.ensureVisible(picker);
+              await tester.pumpAndSettle();
+              for (final period in ['Mingguan', 'Bulanan']) {
+                final segment = find.descendant(
+                  of: picker,
+                  matching: find.text(period),
+                );
+                await tester.tap(segment);
+                await tester.pumpAndSettle();
+              }
+            }
+            final seeAll = find.widgetWithText(TextButton, 'Lihat semua');
+            await tester.ensureVisible(seeAll);
+            await tester.pumpAndSettle();
+            _expectTarget(tester, seeAll);
+          },
+        );
+      }
 
       testWidgets(
         'Header Outlet Pemilik tanpa overflow ${size.width}x${size.height} x $scale',
@@ -214,10 +255,7 @@ void main() {
                 ),
                 home: const Scaffold(
                   body: Column(
-                    children: [
-                      BranchEmployeeHeader(),
-                      SizedBox(height: 16),
-                    ],
+                    children: [BranchEmployeeHeader(), SizedBox(height: 16)],
                   ),
                 ),
               ),
@@ -230,10 +268,7 @@ void main() {
             find.widgetWithText(TextButton, 'Ringkasan Usaha'),
             findsNothing,
           );
-          expect(
-            find.textContaining('Outlet $outletName'),
-            findsOneWidget,
-          );
+          expect(find.textContaining('Outlet $outletName'), findsOneWidget);
           _expectTarget(tester, find.byTooltip('Kunci layar'));
           expect(tester.takeException(), isNull);
         },

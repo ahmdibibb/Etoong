@@ -3,14 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../models/financial_report.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/workspace_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../../../widgets/signed_sales_chart_scale.dart';
@@ -19,6 +22,7 @@ import '../../devices/widgets/make_cashier_device_action.dart';
 import '../../employees/models/team_member.dart';
 import '../../employees/providers/team_providers.dart';
 import '../models/business_overview.dart';
+import '../models/business_period.dart';
 import '../providers/business_overview_provider.dart';
 
 /// Ruang kerja pusat Pemilik (K45): Ringkasan seluruh outlet yang diizinkan.
@@ -33,9 +37,12 @@ class BusinessOverviewScreen extends ConsumerStatefulWidget {
 class _BusinessOverviewScreenState
     extends ConsumerState<BusinessOverviewScreen> {
   String? _enteringStoreId;
+  BusinessPeriod _kpiPeriod = BusinessPeriod.daily;
+  BusinessPeriod _trendPeriod = BusinessPeriod.daily;
 
   Future<void> _refresh() async {
     ref.invalidate(businessOverviewProvider);
+    ref.invalidate(businessFinancialReportProvider);
     ref.invalidate(businessActivityPreviewProvider);
     ref.invalidate(teamListProvider);
     try {
@@ -183,11 +190,47 @@ class _BusinessOverviewScreenState
   }) {
     final totals = overview.totals;
     final hasEmployees = hasEligibleOutletEmployee(team);
+    final today = DateRange.startOfDay(
+      DateRange.toJakarta(overview.generatedAt),
+    );
+    final kpis = businessFinancialReportProvider((
+      period: _kpiPeriod,
+      today: today,
+      trend: false,
+    ));
+    final trend = businessFinancialReportProvider((
+      period: _trendPeriod,
+      today: today,
+      trend: true,
+    ));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _KpiGrid(totals: totals),
+        Align(
+          alignment: Alignment.centerRight,
+          child: _PeriodPicker(
+            key: const ValueKey('business-kpi-period'),
+            label: 'Periode penjualan dan transaksi',
+            period: _kpiPeriod,
+            onChanged: (period) => setState(() => _kpiPeriod = period),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _KpiGrid(totals: totals, sales: ref.watch(kpis).asData?.value.totals),
+        if (ref.watch(kpis).isLoading)
+          const LinearProgressIndicator(
+            semanticsLabel: 'Memuat penjualan dan transaksi',
+          ),
+        if (ref.watch(kpis).hasError)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => ref.invalidate(kpis),
+              child: const Text('Coba lagi memuat penjualan dan transaksi'),
+            ),
+          ),
         const SizedBox(height: 16),
         _OnboardingChecklistCard(
           hasEmployees: hasEmployees,
@@ -199,9 +242,11 @@ class _BusinessOverviewScreenState
         ),
         const SizedBox(height: 16),
         _SalesTrendCard(
-          totalRange: totals.netSalesRange,
-          daysCount: overview.days,
-          daily: overview.aggregatedDaily,
+          report: ref.watch(trend),
+          period: _trendPeriod,
+          today: today,
+          onChanged: (period) => setState(() => _trendPeriod = period),
+          onRetry: () => ref.invalidate(trend),
         ),
         const SizedBox(height: 20),
         Text(
@@ -375,29 +420,31 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _KpiGrid extends StatelessWidget {
-  const _KpiGrid({required this.totals});
+  const _KpiGrid({required this.totals, required this.sales});
 
   final BusinessOverviewTotals totals;
+  final FinancialReportTotals? sales;
 
   @override
   Widget build(BuildContext context) {
-    final voidSub = totals.voidedCountToday > 0
-        ? '${totals.voidedCountToday} void (${formatCurrency(totals.voidedAmountToday)})'
-        : 'Semua outlet hari ini';
+    final financial = sales;
+    final voidSub = financial != null && financial.voidedCount > 0
+        ? '${financial.voidedCount} pembatalan (${formatCurrency(financial.voidedAmount)})'
+        : 'Semua outlet';
     final shiftSub = totals.staleOpenShiftCount > 0
         ? '${totals.staleOpenShiftCount} laci lama belum tutup'
         : 'Sedang aktif sekarang';
     final cards = [
       _KpiItem(
-        label: 'Penjualan bersih hari ini',
-        value: formatCurrency(totals.netSalesToday),
+        label: 'Penjualan bersih',
+        value: financial == null ? '…' : formatCurrency(financial.netSales),
         subtitle: voidSub,
         icon: Icons.payments_outlined,
         accent: AppColors.accent,
       ),
       _KpiItem(
-        label: 'Transaksi hari ini',
-        value: '${totals.transactionCountToday}',
+        label: 'Transaksi',
+        value: financial == null ? '…' : '${financial.transactionCount}',
         subtitle: 'Total di semua outlet',
         icon: Icons.receipt_long_outlined,
         accent: AppColors.goldBase,
@@ -428,7 +475,11 @@ class _KpiGrid extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 760 ? 4 : 2;
+        final cols = constraints.maxWidth >= 760
+            ? 4
+            : MediaQuery.textScalerOf(context).scale(16) >= 24
+            ? 1
+            : 2;
         final spacing = 12.0;
         final itemWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
         return Wrap(
@@ -478,9 +529,7 @@ class _KpiCard extends StatelessWidget {
         color: item.highlightWarning ? AppColors.warningSurface : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: item.highlightWarning
-              ? AppColors.warning
-              : AppColors.border,
+          color: item.highlightWarning ? AppColors.warning : AppColors.border,
         ),
       ),
       child: Column(
@@ -645,66 +694,152 @@ class _ChecklistRow extends StatelessWidget {
   }
 }
 
-class _SalesTrendCard extends StatelessWidget {
-  const _SalesTrendCard({
-    required this.totalRange,
-    required this.daysCount,
-    required this.daily,
+class _PeriodPicker extends StatelessWidget {
+  const _PeriodPicker({
+    super.key,
+    required this.label,
+    required this.period,
+    required this.onChanged,
+    this.useButtons = false,
   });
 
-  final int totalRange;
-  final int daysCount;
-  final List<BusinessOverviewDay> daily;
+  final String label;
+  final BusinessPeriod period;
+  final ValueChanged<BusinessPeriod> onChanged;
+  final bool useButtons;
 
   @override
   Widget build(BuildContext context) {
-    final hasNonZero = daily.any((d) => d.netSales != 0);
+    if (useButtons) {
+      return Semantics(
+        label: label,
+        child: SegmentedButton<BusinessPeriod>(
+          style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48)),
+          showSelectedIcon: false,
+          segments: [
+            for (final choice in BusinessPeriod.values)
+              ButtonSegment(value: choice, label: Text(choice.label)),
+          ],
+          selected: {period},
+          onSelectionChanged: (selected) => onChanged(selected.single),
+        ),
+      );
+    }
+    return Semantics(
+      label: label,
+      child: DropdownButton<BusinessPeriod>(
+        value: period,
+        onChanged: (value) {
+          if (value != null) onChanged(value);
+        },
+        items: [
+          for (final choice in BusinessPeriod.values)
+            DropdownMenuItem(value: choice, child: Text(choice.label)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SalesTrendCard extends StatelessWidget {
+  const _SalesTrendCard({
+    required this.report,
+    required this.period,
+    required this.today,
+    required this.onChanged,
+    required this.onRetry,
+  });
+
+  final AsyncValue<FinancialReport> report;
+  final BusinessPeriod period;
+  final DateTime today;
+  final ValueChanged<BusinessPeriod> onChanged;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
     return _SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Tren Penjualan Bersih $daysCount Hari',
-            style: GoogleFonts.inter(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Total gabungan: ${formatCurrency(totalRange)} (tanpa pajak)',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (daily.isEmpty || !hasNonZero)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 28),
-              child: Center(
+          Row(
+            children: [
+              Expanded(
                 child: Text(
-                  'Belum ada penjualan dalam 7 hari terakhir.',
-                  style: TextStyle(color: AppColors.textSecondary),
+                  'Tren Penjualan Bersih',
+                  style: GoogleFonts.inter(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-            )
-          else
-            _buildChart(context),
+              const SizedBox(width: 8),
+              _PeriodPicker(
+                key: const ValueKey('business-trend-period'),
+                label: 'Periode tren penjualan',
+                period: period,
+                useButtons: context.isTablet,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+          Text(
+            period.trendLabel,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          report.when(
+            loading: () => const LinearProgressIndicator(
+              semanticsLabel: 'Memuat tren penjualan',
+            ),
+            error: (_, _) => TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: onRetry,
+              child: const Text('Coba lagi memuat tren penjualan'),
+            ),
+            data: (data) {
+              final points = period.buckets(data.daily, today);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Total: ${formatCurrency(data.totals.netSales)} (tanpa pajak)',
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  if (points.any((point) => point.netSales != 0))
+                    _buildChart(context, points)
+                  else
+                    const Text('Tidak ada penjualan bersih pada periode ini.'),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildChart(BuildContext context) {
+  Widget _buildChart(
+    BuildContext context,
+    List<({DateTime date, int netSales})> points,
+  ) {
     final spots = [
-      for (var i = 0; i < daily.length; i++)
-        FlSpot(i.toDouble(), daily[i].netSales.toDouble()),
+      for (var i = 0; i < points.length; i++)
+        FlSpot(i.toDouble(), points[i].netSales.toDouble()),
     ];
     final scale = SignedSalesChartScale(spots.map((s) => s.y));
     const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-    final labels = [for (final d in daily) days[d.date.weekday % 7]];
+    final month = DateFormat.MMM('id_ID');
+    final labels = [
+      for (final point in points)
+        switch (period) {
+          BusinessPeriod.daily => days[point.date.weekday % 7],
+          BusinessPeriod.weekly => '${point.date.day}/${point.date.month}',
+          BusinessPeriod.monthly => month.format(point.date),
+        },
+    ];
 
     return SizedBox(
       height: 160,
@@ -719,6 +854,21 @@ class _SalesTrendCard extends StatelessWidget {
           clipData: const FlClipData.all(),
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
+          lineTouchData: LineTouchData(
+            touchTooltipData: LineTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
+              getTooltipColor: (_) => Colors.white,
+              tooltipBorder: const BorderSide(color: AppColors.border),
+              getTooltipItems: (touched) => [
+                for (final spot in touched)
+                  LineTooltipItem(
+                    '${_bucketLabel(points[spot.spotIndex].date)}\n${formatCurrency(spot.y.toInt())}',
+                    const TextStyle(color: AppColors.textPrimary),
+                  ),
+              ],
+            ),
+          ),
           titlesData: FlTitlesData(
             rightTitles: const AxisTitles(
               sideTitles: SideTitles(showTitles: false),
@@ -731,14 +881,22 @@ class _SalesTrendCard extends StatelessWidget {
               sideTitles: SideTitles(
                 showTitles: true,
                 interval: 1,
-                reservedSize: 28,
+                reservedSize: MediaQuery.textScalerOf(context).scale(14) + 8,
                 getTitlesWidget: (value, meta) {
                   if (value % 1 != 0) return const SizedBox.shrink();
                   final idx = value.toInt();
                   if (idx < 0 || idx >= labels.length) {
                     return const SizedBox.shrink();
                   }
-                  if (!showSalesDayLabel(context, meta, idx, labels.length)) {
+                  if (!showSalesDayLabel(
+                    context,
+                    meta,
+                    idx,
+                    labels.length,
+                    minStep: period != BusinessPeriod.daily && !context.isTablet
+                        ? 2
+                        : 1,
+                  )) {
                     return const SizedBox.shrink();
                   }
                   return Padding(
@@ -771,6 +929,16 @@ class _SalesTrendCard extends StatelessWidget {
       ),
     );
   }
+
+  String _bucketLabel(DateTime date) {
+    if (period == BusinessPeriod.monthly) {
+      return AppDateFormat.monthYearId.format(date);
+    }
+    final format = AppDateFormat.dateShortId;
+    if (period == BusinessPeriod.daily) return format.format(date);
+    final sunday = date.add(const Duration(days: 6));
+    return '${format.format(date)} s.d.\n${format.format(sunday.isAfter(today) ? today : sunday)}';
+  }
 }
 
 class _StoreListGrid extends StatelessWidget {
@@ -788,7 +956,11 @@ class _StoreListGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 760 ? 2 : 1;
+        final cols = context.isTablet
+            ? 3
+            : MediaQuery.textScalerOf(context).scale(16) >= 24
+            ? 1
+            : 2;
         final spacing = 12.0;
         final width = (constraints.maxWidth - spacing * (cols - 1)) / cols;
         return Wrap(
@@ -879,17 +1051,19 @@ class _StoreOverviewCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          FilledButton.tonalIcon(
+          FilledButton.tonal(
             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-            icon: entering
+            onPressed: busyAny ? null : onEnter,
+            child: entering
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: 'Membuka outlet',
+                    ),
                   )
-                : const Icon(Icons.login_rounded, size: 18),
-            label: Text(entering ? 'Membuka outlet…' : 'Masuk outlet'),
-            onPressed: busyAny ? null : onEnter,
+                : const Text('Masuk outlet', textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -945,22 +1119,32 @@ class _ActivityPreviewSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              Text(
-                'Log aktivitas terbaru',
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: Text(
+                  'Log aktivitas terbaru',
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: onSeeAll,
-                child: const Text('Lihat semua'),
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: onSeeAll,
+                    child: const Text(
+                      'Lihat semua',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -983,7 +1167,7 @@ class _ActivityPreviewSection extends StatelessWidget {
               }
               return Column(
                 children: [
-                  for (var i = 0; i < items.length; i++) ...[
+                  for (var i = 0; i < items.length && i < 5; i++) ...[
                     if (i > 0)
                       const Divider(height: 12, color: AppColors.border),
                     _ActivityPreviewRow(entry: items[i]),
@@ -1005,13 +1189,7 @@ class _ActivityPreviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final detail = entry.summaryDetail;
-    final actor = entry.actorName?.trim();
-    final meta = [
-      entry.storeName,
-      if (actor != null && actor.isNotEmpty) actor,
-      AppDateFormat.timeHm.format(entry.createdAt.toLocal()),
-    ].join(' · ');
+    final activity = describeActivity(entry);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1019,14 +1197,14 @@ class _ActivityPreviewRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            entry.actionLabel,
+            activity.sentence,
             style: const TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
           ),
-          if (detail != null)
+          if (activity.detail case final detail?)
             Text(
               detail,
               style: const TextStyle(
@@ -1034,10 +1212,6 @@ class _ActivityPreviewRow extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
-          Text(
-            meta,
-            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-          ),
         ],
       ),
     );

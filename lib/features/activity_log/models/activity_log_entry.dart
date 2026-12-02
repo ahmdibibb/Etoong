@@ -1,5 +1,7 @@
 import '../../../config/permissions.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
+import '../../../utils/date_range.dart';
 
 /// Enam kelompok filter jenis aktivitas (K38).
 enum ActivityFilterGroup {
@@ -172,6 +174,37 @@ String activityActionLabel(String action) {
   return _actionLabels[action] ?? 'Aktivitas sistem';
 }
 
+({String sentence, String? detail}) describeActivity(ActivityLogEntry entry) {
+  final name = _nonEmpty(entry.actorName);
+  final actor = name != null && !name.contains('@') ? name : 'Pengguna';
+  final label = entry.actionLabel;
+  final action = _actionLabels.containsKey(entry.action)
+      ? '${label[0].toLowerCase()}${label.substring(1)}'
+      : label;
+  final time = AppDateFormat.dateTimeShortId.format(
+    DateRange.toJakarta(entry.createdAt),
+  );
+  final code = switch (entry.action) {
+    'shift.opened' ||
+    'shift.closed' ||
+    'shift.cash_movement' ||
+    'register.activated' ||
+    'register.deactivated' => _nonEmpty(entry.detail?['register_code']),
+    'register.created' ||
+    'register.updated' => _nonEmpty(entry.detail?['code']),
+    _ => null,
+  };
+  final details = [
+    if (code != null) 'Laci $code',
+    if (code == null || !entry.action.startsWith('register.'))
+      ?entry.summaryDetail,
+  ];
+  return (
+    sentence: '$actor $action di ${entry.storeName} · $time WIB',
+    detail: details.isEmpty ? null : details.join(' · '),
+  );
+}
+
 /// Satu entri log aktivitas yang dikembalikan RPC `list_activity_log`.
 class ActivityLogEntry {
   const ActivityLogEntry({
@@ -198,9 +231,7 @@ class ActivityLogEntry {
       action: row['action'] as String,
       targetType: row['target_type'] as String?,
       targetId: row['target_id'] as String?,
-      detail: rawDetail is Map
-          ? Map<String, dynamic>.from(rawDetail)
-          : null,
+      detail: rawDetail is Map ? Map<String, dynamic>.from(rawDetail) : null,
       createdAt: DateTime.parse(row['created_at'] as String),
     );
   }
@@ -243,12 +274,15 @@ class ActivityLogEntry {
     switch (action) {
       case 'shift.opened':
         final cash = _asInt(d['opening_cash']);
-        return cash == null ? null : 'Modal awal ${CurrencyFormatter.format(cash)}';
+        return cash == null
+            ? null
+            : 'Modal awal ${CurrencyFormatter.format(cash)}';
 
       case 'shift.closed':
         final parts = <String>[];
         final closing = _asInt(d['closing_cash']);
-        if (closing != null) parts.add('Kas akhir ${CurrencyFormatter.format(closing)}');
+        if (closing != null)
+          parts.add('Kas akhir ${CurrencyFormatter.format(closing)}');
         final diff = _asInt(d['difference']);
         if (diff != null && diff != 0) {
           final sign = diff > 0 ? '+' : '-';
@@ -262,8 +296,8 @@ class ActivityLogEntry {
         final type = d['type'] == 'in'
             ? 'Kas masuk'
             : d['type'] == 'out'
-                ? 'Kas keluar'
-                : null;
+            ? 'Kas keluar'
+            : null;
         final amount = _asInt(d['amount']);
         final reason = _nonEmpty(d['reason']);
         final parts = [
@@ -313,7 +347,9 @@ class ActivityLogEntry {
 
       case 'reset_user_pin':
       case 'employee.pin_set':
-        return d['is_default'] == true ? 'Memakai PIN bawaan 123456' : 'PIN baru diterapkan';
+        return d['is_default'] == true
+            ? 'Memakai PIN bawaan 123456'
+            : 'PIN baru diterapkan';
 
       case 'pin.default_used':
         final purpose = switch (d['purpose']) {
