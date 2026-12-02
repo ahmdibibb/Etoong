@@ -81,6 +81,7 @@ class TeamMemberTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
                   radius: 22,
@@ -122,6 +123,7 @@ class TeamMemberTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (canManage) _buildMenu(context),
               ],
             ),
             const SizedBox(height: AppTheme.spacingSm),
@@ -132,7 +134,6 @@ class TeamMemberTile extends StatelessWidget {
               children: [
                 _StatusChip(status: member.status, label: status),
                 if (!member.hasAccount) const _Badge(text: 'Belum punya akun'),
-                if (canManage) _buildMenu(context),
               ],
             ),
             if (member.role == 'staff') ...[
@@ -226,14 +227,20 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final active = status == 'active';
     final inactive = status == 'inactive';
-    final color = inactive ? AppColors.textMuted : AppColors.goldBase;
+    final color = active
+        ? const Color(0xFF15803D)
+        : (inactive ? AppColors.textMuted : AppColors.goldBase);
+    final background = active
+        ? AppColors.successDim
+        : (inactive
+              ? AppColors.surfaceLight
+              : AppColors.goldBase.withValues(alpha: 0.12));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: inactive
-            ? AppColors.surfaceLight
-            : AppColors.goldBase.withValues(alpha: 0.12),
+        color: background,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
