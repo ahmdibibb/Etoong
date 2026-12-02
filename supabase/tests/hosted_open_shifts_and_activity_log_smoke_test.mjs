@@ -1,4 +1,4 @@
-// Smoke hosted Fase B gabungan (20261204000000 + 20261205000000):
+// Smoke hosted untuk laci terbuka, log aktivitas, dan pemantauan Pemilik:
 // list_open_shifts + katalog profiles.whatsapp + list_activity_log.
 // DILARANG menjalankan tanpa approval PO dan APPROVE_SMOKE_TULIS=1
 // (kecuali --dry-run baca-saja untuk verifikasi pra-smoke).
@@ -13,7 +13,7 @@ import { initRunState, readRunState, recordRunState } from './hosted_run_state.m
 
 const project = 'yxqfxlcduvbfbfyrpvbg';
 const suite = 'open-shifts-activity-log';
-const requiredMigrations = ['20261204000000', '20261205000000', '20261206000000'];
+const requiredMigrations = ['20261204000000', '20261205000000', '20261206000000', '20261207000000'];
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 if (process.env.SUPABASE_PROJECT_REF && process.env.SUPABASE_PROJECT_REF !== project) {
@@ -498,6 +498,35 @@ async function exercise(qa, anon, state) {
   check(!afterRevoke.some((d) => d.id === devToRevoke.id), 'Perangkat yang dicabut masih terdaftar.');
   console.log(`PASS ${step}`);
 
+  step = 'c4. log login/keluar perangkat, riwayat laci dan penggunaan kategori lintas outlet';
+  const loginAudit = ok(await rpc(owner, 'list_activity_log', {
+    p_store_ids: [branchA], p_actor_id: userIds.cashier, p_actions: ['employee.device_login'],
+  }), 'list_activity_log device_login');
+  check(loginAudit.some((row) => row.target_id === devCash.id && row.detail?.device_name),
+    'Login PIN tidak tercatat di outlet perangkat.');
+
+  ok(await rpc(cashier, 'log_cashier_exit', {}), 'log_cashier_exit sebagai Kasir perangkat');
+  ok(await rpc(owner, 'log_cashier_exit', {}), 'log_cashier_exit sebagai Pemilik email');
+  const exitAudit = ok(await rpc(owner, 'list_activity_log', {
+    p_store_ids: bothStores, p_actions: ['employee.cashier_exit'],
+  }), 'list_activity_log cashier_exit');
+  same(exitAudit.map((row) => [row.store_id, row.actor_id, row.target_id]),
+    [[branchA, userIds.cashier, devCash.id]], 'Hanya sesi perangkat yang harus tercatat saat keluar.');
+
+  const shiftReport = ok(await rpc(owner, 'list_cash_shift_reports', {
+    p_store_ids: bothStores,
+  }), 'list_cash_shift_reports');
+  same(shiftReport.map((row) => row.shift_id).sort(), [shiftA1, shiftA2, shiftB1].sort(),
+    'Riwayat harus memuat shift terbuka dan tertutup dari kedua outlet.');
+  check(shiftReport.find((row) => row.shift_id === shiftA2)?.closing_cash === 0,
+    'Kas akhir snapshot shift tertutup tidak cocok.');
+  const usage = ok(await rpc(owner, 'list_product_category_usage', {}), 'list_product_category_usage');
+  for (const id of bothStores) {
+    check(usage.some((row) => row.store_id === id && row.category_id === null && Number(row.total_product_count) === 0),
+      'Statistik kategori kosong harus tersedia di outlet fixture.');
+  }
+  console.log(`PASS ${step}`);
+
   step = 'd. signup WhatsApp (SKIP)';
   console.log('SKIP d. signup publik dengan WhatsApp: tidak dijalankan di hosted karena mengirim email konfirmasi dan memakan batas laju Auth (lihat pk06b); kontrak schema/CHECK/trigger dicek pada butir a dan diuji manual di UAT B & Q.');
 }
@@ -536,7 +565,8 @@ function cleanup() {
   }).join(',') || 'NULL';
   const bucketScope = `(kind IN ('store','admin') AND key IN (${branchIds}))
     OR (kind IN ('device','device_fail') AND key IN (${deviceIds}))
-    OR (kind='ip' AND key IN (${ipKeys}))`;
+    OR (kind='ip' AND key IN (${ipKeys}))
+    OR (kind='cashier_exit' AND key IN (${userIds}))`;
 
   cli(`DO $cleanup$
   BEGIN
@@ -597,7 +627,7 @@ try {
     if (dryRun) {
       console.log(`PASS dry-run baca-saja: migrated=${JSON.stringify(fixture.migrated)}.`);
     } else {
-      same(fixture.migrated, requiredMigrations, 'Migration 20261204000000 dan 20261205000000 belum lengkap di hosted.');
+      same(fixture.migrated, requiredMigrations, 'Migration pemantauan Pemilik dan prasyaratnya belum lengkap di hosted.');
       const qa = credentials();
       const anon = anonKey();
       const baseline = baselineCounts(fixture.store);

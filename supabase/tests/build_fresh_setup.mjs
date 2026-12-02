@@ -203,6 +203,8 @@ const expectFns = [
   'create_product_category_v1','rename_product_category_v1','set_product_category_active_v1',
   'list_product_categories_v1','delete_product_v1','pk08_guard_product_status','pk08_require_active_product',
   'get_business_overview',
+  'private_log_device_login','private_log_attendance','log_cashier_exit',
+  'list_cash_shift_reports','list_product_category_usage',
 ];
 
 const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname='public'`)).rows.map((r) => r.tablename);
