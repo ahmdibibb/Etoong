@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../config/app_navigation.dart';
 import '../config/app_theme.dart';
+import '../features/devices/providers/device_providers.dart';
+import '../models/store_member.dart';
+import '../providers/rbac_provider.dart';
+import '../providers/workspace_provider.dart';
 import '../utils/responsive.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/branch_employee_header.dart';
@@ -14,7 +22,7 @@ import '../widgets/tablet_side_menu.dart';
 /// Siklus refresh izin bukan milik shell: `PermissionRefreshHost` di atas
 /// `MaterialApp.router` yang memilikinya, karena banyak rute berizin berada di
 /// luar `ShellRoute`.
-class MainShell extends StatefulWidget {
+class MainShell extends ConsumerStatefulWidget {
   final Widget child;
 
   const MainShell({super.key, required this.child});
@@ -57,7 +65,7 @@ class MainShell extends StatefulWidget {
   }
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  ConsumerState<MainShell> createState() => _MainShellState();
 }
 
 class _TabletMenuScope extends InheritedWidget {
@@ -70,12 +78,73 @@ class _TabletMenuScope extends InheritedWidget {
       expanded != oldWidget.expanded;
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends ConsumerState<MainShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _tabletMenuExpanded = false;
+  bool _exitDialogOpen = false;
 
   void _toggleTabletMenu() {
     setState(() => _tabletMenuExpanded = !_tabletMenuExpanded);
+  }
+
+  Future<void> _handleBack() async {
+    if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+      _scaffoldKey.currentState?.closeDrawer();
+      return;
+    }
+
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
+      return;
+    }
+
+    final rawPath = GoRouterState.of(context).uri.path;
+    final currentPath = rawPath == '/' ? '/dashboard' : rawPath;
+    final access =
+        ref.read(storeAccessProvider).asData?.value ?? StoreAccess.empty;
+    final role = ref.read(currentRoleProvider);
+    final cashierMode = ref.read(cashierModeProvider);
+    final workspace = resolveEffectiveWorkspace(
+      role: role,
+      cashierMode: cashierMode,
+      readWorkspace: () => ref.read(workspaceProvider),
+    );
+    final home = homeRouteFor(access, workspace: workspace);
+
+    if (currentPath != home) {
+      router?.go(home);
+      return;
+    }
+
+    if (_exitDialogOpen) return;
+    _exitDialogOpen = true;
+    try {
+      final shouldExit = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: const Text('Keluar dari aplikasi?'),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Keluar'),
+            ),
+          ],
+        ),
+      );
+      if (shouldExit == true && mounted) {
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _exitDialogOpen = false;
+    }
   }
 
   @override
@@ -98,37 +167,43 @@ class _MainShellState extends State<MainShell> {
       ],
     );
 
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: AppColors.bg,
-      drawer: isTablet ? null : AppDrawer(currentRoute: location),
-      drawerEdgeDragWidth: isTablet ? 0.0 : 40.0,
-      body: isTablet
-          ? _TabletMenuScope(
-              expanded: _tabletMenuExpanded,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TabletSideMenu(
-                    currentRoute: location,
-                    expanded: _tabletMenuExpanded,
-                  ),
-                  const VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: AppColors.border,
-                  ),
-                  Expanded(
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeLeft: true,
-                      child: contentColumn,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: AppColors.bg,
+        drawer: isTablet ? null : AppDrawer(currentRoute: location),
+        drawerEdgeDragWidth: isTablet ? 0.0 : 40.0,
+        body: isTablet
+            ? _TabletMenuScope(
+                expanded: _tabletMenuExpanded,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TabletSideMenu(
+                      currentRoute: location,
+                      expanded: _tabletMenuExpanded,
                     ),
-                  ),
-                ],
-              ),
-            )
-          : contentColumn,
+                    const VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: AppColors.border,
+                    ),
+                    Expanded(
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeLeft: true,
+                        child: contentColumn,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : contentColumn,
+      ),
     );
   }
 }

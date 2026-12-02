@@ -19,8 +19,7 @@ Widget? appBarNavigationLead(BuildContext context) {
     return IconButton(
       tooltip: 'Kembali',
       icon: const Icon(Icons.arrow_back),
-      onPressed: () =>
-          router != null ? router.pop() : Navigator.of(context).pop(),
+      onPressed: () => Navigator.of(context).maybePop(),
     );
   }
 
