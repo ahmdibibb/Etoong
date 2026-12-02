@@ -110,6 +110,15 @@ void main() {
     );
   });
 
+  test('setBranchActive memanggil RPC set_branch_active', () async {
+    final service = _service(
+      {'id': 'store-b', 'name': 'Outlet B', 'is_active': false},
+      rpc: 'set_branch_active',
+      params: {'p_store_id': 'store-b', 'p_is_active': false},
+    );
+    await service.setBranchActive(branchId: 'store-b', isActive: false);
+  });
+
   test('galat wizard singkat dan tidak meneruskan detail teknis', () {
     expect(
       branchWizardErrorMessage(

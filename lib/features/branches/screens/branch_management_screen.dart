@@ -7,7 +7,9 @@ import '../../../models/branch.dart';
 import '../../../providers/auth_epoch_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
+import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../providers/workspace_provider.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
@@ -28,13 +30,25 @@ class BranchManagementScreen extends ConsumerStatefulWidget {
 class _BranchManagementScreenState
     extends ConsumerState<BranchManagementScreen> {
   String? _switchingBranchId;
+  String? _togglingBranchId;
   bool _wizardOpen = false;
+
+  bool get _busy =>
+      _wizardOpen || _switchingBranchId != null || _togglingBranchId != null;
 
   @override
   Widget build(BuildContext context) {
     final branchesAsync = ref.watch(branchesProvider);
     final cashierMode = ref.watch(cashierModeProvider);
-    final isOwner = isOwnerRole(ref.watch(currentRoleProvider));
+    final role = ref.watch(currentRoleProvider);
+    final isOwner = isOwnerRole(role);
+    final workspace = resolveEffectiveWorkspace(
+      role: role,
+      cashierMode: cashierMode,
+      readWorkspace: () => ref.watch(workspaceProvider),
+    );
+    final inPusat = isOwner && workspace == OwnerWorkspace.pusat;
+    final offline = ref.watch(isOfflineProvider);
     final tokenReadFailed = ref.watch(deviceTokenProvider).hasError;
 
     return Scaffold(
@@ -47,9 +61,11 @@ class _BranchManagementScreenState
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: CustomScrollView(
                 slivers: [
-                  const SliverPadding(
-                    padding: EdgeInsets.only(top: 16, bottom: 20),
-                    sliver: SliverToBoxAdapter(child: _ScreenHeader()),
+                  SliverPadding(
+                    padding: const EdgeInsets.only(top: 16, bottom: 20),
+                    sliver: SliverToBoxAdapter(
+                      child: _ScreenHeader(inPusat: inPusat),
+                    ),
                   ),
                   if (cashierMode != false && !isOwner)
                     SliverFillRemaining(
@@ -92,11 +108,15 @@ class _BranchManagementScreenState
                         return SliverToBoxAdapter(
                           child: _BranchContent(
                             branches: branches,
+                            inPusat: inPusat,
+                            offline: offline,
                             switchingBranchId: _switchingBranchId,
+                            togglingBranchId: _togglingBranchId,
                             onCreate: (active) =>
                                 _showBranchWizard(active, branches),
                             onEdit: _showBranchForm,
                             onSwitch: _switchBranch,
+                            onToggleActive: _toggleBranchActive,
                           ),
                         );
                       },
@@ -111,7 +131,7 @@ class _BranchManagementScreenState
   }
 
   Future<void> _switchBranch(Branch branch) async {
-    if (_wizardOpen || _switchingBranchId != null) return;
+    if (_busy) return;
     setState(() => _switchingBranchId = branch.id);
     final error = await ref
         .read(branchesProvider.notifier)
@@ -130,13 +150,79 @@ class _BranchManagementScreenState
       );
   }
 
+  Future<void> _toggleBranchActive(Branch branch) async {
+    if (_busy) return;
+    if (ref.read(isOfflineProvider)) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Sambungkan internet untuk mengubah status cabang.'),
+          ),
+        );
+      return;
+    }
+
+    if (branch.isActive) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: Text('Nonaktifkan ${branch.name}?'),
+          content: const Text(
+            'Riwayat transaksi, kasir, dan laporan outlet ini tetap tersimpan. '
+            'Selama nonaktif, perangkat di outlet ini tidak dapat dipakai '
+            'berjualan sampai outlet diaktifkan kembali.',
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Nonaktifkan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    final nextActive = !branch.isActive;
+    setState(() => _togglingBranchId = branch.id);
+    final error = await ref
+        .read(branchesProvider.notifier)
+        .setBranchActive(branchId: branch.id, isActive: nextActive);
+    if (!mounted) return;
+    setState(() => _togglingBranchId = null);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            error ??
+                (nextActive
+                    ? '${branch.name} diaktifkan.'
+                    : '${branch.name} dinonaktifkan.'),
+          ),
+          backgroundColor: error == null
+              ? AppColors.textPrimary
+              : AppColors.error,
+        ),
+      );
+  }
+
   Future<void> _showBranchWizard(Branch active, List<Branch> branches) async {
-    if (_wizardOpen || _switchingBranchId != null) return;
+    if (_busy) return;
     final userId = ref.read(currentUserIdProvider);
     final epoch = ref.read(authEpochProvider);
     bool sameSession() =>
         mounted &&
         _switchingBranchId == null &&
+        _togglingBranchId == null &&
         ref.read(currentUserIdProvider) == userId &&
         ref.read(authEpochProvider) == epoch;
 
@@ -258,7 +344,9 @@ class _BranchManagementScreenState
 }
 
 class _ScreenHeader extends StatelessWidget {
-  const _ScreenHeader();
+  const _ScreenHeader({required this.inPusat});
+
+  final bool inPusat;
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +362,9 @@ class _ScreenHeader extends StatelessWidget {
               Text('Cabang', style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 4),
               Text(
-                'Pilih lokasi kerja aktif dan kelola profil cabang organisasi.',
+                inPusat
+                    ? 'Buat, ubah, atau nonaktifkan outlet organisasi.'
+                    : 'Pilih lokasi kerja aktif dan kelola profil cabang organisasi.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
@@ -288,21 +378,75 @@ class _ScreenHeader extends StatelessWidget {
 class _BranchContent extends StatelessWidget {
   const _BranchContent({
     required this.branches,
+    required this.inPusat,
+    required this.offline,
     required this.switchingBranchId,
+    required this.togglingBranchId,
     required this.onCreate,
     required this.onEdit,
     required this.onSwitch,
+    required this.onToggleActive,
   });
 
   final List<Branch> branches;
+  final bool inPusat;
+  final bool offline;
   final String? switchingBranchId;
+  final String? togglingBranchId;
   final ValueChanged<Branch> onCreate;
   final ValueChanged<Branch> onEdit;
   final ValueChanged<Branch> onSwitch;
+  final ValueChanged<Branch> onToggleActive;
 
   @override
   Widget build(BuildContext context) {
     final current = branches.where((branch) => branch.isCurrent).firstOrNull;
+    final wizardSeed =
+        current ??
+        branches.where((branch) => branch.isActive).firstOrNull ??
+        branches.first;
+    final canCreate =
+        wizardSeed.role == 'owner' &&
+        (current?.canManage ?? branches.any((branch) => branch.canManage));
+    final busy = switchingBranchId != null || togglingBranchId != null;
+
+    if (inPusat) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (offline)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.warningSurface,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+                child: const Text(
+                  'Sambungkan internet untuk membuat, mengubah, atau menonaktifkan cabang.',
+                  style: TextStyle(
+                    color: AppColors.warningOn,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            _BranchList(
+              branches: branches,
+              inPusat: true,
+              busy: busy,
+              switchingBranchId: switchingBranchId,
+              togglingBranchId: togglingBranchId,
+              onCreate: canCreate ? () => onCreate(wizardSeed) : null,
+              onEdit: onEdit,
+              onSwitch: onSwitch,
+              onToggleActive: onToggleActive,
+            ),
+          ],
+        ),
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -311,13 +455,17 @@ class _BranchContent extends StatelessWidget {
             _ActiveBranchSummary(branch: current, onEdit: onEdit),
           _BranchList(
             branches: branches,
+            inPusat: false,
+            busy: busy,
             switchingBranchId: switchingBranchId,
+            togglingBranchId: togglingBranchId,
             onCreate:
                 current != null && current.role == 'owner' && current.canManage
                 ? () => onCreate(current)
                 : null,
             onEdit: onEdit,
             onSwitch: onSwitch,
+            onToggleActive: onToggleActive,
           ),
         ];
 
@@ -417,17 +565,25 @@ class _ActiveBranchSummary extends StatelessWidget {
 class _BranchList extends StatelessWidget {
   const _BranchList({
     required this.branches,
+    required this.inPusat,
+    required this.busy,
     required this.switchingBranchId,
+    required this.togglingBranchId,
     required this.onCreate,
     required this.onEdit,
     required this.onSwitch,
+    required this.onToggleActive,
   });
 
   final List<Branch> branches;
+  final bool inPusat;
+  final bool busy;
   final String? switchingBranchId;
+  final String? togglingBranchId;
   final VoidCallback? onCreate;
   final ValueChanged<Branch> onEdit;
   final ValueChanged<Branch> onSwitch;
+  final ValueChanged<Branch> onToggleActive;
 
   @override
   Widget build(BuildContext context) {
@@ -443,7 +599,7 @@ class _BranchList extends StatelessWidget {
             if (onCreate != null)
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: switchingBranchId == null ? onCreate : null,
+                onPressed: busy ? null : onCreate,
                 icon: const Icon(Icons.add_business_outlined, size: 18),
                 label: const Text('Buat cabang'),
               ),
@@ -454,10 +610,13 @@ class _BranchList extends StatelessWidget {
           _BranchCard(
             key: ValueKey('branch-${branch.id}'),
             branch: branch,
+            inPusat: inPusat,
             switching: switchingBranchId == branch.id,
-            switchDisabled: switchingBranchId != null,
+            toggling: togglingBranchId == branch.id,
+            busy: busy,
             onEdit: onEdit,
             onSwitch: onSwitch,
+            onToggleActive: onToggleActive,
           ),
           const SizedBox(height: 12),
         ],
@@ -470,28 +629,40 @@ class _BranchCard extends StatelessWidget {
   const _BranchCard({
     super.key,
     required this.branch,
+    required this.inPusat,
     required this.switching,
-    required this.switchDisabled,
+    required this.toggling,
+    required this.busy,
     required this.onEdit,
     required this.onSwitch,
+    required this.onToggleActive,
   });
 
   final Branch branch;
+  final bool inPusat;
   final bool switching;
-  final bool switchDisabled;
+  final bool toggling;
+  final bool busy;
   final ValueChanged<Branch> onEdit;
   final ValueChanged<Branch> onSwitch;
+  final ValueChanged<Branch> onToggleActive;
 
   @override
   Widget build(BuildContext context) {
+    final location = [
+      branch.address?.trim() ?? '',
+      branch.city?.trim() ?? '',
+    ].where((part) => part.isNotEmpty).join(', ');
+    final highlightCurrent = !inPusat && branch.isCurrent;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(
-          color: branch.isCurrent ? AppColors.accent : AppColors.border,
-          width: branch.isCurrent ? 2 : 1,
+          color: highlightCurrent ? AppColors.accent : AppColors.border,
+          width: highlightCurrent ? 2 : 1,
         ),
       ),
       child: Column(
@@ -505,12 +676,18 @@ class _BranchCard extends StatelessWidget {
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               );
-              final status = _StatusLabel(
-                text: branch.isCurrent
-                    ? 'Aktif saat ini'
-                    : _roleLabel(branch.role),
-                emphasized: branch.isCurrent,
-              );
+              final status = inPusat
+                  ? _StatusLabel(
+                      text: branch.isActive ? 'Aktif' : 'Nonaktif',
+                      emphasized: branch.isActive,
+                      useSuccessTone: branch.isActive,
+                    )
+                  : _StatusLabel(
+                      text: branch.isCurrent
+                          ? 'Aktif saat ini'
+                          : _roleLabel(branch.role),
+                      emphasized: branch.isCurrent,
+                    );
 
               final textScale =
                   (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
@@ -535,39 +712,74 @@ class _BranchCard extends StatelessWidget {
             },
           ),
           const SizedBox(height: 8),
-          _BranchDetail(icon: Icons.place_outlined, text: branch.address),
+          _BranchDetail(
+            icon: Icons.place_outlined,
+            text: inPusat ? location : branch.address,
+          ),
           _BranchDetail(icon: Icons.phone_outlined, text: branch.phone),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (branch.canManage && !branch.isCurrent)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
+          if (inPusat)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (branch.canManage) ...[
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: busy ? null : () => onEdit(branch),
+                    child: const Text('Ubah'),
                   ),
-                  onPressed: () => onEdit(branch),
-                  child: const Text('Ubah'),
-                ),
-              if (!branch.isCurrent)
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: branch.isActive
+                          ? AppColors.errorText
+                          : AppColors.textPrimary,
+                    ),
+                    onPressed: busy ? null : () => onToggleActive(branch),
+                    child: toggling
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(branch.isActive ? 'Nonaktifkan' : 'Aktifkan'),
                   ),
-                  onPressed: switchDisabled ? null : () => onSwitch(branch),
-                  child: switching
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Gunakan cabang'),
-                ),
-            ],
-          ),
+                ],
+              ],
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (branch.canManage && !branch.isCurrent)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () => onEdit(branch),
+                    child: const Text('Ubah'),
+                  ),
+                if (!branch.isCurrent)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: busy ? null : () => onSwitch(branch),
+                    child: switching
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Gunakan cabang'),
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -612,17 +824,34 @@ class _BranchDetail extends StatelessWidget {
 }
 
 class _StatusLabel extends StatelessWidget {
-  const _StatusLabel({required this.text, required this.emphasized});
+  const _StatusLabel({
+    required this.text,
+    required this.emphasized,
+    this.useSuccessTone = false,
+  });
 
   final String text;
   final bool emphasized;
+  final bool useSuccessTone;
 
   @override
   Widget build(BuildContext context) {
+    final Color bg;
+    final Color fg;
+    if (useSuccessTone) {
+      bg = AppColors.successDim;
+      fg = const Color(0xFF15803D);
+    } else if (emphasized) {
+      bg = AppColors.accentContainer;
+      fg = AppColors.accent;
+    } else {
+      bg = AppColors.surfaceLight;
+      fg = AppColors.textSecondary;
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: emphasized ? AppColors.accentContainer : AppColors.surfaceLight,
+        color: bg,
         borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       ),
       child: Text(
@@ -630,7 +859,7 @@ class _StatusLabel extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: emphasized ? AppColors.accent : AppColors.textSecondary,
+          color: fg,
         ),
       ),
     );

@@ -18,6 +18,7 @@ import 'package:etoong/models/cart_item.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/cart_provider.dart';
+import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/services/branch_service.dart';
@@ -39,6 +40,8 @@ Branch testBranch(
   String name, {
   bool isCurrent = false,
   bool canManage = false,
+  bool isActive = true,
+  String? city,
   String role = 'cashier',
 }) {
   return Branch(
@@ -47,10 +50,11 @@ Branch testBranch(
     organizationName: 'Usaha Keluarga Nusantara',
     name: name,
     address: 'Jl. Merdeka No. 123, Kecamatan Sukajadi',
+    city: city,
     phone: '021-555-0101',
     businessType: 'retail_store',
     inventoryEnabled: true,
-    isActive: true,
+    isActive: isActive,
     role: role,
     isCurrent: isCurrent,
     canManage: canManage,
@@ -58,10 +62,21 @@ Branch testBranch(
 }
 
 class DataBranchesNotifier extends BranchesNotifier {
-  DataBranchesNotifier({this.canManage = true, this.switchGate});
+  DataBranchesNotifier({
+    this.canManage = true,
+    this.switchGate,
+    this.activeGate,
+    this.activeError,
+    this.includeInactive = false,
+  });
 
   final bool canManage;
   final Completer<void>? switchGate;
+  final Completer<void>? activeGate;
+  final String? activeError;
+  final bool includeInactive;
+  String? lastActiveBranchId;
+  bool? lastActiveValue;
 
   @override
   Future<List<Branch>> build() async => [
@@ -70,15 +85,34 @@ class DataBranchesNotifier extends BranchesNotifier {
       'Cabang Utama dengan Nama Sangat Panjang untuk Menguji Reflow',
       isCurrent: true,
       canManage: canManage,
+      city: 'Kota Bandung',
       role: canManage ? 'owner' : 'cashier',
     ),
     testBranch(
       'store-b',
       'Cabang Barat',
       canManage: canManage,
+      isActive: !includeInactive,
+      city: 'Kota Cimahi',
       role: canManage ? 'owner' : 'cashier',
     ),
   ];
+
+  @override
+  Future<String?> setBranchActive({
+    required String branchId,
+    required bool isActive,
+  }) async {
+    lastActiveBranchId = branchId;
+    lastActiveValue = isActive;
+    if (activeGate case final pending?) await pending.future;
+    if (activeError != null) return activeError;
+    state = AsyncValue.data([
+      for (final item in state.requireValue)
+        if (item.id == branchId) item.copyWith(isActive: isActive) else item,
+    ]);
+    return null;
+  }
 
   @override
   Future<String?> switchBranch(String branchId) async {
@@ -191,6 +225,7 @@ Future<void> pumpScreen(
   Size size = const Size(393, 852),
   double textScale = 1,
   bool settle = true,
+  bool offline = false,
   GoRouter? router,
   String role = StoreRole.owner,
   FutureOr<String?> Function(Ref)? loadToken,
@@ -208,6 +243,7 @@ Future<void> pumpScreen(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        isOfflineProvider.overrideWithValue(offline),
         deviceTokenProvider.overrideWith(loadToken ?? (_) => null),
         currentRoleProvider.overrideWithValue(role),
         branchesProvider.overrideWith(notifier),
@@ -278,23 +314,118 @@ void main() {
     expect(find.textContaining('pemilik organisasi'), findsOneWidget);
   });
 
-  testWidgets('owner melihat cabang aktif dan aksi administrasi', (
+  // U11: Cabang di pusat hanya untuk kelola (Buat, Ubah, Nonaktifkan/Aktifkan)
+  // tanpa "Cabang aktif", "Aktif saat ini", dan "Gunakan cabang".
+  testWidgets(
+    'owner di pusat mengelola cabang tanpa Cabang aktif, Aktif saat ini, atau Gunakan cabang (U11)',
+    (tester) async {
+      await pumpScreen(tester, notifier: DataBranchesNotifier.new);
+
+      expect(find.text('Cabang aktif'), findsNothing);
+      expect(find.text('Aktif saat ini'), findsNothing);
+      expect(find.text('Gunakan cabang'), findsNothing);
+      expect(find.text('Cabang Barat'), findsOneWidget);
+      expect(find.textContaining('Kota Bandung'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Buat cabang'), findsOneWidget);
+      expect(find.text('Ubah'), findsNWidgets(2));
+      expect(find.text('Aktif'), findsNWidgets(2));
+      expect(find.text('Nonaktifkan'), findsNWidgets(2));
+    },
+  );
+
+  testWidgets(
+    'F3-3 Pusat: konfirmasi nonaktifkan menjelaskan riwayat tetap ada dan perangkat tidak bisa jual',
+    (tester) async {
+      final notifier = DataBranchesNotifier();
+      await pumpScreen(tester, notifier: () => notifier);
+
+      final secondDeactivate = find.descendant(
+        of: find.byKey(const ValueKey('branch-store-b')),
+        matching: find.text('Nonaktifkan'),
+      );
+      await tester.ensureVisible(secondDeactivate);
+      await tester.pumpAndSettle();
+      await tester.tap(secondDeactivate);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nonaktifkan Cabang Barat?'), findsOneWidget);
+      expect(find.textContaining('Riwayat'), findsOneWidget);
+      expect(find.textContaining('tidak dapat dipakai berjualan'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Batal'));
+      await tester.pumpAndSettle();
+      expect(notifier.lastActiveBranchId, isNull);
+
+      await tester.tap(secondDeactivate);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
+      await tester.pumpAndSettle();
+
+      expect(notifier.lastActiveBranchId, 'store-b');
+      expect(notifier.lastActiveValue, isFalse);
+      expect(find.text('Nonaktif'), findsOneWidget);
+      expect(find.text('Aktifkan'), findsOneWidget);
+    },
+  );
+
+  testWidgets('F3-3 Pusat: mengaktifkan cabang nonaktif dan menampilkan pesan galat server', (
     tester,
   ) async {
-    await pumpScreen(tester, notifier: DataBranchesNotifier.new);
+    final activateNotifier = DataBranchesNotifier(includeInactive: true);
+    await pumpScreen(tester, notifier: () => activateNotifier);
 
-    expect(find.text('Cabang aktif'), findsOneWidget);
-    expect(find.text('Cabang Barat'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Buat cabang'), findsOneWidget);
-    expect(find.text('Ubah'), findsNWidgets(2));
-    expect(find.text('Gunakan cabang'), findsOneWidget);
+    final activateBtn = find.widgetWithText(OutlinedButton, 'Aktifkan');
+    await tester.ensureVisible(activateBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(activateBtn);
+    await tester.pumpAndSettle();
+    expect(activateNotifier.lastActiveBranchId, 'store-b');
+    expect(activateNotifier.lastActiveValue, isTrue);
+
+    for (final serverMsg in [
+      'Branch aktif saat ini tidak dapat dinonaktifkan',
+      'Organisasi harus memiliki minimal satu branch aktif',
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpScreen(
+        tester,
+        notifier: () => DataBranchesNotifier(activeError: serverMsg),
+      );
+      final btn = find.descendant(
+        of: find.byKey(const ValueKey('branch-store-b')),
+        matching: find.text('Nonaktifkan'),
+      );
+      await tester.ensureVisible(btn);
+      await tester.pumpAndSettle();
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
+      await tester.pumpAndSettle();
+      expect(find.text(serverMsg), findsOneWidget);
+    }
   });
 
+  testWidgets('F3-3 Pusat: offline menahan nonaktifkan dan aktifkan cabang', (
+    tester,
+  ) async {
+    final notifier = DataBranchesNotifier(includeInactive: true);
+    await pumpScreen(tester, notifier: () => notifier, offline: true);
+    expect(find.textContaining('Sambungkan internet'), findsOneWidget);
+    final activateBtn = find.widgetWithText(OutlinedButton, 'Aktifkan');
+    await tester.ensureVisible(activateBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(activateBtn);
+    await tester.pumpAndSettle();
+    expect(notifier.lastActiveBranchId, isNull);
+  });
+
+  // Peran Manajer di perangkat tanpa token bukan ruang kerja Pusat sehingga tetap dapat berpindah cabang.
   testWidgets(
     'anggota tanpa canManage hanya dapat berpindah di perangkat tanpa token',
     (tester) async {
       await pumpScreen(
         tester,
+        role: StoreRole.manager,
         notifier: () => DataBranchesNotifier(canManage: false),
       );
 
@@ -304,10 +435,15 @@ void main() {
     },
   );
 
+  // Alur Gunakan cabang tetap berlaku untuk peran non-Pusat (Manajer).
   testWidgets('switch hanya menandai branch setelah aksi berhasil', (
     tester,
   ) async {
-    await pumpScreen(tester, notifier: DataBranchesNotifier.new);
+    await pumpScreen(
+      tester,
+      role: StoreRole.manager,
+      notifier: DataBranchesNotifier.new,
+    );
 
     await tester.ensureVisible(find.text('Gunakan cabang'));
     await tester.pumpAndSettle();
@@ -324,19 +460,24 @@ void main() {
     );
   });
 
-  testWidgets('Buat cabang dinonaktifkan selama perpindahan cabang', (
+  testWidgets('Buat cabang dinonaktifkan selama perubahan status cabang', (
     tester,
   ) async {
     final pending = Completer<void>();
     await pumpScreen(
       tester,
-      notifier: () => DataBranchesNotifier(switchGate: pending),
+      notifier: () => DataBranchesNotifier(activeGate: pending),
       size: const Size(800, 1280),
     );
-    final switchButton = find.widgetWithText(FilledButton, 'Gunakan cabang');
-    await tester.ensureVisible(switchButton);
+    final deactivateBtn = find.descendant(
+      of: find.byKey(const ValueKey('branch-store-b')),
+      matching: find.text('Nonaktifkan'),
+    );
+    await tester.ensureVisible(deactivateBtn);
     await tester.pumpAndSettle();
-    await tester.tap(switchButton);
+    await tester.tap(deactivateBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
     await tester.pump();
     final create = find.widgetWithText(FilledButton, 'Buat cabang');
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
@@ -449,7 +590,8 @@ void main() {
     }
   }
 
-  testWidgets('pemilik mode kasir & belum diketahui melihat Gunakan cabang, Buat cabang, dan wizard sampai ringkasan (K35)', (
+  // K35: Gunakan cabang hanya tampil saat mode kasir (perangkat bertoken); saat belum diketahui tetap pusat (U11).
+  testWidgets('pemilik mode kasir melihat Gunakan cabang, Buat cabang, dan wizard sampai ringkasan (K35)', (
     tester,
   ) async {
     final pending = Completer<String?>();
@@ -459,9 +601,10 @@ void main() {
       role: StoreRole.owner,
       loadToken: (_) => pending.future,
     );
-    expect(find.text('Gunakan cabang'), findsOneWidget);
+    expect(find.text('Gunakan cabang'), findsNothing);
     expect(find.text('Buat cabang'), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox.shrink());
     await pumpScreen(
       tester,
       notifier: DataBranchesNotifier.new,

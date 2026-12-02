@@ -124,4 +124,14 @@ class BranchService {
     );
     return (response as Map)['name'] as String? ?? name;
   }
+
+  Future<void> setBranchActive({
+    required String branchId,
+    required bool isActive,
+  }) async {
+    await _client.rpc(
+      'set_branch_active',
+      params: {'p_store_id': branchId, 'p_is_active': isActive},
+    );
+  }
 }
