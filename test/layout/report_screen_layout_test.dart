@@ -28,6 +28,7 @@ import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/reports/report_screen.dart';
 import 'package:etoong/screens/reports/widgets/close_report_history_tile.dart';
+import 'package:etoong/widgets/anchored_select.dart';
 import 'package:etoong/screens/reports/widgets/report_revenue_chart.dart';
 import 'package:etoong/services/financial_report_service.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -415,13 +416,16 @@ void main() {
             final outlet = find.byKey(const ValueKey('report-outlet-filter'));
             final dropdown = find.descendant(
               of: outlet,
-              matching: find.byType(DropdownButton<String>),
+              matching: find.byKey(const ValueKey('anchored-select-trigger')),
             );
             expect(tester.getSize(dropdown).height, greaterThanOrEqualTo(48));
             await tester.tap(dropdown);
             await tester.pumpAndSettle();
             await tester.tap(
-              find.text(_TestBranches.outlets.last.name).last.hitTestable(),
+              find.widgetWithText(
+                MenuItemButton,
+                _TestBranches.outlets.last.name,
+              ),
             );
             await tester.pumpAndSettle();
             final advanced = find
@@ -547,16 +551,20 @@ void main() {
       expect(shifts.requests.last.before?.id, 'shift-29');
       expect(find.byType(CloseReportHistoryTile), findsNWidgets(31));
 
+      final outletFinder = find.byKey(const ValueKey('report-outlet-filter'));
       final dropdown = find.descendant(
-        of: find.byKey(const ValueKey('report-outlet-filter')),
-        matching: find.byType(DropdownButton<String>),
+        of: outletFinder,
+        matching: find.byKey(const ValueKey('anchored-select-trigger')),
       );
       await tester.ensureVisible(dropdown);
       await tester.pumpAndSettle();
       await tester.tap(dropdown);
       await tester.pumpAndSettle();
       await tester.tap(
-        find.text(_TestBranches.outlets.last.name).last.hitTestable(),
+        find.widgetWithText(
+          MenuItemButton,
+          _TestBranches.outlets.last.name,
+        ),
       );
       await tester.pumpAndSettle();
       expect(financial.stores.last, 'st2');
@@ -576,7 +584,12 @@ void main() {
       expect(shifts.details, ['shift-0']);
       expect(find.text('Uang seharusnya'), findsOneWidget);
       expect(find.text('Uang dihitung'), findsNothing);
-      final filter = tester.widget<DropdownButton<String>>(dropdown);
+      final selectWidget = find.descendant(
+        of: outletFinder,
+        matching: find.byType(AnchoredSelect<String>),
+      );
+      final filter = tester.widget<AnchoredSelect<String>>(selectWidget);
+      expect(filter.enabled, isFalse);
       expect(filter.onChanged, isNull);
       expect(tester.takeException(), isNull);
     },

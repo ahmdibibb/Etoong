@@ -8,9 +8,9 @@ import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../providers/settings_provider.dart';
-import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/outlet_change_notice.dart';
+import '../../../widgets/anchored_select.dart';
 import '../../../widgets/app_page.dart';
 import '../../lock/providers/lock_provider.dart';
 
@@ -64,6 +64,12 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
           : 'Pilihan laci gagal dimuat.',
     );
 
+    final activeRegisters = [
+      for (final item in registers.asData?.value ?? const [])
+        if (item.isActive) item,
+    ];
+    final currentRegister = register.asData?.value;
+
     return AppPage(
       title: 'Perangkat ini',
       child: Column(
@@ -72,67 +78,88 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
           if (offline && canChangeAutoLock)
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
-              child: Text('Sambungkan ke internet untuk mengubah kunci otomatis.'),
+              child: Text(
+                'Sambungkan ke internet untuk mengubah kunci otomatis.',
+              ),
             ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            minTileHeight: 48,
-            title: const Text('Laci perangkat ini'),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(registerText),
-                if (!canChangeRegister)
-                  Text('Diatur Manajer', style: mutedStyle),
+          if (canChangeRegister &&
+              !register.hasError &&
+              !registers.hasError &&
+              activeRegisters.isNotEmpty) ...[
+            AnchoredSelect<String?>(
+              label: 'Laci perangkat ini',
+              value: activeRegisters.any((r) => r.id == currentRegister?.id)
+                  ? currentRegister?.id
+                  : null,
+              placeholder: 'Belum dipilih',
+              options: [
+                for (final item in activeRegisters)
+                  AnchoredSelectOption<String?>(
+                    value: item.id,
+                    label: item.name,
+                    subtitle: item.code,
+                  ),
               ],
-            ),
-            trailing: canChangeRegister
-                ? const Icon(Icons.chevron_right_rounded)
-                : null,
-            onTap: !canChangeRegister
-                ? null
-                : () async {
-                    if (register.hasError || registers.hasError) {
-                      if (!offline) ref.invalidate(authorizedRegistersProvider);
-                      return;
-                    }
-                    final list = registers.asData?.value;
-                    if (list == null || list.isEmpty) return;
-                    final user = ref.read(currentUserIdProvider);
-                    final selected = await pickCashRegister(context, list);
-                    if (selected == null ||
-                        !context.mounted ||
-                        user != ref.read(currentUserIdProvider)) {
-                      return;
-                    }
-                    try {
-                      await ref
-                          .read(selectedRegisterProvider.notifier)
-                          .select(selected);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Laci perangkat ini: ${selected.name}.',
-                              ),
-                            ),
-                          );
-                      }
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Pilihan laci gagal disimpan. Coba lagi.',
-                            ),
+              onChanged: (selectedId) async {
+                if (selectedId == null) return;
+                final selected = activeRegisters
+                    .where((item) => item.id == selectedId)
+                    .firstOrNull;
+                if (selected == null) return;
+                final user = ref.read(currentUserIdProvider);
+                if (!context.mounted ||
+                    user != ref.read(currentUserIdProvider)) {
+                  return;
+                }
+                try {
+                  await ref
+                      .read(selectedRegisterProvider.notifier)
+                      .select(selected);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Laci perangkat ini: ${selected.name}.',
                           ),
-                        );
-                      }
-                    }
-                  },
-          ),
+                        ),
+                      );
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Pilihan laci gagal disimpan. Coba lagi.',
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+          ] else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              minTileHeight: 48,
+              title: const Text('Laci perangkat ini'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(registerText),
+                  if (!canChangeRegister)
+                    Text('Diatur Manajer', style: mutedStyle),
+                ],
+              ),
+              onTap:
+                  canChangeRegister &&
+                      (register.hasError || registers.hasError) &&
+                      !offline
+                  ? () => ref.invalidate(authorizedRegistersProvider)
+                  : null,
+            ),
           const Divider(height: 16),
           ListTile(
             contentPadding: EdgeInsets.zero,

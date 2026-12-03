@@ -249,43 +249,51 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   }
 
   Widget _buildNoAccessScaffold() {
-    return AppPage(
-      title: 'Laporan',
+    return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.lock_outline_rounded,
-                size: 44,
-                color: Color(0xFF64748B),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Anda tidak memiliki izin melihat laporan.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.sizeOf(context).height * 0.5,
+            ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 44,
+                      color: Color(0xFF64748B),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Anda tidak memiliki izin melihat laporan.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Laporan penjualan, pengeluaran, dan rekonsiliasi '
+                      'memerlukan izin reports.view. Minta pemilik toko '
+                      'memberikannya bila Anda perlu memantau angka ini.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: const Color(0xFF64748B),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Laporan penjualan, pengeluaran, dan rekonsiliasi '
-                'memerlukan izin reports.view. Minta pemilik toko '
-                'memberikannya bila Anda perlu memantau angka ini.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  color: const Color(0xFF64748B),
-                  height: 1.4,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

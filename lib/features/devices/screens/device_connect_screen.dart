@@ -9,6 +9,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../utils/app_error_message.dart';
+import '../../../widgets/anchored_select.dart';
 import '../../business_onboarding/providers/business_onboarding_provider.dart';
 import '../../employees/services/employee_service.dart';
 import '../models/device_models.dart';
@@ -35,6 +36,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
 
   _Phase _phase = _Phase.connecting;
   String? _errorText;
+  String? _selectedBranchId;
   bool _busy = false;
 
   @override
@@ -72,7 +74,11 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
       final active = await _activeBranches();
       if (!mounted) return;
       if (active.length > 1) {
-        setState(() => _phase = _Phase.choice);
+        final current = active.where((b) => b.isCurrent).firstOrNull;
+        setState(() {
+          _selectedBranchId = current?.id ?? active.first.id;
+          _phase = _Phase.choice;
+        });
         return;
       }
     }
@@ -193,20 +199,12 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
     });
   }
 
-  Future<void> _chooseBranch() async {
-    final active = await _activeBranches();
-    if (!mounted) return;
+  Future<void> _confirmBranch(List<Branch> active) async {
     Branch? current;
     for (final branch in active) {
       if (branch.isCurrent) current = branch;
     }
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) =>
-          _BranchSheet(branches: active, currentId: current?.id),
-    );
+    final selected = _selectedBranchId ?? current?.id ?? active.firstOrNull?.id;
     if (selected == null || !mounted) return;
     if (selected == current?.id) {
       ref.read(deviceConnectProvider.notifier).markBranchChosen();
@@ -341,18 +339,44 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
   List<Widget> _content(String branch) {
     switch (_phase) {
       case _Phase.choice:
+        final active = [
+          for (final item in ref.watch(branchesProvider).value ?? const <Branch>[])
+            if (item.isActive) item,
+        ];
+        final currentId = active.where((b) => b.isCurrent).firstOrNull?.id;
+        final selected = active.any((b) => b.id == _selectedBranchId)
+            ? _selectedBranchId!
+            : (currentId ?? active.firstOrNull?.id ?? '');
         return [
-          Text(
+          const Text(
             'Perangkat ini dipakai di cabang mana?',
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
-          Text('Cabang aktif sekarang: $branch', textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          if (active.length > 1)
+            AnchoredSelect<String>(
+              label: 'Outlet',
+              value: selected,
+              enabled: !_busy,
+              options: [
+                for (final item in active)
+                  AnchoredSelectOption(
+                    value: item.id,
+                    label: item.name,
+                    subtitle: item.id == currentId
+                        ? 'Cabang aktif sekarang'
+                        : null,
+                  ),
+              ],
+              onChanged: (nextId) => setState(() => _selectedBranchId = nextId),
+            )
+          else
+            Text('Outlet: $branch', textAlign: TextAlign.center),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: _busy ? null : _chooseBranch,
-            child: const Text('Pilih cabang'),
+            onPressed: _busy || active.isEmpty ? null : () => _confirmBranch(active),
+            child: const Text('Pakai cabang ini'),
           ),
         ];
       case _Phase.password:
@@ -411,74 +435,5 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
           ),
         ];
     }
-  }
-}
-
-/// Lembar pilihan cabang aktif; cabang yang sedang dipakai terpilih.
-class _BranchSheet extends StatefulWidget {
-  const _BranchSheet({required this.branches, required this.currentId});
-
-  final List<Branch> branches;
-  final String? currentId;
-
-  @override
-  State<_BranchSheet> createState() => _BranchSheetState();
-}
-
-class _BranchSheetState extends State<_BranchSheet> {
-  String? _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.currentId ?? widget.branches.first.id;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Perangkat ini dipakai di cabang mana?',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              RadioGroup<String>(
-                groupValue: _selected,
-                onChanged: (value) => setState(() => _selected = value),
-                child: Column(
-                  children: [
-                    for (final branch in widget.branches)
-                      RadioListTile<String>(
-                        contentPadding: EdgeInsets.zero,
-                        value: branch.id,
-                        title: Text(branch.name),
-                        subtitle: branch.id == widget.currentId
-                            ? const Text('Cabang aktif sekarang')
-                            : null,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: () => Navigator.of(context).pop(_selected),
-                child: const Text('Pakai cabang ini'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

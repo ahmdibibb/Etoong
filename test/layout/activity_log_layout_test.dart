@@ -168,27 +168,31 @@ void main() {
             expect(tester.takeException(), isNull);
             expect(find.text('Log Aktivitas'), findsOneWidget);
             if (scenario.key == 'daftar dan filter') {
-              await tester.tap(
-                find.widgetWithText(OutlinedButton, 'Semua cabang'),
+              final branchTrigger = find.descendant(
+                of: find.byKey(const ValueKey('activity-branch-filter')),
+                matching: find.byKey(const ValueKey('anchored-select-trigger')),
               );
+              await tester.tap(branchTrigger);
               await tester.pumpAndSettle();
               final option = find.widgetWithText(
-                ListTile,
+                MenuItemButton,
                 'Cabang Pusat Jalan Merdeka Panjang',
               );
               expect(tester.getSize(option).height, greaterThanOrEqualTo(48));
               await tester.tap(option);
               await tester.pumpAndSettle();
-              await tester.tap(
-                find.widgetWithText(OutlinedButton, 'Semua orang'),
+              final actorTrigger = find.descendant(
+                of: find.byKey(const ValueKey('activity-actor-filter')),
+                matching: find.byKey(const ValueKey('anchored-select-trigger')),
               );
+              await tester.tap(actorTrigger);
               await tester.pumpAndSettle();
               final person = find.widgetWithText(
-                ListTile,
+                MenuItemButton,
                 'Ratna Dewi Kusumawardani',
               );
               expect(tester.getSize(person).height, greaterThanOrEqualTo(48));
-              expect(find.widgetWithText(ListTile, 'Budi'), findsNothing);
+              expect(find.widgetWithText(MenuItemButton, 'Budi'), findsNothing);
               await tester.tap(person);
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);

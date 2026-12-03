@@ -8,10 +8,10 @@ import '../../../models/branch.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
-import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
+import '../../../widgets/anchored_select.dart';
 import '../../../widgets/app_page.dart';
 import '../models/activity_log_entry.dart';
 import '../providers/activity_log_provider.dart';
@@ -89,20 +89,6 @@ class ActivityLogScreen extends ConsumerWidget {
     );
     final canPickBranch =
         scope != null && scope.deviceStoreId == null && branches.length > 1;
-    final selectedBranchName = state.selectedStoreId == null
-        ? 'Semua cabang'
-        : branches
-                  .where((b) => b.id == state.selectedStoreId)
-                  .firstOrNull
-                  ?.name ??
-              'Cabang terpilih';
-    final selectedActorName = state.selectedActorId == null
-        ? 'Semua orang'
-        : actorOptions
-                  .where((a) => a.id == state.selectedActorId)
-                  .firstOrNull
-                  ?.name ??
-              'Karyawan terpilih';
 
     final notifier = ref.read(activityLogProvider.notifier);
     final loadingPeople = teams.any((team) => team.isLoading);
@@ -141,24 +127,13 @@ class ActivityLogScreen extends ConsumerWidget {
               sliver: SliverToBoxAdapter(
                 child: _FilterPanel(
                   canPickBranch: canPickBranch,
-                  branchLabel: selectedBranchName,
-                  onPickBranch: canPickBranch
-                      ? () => _showBranchSheet(
-                          context,
-                          branches,
-                          state.selectedStoreId,
-                          notifier.setStoreFilter,
-                        )
-                      : null,
-                  actorLabel: selectedActorName,
-                  onPickActor: loadingPeople
-                      ? null
-                      : () => _showActorSheet(
-                          context,
-                          actorOptions,
-                          state.selectedActorId,
-                          notifier.setActorFilter,
-                        ),
+                  branches: branches,
+                  selectedStoreId: state.selectedStoreId,
+                  onSelectBranch: notifier.setStoreFilter,
+                  actors: actorOptions,
+                  selectedActorId: state.selectedActorId,
+                  onSelectActor: notifier.setActorFilter,
+                  loadingPeople: loadingPeople,
                   selectedGroups: state.selectedGroups,
                   onToggleGroup: notifier.toggleGroupFilter,
                   hasActiveFilters: state.hasActiveFilters,
@@ -322,52 +297,6 @@ class ActivityLogScreen extends ConsumerWidget {
         ),
     ];
   }
-
-  Future<void> _showBranchSheet(
-    BuildContext context,
-    List<Branch> branches,
-    String? currentStoreId,
-    ValueChanged<String?> onSelect,
-  ) {
-    return showAdaptiveSheet<void>(
-      context: context,
-      builder: (sheetContext) => _SelectionSheet(
-        title: 'Pilih cabang',
-        options: [
-          (id: null, label: 'Semua cabang'),
-          for (final branch in branches) (id: branch.id, label: branch.name),
-        ],
-        selectedId: currentStoreId,
-        onSelect: (id) {
-          Navigator.of(sheetContext).pop();
-          onSelect(id);
-        },
-      ),
-    );
-  }
-
-  Future<void> _showActorSheet(
-    BuildContext context,
-    List<_ActorOption> actors,
-    String? currentActorId,
-    ValueChanged<String?> onSelect,
-  ) {
-    return showAdaptiveSheet<void>(
-      context: context,
-      builder: (sheetContext) => _SelectionSheet(
-        title: 'Pilih pelaku',
-        options: [
-          (id: null, label: 'Semua orang'),
-          for (final actor in actors) (id: actor.id, label: actor.name),
-        ],
-        selectedId: currentActorId,
-        onSelect: (id) {
-          Navigator.of(sheetContext).pop();
-          onSelect(id);
-        },
-      ),
-    );
-  }
 }
 
 typedef _ActorOption = ({String id, String name});
@@ -430,10 +359,13 @@ List<_DayGroup> _groupByJakartaDay(List<ActivityLogEntry> entries) {
 class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
     required this.canPickBranch,
-    required this.branchLabel,
-    required this.onPickBranch,
-    required this.actorLabel,
-    required this.onPickActor,
+    required this.branches,
+    required this.selectedStoreId,
+    required this.onSelectBranch,
+    required this.actors,
+    required this.selectedActorId,
+    required this.onSelectActor,
+    required this.loadingPeople,
     required this.selectedGroups,
     required this.onToggleGroup,
     required this.hasActiveFilters,
@@ -442,10 +374,13 @@ class _FilterPanel extends StatelessWidget {
   });
 
   final bool canPickBranch;
-  final String branchLabel;
-  final VoidCallback? onPickBranch;
-  final String actorLabel;
-  final VoidCallback? onPickActor;
+  final List<Branch> branches;
+  final String? selectedStoreId;
+  final ValueChanged<String?> onSelectBranch;
+  final List<_ActorOption> actors;
+  final String? selectedActorId;
+  final ValueChanged<String?> onSelectActor;
+  final bool loadingPeople;
   final Set<ActivityFilterGroup> selectedGroups;
   final ValueChanged<ActivityFilterGroup> onToggleGroup;
   final bool hasActiveFilters;
@@ -454,6 +389,35 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final branchSelect = AnchoredSelect<String?>(
+      key: const ValueKey('activity-branch-filter'),
+      label: 'Cabang',
+      value: selectedStoreId,
+      placeholder: 'Semua cabang',
+      options: [
+        const AnchoredSelectOption<String?>(
+          value: null,
+          label: 'Semua cabang',
+        ),
+        for (final branch in branches)
+          AnchoredSelectOption<String?>(value: branch.id, label: branch.name),
+      ],
+      onChanged: onSelectBranch,
+    );
+    final actorSelect = AnchoredSelect<String?>(
+      key: const ValueKey('activity-actor-filter'),
+      label: 'Pelaku',
+      value: selectedActorId,
+      placeholder: 'Semua orang',
+      enabled: !loadingPeople,
+      options: [
+        const AnchoredSelectOption<String?>(value: null, label: 'Semua orang'),
+        for (final actor in actors)
+          AnchoredSelectOption<String?>(value: actor.id, label: actor.name),
+      ],
+      onChanged: onSelectActor,
+    );
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -464,36 +428,42 @@ class _FilterPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (canPickBranch)
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                  onPressed: onPickBranch,
-                  icon: const Icon(Icons.store_outlined, size: 18),
-                  label: Text(branchLabel),
-                ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                ),
-                onPressed: onPickActor,
-                icon: const Icon(Icons.person_outline_rounded, size: 18),
-                label: Text(actorLabel),
-              ),
-              if (hasActiveFilters)
-                TextButton.icon(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: onReset,
-                  icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
-                  label: const Text('Reset filter'),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final twoColumns = canPickBranch && constraints.maxWidth >= 520;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (twoColumns)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(child: branchSelect),
+                        const SizedBox(width: 12),
+                        Expanded(child: actorSelect),
+                      ],
+                    )
+                  else ...[
+                    if (canPickBranch) ...[
+                      branchSelect,
+                      const SizedBox(height: 10),
+                    ],
+                    actorSelect,
+                  ],
+                  if (hasActiveFilters) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: onReset,
+                      icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                      label: const Text('Reset filter'),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
           if (peopleStatus case final status?)
             Padding(
@@ -709,73 +679,6 @@ class _StatusState extends StatelessWidget {
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SelectionSheet extends StatelessWidget {
-  const _SelectionSheet({
-    required this.title,
-    required this.options,
-    required this.selectedId,
-    required this.onSelect,
-  });
-
-  final String title;
-  final List<({String? id, String label})> options;
-  final String? selectedId;
-  final ValueChanged<String?> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      child: SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: options.length,
-                  itemBuilder: (context, index) {
-                    final option = options[index];
-                    final selected = option.id == selectedId;
-                    return ListTile(
-                      minTileHeight: 48,
-                      title: Text(option.label),
-                      trailing: selected
-                          ? const Icon(
-                              Icons.check_rounded,
-                              color: AppColors.accent,
-                            )
-                          : null,
-                      onTap: () => onSelect(option.id),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

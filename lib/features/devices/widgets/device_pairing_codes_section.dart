@@ -9,6 +9,7 @@ import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
+import '../../../widgets/anchored_select.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import 'device_input_dialog.dart';
@@ -30,27 +31,12 @@ class _DevicePairingCodesSectionState
   bool _busy = false;
   String? _error;
 
-  Future<Branch?> _chooseBranch(List<Branch> branches) => showDialog<Branch>(
-    context: context,
-    builder: (dialogContext) => SimpleDialog(
-      title: const Text('Pilih cabang'),
-      children: [
-        for (final branch in branches)
-          ListTile(
-            minTileHeight: 48,
-            title: Text(branch.name),
-            onTap: () => Navigator.of(dialogContext).pop(branch),
-          ),
-      ],
-    ),
-  );
-
   bool _sameOwner(String? userId) =>
       mounted &&
       ref.read(currentUserIdProvider) == userId &&
       ref.read(currentRoleProvider) == 'owner';
 
-  Future<void> _create(List<Branch> branches, {Branch? preferredBranch}) async {
+  Future<void> _create(Branch branch) async {
     if (_busy) return;
     final owner = ref.read(currentUserIdProvider);
     setState(() {
@@ -58,12 +44,7 @@ class _DevicePairingCodesSectionState
       _error = null;
     });
     try {
-      final branch =
-          preferredBranch ??
-          (branches.length == 1
-              ? branches.single
-              : await _chooseBranch(branches));
-      if (branch == null || !mounted || !_sameOwner(owner)) return;
+      if (!mounted || !_sameOwner(owner)) return;
       final password = await askDeviceInput(
         context,
         title: 'Buat kode pasang',
@@ -163,6 +144,7 @@ class _DevicePairingCodesSectionState
   Widget build(BuildContext context) {
     final branches = ref.watch(branchesProvider);
     final offline = ref.watch(isOfflineProvider);
+    ref.watch(currentRoleProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -216,52 +198,40 @@ class _DevicePairingCodesSectionState
                 ],
               );
             }
-            final branch =
-                requested ??
-                owned.where((b) => b.isCurrent).firstOrNull ??
-                owned.first;
+            final branch = requested ?? owned.first;
             final codes = ref.watch(pairingCodesProvider(branch.id));
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (owned.length > 1) ...[
+                  AnchoredSelect<String>(
+                    label: 'Cabang',
+                    value: branch.id,
+                    enabled: !_busy,
+                    options: [
+                      for (final item in owned)
+                        AnchoredSelectOption(value: item.id, label: item.name),
+                    ],
+                    onChanged: (nextId) {
+                      setState(() {
+                        _branchId = nextId;
+                        _error = null;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ] else
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text('Cabang: ${branch.name}'),
+                  ),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: offline || _busy
-                      ? null
-                      : () => _create(
-                          owned,
-                          preferredBranch: initialBranchId.isEmpty
-                              ? null
-                              : requested,
-                        ),
+                  onPressed: offline || _busy ? null : () => _create(branch),
                   child: const Text('Buat kode pasang'),
                 ),
-                if (owned.length > 1)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            final chosen = await _chooseBranch(owned);
-                            if (mounted && chosen != null) {
-                              setState(() {
-                                _branchId = chosen.id;
-                                _error = null;
-                              });
-                            }
-                          },
-                    icon: const Icon(Icons.keyboard_arrow_down),
-                    label: Text('Cabang: ${branch.name}'),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Cabang: ${branch.name}'),
-                  ),
                 if (_error case final error?)
                   Semantics(
                     liveRegion: true,

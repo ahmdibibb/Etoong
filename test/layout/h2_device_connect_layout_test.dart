@@ -194,7 +194,7 @@ void main() {
         await tapVisible(find.text('Batal'));
         expect(find.text('at /home'), findsOneWidget);
 
-        // Pilih cabang: pertanyaan, lalu lembar pilihan cabang.
+        // Pilih cabang: dropdown menempel inline dan tombol pakai cabang.
         await pump(
           onRegister: (_, _) async =>
               throw const PostgrestException(message: 'x', code: 'XX000'),
@@ -207,12 +207,15 @@ void main() {
           find.text('Perangkat ini dipakai di cabang mana?'),
           findsOneWidget,
         );
-        _target(tester, find.widgetWithText(FilledButton, 'Pilih cabang'));
-        expect(tester.takeException(), isNull, reason: 'pertanyaan cabang');
-        await tapVisible(find.widgetWithText(FilledButton, 'Pilih cabang'));
-        expect(find.byType(RadioListTile<String>), findsNWidgets(2));
+        final branchSelect = find.byKey(
+          const ValueKey('anchored-select-trigger'),
+        );
+        _target(tester, branchSelect);
         _target(tester, find.widgetWithText(FilledButton, 'Pakai cabang ini'));
-        expect(tester.takeException(), isNull, reason: 'lembar cabang');
+        expect(tester.takeException(), isNull, reason: 'pertanyaan cabang');
+        await tapVisible(branchSelect);
+        expect(find.byType(MenuItemButton), findsNWidgets(2));
+        expect(tester.takeException(), isNull, reason: 'dropdown cabang');
         await tester.tapAt(const Offset(4, 4));
         await tester.pumpAndSettle();
         await tapVisible(find.text('Batal'));

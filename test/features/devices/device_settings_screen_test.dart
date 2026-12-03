@@ -3,6 +3,7 @@ import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/screens/this_device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/devices/widgets/device_pairing_codes_section.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/cash_shift/providers/cash_register_status_provider.dart';
@@ -373,15 +374,23 @@ void main() {
       'buat kode: pemilih cabang hanya untuk beberapa cabang ($multiple)',
       (tester) async {
         final service = await _pump(tester, multiple: multiple);
+        if (multiple) {
+          final branchTrigger = find.descendant(
+            of: find.byType(DevicePairingCodesSection),
+            matching: find.byKey(const ValueKey('anchored-select-trigger')),
+          );
+          await tester.ensureVisible(branchTrigger);
+          await tester.pumpAndSettle();
+          await tester.tap(branchTrigger);
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(MenuItemButton, 'Cabang Kedua'));
+          await tester.pumpAndSettle();
+        }
         final create = find.text('Buat kode pasang');
         await tester.scrollUntilVisible(create, 180);
         await tester.tap(create);
         await tester.pumpAndSettle();
-        if (multiple) {
-          expect(find.text('Kata sandi Pemilik'), findsNothing);
-          await tester.tap(find.text('Cabang Kedua').last);
-          await tester.pumpAndSettle();
-        }
+        expect(find.text('Pilih cabang'), findsNothing);
         expect(find.text('Kata sandi Pemilik'), findsOneWidget);
         await _fillDialog(tester, 'benar', 'Buat kode');
         expect(service.pairingStore, multiple ? 'outlet' : 'store');
@@ -643,10 +652,12 @@ void main() {
       ]);
     await _pump(tester, service: service, multiple: true);
     expect(find.textContaining('Daftar perangkat di cabang'), findsNothing);
-    final first = find.text('Cabang Utama');
-    final second = find.text('Cabang Kedua');
+    final first = find.text('Cabang Utama').first;
+    final activeDevice = find.widgetWithText(ListTile, 'Kasir Depan');
+    final second = find.text('Cabang Kedua').first;
     final device = find.widgetWithText(ListTile, 'Kasir Belakang');
-    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(second).dy));
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(activeDevice).dy));
+    expect(tester.getTopLeft(activeDevice).dy, lessThan(tester.getTopLeft(second).dy));
     expect(tester.getTopLeft(second).dy, lessThan(tester.getTopLeft(device).dy));
 
     final menu = find.descendant(
@@ -743,9 +754,9 @@ void main() {
     expect(find.byType(DropdownButton<int>), findsNothing);
     expect(find.text('Diatur Pemilik'), findsOneWidget);
 
-    await tester.tap(find.text('Laci perangkat ini'));
+    await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Kasir Express'));
+    await tester.tap(find.text('Kasir Express').last);
     await tester.pumpAndSettle();
     expect(find.text('Kasir Express'), findsOneWidget);
     // K3b: pilih laci memakai snackbar khusus, bukan alert perubahan outlet.
@@ -779,9 +790,9 @@ void main() {
       selectedRegister: regA,
     );
 
-    await tester.tap(find.text('Laci perangkat ini'));
+    await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Kasir Express'));
+    await tester.tap(find.text('Kasir Express').last);
     await tester.pumpAndSettle();
     expect(find.text('Laci perangkat ini: Kasir Express.'), findsOneWidget);
     expect(find.textContaining('Anda baru saja mengubah'), findsNothing);
@@ -826,6 +837,7 @@ void main() {
     expect(find.text('Diatur Pemilik'), findsOneWidget);
     expect(find.byType(DropdownButton<int>), findsNothing);
 
+    expect(find.byKey(const ValueKey('anchored-select-trigger')), findsNothing);
     await tester.tap(find.text('Laci perangkat ini'));
     await tester.pumpAndSettle();
     expect(find.text('Pilih laci perangkat ini'), findsNothing);

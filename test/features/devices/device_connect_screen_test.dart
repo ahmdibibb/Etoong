@@ -273,15 +273,15 @@ void main() {
 
     expect(harness.devices.calls, 0);
     expect(find.text('Perangkat ini dipakai di cabang mana?'), findsOneWidget);
-    expect(find.text('Cabang aktif sekarang: Cabang Utama'), findsOneWidget);
+    expect(find.text('Cabang Utama'), findsOneWidget);
 
-    await tester.tap(find.text('Pilih cabang'));
+    await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
     await tester.pumpAndSettle();
     expect(find.text('Cabang Dua'), findsOneWidget);
     expect(find.text('Cabang aktif sekarang'), findsOneWidget);
 
-    await tester.tap(find.text('Cabang Dua'));
-    await tester.pump();
+    await tester.tap(find.text('Cabang Dua').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Pakai cabang ini'));
     await tester.pumpAndSettle();
 
@@ -387,10 +387,10 @@ void main() {
       onRegister: _success,
     );
 
-    await tester.tap(find.text('Pilih cabang'));
+    await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cabang Kosong'));
-    await tester.pump();
+    await tester.tap(find.text('Cabang Kosong').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Pakai cabang ini'));
     await tester.pumpAndSettle();
 

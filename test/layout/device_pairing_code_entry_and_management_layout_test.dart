@@ -7,6 +7,7 @@ import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_pairing_code_entry_screen.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/devices/widgets/device_pairing_codes_section.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
@@ -15,6 +16,7 @@ import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/screens/auth/onboarding_screen.dart';
+import 'package:etoong/widgets/anchored_select.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -258,7 +260,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(DropdownButton<int>), findsNothing);
           expect(find.text('Laci perangkat ini'), findsNothing);
-          expect(find.text('Cabang Pasar Kota'), findsOneWidget);
+          expect(find.text('Cabang Pasar Kota'), findsWidgets);
           final outlet = find.text(_longOutlet);
           await tester.ensureVisible(outlet);
           await tester.pumpAndSettle();
@@ -300,14 +302,25 @@ void main() {
           _target(tester, revoke);
           expect(find.textContaining('Berlaku sampai'), findsOneWidget);
           expect(tester.takeException(), isNull);
+          final pairingSection = find.byType(DevicePairingCodesSection);
+          final branchTrigger = find.descendant(
+            of: pairingSection,
+            matching: find.byKey(const ValueKey('anchored-select-trigger')),
+          );
+          await tester.ensureVisible(branchTrigger);
+          await tester.pumpAndSettle();
+          _target(tester, branchTrigger);
+          await tester.tap(branchTrigger);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.widgetWithText(MenuItemButton, 'Cabang Jalan Merdeka'),
+          );
+          await tester.pumpAndSettle();
           await tester.ensureVisible(create);
           await tester.pumpAndSettle();
           await tester.tap(create);
           await tester.pumpAndSettle();
-          final branch = find.widgetWithText(ListTile, 'Cabang Jalan Merdeka');
-          _target(tester, branch);
-          await tester.tap(branch);
-          await tester.pumpAndSettle();
+          expect(find.text('Pilih cabang'), findsNothing);
           await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
           await tester.pump();
           final confirm = find.widgetWithText(FilledButton, 'Buat kode');
@@ -340,18 +353,26 @@ void main() {
 
           router.go('/settings/perangkat?pairingBranch=outlet');
           await tester.pumpAndSettle();
-          final preselected = find.widgetWithText(
-            TextButton,
-            'Cabang: Cabang Jalan Merdeka',
+          final pairingSelect = find.descendant(
+            of: pairingSection,
+            matching: find.byType(AnchoredSelect<String>),
           );
-          _target(tester, preselected);
+          final preselectedTrigger = find.descendant(
+            of: pairingSelect,
+            matching: find.byKey(const ValueKey('anchored-select-trigger')),
+          );
+          _target(tester, preselectedTrigger);
+          expect(
+            tester.widget<AnchoredSelect<String>>(pairingSelect).value,
+            'outlet',
+          );
           _target(tester, create);
           await tester.ensureVisible(create);
           await tester.pumpAndSettle();
           await tester.tap(create);
           await tester.pumpAndSettle();
           expect(find.text('Pilih cabang'), findsNothing);
-          expect(find.text('Cabang: Cabang Jalan Merdeka'), findsNWidgets(2));
+          expect(find.text('Cabang: Cabang Jalan Merdeka'), findsOneWidget);
           await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
           await tester.pumpAndSettle();
           await tester.tap(confirm);

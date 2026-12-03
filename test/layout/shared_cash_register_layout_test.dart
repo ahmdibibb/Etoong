@@ -217,11 +217,11 @@ void main() {
 
         await show(const ThisDeviceSettingsScreen());
         await target(
-          find.widgetWithText(ListTile, 'Laci perangkat ini'),
+          find.byKey(const ValueKey('anchored-select-trigger')),
           tap: true,
         );
-        expect(find.text('Pilih laci perangkat ini'), findsOneWidget);
-        await target(find.widgetWithText(ListTile, _register.name));
+        expect(find.text('Pilih laci perangkat ini'), findsNothing);
+        await target(find.widgetWithText(MenuItemButton, _register.name).last);
       });
     }
   }

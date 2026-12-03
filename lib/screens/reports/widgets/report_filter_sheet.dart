@@ -4,6 +4,7 @@ import '../../../config/app_constants.dart';
 import '../../../config/app_theme.dart';
 import '../../../models/financial_report.dart';
 import '../../../providers/report_provider.dart';
+import '../../../widgets/anchored_select.dart';
 import 'report_dimension_filter.dart';
 
 class ReportFilterOption {
@@ -36,65 +37,30 @@ class ReportOutletField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disabled = onChanged == null;
     final selected = outlets.any((outlet) => outlet.id == storeId)
         ? storeId!
         : '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('Outlet', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 4),
-        Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Semantics(
-              label: 'Outlet',
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  itemHeight: null,
-                  value: onChanged == null ? null : selected,
-                  disabledHint: Text(
-                    activeName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  items: [
-                    for (final option in [
-                      ReportFilterOption(id: '', label: allLabel),
-                      ...outlets,
-                    ])
-                      DropdownMenuItem(
-                        value: option.id,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              option.label,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                  onChanged: onChanged == null
-                      ? null
-                      : (value) => onChanged!(value == '' ? null : value),
+
+    return AnchoredSelect<String>(
+      label: 'Outlet',
+      value: selected,
+      enabled: !disabled,
+      placeholder: disabled ? activeName : allLabel,
+      options: disabled
+          ? const []
+          : [
+              AnchoredSelectOption(value: '', label: allLabel),
+              for (final option in outlets)
+                AnchoredSelectOption(
+                  value: option.id,
+                  label: option.label,
+                  subtitle: option.subtitle,
                 ),
-              ),
-            ),
-          ),
-        ),
-      ],
+            ],
+      onChanged: disabled
+          ? null
+          : (value) => onChanged!(value == '' ? null : value),
     );
   }
 }
@@ -353,83 +319,21 @@ class _DropdownField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: _ReportFilterSheetState._labelStyle),
-        const SizedBox(height: 6),
-        DropdownButtonFormField<String?>(
-          initialValue: hasValue ? value : null,
-          isExpanded: true,
-          itemHeight: null,
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: enabled ? Colors.white : const Color(0xFFF8FAFC),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: ReportDimensionFilter.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: ReportDimensionFilter.border),
-            ),
-          ),
-          hint: Text(
-            hint,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              color: ReportDimensionFilter.textMuted,
-            ),
-          ),
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: ReportDimensionFilter.textPrimary,
-          ),
-          items: [
-            DropdownMenuItem<String?>(
-              value: null,
-              child: Text(
-                hint,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: ReportDimensionFilter.textMuted,
-                ),
-              ),
-            ),
+        AnchoredSelect<String?>(
+          label: label,
+          value: hasValue ? value : null,
+          placeholder: hint,
+          enabled: enabled,
+          options: [
+            AnchoredSelectOption<String?>(value: null, label: hint),
             for (final option in options)
-              DropdownMenuItem<String?>(
+              AnchoredSelectOption<String?>(
                 value: option.id,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      option.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (option.subtitle != null)
-                      Text(
-                        option.subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 10.5,
-                          color: ReportDimensionFilter.textMuted,
-                        ),
-                      ),
-                  ],
-                ),
+                label: option.label,
+                subtitle: option.subtitle,
               ),
           ],
-          onChanged: enabled ? onChanged : null,
+          onChanged: onChanged,
         ),
         if (disabledNote != null) ...[
           const SizedBox(height: 4),

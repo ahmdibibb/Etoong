@@ -10,6 +10,7 @@ import 'package:etoong/providers/product_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/products/manage_product_categories_screen.dart';
+import 'package:etoong/widgets/anchored_select.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,9 +130,10 @@ void main() {
       expect(find.text('Outlet Menteng'), findsNWidgets(2));
       expect(find.text('2 aktif · 3 total'), findsOneWidget);
 
-      await tester.tap(find.byType(DropdownButton<String>));
+      expect(find.byType(AnchoredSelect<String>), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Outlet Kemang').last);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Outlet Kemang'));
       await tester.pumpAndSettle();
 
       expect(find.text('4 aktif · 5 total produk'), findsOneWidget);

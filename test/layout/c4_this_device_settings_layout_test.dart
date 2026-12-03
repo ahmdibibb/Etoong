@@ -100,7 +100,7 @@ void main() {
             }
 
             final laciTile = tester.getSize(
-              find.widgetWithText(ListTile, 'Laci perangkat ini'),
+              find.byKey(const ValueKey('anchored-select-trigger')),
             );
             expect(laciTile.height, greaterThanOrEqualTo(48));
             expect(laciTile.width, greaterThanOrEqualTo(48));
