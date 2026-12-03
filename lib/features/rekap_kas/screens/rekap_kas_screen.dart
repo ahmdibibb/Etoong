@@ -124,9 +124,17 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
-        child: Column(
-          children: [
-            // ─── Header Top Bar ───
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: context.isTablet
+                  ? AppTheme.kMaxPageWidth
+                  : double.infinity,
+            ),
+            child: Column(
+              children: [
+                // ─── Header Top Bar ───
             RekapKasTopBar(
               selectedDate: selectedDate,
               showManageCategory: canManage,
@@ -172,6 +180,8 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );
@@ -190,36 +200,50 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
-        child: Column(
-          children: [
-            RekapKasTopBar(
-              selectedDate: today,
-              title: 'Pengeluaran Saya Hari Ini',
-              showManageCategory: false,
-              showHistory: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: context.isTablet
+                  ? AppTheme.kMaxPageWidth
+                  : double.infinity,
             ),
-            if (ref.watch(canProvider(Perm.shiftCashMovement)))
-              _cashMovementActions(),
-            Expanded(
-              child: expensesAsync.when(
-                data: (expenses) => RekapKasCompactContent(
-                  expenses: expenses,
-                  onRefresh: () async => ref.invalidate(todayExpensesProvider),
-                  onAdd: occupied
-                      ? null
-                      : () => _openAddExpense(today, compact: true),
-                  notice: occupied ? CashRegisterNotice(status: status) : null,
-                  onDelete: (expense) => _confirmDelete(expense, today),
+            child: Column(
+              children: [
+                RekapKasTopBar(
+                  selectedDate: today,
+                  title: 'Pengeluaran Saya Hari Ini',
+                  showManageCategory: false,
+                  showHistory: false,
                 ),
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF0F172A)),
+                if (ref.watch(canProvider(Perm.shiftCashMovement)))
+                  _cashMovementActions(),
+                Expanded(
+                  child: expensesAsync.when(
+                    data: (expenses) => RekapKasCompactContent(
+                      expenses: expenses,
+                      onRefresh: () async =>
+                          ref.invalidate(todayExpensesProvider),
+                      onAdd: occupied
+                          ? null
+                          : () => _openAddExpense(today, compact: true),
+                      notice:
+                          occupied ? CashRegisterNotice(status: status) : null,
+                      onDelete: (expense) => _confirmDelete(expense, today),
+                    ),
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    error: (err, _) => RekapKasCompactErrorView(
+                      onRetry: () => ref.invalidate(todayExpensesProvider),
+                    ),
+                  ),
                 ),
-                error: (err, _) => RekapKasCompactErrorView(
-                  onRetry: () => ref.invalidate(todayExpensesProvider),
-                ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

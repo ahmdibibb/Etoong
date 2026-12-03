@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/stock_opname_provider.dart';
@@ -9,7 +10,8 @@ import '../../../models/stock_opname_session.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/outlet_change_notice.dart';
-import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../utils/responsive.dart';
+import '../../../widgets/app_page.dart';
 
 class StockOpnameListScreen extends ConsumerStatefulWidget {
   const StockOpnameListScreen({super.key});
@@ -42,31 +44,38 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
   Widget build(BuildContext context) {
     final sessionsAsync = ref.watch(stockOpnameSessionsProvider);
     final canCount = canWidget(ref, Perm.opnameCount);
+    final isTablet = context.isTablet;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        title: const Text('Stok Opname'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              ref.read(stockOpnameSessionsProvider.notifier).refresh();
-            },
+    return AppPage(
+      title: 'Stok Opname',
+      scrollable: false,
+      actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          icon: const Icon(Icons.refresh),
+          onPressed: () {
+            ref.read(stockOpnameSessionsProvider.notifier).refresh();
+          },
+        ),
+        if (canCount)
+          FilledButton.icon(
+            key: const Key('opname-create-button'),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: _createNewSession,
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Sesi Baru'),
           ),
-        ],
-      ),
-      body: Column(
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Filter status
           _buildStatusFilter(),
-
-          // List sesi
+          const Divider(height: 1),
           Expanded(
             child: sessionsAsync.when(
               data: (sessions) {
-                // Filter berdasarkan kelompok status
                 var filtered = sessions;
                 final statuses = _statusFilters[_selectedFilter] ?? const {};
                 if (statuses.isNotEmpty) {
@@ -85,12 +94,18 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
                         .read(stockOpnameSessionsProvider.notifier)
                         .refresh();
                   },
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      return _buildSessionCard(filtered[index]);
-                    },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(top: 12, bottom: 24),
+                    child: AppResponsiveGrid(
+                      minTileWidth: isTablet ? 300 : 260,
+                      spacing: 16,
+                      maxColumns: isTablet && scale < 2.0 ? 3 : 1,
+                      children: [
+                        for (final session in filtered)
+                          _buildSessionCard(session),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -108,6 +123,9 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
                     Text(userMessage(error)),
                     const SizedBox(height: 16),
                     ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () {
                         ref
                             .read(stockOpnameSessionsProvider.notifier)
@@ -122,44 +140,36 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
           ),
         ],
       ),
-      floatingActionButton: canCount
-          ? FloatingActionButton.extended(
-              onPressed: _createNewSession,
-              icon: const Icon(Icons.add),
-              label: const Text('Sesi Baru'),
-            )
-          : null,
     );
   }
 
   Widget _buildStatusFilter() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final entry in _statusFilters.entries) ...[
-              _buildFilterChip(entry.key),
-              if (entry.key != _statusFilters.keys.last)
-                const SizedBox(width: 8),
-            ],
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final entry in _statusFilters.entries) _buildFilterChip(entry.key),
+        ],
       ),
     );
   }
 
   Widget _buildFilterChip(String label) {
     final isSelected = _selectedFilter == label;
-    return FilterChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (selected) {
-        setState(() {
-          _selectedFilter = label;
-        });
-      },
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      child: FilterChip(
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (selected) {
+          setState(() {
+            _selectedFilter = label;
+          });
+        },
+      ),
     );
   }
 
@@ -167,13 +177,24 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
     final dateFormat = AppDateFormat.dateLongId;
     final timeFormat = AppDateFormat.timeHmId;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: () {
           context.push('/stock-opname/${session.id}');
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -265,25 +286,31 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
 
   Widget _buildEmptyState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
-          const SizedBox(height: 16),
-          Text(
-            'Belum ada sesi stok opname',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(color: Colors.grey[600]),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Buat sesi baru untuk memulai',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: Colors.grey[500]),
-          ),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 16),
+            Text(
+              'Belum ada sesi stok opname',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Buat sesi baru untuk memulai',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: Colors.grey[500]),
+            ),
+          ],
+        ),
       ),
     );
   }

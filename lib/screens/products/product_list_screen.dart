@@ -11,7 +11,7 @@ import '../../providers/product_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../utils/responsive.dart';
-import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_page.dart';
 
 class ProductListScreen extends ConsumerStatefulWidget {
   const ProductListScreen({super.key});
@@ -49,376 +49,341 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         ? selection
         : null;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: SafeArea(
-        child: NestedScrollView(
-          headerSliverBuilder: (_, _) => [
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final subtitleText = available.when(
+      data: (products) =>
+          '${products.length} produk ${showInactive ? 'nonaktif' : 'aktif'}',
+      loading: () => 'Memuat...',
+      error: (_, _) => '',
+    );
+
+    return AppPage(
+      title: 'Produk',
+      subtitle: subtitleText,
+      scrollable: false,
+      actions: [
+        if (canManage)
+          FilledButton.icon(
+            key: const Key('product-add-button'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: AppColors.goldBase,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => context.push('/products/create'),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Tambah Produk'),
+          ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (canManage)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  // Header
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                    child: Row(
-                      children: [
-                        if (!context.isTablet) ...[
-                          const AppHamburgerButton(size: 48),
-                          const SizedBox(width: 14),
-                        ],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Produk',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              available.when(
-                                data: (products) => Text(
-                                  '${products.length} produk ${showInactive ? 'nonaktif' : 'aktif'}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                loading: () => const Text(
-                                  'Memuat...',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                error: (_, _) => const SizedBox(),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (canWidget(ref, Perm.productsManage))
-                          IconButton.filled(
-                            tooltip: 'Tambah Produk',
-                            style: IconButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              backgroundColor: AppColors.goldBase,
-                            ),
-                            onPressed: () => context.push('/products/create'),
-                            icon: const Icon(
-                              Icons.add,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                          ),
-                      ],
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    child: ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      label: const Text('Aktif'),
+                      selected: !showInactive,
+                      onSelected: (_) => setState(() => _showInactive = false),
                     ),
                   ),
-
-                  if (canManage)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Aktif'),
-                            selected: !showInactive,
-                            onSelected: (_) =>
-                                setState(() => _showInactive = false),
-                          ),
-                          ChoiceChip(
-                            label: const Text('Nonaktif'),
-                            selected: showInactive,
-                            onSelected: (_) =>
-                                setState(() => _showInactive = true),
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                            ),
-                            onPressed: () =>
-                                context.push(productCategoriesRoute),
-                            child: const Text('Kelola kategori'),
-                          ),
-                        ],
-                      ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
                     ),
-
-                  // Search
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (value) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Cari produk...',
-                        prefixIcon: const Icon(
-                          Icons.search,
-                          size: 20,
-                          color: AppColors.textSecondary,
-                        ),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(
-                                  Icons.close,
-                                  size: 20,
-                                  color: AppColors.textSecondary,
-                                ),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {});
-                                },
-                              )
-                            : null,
-                        filled: true,
-                        fillColor: Colors.transparent,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: AppColors.goldBase.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: AppColors.goldBase.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: AppColors.goldBase,
-                            width: 1.5,
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        hintStyle: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
+                    child: ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      label: const Text('Nonaktif'),
+                      selected: showInactive,
+                      onSelected: (_) => setState(() => _showInactive = true),
                     ),
                   ),
-
-                  // ─── Category Tabs ───
-                  SizedBox(
-                    height: 48,
-                    width: double.infinity,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      children: [
-                        _categoryTab(
-                          'Semua',
-                          selectedCategory == null,
-                          () => ref
-                              .read(catalogCategoryProvider.notifier)
-                              .select(null),
-                        ),
-                        for (final option in options)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 24),
-                            child: _categoryTab(
-                              option.value,
-                              selectedCategory == option.key,
-                              () => ref
-                                  .read(catalogCategoryProvider.notifier)
-                                  .select(option.key),
-                            ),
-                          ),
-                      ],
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
                     ),
+                    onPressed: () => context.push(productCategoriesRoute),
+                    child: const Text('Kelola kategori'),
                   ),
                 ],
               ),
             ),
-          ],
-          body: available.when(
-            data: (products) {
-              var filteredProducts = products;
-              if (selectedCategory != null) {
-                filteredProducts = filteredProducts
-                    .where((p) => p.categoryKey == selectedCategory)
-                    .toList();
-              }
-
-              final searchQuery = _searchController.text.toLowerCase();
-              if (searchQuery.isNotEmpty) {
-                filteredProducts = filteredProducts
-                    .where((p) => p.name.toLowerCase().contains(searchQuery))
-                    .toList();
-              }
-
-              if (filteredProducts.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.search_off_outlined,
-                        size: 64,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        showInactive && searchQuery.isEmpty
-                            ? 'Belum ada produk nonaktif.'
-                            : 'Produk tidak ditemukan',
-                        style: const TextStyle(
-                          fontSize: 16,
+          // Search
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Cari produk...',
+                prefixIcon: const Icon(
+                  Icons.search,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: const Icon(
+                          Icons.close,
+                          size: 20,
                           color: AppColors.textSecondary,
                         ),
-                      ),
-                      if (searchQuery.isEmpty &&
-                          canManage &&
-                          !showInactive) ...[
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: () => context.push('/products/create'),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Tambah Produk'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.goldBase,
-                            foregroundColor: AppColors.bgDark,
-                          ),
-                        ),
-                      ],
-                    ],
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {});
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: Colors.transparent,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: AppColors.goldBase.withValues(alpha: 0.5),
                   ),
-                );
-              }
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: AppColors.goldBase.withValues(alpha: 0.5),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: AppColors.goldBase,
+                    width: 1.5,
+                  ),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                hintStyle: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+          // ─── Category Tabs ───
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _categoryTab(
+                  'Semua',
+                  selectedCategory == null,
+                  () => ref.read(catalogCategoryProvider.notifier).select(null),
+                ),
+                for (final option in options)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 24),
+                    child: _categoryTab(
+                      option.value,
+                      selectedCategory == option.key,
+                      () => ref
+                          .read(catalogCategoryProvider.notifier)
+                          .select(option.key),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: available.when(
+              data: (products) {
+                var filteredProducts = products;
+                if (selectedCategory != null) {
+                  filteredProducts = filteredProducts
+                      .where((p) => p.categoryKey == selectedCategory)
+                      .toList();
+                }
 
-              if (context.isTablet) {
+                final searchQuery = _searchController.text.toLowerCase();
+                if (searchQuery.isNotEmpty) {
+                  filteredProducts = filteredProducts
+                      .where((p) => p.name.toLowerCase().contains(searchQuery))
+                      .toList();
+                }
+
+                if (filteredProducts.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.search_off_outlined,
+                            size: 64,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            showInactive && searchQuery.isEmpty
+                                ? 'Belum ada produk nonaktif.'
+                                : 'Produk tidak ditemukan',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          if (searchQuery.isEmpty &&
+                              canManage &&
+                              !showInactive) ...[
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Ketuk "Tambah Produk" di atas untuk mulai.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                if (context.isTablet) {
+                  return RefreshIndicator(
+                    color: AppColors.goldBase,
+                    backgroundColor: Colors.white,
+                    onRefresh: () async {
+                      ref.read(productsProvider.notifier).loadProducts();
+                    },
+                    child: _buildProductGrid(
+                      context,
+                      filteredProducts,
+                      canManage,
+                    ),
+                  );
+                }
+
                 return RefreshIndicator(
                   color: AppColors.goldBase,
                   backgroundColor: Colors.white,
                   onRefresh: () async {
                     ref.read(productsProvider.notifier).loadProducts();
                   },
-                  child: _buildProductGrid(
-                    context,
-                    filteredProducts,
-                    canManage,
-                  ),
-                );
-              }
-
-              return RefreshIndicator(
-                color: AppColors.goldBase,
-                backgroundColor: Colors.white,
-                onRefresh: () async {
-                  ref.read(productsProvider.notifier).loadProducts();
-                },
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  itemCount: filteredProducts.length,
-                  itemBuilder: (context, index) {
-                    final product = filteredProducts[index];
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A000000), // 4% black shadow
-                            blurRadius: 20,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: InkWell(
-                        onTap: canManage
-                            ? () => context.push('/products/edit/${product.id}')
-                            : null,
-                        borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              // Name & category
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      product.name,
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    itemCount: filteredProducts.length,
+                    itemBuilder: (context, index) {
+                      final product = filteredProducts[index];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0A000000),
+                              blurRadius: 20,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: InkWell(
+                          onTap: canManage
+                              ? () =>
+                                    context.push('/products/edit/${product.id}')
+                              : null,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        product.name,
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    if (!product.isActive)
-                                      const Text('Nonaktif'),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      product.category,
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 13,
-                                        color: AppColors.textSecondary,
+                                      if (!product.isActive)
+                                        const Text('Nonaktif'),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        product.category,
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              // Price
-                              Flexible(
-                                child: Text(
-                                  formatCurrency(product.price),
-                                  textAlign: TextAlign.end,
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.goldBase,
+                                    ],
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              if (canManage)
-                                const Icon(
-                                  Icons.chevron_right,
-                                  size: 18,
-                                  color: AppColors.textSecondary,
+                                Flexible(
+                                  child: Text(
+                                    formatCurrency(product.price),
+                                    textAlign: TextAlign.end,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.goldBase,
+                                    ),
+                                  ),
                                 ),
-                            ],
+                                const SizedBox(width: 8),
+                                if (canManage)
+                                  const Icon(
+                                    Icons.chevron_right,
+                                    size: 18,
+                                    color: AppColors.textSecondary,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
+                );
+              },
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.goldBase),
+              ),
+              error: (e, _) => Center(
+                child: Text(
+                  userMessage(e),
+                  style: const TextStyle(color: AppColors.error),
                 ),
-              );
-            },
-            loading: () => const Center(
-              child: CircularProgressIndicator(color: AppColors.goldBase),
-            ),
-            error: (e, _) => Center(
-              child: Text(
-                userMessage(e),
-                style: const TextStyle(color: AppColors.error),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -439,7 +404,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             ? 4
             : (constraints.maxWidth >= 820 ? 3 : columns);
         return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          padding: const EdgeInsets.only(top: 12, bottom: 24),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: count,
             crossAxisSpacing: 12,
@@ -472,8 +437,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 48),
-        padding: const EdgeInsets.only(top: 8, bottom: 8),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(

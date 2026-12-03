@@ -279,72 +279,80 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 color: AppColors.accent,
                 backgroundColor: Colors.white,
                 onRefresh: _refresh,
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 20,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // A. Welcome Greeting & Action CTAs
-                      const TabletWelcomeBanner(),
-                      const SizedBox(height: 20),
-                      const OpenShiftsOverviewCard(),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppTheme.kMaxPageWidth,
+                    ),
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // A. Welcome Greeting & Action CTAs
+                          const TabletWelcomeBanner(),
+                          const SizedBox(height: 20),
+                          const OpenShiftsOverviewCard(),
 
-                      // B. 4 Key Stat Metric Cards Row (Responsive Grid)
-                      const TabletMetricsRow(),
-                      const SizedBox(height: 24),
+                          // B. 4 Key Stat Metric Cards Row (Responsive Grid)
+                          const TabletMetricsRow(),
+                          const SizedBox(height: 24),
 
-                      // C. Adaptive Two-Column (Landscape >= 820) or Stacked Column (< 820)
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          if (constraints.maxWidth < 820) {
-                            return const Column(
-                              children: [
-                                TabletWeeklySalesChartCard(),
-                                SizedBox(height: 20),
-                                TabletPaymentMethodsCard(),
-                                SizedBox(height: 20),
-                                TabletRecentTransactionsCard(),
-                                SizedBox(height: 20),
-                                TabletLowStockCard(),
-                              ],
-                            );
-                          }
-                          return const Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Left Column (flex 7): Weekly Sales Chart & Payment Methods
-                              Expanded(
-                                flex: 7,
-                                child: Column(
+                          // C. Adaptive Two-Column (Landscape >= 820) or Stacked Column (< 820)
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (constraints.maxWidth < 820) {
+                                return const Column(
                                   children: [
                                     TabletWeeklySalesChartCard(),
                                     SizedBox(height: 20),
                                     TabletPaymentMethodsCard(),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(width: 20),
-
-                              // Right Column (flex 5): Recent Transactions & Low Stock Alerts
-                              Expanded(
-                                flex: 5,
-                                child: Column(
-                                  children: [
+                                    SizedBox(height: 20),
                                     TabletRecentTransactionsCard(),
                                     SizedBox(height: 20),
                                     TabletLowStockCard(),
                                   ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
+                                );
+                              }
+                              return const Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Left Column (flex 7): Weekly Sales Chart & Payment Methods
+                                  Expanded(
+                                    flex: 7,
+                                    child: Column(
+                                      children: [
+                                        TabletWeeklySalesChartCard(),
+                                        SizedBox(height: 20),
+                                        TabletPaymentMethodsCard(),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(width: 20),
+
+                                  // Right Column (flex 5): Recent Transactions & Low Stock Alerts
+                                  Expanded(
+                                    flex: 5,
+                                    child: Column(
+                                      children: [
+                                        TabletRecentTransactionsCard(),
+                                        SizedBox(height: 20),
+                                        TabletLowStockCard(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

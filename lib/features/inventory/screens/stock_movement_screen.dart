@@ -13,7 +13,7 @@ import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
-import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../widgets/app_page.dart';
 
 /// Riwayat mutasi stok (ledger) + koreksi stok berizin.
 ///
@@ -46,87 +46,73 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
         ? null
         : products.where((p) => p.id == filter.productId).firstOrNull;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        title: const Text('Mutasi Stok'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(stockMovementsProvider),
+    return AppPage(
+      title: 'Mutasi Stok',
+      scrollable: false,
+      actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          icon: const Icon(Icons.refresh),
+          onPressed: () => ref.invalidate(stockMovementsProvider),
+        ),
+        if (canWidget(ref, Perm.inventoryAdjust))
+          FilledButton.icon(
+            key: const Key('movement-adjust-button'),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => _openAdjustmentSheet(context, products),
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text('Koreksi Stok'),
           ),
-        ],
-      ),
-      floatingActionButton: canWidget(ref, Perm.inventoryAdjust)
-          ? FloatingActionButton.extended(
-              onPressed: () => _openAdjustmentSheet(context, products),
-              icon: const Icon(Icons.tune),
-              label: const Text('Koreksi Stok'),
-            )
-          : null,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: context.isTablet
-                  ? AppTheme.kMaxPageWidth
-                  : double.infinity,
-            ),
-            child: Column(
-              children: [
-                _buildFilters(filter, products, selectedProduct),
-                const Divider(height: 1),
-                Expanded(
-                  child: movementsAsync.when(
-                    data: (movements) {
-                      if (movements.isEmpty) {
-                        return _buildEmpty();
-                      }
-                      return RefreshIndicator(
-                        onRefresh: () async =>
-                            ref.invalidate(stockMovementsProvider),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                          itemCount: movements.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (context, index) =>
-                              _MovementTile(movement: movements[index]),
-                        ),
-                      );
-                    },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.cloud_off_outlined,
-                              size: 44,
-                              color: AppColors.textMuted,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              userMessage(error),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildFilters(filter, products, selectedProduct),
+          const Divider(height: 1),
+          Expanded(
+            child: movementsAsync.when(
+              data: (movements) {
+                if (movements.isEmpty) {
+                  return _buildEmpty();
+                }
+                return RefreshIndicator(
+                  onRefresh: () async =>
+                      ref.invalidate(stockMovementsProvider),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.only(top: 12, bottom: 24),
+                    itemCount: movements.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) =>
+                        _MovementTile(movement: movements[index]),
+                  ),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_outlined,
+                        size: 44,
+                        color: AppColors.textMuted,
                       ),
-                    ),
+                      const SizedBox(height: 12),
+                      Text(
+                        userMessage(error),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -136,65 +122,86 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
     List<Product> products,
     Product? selectedProduct,
   ) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final entry in _typeFilters) ...[
-                  ChoiceChip(
-                    label: Text(entry.value),
-                    selected: filter.movementType == entry.key,
-                    onSelected: (_) => ref
-                        .read(inventoryFilterProvider.notifier)
-                        .selectType(entry.key),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
+    final isTablet = context.isTablet;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final chipWrap = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final entry in _typeFilters)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: Text(entry.value),
+              selected: filter.movementType == entry.key,
+              onSelected: (_) => ref
+                  .read(inventoryFilterProvider.notifier)
+                  .selectType(entry.key),
             ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickProduct(context, products),
-                  icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                  label: Text(
-                    selectedProduct == null
-                        ? 'Semua produk'
-                        : (selectedProduct.isActive
-                              ? selectedProduct.name
-                              : '${selectedProduct.name} (Nonaktif)'),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+      ],
+    );
+    final productPicker = Row(
+      children: [
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
               ),
-              if (filter.productId != null) ...[
-                const SizedBox(width: 8),
-                IconButton(
-                  tooltip: 'Hapus filter produk',
-                  onPressed: () => ref
-                      .read(inventoryFilterProvider.notifier)
-                      .selectProduct(null),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ],
+              onPressed: () => _pickProduct(context, products),
+              icon: const Icon(Icons.inventory_2_outlined, size: 18),
+              label: Text(
+                selectedProduct == null
+                    ? 'Semua produk'
+                    : (selectedProduct.isActive
+                          ? selectedProduct.name
+                          : '${selectedProduct.name} (Nonaktif)'),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ),
+        if (filter.productId != null) ...[
+          const SizedBox(width: 8),
+          IconButton(
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+            tooltip: 'Hapus filter produk',
+            onPressed: () =>
+                ref.read(inventoryFilterProvider.notifier).selectProduct(null),
+            icon: const Icon(Icons.close),
           ),
         ],
-      ),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: isTablet && scale < 1.5
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: chipWrap),
+                const SizedBox(width: 12),
+                SizedBox(width: 260, child: productPicker),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                chipWrap,
+                const SizedBox(height: 8),
+                productPicker,
+              ],
+            ),
     );
   }
 
   Widget _buildEmpty() {
     return const Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -207,6 +214,7 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
             SizedBox(height: 12),
             Text(
               'Belum ada mutasi stok',
+              textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary),
             ),
           ],

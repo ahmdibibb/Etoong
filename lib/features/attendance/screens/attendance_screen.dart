@@ -11,7 +11,7 @@ import '../../../utils/app_logger.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../utils/adaptive_modal.dart';
-import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/app_page.dart';
 import '../models/attendance_record.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
@@ -82,128 +82,62 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final employeesAsync = ref.watch(activeEmployeesProvider);
     final today = DateRange.nowJakarta();
 
-    return Scaffold(
+    return AppPage(
+      title: 'Absensi & Tim',
+      subtitle: AppDateFormat.dayDateLongId.format(today),
       backgroundColor: const Color(0xFFF8FAFC),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ─── Header Top Bar ───
-            _buildTopBar(today),
-
-            // ─── Main Content ───
-            Expanded(
-              child: employeesAsync.when(
-                data: (employees) {
-                  if (employees.isEmpty) {
-                    return _buildEmptyEmployeesState();
-                  }
-
-                  if (_todayRecords.isEmpty && !_isLoadingRecords) {
-                    Future.microtask(() => _loadTodayRecords());
-                  }
-
-                  return _buildEmployeeDashboard(employees);
-                },
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF0F172A)),
-                ),
-                error: (err, _) => _buildError(err),
+      scrollable: false,
+      actions: [
+        if (canWidget(ref, Perm.attendanceReport))
+          IconButton(
+            onPressed: () => context.push('/absensi/rekap'),
+            icon: const Icon(Icons.summarize_outlined, size: 21),
+            tooltip: 'Rekap Absensi',
+            color: const Color(0xFF334155),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
               ),
+              minimumSize: const Size(48, 48),
             ),
-          ],
+          ),
+        if (canWidget(ref, Perm.staffManage))
+          IconButton(
+            onPressed: () async {
+              await context.push('/settings/karyawan');
+              if (mounted) _refreshAll();
+            },
+            icon: const Icon(Icons.people_outline_rounded, size: 21),
+            tooltip: 'Kelola Karyawan',
+            color: const Color(0xFF334155),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              minimumSize: const Size(48, 48),
+            ),
+          ),
+      ],
+      child: employeesAsync.when(
+        data: (employees) {
+          if (employees.isEmpty) {
+            return _buildEmptyEmployeesState();
+          }
+
+          if (_todayRecords.isEmpty && !_isLoadingRecords) {
+            Future.microtask(() => _loadTodayRecords());
+          }
+
+          return _buildEmployeeDashboard(employees);
+        },
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: Color(0xFF0F172A)),
         ),
-      ),
-    );
-  }
-
-  // ─── Header Top Bar ───
-  Widget _buildTopBar(DateTime today) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-      child: Row(
-        children: [
-          if (!context.isTablet) ...[
-            const AppHamburgerButton(),
-            const SizedBox(width: 10),
-          ],
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.badge_outlined,
-              color: Colors.white,
-              size: 19,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Absensi & Tim',
-                  style: GoogleFonts.inter(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  AppDateFormat.dayDateLongId.format(today),
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: const Color(0xFF64748B),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Tombol Rekap Harian
-          if (canWidget(ref, Perm.attendanceReport))
-            IconButton(
-              onPressed: () => context.push('/absensi/rekap'),
-              icon: const Icon(Icons.summarize_outlined, size: 21),
-              tooltip: 'Rekap Absensi',
-              color: const Color(0xFF334155),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(38, 38),
-              ),
-            ),
-          const SizedBox(width: 6),
-          // Tombol Kelola Karyawan
-          if (canWidget(ref, Perm.staffManage))
-            IconButton(
-              onPressed: () async {
-                await context.push('/settings/karyawan');
-                if (mounted) _refreshAll();
-              },
-              icon: const Icon(Icons.people_outline_rounded, size: 21),
-              tooltip: 'Kelola Karyawan',
-              color: const Color(0xFF334155),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(38, 38),
-              ),
-            ),
-        ],
+        error: (err, _) => _buildError(err),
       ),
     );
   }
@@ -247,7 +181,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       onRefresh: _refreshAll,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           // ── KPI Overview Pulse Banner ──
           _buildKpiOverview(
@@ -333,33 +267,23 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   /// Grid kartu karyawan untuk tablet: 3 kolom di portrait, 4 kolom di
   /// landscape supaya semua staf muat dalam satu layar.
   Widget _buildEmployeeGrid(List<Employee> employees) {
-    final columns = context.isTabletLandscape && context.screenWidth >= 1100
-        ? 4
-        : 3;
-    // Tinggi sel tetap, tetapi harus ikut membesar saat pengguna memperbesar
-    // ukuran teks; kalau tidak, nama + status + tombol aksi meluber ke bawah.
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final rowExtent = 96 + ((textScale - 1).clamp(0.0, 2.0) * 32);
+    final columns = !context.isTablet || textScale >= 2.0
+        ? 1
+        : (context.isTabletLandscape && context.screenWidth >= 1100 ? 4 : 3);
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: rowExtent,
-      ),
-      itemCount: employees.length,
-      itemBuilder: (context, index) {
-        final employee = employees[index];
-        return EmployeeGridItem(
-          employee: employee,
-          todayRecord: _todayRecords[employee.id],
-          onTap: () => _showAttendanceSheet(employee),
-        );
-      },
+    return AppResponsiveGrid(
+      minTileWidth: context.isTabletLandscape ? 250 : 240,
+      spacing: 12,
+      maxColumns: columns,
+      children: [
+        for (final employee in employees)
+          EmployeeGridItem(
+            employee: employee,
+            todayRecord: _todayRecords[employee.id],
+            onTap: () => _showAttendanceSheet(employee),
+          ),
+      ],
     );
   }
 
@@ -520,31 +444,27 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     required int notCheckedIn,
     required int checkedOut,
   }) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _buildFilterChip(
-            tab: AttendanceFilterTab.all,
-            label: 'Semua ($total)',
-          ),
-          const SizedBox(width: 6),
-          _buildFilterChip(
-            tab: AttendanceFilterTab.notCheckedIn,
-            label: 'Belum Absen ($notCheckedIn)',
-          ),
-          const SizedBox(width: 6),
-          _buildFilterChip(
-            tab: AttendanceFilterTab.working,
-            label: 'Sedang Kerja ($working)',
-          ),
-          const SizedBox(width: 6),
-          _buildFilterChip(
-            tab: AttendanceFilterTab.checkedOut,
-            label: 'Sudah Pulang ($checkedOut)',
-          ),
-        ],
-      ),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _buildFilterChip(
+          tab: AttendanceFilterTab.all,
+          label: 'Semua ($total)',
+        ),
+        _buildFilterChip(
+          tab: AttendanceFilterTab.notCheckedIn,
+          label: 'Belum Absen ($notCheckedIn)',
+        ),
+        _buildFilterChip(
+          tab: AttendanceFilterTab.working,
+          label: 'Sedang Kerja ($working)',
+        ),
+        _buildFilterChip(
+          tab: AttendanceFilterTab.checkedOut,
+          label: 'Sudah Pulang ($checkedOut)',
+        ),
+      ],
     );
   }
 
@@ -554,26 +474,35 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   }) {
     final isSelected = _activeTab == tab;
 
-    return InkWell(
-      onTap: () => setState(() => _activeTab = tab),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFF0F172A)
-                : const Color(0xFFE2E8F0),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      child: InkWell(
+        onTap: () => setState(() => _activeTab = tab),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF0F172A) : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFFE2E8F0),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF475569),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? Colors.white : const Color(0xFF475569),
+                ),
+              ),
+            ],
           ),
         ),
       ),

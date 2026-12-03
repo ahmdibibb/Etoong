@@ -9,7 +9,7 @@ import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
-import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../widgets/app_page.dart';
 import '../models/purchase_invoice.dart';
 import '../providers/purchasing_providers.dart';
 import 'supplier_form_sheet.dart';
@@ -31,104 +31,108 @@ class PurchaseListScreen extends ConsumerWidget {
     final invoicesAsync = ref.watch(purchaseInvoicesProvider);
     final status = ref.watch(purchaseStatusFilterProvider);
     final canManage = canWidget(ref, Perm.purchasingManage);
+    final isTablet = context.isTablet;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        title: const Text('Pembelian'),
-        actions: [
-          IconButton(
-            tooltip: 'Pemasok',
-            icon: const Icon(Icons.local_shipping_outlined),
+    return AppPage(
+      title: 'Pembelian',
+      scrollable: false,
+      actions: [
+        Tooltip(
+          message: 'Pemasok',
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => _openSuppliers(context),
+            icon: const Icon(Icons.local_shipping_outlined, size: 18),
+            label: const Text('Pemasok'),
           ),
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh),
-            onPressed: () =>
-                ref.read(purchaseInvoicesProvider.notifier).refresh(),
+        ),
+        IconButton(
+          tooltip: 'Muat ulang',
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          icon: const Icon(Icons.refresh),
+          onPressed: () =>
+              ref.read(purchaseInvoicesProvider.notifier).refresh(),
+        ),
+        if (canManage)
+          FilledButton.icon(
+            key: const Key('purchase-create-button'),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => context.push('/purchasing/create'),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Faktur Baru'),
           ),
-        ],
-      ),
-      floatingActionButton: canManage
-          ? FloatingActionButton.extended(
-              onPressed: () => context.push('/purchasing/create'),
-              icon: const Icon(Icons.add),
-              label: const Text('Faktur Baru'),
-            )
-          : null,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: context.isTablet
-                  ? AppTheme.kMaxPageWidth
-                  : double.infinity,
-            ),
-            child: Column(
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Row(
-                    children: [
-                      for (final entry in _filters) ...[
-                        ChoiceChip(
-                          label: Text(entry.value),
-                          selected: status == entry.key,
-                          onSelected: (_) => ref
-                              .read(purchaseStatusFilterProvider.notifier)
-                              .select(entry.key),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: invoicesAsync.when(
-                    data: (invoices) {
-                      if (invoices.isEmpty) {
-                        return const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text(
-                              'Belum ada faktur pembelian',
-                              style: TextStyle(color: AppColors.textSecondary),
-                            ),
-                          ),
-                        );
-                      }
-                      return RefreshIndicator(
-                        onRefresh: () => ref
-                            .read(purchaseInvoicesProvider.notifier)
-                            .refresh(),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                          itemCount: invoices.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) =>
-                              _InvoiceCard(invoice: invoices[index]),
-                        ),
-                      );
-                    },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(userMessage(error)),
-                      ),
+                for (final entry in _filters)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    child: ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      label: Text(entry.value),
+                      selected: status == entry.key,
+                      onSelected: (_) => ref
+                          .read(purchaseStatusFilterProvider.notifier)
+                          .select(entry.key),
                     ),
                   ),
-                ),
               ],
             ),
           ),
-        ),
+          const Divider(height: 1),
+          Expanded(
+            child: invoicesAsync.when(
+              data: (invoices) {
+                if (invoices.isEmpty) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Belum ada faktur pembelian',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () =>
+                      ref.read(purchaseInvoicesProvider.notifier).refresh(),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(top: 12, bottom: 24),
+                    child: AppResponsiveGrid(
+                      minTileWidth: isTablet ? 300 : 260,
+                      spacing: 16,
+                      maxColumns: isTablet && scale < 2.0 ? 3 : 1,
+                      children: [
+                        for (final invoice in invoices)
+                          _InvoiceCard(invoice: invoice),
+                      ],
+                    ),
+                  ),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(userMessage(error)),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -152,31 +156,39 @@ class _InvoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _statusColor(invoice.status);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => context.push('/purchasing/${invoice.id}'),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      invoice.invoiceNumber,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: AppColors.textPrimary,
-                      ),
+                  Text(
+                    invoice.invoiceNumber,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   Container(
@@ -191,7 +203,7 @@ class _InvoiceCard extends StatelessWidget {
                     child: Text(
                       invoice.statusLabel,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: color,
                       ),
@@ -199,7 +211,7 @@ class _InvoiceCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 invoice.supplier?.name ?? 'Pemasok',
                 style: const TextStyle(
@@ -207,23 +219,33 @@ class _InvoiceCard extends StatelessWidget {
                   color: AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Icon(
-                    Icons.event_outlined,
-                    size: 14,
-                    color: AppColors.textMuted,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.event_outlined,
+                        size: 14,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          AppDateFormat.dateShortId.format(invoice.invoiceDate),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    AppDateFormat.dateShortId.format(invoice.invoiceDate),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const Spacer(),
                   Text(
                     CurrencyFormatter.format(invoice.totalAmount),
                     style: const TextStyle(

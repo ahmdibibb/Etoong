@@ -23,8 +23,9 @@ class RekapKasTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final horizontalPad = context.isTablet ? 24.0 : 16.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      padding: EdgeInsets.fromLTRB(horizontalPad, 6, horizontalPad, 6),
       child: Row(
         children: [
           if (!context.isTablet) ...[
@@ -86,7 +87,7 @@ class RekapKasTopBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 padding: const EdgeInsets.all(8),
-                minimumSize: const Size(38, 38),
+                minimumSize: const Size(48, 48),
               ),
             ),
             const SizedBox(width: 6),
@@ -105,7 +106,7 @@ class RekapKasTopBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 padding: const EdgeInsets.all(8),
-                minimumSize: const Size(38, 38),
+                minimumSize: const Size(48, 48),
               ),
             ),
         ],
