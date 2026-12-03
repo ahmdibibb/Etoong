@@ -113,9 +113,9 @@ void main() {
         reason: label,
       );
     }
-    // Daftar tidak melar sepanjang layar tablet.
+    // U1-3 (T3): pada 1280x800 isi memenuhi lebar dengan padding horizontal 24 dp.
     final chipRow = tester.getRect(find.widgetWithText(ChoiceChip, 'Semua'));
-    expect(chipRow.left, greaterThan(100));
+    expect(chipRow.left, 24);
   });
 
   testWidgets(
