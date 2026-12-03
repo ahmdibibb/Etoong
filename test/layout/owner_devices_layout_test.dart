@@ -120,6 +120,25 @@ void main() {
 
           expect(tester.takeException(), isNull);
           _expectTarget(tester, find.byKey(const Key('device-outlet-filter')));
+          _expectTarget(
+            tester,
+            find.byKey(const Key('make-cashier-device-cta')),
+          );
+          final pairingTitle = find.text('Kode pasang');
+          final registeredTitle = find.text('Perangkat terdaftar');
+          if (size.width >= 800 && scale < 2.0) {
+            expect(
+              tester.getTopLeft(pairingTitle).dx,
+              lessThan(tester.getTopLeft(registeredTitle).dx),
+              reason: 'Tablet skala $scale harus 2 kolom (Kode pasang kiri, Perangkat kanan)',
+            );
+          } else {
+            expect(
+              tester.getTopLeft(pairingTitle).dy,
+              lessThan(tester.getTopLeft(registeredTitle).dy),
+              reason: 'HP / skala 2.0 harus 1 kolom (Kode pasang atas, Perangkat bawah)',
+            );
+          }
           final firstMenu = find.byType(PopupMenuButton<String>).first;
           await tester.ensureVisible(firstMenu);
           await tester.pumpAndSettle();

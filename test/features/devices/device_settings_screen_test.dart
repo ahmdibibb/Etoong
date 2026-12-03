@@ -657,9 +657,14 @@ void main() {
       ]);
     await _pump(tester, service: service, multiple: true);
     expect(find.textContaining('Daftar perangkat di cabang'), findsNothing);
-    final first = find.text('Cabang Utama').first;
+    final registeredSection = find.byKey(const Key('registered-devices-section'));
+    final first = find
+        .descendant(of: registeredSection, matching: find.text('Cabang Utama'))
+        .first;
     final activeDevice = find.widgetWithText(ListTile, 'Kasir Depan');
-    final second = find.text('Cabang Kedua').first;
+    final second = find
+        .descendant(of: registeredSection, matching: find.text('Cabang Kedua'))
+        .first;
     final device = find.widgetWithText(ListTile, 'Kasir Belakang');
     expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(activeDevice).dy));
     expect(tester.getTopLeft(activeDevice).dy, lessThan(tester.getTopLeft(second).dy));
@@ -858,11 +863,8 @@ void main() {
 
   testWidgets('offline Owner cannot change registration', (tester) async {
     await _pump(tester, offline: true);
-    final register = find.widgetWithIcon(
-      IconButton,
-      Icons.point_of_sale_outlined,
-    );
-    expect(tester.widget<IconButton>(register).onPressed, isNull);
+    final register = find.byKey(const Key('make-cashier-device-cta'));
+    expect(tester.widget<OutlinedButton>(register).onPressed, isNull);
   });
 
   testWidgets(

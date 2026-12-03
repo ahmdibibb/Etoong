@@ -10,6 +10,7 @@ import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../screens/reports/widgets/report_filter_sheet.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/app_page.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
@@ -54,189 +55,277 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final pairingBranchId = initialBranchId?.isNotEmpty == true
         ? initialBranchId
         : null;
+    final isTablet = context.isTablet;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final useTwoColumns = isTablet && scale < 2.0;
+
     final pairingSection = DevicePairingCodesSection(
       key: ValueKey((ref.watch(currentUserIdProvider), pairingBranchId)),
       initialBranchId: pairingBranchId,
     );
 
+    final registeredSection = _buildRegisteredSection(
+      context,
+      devices: devices,
+      branches: branches,
+      token: token,
+      deviceId: deviceId,
+      offline: offline,
+      isTablet: isTablet,
+      useTwoColumns: useTwoColumns,
+    );
+
     return AppPage(
       title: 'Perangkat & kode pasang',
-      scrollable: false,
+      scrollable: true,
+      onRefresh: () async {
+        ref.invalidate(registeredDevicesProvider);
+        ref.invalidate(branchesProvider);
+      },
       actions: [
         if (token.asData != null && token.asData?.value == null)
-          IconButton(
-            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-            tooltip: 'Jadikan perangkat ini kasir outlet',
-            icon: const Icon(Icons.point_of_sale_outlined),
+          OutlinedButton(
+            key: const Key('make-cashier-device-cta'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: offline
                 ? null
                 : () => startMakeCashierDeviceFlow(context, ref),
-          ),
-      ],
-      child: ListView(
-        key: ValueKey(pairingBranchId),
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          if (pairingBranchId != null) ...[
-            pairingSection,
-            const Divider(height: 32),
-          ],
-          if (offline)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text('Sambungkan ke internet untuk mengubah perangkat.'),
-            ),
-          const Text(
-            'Perangkat terdaftar',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          devices.when(
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator(),
-              ),
-            ),
-            error: (_, _) => Column(
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Daftar perangkat tidak dapat dimuat.'),
-                TextButton(
-                  onPressed: () => ref.invalidate(registeredDevicesProvider),
-                  child: const Text('Coba lagi'),
+                Icon(Icons.point_of_sale_outlined, size: 18),
+                SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Jadikan perangkat ini kasir outlet',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
-            data: (list) {
-              if (list.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text('Belum ada perangkat terdaftar.'),
-                );
-              }
-              final counts = <String, int>{};
-              final outletNames = <String, String>{
-                for (final branch in branches)
-                  if (branch.isActive) branch.id: branch.name,
-              };
-              for (final device in list) {
-                final storeId = device.storeId;
-                if (storeId == null || storeId.isEmpty) continue;
-                counts[storeId] = (counts[storeId] ?? 0) + 1;
-                outletNames.putIfAbsent(
-                  storeId,
-                  () => (device.storeName?.isNotEmpty ?? false)
-                      ? device.storeName!
-                      : 'Outlet',
-                );
-              }
-              final selectedStoreId =
-                  _selectedStoreId != null &&
-                      outletNames.containsKey(_selectedStoreId)
-                  ? _selectedStoreId
-                  : null;
-              final visible = selectedStoreId == null
-                  ? list
-                  : list
-                        .where((device) => device.storeId == selectedStoreId)
-                        .toList();
-              final byOutlet = <String?, List<RegisteredDevice>>{};
-              for (final device in visible) {
-                byOutlet.putIfAbsent(device.storeId, () => []).add(device);
-              }
-              final selectedLabel = selectedStoreId == null
-                  ? 'Semua outlet (${list.length})'
-                  : '${outletNames[selectedStoreId]} (${counts[selectedStoreId] ?? 0})';
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (outletNames.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    ReportOutletField(
-                      key: const Key('device-outlet-filter'),
-                      storeId: selectedStoreId,
-                      activeName: selectedLabel,
-                      allLabel: 'Semua outlet (${list.length})',
-                      outlets: [
-                        for (final entry in outletNames.entries)
-                          ReportFilterOption(
-                            id: entry.key,
-                            label: '${entry.value} (${counts[entry.key] ?? 0})',
-                          ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _selectedStoreId = value),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (visible.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Text('Belum ada perangkat aktif di outlet ini.'),
-                    )
-                  else
-                    for (final outlet in byOutlet.values) ...[
-                      if (outlet.first.storeName case final name?
-                          when name.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12, bottom: 6),
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              name,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                        ),
-                      for (final device in outlet)
-                        _DeviceTile(
-                          device: device,
-                          onRevoke:
-                              offline ||
-                                  token.asData == null ||
-                                  (token.value != null &&
-                                      (deviceId == null ||
-                                          device.id == deviceId))
-                              ? null
-                              : () => _revoke(context, ref, device),
-                        ),
-                    ],
-                ],
-              );
-            },
           ),
-          if (pairingBranchId == null) pairingSection,
-          if (token.asData != null && token.asData?.value == null) ...[
-            const Divider(height: 32),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'HP Pemilik memakai sesi pemantau tanpa token. '
-                      'Jika perangkat ini akan ditinggal di outlet untuk kasir:',
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      icon: const Icon(Icons.point_of_sale_outlined),
-                      label: const Text('Jadikan perangkat ini kasir outlet'),
-                      onPressed: offline
-                          ? null
-                          : () => startMakeCashierDeviceFlow(context, ref),
-                    ),
-                  ],
+      ],
+      child: Column(
+        key: ValueKey(pairingBranchId),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (offline)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.warningSurface,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              ),
+              child: const Text(
+                'Sambungkan ke internet untuk mengubah perangkat.',
+                style: TextStyle(
+                  color: AppColors.warningOn,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
+          if (useTwoColumns)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final leftWidth = constraints.maxWidth >= 900 ? 360.0 : 300.0;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: leftWidth, child: pairingSection),
+                    const SizedBox(width: 24),
+                    Expanded(child: registeredSection),
+                  ],
+                );
+              },
+            )
+          else ...[
+            pairingSection,
+            const SizedBox(height: 20),
+            registeredSection,
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildRegisteredSection(
+    BuildContext context, {
+    required AsyncValue<List<RegisteredDevice>> devices,
+    required List<Branch> branches,
+    required AsyncValue<String?> token,
+    required String? deviceId,
+    required bool offline,
+    required bool isTablet,
+    required bool useTwoColumns,
+  }) {
+    return Column(
+      key: const Key('registered-devices-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Perangkat terdaftar',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        devices.when(
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          ),
+          error: (_, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Daftar perangkat tidak dapat dimuat.'),
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => ref.invalidate(registeredDevicesProvider),
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+          data: (list) {
+            if (list.isEmpty) {
+              return Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Text(
+                  'Belum ada perangkat terdaftar.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              );
+            }
+            final counts = <String, int>{};
+            final outletNames = <String, String>{
+              for (final branch in branches)
+                if (branch.isActive) branch.id: branch.name,
+            };
+            for (final device in list) {
+              final storeId = device.storeId;
+              if (storeId == null || storeId.isEmpty) continue;
+              counts[storeId] = (counts[storeId] ?? 0) + 1;
+              outletNames.putIfAbsent(
+                storeId,
+                () => (device.storeName?.isNotEmpty ?? false)
+                    ? device.storeName!
+                    : 'Outlet',
+              );
+            }
+            final selectedStoreId =
+                _selectedStoreId != null &&
+                    outletNames.containsKey(_selectedStoreId)
+                ? _selectedStoreId
+                : null;
+            final visible = selectedStoreId == null
+                ? list
+                : list
+                      .where((device) => device.storeId == selectedStoreId)
+                      .toList();
+            final byOutlet = <String?, List<RegisteredDevice>>{};
+            for (final device in visible) {
+              byOutlet.putIfAbsent(device.storeId, () => []).add(device);
+            }
+            final selectedLabel = selectedStoreId == null
+                ? 'Semua outlet (${list.length})'
+                : '${outletNames[selectedStoreId]} (${counts[selectedStoreId] ?? 0})';
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (outletNames.isNotEmpty) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: isTablet ? 360 : double.infinity,
+                      ),
+                      child: ReportOutletField(
+                        key: const Key('device-outlet-filter'),
+                        storeId: selectedStoreId,
+                        activeName: selectedLabel,
+                        allLabel: 'Semua outlet (${list.length})',
+                        outlets: [
+                          for (final entry in outletNames.entries)
+                            ReportFilterOption(
+                              id: entry.key,
+                              label: '${entry.value} (${counts[entry.key] ?? 0})',
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _selectedStoreId = value),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (visible.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: const Text(
+                      'Belum ada perangkat aktif di outlet ini.',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  )
+                else
+                  for (final outlet in byOutlet.values) ...[
+                    if (outlet.first.storeName case final name?
+                        when name.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 8),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    AppResponsiveGrid(
+                      minTileWidth: useTwoColumns ? 260 : 280,
+                      spacing: 16,
+                      maxColumns: useTwoColumns ? 2 : 1,
+                      children: [
+                        for (final device in outlet)
+                          _DeviceTile(
+                            device: device,
+                            onRevoke:
+                                offline ||
+                                    token.asData == null ||
+                                    (token.value != null &&
+                                        (deviceId == null ||
+                                            device.id == deviceId))
+                                ? null
+                                : () => _revoke(context, ref, device),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -302,14 +391,28 @@ class _DeviceTile extends StatelessWidget {
     final outletName = device.storeName?.trim() ?? '';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: AppTheme.spacingSm),
-      decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         leading: const Icon(Icons.devices_other_rounded),
         title: Text(
           device.name,
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,7 +423,7 @@ class _DeviceTile extends StatelessWidget {
               Text(
                 'Outlet: $outletName',
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -328,7 +431,7 @@ class _DeviceTile extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               used,
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
           ],
         ),

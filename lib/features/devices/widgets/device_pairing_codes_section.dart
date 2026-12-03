@@ -145,152 +145,249 @@ class _DevicePairingCodesSectionState
     final branches = ref.watch(branchesProvider);
     final offline = ref.watch(isOfflineProvider);
     ref.watch(currentRoleProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(height: 32),
-        Text(
-          'Kode pasang aktif',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        branches.when(
-          loading: () => const CircularProgressIndicator(),
-          error: (_, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Daftar cabang tidak dapat dimuat.'),
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: offline
-                    ? null
-                    : () => ref.invalidate(branchesProvider),
-                child: const Text('Coba lagi'),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          data: (all) {
-            final owned = all
-                .where((b) => b.isActive && b.role == 'owner')
-                .toList();
-            if (owned.isEmpty) {
-              return const Text('Tidak ada cabang aktif milik Anda.');
-            }
-            final initialBranchId = widget.initialBranchId?.trim() ?? '';
-            final requestedId = _branchId ?? initialBranchId;
-            final requested = owned
-                .where((b) => b.id == requestedId)
-                .firstOrNull;
-            if (initialBranchId.isNotEmpty && requested == null) {
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Kode pasang',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Kode pasang aktif berlaku sementara untuk memasang perangkat kasir baru.',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          branches.when(
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(),
+              ),
+            ),
+            error: (_, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Daftar cabang tidak dapat dimuat.'),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: offline
+                      ? null
+                      : () => ref.invalidate(branchesProvider),
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
+            data: (all) {
+              final owned = all
+                  .where((b) => b.isActive && b.role == 'owner')
+                  .toList();
+              if (owned.isEmpty) {
+                return const Text('Tidak ada cabang aktif milik Anda.');
+              }
+              final initialBranchId = widget.initialBranchId?.trim() ?? '';
+              final requestedId = _branchId ?? initialBranchId;
+              final requested = owned
+                  .where((b) => b.id == requestedId)
+                  .firstOrNull;
+              if (initialBranchId.isNotEmpty && requested == null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Cabang yang dipilih belum tersedia.'),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: offline
+                          ? null
+                          : () => ref.invalidate(branchesProvider),
+                      child: const Text('Muat ulang cabang'),
+                    ),
+                  ],
+                );
+              }
+              final branch = requested ?? owned.first;
+              final codes = ref.watch(pairingCodesProvider(branch.id));
               return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Cabang yang dipilih belum tersedia.'),
-                  TextButton(
-                    style: TextButton.styleFrom(
+                  if (owned.length > 1) ...[
+                    AnchoredSelect<String>(
+                      label: 'Cabang',
+                      value: branch.id,
+                      enabled: !_busy,
+                      options: [
+                        for (final item in owned)
+                          AnchoredSelectOption(
+                            value: item.id,
+                            label: item.name,
+                          ),
+                      ],
+                      onChanged: (nextId) {
+                        setState(() {
+                          _branchId = nextId;
+                          _error = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Cabang: ${branch.name}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
-                    onPressed: offline
-                        ? null
-                        : () => ref.invalidate(branchesProvider),
-                    child: const Text('Muat ulang cabang'),
+                    onPressed: offline || _busy ? null : () => _create(branch),
+                    child: const Text('Buat kode pasang'),
+                  ),
+                  if (_error case final error?) ...[
+                    const SizedBox(height: 8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        error,
+                        style: const TextStyle(color: AppColors.errorText),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Kode pasang aktif',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  codes.when(
+                    loading: () => const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                    error: (_, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Daftar kode pasang tidak dapat dimuat.'),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: offline
+                              ? null
+                              : () => ref.invalidate(
+                                  pairingCodesProvider(branch.id),
+                                ),
+                          child: const Text('Muat ulang kode'),
+                        ),
+                      ],
+                    ),
+                    data: (list) => list.isEmpty
+                        ? const Text(
+                            'Belum ada kode pasang aktif.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                            ),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var i = 0; i < list.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceLight,
+                                    borderRadius: BorderRadius.circular(
+                                      AppTheme.radiusSm,
+                                    ),
+                                    border: Border.all(
+                                      color: AppColors.border,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Dibuat ${pairingCodeTime(list[i].createdAt)}',
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Berlaku sampai ${pairingCodeTime(list[i].expiresAt)}',
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                        ),
+                                        onPressed: offline || _busy
+                                            ? null
+                                            : () => _revoke(branch, list[i]),
+                                        child: const Text('Cabut'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                   ),
                 ],
               );
-            }
-            final branch = requested ?? owned.first;
-            final codes = ref.watch(pairingCodesProvider(branch.id));
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (owned.length > 1) ...[
-                  AnchoredSelect<String>(
-                    label: 'Cabang',
-                    value: branch.id,
-                    enabled: !_busy,
-                    options: [
-                      for (final item in owned)
-                        AnchoredSelectOption(value: item.id, label: item.name),
-                    ],
-                    onChanged: (nextId) {
-                      setState(() {
-                        _branchId = nextId;
-                        _error = null;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                ] else
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text('Cabang: ${branch.name}'),
-                  ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                  onPressed: offline || _busy ? null : () => _create(branch),
-                  child: const Text('Buat kode pasang'),
-                ),
-                if (_error case final error?)
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      error,
-                      style: const TextStyle(color: AppColors.errorText),
-                    ),
-                  ),
-                codes.when(
-                  loading: () => const CircularProgressIndicator(),
-                  error: (_, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Daftar kode pasang tidak dapat dimuat.'),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                        ),
-                        onPressed: offline
-                            ? null
-                            : () => ref.invalidate(
-                                pairingCodesProvider(branch.id),
-                              ),
-                        child: const Text('Muat ulang kode'),
-                      ),
-                    ],
-                  ),
-                  data: (list) => list.isEmpty
-                      ? const Text('Belum ada kode pasang aktif.')
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final code in list)
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                title: Text(
-                                  'Dibuat ${pairingCodeTime(code.createdAt)}',
-                                ),
-                                subtitle: Text(
-                                  'Berlaku sampai ${pairingCodeTime(code.expiresAt)}',
-                                ),
-                                trailing: TextButton(
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                  ),
-                                  onPressed: offline || _busy
-                                      ? null
-                                      : () => _revoke(branch, code),
-                                  child: const Text('Cabut'),
-                                ),
-                              ),
-                          ],
-                        ),
-                ),
-              ],
-            );
-          },
-        ),
-      ],
+            },
+          ),
+        ],
+      ),
     );
   }
 }
