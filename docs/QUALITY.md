@@ -3051,3 +3051,44 @@ data penjualan untuk tes grafik, dengan default yang sama untuk tes lama.
 | `npm --prefix supabase/tests run test:pglite` | 667 lulus, 0 gagal |
 | `npm --prefix supabase/tests run smoke:fresh` | Lulus (shift, penjualan, Saved Order, stok, ledger) |
 | `git diff --check` | Exit 0 |
+
+---
+
+### UI-4: pemilihan outlet kasir, Pengaturan satu permukaan, dan form ubah outlet lengkap (3 Desember 2026, LOKAL SAJA)
+
+Baseline pada `e766a19` (`flutter analyze` 0 isu; `flutter test` 2.632 lulus, 18 dilewati, 0 gagal; `test:functions` 95/95; `test:pglite` 667/667; `smoke:fresh` lulus; `git diff --check` exit 0). Perubahan `U4-1`–`U4-3` bersifat lokal saja; **langkah hosted (`db push`), Build 9 (`--build-number=9`), pemasangan perangkat, dan `git push` tidak dijalankan** karena bagian `[APPROVAL — ditulis PO]` serta toggle `BUILD_APK`/`INSTALL_APK`/`PUSH_GIT` masih kosong (berhenti setelah langkah 1).
+
+| Gate lokal | Baseline (`e766a19`) | UI-4 (`1d3d33f` + dokumen) |
+|---|---|---|
+| `flutter analyze` | 0 isu | **0 isu (`7,6s`)** |
+| `flutter test` lengkap | 2.632 lulus, 18 dilewati, 0 gagal (`02:58`) | **2.646 lulus, 18 dilewati, 0 gagal (`05:06`)** |
+| `npm run test:functions` | 95 lulus, 0 gagal | **95 lulus, 0 gagal** |
+| `npm --prefix supabase/tests run test:pglite` | 667 lulus, 0 gagal | **669 lulus, 0 gagal** |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | **Lulus (shift, penjualan, Saved Order, stok, ledger valid)** |
+| `git diff --check` | Exit 0 | **Exit 0** |
+
+#### Migrasi & snapshot basis data (`U4-3`)
+
+- Berkas: [`20261208000000_phase2_34_update_branch_region.sql`](../supabase/migrations/20261208000000_phase2_34_update_branch_region.sql)
+- SHA-256: `7B9363741132297D228EA5364845532E7E7CB7078BFC016BFCEF3BE690E6862B`
+- `npm --prefix supabase/tests run build:fresh`: **43 tabel publik, 229 nama fungsi publik** di [`complete_fresh_setup.sql`](../supabase/complete_fresh_setup.sql) (`0` fungsi tambahan dibanding UI-3). `DROP` signature 6 argumen dan `CREATE` signature 9 argumen (`p_province`, `p_city`, `p_set_region DEFAULT FALSE`), ACL hanya `authenticated`.
+- [`phase2_34_update_branch_region.test.mjs`](../supabase/tests/phase2_34_update_branch_region.test.mjs): **2/2 lulus** (`24/24` bersama `migration_integrity.test.mjs` dan `phase2_organization_branch.test.mjs`) setelah sempat merah pada overload `update_branch_profile` (42883).
+
+#### Matriks layout & interaksi UI-4 (`360×800`, `1024×720`, `1280×800` × skala `1.0/1.5/2.0`, sentuh ≥ 48 dp, 0 overflow)
+
+| Suite UI-4 | Cakupan | Hasil teramati |
+|---|---|---|
+| Batch `U4-1` (`7` berkas perangkat & dialog kasir) | `device_connect_screen_test.dart`, `device_settings_screen_test.dart`, `u1_make_cashier_device_dialog_test.dart`, `h2_device_connect_layout_test.dart`, `owner_devices_layout_test.dart`, `device_pairing_code_entry_and_management_layout_test.dart`, `u1_anchored_select_layout_test.dart` | **96/96 lulus** (commit `8934c5f`) |
+| Batch `U4-2` (`6` berkas Pengaturan & embedded) + `6` suite regresi layout | `owner_settings_layout_test.dart` (`2` workspace × `3` ukuran × `3` skala), `u3_settings_two_pane_test.dart` (`3` peran/workspace × `3` ukuran × `3` skala + interaksi), `owner_settings_workspace_test.dart`, `settings_permission_test.dart`, `tax_audit_test.dart`, `device_settings_screen_test.dart` + `phase3_responsive_test.dart`, `pk04b_permission_layout_test.dart`, `cashier_session_exit_layout_test.dart`, `u1_app_page_full_width_layout_test.dart`, `u1_single_hamburger_side_menu_test.dart`, `r1_device_settings_and_login_layout_test.dart` | **98/98 lulus** + **187/187 lulus** (commit `eebd775`) |
+| Batch `U4-3` (`10` berkas cabang, wizard, provider, service) | Termasuk [`u4_branch_form_dialog_layout_test.dart`](../test/layout/u4_branch_form_dialog_layout_test.dart) (`3` ukuran × `3` skala) dan [`branch_form_dialog_test.dart`](../test/features/branches/branch_form_dialog_test.dart) | **158/158 lulus** (commit `d12061c`) |
+
+#### Test lama yang diubah pada UI-4 (tanpa melemahkan asersi perilaku)
+
+- [`device_connect_screen_test.dart`](../test/features/devices/device_connect_screen_test.dart), [`u1_make_cashier_device_dialog_test.dart`](../test/layout/u1_make_cashier_device_dialog_test.dart), [`device_pairing_code_entry_and_management_layout_test.dart`](../test/layout/device_pairing_code_entry_and_management_layout_test.dart): disesuaikan karena `U4-1` menghapus `"Cabang aktif sekarang"` serta menunda preselect, tombol utama, dan cek C2 di `PUSAT` sampai outlet dipilih; di `u1_make_cashier_device_dialog_test.dart` tap layout skala 2.0 diarahkan ke `ValueKey('anchored-select-trigger')`.
+- [`owner_settings_layout_test.dart`](../test/layout/owner_settings_layout_test.dart): disesuaikan dari `SettingGroupCard` per kelompok ke `SettingGroupSection` di dalam satu permukaan `ValueKey('settings-surface')` (`300 dp | VerticalDivider | Expanded` + `Divider` header kanan + `"Keluar"` di dasar).
+- [`branch_form_dialog_test.dart`](../test/features/branches/branch_form_dialog_test.dart), [`branch_management_screen_test.dart`](../test/features/branches/branch_management_screen_test.dart), [`branch_provider_test.dart`](../test/providers/branch_provider_test.dart): disesuaikan karena `BranchFormDialog` mengganti `DropdownButtonFormField` jenis usaha menjadi pemilih dapat dicari (`showSearchablePicker`) dan menambah parameter `province`, `city`, `setRegion`.
+- [`security_forward_fix.test.mjs`](../supabase/tests/security_forward_fix.test.mjs): `update_branch_profile` diperbarui ke signature 9 argumen pada pemeriksaan ACL (baris 200), dan test replay `20261108000000` (baris 592) mengecualikan `20261208000000_phase2_34_update_branch_region.sql` karena migrasi baru sengaja menghapus overload 6 argumen tanpa mengubah migrasi historis.
+
+#### Hosted, Build 9, pemasangan perangkat, dan push Git
+
+- Status: **tidak dijalankan** (menunggu `[APPROVAL — ditulis PO]` dan toggle `BUILD_APK`, `INSTALL_APK`, `PUSH_GIT`; belum ada uji perangkat / UAT untuk UI-4).
