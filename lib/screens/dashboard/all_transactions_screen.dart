@@ -12,6 +12,7 @@ import 'widgets/transaction_tile.dart';
 import '../../config/app_constants.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/date_format.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/app_page.dart';
 
 class AllTransactionsScreen extends ConsumerStatefulWidget {
@@ -94,6 +95,54 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
     final canViewReports = ref.watch(canProvider(Perm.reportsView));
     final dateFormat = AppDateFormat.dateShortId;
 
+    final isTablet = context.isTablet;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final dateButton = OutlinedButton(
+      onPressed: _pickDateRange,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        backgroundColor: Colors.white,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.calendar_today_outlined, size: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              _startDate != null && _endDate != null
+                  ? '${dateFormat.format(_startDate!)} - ${dateFormat.format(_endDate!)}'
+                  : 'Pilih tanggal',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Icon(Icons.keyboard_arrow_down, size: 20),
+        ],
+      ),
+    );
+    final chipWrap = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _paymentChip('Semua', null),
+        _paymentChip(PaymentMethods.tunaiLabel, PaymentMethods.cashDb),
+        _paymentChip('EDC', 'EDC'),
+        _paymentChip('Transfer', 'Transfer'),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: FilterChip(
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            label: const Text('Dibatalkan'),
+            avatar: const Icon(Icons.block, size: 16),
+            selected: _onlyVoided,
+            showCheckmark: false,
+            onSelected: (value) => setState(() => _onlyVoided = value),
+          ),
+        ),
+      ],
+    );
+
     return AppPage(
       title: 'Semua Transaksi',
       scrollable: false,
@@ -105,86 +154,54 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
             context.canPop() ? context.pop() : context.go('/dashboard'),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ─── FILTER ───
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (canViewReports)
-                      OutlinedButton(
-                        onPressed: _pickDateRange,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          backgroundColor: Colors.white,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (canViewReports && isTablet && scale < 1.5)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: chipWrap),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 260, child: dateButton),
+                    ],
+                  )
+                else ...[
+                  if (canViewReports)
+                    dateButton
+                  else
+                    const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: AppColors.textSecondary,
                         ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.calendar_today_outlined, size: 18),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                _startDate != null && _endDate != null
-                                    ? '${dateFormat.format(_startDate!)} - ${dateFormat.format(_endDate!)}'
-                                    : 'Pilih tanggal',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const Icon(Icons.keyboard_arrow_down, size: 20),
-                          ],
-                        ),
-                      )
-                    else
-                      const Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            size: 18,
-                            color: AppColors.textSecondary,
-                          ),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Anda hanya melihat transaksi Anda hari ini',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.textSecondary,
-                              ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Anda hanya melihat transaksi Anda hari ini',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textSecondary,
                             ),
                           ),
-                        ],
-                      ),
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _paymentChip('Semua', null),
-                          _paymentChip(
-                            PaymentMethods.tunaiLabel,
-                            PaymentMethods.cashDb,
-                          ),
-                          _paymentChip('EDC', 'EDC'),
-                          _paymentChip('Transfer', 'Transfer'),
-                          const SizedBox(width: 4),
-                          FilterChip(
-                            label: const Text('Dibatalkan'),
-                            avatar: const Icon(Icons.block, size: 16),
-                            selected: _onlyVoided,
-                            showCheckmark: false,
-                            onSelected: (value) =>
-                                setState(() => _onlyVoided = value),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
+                  const SizedBox(height: 12),
+                  chipWrap,
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
 
               // ─── TRANSACTION LIST ───
               Expanded(
@@ -306,9 +323,10 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   }
 
   Widget _paymentChip(String label, String? value) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       child: ChoiceChip(
+        materialTapTargetSize: MaterialTapTargetSize.padded,
         label: Text(label),
         selected: _paymentFilter == value,
         showCheckmark: false,

@@ -179,11 +179,12 @@ class _RegisterContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeCount = registers.where((item) => item.isActive).length;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 720;
+        final wide = constraints.maxWidth >= 600;
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               '${registers.length} register · $activeCount aktif',
@@ -192,30 +193,21 @@ class _RegisterContent extends StatelessWidget {
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                border: Border.all(color: AppColors.border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (var index = 0; index < registers.length; index++) ...[
-                    _RegisterRow(
-                      key: ValueKey('register-row-${registers[index].id}'),
-                      register: registers[index],
-                      selected: registers[index].id == selectedId,
-                      canMutate: canMutate,
-                      wide: wide,
-                      onEdit: () => onEdit(registers[index]),
-                      onSetActive: () => onSetActive(registers[index]),
-                    ),
-                    if (index != registers.length - 1)
-                      const Divider(height: 1, color: AppColors.border),
-                  ],
-                ],
-              ),
+            AppResponsiveGrid(
+              minTileWidth: wide ? 280 : 260,
+              spacing: 16,
+              maxColumns: wide && scale < 2.0 ? 3 : 1,
+              children: [
+                for (final item in registers)
+                  _RegisterRow(
+                    key: ValueKey('register-row-${item.id}'),
+                    register: item,
+                    selected: item.id == selectedId,
+                    canMutate: canMutate,
+                    onEdit: () => onEdit(item),
+                    onSetActive: () => onSetActive(item),
+                  ),
+              ],
             ),
           ],
         );
@@ -230,7 +222,6 @@ class _RegisterRow extends StatelessWidget {
     required this.register,
     required this.selected,
     required this.canMutate,
-    required this.wide,
     required this.onEdit,
     required this.onSetActive,
   });
@@ -238,7 +229,6 @@ class _RegisterRow extends StatelessWidget {
   final Register register;
   final bool selected;
   final bool canMutate;
-  final bool wide;
   final VoidCallback onEdit;
   final VoidCallback onSetActive;
 
@@ -249,12 +239,17 @@ class _RegisterRow extends StatelessWidget {
       children: [
         Text(
           register.name,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
         ),
-        const SizedBox(height: 3),
-        Text(register.code, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 2),
+        Text(
+          register.code,
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
       ],
     );
     final statuses = Wrap(
@@ -273,14 +268,13 @@ class _RegisterRow extends StatelessWidget {
     );
     final actions = canMutate
         ? Wrap(
-            spacing: 4,
+            spacing: 8,
             runSpacing: 4,
-            alignment: wide ? WrapAlignment.end : WrapAlignment.start,
             children: [
               TextButton(
                 onPressed: onEdit,
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 44),
+                  minimumSize: const Size(48, 48),
                   foregroundColor: AppColors.textPrimary,
                 ),
                 child: const Text('Ubah'),
@@ -291,7 +285,7 @@ class _RegisterRow extends StatelessWidget {
                     ? null
                     : onSetActive,
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 44),
+                  minimumSize: const Size(48, 48),
                   foregroundColor: register.isActive
                       ? AppColors.error
                       : AppColors.textPrimary,
@@ -308,32 +302,27 @@ class _RegisterRow extends StatelessWidget {
           )
         : null;
 
-    if (!wide) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            identity,
-            const SizedBox(height: 10),
-            statuses,
-            if (actions != null) ...[const SizedBox(height: 8), actions],
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(flex: 4, child: identity),
-          const SizedBox(width: 16),
-          Expanded(flex: 3, child: statuses),
-          if (actions != null) ...[
-            const SizedBox(width: 16),
-            Flexible(flex: 3, child: actions),
-          ],
+          identity,
+          const SizedBox(height: 10),
+          statuses,
+          if (actions != null) ...[const SizedBox(height: 8), actions],
         ],
       ),
     );
@@ -442,7 +431,7 @@ class _ErrorState extends StatelessWidget {
             TextButton(
               onPressed: onRetry,
               style: TextButton.styleFrom(
-                minimumSize: const Size(0, 44),
+                minimumSize: const Size(48, 48),
                 foregroundColor: AppColors.textPrimary,
               ),
               child: const Text('Coba lagi'),
