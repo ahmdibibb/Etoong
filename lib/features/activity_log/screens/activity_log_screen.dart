@@ -12,6 +12,7 @@ import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../models/activity_log_entry.dart';
 import '../providers/activity_log_provider.dart';
@@ -449,8 +450,10 @@ class _Header extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppHamburgerButton(size: 48),
-        const SizedBox(width: 12),
+        if (!context.isTablet) ...[
+          const AppHamburgerButton(size: 48),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -245,7 +245,11 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('Beranda Kasir'), findsOneWidget);
-          _expectTarget(tester, find.byTooltip('Buka menu'));
+          if (size.shortestSide < 600) {
+            _expectTarget(tester, find.byTooltip('Buka menu'));
+          } else {
+            expect(find.byTooltip('Buka menu'), findsNothing);
+          }
           _expectTarget(tester, find.byTooltip('Muat ulang'));
           _expectTarget(tester, find.widgetWithText(FilledButton, 'Buka Kasir POS'));
           _expectTarget(tester, find.widgetWithText(OutlinedButton, 'Tutup Kasir'));
@@ -297,7 +301,11 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('Beranda Gudang'), findsOneWidget);
-          _expectTarget(tester, find.byTooltip('Buka menu'));
+          if (size.shortestSide < 600) {
+            _expectTarget(tester, find.byTooltip('Buka menu'));
+          } else {
+            expect(find.byTooltip('Buka menu'), findsNothing);
+          }
           _expectTarget(tester, find.byTooltip('Muat ulang'));
           _expectTarget(tester, find.widgetWithText(TextButton, 'Lihat Produk'));
         },

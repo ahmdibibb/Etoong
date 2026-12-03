@@ -290,8 +290,10 @@ class _HeaderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const AppHamburgerButton(size: 48),
-        const SizedBox(width: 12),
+        if (!context.isTablet) ...[
+          const AppHamburgerButton(size: 48),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Text(
             'Ringkasan Usaha',

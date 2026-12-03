@@ -170,7 +170,11 @@ void main() {
           'Ringkasan Usaha $outlets outlet ${size.width}x${size.height} x $scale',
           (tester) async {
             await _pumpOverview(tester, size, scale, outlets);
-            _expectTarget(tester, find.byTooltip('Buka menu'));
+            if (size.shortestSide < 600) {
+              _expectTarget(tester, find.byTooltip('Buka menu'));
+            } else {
+              expect(find.byTooltip('Buka menu'), findsNothing);
+            }
             _expectTarget(tester, find.byTooltip('Muat ulang'));
             _expectTarget(tester, find.byTooltip('Kunci layar'));
 

@@ -15,6 +15,7 @@ import '../providers/cart_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/rbac_provider.dart';
 import '../providers/workspace_provider.dart';
+import '../screens/main_shell.dart';
 import '../screens/pos/widgets/open_cash_register_popup.dart';
 import 'app_drawer.dart';
 
@@ -67,13 +68,14 @@ class TabletSideMenu extends ConsumerWidget {
     final outletLabel = isOwnerPusat
         ? 'Seluruh usaha'
         : (branchName.isNotEmpty ? 'Outlet $branchName' : 'Outlet aktif');
+    final leftInset = MediaQuery.paddingOf(context).left;
     final disableAnim = MediaQuery.disableAnimationsOf(context);
 
     return AnimatedContainer(
       key: const ValueKey('tablet-side-menu'),
       duration: disableAnim ? Duration.zero : const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
-      width: expanded ? expandedWidth : narrowWidth,
+      width: (expanded ? expandedWidth : narrowWidth) + leftInset,
       color: AppColors.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -85,6 +87,8 @@ class TabletSideMenu extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _SideMenuTopBar(expanded: showExpanded),
+                const Divider(height: 1, color: AppColors.border),
                 _SideMenuIdentity(
                   expanded: showExpanded,
                   name: employeeName,
@@ -161,6 +165,71 @@ class TabletSideMenu extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _SideMenuTopBar extends StatelessWidget {
+  const _SideMenuTopBar({required this.expanded});
+
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = expanded ? 'Sempitkan menu' : 'Buka menu';
+    final toggleButton = Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const ValueKey('tablet-side-menu-toggle'),
+            onTap: () => MainShell.toggleTabletMenuOf(context),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.menu_rounded,
+                size: 22,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!expanded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Center(child: toggleButton),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        children: [
+          toggleButton,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Etoong',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

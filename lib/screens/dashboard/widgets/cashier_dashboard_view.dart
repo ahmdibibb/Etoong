@@ -128,8 +128,10 @@ class _HeaderBar extends StatelessWidget {
 
     return Row(
       children: [
-        const AppHamburgerButton(size: 48),
-        const SizedBox(width: 12),
+        if (!context.isTablet) ...[
+          const AppHamburgerButton(size: 48),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

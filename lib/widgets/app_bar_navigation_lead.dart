@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../utils/responsive.dart';
 import 'hamburger_button.dart';
 
 /// Tombol kiri AppBar untuk layar yang bisa dibuka lewat `push` maupun
@@ -22,6 +23,8 @@ Widget? appBarNavigationLead(BuildContext context) {
       onPressed: () => Navigator.of(context).maybePop(),
     );
   }
+
+  if (context.isTablet) return null;
 
   return const Padding(
     padding: EdgeInsets.only(left: 8),

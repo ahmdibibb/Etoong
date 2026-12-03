@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../utils/date_format.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/hamburger_button.dart';
 
 /// Bar atas Rekap Kas: judul, tanggal, dan aksi kategori/riwayat.
@@ -26,8 +27,10 @@ class RekapKasTopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Row(
         children: [
-          const AppHamburgerButton(),
-          const SizedBox(width: 10),
+          if (!context.isTablet) ...[
+            const AppHamburgerButton(),
+            const SizedBox(width: 10),
+          ],
           Container(
             width: 34,
             height: 34,

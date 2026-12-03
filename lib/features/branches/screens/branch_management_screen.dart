@@ -10,6 +10,7 @@ import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/workspace_provider.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
@@ -400,8 +401,10 @@ class _ScreenHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppHamburgerButton(size: 48),
-        const SizedBox(width: 14),
+        if (!context.isTablet) ...[
+          const AppHamburgerButton(size: 48),
+          const SizedBox(width: 14),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

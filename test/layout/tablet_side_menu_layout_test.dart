@@ -24,7 +24,6 @@ import 'package:etoong/providers/inventory_provider.dart';
 import 'package:etoong/providers/stock_opname_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/widgets/app_drawer.dart';
-import 'package:etoong/widgets/hamburger_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -242,7 +241,11 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byType(AppDrawer), findsNothing);
         expect(find.byKey(const ValueKey('tablet-side-menu')), findsOneWidget);
-        expect(find.byType(AppHamburgerButton), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('tablet-side-menu-toggle')),
+          findsOneWidget,
+        );
+        expect(find.byTooltip('Buka menu'), findsOneWidget);
 
         final expected = visibleDestinations(
           NavigationContext(
@@ -277,8 +280,8 @@ void main() {
           );
         }
 
-        // Hamburger melebarkan menu sehingga nama tujuan terlihat.
-        await tester.tap(find.byType(AppHamburgerButton));
+        // Hamburger di TabletSideMenu melebarkan menu sehingga nama tujuan terlihat.
+        await tester.tap(find.byKey(const ValueKey('tablet-side-menu-toggle')));
         await tester.pumpAndSettle();
         final menuListView = find.descendant(
           of: sideMenu,
@@ -374,7 +377,10 @@ void main() {
 
           final sideMenu = find.byKey(const ValueKey('tablet-side-menu'));
           expect(sideMenu, findsOneWidget);
-          _expectTarget(tester, find.byType(AppHamburgerButton));
+          _expectTarget(
+            tester,
+            find.byKey(const ValueKey('tablet-side-menu-toggle')),
+          );
           _expectTarget(
             tester,
             find.descendant(
@@ -391,8 +397,8 @@ void main() {
           );
           expect(tester.takeException(), isNull);
 
-          // Lebarkan menu lewat hamburger.
-          await tester.tap(find.byType(AppHamburgerButton));
+          // Lebarkan menu lewat hamburger di TabletSideMenu.
+          await tester.tap(find.byKey(const ValueKey('tablet-side-menu-toggle')));
           await tester.pumpAndSettle();
           expect(
             find.descendant(of: sideMenu, matching: find.text('Beranda')),
@@ -422,7 +428,7 @@ void main() {
       expect(find.byKey(const ValueKey('tablet-side-menu')), findsOneWidget);
       expect(find.text('Bayar'), findsOneWidget);
 
-      await tester.tap(find.byType(AppHamburgerButton));
+      await tester.tap(find.byKey(const ValueKey('tablet-side-menu-toggle')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Bayar'), findsOneWidget);

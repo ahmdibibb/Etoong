@@ -7,6 +7,7 @@ import '../../../models/register.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../utils/outlet_change_notice.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/hamburger_button.dart';
 import '../widgets/register_form_dialog.dart';
 import '../widgets/register_status_dialog.dart';
@@ -162,8 +163,10 @@ class _ScreenHeader extends StatelessWidget {
         final titleRow = Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppHamburgerButton(),
-            const SizedBox(width: 14),
+            if (!context.isTablet) ...[
+              const AppHamburgerButton(),
+              const SizedBox(width: 14),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

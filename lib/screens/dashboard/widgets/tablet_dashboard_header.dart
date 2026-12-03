@@ -7,6 +7,7 @@ import '../../../config/app_theme.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/hamburger_button.dart';
 import 'dashboard_cash_register_status.dart';
 
@@ -66,8 +67,10 @@ class TabletDashboardHeader extends ConsumerWidget {
 
           return Row(
             children: [
-              const AppHamburgerButton(size: 48),
-              const SizedBox(width: 12),
+              if (!context.isTablet) ...[
+                const AppHamburgerButton(size: 48),
+                const SizedBox(width: 12),
+              ],
               // ─── Search Box (Flexible to prevent tablet portrait overflow) ───
               Flexible(
                 child: ConstrainedBox(

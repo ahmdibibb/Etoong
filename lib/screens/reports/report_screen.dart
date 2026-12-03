@@ -257,8 +257,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Row(
         children: [
-          const AppHamburgerButton(),
-          const SizedBox(width: 10),
+          if (!context.isTablet) ...[
+            const AppHamburgerButton(),
+            const SizedBox(width: 10),
+          ],
           Container(
             width: 32,
             height: 32,

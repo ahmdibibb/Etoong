@@ -147,7 +147,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Kasir'),
-          leading: const AppHamburgerButton(size: 48),
+          leading: context.isTablet
+              ? null
+              : const AppHamburgerButton(size: 48),
         ),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -251,8 +253,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           padding: EdgeInsets.fromLTRB(16, compact ? 6 : 14, 16, 8),
           child: Row(
             children: [
-              const AppHamburgerButton(size: 48),
-              const SizedBox(width: 10),
+              if (!context.isTablet) ...[
+                const AppHamburgerButton(size: 48),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: SizedBox(
                   height: 48,

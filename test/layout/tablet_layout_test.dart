@@ -239,9 +239,9 @@ void main() {
       expect(find.byType(Drawer), findsNothing);
 
       expect(
-        tester.getSize(find.byType(AppHamburgerButton)).width,
-        greaterThan(0),
-        reason: 'tablet membuka navigasi lewat tombol menu',
+        find.byType(AppHamburgerButton),
+        findsNothing,
+        reason: 'tablet memakai menu samping permanen tanpa hamburger per layar',
       );
       // Tombol pengeluaran ada di panel kiri, daftar pengeluaran di kanan.
       expect(find.text('Catat Pengeluaran'), findsOneWidget);

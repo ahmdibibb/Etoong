@@ -175,7 +175,11 @@ void main() {
           size: size,
           textScale: scale,
         );
-        _target(tester, find.byType(AppHamburgerButton));
+        if (size.shortestSide < 600) {
+          _target(tester, find.byType(AppHamburgerButton));
+        } else {
+          expect(find.byType(AppHamburgerButton), findsNothing);
+        }
         final create = find.widgetWithText(FilledButton, 'Buat cabang');
         await tester.scrollUntilVisible(
           create,

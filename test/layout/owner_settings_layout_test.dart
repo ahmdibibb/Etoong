@@ -143,7 +143,11 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(tester.takeException(), isNull);
-            _expectTarget(tester, find.byTooltip('Buka menu'));
+            if (size.shortestSide < 600) {
+              _expectTarget(tester, find.byTooltip('Buka menu'));
+            } else {
+              expect(find.byTooltip('Buka menu'), findsNothing);
+            }
             if (workspace == OwnerWorkspace.pusat) {
               final tile = find.text('Nama usaha');
               await tester.ensureVisible(tile);

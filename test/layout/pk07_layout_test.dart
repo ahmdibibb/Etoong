@@ -194,6 +194,11 @@ void _expectMenu(WidgetTester tester) {
   expect(find.byTooltip('Kembali'), findsNothing);
 }
 
+void _expectTabletTopLevel(WidgetTester tester) {
+  expect(find.byTooltip('Buka menu'), findsNothing);
+  expect(find.byTooltip('Kembali'), findsNothing);
+}
+
 void main() {
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -205,12 +210,22 @@ void main() {
       testWidgets('${entry.key}: didorong memakai tombol kembali', (
         tester,
       ) async {
-        await _pump(tester, entry.value, pushed: true);
+        await _pump(
+          tester,
+          entry.value,
+          pushed: true,
+          size: const Size(360, 800),
+        );
         _expectBack(tester);
       });
 
       testWidgets('${entry.key}: tingkat atas memakai menu', (tester) async {
-        await _pump(tester, entry.value, pushed: false);
+        await _pump(
+          tester,
+          entry.value,
+          pushed: false,
+          size: const Size(360, 800),
+        );
         _expectMenu(tester);
       });
     }
@@ -230,7 +245,7 @@ void main() {
         _expectBack(tester);
       });
 
-      testWidgets('${entry.key}: tablet tingkat atas memakai tombol menu', (
+      testWidgets('${entry.key}: tablet tingkat atas tanpa tombol menu/kembali', (
         tester,
       ) async {
         await _pump(
@@ -239,7 +254,7 @@ void main() {
           pushed: false,
           size: const Size(1024, 800),
         );
-        _expectMenu(tester);
+        _expectTabletTopLevel(tester);
       });
     }
   });
@@ -265,7 +280,7 @@ void main() {
         }
       });
 
-      testWidgets('${entry.key}: tablet tingkat atas memakai tombol menu', (
+      testWidgets('${entry.key}: tablet tingkat atas tanpa tombol menu/kembali', (
         tester,
       ) async {
         for (final width in tabletWidths) {
@@ -277,7 +292,7 @@ void main() {
               size: Size(width, 1000),
               textScale: scale,
             );
-            _expectMenu(tester);
+            _expectTabletTopLevel(tester);
           }
         }
       });

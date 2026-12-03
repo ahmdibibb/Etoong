@@ -635,8 +635,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const AppHamburgerButton(),
-                        const SizedBox(width: 14),
+                        if (!context.isTablet) ...[
+                          const AppHamburgerButton(),
+                          const SizedBox(width: 14),
+                        ],
                         Expanded(
                           child: Text(
                             !inPusat && outletName.isNotEmpty

@@ -63,8 +63,10 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
                     child: Row(
                       children: [
-                        const AppHamburgerButton(size: 48),
-                        const SizedBox(width: 14),
+                        if (!context.isTablet) ...[
+                          const AppHamburgerButton(size: 48),
+                          const SizedBox(width: 14),
+                        ],
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

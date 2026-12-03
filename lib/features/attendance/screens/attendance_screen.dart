@@ -122,8 +122,10 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       child: Row(
         children: [
-          const AppHamburgerButton(),
-          const SizedBox(width: 10),
+          if (!context.isTablet) ...[
+            const AppHamburgerButton(),
+            const SizedBox(width: 10),
+          ],
           Container(
             width: 34,
             height: 34,

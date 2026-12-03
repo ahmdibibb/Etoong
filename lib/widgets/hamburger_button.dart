@@ -41,10 +41,10 @@ class AppHamburgerButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (context.isTablet) return const SizedBox.shrink();
+
     final cartCount = showCartBadge ? ref.watch(cartProvider).length : 0;
-    final expanded =
-        context.isTablet && MainShell.isTabletMenuExpandedOf(context);
-    final label = expanded ? 'Sempitkan menu' : 'Buka menu';
+    const label = 'Buka menu';
 
     return Tooltip(
       message: label,
