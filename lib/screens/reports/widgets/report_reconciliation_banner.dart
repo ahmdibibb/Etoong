@@ -24,7 +24,7 @@ class ReportReconciliationBanner extends StatelessWidget {
 
     final failing = reconciliation.failingChecks;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(

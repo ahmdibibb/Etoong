@@ -10,7 +10,7 @@ import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../screens/reports/widgets/report_filter_sheet.dart';
 import '../../../utils/date_format.dart';
-import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../widgets/app_page.dart';
 import '../models/device_models.dart';
 import '../providers/device_providers.dart';
 import '../widgets/device_input_dialog.dart';
@@ -34,13 +34,9 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     if (ref.watch(currentRoleProvider) != 'owner') {
-      return Scaffold(
-        appBar: AppBar(
-          leading: appBarNavigationLead(context),
-          automaticallyImplyLeading: false,
-          title: const Text('Perangkat & kode pasang'),
-        ),
-        body: const Center(
+      return const AppPage(
+        title: 'Perangkat & kode pasang',
+        child: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text('Hanya Pemilik yang dapat mengelola perangkat.'),
@@ -63,25 +59,23 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
       initialBranchId: pairingBranchId,
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        title: const Text('Perangkat & kode pasang'),
-        actions: [
-          if (token.asData != null && token.asData?.value == null)
-            IconButton(
-              tooltip: 'Jadikan perangkat ini kasir outlet',
-              icon: const Icon(Icons.point_of_sale_outlined),
-              onPressed: offline
-                  ? null
-                  : () => startMakeCashierDeviceFlow(context, ref),
-            ),
-        ],
-      ),
-      body: ListView(
+    return AppPage(
+      title: 'Perangkat & kode pasang',
+      scrollable: false,
+      actions: [
+        if (token.asData != null && token.asData?.value == null)
+          IconButton(
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+            tooltip: 'Jadikan perangkat ini kasir outlet',
+            icon: const Icon(Icons.point_of_sale_outlined),
+            onPressed: offline
+                ? null
+                : () => startMakeCashierDeviceFlow(context, ref),
+          ),
+      ],
+      child: ListView(
         key: ValueKey(pairingBranchId),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
           if (pairingBranchId != null) ...[
             pairingSection,

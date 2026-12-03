@@ -12,8 +12,7 @@ import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
-import '../../../utils/responsive.dart';
-import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/app_page.dart';
 import '../models/activity_log_entry.dart';
 import '../providers/activity_log_provider.dart';
 
@@ -23,16 +22,14 @@ class ActivityLogScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(canProvider(Perm.reportsView))) {
-      return Scaffold(
-        backgroundColor: AppColors.bg,
-        body: const SafeArea(
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Anda tidak memiliki izin untuk melihat log aktivitas.',
-                textAlign: TextAlign.center,
-              ),
+      return const AppPage(
+        title: 'Log Aktivitas',
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Anda tidak memiliki izin untuk melihat log aktivitas.',
+              textAlign: TextAlign.center,
             ),
           ),
         ),
@@ -118,81 +115,76 @@ class ActivityLogScreen extends ConsumerWidget {
       return notifier.refresh();
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: RefreshIndicator(
-              onRefresh: refresh,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    sliver: SliverToBoxAdapter(
-                      child: _Header(
-                        scopeLabel: scope?.deviceStoreId != null
-                            ? 'Hanya cabang ini'
-                            : 'Semua cabang yang diizinkan',
-                        onRefresh: offline ? null : refresh,
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    sliver: SliverToBoxAdapter(
-                      child: _FilterPanel(
-                        canPickBranch: canPickBranch,
-                        branchLabel: selectedBranchName,
-                        onPickBranch: canPickBranch
-                            ? () => _showBranchSheet(
-                                context,
-                                branches,
-                                state.selectedStoreId,
-                                notifier.setStoreFilter,
-                              )
-                            : null,
-                        actorLabel: selectedActorName,
-                        onPickActor: loadingPeople
-                            ? null
-                            : () => _showActorSheet(
-                                context,
-                                actorOptions,
-                                state.selectedActorId,
-                                notifier.setActorFilter,
-                              ),
-                        selectedGroups: state.selectedGroups,
-                        onToggleGroup: notifier.toggleGroupFilter,
-                        hasActiveFilters: state.hasActiveFilters,
-                        onReset: notifier.resetFilters,
-                        peopleStatus: loadingPeople
-                            ? 'Memuat anggota cabang…'
-                            : peopleError
-                            ? 'Daftar anggota belum lengkap. Muat ulang untuk mencoba lagi.'
-                            : null,
-                      ),
-                    ),
-                  ),
-                  if (offline && state.items.isNotEmpty)
-                    const SliverPadding(
-                      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      sliver: SliverToBoxAdapter(child: _OfflineBanner()),
-                    ),
-                  ..._buildBodySlivers(
-                    context,
-                    state: state,
-                    offline: offline,
-                    disconnected: disconnected,
-                    notifier: notifier,
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                ],
+    return AppPage(
+      title: 'Log Aktivitas',
+      subtitle: scope?.deviceStoreId != null
+          ? 'Hanya cabang ini'
+          : 'Semua cabang yang diizinkan',
+      scrollable: false,
+      actions: [
+        SizedBox.square(
+          dimension: 48,
+          child: IconButton(
+            tooltip: 'Muat ulang',
+            onPressed: offline ? null : refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ),
+      ],
+      child: RefreshIndicator(
+        onRefresh: refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.only(bottom: 12),
+              sliver: SliverToBoxAdapter(
+                child: _FilterPanel(
+                  canPickBranch: canPickBranch,
+                  branchLabel: selectedBranchName,
+                  onPickBranch: canPickBranch
+                      ? () => _showBranchSheet(
+                          context,
+                          branches,
+                          state.selectedStoreId,
+                          notifier.setStoreFilter,
+                        )
+                      : null,
+                  actorLabel: selectedActorName,
+                  onPickActor: loadingPeople
+                      ? null
+                      : () => _showActorSheet(
+                          context,
+                          actorOptions,
+                          state.selectedActorId,
+                          notifier.setActorFilter,
+                        ),
+                  selectedGroups: state.selectedGroups,
+                  onToggleGroup: notifier.toggleGroupFilter,
+                  hasActiveFilters: state.hasActiveFilters,
+                  onReset: notifier.resetFilters,
+                  peopleStatus: loadingPeople
+                      ? 'Memuat anggota cabang…'
+                      : peopleError
+                      ? 'Daftar anggota belum lengkap. Muat ulang untuk mencoba lagi.'
+                      : null,
+                ),
               ),
             ),
-          ),
+            if (offline && state.items.isNotEmpty)
+              const SliverPadding(
+                padding: EdgeInsets.only(bottom: 8),
+                sliver: SliverToBoxAdapter(child: _OfflineBanner()),
+              ),
+            ..._buildBodySlivers(
+              context,
+              state: state,
+              offline: offline,
+              disconnected: disconnected,
+              notifier: notifier,
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          ],
         ),
       ),
     );
@@ -277,7 +269,7 @@ class ActivityLogScreen extends ConsumerWidget {
     return [
       for (final group in grouped) ...[
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 6),
           sliver: SliverToBoxAdapter(
             child: Text(
               group.label,
@@ -288,19 +280,16 @@ class ActivityLogScreen extends ConsumerWidget {
             ),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverList.separated(
-            itemCount: group.entries.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) =>
-                _ActivityLogRow(entry: group.entries[index]),
-          ),
+        SliverList.separated(
+          itemCount: group.entries.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (context, index) =>
+              _ActivityLogRow(entry: group.entries[index]),
         ),
       ],
       if (state.loadMoreError != null)
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          padding: const EdgeInsets.only(top: 16),
           sliver: SliverToBoxAdapter(
             child: Center(
               child: TextButton(
@@ -436,50 +425,6 @@ List<_DayGroup> _groupByJakartaDay(List<ActivityLogEntry> entries) {
         entries: entry.value,
       ),
   ];
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.scopeLabel, required this.onRefresh});
-
-  final String scopeLabel;
-  final VoidCallback? onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!context.isTablet) ...[
-          const AppHamburgerButton(size: 48),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Log Aktivitas', style: theme.textTheme.headlineMedium),
-              const SizedBox(height: 2),
-              Text(
-                scopeLabel,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox.square(
-          dimension: 48,
-          child: IconButton(
-            tooltip: 'Muat ulang',
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _FilterPanel extends StatelessWidget {

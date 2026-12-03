@@ -12,6 +12,7 @@ import 'widgets/transaction_tile.dart';
 import '../../config/app_constants.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/date_format.dart';
+import '../../widgets/app_page.dart';
 
 class AllTransactionsScreen extends ConsumerStatefulWidget {
   const AllTransactionsScreen({super.key});
@@ -93,28 +94,22 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
     final canViewReports = ref.watch(canProvider(Perm.reportsView));
     final dateFormat = AppDateFormat.dateShortId;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: AppColors.bg,
-        leading: IconButton(
-          tooltip: 'Kembali',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/dashboard'),
-        ),
-        title: const Text('Semua Transaksi'),
+    return AppPage(
+      title: 'Semua Transaksi',
+      scrollable: false,
+      leading: IconButton(
+        tooltip: 'Kembali',
+        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+        icon: const Icon(Icons.arrow_back),
+        onPressed: () =>
+            context.canPop() ? context.pop() : context.go('/dashboard'),
       ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860),
-          child: Column(
-            children: [
-              // ─── FILTER ───
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Column(
+      child: Column(
+        children: [
+          // ─── FILTER ───
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (canViewReports)
@@ -307,9 +302,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 
   Widget _paymentChip(String label, String? value) {

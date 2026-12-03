@@ -10,8 +10,7 @@ import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/workspace_provider.dart';
-import '../../../utils/responsive.dart';
-import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/app_page.dart';
 import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
 import '../../employees/providers/team_providers.dart';
@@ -58,85 +57,72 @@ class _BranchManagementScreenState
     final offline = ref.watch(isOfflineProvider);
     final tokenReadFailed = ref.watch(deviceTokenProvider).hasError;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.only(top: 16, bottom: 20),
-                    sliver: SliverToBoxAdapter(
-                      child: _ScreenHeader(inPusat: inPusat),
-                    ),
-                  ),
-                  if (cashierMode != false && !isOwner)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: cashierMode == true
-                          ? const Center(
-                              child: Text(
-                                'Kelola cabang dari perangkat yang tidak dihubungkan.',
-                              ),
-                            )
-                          : StartupStatus(
-                              message: tokenReadFailed
-                                  ? 'Status perangkat belum dapat dibaca.'
-                                  : 'Memeriksa status perangkat…',
-                              onRetry: tokenReadFailed
-                                  ? () => ref.invalidate(deviceTokenProvider)
-                                  : null,
-                            ),
+    return AppPage(
+      title: 'Cabang',
+      subtitle: inPusat
+          ? 'Buat, ubah, atau nonaktifkan outlet organisasi.'
+          : 'Pilih lokasi kerja aktif dan kelola profil cabang organisasi.',
+      scrollable: false,
+      child: CustomScrollView(
+        slivers: [
+          if (cashierMode != false && !isOwner)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: cashierMode == true
+                  ? const Center(
+                      child: Text(
+                        'Kelola cabang dari perangkat yang tidak dihubungkan.',
+                      ),
                     )
-                  else
-                    viewAsync.when(
-                      loading: () => const SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _LoadingState(),
-                      ),
-                      error: (_, _) => SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _ErrorState(
-                          onRetry: () {
-                            if (inPusat) {
-                              ref.invalidate(organizationBranchesProvider);
-                            }
-                            ref.read(branchesProvider.notifier).refresh();
-                          },
-                        ),
-                      ),
-                      data: (branches) {
-                        if (branches.isEmpty) {
-                          return const SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: _EmptyState(),
-                          );
-                        }
-                        return SliverToBoxAdapter(
-                          child: _BranchContent(
-                            branches: branches,
-                            inPusat: inPusat,
-                            offline: offline,
-                            switchingBranchId: _switchingBranchId,
-                            togglingBranchId: _togglingBranchId,
-                            onCreate: (active) =>
-                                _showBranchWizard(active, branches),
-                            onEdit: _showBranchForm,
-                            onSwitch: _switchBranch,
-                            onToggleActive: _toggleBranchActive,
-                          ),
-                        );
-                      },
+                  : StartupStatus(
+                      message: tokenReadFailed
+                          ? 'Status perangkat belum dapat dibaca.'
+                          : 'Memeriksa status perangkat…',
+                      onRetry: tokenReadFailed
+                          ? () => ref.invalidate(deviceTokenProvider)
+                          : null,
                     ),
-                ],
+            )
+          else
+            viewAsync.when(
+              loading: () => const SliverFillRemaining(
+                hasScrollBody: false,
+                child: _LoadingState(),
               ),
+              error: (_, _) => SliverFillRemaining(
+                hasScrollBody: false,
+                child: _ErrorState(
+                  onRetry: () {
+                    if (inPusat) {
+                      ref.invalidate(organizationBranchesProvider);
+                    }
+                    ref.read(branchesProvider.notifier).refresh();
+                  },
+                ),
+              ),
+              data: (branches) {
+                if (branches.isEmpty) {
+                  return const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _EmptyState(),
+                  );
+                }
+                return SliverToBoxAdapter(
+                  child: _BranchContent(
+                    branches: branches,
+                    inPusat: inPusat,
+                    offline: offline,
+                    switchingBranchId: _switchingBranchId,
+                    togglingBranchId: _togglingBranchId,
+                    onCreate: (active) => _showBranchWizard(active, branches),
+                    onEdit: _showBranchForm,
+                    onSwitch: _switchBranch,
+                    onToggleActive: _toggleBranchActive,
+                  ),
+                );
+              },
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -387,40 +373,6 @@ class _BranchManagementScreenState
               );
             },
       ),
-    );
-  }
-}
-
-class _ScreenHeader extends StatelessWidget {
-  const _ScreenHeader({required this.inPusat});
-
-  final bool inPusat;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!context.isTablet) ...[
-          const AppHamburgerButton(size: 48),
-          const SizedBox(width: 14),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Cabang', style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 4),
-              Text(
-                inPusat
-                    ? 'Buat, ubah, atau nonaktifkan outlet organisasi.'
-                    : 'Pilih lokasi kerja aktif dan kelola profil cabang organisasi.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

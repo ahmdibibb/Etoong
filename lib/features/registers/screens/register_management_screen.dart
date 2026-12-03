@@ -7,8 +7,7 @@ import '../../../models/register.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/register_provider.dart';
 import '../../../utils/outlet_change_notice.dart';
-import '../../../utils/responsive.dart';
-import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/app_page.dart';
 import '../widgets/register_form_dialog.dart';
 import '../widgets/register_status_dialog.dart';
 
@@ -22,64 +21,52 @@ class RegisterManagementScreen extends ConsumerWidget {
     // Mutasi register memakai `store.settings`; peran hanya label.
     final canMutate = canWidget(ref, Perm.storeSettings);
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  MediaQuery.sizeOf(context).width < 600 ? 16 : 20,
-                  16,
-                  MediaQuery.sizeOf(context).width < 600 ? 16 : 20,
-                  24,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _ScreenHeader(
-                      canMutate: canMutate,
-                      onCreate: () => _showRegisterForm(context, ref),
-                    ),
-                    const SizedBox(height: 20),
-                    if (!canMutate) ...[
-                      const _ReadOnlyNotice(),
-                      const SizedBox(height: 16),
-                    ],
-                    registersAsync.when(
-                      loading: () => const _LoadingState(),
-                      error: (_, _) => _ErrorState(
-                        onRetry: () => ref
-                            .read(registerManagementProvider.notifier)
-                            .refresh(),
-                      ),
-                      data: (registers) {
-                        if (registers.isEmpty) {
-                          return _EmptyState(canMutate: canMutate);
-                        }
-                        return _RegisterContent(
-                          registers: registers,
-                          selectedId: selectedId,
-                          canMutate: canMutate,
-                          onEdit: (register) => _showRegisterForm(
-                            context,
-                            ref,
-                            register: register,
-                          ),
-                          onSetActive: (register) =>
-                              _showStatusDialog(context, ref, register),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
+    return AppPage(
+      title: 'Register kasir',
+      subtitle:
+          'Kelola laci dan lihat kasir yang masih terbuka pada cabang aktif.',
+      actions: [
+        if (canMutate)
+          FilledButton.icon(
+            onPressed: () => _showRegisterForm(context, ref),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Tambah register'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              backgroundColor: AppColors.textPrimary,
+              foregroundColor: Colors.white,
             ),
           ),
-        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!canMutate) ...[
+            const _ReadOnlyNotice(),
+            const SizedBox(height: 16),
+          ],
+          registersAsync.when(
+            loading: () => const _LoadingState(),
+            error: (_, _) => _ErrorState(
+              onRetry: () =>
+                  ref.read(registerManagementProvider.notifier).refresh(),
+            ),
+            data: (registers) {
+              if (registers.isEmpty) {
+                return _EmptyState(canMutate: canMutate);
+              }
+              return _RegisterContent(
+                registers: registers,
+                selectedId: selectedId,
+                canMutate: canMutate,
+                onEdit: (register) =>
+                    _showRegisterForm(context, ref, register: register),
+                onSetActive: (register) =>
+                    _showStatusDialog(context, ref, register),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -146,90 +133,6 @@ class RegisterManagementScreen extends ConsumerWidget {
           return error;
         },
       ),
-    );
-  }
-}
-
-class _ScreenHeader extends StatelessWidget {
-  const _ScreenHeader({required this.canMutate, required this.onCreate});
-
-  final bool canMutate;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final titleRow = Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!context.isTablet) ...[
-              const AppHamburgerButton(),
-              const SizedBox(width: 14),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Register kasir',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  if (constraints.maxWidth >= 600) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Kelola laci dan lihat kasir yang masih terbuka '
-                      'pada cabang aktif.',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        );
-        final compactTitle = constraints.maxWidth < 600
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  titleRow,
-                  const SizedBox(height: 8),
-                  Text(
-                    'Kelola laci dan lihat kasir yang masih terbuka '
-                    'pada cabang aktif.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              )
-            : titleRow;
-        if (!canMutate) return compactTitle;
-
-        final action = FilledButton.icon(
-          onPressed: onCreate,
-          icon: const Icon(Icons.add, size: 18),
-          label: const Text('Tambah register'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            backgroundColor: AppColors.textPrimary,
-            foregroundColor: Colors.white,
-          ),
-        );
-
-        if (constraints.maxWidth < 600) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [compactTitle, const SizedBox(height: 16), action],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: titleRow),
-            const SizedBox(width: 20),
-            action,
-          ],
-        );
-      },
     );
   }
 }

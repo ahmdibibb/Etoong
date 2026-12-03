@@ -57,7 +57,9 @@ class PurchaseDetailScreen extends ConsumerWidget {
           data: (invoice) => Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: context.isTablet ? 900 : double.infinity,
+                maxWidth: context.isTablet
+                    ? AppTheme.kMaxPageWidth
+                    : double.infinity,
               ),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),

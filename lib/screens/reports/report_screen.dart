@@ -17,7 +17,7 @@ import '../../services/report_pdf_service.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/responsive.dart';
-import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_page.dart';
 import '../dashboard/widgets/transaction_detail_sheet.dart';
 import '../dashboard/widgets/transaction_tile.dart';
 import 'providers/report_shift_provider.dart';
@@ -69,65 +69,61 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
     final reportAsync = ref.watch(reportDataProvider);
 
-    return Scaffold(
+    return AppPage(
+      title: 'Laporan',
       backgroundColor: const Color(0xFFF8FAFC),
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: const Color(0xFF0F172A),
-          backgroundColor: Colors.white,
-          onRefresh: () async {
-            ref.invalidate(reportDataProvider);
-            ref.invalidate(reportTransactionsProvider);
-            ref.invalidate(reportShiftProvider);
-            await ref.read(reportDataProvider.future);
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(top: 10, bottom: 24),
-            child: Column(
+      actions: [
+        ReportHeaderAction(
+          icon: Icons.table_view_outlined,
+          tooltip: 'Ekspor Excel',
+          busy: _exportingExcel,
+          onTap: _exportingExcel ? null : _exportExcel,
+        ),
+        ReportHeaderAction(
+          icon: Icons.picture_as_pdf_outlined,
+          tooltip: 'Ekspor PDF',
+          busy: _exportingPdf,
+          onTap: _exportingPdf ? null : _exportPdf,
+        ),
+      ],
+      onRefresh: () async {
+        ref.invalidate(reportDataProvider);
+        ref.invalidate(reportTransactionsProvider);
+        ref.invalidate(reportShiftProvider);
+        await ref.read(reportDataProvider.future);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (context.isTablet)
+            const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (context.isTablet)
-                        const Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 3, child: ReportDateFilter()),
-                            SizedBox(width: 16),
-                            Expanded(flex: 2, child: ReportOutletFilter()),
-                          ],
-                        )
-                      else ...[
-                        const ReportDateFilter(),
-                        const SizedBox(height: 10),
-                        const ReportOutletFilter(),
-                      ],
-                      const ReportDimensionFilter(),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                reportAsync.when(
-                  data: (report) => _buildBody(report),
-                  loading: () => const ReportLoading(),
-                  error: (error, _) => ReportError(
-                    error: error,
-                    onRetry: () {
-                      ref.invalidate(reportDataProvider);
-                      ref.invalidate(reportTransactionsProvider);
-                    },
-                  ),
-                ),
-                _buildCloseHistory(),
+                Expanded(flex: 3, child: ReportDateFilter()),
+                SizedBox(width: 16),
+                Expanded(flex: 2, child: ReportOutletFilter()),
               ],
+            )
+          else ...[
+            const ReportDateFilter(),
+            const SizedBox(height: 10),
+            const ReportOutletFilter(),
+          ],
+          const ReportDimensionFilter(),
+          const SizedBox(height: 16),
+          reportAsync.when(
+            data: (report) => _buildBody(report),
+            loading: () => const ReportLoading(),
+            error: (error, _) => ReportError(
+              error: error,
+              onRetry: () {
+                ref.invalidate(reportDataProvider);
+                ref.invalidate(reportTransactionsProvider);
+              },
             ),
           ),
-        ),
+          _buildCloseHistory(),
+        ],
       ),
     );
   }
@@ -144,7 +140,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final showOutlet =
         filter.scope == ReportScope.organization && filter.storeId == null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      padding: const EdgeInsets.only(top: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -252,106 +248,44 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     }
   }
 
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Row(
-        children: [
-          if (!context.isTablet) ...[
-            const AppHamburgerButton(),
-            const SizedBox(width: 10),
-          ],
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.analytics_outlined,
-              color: Colors.white,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Laporan',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-                letterSpacing: -0.3,
-              ),
-            ),
-          ),
-          ReportHeaderAction(
-            icon: Icons.table_view_outlined,
-            tooltip: 'Ekspor Excel',
-            busy: _exportingExcel,
-            onTap: _exportingExcel ? null : _exportExcel,
-          ),
-          const SizedBox(width: 6),
-          ReportHeaderAction(
-            icon: Icons.picture_as_pdf_outlined,
-            tooltip: 'Ekspor PDF',
-            busy: _exportingPdf,
-            onTap: _exportingPdf ? null : _exportPdf,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildNoAccessScaffold() {
-    return Scaffold(
+    return AppPage(
+      title: 'Laporan',
       backgroundColor: const Color(0xFFF8FAFC),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.sizeOf(context).height * 0.5,
-            ),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.lock_outline_rounded,
-                      size: 44,
-                      color: Color(0xFF64748B),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Anda tidak memiliki izin melihat laporan.',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Laporan penjualan, pengeluaran, dan rekonsiliasi '
-                      'memerlukan izin reports.view. Minta pemilik toko '
-                      'memberikannya bila Anda perlu memantau angka ini.',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: const Color(0xFF64748B),
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: 44,
+                color: Color(0xFF64748B),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Anda tidak memiliki izin melihat laporan.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF0F172A),
                 ),
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                'Laporan penjualan, pengeluaran, dan rekonsiliasi '
+                'memerlukan izin reports.view. Minta pemilik toko '
+                'memberikannya bila Anda perlu memantau angka ini.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: const Color(0xFF64748B),
+                  height: 1.4,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -418,10 +352,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 child: ReportSummaryCards(report: report),
               ),
             ),
+            const SizedBox(width: 20),
             Expanded(
               flex: 6,
               child: Padding(
-                padding: const EdgeInsets.only(right: 20, bottom: 8),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -444,6 +379,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: ReportExpensesSection(report: report)),
+            const SizedBox(width: 20),
             Expanded(child: _buildTransactionHistory(report)),
           ],
         ),
@@ -461,7 +397,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           // Wrap, bukan Row: pada text scale besar tombol pindah ke baris
           // berikutnya alih-alih memotong judul.
           child: Wrap(
@@ -497,74 +433,71 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x040F172A),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: isOrganization
-                ? const ReportHistoryNotice(
-                    message:
-                        'Daftar nota tidak ditampilkan pada cakupan semua '
-                        'cabang. Angka pada kartu di atas tetap agregat semua '
-                        'cabang yang boleh Anda lihat.',
-                  )
-                : transactionsAsync.when(
-                    data: (transactions) => _buildHistoryList(transactions),
-                    loading: () => const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 28),
-                      child: Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Color(0xFF0F172A),
-                          ),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x040F172A),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: isOrganization
+              ? const ReportHistoryNotice(
+                  message:
+                      'Daftar nota tidak ditampilkan pada cakupan semua '
+                      'cabang. Angka pada kartu di atas tetap agregat semua '
+                      'cabang yang boleh Anda lihat.',
+                )
+              : transactionsAsync.when(
+                  data: (transactions) => _buildHistoryList(transactions),
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Color(0xFF0F172A),
                         ),
                       ),
                     ),
-                    error: (error, _) => Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 20,
-                        horizontal: 16,
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'Daftar transaksi gagal dimuat.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                              fontSize: 12.5,
-                              color: const Color(0xFF64748B),
-                            ),
+                  ),
+                  error: (error, _) => Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 20,
+                      horizontal: 16,
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Daftar transaksi gagal dimuat.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: const Color(0xFF64748B),
                           ),
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed: () =>
-                                ref.invalidate(reportTransactionsProvider),
-                            icon: const Icon(Icons.refresh_rounded, size: 16),
-                            label: const Text('Coba lagi'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF0F172A),
-                              minimumSize: const Size(48, 48),
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () =>
+                              ref.invalidate(reportTransactionsProvider),
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Coba lagi'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF0F172A),
+                            minimumSize: const Size(48, 48),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-          ),
+                ),
         ),
       ],
     );
@@ -628,94 +561,93 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   Widget _buildExportFooter(FinancialReport report) {
     return Padding(
       padding: const EdgeInsets.only(top: 24),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 48,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F172A),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      backgroundColor: const Color(0xFF0F172A),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      onPressed: _exportingPdf ? null : _exportPdf,
-                      icon: _exportingPdf
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                      label: Text(
-                        'Unduh PDF',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ),
+                    onPressed: _exportingPdf ? null : _exportPdf,
+                    icon: _exportingPdf
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: Text(
+                      'Unduh PDF',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SizedBox(
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF0F172A),
-                        backgroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _exportingExcel ? null : _exportExcel,
-                      icon: _exportingExcel
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Color(0xFF0F172A),
-                              ),
-                            )
-                          : const Icon(Icons.table_view_outlined, size: 18),
-                      label: Text(
-                        'Unduh Excel',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'PDF dan Excel memakai angka yang sama dengan layar ini. '
-              'Angka dihitung di server dari ledger.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 11,
-                color: const Color(0xFF64748B),
-                height: 1.35,
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      foregroundColor: const Color(0xFF0F172A),
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _exportingExcel ? null : _exportExcel,
+                    icon: _exportingExcel
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF0F172A),
+                            ),
+                          )
+                        : const Icon(Icons.table_view_outlined, size: 18),
+                    label: Text(
+                      'Unduh Excel',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'PDF dan Excel memakai angka yang sama dengan layar ini. '
+            'Angka dihitung di server dari ledger.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: const Color(0xFF64748B),
+              height: 1.35,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

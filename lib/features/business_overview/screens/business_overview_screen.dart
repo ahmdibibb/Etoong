@@ -15,7 +15,7 @@ import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
-import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/app_page.dart';
 import '../../../widgets/signed_sales_chart_scale.dart';
 import '../../activity_log/models/activity_log_entry.dart';
 import '../../devices/widgets/make_cashier_device_action.dart';
@@ -129,55 +129,39 @@ class _BusinessOverviewScreenState
     final activityAsync = ref.watch(businessActivityPreviewProvider);
     final teamAsync = ref.watch(teamListProvider);
     final offline = ref.watch(isOfflineProvider);
-    final isTablet = context.isTablet;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: isTablet ? 1120 : double.infinity,
-              ),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  isTablet ? 28 : 16,
-                  16,
-                  isTablet ? 28 : 16,
-                  32,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _HeaderRow(onRefresh: offline ? null : _refresh),
-                    if (offline) ...[
-                      const SizedBox(height: 12),
-                      const _OfflineNotice(),
-                    ],
-                    const SizedBox(height: 16),
-                    overviewAsync.when(
-                      loading: () => const _LoadingState(),
-                      error: (error, _) => _ErrorState(
-                        message: userMessage(error),
-                        onRetry: _refresh,
-                      ),
-                      data: (overview) => _buildContent(
-                        context,
-                        overview: overview,
-                        activityAsync: activityAsync,
-                        team: teamAsync.asData?.value ?? const [],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    return AppPage(
+      title: 'Ringkasan Usaha',
+      actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          icon: const Icon(Icons.refresh_rounded),
+          onPressed: offline ? null : _refresh,
+        ),
+      ],
+      onRefresh: _refresh,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (offline) ...[
+            const _OfflineNotice(),
+            const SizedBox(height: 16),
+          ],
+          overviewAsync.when(
+            loading: () => const _LoadingState(),
+            error: (error, _) => _ErrorState(
+              message: userMessage(error),
+              onRetry: _refresh,
+            ),
+            data: (overview) => _buildContent(
+              context,
+              overview: overview,
+              activityAsync: activityAsync,
+              team: teamAsync.asData?.value ?? const [],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -275,43 +259,6 @@ class _BusinessOverviewScreenState
         _ActivityPreviewSection(
           activityAsync: activityAsync,
           onSeeAll: () => GoRouter.maybeOf(context)?.go('/activity-log'),
-        ),
-      ],
-    );
-  }
-}
-
-class _HeaderRow extends StatelessWidget {
-  const _HeaderRow({required this.onRefresh});
-
-  final VoidCallback? onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        if (!context.isTablet) ...[
-          const AppHamburgerButton(size: 48),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Text(
-            'Ringkasan Usaha',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: context.isTablet ? 24 : 21,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-              letterSpacing: -0.4,
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Muat ulang',
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-          icon: const Icon(Icons.refresh_rounded),
-          onPressed: onRefresh,
         ),
       ],
     );
@@ -475,27 +422,13 @@ class _KpiGrid extends StatelessWidget {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 760
-            ? 4
-            : MediaQuery.textScalerOf(context).scale(16) >= 24
-            ? 1
-            : 2;
-        final spacing = 12.0;
-        final itemWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: [
-            for (final item in cards)
-              SizedBox(
-                width: itemWidth,
-                child: _KpiCard(item: item),
-              ),
-          ],
-        );
-      },
+    return AppResponsiveGrid(
+      minTileWidth: 155,
+      spacing: 12,
+      maxColumns: 4,
+      children: [
+        for (final item in cards) _KpiCard(item: item),
+      ],
     );
   }
 }
@@ -956,32 +889,19 @@ class _StoreListGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cols = context.isTablet
-            ? 3
-            : MediaQuery.textScalerOf(context).scale(16) >= 24
-            ? 1
-            : 2;
-        final spacing = 12.0;
-        final width = (constraints.maxWidth - spacing * (cols - 1)) / cols;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: [
-            for (final store in stores)
-              SizedBox(
-                width: width,
-                child: _StoreOverviewCard(
-                  store: store,
-                  entering: enteringStoreId == store.storeId,
-                  busyAny: enteringStoreId != null,
-                  onEnter: () => onEnterOutlet(store),
-                ),
-              ),
-          ],
-        );
-      },
+    return AppResponsiveGrid(
+      minTileWidth: context.isTablet ? 280 : 155,
+      spacing: 12,
+      maxColumns: 3,
+      children: [
+        for (final store in stores)
+          _StoreOverviewCard(
+            store: store,
+            entering: enteringStoreId == store.storeId,
+            busyAny: enteringStoreId != null,
+            onEnter: () => onEnterOutlet(store),
+          ),
+      ],
     );
   }
 }

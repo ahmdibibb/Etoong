@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../config/app_access.dart';
 import '../../config/app_theme.dart';
@@ -22,7 +21,7 @@ import '../../features/pin/widgets/pin_settings_sheets.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../utils/adaptive_modal.dart';
 import '../../utils/responsive.dart';
-import '../../widgets/hamburger_button.dart';
+import '../../widgets/app_page.dart';
 
 import 'widgets/setting_group_card.dart';
 import 'widgets/setting_item_tile.dart';
@@ -610,112 +609,65 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
 
-    return Scaffold(
+    return AppPage(
+      title: !inPusat && outletName.isNotEmpty
+          ? 'Pengaturan · $outletName'
+          : 'Pengaturan',
       backgroundColor: bgColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: isTablet
-                    ? AppTheme.kMaxSettingsWidth
-                    : double.infinity,
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isTablet ? 32 : 20,
-                  vertical: isTablet ? 24 : 16,
-                ),
-                child: Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Content Layout: Adaptive 2-Columns on Wide Tablet, 1 Column on Mobile / Narrow Tablet
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final leftSections = inPusat
+                  ? [sectionProfilUsaha, sectionTim]
+                  : [sectionOperasionalToko];
+              final rightSections = inPusat
+                  ? [sectionPerangkatPusat, sectionAkun]
+                  : [sectionPerangkat, sectionTim, sectionAkun];
+              final canUseTwoColumns =
+                  isTablet &&
+                  constraints.maxWidth >= 720 &&
+                  leftSections.any((section) => section != null);
+
+              if (canUseTwoColumns) {
+                return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Top App Bar / Title
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (!context.isTablet) ...[
-                          const AppHamburgerButton(),
-                          const SizedBox(width: 14),
-                        ],
-                        Expanded(
-                          child: Text(
-                            !inPusat && outletName.isNotEmpty
-                                ? 'Pengaturan · $outletName'
-                                : 'Pengaturan',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: isTablet ? 26 : 24,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Expanded(
+                      flex: 11,
+                      child: _stackSections(leftSections),
                     ),
-                    SizedBox(height: isTablet ? 24 : 20),
-
-                    // Content Layout: Adaptive 2-Columns on Wide Tablet, 1 Column on Mobile / Narrow Tablet
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final leftSections = inPusat
-                            ? [sectionProfilUsaha, sectionTim]
-                            : [sectionOperasionalToko];
-                        final rightSections = inPusat
-                            ? [sectionPerangkatPusat, sectionAkun]
-                            : [sectionPerangkat, sectionTim, sectionAkun];
-                        final canUseTwoColumns =
-                            isTablet &&
-                            constraints.maxWidth >= 720 &&
-                            leftSections.any((section) => section != null);
-
-                        if (canUseTwoColumns) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 11,
-                                child: _stackSections(leftSections),
-                              ),
-                              const SizedBox(width: 24),
-                              Expanded(
-                                flex: 10,
-                                child: _stackSections(rightSections),
-                              ),
-                            ],
-                          );
-                        }
-
-                        return _stackSections([
-                          ...leftSections,
-                          ...rightSections,
-                        ]);
-                      },
+                    const SizedBox(width: 24),
+                    Expanded(
+                      flex: 10,
+                      child: _stackSections(rightSections),
                     ),
-
-                    if (isOwner) ...[
-                      const SizedBox(height: 16),
-                      ListTile(
-                        minTileHeight: 48,
-                        textColor: AppColors.errorText,
-                        iconColor: AppColors.errorText,
-                        leading: const Icon(Icons.logout_rounded),
-                        title: const Text('Keluar'),
-                        onTap: _leaving || token?.asData == null
-                            ? null
-                            : _leaveBusiness,
-                      ),
-                    ],
-                    const SizedBox(height: 32),
                   ],
-                ),
-              ),
-            ),
+                );
+              }
+
+              return _stackSections([
+                ...leftSections,
+                ...rightSections,
+              ]);
+            },
           ),
-        ),
+
+          if (isOwner) ...[
+            const SizedBox(height: 16),
+            ListTile(
+              minTileHeight: 48,
+              textColor: AppColors.errorText,
+              iconColor: AppColors.errorText,
+              leading: const Icon(Icons.logout_rounded),
+              title: const Text('Keluar'),
+              onTap: _leaving || token?.asData == null ? null : _leaveBusiness,
+            ),
+          ],
+          const SizedBox(height: 16),
+        ],
       ),
     );
   }

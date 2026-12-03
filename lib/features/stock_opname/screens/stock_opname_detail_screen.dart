@@ -85,7 +85,9 @@ class _StockOpnameDetailScreenState
           data: (session) => Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: context.isTablet ? 900 : double.infinity,
+                maxWidth: context.isTablet
+                    ? AppTheme.kMaxPageWidth
+                    : double.infinity,
               ),
               child: Column(
                 children: [

@@ -11,7 +11,7 @@ import '../../../providers/settings_provider.dart';
 import '../../../screens/pos/widgets/open_cash_register_popup.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/outlet_change_notice.dart';
-import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../widgets/app_page.dart';
 import '../../lock/providers/lock_provider.dart';
 
 const _autoLockOptions = [0, 1, 2, 5, 10, 15];
@@ -28,13 +28,9 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
         ref.watch(canProvider(Perm.posSell)) ||
         ref.watch(canProvider(Perm.shiftManage));
     if (!canView) {
-      return Scaffold(
-        appBar: AppBar(
-          leading: appBarNavigationLead(context),
-          automaticallyImplyLeading: false,
-          title: const Text('Perangkat ini'),
-        ),
-        body: const Center(
+      return const AppPage(
+        title: 'Perangkat ini',
+        child: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text('Anda tidak memiliki izin melihat pengaturan ini.'),
@@ -68,14 +64,10 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
           : 'Pilihan laci gagal dimuat.',
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        title: const Text('Perangkat ini'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+    return AppPage(
+      title: 'Perangkat ini',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (offline && canChangeAutoLock)
             const Padding(

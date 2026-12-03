@@ -30,7 +30,7 @@ class ReportSummaryCards extends StatelessWidget {
     final isSurplus = totals.operatingResult >= 0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

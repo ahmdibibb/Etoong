@@ -125,7 +125,9 @@ class _PurchaseFormScreenState extends ConsumerState<PurchaseFormScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: context.isTablet ? 900 : double.infinity,
+              maxWidth: context.isTablet
+                  ? AppTheme.kMaxPageWidth
+                  : double.infinity,
             ),
             child: Form(
               key: _formKey,

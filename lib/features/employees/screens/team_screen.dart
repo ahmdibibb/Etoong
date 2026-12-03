@@ -13,7 +13,7 @@ import '../../../providers/workspace_provider.dart';
 import '../../../screens/reports/widgets/report_filter_sheet.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
-import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../widgets/app_page.dart';
 import '../../../widgets/sheet_surface.dart';
 import '../../devices/providers/device_providers.dart';
 import '../models/team_member.dart';
@@ -28,23 +28,9 @@ class TeamScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canManage = canWidget(ref, Perm.staffManage);
-    return Scaffold(
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'Karyawan',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-        ),
-      ),
-      body: canManage
-          ? const _TeamBody()
-          : const _Message(
-              icon: Icons.lock_outline,
-              text:
-                  'Akses ditolak. Hanya Owner atau Manajer yang dapat '
-                  'mengelola karyawan.',
-            ),
+    return AppPage(
+      title: 'Karyawan',
+      scrollable: false,
       floatingActionButton: canManage
           ? Builder(
               builder: (context) => FloatingActionButton.extended(
@@ -57,6 +43,14 @@ class TeamScreen extends ConsumerWidget {
               ),
             )
           : null,
+      child: canManage
+          ? const _TeamBody()
+          : const _Message(
+              icon: Icons.lock_outline,
+              text:
+                  'Akses ditolak. Hanya Owner atau Manajer yang dapat '
+                  'mengelola karyawan.',
+            ),
     );
   }
 

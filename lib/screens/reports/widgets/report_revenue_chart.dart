@@ -43,11 +43,9 @@ class ReportRevenueChart extends StatelessWidget {
               ),
           ];
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: AppColors.cardDecoration(radius: 16),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppColors.cardDecoration(radius: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -84,7 +82,6 @@ class ReportRevenueChart extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 

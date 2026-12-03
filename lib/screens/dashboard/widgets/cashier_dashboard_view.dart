@@ -58,14 +58,14 @@ class CashierDashboardView extends ConsumerWidget {
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: isTablet ? 1040 : double.infinity,
+                maxWidth: isTablet ? AppTheme.kMaxPageWidth : double.infinity,
               ),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
-                  isTablet ? 28 : 16,
-                  16,
-                  isTablet ? 28 : 16,
+                  isTablet ? 24 : 16,
+                  20,
+                  isTablet ? 24 : 16,
                   32,
                 ),
                 child: Column(

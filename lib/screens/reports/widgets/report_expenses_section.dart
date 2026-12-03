@@ -32,7 +32,7 @@ class ReportExpensesSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -98,101 +98,92 @@ class ReportExpensesSection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Uang laci: ${formatCurrency(report.totals.drawerExpenses)}, '
-            'Di luar laci: ${formatCurrency(report.totals.nonDrawerExpenses)}',
-            style: GoogleFonts.inter(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.ink,
-            ),
+        Text(
+          'Uang laci: ${formatCurrency(report.totals.drawerExpenses)}, '
+          'Di luar laci: ${formatCurrency(report.totals.nonDrawerExpenses)}',
+          style: GoogleFonts.inter(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.ink,
           ),
         ),
         const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Container(
-            decoration: AppColors.cardDecoration(radius: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (report.meta.expensesScope == 'shift_filtered')
-                  const _ExpensesFilterNotice(),
-                if (!included)
-                  const _ExpensesNotIncludedNotice()
-                else if (expenses.isEmpty)
-                  _EmptyExpenses(context: context)
-                else
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: expenses.length,
-                    separatorBuilder: (_, _) => Divider(
-                      height: 1,
-                      indent: 14,
-                      endIndent: 14,
-                      color: AppColors.border.withValues(alpha: 0.7),
-                    ),
-                    itemBuilder: (context, index) =>
-                        _ExpenseTile(expense: expenses[index]),
+        Container(
+          decoration: AppColors.cardDecoration(radius: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (report.meta.expensesScope == 'shift_filtered')
+                const _ExpensesFilterNotice(),
+              if (!included)
+                const _ExpensesNotIncludedNotice()
+              else if (expenses.isEmpty)
+                _EmptyExpenses(context: context)
+              else
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  itemCount: expenses.length,
+                  separatorBuilder: (_, _) => Divider(
+                    height: 1,
+                    indent: 14,
+                    endIndent: 14,
+                    color: AppColors.border.withValues(alpha: 0.7),
                   ),
-                if (included && expenses.isNotEmpty) ...[
-                  const Divider(height: 1, color: AppColors.border),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
+                  itemBuilder: (context, index) =>
+                      _ExpenseTile(expense: expenses[index]),
+                ),
+              if (included && expenses.isNotEmpty) ...[
+                const Divider(height: 1, color: AppColors.border),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Total pengeluaran',
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
                           child: Text(
-                            'Total pengeluaran',
+                            formatCurrency(report.totals.expenses),
                             style: GoogleFonts.inter(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.ink,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              formatCurrency(report.totals.expenses),
-                              style: GoogleFonts.inter(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Pengeluaran tidak mengurangi kas fisik laci; kas sesi ini '
-            'hanya dihitung dari penjualan tunai dan kas masuk/keluar.',
-            style: GoogleFonts.inter(
-              fontSize: 10.5,
-              color: AppColors.inkMuted,
-              height: 1.35,
-            ),
+        Text(
+          'Pengeluaran tidak mengurangi kas fisik laci; kas sesi ini '
+          'hanya dihitung dari penjualan tunai dan kas masuk/keluar.',
+          style: GoogleFonts.inter(
+            fontSize: 10.5,
+            color: AppColors.inkMuted,
+            height: 1.35,
           ),
         ),
       ],

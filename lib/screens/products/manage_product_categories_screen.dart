@@ -9,7 +9,7 @@ import '../../providers/rbac_provider.dart';
 import '../../providers/workspace_provider.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/outlet_change_notice.dart';
-import '../../widgets/app_bar_navigation_lead.dart';
+import '../../widgets/app_page.dart';
 import '../reports/widgets/report_filter_sheet.dart';
 
 class ManageProductCategoriesScreen extends ConsumerStatefulWidget {
@@ -99,35 +99,15 @@ class _ManageProductCategoriesScreenState
     );
     final inPusat = isOwnerRole(role) && workspace == OwnerWorkspace.pusat;
     final usageAsync = inPusat ? ref.watch(productCategoryUsageProvider) : null;
-    final largeText = MediaQuery.textScalerOf(context).scale(16) > 24;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        toolbarHeight: largeText ? 84 : null,
-        title: const Text('Kategori Produk', maxLines: 2),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: LayoutBuilder(
-              builder: (context, constraints) => ListView(
-                padding: EdgeInsets.fromLTRB(
-                  constraints.maxWidth < 450 ? 16 : 24,
-                  12,
-                  constraints.maxWidth < 450 ? 16 : 24,
-                  24,
-                ),
-                children: inPusat
-                    ? _buildPusatBody(context, categories, usageAsync!)
-                    : _buildOutletBody(context, categories),
-              ),
-            ),
-          ),
-        ),
+    return AppPage(
+      title: 'Kategori Produk',
+      scrollable: false,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: inPusat
+            ? _buildPusatBody(context, categories, usageAsync!)
+            : _buildOutletBody(context, categories),
       ),
     );
   }

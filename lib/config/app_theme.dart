@@ -95,6 +95,7 @@ class AppTheme {
   static const double kMaxFormWidth = 640.0;
   static const double kMaxSettingsWidth = 960.0;
   static const double kMaxModalWidth = 540.0;
+  static const double kMaxPageWidth = 1680.0;
 
   // === COLORS (Mapped to AppColors) ===
   static const Color background = AppColors.bg;
