@@ -135,12 +135,23 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
+          expect(find.byType(FloatingActionButton), findsNothing);
           _expectTarget(tester, find.byKey(const Key('team-outlet-filter')));
+          _expectTarget(tester, find.byKey(const Key('team-search-input')));
           _expectTarget(tester, find.byKey(const Key('team-add')));
           _expectTarget(
             tester,
             find.byTooltip('Aksi Ratna Dewi Puspitasari Kusumawardani'),
           );
+
+          // Cari nama (client-side) menyaring daftar lalu dapat dihapus.
+          await tester.enterText(find.byKey(const Key('team-search-input')), 'TidakAda');
+          await tester.pumpAndSettle();
+          expect(find.textContaining('Tidak ada karyawan bernama'), findsOneWidget);
+          await tester.tap(find.byTooltip('Hapus pencarian'));
+          await tester.pumpAndSettle();
+          expect(find.text('Ratna Dewi Puspitasari Kusumawardani'), findsOneWidget);
+          expect(tester.takeException(), isNull);
         },
       );
     }

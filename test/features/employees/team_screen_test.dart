@@ -796,7 +796,7 @@ void main() {
 
   testWidgets('FAB Tambah Karyawan memakai staff.manage', (tester) async {
     final members = [_member(active: true, status: 'active')];
-    final fab = find.widgetWithText(FloatingActionButton, 'Tambah Karyawan');
+    final fab = find.byKey(const Key('team-add'));
 
     await _pumpNotifier(
       tester,
@@ -805,6 +805,7 @@ void main() {
       permissions: const {Perm.staffManage},
     );
     expect(fab, findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
 
     await _pumpNotifier(
       tester,

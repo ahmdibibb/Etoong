@@ -347,13 +347,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Pemilik tidak tampil.
+      // Pemilik tidak tampil; peran menjadi chip terpisah dari nama outlet.
       expect(find.text('Bos Pemilik'), findsNothing);
       expect(find.text('Sari Kasir'), findsOneWidget);
       expect(find.text('Bambang Manajer'), findsOneWidget);
-      expect(find.text('Kasir · Cabang Utama'), findsOneWidget);
+      expect(find.text('Kasir'), findsOneWidget);
+      expect(find.text('Cabang Utama'), findsOneWidget);
       expect(find.text('NIP NIP-01'), findsOneWidget);
-      expect(find.text('Manajer · Cabang Barat'), findsOneWidget);
+      expect(find.text('Manajer'), findsOneWidget);
+      expect(find.text('Cabang Barat'), findsOneWidget);
 
       // Karyawan cabang B di Pusat tetap bisa diubah datanya.
       await tester.tap(find.byTooltip('Aksi Bambang Manajer'));
@@ -367,7 +369,7 @@ void main() {
       expect(outletFinder, findsOneWidget);
       await tester.tap(outletFinder);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cabang Barat').last);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Cabang Barat'));
       await tester.pumpAndSettle();
 
       expect(find.text('Bambang Manajer'), findsOneWidget);

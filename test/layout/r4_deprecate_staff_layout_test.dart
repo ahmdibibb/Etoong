@@ -128,10 +128,8 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
-          expect(
-            find.text('Staf (tidak dipakai lagi) · Cabang Utama, Cabang Barat'),
-            findsOneWidget,
-          );
+          expect(find.text('Staf (tidak dipakai lagi)'), findsOneWidget);
+          expect(find.text('Cabang Utama, Cabang Barat'), findsOneWidget);
           _expectTarget(tester, find.widgetWithText(TextButton, 'Ganti peran'));
         },
       );

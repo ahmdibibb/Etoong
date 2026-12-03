@@ -13,6 +13,7 @@ import '../../../providers/workspace_provider.dart';
 import '../../../screens/reports/widgets/report_filter_sheet.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/adaptive_modal.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/app_page.dart';
 import '../../../widgets/sheet_surface.dart';
 import '../../devices/providers/device_providers.dart';
@@ -31,18 +32,20 @@ class TeamScreen extends ConsumerWidget {
     return AppPage(
       title: 'Karyawan',
       scrollable: false,
-      floatingActionButton: canManage
-          ? Builder(
-              builder: (context) => FloatingActionButton.extended(
-                key: const Key('team-add'),
-                onPressed: () => _openAdd(context, ref),
-                icon: const Icon(Icons.person_add),
-                label: const Text('Tambah Karyawan'),
-                backgroundColor: AppColors.goldBase,
-                foregroundColor: Colors.white,
-              ),
-            )
-          : null,
+      actions: [
+        if (canManage)
+          FilledButton.icon(
+            key: const Key('team-add'),
+            onPressed: () => _openAdd(context, ref),
+            icon: const Icon(Icons.person_add, size: 18),
+            label: const Text('Tambah Karyawan'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              backgroundColor: AppColors.goldBase,
+              foregroundColor: Colors.white,
+            ),
+          ),
+      ],
       child: canManage
           ? const _TeamBody()
           : const _Message(
@@ -94,13 +97,25 @@ class TeamScreen extends ConsumerWidget {
   }
 }
 
-class _TeamBody extends ConsumerWidget {
+class _TeamBody extends ConsumerStatefulWidget {
   const _TeamBody();
 
-  static const _addButtonClearance = 88.0;
+  @override
+  ConsumerState<_TeamBody> createState() => _TeamBodyState();
+}
+
+class _TeamBodyState extends ConsumerState<_TeamBody> {
+  final _searchController = TextEditingController();
+  String _query = '';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final members = ref.watch(filteredTeamProvider);
     final filter = ref.watch(teamStatusFilterProvider);
     final actorRole = ref.watch(currentRoleProvider);
@@ -135,86 +150,118 @@ class _TeamBody extends ConsumerWidget {
                   .firstOrNull
                   ?.name ??
               'Semua outlet';
+    final hasOutletFilter = inPusat && outletBranches.isNotEmpty;
+    final isTablet = context.isTablet;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+
+    final outletField = ReportOutletField(
+      key: const Key('team-outlet-filter'),
+      storeId: selectedOutlet,
+      activeName: selectedOutletName,
+      outlets: [
+        for (final branch in outletBranches)
+          ReportFilterOption(id: branch.id, label: branch.name),
+      ],
+      onChanged: (value) =>
+          ref.read(teamOutletFilterProvider.notifier).select(value),
+    );
+    final searchField = TextField(
+      key: const Key('team-search-input'),
+      controller: _searchController,
+      onChanged: (value) => setState(() => _query = value),
+      decoration: InputDecoration(
+        labelText: 'Cari nama',
+        hintText: 'Cari nama karyawan…',
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        suffixIcon: _query.isNotEmpty
+            ? IconButton(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: 'Hapus pencarian',
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+                icon: const Icon(Icons.close_rounded, size: 18),
+              )
+            : null,
+      ),
+    );
+
+    final normalizedQuery = _query.trim().toLowerCase();
+
+    final filterSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (offline)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.warningSurface,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            ),
+            child: const Text(
+              'Sambungkan internet untuk menambah atau mengubah data karyawan.',
+              style: TextStyle(
+                color: AppColors.warningOn,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        if (hasOutletFilter && (isTablet || scale < 1.5))
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (isTablet)
+                SizedBox(width: 240, child: outletField)
+              else
+                Expanded(child: outletField),
+              const SizedBox(width: 12),
+              Expanded(child: searchField),
+            ],
+          )
+        else ...[
+          if (hasOutletFilter) ...[
+            outletField,
+            const SizedBox(height: 10),
+          ],
+          searchField,
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: AppTheme.spacingSm,
+          runSpacing: AppTheme.spacingSm,
+          children: [
+            for (final item in TeamStatusFilter.values)
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                child: ChoiceChip(
+                  key: Key('team-filter-${item.name}'),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  label: Text(item.label),
+                  selected: filter == item,
+                  onSelected: (_) =>
+                      ref.read(teamStatusFilterProvider.notifier).select(item),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
 
     return RefreshIndicator(
       onRefresh: () => ref.read(teamListProvider.notifier).refresh(),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          if (offline)
-            SliverToBoxAdapter(
-              child: Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(
-                  AppTheme.spacingMd,
-                  AppTheme.spacingSm,
-                  AppTheme.spacingMd,
-                  0,
-                ),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.warningSurface,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                ),
-                child: const Text(
-                  'Sambungkan internet untuk menambah atau mengubah data karyawan.',
-                  style: TextStyle(
-                    color: AppColors.warningOn,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-          if (inPusat && outletBranches.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.spacingMd,
-                  AppTheme.spacingSm,
-                  AppTheme.spacingMd,
-                  0,
-                ),
-                child: ReportOutletField(
-                  key: const Key('team-outlet-filter'),
-                  storeId: selectedOutlet,
-                  activeName: selectedOutletName,
-                  outlets: [
-                    for (final branch in outletBranches)
-                      ReportFilterOption(id: branch.id, label: branch.name),
-                  ],
-                  onChanged: (value) =>
-                      ref.read(teamOutletFilterProvider.notifier).select(value),
-                ),
-              ),
-            ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 64 + MediaQuery.textScalerOf(context).scale(14) - 14,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.spacingMd,
-                  vertical: AppTheme.spacingSm,
-                ),
-                itemCount: TeamStatusFilter.values.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(width: AppTheme.spacingSm),
-                itemBuilder: (context, index) {
-                  final item = TeamStatusFilter.values[index];
-                  return ChoiceChip(
-                    key: Key('team-filter-${item.name}'),
-                    label: Text(item.label),
-                    selected: filter == item,
-                    onSelected: (_) =>
-                        ref.read(teamStatusFilterProvider.notifier).select(item),
-                  );
-                },
-              ),
-            ),
-          ),
           ...members.when(
-            loading: () => const [
-              SliverFillRemaining(
+            loading: () => [
+              SliverToBoxAdapter(child: filterSection),
+              const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
                   child: CircularProgressIndicator(
@@ -225,6 +272,7 @@ class _TeamBody extends ConsumerWidget {
               ),
             ],
             error: (error, _) => [
+              SliverToBoxAdapter(child: filterSection),
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: _Message(
@@ -235,78 +283,69 @@ class _TeamBody extends ConsumerWidget {
               ),
             ],
             data: (list) {
-              if (list.isEmpty) {
+              final visibleList = normalizedQuery.isEmpty
+                  ? list
+                  : [
+                      for (final member in list)
+                        if (member.name.toLowerCase().contains(normalizedQuery))
+                          member,
+                    ];
+
+              if (visibleList.isEmpty) {
                 return [
+                  SliverToBoxAdapter(child: filterSection),
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: _Message(
                       icon: Icons.people_outline,
-                      text: filter == TeamStatusFilter.all
+                      text: normalizedQuery.isNotEmpty
+                          ? 'Tidak ada karyawan bernama "${_query.trim()}".'
+                          : filter == TeamStatusFilter.all
                           ? (selectedOutlet != null
                                 ? 'Belum ada karyawan di outlet ini.'
                                 : 'Belum ada karyawan di toko ini.')
                           : 'Tidak ada karyawan dengan status ${filter.label}.',
-                      onRetry: () =>
-                          ref.read(teamListProvider.notifier).refresh(),
+                      actionLabel:
+                          normalizedQuery.isNotEmpty ? 'Reset pencarian' : null,
+                      onRetry: normalizedQuery.isNotEmpty
+                          ? () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            }
+                          : () => ref.read(teamListProvider.notifier).refresh(),
                     ),
                   ),
                 ];
               }
               return [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTheme.spacingMd,
-                    AppTheme.spacingSm,
-                    AppTheme.spacingMd,
-                    _addButtonClearance,
-                  ),
-                  sliver: SliverList.separated(
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: AppTheme.spacingSm),
-                    itemBuilder: (context, index) {
-                      final member = list[index];
-                      final canManageTarget =
-                          member.role != 'owner' &&
-                          (actorRole != 'manager' || member.role != 'manager');
-                      final canEditProfile =
-                          member.employeeId != null &&
-                          (member.homeStoreId == null ||
-                              member.homeStoreId == activeStoreId ||
-                              (inPusat &&
-                                  managedBranchIds.contains(
-                                    member.homeStoreId,
-                                  ))) &&
-                          canManageTarget &&
-                          (member.userId == null ||
-                              (member.userId != actorId && member.isInternal)) &&
-                          (actorRole == StoreRole.owner ||
-                              (actorRole == StoreRole.manager &&
-                                  member.userId != null &&
-                                  const {
-                                    StoreRole.cashier,
-                                    StoreRole.warehouse,
-                                    StoreRole.staff,
-                                  }.contains(member.role)));
-                      return TeamMemberTile(
-                        key: ValueKey(member.employeeId ?? member.name),
-                        member: member,
-                        canManage: canManageTarget,
-                        onLink: () => _openLink(context, ref, member),
-                        onEditProfile: canEditProfile
-                            ? () => _editProfile(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        filterSection,
+                        const SizedBox(height: 12),
+                        AppResponsiveGrid(
+                          minTileWidth: isTablet ? 280 : 260,
+                          spacing: 16,
+                          maxColumns: isTablet ? 3 : 1,
+                          children: [
+                            for (final member in visibleList)
+                              _buildTile(
                                 context,
-                                ref.read(teamListProvider.notifier),
-                                member,
-                              )
-                            : null,
-                        onEditAccess: () =>
-                            _editAccess(context, ref, member, actorRole),
-                        onResetPin: () => _resetPin(context, ref, member),
-                        onToggleActive: () =>
-                            _toggleActive(context, ref, member),
-                      );
-                    },
+                                ref: ref,
+                                member: member,
+                                actorRole: actorRole,
+                                actorId: actorId,
+                                inPusat: inPusat,
+                                activeStoreId: activeStoreId,
+                                managedBranchIds: managedBranchIds,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ];
@@ -314,6 +353,49 @@ class _TeamBody extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildTile(
+    BuildContext context, {
+    required WidgetRef ref,
+    required TeamMember member,
+    required String actorRole,
+    required String? actorId,
+    required bool inPusat,
+    required String? activeStoreId,
+    required Set<String> managedBranchIds,
+  }) {
+    final canManageTarget =
+        member.role != 'owner' &&
+        (actorRole != 'manager' || member.role != 'manager');
+    final canEditProfile =
+        member.employeeId != null &&
+        (member.homeStoreId == null ||
+            member.homeStoreId == activeStoreId ||
+            (inPusat && managedBranchIds.contains(member.homeStoreId))) &&
+        canManageTarget &&
+        (member.userId == null ||
+            (member.userId != actorId && member.isInternal)) &&
+        (actorRole == StoreRole.owner ||
+            (actorRole == StoreRole.manager &&
+                member.userId != null &&
+                const {
+                  StoreRole.cashier,
+                  StoreRole.warehouse,
+                  StoreRole.staff,
+                }.contains(member.role)));
+    return TeamMemberTile(
+      key: ValueKey(member.employeeId ?? member.name),
+      member: member,
+      canManage: canManageTarget,
+      onLink: () => _openLink(context, ref, member),
+      onEditProfile: canEditProfile
+          ? () => _editProfile(context, ref.read(teamListProvider.notifier), member)
+          : null,
+      onEditAccess: () => _editAccess(context, ref, member, actorRole),
+      onResetPin: () => _resetPin(context, ref, member),
+      onToggleActive: () => _toggleActive(context, ref, member),
     );
   }
 
@@ -656,11 +738,17 @@ Future<void> _run(
 String _cleanError(Object error) => userMessage(error);
 
 class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.text, this.onRetry});
+  const _Message({
+    required this.icon,
+    required this.text,
+    this.onRetry,
+    this.actionLabel,
+  });
 
   final IconData icon;
   final String text;
   final VoidCallback? onRetry;
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -676,8 +764,9 @@ class _Message extends StatelessWidget {
             if (onRetry != null) ...[
               const SizedBox(height: AppTheme.spacingMd),
               OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: onRetry,
-                child: const Text('Muat ulang'),
+                child: Text(actionLabel ?? 'Muat ulang'),
               ),
             ],
           ],

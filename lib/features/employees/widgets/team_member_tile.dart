@@ -63,7 +63,7 @@ class TeamMemberTile extends StatelessWidget {
         .join();
     final position = member.position?.trim() ?? '';
     final details = [
-      '$role · $branches',
+      branches,
       if (member.role != 'owner') ...[
         if (member.employeeNumber case final number? when number.isNotEmpty)
           'NIP $number',
@@ -75,8 +75,19 @@ class TeamMemberTile extends StatelessWidget {
       container: true,
       label: '${member.name}, $role, $status, $branches',
       child: Container(
-        padding: const EdgeInsets.all(AppTheme.spacingMd),
-        decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -107,8 +118,9 @@ class TeamMemberTile extends StatelessWidget {
                       Text(
                         member.name,
                         style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -116,8 +128,8 @@ class TeamMemberTile extends StatelessWidget {
                         Text(
                           detail,
                           style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textMuted,
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                     ],
@@ -126,12 +138,13 @@ class TeamMemberTile extends StatelessWidget {
                 if (canManage) _buildMenu(context),
               ],
             ),
-            const SizedBox(height: AppTheme.spacingSm),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: AppTheme.spacingSm,
-              runSpacing: AppTheme.spacingSm,
+              spacing: 8,
+              runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                _RoleChip(label: role),
                 _StatusChip(status: member.status, label: status),
                 if (!member.hasAccount) const _Badge(text: 'Belum punya akun'),
               ],
@@ -259,6 +272,31 @@ class _StatusChip extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RoleChip extends StatelessWidget {
+  const _RoleChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.accentContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.accent,
+        ),
       ),
     );
   }

@@ -134,8 +134,14 @@ void main() {
     expect(find.text('Manajer'), findsOneWidget);
     expect(find.text('Kasir'), findsWidgets);
     expect(find.text('Gudang'), findsOneWidget);
-    expect(find.text('Staf'), findsNothing);
-    expect(find.text('Staf (tidak dipakai lagi)'), findsNothing);
+    expect(find.widgetWithText(DropdownMenuItem<String>, 'Staf'), findsNothing);
+    expect(
+      find.widgetWithText(
+        DropdownMenuItem<String>,
+        'Staf (tidak dipakai lagi)',
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('Karyawan Staf lama tampil sebagai Staf (tidak dipakai lagi) dengan tombol Ganti peran tanpa opsi Staf (K50)', (
@@ -159,10 +165,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Staf (tidak dipakai lagi) · Cabang Utama'),
-      findsOneWidget,
-    );
+    expect(find.text('Staf (tidak dipakai lagi)'), findsOneWidget);
+    expect(find.text('Cabang Utama'), findsOneWidget);
     expect(find.text('Peran Staf tidak dipakai lagi.'), findsOneWidget);
     final changeRoleBtn = find.widgetWithText(TextButton, 'Ganti peran');
     expect(changeRoleBtn, findsOneWidget);
@@ -177,8 +181,14 @@ void main() {
     await tester.tap(find.byKey(const Key('access-role')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Staf'), findsNothing);
-    expect(find.text('Staf (tidak dipakai lagi)'), findsNothing);
+    expect(find.widgetWithText(DropdownMenuItem<String>, 'Staf'), findsNothing);
+    expect(
+      find.widgetWithText(
+        DropdownMenuItem<String>,
+        'Staf (tidak dipakai lagi)',
+      ),
+      findsNothing,
+    );
     expect(find.text('Gudang'), findsOneWidget);
 
     await tester.tap(find.text('Gudang').last);
