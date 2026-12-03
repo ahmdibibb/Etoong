@@ -2984,3 +2984,70 @@ Baseline pada `97a3f29` (`flutter analyze` 0 isu; `flutter test` 2.466 lulus, 18
 1. *Beranda Outlet* (`DashboardScreen` tablet): tetap memakai `TabletDashboardHeader` khusus (pencarian, status shift/printer, lonceng stok menipis, avatar profil) berbatas `1.680 dp` daripada judul datar `AppPage`.
 2. *Rekap Kas* (`RekapKasTopBar`): tetap memakai bilah atas khusus (ikon dompet, subjudul tanggal terpilih, tombol *Kelola Kategori* & *Riwayat Harian* `>= 48x48 dp`) berbatas `1.680 dp`.
 3. *Mutasi Stok* (`StockMovementScreen`): pemilih satu produk (`_pickProduct`) masih membuka `DraggableScrollableSheet` agar pencarian katalog besar tetap cepat; konfirmasi PO apakah dipertahankan atau dipindah ke `AnchoredSelect` (T4).
+
+### Build 7 (3 Desember 2026)
+
+HEAD sumber `6879850`. Ketiga APK ditandatangani dengan sertifikat SHA-256
+`001dd61d86fc207ad316ba0e60e69a524e4d8a0f1ac26ee6142be4e3469ed92e`.
+
+| ABI | versionCode | SHA-256 APK |
+|---|---:|---|
+| `arm64-v8a` | 2007 | `7c58a5fc0c38fc4be37667286a3cf9413e4da728d7c1992ce3145a1c3f134506` |
+| `armeabi-v7a` | 1007 | `2ec71d3d6c5e54ab03c653f7f4a7a4cb3f5a897b32ac1b48320fda58d5d725af` |
+| `x86_64` | 4007 | `ceb86ad3c7012366a4e0545539b69ee6924171a9069653915493ba774a842ea3` |
+
+Build 7 berisi UI-2. `adb dumpsys package` mengonfirmasi pemasangan di
+Xiaomi (2007) dan emulator (4007) sebelum Build 8. Belum UAT.
+
+### UI-3: pengaturan dua panel dan grafik tren
+
+**U3-0 (Etoong Dev):** Pada 3 Desember 2026, cleanup berizin PO menghapus
+empat toko/akun pemilik fixture H2/H3 tanggal 27 November 2026 serta tiga
+akun karyawan H3 yang terbukti terkait. Supabase CLI 3.0.0, tes guard offline
+14/14. Backup `D:\Etoong-db-backups\20261203_164438`, SHA-256
+`checksums.sha256`:
+`a9e4e21da38b4d86c2fbb802a0b846e5cebe3f0692bfacf883bae8d2011b4771`.
+Dry-run sesudah perbaikan parser cocok dengan inventaris 29 tabel. Satu
+`--apply` berhasil: toko **31 → 27**, Auth **50 → 43**, residu **0**.
+Tetap 46 migrasi, 43 tabel, 228 nama fungsi; `QA Laci Bersama` aktif dan
+`ready` dengan 5 profil, 4 karyawan, dan 1 perangkat. Commit `b6bdb2f`.
+
+**Matriks Pengaturan:** Pemilik pusat, Pemilik outlet dan Manajer pada
+ketiga ukuran dan skala. Kolom `1` dan `2` menyatakan jumlah panel.
+
+| Viewport | Skala 1.0 | Skala 1.5 | Skala 2.0 |
+|---|---|---|---|
+| 360×800 | 1 | 1 | 1 |
+| 1024×720 | 2 | 1 | 1 |
+| 1280×800 | 2 | 2 | 1 |
+
+Widget test memakai menu tablet dalam keadaan rapat. Navigasi dua panel
+berlaku pada lebar isi minimal 900 dp dan lebar efektif detail minimal
+480 dp, dengan item terpilih di query URI. Dialog `Buang perubahan?` menjaga
+draf sebelum pindah item atau keluar. Printer dan kedua aksi PIN membuka
+sheet yang sama seperti di HP. Commit `ba1189e` dan `c7e3694`.
+
+**Tren:** Snapshot merah aplikasi sebelum perbaikan mengukur selisih
+519 dp (1024×720) dan 360 dp (1280×800) antara dasar kartu Tren Pusat
+dan Log Aktivitas. Di Beranda outlet selisihnya 40 dp dan 7 dp. Kartu
+berdampingan sejajar dalam toleransi 1 dp setelah perbaikan. Grafik Pusat
+tetap 160 dp jika ditumpuk; baseline grafik outlet tablet 180 dp. Tes
+memakai tiga viewport di atas × skala 1.0/1.5/2.0, mencakup Pusat serta
+Beranda Pemilik outlet dan Manajer. Commit `7e8bd37`.
+
+Tes layout terarah: 125 lulus, 0 gagal. Dua file UI-3 mencakup 35 tes
+Pengaturan dan 29 tes grafik; tidak ada overflow pada matriks. Pemeriksaan
+target 48 dp mencakup item Pengaturan, Keluar, pemilih periode, Lihat semua,
+dan Buka menu Beranda HP. `owner_settings_layout_test.dart` kini menguji
+urutan satu kolom, lebar panel kiri, dan editor di panel kanan sebagai
+pengganti grid kartu tablet UI-2. Fixture navigasi mendukung pengisian
+data penjualan untuk tes grafik, dengan default yang sama untuk tes lama.
+
+| Gate lokal | Hasil |
+|---|---|
+| `flutter analyze` | 0 isu |
+| `flutter test` penuh | 2.632 lulus, 18 dilewati, 0 gagal (`02:58`) |
+| `npm run test:functions` | 95 lulus, 0 gagal |
+| `npm --prefix supabase/tests run test:pglite` | 667 lulus, 0 gagal |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus (shift, penjualan, Saved Order, stok, ledger) |
+| `git diff --check` | Exit 0 |
