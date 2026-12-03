@@ -15,18 +15,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const _viewports = [
-  Size(360, 800),
-  Size(1024, 720),
-  Size(1280, 800),
-];
+const _viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
 
 class _Access extends StoreAccessNotifier {
   @override
-  Future<StoreAccess> build() async => const StoreAccess(
-    role: StoreRole.owner,
-    permissions: {Perm.staffManage},
-  );
+  Future<StoreAccess> build() async =>
+      const StoreAccess(role: StoreRole.owner, permissions: {Perm.staffManage});
 }
 
 class _Branches extends BranchesNotifier {
@@ -48,7 +42,8 @@ class _Branches extends BranchesNotifier {
 
 class _Settings extends SettingsNotifier {
   @override
-  SettingsState build() => SettingsState.initial().copyWith(storeId: 'branch-1');
+  SettingsState build() =>
+      SettingsState.initial().copyWith(storeId: 'branch-1');
 }
 
 class _Team extends TeamListNotifier {
@@ -60,7 +55,7 @@ class _Team extends TeamListNotifier {
       name: 'Karyawan Lama dengan Nama Panjang',
       role: StoreRole.staff,
       branchNames: ['Cabang Utama', 'Cabang Barat'],
-      branchIds: ['branch-1'],
+      branchIds: ['branch-1', 'branch-2'],
       isActive: true,
       status: 'active',
       isInternal: true,
@@ -129,7 +124,7 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('Staf (tidak dipakai lagi)'), findsOneWidget);
-          expect(find.text('Cabang Utama, Cabang Barat'), findsOneWidget);
+          expect(find.text('Juga di: Cabang Barat'), findsOneWidget);
           _expectTarget(tester, find.widgetWithText(TextButton, 'Ganti peran'));
         },
       );

@@ -36,6 +36,8 @@ class TeamMemberTile extends StatelessWidget {
     required this.onToggleActive,
     required this.onLink,
     this.onEditProfile,
+    this.branchNames = const {},
+    this.viewingStoreId,
   });
 
   final TeamMember member;
@@ -45,6 +47,8 @@ class TeamMemberTile extends StatelessWidget {
   final VoidCallback onToggleActive;
   final VoidCallback onLink;
   final VoidCallback? onEditProfile;
+  final Map<String, String> branchNames;
+  final String? viewingStoreId;
 
   @override
   Widget build(BuildContext context) {
@@ -52,9 +56,20 @@ class TeamMemberTile extends StatelessWidget {
         _teamRoleLabels[member.role] ??
         (member.role.isEmpty ? 'Tanpa peran' : member.role);
     final status = teamStatusLabels[member.status] ?? member.status;
-    final branches = member.branchNames.isEmpty
-        ? 'Tanpa cabang'
-        : member.branchNames.join(', ');
+    final home = member.homeStoreId;
+    final names = {
+      for (
+        var i = 0;
+        i < member.branchIds.length && i < member.branchNames.length;
+        i++
+      )
+        member.branchIds[i]: member.branchNames[i],
+      ...branchNames,
+    };
+    final otherOutlets = [
+      for (final id in member.branchIds)
+        if (id != home && id != viewingStoreId) names[id] ?? 'Outlet',
+    ];
     final initials = member.name
         .split(RegExp(r'\s+'))
         .where((part) => part.isNotEmpty)
@@ -63,7 +78,9 @@ class TeamMemberTile extends StatelessWidget {
         .join();
     final position = member.position?.trim() ?? '';
     final details = [
-      branches,
+      if (home != null && viewingStoreId != null && home != viewingStoreId)
+        'Asal: ${names[home] ?? 'Outlet asal'}',
+      if (otherOutlets.isNotEmpty) 'Juga di: ${otherOutlets.join(', ')}',
       if (member.role != 'owner') ...[
         if (member.employeeNumber case final number? when number.isNotEmpty)
           'NIP $number',
@@ -73,7 +90,7 @@ class TeamMemberTile extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: '${member.name}, $role, $status, $branches',
+      label: '${member.name}, $role, $status',
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(

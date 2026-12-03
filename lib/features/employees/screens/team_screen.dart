@@ -225,10 +225,7 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
             ],
           )
         else ...[
-          if (hasOutletFilter) ...[
-            outletField,
-            const SizedBox(height: 10),
-          ],
+          if (hasOutletFilter) ...[outletField, const SizedBox(height: 10)],
           searchField,
         ],
         const SizedBox(height: 12),
@@ -238,10 +235,7 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
           children: [
             for (final item in TeamStatusFilter.values)
               ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: 48,
-                  minHeight: 48,
-                ),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 child: ChoiceChip(
                   key: Key('team-filter-${item.name}'),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -308,8 +302,9 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
                                 ? 'Belum ada karyawan di outlet ini.'
                                 : 'Belum ada karyawan di toko ini.')
                           : 'Tidak ada karyawan dengan status ${filter.label}.',
-                      actionLabel:
-                          normalizedQuery.isNotEmpty ? 'Reset pencarian' : null,
+                      actionLabel: normalizedQuery.isNotEmpty
+                          ? 'Reset pencarian'
+                          : null,
                       onRetry: normalizedQuery.isNotEmpty
                           ? () {
                               _searchController.clear();
@@ -320,6 +315,21 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
                   ),
                 ];
               }
+              final branchNames = {
+                for (final branch in branches) branch.id: branch.name,
+              };
+              final groups = <String?, List<TeamMember>>{};
+              for (final member in visibleList) {
+                (groups[inPusat ? member.homeStoreId : null] ??= []).add(
+                  member,
+                );
+              }
+              final groupIds = [
+                if (inPusat)
+                  for (final branch in branches)
+                    if (groups.containsKey(branch.id)) branch.id,
+                ...groups.keys.where((id) => !branchNames.containsKey(id)),
+              ];
               return [
                 SliverPadding(
                   padding: const EdgeInsets.only(bottom: 24),
@@ -329,24 +339,42 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
                       children: [
                         filterSection,
                         const SizedBox(height: 12),
-                        AppResponsiveGrid(
-                          minTileWidth: isTablet ? 280 : 260,
-                          spacing: 16,
-                          maxColumns: isTablet ? 3 : 1,
-                          children: [
-                            for (final member in visibleList)
-                              _buildTile(
-                                context,
-                                ref: ref,
-                                member: member,
-                                actorRole: actorRole,
-                                actorId: actorId,
-                                inPusat: inPusat,
-                                activeStoreId: activeStoreId,
-                                managedBranchIds: managedBranchIds,
+                        for (final id in groupIds) ...[
+                          if (inPusat)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  branchNames[id] ??
+                                      'Outlet asal belum tercatat',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
                               ),
-                          ],
-                        ),
+                            ),
+                          AppResponsiveGrid(
+                            minTileWidth: isTablet ? 280 : 260,
+                            spacing: 16,
+                            maxColumns: isTablet ? 3 : 1,
+                            children: [
+                              for (final member in groups[id]!)
+                                _buildTile(
+                                  context,
+                                  ref: ref,
+                                  member: member,
+                                  actorRole: actorRole,
+                                  actorId: actorId,
+                                  inPusat: inPusat,
+                                  activeStoreId: activeStoreId,
+                                  managedBranchIds: managedBranchIds,
+                                  branchNames: branchNames,
+                                ),
+                            ],
+                          ),
+                          if (inPusat) const SizedBox(height: 16),
+                        ],
                       ],
                     ),
                   ),
@@ -368,6 +396,7 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
     required bool inPusat,
     required String? activeStoreId,
     required Set<String> managedBranchIds,
+    required Map<String, String> branchNames,
   }) {
     final canManageTarget =
         member.role != 'owner' &&
@@ -391,10 +420,16 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
     return TeamMemberTile(
       key: ValueKey(member.employeeId ?? member.name),
       member: member,
+      branchNames: branchNames,
+      viewingStoreId: inPusat ? null : activeStoreId,
       canManage: canManageTarget,
       onLink: () => _openLink(context, ref, member),
       onEditProfile: canEditProfile
-          ? () => _editProfile(context, ref.read(teamListProvider.notifier), member)
+          ? () => _editProfile(
+              context,
+              ref.read(teamListProvider.notifier),
+              member,
+            )
           : null,
       onEditAccess: () => _editAccess(context, ref, member, actorRole),
       onResetPin: () => _resetPin(context, ref, member),
@@ -709,10 +744,8 @@ class _AccessDialogState extends State<_AccessDialog> {
         FilledButton(
           key: const Key('access-submit'),
           style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: () => Navigator.pop(
-            context,
-            _AccessValues(_role, _branchIds.toList()),
-          ),
+          onPressed: () =>
+              Navigator.pop(context, _AccessValues(_role, _branchIds.toList())),
           child: const Text('Simpan'),
         ),
       ],
@@ -767,7 +800,9 @@ class _Message extends StatelessWidget {
             if (onRetry != null) ...[
               const SizedBox(height: AppTheme.spacingMd),
               OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
                 onPressed: onRetry,
                 child: Text(actionLabel ?? 'Muat ulang'),
               ),

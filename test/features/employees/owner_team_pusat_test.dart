@@ -292,8 +292,8 @@ void main() {
             userId: 'u-a',
             name: 'Sari Kasir',
             role: StoreRole.cashier,
-            branchIds: const ['branch-a'],
-            branchNames: const ['Cabang Utama'],
+            branchIds: const ['branch-a', 'branch-c'],
+            branchNames: const ['Cabang Utama', 'Cabang Selatan'],
             homeStoreId: 'branch-a',
             employeeNumber: 'NIP-01',
           ),
@@ -342,7 +342,10 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(theme: AppTheme.lightTheme, home: const TeamScreen()),
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const TeamScreen(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -353,6 +356,7 @@ void main() {
       expect(find.text('Bambang Manajer'), findsOneWidget);
       expect(find.text('Kasir'), findsOneWidget);
       expect(find.text('Cabang Utama'), findsOneWidget);
+      expect(find.text('Juga di: Cabang Selatan'), findsOneWidget);
       expect(find.text('NIP NIP-01'), findsOneWidget);
       expect(find.text('Manajer'), findsOneWidget);
       expect(find.text('Cabang Barat'), findsOneWidget);
@@ -375,12 +379,14 @@ void main() {
       expect(find.text('Bambang Manajer'), findsOneWidget);
       expect(find.text('Sari Kasir'), findsNothing);
 
-      // Pilih cabang kosong -> empty state per outlet.
+      // Filter penugasan tetap mengelompokkan berdasarkan outlet asal.
       await tester.tap(outletFinder);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cabang Selatan').last);
       await tester.pumpAndSettle();
-      expect(find.text('Belum ada karyawan di outlet ini.'), findsOneWidget);
+      expect(find.text('Sari Kasir'), findsOneWidget);
+      expect(find.text('Cabang Utama'), findsOneWidget);
+      expect(find.text('Bambang Manajer'), findsNothing);
     },
   );
 
@@ -402,8 +408,18 @@ void main() {
             userId: 'u-a',
             name: 'Sari Kasir',
             role: StoreRole.cashier,
-            branchIds: const ['branch-a'],
-            branchNames: const ['Cabang Utama'],
+            branchIds: const ['branch-a', 'branch-b'],
+            branchNames: const ['Cabang Utama', 'Cabang Barat'],
+            homeStoreId: 'branch-b',
+          ),
+          _member(
+            employeeId: 'emp-outside',
+            userId: 'u-outside',
+            name: 'Kasir outlet lain',
+            role: StoreRole.cashier,
+            branchIds: const ['branch-b'],
+            branchNames: const ['Cabang Barat'],
+            homeStoreId: 'branch-b',
           ),
         ],
       });
@@ -435,7 +451,10 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(theme: AppTheme.lightTheme, home: const TeamScreen()),
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const TeamScreen(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -443,6 +462,8 @@ void main() {
       expect(find.byKey(const Key('team-outlet-filter')), findsNothing);
       expect(find.text('Bos Pemilik'), findsNothing);
       expect(find.text('Sari Kasir'), findsOneWidget);
+      expect(find.text('Asal: Cabang Barat'), findsOneWidget);
+      expect(find.text('Kasir outlet lain'), findsNothing);
       expect(
         find.text(
           'Sambungkan internet untuk menambah atau mengubah data karyawan.',

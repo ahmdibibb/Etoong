@@ -86,23 +86,23 @@ List<TeamMember> _mergeUniqueTeam(List<List<TeamMember>> branchLists) {
         byKey[key] = member;
         continue;
       }
-      final branchIds = <String>[
-        ...existing.branchIds,
-        for (final id in member.branchIds)
-          if (!existing.branchIds.contains(id)) id,
-      ];
-      final branchNames = <String>[
-        ...existing.branchNames,
-        for (final name in member.branchNames)
-          if (!existing.branchNames.contains(name)) name,
-      ];
+      final branches = <String, String?>{
+        for (final id in {...existing.branchIds, ...member.branchIds}) id: null,
+        for (final row in [existing, member])
+          for (
+            var i = 0;
+            i < row.branchIds.length && i < row.branchNames.length;
+            i++
+          )
+            row.branchIds[i]: row.branchNames[i],
+      };
       byKey[key] = TeamMember(
         employeeId: existing.employeeId ?? member.employeeId,
         userId: existing.userId ?? member.userId,
         name: existing.name,
         role: existing.role,
-        branchNames: branchNames,
-        branchIds: branchIds,
+        branchNames: [for (final name in branches.values) name ?? 'Outlet'],
+        branchIds: branches.keys.toList(),
         isActive: existing.isActive || member.isActive,
         status: existing.status,
         isInternal: existing.isInternal,
@@ -178,7 +178,14 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
       return _mergeUniqueTeam(lists);
     }
     if (storeId == null || storeId.isEmpty) return const [];
-    return _withoutOwners(await service.listTeam(storeId));
+    return _withoutOwners(await service.listTeam(storeId))
+        .where(
+          (member) =>
+              member.homeStoreId == storeId ||
+              member.branchIds.contains(storeId) ||
+              (member.homeStoreId == null && member.branchIds.isEmpty),
+        )
+        .toList();
   }
 
   bool _readInPusat() {
