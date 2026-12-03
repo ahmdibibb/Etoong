@@ -609,6 +609,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
 
+    final sections = <Widget>[
+      if (inPusat) ...[
+        ?sectionProfilUsaha,
+        ?sectionTim,
+        ?sectionPerangkatPusat,
+      ] else ...[
+        ?sectionOperasionalToko,
+        ?sectionPerangkat,
+        ?sectionTim,
+      ],
+      sectionAkun,
+    ];
+
     return AppPage(
       title: !inPusat && outletName.isNotEmpty
           ? 'Pengaturan · $outletName'
@@ -617,71 +630,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Content Layout: Adaptive 2-Columns on Wide Tablet, 1 Column on Mobile / Narrow Tablet
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final leftSections = inPusat
-                  ? [sectionProfilUsaha, sectionTim]
-                  : [sectionOperasionalToko];
-              final rightSections = inPusat
-                  ? [sectionPerangkatPusat, sectionAkun]
-                  : [sectionPerangkat, sectionTim, sectionAkun];
-              final canUseTwoColumns =
-                  isTablet &&
-                  constraints.maxWidth >= 720 &&
-                  leftSections.any((section) => section != null);
-
-              if (canUseTwoColumns) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 11,
-                      child: _stackSections(leftSections),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      flex: 10,
-                      child: _stackSections(rightSections),
-                    ),
-                  ],
-                );
-              }
-
-              return _stackSections([
-                ...leftSections,
-                ...rightSections,
-              ]);
-            },
+          AppResponsiveGrid(
+            minTileWidth: isTablet ? 340 : 280,
+            spacing: 16,
+            maxColumns: isTablet ? 2 : 1,
+            children: sections,
           ),
 
           if (isOwner) ...[
             const SizedBox(height: 16),
-            ListTile(
-              minTileHeight: 48,
-              textColor: AppColors.errorText,
-              iconColor: AppColors.errorText,
-              leading: const Icon(Icons.logout_rounded),
-              title: const Text('Keluar'),
-              onTap: _leaving || token?.asData == null ? null : _leaveBusiness,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: ListTile(
+                minTileHeight: 48,
+                textColor: AppColors.errorText,
+                iconColor: AppColors.errorText,
+                leading: const Icon(Icons.logout_rounded),
+                title: const Text('Keluar'),
+                onTap: _leaving || token?.asData == null ? null : _leaveBusiness,
+              ),
             ),
           ],
           const SizedBox(height: 16),
         ],
       ),
-    );
-  }
-
-  Widget _stackSections(List<Widget?> sections) {
-    final visible = sections.whereType<Widget>().toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < visible.length; i++) ...[
-          if (i > 0) const SizedBox(height: 20),
-          visible[i],
-        ],
-      ],
     );
   }
 

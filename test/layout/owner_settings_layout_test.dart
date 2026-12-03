@@ -15,6 +15,7 @@ import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
+import 'package:etoong/screens/settings/widgets/setting_group_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +144,22 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(tester.takeException(), isNull);
+            if (size.shortestSide >= 600) {
+              // U2-3: tablet menampilkan grid 2 kolom dan kartu Akun & Sesi tidak melebar penuh sendirian.
+              final cards = find.byType(SettingGroupCard);
+              expect(cards, findsAtLeastNWidgets(2));
+              final firstRect = tester.getRect(cards.at(0));
+              final secondRect = tester.getRect(cards.at(1));
+              expect((firstRect.top - secondRect.top).abs(), lessThan(2));
+              final accountCard = find.ancestor(
+                of: find.text('AKUN & SESI'),
+                matching: find.byType(SettingGroupCard),
+              );
+              expect(
+                tester.getSize(accountCard).width,
+                lessThan(size.width * 0.6),
+              );
+            }
             if (size.shortestSide < 600) {
               _expectTarget(tester, find.byTooltip('Buka menu'));
             } else {
