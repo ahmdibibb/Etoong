@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -124,8 +124,16 @@ function record(patch) {
 }
 
 function credentials() {
-  const secret = process.env.H3R_QA_SECRET;
-  check(/^[A-Za-z0-9_-]{43}$/.test(secret ?? ''), 'Isi H3R_QA_SECRET di env proses.');
+  let secret = process.env.H3R_QA_SECRET ?? '';
+  if (!secret && process.env.LOCALAPPDATA) {
+    try {
+      secret = readFileSync(join(process.env.LOCALAPPDATA, 'Etoong', 'qa', 'h3r_qa_secret'), 'utf8').trim();
+    } catch {
+      secret = '';
+    }
+  }
+  check(/^[A-Za-z0-9_-]{43}$/.test(secret),
+    'Isi H3R_QA_SECRET atau %LOCALAPPDATA%\\Etoong\\qa\\h3r_qa_secret (32 byte base64url).');
   const derive = (label) => createHmac('sha256', Buffer.from(secret, 'base64url'))
     .update(`${project}:h3r_shared_register:${label}`).digest();
   for (let i = 0; ; i++) {
