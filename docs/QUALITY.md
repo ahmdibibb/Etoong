@@ -3116,5 +3116,31 @@ Matriks widget: Kategori Produk Pusat/outlet (18 kombinasi) serta Karyawan Pusat
 - Backup: `D:\Etoong-db-backups\20261203_232718`; SHA-256 `checksums.sha256`: `411B2972D320B723F628BDB75CE42CBDFE59E010D6A00F19B5A8F06BBE1D3F21`.
 - Dry-run dan push hanya memuat `20261208000000` (UI-4) lalu `20261209000000` (ISO-1). Setelah push: 48 versi lokal/hosted yang cocok, 43 tabel, 228 nama fungsi publik, 229 signature.
 - Rekonsiliasi: 40 kategori (36 asli + 2 salinan + 2 template), cocok per usaha. Seluruh 17 ID produk dan teks kategori asli masih sama; tidak ada ID kategori asli hilang, kategori tanpa outlet, ketidaksesuaian organisasi, atau produk memakai kategori outlet lain. Hash fixture QA Laci Bersama cocok dengan baseline.
-- **Gate ACL tidak lulus.** `update_branch_profile` punya satu overload sembilan argumen, dengan `EXECUTE` untuk `authenticated` dan `service_role` selain pemilik fungsi `postgres`. Tidak ada grant `PUBLIC` atau `anon`. Default privilege hosted menambahkan `service_role` saat fungsi dibuat dan UI-4 hanya mencabut `PUBLIC` serta `anon`. Pemeriksaan juga menemukan grant `service_role` lama pada `save_business_info`.
-- Karena gate ACL tertahan, smoke hosted (termasuk S4a–S4e), Build 9, install, dan push Git belum dijalankan. Perubahan ACL hosted memerlukan migrasi lanjutan yang disetujui PO.
+- **G0/H1 lulus (4 Desember 2026).** PO menerima grant `service_role` yang sudah ada. Dari 13 RPC yang diperiksa, semua dapat dipanggil `authenticated`, tidak ada akses `anon` atau grant `PUBLIC`, dan hanya `update_branch_profile` (satu overload, 9 argumen), `create_branch`, serta `save_business_info` yang juga memberi `EXECUTE` ke `service_role`. Ketiganya tetap menolak panggilan tanpa user. Katalog hosted memuat 109 dari 130 fungsi `SECURITY DEFINER` yang dapat dipanggil kedua role tersebut.
+- Pemeriksaan ulang: 48 migrasi lokal/hosted, 43 tabel, 228 nama fungsi (229 signature), 40 kategori, 17 produk, 0 produk atau kategori tanpa `store_id`, 0 ketidaksesuaian organisasi, dan 0 rujukan kategori lintas outlet. Trigger `sync_product_category` berstatus `O`.
+
+| RPC hosted | `anon` | `authenticated` | `service_role` |
+|---|:---:|:---:|:---:|
+| `update_branch_profile` | false | true | true |
+| `create_branch` | false | true | true |
+| `save_business_info` | false | true | true |
+| `apply_business_template` | false | true | false |
+| `list_product_category_usage` | false | true | false |
+| `list_team_members` | false | true | false |
+| `list_employee_branches` | false | true | false |
+| `assign_employee_branch` | false | true | false |
+| `copy_catalog` | false | true | false |
+| `create_product_category_v1` | false | true | false |
+| `rename_product_category_v1` | false | true | false |
+| `set_product_category_active_v1` | false | true | false |
+| `list_product_categories_v1` | false | true | false |
+
+#### H2: smoke dan regresi (4 Desember 2026)
+
+`test:hosted:branch-wizard-catalog-copy` berhenti pada preflight pukul 01:20 WIB (exit 1): `H3R_QA_SECRET` tidak tersedia di proses. Validasi ini terjadi sebelum inisialisasi fixture dan sebelum login; tidak ada residu dari eksekusi ini. Pemeriksaan baca-saja setelahnya mengonfirmasi hash QA Laci Bersama masih sama. Tidak ada pengulangan suite.
+
+`test:hosted:open-shifts-activity-log`, `test:hosted:employee-profile-details`, `test:hosted:employee-multi-branch-access`, dan `test:hosted:pk06a` belum dijalankan karena suite pertama gagal. `test:hosted:pk04a` ditunda karena di luar 07:00–23:30 WIB dan urutan suite tertahan. `pk06b` tidak dijalankan.
+
+Dua skrip hosted yang diubah lulus `node --check` (exit 0). Smoke salin katalog kini mengambil kategori fixture dari outlet tempat produk dibuat. Pembanding atribut masih memeriksa nama kategori, harga, status, SKU, barcode, dan atribut lain. Pemeriksaan `category_id` sekarang memastikan ID tujuan merujuk ke kategori outlet tujuan dengan nama yang cocok dan berbeda dari ID sumber. Asersi stok nol, sumber utuh, audit, otorisasi, replay, dan salin serentak tetap ada. Smoke shift/log mempertahankan S1–S3 dan menambah S4a–S4e: JSON dan penyimpanan wilayah, panggilan enam argumen, pengosongan, kode `22023`/`42501`, serta pemulihan wilayah fixture di `finally`. Hasil runtime dari asersi tersebut belum tersedia.
+
+Build 9, verifikasi `versionCode`/SHA-256 APK, instalasi, dan push Git menunggu H2. UAT belum dijalankan.

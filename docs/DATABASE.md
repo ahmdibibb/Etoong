@@ -728,7 +728,7 @@ Lihat [paket review Fase B](OWNER_MONITORING_LOGS_AND_SHIFT_REPORTS_DB_PUSH_REVI
 - Bila `p_set_region = FALSE` (termasuk panggilan 6 argumen klien lama), kolom `province` dan `city` lama dipertahankan.
 - Bila `p_set_region = TRUE`, `province` dan `city` dibersihkan dengan `btrim`, dibatasi maksimal 100 karakter, dan kota tanpa provinsi ditolak (`22023`), lalu disimpan (`NULL` menghapus wilayah) dan dikembalikan di JSON hasil tanpa mengubah hak akses, validasi jenis usaha, maupun log `branch.profile_updated`.
 - `private_assert_session_active()` dijalankan sebelum pemeriksaan peran. Sesi perangkat yang dicabut mendapat `42501`, termasuk bila pengguna adalah Pemilik. Paket ISO-1 menambah regresi PGlite untuk jalur ini tanpa mengubah migrasi UI-4.
-- Verifikasi hosted setelah deploy bersama ISO-1 menemukan satu overload sembilan argumen dan tidak ada grant `PUBLIC`/`anon`. Grant `service_role` masih tercatat karena default privilege schema hosted. Gate `authenticated`-saja belum lulus.
+- Verifikasi hosted setelah deploy bersama ISO-1 menemukan satu overload sembilan argumen. ACL-nya mengikuti keputusan G0 di bawah.
 
 ### ISO-1: kategori produk dan karyawan per outlet
 
@@ -738,9 +738,13 @@ Backfill berjalan dalam satu transaksi dan menjaga ID kategori asli serta teks `
 
 `create_branch`, `save_business_info`, dan perubahan jenis usaha memakai `apply_business_template` untuk outlet tujuan. `copy_catalog` memetakan nama ke kategori di tujuan dan membuat kategori yang belum ada dengan status dari sumber. RPC klien mempertahankan nama dan parameter. `list_product_category_usage()` mempertahankan lima kolom lama dan menambah `category_name` dan `category_is_active` untuk daftar per outlet. Pemeriksaan kategori di `list_stale_unverified_accounts` tetap berlaku karena `organization_id` dipertahankan. Laporan produk terlaris yang ada mengelompokkan `transaction_items.product_name`; laporan biaya memakai kategori pengeluaran, terpisah dari kategori produk.
 
-ACL hosted kategori dan karyawan yang diperbarui lulus pemeriksaan `authenticated`-saja. `save_business_info` tetap memakai grant lama, termasuk `service_role`; fungsi ini memanggil template melalui definisi yang sudah ada.
-
 `list_team_members` menampilkan outlet asal dan penugasan aktif. `list_employees_for_attendance` sudah memakai cakupan itu. `list_employee_branches` membatasi pembacaan non-Pemilik ke outlet aktif. `assign_employee_branch` hanya mengizinkan Pemilik (termasuk admin usaha) menambah penugasan lintas outlet baru; identitas, NIP, dan PIN tetap satu.
+
+#### ACL RPC klien (G0, 4 Desember 2026)
+
+Gate hosted: `authenticated` punya `EXECUTE`, `anon` tidak, dan tidak ada grant `PUBLIC`. PO menerima grant `service_role` yang sudah ada. Verifikasi menemukan grant tersebut pada `update_branch_profile` (9 argumen), `create_branch`, dan `save_business_info`. Grant ini tidak menambah akses bisnis tanpa user: dua RPC cabang menolak `auth.uid()` kosong, dan `save_business_info` melakukan pemeriksaan yang sama melalui `assert_business_owner()`. Ketiganya tetap memeriksa izin Pemilik. Sepuluh RPC kategori dan karyawan lainnya yang diperiksa hanya memberi `EXECUTE` kepada `authenticated` di antara role API. Di katalog hosted, 109 dari 130 fungsi `SECURITY DEFINER` yang bisa dieksekusi `authenticated` juga memberi `EXECUTE` ke `service_role`.
+
+UI-4 dan ISO-1 dipasang bersama dari satu backup; lihat [hasil hosted](QUALITY.md#hasil-hosted). Keputusan G0 tidak mengubah ACL atau migrasi yang sudah terpasang.
 
 ## Backup dan recovery
 
