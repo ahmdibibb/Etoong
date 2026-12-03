@@ -84,7 +84,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _leaving = false;
   bool _dirty = false;
   bool _confirmingDiscard = false;
-  final _detailKey = GlobalKey();
+  GlobalKey _detailKey = GlobalKey();
   String? _localItem;
 
   void _setDirty(bool dirty) {
@@ -117,7 +117,10 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       );
       if (discard != true || !mounted) return false;
-      _setDirty(false);
+      setState(() {
+        _dirty = false;
+        _detailKey = GlobalKey();
+      });
       FocusScope.of(context).unfocus();
       return true;
     } finally {

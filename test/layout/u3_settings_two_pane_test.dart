@@ -255,6 +255,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Buang menghapus draf meski konfirmasi Keluar dibatalkan', (
+    tester,
+  ) async {
+    await _pumpSettings(tester);
+    await tester.enterText(find.byType(TextFormField), 'Draf sebelum keluar');
+    await _tap(tester, find.widgetWithText(ListTile, 'Keluar'));
+    await _tap(tester, find.text('Buang'));
+    expect(find.text('Keluar Kasir'), findsOneWidget);
+    await _tap(tester, find.text('Batal'));
+    expect(find.text('Draf sebelum keluar'), findsNothing);
+    expect(find.text('Usaha Uji'), findsOneWidget);
+  });
+
   testWidgets(
     'Panel outlet memakai layar yang sama tanpa Scaffold dan membuang draft rekening',
     (tester) async {
