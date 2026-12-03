@@ -102,9 +102,24 @@ const rpc = (jwt, name, body) => request(`/rest/v1/rpc/${name}`, { jwt, body });
 const edge = (name, body, jwt) => request(`/functions/v1/${name}`, { jwt, body });
 
 function ok(response, label) {
-  const code = response.data?.code;
-  check(response.ok, `${label}: HTTP ${response.status}${/^[A-Z0-9]{5,8}$/.test(code ?? '') ? ` ${code}` : ''}.`);
-  return response.data;
+  const { data, status } = response;
+  if (response.ok) return data;
+
+  const prefix = `${label}: HTTP ${status}`;
+  if (typeof data?.code === 'string' && /^[A-Z0-9]{5,8}$/.test(data.code)) {
+    throw new SmokeError(`${prefix} ${data.code}.`);
+  }
+
+  const errorCode = [data?.error_code, data?.code].find((value) =>
+    typeof value === 'string' && /^(?!sb_)[a-z][a-z0-9_]{0,39}$/.test(value));
+  const rawMessage = [data?.msg, data?.message].find((value) => typeof value === 'string') ?? '';
+  const message = rawMessage
+    .replace(/\b(?:access[_ ]token|refresh[_ ]token|api[_ ]?key|password|pin|secret)\s*[:=]\s*["']?[^"'\s,;]+/gi, '[disamarkan]')
+    .replace(/\bbearer\s+[^\s,;"']+/gi, '[disamarkan]')
+    .replace(/[^\s<>"'(),;]+@[^\s<>"'(),;]+/g, '[email]')
+    .replace(/\b(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|sb_(?:secret|publishable)_[\w-]+|[\w-]{32,}|\d{6})\b/g, '[disamarkan]')
+    .replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 80);
+  throw new SmokeError(`${prefix}${errorCode ? ` ${errorCode}` : ''}.${message ? ` ${message}` : ''}`);
 }
 function denied(response, code, message, label) {
   check(!response.ok && response.data?.code === code && response.data?.message === message,
