@@ -721,6 +721,13 @@ Lihat [paket review `db push`](ROLE_WORKSPACES_DB_PUSH_REVIEW.md).
 
 Lihat [paket review Fase B](OWNER_MONITORING_LOGS_AND_SHIFT_REPORTS_DB_PUSH_REVIEW.md).
 
+### Pembaruan wilayah outlet pada `update_branch_profile` (UI-4 / U4-3, lokal)
+
+[`20261208000000_phase2_34_update_branch_region.sql`](../supabase/migrations/20261208000000_phase2_34_update_branch_region.sql) mengganti overload 6 argumen `update_branch_profile` dengan satu signature 9 argumen `(p_store_id, p_name, p_address, p_phone, p_business_type, p_inventory_enabled, p_province DEFAULT NULL, p_city DEFAULT NULL, p_set_region DEFAULT FALSE)` (`SECURITY DEFINER`, `search_path = pg_catalog, public`, `REVOKE ALL FROM PUBLIC, anon`, `GRANT EXECUTE TO authenticated`), tanpa menambah fungsi baru (tetap `229` pada snapshot fresh / `228` pada hosted):
+
+- Bila `p_set_region = FALSE` (termasuk panggilan 6 argumen klien lama), kolom `province` dan `city` lama dipertahankan.
+- Bila `p_set_region = TRUE`, `province` dan `city` dibersihkan dengan `btrim`, dibatasi maksimal 100 karakter, dan kota tanpa provinsi ditolak (`22023`), lalu disimpan (`NULL` menghapus wilayah) dan dikembalikan di JSON hasil tanpa mengubah hak akses, validasi jenis usaha, maupun log `branch.profile_updated`.
+
 ## Backup dan recovery
 
 - Backup tidak disimpan di repository.

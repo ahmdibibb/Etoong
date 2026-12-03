@@ -96,6 +96,7 @@ test('urutan migration sesuai dependency yang terverifikasi', async () => {
     '20261205000000_phase2_31_activity_log_overview.sql',
     '20261206000000_phase2_32_owner_off_outlet_devices_and_business_overview.sql',
     '20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql',
+    '20261208000000_phase2_34_update_branch_region.sql',
   ];
   assert.deepEqual(files, expected);
 
