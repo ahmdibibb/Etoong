@@ -3137,10 +3137,29 @@ Matriks widget: Kategori Produk Pusat/outlet (18 kombinasi) serta Karyawan Pusat
 
 #### H2: smoke dan regresi (4 Desember 2026)
 
-`test:hosted:branch-wizard-catalog-copy` berhenti pada preflight pukul 01:20 WIB (exit 1): `H3R_QA_SECRET` tidak tersedia di proses. Validasi ini terjadi sebelum inisialisasi fixture dan sebelum login; tidak ada residu dari eksekusi ini. Pemeriksaan baca-saja setelahnya mengonfirmasi hash QA Laci Bersama masih sama. Tidak ada pengulangan suite.
+Preflight pertama berhenti karena berkas kredensial QA belum dimuat ke environment. Setelah fallback berkas ditambahkan (`7a54432`), percobaan berikutnya mendapat HTTP 401 sebelum login: runner PowerShell memperlakukan array keluaran CLI sebagai satu objek dan menggabungkan nilai semua entri di header `apikey`. Uji baca-saja membuktikan header gabungan ditolak (401) dan entri `anon` tunggal diterima (200). Runner memisahkan entri dan hanya memakai kunci anon yang lolos HTTP 200. Diagnostik Auth/gateway yang telah disaring dicakup 5 tes offline (`b91d5e8`). Tidak ada perubahan pada akun hosted.
 
-`test:hosted:open-shifts-activity-log`, `test:hosted:employee-profile-details`, `test:hosted:employee-multi-branch-access`, dan `test:hosted:pk06a` belum dijalankan karena suite pertama gagal. `test:hosted:pk04a` ditunda karena di luar 07:00–23:30 WIB dan urutan suite tertahan. `pk06b` tidak dijalankan.
+| Suite | Hasil | Cleanup dan yang dilewati |
+|---|---|---|
+| `test:hosted:branch-wizard-catalog-copy` | Exit 0; 8 butir PASS (a–h) | 15 penghitung residu nol; Pemilik dipulihkan. Skenario lintas usaha oleh dua Pemilik dilewati karena fixture tidak tersedia; tercakup PGlite. |
+| `test:hosted:open-shifts-activity-log` | Exit 0; 16 butir PASS, termasuk S1–S3 dan S4a–S4e | Wilayah fixture dipulihkan, 13 penghitung residu nol. Bucket IP tanpa IP eksplisit kedaluwarsa otomatis. Shift dari hari sebelumnya dicakup PGlite, signup WhatsApp publik dilewati. |
+| `test:hosted:employee-profile-details` | Exit 0; 9 butir PASS (a–i) | 13 penghitung residu nol, termasuk bucket baru. |
+| `test:hosted:employee-multi-branch-access` | Exit 0; 9 butir PASS (a–g, g2, h) | 10 penghitung cleanup nol; tidak ada kategori atau bucket baru tersisa. Suite melaporkan 38 entri audit tersisa di cabang A. g2: 5/5 putaran `200/200`, tanpa sesi yatim atau HTTP 429/500/`40P01`; deadlock lama tetap backlog. |
+| `test:hosted:pk06a` | Exit 0; 9/9 | Seluruh penghitung baseline suite identik sebelum/sesudah. |
+| `test:hosted:pk04a` | Ditunda | Cek waktu 01:56 WIB, di luar 07:00–23:30. Tidak ada fixture. |
 
-Dua skrip hosted yang diubah lulus `node --check` (exit 0). Smoke salin katalog kini mengambil kategori fixture dari outlet tempat produk dibuat. Pembanding atribut masih memeriksa nama kategori, harga, status, SKU, barcode, dan atribut lain. Pemeriksaan `category_id` sekarang memastikan ID tujuan merujuk ke kategori outlet tujuan dengan nama yang cocok dan berbeda dari ID sumber. Asersi stok nol, sumber utuh, audit, otorisasi, replay, dan salin serentak tetap ada. Smoke shift/log mempertahankan S1–S3 dan menambah S4a–S4e: JSON dan penyimpanan wilayah, panggilan enam argumen, pengosongan, kode `22023`/`42501`, serta pemulihan wilayah fixture di `finally`. Hasil runtime dari asersi tersebut belum tersedia.
+`pk06b` tidak dijalankan. Verifikasi baca-saja setelah H2 mengonfirmasi 40 kategori, 17 produk, seluruh ID dan cermin teks produk utuh, serta baseline operasional QA Laci Bersama cocok (profil outlet, kategori, produk, laci, shift, transaksi).
 
-Build 9, verifikasi `versionCode`/SHA-256 APK, instalasi, dan push Git menunggu H2. UAT belum dijalankan.
+Dua skrip hosted yang diubah lulus `node --check` (exit 0) dan verifikasi runtime. Smoke salin katalog mengambil kategori fixture dari outlet tempat produk dibuat. Pembanding atribut tetap memeriksa nama kategori, harga, status, SKU, barcode, dan atribut lain. Asersi `category_id` memeriksa ID tujuan dengan nama yang cocok dan menolak ID sumber di tujuan. Asersi stok nol, sumber utuh, audit, otorisasi, replay, dan salin serentak tetap ada. Smoke shift/log mempertahankan S1–S3 dan menambah S4a–S4e: JSON dan penyimpanan wilayah, panggilan enam argumen, pengosongan, kode `22023`/`42501`, serta pemulihan wilayah fixture di `finally`.
+
+#### Build 9 (4 Desember 2026)
+
+HEAD sumber `b91d5e8`, dibangun dari worktree bersih dengan `--build-number=9`. Ketiga APK ditandatangani sertifikat SHA-256 `001dd61d86fc207ad316ba0e60e69a524e4d8a0f1ac26ee6142be4e3469ed92e`.
+
+| ABI | versionCode | SHA-256 APK |
+|---|---:|---|
+| `arm64-v8a` | 2009 | `2ce9fa290d2141e8454a9e05eb0ee448c565cca7981fb40ed5b29dd63baa74d3` |
+| `armeabi-v7a` | 1009 | `d9fa5de83b86ba7808db1c16790af3d80f1a0f1c78f10d83dd45e33b17b24604` |
+| `x86_64` | 4009 | `8b19c93ba95ba990da2bb83671360e437513b60b65d28de386dee9f30985101e` |
+
+`aapt` dan `apksigner` exit 0 untuk ketiga APK. Selisih jam emulator 1 detik. `adb install -r` berhasil: Xiaomi `EMBUOBWW8DHYVWCY` versionCode 2009 dan `emulator-5554` versionCode 4009, dikonfirmasi `dumpsys package`. UAT perangkat belum.
