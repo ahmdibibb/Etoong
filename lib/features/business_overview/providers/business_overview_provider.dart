@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../config/permissions.dart';
 import '../../../models/financial_report.dart';
@@ -50,3 +51,39 @@ final businessActivityPreviewProvider = FutureProvider<List<ActivityLogEntry>>((
   if (ref.watch(isOfflineProvider)) return const [];
   return ref.watch(activityLogRepositoryProvider).fetchActivityLog(limit: 5);
 });
+
+/// Penanda penutupan kartu "Langkah awal perangkat & tim" per akun di SharedPreferences.
+class BusinessOnboardingDismissedNotifier extends AsyncNotifier<bool> {
+  static String storageKey(String userId) =>
+      'business_onboarding_dismissed_$userId';
+
+  @override
+  Future<bool> build() async {
+    ref.watch(authEpochProvider);
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId == null || userId.isEmpty) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(storageKey(userId)) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> dismiss() async {
+    final userId = ref.read(currentUserIdProvider);
+    state = const AsyncData(true);
+    if (userId == null || userId.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(storageKey(userId), true);
+    } catch (_) {
+      // Penutupan sesi tetap berlaku meski penyimpanan lokal tidak tersedia.
+    }
+  }
+}
+
+final businessOnboardingDismissedProvider =
+    AsyncNotifierProvider<BusinessOnboardingDismissedNotifier, bool>(
+      BusinessOnboardingDismissedNotifier.new,
+    );

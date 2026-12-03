@@ -15,9 +15,11 @@ import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
+import '../../../widgets/anchored_select.dart';
 import '../../../widgets/app_page.dart';
 import '../../../widgets/signed_sales_chart_scale.dart';
 import '../../activity_log/models/activity_log_entry.dart';
+import '../../devices/providers/device_providers.dart';
 import '../../devices/widgets/make_cashier_device_action.dart';
 import '../../employees/models/team_member.dart';
 import '../../employees/providers/team_providers.dart';
@@ -174,6 +176,16 @@ class _BusinessOverviewScreenState
   }) {
     final totals = overview.totals;
     final hasEmployees = hasEligibleOutletEmployee(team);
+    final devicesAsync = ref.watch(registeredDevicesProvider);
+    final tokenAsync = ref.watch(deviceTokenProvider);
+    final hasRegisteredDevice =
+        devicesAsync.asData?.value.isNotEmpty == true ||
+        tokenAsync.asData?.value != null;
+    final allOnboardingDone = hasEmployees && hasRegisteredDevice;
+    final dismissed =
+        ref.watch(businessOnboardingDismissedProvider).asData?.value ?? false;
+    final showOnboarding = !allOnboardingDone && !dismissed;
+
     final today = DateRange.startOfDay(
       DateRange.toJakarta(overview.generatedAt),
     );
@@ -188,23 +200,54 @@ class _BusinessOverviewScreenState
       trend: true,
     ));
 
+    final trendCard = _SalesTrendCard(
+      report: ref.watch(trend),
+      period: _trendPeriod,
+      today: today,
+      onChanged: (period) => setState(() => _trendPeriod = period),
+      onRetry: () => ref.invalidate(trend),
+    );
+    final activityCard = _ActivityPreviewSection(
+      activityAsync: activityAsync,
+      onSeeAll: () => GoRouter.maybeOf(context)?.go('/activity-log'),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: _PeriodPicker(
-            key: const ValueKey('business-kpi-period'),
-            label: 'Periode penjualan dan transaksi',
-            period: _kpiPeriod,
-            onChanged: (period) => setState(() => _kpiPeriod = period),
-          ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text(
+              'Ringkasan Kinerja',
+              style: GoogleFonts.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 200),
+              child: _PeriodPicker(
+                key: const ValueKey('business-kpi-period'),
+                label: 'Periode penjualan dan transaksi',
+                period: _kpiPeriod,
+                onChanged: (period) => setState(() => _kpiPeriod = period),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         _KpiGrid(totals: totals, sales: ref.watch(kpis).asData?.value.totals),
         if (ref.watch(kpis).isLoading)
-          const LinearProgressIndicator(
-            semanticsLabel: 'Memuat penjualan dan transaksi',
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: LinearProgressIndicator(
+              semanticsLabel: 'Memuat penjualan dan transaksi',
+            ),
           ),
         if (ref.watch(kpis).hasError)
           Align(
@@ -215,23 +258,21 @@ class _BusinessOverviewScreenState
               child: const Text('Coba lagi memuat penjualan dan transaksi'),
             ),
           ),
-        const SizedBox(height: 16),
-        _OnboardingChecklistCard(
-          hasEmployees: hasEmployees,
-          onAddEmployee: () =>
-              GoRouter.maybeOf(context)?.push('/settings/karyawan'),
-          onOpenPairing: () =>
-              GoRouter.maybeOf(context)?.push('/settings/perangkat'),
-          onMakeCashier: () => startMakeCashierDeviceFlow(context, ref),
-        ),
-        const SizedBox(height: 16),
-        _SalesTrendCard(
-          report: ref.watch(trend),
-          period: _trendPeriod,
-          today: today,
-          onChanged: (period) => setState(() => _trendPeriod = period),
-          onRetry: () => ref.invalidate(trend),
-        ),
+        if (showOnboarding) ...[
+          const SizedBox(height: 16),
+          _OnboardingChecklistCard(
+            hasEmployees: hasEmployees,
+            hasRegisteredDevice: hasRegisteredDevice,
+            onDismiss: () => ref
+                .read(businessOnboardingDismissedProvider.notifier)
+                .dismiss(),
+            onAddEmployee: () =>
+                GoRouter.maybeOf(context)?.push('/settings/karyawan'),
+            onOpenPairing: () =>
+                GoRouter.maybeOf(context)?.push('/settings/perangkat'),
+            onMakeCashier: () => startMakeCashierDeviceFlow(context, ref),
+          ),
+        ],
         const SizedBox(height: 20),
         Text(
           'Daftar Outlet (${overview.stores.length})',
@@ -241,7 +282,7 @@ class _BusinessOverviewScreenState
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         if (overview.stores.isEmpty)
           const _SectionCard(
             child: Text(
@@ -256,9 +297,28 @@ class _BusinessOverviewScreenState
             onEnterOutlet: _enterOutlet,
           ),
         const SizedBox(height: 20),
-        _ActivityPreviewSection(
-          activityAsync: activityAsync,
-          onSeeAll: () => GoRouter.maybeOf(context)?.go('/activity-log'),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            if (constraints.maxWidth >= 700 && scale < 1.5) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 2, child: trendCard),
+                  const SizedBox(width: 16),
+                  Expanded(flex: 1, child: activityCard),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                trendCard,
+                const SizedBox(height: 16),
+                activityCard,
+              ],
+            );
+          },
         ),
       ],
     );
@@ -362,6 +422,13 @@ class _SectionCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: child,
     );
@@ -423,8 +490,8 @@ class _KpiGrid extends StatelessWidget {
     ];
 
     return AppResponsiveGrid(
-      minTileWidth: 155,
-      spacing: 12,
+      minTileWidth: context.isTablet ? 180 : 140,
+      spacing: 16,
       maxColumns: 4,
       children: [
         for (final item in cards) _KpiCard(item: item),
@@ -459,13 +526,20 @@ class _KpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: item.highlightWarning ? AppColors.warningSurface : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: item.highlightWarning ? AppColors.warning : AppColors.border,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,12 +588,16 @@ class _KpiCard extends StatelessWidget {
 class _OnboardingChecklistCard extends StatelessWidget {
   const _OnboardingChecklistCard({
     required this.hasEmployees,
+    required this.hasRegisteredDevice,
+    required this.onDismiss,
     required this.onAddEmployee,
     required this.onOpenPairing,
     required this.onMakeCashier,
   });
 
   final bool hasEmployees;
+  final bool hasRegisteredDevice;
+  final VoidCallback onDismiss;
   final VoidCallback onAddEmployee;
   final VoidCallback onOpenPairing;
   final VoidCallback onMakeCashier;
@@ -530,21 +608,40 @@ class _OnboardingChecklistCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Langkah awal perangkat & tim',
-            style: GoogleFonts.inter(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Langkah awal perangkat & tim',
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'HP ini memantau usaha. Siapkan tim dan perangkat outlet.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tutup panduan',
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onDismiss,
+                icon: const Icon(Icons.close_rounded, size: 20),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'HP ini berfungsi sebagai pemantau usaha. Pasang perangkat outlet '
-            'ketika karyawan siap.',
-            style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           _ChecklistRow(
             icon: hasEmployees
                 ? Icons.check_circle_rounded
@@ -554,15 +651,20 @@ class _OnboardingChecklistCard extends StatelessWidget {
             actionLabel: hasEmployees ? 'Kelola tim' : 'Tambah karyawan',
             onPressed: onAddEmployee,
           ),
-          const Divider(height: 12, color: AppColors.border),
+          const Divider(height: 8, color: AppColors.border),
           _ChecklistRow(
-            icon: Icons.qr_code_2_outlined,
-            iconColor: AppColors.accent,
-            title: 'Pasang tablet outlet dengan kode pasang',
+            icon: hasRegisteredDevice
+                ? Icons.check_circle_rounded
+                : Icons.qr_code_2_outlined,
+            iconColor:
+                hasRegisteredDevice ? AppColors.success : AppColors.accent,
+            title: hasRegisteredDevice
+                ? 'Perangkat tablet outlet sudah terpasang'
+                : 'Pasang tablet outlet dengan kode pasang',
             actionLabel: 'Kode pasang',
             onPressed: onOpenPairing,
           ),
-          const Divider(height: 12, color: AppColors.border),
+          const Divider(height: 8, color: AppColors.border),
           _ChecklistRow(
             icon: Icons.point_of_sale_outlined,
             iconColor: AppColors.textSecondary,
@@ -662,15 +764,14 @@ class _PeriodPicker extends StatelessWidget {
     }
     return Semantics(
       label: label,
-      child: DropdownButton<BusinessPeriod>(
+      child: AnchoredSelect<BusinessPeriod>(
+        label: '',
         value: period,
-        onChanged: (value) {
-          if (value != null) onChanged(value);
-        },
-        items: [
+        options: [
           for (final choice in BusinessPeriod.values)
-            DropdownMenuItem(value: choice, child: Text(choice.label)),
+            AnchoredSelectOption(value: choice, label: choice.label),
         ],
+        onChanged: onChanged,
       ),
     );
   }
@@ -695,27 +796,33 @@ class _SalesTrendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SectionCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  'Tren Penjualan Bersih',
-                  style: GoogleFonts.inter(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+              Text(
+                'Tren Penjualan Bersih',
+                style: GoogleFonts.inter(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(width: 8),
-              _PeriodPicker(
-                key: const ValueKey('business-trend-period'),
-                label: 'Periode tren penjualan',
-                period: period,
-                useButtons: context.isTablet,
-                onChanged: onChanged,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: context.isTablet ? 340 : 185,
+                ),
+                child: _PeriodPicker(
+                  key: const ValueKey('business-trend-period'),
+                  label: 'Periode tren penjualan',
+                  period: period,
+                  useButtons: context.isTablet,
+                  onChanged: onChanged,
+                ),
               ),
             ],
           ),
@@ -890,8 +997,8 @@ class _StoreListGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppResponsiveGrid(
-      minTileWidth: context.isTablet ? 280 : 155,
-      spacing: 12,
+      minTileWidth: context.isTablet ? 280 : 140,
+      spacing: 16,
       maxColumns: 3,
       children: [
         for (final store in stores)
@@ -937,7 +1044,7 @@ class _StoreOverviewCard extends StatelessWidget {
                 child: Text(
                   store.name,
                   style: GoogleFonts.inter(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -1047,7 +1154,7 @@ class _ActivityPreviewSection extends StatelessWidget {
                 child: Text(
                   'Log aktivitas terbaru',
                   style: GoogleFonts.inter(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
