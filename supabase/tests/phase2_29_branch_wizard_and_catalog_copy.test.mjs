@@ -400,7 +400,11 @@ test('copy_catalog: salin lengkap (aktif & nonaktif), stok 0 tanpa stock_movemen
   );
 
   const kopi = copiedRows.find((r) => r.name === 'Kopi Susu');
-  assert.equal(kopi.category_id, catCoffee.id);
+  const { rows: destinationCategories } = await db.query(
+    'SELECT id, name, is_active FROM public.product_categories WHERE store_id = $1', [target.id],
+  );
+  assert.notEqual(kopi.category_id, catCoffee.id);
+  assert.equal(kopi.category_id, destinationCategories.find((row) => row.name === 'Kopi Spesial').id);
   assert.equal(kopi.category, 'Kopi Spesial');
   assert.equal(kopi.price, 18000);
   assert.equal(kopi.purchase_price, 9000);
@@ -415,7 +419,9 @@ test('copy_catalog: salin lengkap (aktif & nonaktif), stok 0 tanpa stock_movemen
 
   const archived = copiedRows.find((r) => r.name === 'Menu Lama Nonaktif');
   assert.equal(archived.is_active, false);
-  assert.equal(archived.category_id, catArchived.id);
+  assert.notEqual(archived.category_id, catArchived.id);
+  assert.equal(archived.category_id, destinationCategories.find((row) => row.name === 'Kategori Arsip').id);
+  assert.equal(destinationCategories.find((row) => row.id === archived.category_id).is_active, false);
   assert.equal(archived.current_stock, 0);
   assert.equal(archived.image_url, 'https://cdn.example.com/arsip.png');
 

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { initRunState, readRunState, recordRunState } from './hosted_run_state.mjs';
 
 const project = 'yxqfxlcduvbfbfyrpvbg';
-const version = '20261203000000';
+const version = '20261209000000';
 const suite = 'branch-wizard-catalog-copy';
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const [mode, ...extraArgs] = process.argv.slice(2);
@@ -223,10 +223,10 @@ async function exercise(qa, state) {
   });
   const switchBranch = async (id) =>
     ok(await rpc(owner, 'switch_active_branch', { p_store_id: uuid(id) }), 'pilih cabang QA');
-  const category = cli(`SELECT id, name FROM public.product_categories
-    WHERE organization_id='${fixture.org}' AND is_active ORDER BY id LIMIT 1`)[0];
-  check(category, 'Kategori aktif fixture QA tidak tersedia.');
   const seed = async (id, store, index, { isActive = true, stock = 0, service = false } = {}) => {
+    const category = cli(`SELECT id, name FROM public.product_categories
+      WHERE store_id='${uuid(store)}' AND is_active ORDER BY id LIMIT 1`)[0];
+    check(category, 'Kategori aktif outlet fixture tidak tersedia.');
     const name = `${prefixOf(runId)} Produk ${index}`;
     const code = `${runId}-${index}`;
     ok(await request('/rest/v1/products', { jwt: owner, body: {
@@ -332,13 +332,16 @@ async function exercise(qa, state) {
     check(seedCount === 3 && source.some((row) => row.current_stock === 6), 'Produk fixture sumber tidak lengkap.');
     same(ok(await copy(sourceStore, target), 'copy_catalog target'),
       { ok: true, copied: seedCount, already_copied: false }, 'Jumlah salinan pertama keliru.');
-    const comparable = (rows) => rows.map(({ row_hash, current_stock, id, created_by, ...row }) => row)
+    const comparable = (rows) => rows.map(({ row_hash, current_stock, id, created_by, category_id, ...row }) => row)
       .map((row) => JSON.stringify(row)).sort();
     const copied = productRows(target);
     same(comparable(copied), comparable(source), 'Harga, status, kategori, SKU, barcode, atau track_stock berubah.');
     const sourceIds = new Set(source.map((row) => row.id));
     check(copied.every((row) => row.current_stock === 0 && row.created_by === fixture.owner && !sourceIds.has(row.id)),
       'Stok, ID atau pembuat produk salinan tidak cocok.');
+    const categories = cli(`SELECT id, name FROM public.product_categories WHERE store_id='${target}'`);
+    check(copied.every((row) => categories.some((c) => c.id === row.category_id && c.name === row.category) &&
+      !source.some((p) => p.category_id === row.category_id)), 'Produk salinan harus memakai kategori outlet tujuan.');
     const [movements] = cli(`SELECT count(*)::int AS count FROM public.stock_movements WHERE store_id='${target}'`);
     check(movements.count === 0, 'Salinan membuat mutasi stok.');
     same(productRows(sourceStore), source, 'Baris katalog sumber berubah.');

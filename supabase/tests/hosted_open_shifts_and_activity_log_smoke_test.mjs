@@ -13,7 +13,7 @@ import { initRunState, readRunState, recordRunState } from './hosted_run_state.m
 
 const project = 'yxqfxlcduvbfbfyrpvbg';
 const suite = 'open-shifts-activity-log';
-const requiredMigrations = ['20261204000000', '20261205000000', '20261206000000', '20261207000000'];
+const requiredMigrations = ['20261204000000', '20261205000000', '20261206000000', '20261207000000', '20261208000000', '20261209000000'];
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 if (process.env.SUPABASE_PROJECT_REF && process.env.SUPABASE_PROJECT_REF !== project) {
@@ -402,6 +402,57 @@ async function exercise(qa, anon, state) {
   }
   await setBranchBActive(true);
   console.log(`PASS ${step} (aktif/nonaktif, kota/provinsi, Manajer/Kasir ditolak 42501)`);
+
+  const [originalRegion] = cli(`SELECT province, city FROM public.stores WHERE id='${branchA}'`);
+  const legacyProfile = {
+    p_store_id: branchA,
+    p_name: `${prefixOf(runId)} ${branchLabels[0]}`,
+    p_address: 'Jalan Uji',
+    p_phone: '081200000000',
+    p_business_type: 'other',
+    p_inventory_enabled: fixture.inventory_enabled,
+  };
+  const updateRegion = (jwt, patch = {}) => rpc(jwt, 'update_branch_profile', { ...legacyProfile, ...patch });
+  const storedRegion = () => cli(`SELECT province, city FROM public.stores WHERE id='${branchA}'`)[0];
+  const verifyRegion = (result, expected) => {
+    same({ province: result.province, city: result.city }, expected, 'JSON wilayah tidak cocok.');
+    same(storedRegion(), expected, 'Wilayah yang tersimpan tidak cocok.');
+  };
+  try {
+    step = 'S4a. Pemilik menyimpan wilayah';
+    const edited = { province: 'Jawa Timur', city: 'Surabaya' };
+    verifyRegion(ok(await updateRegion(owner, {
+      p_province: edited.province, p_city: edited.city, p_set_region: true,
+    }), step), edited);
+    console.log(`PASS ${step}`);
+
+    step = 'S4b. klien lama mempertahankan wilayah';
+    verifyRegion(ok(await updateRegion(owner), step), edited);
+    console.log(`PASS ${step}`);
+
+    step = 'S4c. Pemilik menghapus wilayah';
+    const clear = { p_province: null, p_city: null, p_set_region: true };
+    verifyRegion(ok(await updateRegion(owner, clear), step), { province: null, city: null });
+    console.log(`PASS ${step}`);
+
+    step = 'S4d. kota tanpa provinsi ditolak';
+    const invalid = await updateRegion(owner, { ...clear, p_city: edited.city });
+    check(!invalid.ok && invalid.data?.code === '22023', 'Wilayah tanpa provinsi harus ditolak 22023.');
+    console.log(`PASS ${step}`);
+
+    step = 'S4e. Manajer dan Kasir tidak boleh mengubah wilayah';
+    for (const jwt of [manager, cashier]) {
+      const denied = await updateRegion(jwt, clear);
+      check(!denied.ok && denied.data?.code === '42501', 'Peran non-Pemilik harus ditolak 42501.');
+    }
+    console.log(`PASS ${step}`);
+  } finally {
+    const restored = ok(await updateRegion(owner, {
+      p_province: originalRegion.province, p_city: originalRegion.city, p_set_region: true,
+    }), 'pulihkan wilayah outlet fixture');
+    verifyRegion(restored, originalRegion);
+    console.log('PASS S4 cleanup wilayah fixture');
+  }
 
   step = 'fixture shift';
   const regA2 = uuid(ok(await rpc(owner, 'create_register', { p_code: 'REG-02', p_name: 'Laci Dua QA' }), 'create_register REG-02').id);

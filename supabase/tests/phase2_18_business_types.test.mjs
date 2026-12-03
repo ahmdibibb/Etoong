@@ -572,9 +572,9 @@ test('PK-05 T23: kategori buatan pemilik tidak tertimpa template', async () => {
   const ids = await onboardingStore(db, '92');
   const org = await orgOf(db, ids.store);
   await db.query(
-    `INSERT INTO public.product_categories (organization_id, name)
-     VALUES ($1, 'Kopi Spesial');`,
-    [org],
+    `INSERT INTO public.product_categories (organization_id, store_id, name)
+     VALUES ($1, $2, 'Kopi Spesial');`,
+    [org, ids.store],
   );
   await db.query(
     `INSERT INTO public.expense_categories (store_id, name)
@@ -686,9 +686,9 @@ test('PK-05 T30: apply_business_template idempoten dan tidak menghapus kategori'
   await saveInfo(db);
   const org = await orgOf(db, ids.store);
   await db.query(
-    `INSERT INTO public.product_categories (organization_id, name)
-     VALUES ($1, 'Kategori Lama');`,
-    [org],
+    `INSERT INTO public.product_categories (organization_id, store_id, name)
+     VALUES ($1, $2, 'Kategori Lama');`,
+    [org, ids.store],
   );
   const again = (
     await db.query(`SELECT public.apply_business_template(NULL) AS payload;`)
@@ -1070,7 +1070,9 @@ test('PK-05 T48: hapus auth.users kandidat signup beserta bootstrap tanpa tertah
 });
 
 test('PK-05 T49: migration memetakan lima nilai stores yang sudah ada', async () => {
-  const { db } = await createPhase2Database({ skipFiles: [PK05_MIGRATION] });
+  const { db } = await createPhase2Database({
+    skipFiles: [PK05_MIGRATION, '20261209000000_phase2_35_outlet_isolation.sql'],
+  });
   const cases = Object.entries(LEGACY_TO_CANONICAL);
   const storeIds = [];
   for (const [index, [legacy]] of cases.entries()) {

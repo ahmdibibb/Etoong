@@ -1091,7 +1091,7 @@ test('review H6a: keanggotaan cabang disinkronkan dengan penugasan aktif saat pi
   assert.deepEqual(sm.rows, [{ role: 'cashier', is_active: true }]);
 });
 
-test('review PK06b: Manajer hanya dapat memilih cabang tujuan tempat ia berizin', async () => {
+test('ISO-1: hanya Pemilik dapat menambah penugasan walau Manajer mengelola kedua outlet', async () => {
   const { db } = await createDb();
   const { ids, other } = await seedAccessBranches(db);
   await actAs(db, ids.manager);
@@ -1107,6 +1107,12 @@ test('review PK06b: Manajer hanya dapat memilih cabang tujuan tempat ia berizin'
     [other.store, ids.manager],
   );
   await db.exec('SET ROLE authenticated');
+  const denied = await expectError(update);
+  assert.equal(denied.code, '42501');
+  assert.match(denied.message, /Hanya Pemilik yang dapat menambah penugasan outlet/);
+  await actAs(db, ids.owner);
+  assert.deepEqual((await update()).rows[0].result.branch_ids.sort(), [ids.store, other.store].sort());
+  await actAs(db, ids.manager);
   assert.deepEqual((await update()).rows[0].result.branch_ids.sort(), [ids.store, other.store].sort());
 });
 

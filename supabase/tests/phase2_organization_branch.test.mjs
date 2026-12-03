@@ -189,7 +189,7 @@ test('Phase 2 membership: Kasir lintas cabang diperbolehkan (D15/H6a) dan backfi
   // migration lama sesudahnya memang ditolak PostgreSQL. Replay diuji pada
   // database sebelum PK-05 supaya kontrak aslinya tetap terbukti.
   const { db } = await createPhase2Database({
-    skipFiles: ['20261122000000_phase2_18_business_types.sql'],
+    skipFiles: ['20261122000000_phase2_18_business_types.sql', '20261209000000_phase2_35_outlet_isolation.sql'],
   });
   const a = await seedStore(db, { suffix: '51' });
   const b = await seedStore(db, { suffix: '52' });

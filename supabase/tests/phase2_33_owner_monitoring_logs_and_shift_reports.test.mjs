@@ -157,6 +157,10 @@ test('M5: category usage includes empty categories and uncategorized counts only
   const s = await seedStore(db, { suffix: 'd6' });
   const second = await branch(s.store);
   const { rows: [category] } = await db.query(`SELECT category_id FROM public.products WHERE id = $1`, [s.productTracked]);
+  const { rows: [empty] } = await db.query(`
+    INSERT INTO public.product_categories (store_id, organization_id, name)
+    SELECT id, organization_id, 'Kosong' FROM public.stores WHERE id = $1 RETURNING id
+  `, [second]);
   await db.query(`UPDATE public.products SET is_active = false WHERE id = $1`, [s.productTracked]);
   await db.exec('ALTER TABLE public.products DISABLE TRIGGER sync_product_category');
   try {
@@ -170,7 +174,8 @@ test('M5: category usage includes empty categories and uncategorized counts only
     const counts = (store, id) => rows.filter(r => r.store_id === store && r.category_id === id)
       .map(r => [Number(r.active_product_count), Number(r.total_product_count)]);
     assert.deepEqual(counts(s.store, category.category_id), [[3, 4]]);
-    assert.deepEqual(counts(second, category.category_id), [[0, 0]]);
+    assert.deepEqual(counts(second, category.category_id), []);
+    assert.deepEqual(counts(second, empty.id), [[0, 0]]);
     assert.deepEqual(counts(second, null), [[1, 1]]);
   });
   await asUser(s.manager, async () => {

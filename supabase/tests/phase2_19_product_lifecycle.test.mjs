@@ -106,17 +106,17 @@ test('PK-08 kategori: setiap mutasi memakai izin efektif, tenant dan audit', asy
   assert.ok(logs.every(({ detail }) => detail.organization_id && detail.product_count === 0 && detail.branch_count === 0));
 });
 
-test('PK-08 rename lintas cabang memperbarui cermin tanpa harga, stok atau audit harga', async (t) => {
+test('PK-08 rename memperbarui cermin outlet saja tanpa harga, stok atau audit harga', async (t) => {
   const { db, ids } = await setup(t);
   const [{ organization_id: org }] = await query(db, 'SELECT organization_id FROM stores WHERE id=$1', [ids.store]);
   const branch = crypto.randomUUID();
   await db.query('INSERT INTO stores (id, name, owner_id, organization_id) VALUES ($1,$2,$3,$4)', [branch, 'qa_pk08_cabang', ids.owner, org]);
-  await product(db, ids, { store: branch });
-  const [{ id: category }] = await query(db, 'SELECT id FROM product_categories WHERE organization_id=$1 AND name=$2', [org, 'Umum']);
+  const otherProduct = await product(db, ids, { store: branch });
+  const [{ id: category }] = await query(db, 'SELECT id FROM product_categories WHERE store_id=$1 AND name=$2', [ids.store, 'Umum']);
   const invariant = () => query(db, `SELECT id, category_id, price, purchase_price, current_stock
     FROM products WHERE category_id=$1 ORDER BY id`, [category]);
   const before = await invariant();
-  assert.equal(before.length, 5);
+  assert.equal(before.length, 4);
   const counts = async () => query(db, `SELECT
     (SELECT count(*) FROM stock_movements) AS stock,
     (SELECT count(*) FROM store_activity_log WHERE action='product.price_changed') AS prices`);
@@ -134,10 +134,15 @@ test('PK-08 rename lintas cabang memperbarui cermin tanpa harga, stok atau audit
   assert.deepEqual(await query(db, 'SELECT DISTINCT category FROM products WHERE category_id=$1', [category]), [{ category: 'Umum Baru' }]);
   assert.deepEqual(await counts(), oldCounts);
   const [{ detail }] = await query(db, `SELECT detail FROM store_activity_log WHERE action='product_category.renamed' AND target_id=$1`, [category]);
-  assert.deepEqual([detail.organization_id, detail.product_count, detail.branch_count], [org, 5, 2]);
+  assert.deepEqual([detail.organization_id, detail.product_count, detail.branch_count], [org, 4, 1]);
+  const [{ category_id: otherCategory, category: otherName }] = await query(
+    db, 'SELECT category_id, category FROM products WHERE id=$1', [otherProduct],
+  );
+  assert.equal(otherName, 'Umum');
+  assert.notEqual(otherCategory, category);
   await db.query('UPDATE profiles SET store_id=$1 WHERE id=$2', [branch, ids.owner]);
   await runAs(db, ids.owner, async () => {
-    const [row] = await query(db, 'SELECT product_count FROM list_product_categories_v1() WHERE id=$1', [category]);
+    const [row] = await query(db, 'SELECT product_count FROM list_product_categories_v1() WHERE id=$1', [otherCategory]);
     assert.equal(Number(row.product_count), 1);
   });
 });

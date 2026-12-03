@@ -85,7 +85,7 @@ test('Phase 4 kategori: produk baru membuat kategori dan mengisi category_id', a
   assert.equal(product.rows[0].organization_id, org);
 });
 
-test('Phase 4 kategori: nama unik per organization, case-insensitive', async () => {
+test('kategori: nama unik per outlet, case-insensitive', async () => {
   const { db } = await createPhase2Database();
   const a = await seedStore(db, { suffix: '43' });
   const org = await orgOf(db, a.store);
@@ -93,11 +93,11 @@ test('Phase 4 kategori: nama unik per organization, case-insensitive', async () 
   await expectError(
     () =>
       db.query(
-        `INSERT INTO public.product_categories (organization_id, name)
-         VALUES ($1, 'UMUM');`,
-        [org],
+        `INSERT INTO public.product_categories (organization_id, store_id, name)
+         VALUES ($1, $2, 'UMUM');`,
+        [org, a.store],
       ),
-    /idx_product_categories_org_name_unique|duplicate key/,
+    /idx_product_categories_store_name_unique|duplicate key/,
   );
 });
 
@@ -119,7 +119,7 @@ test('Phase 4 kategori: produk menolak kategori milik organization lain', async 
          VALUES ('Produk Silang', 'Umum', $1, 1000, $2);`,
         [foreign.rows[0].id, a.store],
       ),
-    /bukan milik organisasi toko ini/,
+    /bukan milik outlet ini/,
   );
 });
 

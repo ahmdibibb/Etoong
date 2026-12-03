@@ -1,5 +1,6 @@
 // UI-4 / U4-3: perluas update_branch_profile untuk province, city, dan p_set_region.
 import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 
 import {
@@ -30,6 +31,31 @@ async function runAs(userId, fn) {
     await db.exec(`SELECT set_config('request.jwt.claims', '', false);`);
   }
 }
+
+test('update_branch_profile menolak sesi perangkat Pemilik yang sudah dicabut', async () => {
+  const { owner, store } = await seedStore(db, { suffix: '97' });
+  const device = randomUUID();
+  const session = randomUUID();
+  await db.query(`
+    INSERT INTO public.registered_devices (id, store_id, name, token_hash, created_by)
+    VALUES ($1, $2, 'Perangkat Uji', $3, $4)
+  `, [device, store, createHash('sha256').update(device).digest('hex'), owner]);
+  await db.query('INSERT INTO auth.sessions (id) VALUES ($1)', [session]);
+  await db.query(`
+    INSERT INTO public.registered_device_sessions (device_id, user_id, session_id, revoked_at)
+    VALUES ($1, $2, $3, now())
+  `, [device, owner, session]);
+
+  await runAs(owner, async () => {
+    await db.query("SELECT set_config('request.jwt.claims', $1, false)", [
+      JSON.stringify({ sub: owner, session_id: session }),
+    ]);
+    await assert.rejects(db.query(`
+      SELECT public.update_branch_profile($1, 'Toko Uji', NULL, NULL, 'other', false,
+        'Jawa Barat', 'Kota Bandung', true)
+    `, [store]), { code: '42501', message: /sesi perangkat sudah dicabut/i });
+  });
+});
 
 test('hanya ada SATU overload update_branch_profile, ACL benar, dan jumlah fungsi publik tidak bertambah', async () => {
   const { rows: sigs } = await db.query(`
