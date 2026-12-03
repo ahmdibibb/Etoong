@@ -2893,7 +2893,7 @@ Baseline pada `4b7e4f3` (bersih; `6792cbf` -> `f83c84b` -> `4b7e4f3`), SHA-256 m
 
 ### Penutupan Tampilan Pemilik (K1–K4, lokal saja)
 
-SHA-256 migration [`20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql`](../supabase/migrations/20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql) pasca-K1/K2 = `1A5F13C9026E5CB4690DEF922152563961C9B930D3F76E2D5E107B1C054D9907`. Bagian B (hosted) dan Bagian C (Build 7) belum dijalankan karena `[APPROVAL PO]` masih kosong.
+Tampilan Pemilik = deployed ke Etoong Dev, belum diuji di perangkat. Migration [`20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql`](../supabase/migrations/20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql) diterapkan 3 Desember 2026 WIB dengan SHA-256 `1A5F13C9026E5CB4690DEF922152563961C9B930D3F76E2D5E107B1C054D9907`. [Hasil Fase B](OWNER_MONITORING_LOGS_AND_SHIFT_REPORTS_DB_PUSH_REVIEW.md#hasil-penerapan-fase-b) mencatat backup, rekonsiliasi, dan hasil suite hosted.
 
 | Gate A | Baseline (`47c2f22`) | Penutupan K1–K4 (lokal) |
 |---|---|---|

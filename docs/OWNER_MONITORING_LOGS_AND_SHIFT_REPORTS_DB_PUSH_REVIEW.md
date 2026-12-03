@@ -1,6 +1,6 @@
 # Review DB push: pemantauan Pemilik dan laporan laci
 
-Fase A lokal. Baseline hosted dari [review sebelumnya](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b7-rekonsiliasi-baca-saja-setelah-b6): 45 migration, terakhir `20261206000000`. Fase B menunggu persetujuan PO.
+Migration `20261207000000` diterapkan ke Etoong Dev (`yxqfxlcduvbfbfyrpvbg`) pada 3 Desember 2026 WIB. Baseline hosted dari [review sebelumnya](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b7-rekonsiliasi-baca-saja-setelah-b6): 45 migration, terakhir `20261206000000`.
 
 - Migration: [`20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql`](../supabase/migrations/20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql)
 - SHA-256: `1A5F13C9026E5CB4690DEF922152563961C9B930D3F76E2D5E107B1C054D9907`
@@ -21,7 +21,7 @@ Dampak: volume log bertambah setiap login PIN dan absen masuk/pulang, serta saat
 
 ## Fase B: perintah setelah persetujuan PO
 
-Backup, preflight dan dry-run, persetujuan push, push, verifikasi, lalu build aplikasi. Tidak ada deploy Edge. Jalankan dari root repo. Jangan lanjut bila SHA berbeda atau dry-run menampilkan selain satu migration di atas.
+Catatan perintah penerapan awal, dari root repo. Migration sudah terpasang; lihat [hasil penerapan](#hasil-penerapan-fase-b). Tidak ada deploy Edge.
 
 ```powershell
 Get-FileHash supabase/migrations/20261207000000_phase2_33_owner_monitoring_logs_and_shift_reports.sql -Algorithm SHA256
@@ -70,3 +70,18 @@ Butir `c4` memeriksa login PIN tercatat, Keluar Kasir dari sesi perangkat vs ema
 $runId = Read-Host 'ID run smoke'
 node supabase/tests/hosted_open_shifts_and_activity_log_smoke_test.mjs "--cleanup-run=$runId"
 ```
+
+## Hasil penerapan Fase B
+
+- Backup pra-push: `D:\Etoong-db-backups\20261203_011258`; 332/332 checksum cocok pada verifikasi backup. Dry-run dan push awal mencakup satu migration, `20261207000000`. Tidak ada push DB di putaran regresi lanjutan.
+- Rekonsiliasi baca-saja setelah regresi: 46 migration, 43 tabel publik, 228 nama fungsi publik (229 signature), dan satu CHECK `kind` tervalidasi dengan 8 nilai termasuk `cashier_exit`. Baris di luar CHECK: 0. Laci `REG-01` bernama `Kasir Utama`: 0. ACL 9 fungsi sesuai; `list_activity_log` tetap satu overload dengan 7 argumen.
+- Putaran awal: smoke open shifts dan Log Aktivitas lulus S1–S3 dan pemeriksaan fungsional. Regresi `pk06c`, `shared-register-shift`, H2, H3, H1, `pk06a`, `employee-profile-details`, dan `employee-multi-branch-access` lulus sesuai asersi suite. HTTP 500 `40P01` pada g2 (lima login bersamaan) masuk backlog terpisah.
+
+| Regresi lanjutan, 3 Desember 2026 WIB | Hasil |
+|---|---|
+| `branch-wizard-catalog-copy` | 8/8, exit 0; cleanup terverifikasi. Subkasus lintas usaha sesama Pemilik dilewati karena fixture hosted tidak tersedia; dicakup PGlite. |
+| `device-pairing-codes` | a–j lulus, exit 0; 0 kode aktif, sesi Auth, binding, dan perangkat uji tersisa. |
+| `open-shifts-activity-log` putaran kedua | S1–S3 dan pemeriksaan fungsional lulus, exit 0; cleanup terverifikasi. Subkasus shift lama dilewati karena tidak ada fixture; signup WhatsApp ditunda karena di luar lingkup. |
+| `pk04a` | 10/10, exit 0; dijalankan dalam jendela 07:00–23:30 WIB. |
+
+Tidak ada suite B5 dalam daftar lanjutan yang ditunda. `pk06b` tidak dijalankan. Cakupan role workspaces diverifikasi lewat c2/c3 smoke open shifts dan Log Aktivitas. Tampilan Pemilik = deployed ke Etoong Dev, belum diuji di perangkat.
