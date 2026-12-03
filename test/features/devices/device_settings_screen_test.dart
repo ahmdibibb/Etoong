@@ -594,7 +594,7 @@ void main() {
   );
 
   testWidgets(
-    'Jadikan perangkat ini kasir outlet masuk ke /device-connect bila karyawan siap (R1.b)',
+    'Jadikan perangkat ini kasir outlet membuka dialog di tempat tanpa /device-connect (T5)',
     (tester) async {
       await _pump(
         tester,
@@ -620,7 +620,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(cta);
       await tester.pumpAndSettle();
-      expect(find.text('at /device-connect'), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('at /device-connect'), findsNothing);
+      expect(
+        find.widgetWithText(TextField, 'Kata sandi Pemilik'),
+        findsOneWidget,
+      );
     },
   );
 

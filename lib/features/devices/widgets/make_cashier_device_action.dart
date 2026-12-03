@@ -1,19 +1,58 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../config/permissions.dart';
-import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../employees/models/team_member.dart';
-import '../../employees/providers/team_providers.dart';
-import '../providers/device_connect_provider.dart';
+import '../models/device_models.dart';
+import 'make_cashier_device_dialog.dart';
 
 /// Apakah ada minimal satu karyawan non-Pemilik yang aktif dan punya akun PIN.
-bool hasEligibleOutletEmployee(List<TeamMember> members) => members.any(
-  (m) => m.isActive && m.role != StoreRole.owner && m.hasAccount,
-);
+///
+/// Bila [storeId] diberikan dan anggota punya daftar `branchIds`, hanya
+/// dihitung bila anggota terdaftar pada cabang tersebut.
+bool hasEligibleOutletEmployee(List<TeamMember> members, {String? storeId}) =>
+    members.any((m) {
+      if (!m.isActive || m.role == StoreRole.owner || !m.hasAccount) {
+        return false;
+      }
+      if (storeId == null || storeId.isEmpty || m.branchIds.isEmpty) {
+        return true;
+      }
+      return m.branchIds.contains(storeId) || m.homeStoreId == storeId;
+    });
+
+/// Memetakan error pendaftaran perangkat menjadi kebutuhan kata sandi & pesan pengguna.
+({bool needsPassword, String message}) mapDeviceConnectError(Object error) {
+  final code = error is PostgrestException ? error.code : errorCode(error);
+  final message = error is PostgrestException ? error.message : '';
+  if (code == '42501' && message.contains('Masuk ulang dengan kata sandi')) {
+    return (
+      needsPassword: true,
+      message: 'Masuk ulang dengan kata sandi untuk perangkat ini.',
+    );
+  }
+  if (code == '53400') {
+    return (
+      needsPassword: false,
+      message: DeviceApiException(
+        429,
+        retryAfter: int.tryParse(
+          '${error is PostgrestException ? error.details : ''}',
+        ),
+      ).message,
+    );
+  }
+  if (isNetworkError(error)) {
+    return (
+      needsPassword: false,
+      message: 'Sambungkan internet untuk menghubungkan perangkat ini.',
+    );
+  }
+  return (needsPassword: false, message: userMessage(error));
+}
 
 /// Dialog pemberitahuan bahwa cabang belum memiliki karyawan aktif ber-PIN.
 Future<bool> showNoEligibleEmployeeDialog(BuildContext context) async {
@@ -43,10 +82,11 @@ Future<bool> showNoEligibleEmployeeDialog(BuildContext context) async {
   return goTeam == true;
 }
 
-/// Memulai alur eksplisit "Jadikan perangkat ini kasir outlet" (K44/R1.b).
+/// Membuka popup dialog "Jadikan perangkat ini kasir outlet" (T5).
 ///
-/// Memastikan ada koneksi internet dan minimal satu karyawan non-Pemilik
-/// (jalan cepat bila hanya satu cabang) sebelum mengarahkan Pemilik ke `/device-connect`.
+/// Seluruh langkah (pemilihan outlet, cek karyawan C2, kata sandi Pemilik,
+/// loading, serta pesan error & coba lagi) berjalan di dalam satu dialog tengah
+/// tanpa meninggalkan rute saat ini.
 Future<void> startMakeCashierDeviceFlow(
   BuildContext context,
   WidgetRef ref,
@@ -62,39 +102,8 @@ Future<void> startMakeCashierDeviceFlow(
     return;
   }
 
-  var activeBranchCount = 1;
-  try {
-    final branches = await ref.read(branchesProvider.future);
-    activeBranchCount = branches.where((b) => b.isActive).length;
-  } catch (_) {
-    activeBranchCount = 1;
-  }
-  if (!context.mounted) return;
-
-  if (activeBranchCount <= 1) {
-    List<TeamMember> team;
-    try {
-      team = await ref.read(teamListProvider.future);
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(userMessage(error))));
-      return;
-    }
-    if (!context.mounted) return;
-
-    if (!hasEligibleOutletEmployee(team)) {
-      final goTeam = await showNoEligibleEmployeeDialog(context);
-      if (goTeam && context.mounted) {
-        GoRouter.maybeOf(context)?.push('/settings/karyawan');
-      }
-      return;
-    }
-  }
-
-  ref
-      .read(deviceConnectProvider.notifier)
-      .start(setup: false, requirePassword: true);
-  GoRouter.maybeOf(context)?.go('/device-connect');
+  await showDialog<void>(
+    context: context,
+    builder: (_) => const MakeCashierDeviceDialog(),
+  );
 }

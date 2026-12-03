@@ -8,11 +8,9 @@ import '../../../models/branch.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
-import '../../../utils/app_error_message.dart';
 import '../../../widgets/anchored_select.dart';
 import '../../business_onboarding/providers/business_onboarding_provider.dart';
 import '../../employees/services/employee_service.dart';
-import '../models/device_models.dart';
 import '../providers/device_connect_provider.dart';
 import '../providers/device_providers.dart';
 import '../widgets/make_cashier_device_action.dart';
@@ -174,28 +172,10 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
   }
 
   void _showFailure(Object error) {
-    final code = error is PostgrestException ? error.code : errorCode(error);
-    final message = error is PostgrestException ? error.message : '';
+    final mapped = mapDeviceConnectError(error);
     setState(() {
-      if (code == '42501' &&
-          message.contains('Masuk ulang dengan kata sandi')) {
-        _phase = _Phase.password;
-        _errorText = 'Masuk ulang dengan kata sandi untuk perangkat ini.';
-      } else if (code == '53400') {
-        _phase = _Phase.error;
-        _errorText = DeviceApiException(
-          429,
-          retryAfter: int.tryParse(
-            '${error is PostgrestException ? error.details : ''}',
-          ),
-        ).message;
-      } else if (isNetworkError(error)) {
-        _phase = _Phase.error;
-        _errorText = 'Sambungkan internet untuk menghubungkan perangkat ini.';
-      } else {
-        _phase = _Phase.error;
-        _errorText = userMessage(error);
-      }
+      _phase = mapped.needsPassword ? _Phase.password : _Phase.error;
+      _errorText = mapped.message;
     });
   }
 
