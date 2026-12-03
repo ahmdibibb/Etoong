@@ -74,9 +74,12 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             label: const Text('Tambah Produk'),
           ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: NestedScrollView(
+        headerSliverBuilder: (_, _) => [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           if (canManage)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -206,8 +209,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
               ],
             ),
           ),
-          Expanded(
-            child: available.when(
+              ],
+            ),
+          ),
+        ],
+        body: available.when(
               data: (products) {
                 var filteredProducts = products;
                 if (selectedCategory != null) {
@@ -382,8 +388,6 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 ),
               ),
             ),
-          ),
-        ],
       ),
     );
   }

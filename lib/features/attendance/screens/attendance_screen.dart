@@ -179,10 +179,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       color: const Color(0xFF0F172A),
       backgroundColor: Colors.white,
       onRefresh: _refreshAll,
-      child: ListView(
+      child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 32),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           // ── KPI Overview Pulse Banner ──
           _buildKpiOverview(
             total: employees.length,
@@ -259,7 +261,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 ),
               );
             }),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -267,23 +270,31 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   /// Grid kartu karyawan untuk tablet: 3 kolom di portrait, 4 kolom di
   /// landscape supaya semua staf muat dalam satu layar.
   Widget _buildEmployeeGrid(List<Employee> employees) {
+    final columns = context.isTabletLandscape && context.screenWidth >= 1100
+        ? 4
+        : 3;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final columns = !context.isTablet || textScale >= 2.0
-        ? 1
-        : (context.isTabletLandscape && context.screenWidth >= 1100 ? 4 : 3);
+    final rowExtent = 96 + ((textScale - 1).clamp(0.0, 2.0) * 32);
 
-    return AppResponsiveGrid(
-      minTileWidth: context.isTabletLandscape ? 250 : 240,
-      spacing: 12,
-      maxColumns: columns,
-      children: [
-        for (final employee in employees)
-          EmployeeGridItem(
-            employee: employee,
-            todayRecord: _todayRecords[employee.id],
-            onTap: () => _showAttendanceSheet(employee),
-          ),
-      ],
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        mainAxisExtent: rowExtent,
+      ),
+      itemCount: employees.length,
+      itemBuilder: (context, index) {
+        final employee = employees[index];
+        return EmployeeGridItem(
+          employee: employee,
+          todayRecord: _todayRecords[employee.id],
+          onTap: () => _showAttendanceSheet(employee),
+        );
+      },
     );
   }
 
