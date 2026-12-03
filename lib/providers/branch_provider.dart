@@ -185,6 +185,9 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool setRegion = false,
   }) async {
     return _mutateBranch(() async {
       await ref
@@ -196,6 +199,9 @@ class BranchesNotifier extends AsyncNotifier<List<Branch>> {
             phone: phone,
             businessType: businessType,
             inventoryEnabled: inventoryEnabled,
+            province: province,
+            city: city,
+            setRegion: setRegion,
           );
     });
   }

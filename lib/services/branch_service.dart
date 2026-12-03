@@ -113,6 +113,9 @@ class BranchService {
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool setRegion = false,
   }) async {
     await _client.rpc(
       'update_branch_profile',
@@ -123,6 +126,9 @@ class BranchService {
         'p_phone': phone,
         'p_business_type': businessType,
         'p_inventory_enabled': inventoryEnabled,
+        'p_province': province,
+        'p_city': city,
+        'p_set_region': setRegion,
       },
     );
   }

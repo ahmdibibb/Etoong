@@ -164,6 +164,9 @@ class DataBranchesNotifier extends BranchesNotifier {
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool setRegion = false,
   }) async {
     state = AsyncValue.data([
       for (final item in state.requireValue)
@@ -174,6 +177,10 @@ class DataBranchesNotifier extends BranchesNotifier {
             phone: phone,
             businessType: businessType,
             inventoryEnabled: inventoryEnabled,
+            province: setRegion ? province : item.province,
+            city: setRegion ? city : item.city,
+            clearProvince: setRegion && province == null,
+            clearCity: setRegion && city == null,
           )
         else
           item,

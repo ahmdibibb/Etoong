@@ -97,7 +97,11 @@ class FakeBranchService extends BranchService {
     String? phone,
     required String businessType,
     required bool inventoryEnabled,
+    String? province,
+    String? city,
+    bool setRegion = false,
   }) async {
+    lastUpdateSetRegion = setRegion;
     snapshot = [
       for (final item in snapshot)
         if (item.id == branchId)
@@ -110,6 +114,8 @@ class FakeBranchService extends BranchService {
             phone: phone,
             businessType: businessType,
             inventoryEnabled: inventoryEnabled,
+            province: setRegion ? province : item.province,
+            city: setRegion ? city : item.city,
             isActive: item.isActive,
             role: item.role,
             isCurrent: item.isCurrent,
@@ -119,6 +125,8 @@ class FakeBranchService extends BranchService {
           item,
     ];
   }
+
+  bool? lastUpdateSetRegion;
 }
 
 class TestUserIdNotifier extends Notifier<String?> {
@@ -421,12 +429,18 @@ void main() {
           phone: '021-888',
           businessType: 'minimarket',
           inventoryEnabled: true,
+          province: 'Jawa Barat',
+          city: 'Kota Bandung',
+          setRegion: true,
         );
 
     expect(error, isNull);
+    expect(service.lastUpdateSetRegion, isTrue);
     final updated = container.read(branchesProvider).requireValue.single;
     expect(updated.name, 'Cabang Pusat');
     expect(updated.address, 'Jl. Pusat 3');
     expect(updated.businessType, 'minimarket');
+    expect(updated.province, 'Jawa Barat');
+    expect(updated.city, 'Kota Bandung');
   });
 }

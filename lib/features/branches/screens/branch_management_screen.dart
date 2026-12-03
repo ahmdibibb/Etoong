@@ -394,6 +394,9 @@ class _BranchManagementScreenState
               phone,
               required businessType,
               required inventoryEnabled,
+              province,
+              city,
+              required setRegion,
             }) {
               final notifier = ref.read(branchesProvider.notifier);
               return notifier.updateBranch(
@@ -403,6 +406,9 @@ class _BranchManagementScreenState
                 phone: phone,
                 businessType: businessType,
                 inventoryEnabled: inventoryEnabled,
+                province: province,
+                city: city,
+                setRegion: setRegion,
               );
             },
       ),
@@ -555,7 +561,14 @@ class _ActiveBranchSummary extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 16),
-          _BranchDetail(icon: Icons.place_outlined, text: branch.address),
+          _BranchDetail(
+            icon: Icons.place_outlined,
+            text: [
+              branch.address?.trim() ?? '',
+              branch.city?.trim() ?? '',
+              branch.province?.trim() ?? '',
+            ].where((part) => part.isNotEmpty).join(', '),
+          ),
           _BranchDetail(icon: Icons.phone_outlined, text: branch.phone),
           const SizedBox(height: 12),
           Text(

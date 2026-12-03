@@ -148,4 +148,33 @@ void main() {
       'Terjadi kesalahan. Coba lagi.',
     );
   });
+
+  test('updateBranch mengirim p_province, p_city, dan p_set_region', () async {
+    final service = _service(
+      {'id': 'store-1', 'name': 'Cabang Barat'},
+      rpc: 'update_branch_profile',
+      params: {
+        'p_store_id': 'store-1',
+        'p_name': 'Cabang Barat',
+        'p_address': 'Jl. Sudirman 10',
+        'p_phone': '08123',
+        'p_business_type': 'fnb_cafe',
+        'p_inventory_enabled': true,
+        'p_province': 'Jawa Barat',
+        'p_city': 'Kota Bandung',
+        'p_set_region': true,
+      },
+    );
+    await service.updateBranch(
+      branchId: 'store-1',
+      name: 'Cabang Barat',
+      address: 'Jl. Sudirman 10',
+      phone: '08123',
+      businessType: 'fnb_cafe',
+      inventoryEnabled: true,
+      province: 'Jawa Barat',
+      city: 'Kota Bandung',
+      setRegion: true,
+    );
+  });
 }
