@@ -137,16 +137,26 @@ void main() {
         ) async {
           await _pump(tester, path, size, scale);
           final header = find.byType(BranchEmployeeHeader);
-          // Di tablet, footer menu samping permanen juga punya tooltip "Kunci layar".
-          final lock = find.descendant(
-            of: header,
-            matching: find.byTooltip('Kunci layar'),
-          );
           expect(find.byType(screen), findsOneWidget);
-          expect(header, findsOneWidget);
-          expect(lock, findsOneWidget);
-          _target(tester, lock);
-          _target(tester, find.widgetWithText(TextButton, outletName));
+          if (size.shortestSide >= 600) {
+            expect(header, findsNothing);
+            final sideMenu = find.byKey(const ValueKey('tablet-side-menu'));
+            final lock = find.descendant(
+              of: sideMenu,
+              matching: find.byTooltip('Kunci layar'),
+            );
+            expect(lock, findsOneWidget);
+            _target(tester, lock);
+          } else {
+            final lock = find.descendant(
+              of: header,
+              matching: find.byTooltip('Kunci layar'),
+            );
+            expect(header, findsOneWidget);
+            expect(lock, findsOneWidget);
+            _target(tester, lock);
+            _target(tester, find.widgetWithText(TextButton, outletName));
+          }
           expect(
             MediaQuery.paddingOf(tester.element(find.byType(screen))).top,
             0,
@@ -268,7 +278,7 @@ void main() {
   for (final size in [const Size(360, 800), const Size(1280, 800)]) {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets(
-        'Header penanda bukan cabang perangkat & /branches mode kasir ${size.width}x${size.height} × $scale',
+        'Cabang mode kasir Pemilik tanpa penanda Bukan cabang perangkat ${size.width}x${size.height} × $scale',
         (tester) async {
           await _pump(
             tester,
@@ -280,17 +290,25 @@ void main() {
             deviceStoreId: 'outlet-b',
           );
           expect(tester.takeException(), isNull);
-          expect(find.text('Bukan cabang perangkat'), findsOneWidget);
-          final lock = find.descendant(
-            of: find.byType(BranchEmployeeHeader),
-            matching: find.byTooltip('Kunci layar'),
-          );
-          _target(tester, lock);
-          _target(tester, find.widgetWithText(TextButton, outletName));
-          expect(
-            tester.getTopRight(find.text('Bukan cabang perangkat')).dx,
-            lessThanOrEqualTo(tester.getTopLeft(lock).dx),
-          );
+          expect(find.text('Bukan cabang perangkat'), findsNothing);
+          if (size.shortestSide >= 600) {
+            expect(find.byType(BranchEmployeeHeader), findsNothing);
+            final sideMenu = find.byKey(const ValueKey('tablet-side-menu'));
+            _target(
+              tester,
+              find.descendant(
+                of: sideMenu,
+                matching: find.byTooltip('Kunci layar'),
+              ),
+            );
+          } else {
+            final lock = find.descendant(
+              of: find.byType(BranchEmployeeHeader),
+              matching: find.byTooltip('Kunci layar'),
+            );
+            _target(tester, lock);
+            _target(tester, find.widgetWithText(TextButton, outletName));
+          }
         },
       );
     }

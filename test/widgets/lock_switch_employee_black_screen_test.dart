@@ -40,7 +40,6 @@ import 'package:etoong/providers/saved_order_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/transaction_provider.dart';
 import 'package:etoong/services/rbac_service.dart';
-import 'package:etoong/widgets/branch_employee_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -478,7 +477,7 @@ void main() {
     // Kunci layar via header (di tablet menu samping juga punya Kunci layar).
     await tester.tap(
       find.descendant(
-        of: find.byType(BranchEmployeeHeader),
+        of: find.byKey(const ValueKey('tablet-side-menu')),
         matching: find.byTooltip('Kunci layar'),
       ),
     );
@@ -521,7 +520,7 @@ void main() {
     final container = await _pumpRealApp(tester, env);
     await tester.tap(
       find.descendant(
-        of: find.byType(BranchEmployeeHeader),
+        of: find.byKey(const ValueKey('tablet-side-menu')),
         matching: find.byTooltip('Kunci layar'),
       ),
     );
@@ -563,7 +562,7 @@ void main() {
     Future<void> switchOnLock(String name, String expectedPath) async {
       await tester.tap(
       find.descendant(
-        of: find.byType(BranchEmployeeHeader),
+        of: find.byKey(const ValueKey('tablet-side-menu')),
         matching: find.byTooltip('Kunci layar'),
       ),
     );

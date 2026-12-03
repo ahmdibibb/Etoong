@@ -280,17 +280,25 @@ void main() {
         // Hamburger melebarkan menu sehingga nama tujuan terlihat.
         await tester.tap(find.byType(AppHamburgerButton));
         await tester.pumpAndSettle();
+        final menuListView = find.descendant(
+          of: sideMenu,
+          matching: find.byType(ListView),
+        );
+        final expandedScrollable = find
+            .descendant(of: sideMenu, matching: find.byType(Scrollable))
+            .first;
+        // Kembalikan guliran daftar tujuan ke atas setelah loop tooltip.
+        await tester.drag(menuListView, const Offset(0, 600));
+        await tester.pumpAndSettle();
         for (final dest in expected) {
           final labelFinder = find.descendant(
-            of: sideMenu,
+            of: menuListView,
             matching: find.text(dest.destination.label),
           );
           await tester.scrollUntilVisible(
             labelFinder,
             120,
-            scrollable: find
-                .descendant(of: sideMenu, matching: find.byType(Scrollable))
-                .first,
+            scrollable: expandedScrollable,
           );
           expect(labelFinder, findsOneWidget);
         }

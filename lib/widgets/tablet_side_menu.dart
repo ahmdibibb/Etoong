@@ -9,6 +9,8 @@ import '../features/cash_shift/providers/cash_register_status_provider.dart';
 import '../features/cash_shift/widgets/cash_register_actions.dart';
 import '../features/devices/providers/device_providers.dart';
 import '../features/lock/providers/lock_provider.dart';
+import '../providers/auth_provider.dart';
+import '../providers/branch_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/rbac_provider.dart';
@@ -58,6 +60,13 @@ class TabletSideMenu extends ConsumerWidget {
         isOwnerRole(role) &&
         cashierMode != true &&
         workspace == OwnerWorkspace.pusat;
+    final employeeName =
+        ref.watch(profileProvider).asData?.value?.fullName.trim() ?? '';
+    final branchName = ref.watch(activeBranchNameProvider).trim();
+    final roleLabel = role.isEmpty ? '' : StoreRole.labelOf(role);
+    final outletLabel = isOwnerPusat
+        ? 'Seluruh usaha'
+        : (branchName.isNotEmpty ? 'Outlet $branchName' : 'Outlet aktif');
     final disableAnim = MediaQuery.disableAnimationsOf(context);
 
     return AnimatedContainer(
@@ -76,6 +85,13 @@ class TabletSideMenu extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _SideMenuIdentity(
+                  expanded: showExpanded,
+                  name: employeeName,
+                  roleLabel: roleLabel,
+                  outletLabel: outletLabel,
+                ),
+                const Divider(height: 1, color: AppColors.border),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -145,6 +161,130 @@ class TabletSideMenu extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _SideMenuIdentity extends StatelessWidget {
+  const _SideMenuIdentity({
+    required this.expanded,
+    required this.name,
+    required this.roleLabel,
+    required this.outletLabel,
+  });
+
+  final bool expanded;
+  final String name;
+  final String roleLabel;
+  final String outletLabel;
+
+  String _initials() {
+    final source = name.isNotEmpty
+        ? name
+        : (roleLabel.isNotEmpty ? roleLabel : 'E');
+    final parts = source.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'E';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = name.isNotEmpty
+        ? name
+        : (roleLabel.isNotEmpty ? roleLabel : 'Pengguna');
+    final tooltipText = [
+      if (name.isNotEmpty) name,
+      if (roleLabel.isNotEmpty) roleLabel,
+      outletLabel,
+    ].join(' · ');
+
+    final avatar = Container(
+      width: 36,
+      height: 36,
+      decoration: const BoxDecoration(
+        color: AppColors.goldBase,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        _initials(),
+        style: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
+    );
+
+    if (!expanded) {
+      return Semantics(
+        key: const ValueKey('tablet-side-menu-identity'),
+        label: tooltipText,
+        child: Tooltip(
+          message: tooltipText,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            alignment: Alignment.center,
+            child: ExcludeSemantics(child: avatar),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      key: const ValueKey('tablet-side-menu-identity'),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(child: avatar),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  displayName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (roleLabel.isNotEmpty) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    roleLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 2),
+                Text(
+                  outletLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

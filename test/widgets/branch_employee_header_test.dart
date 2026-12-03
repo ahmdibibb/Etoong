@@ -28,6 +28,10 @@ Future<(ProviderContainer, GoRouter)> _pump(
   String location = '/settings',
   bool settle = true,
 }) async {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
   final container = ProviderContainer.test(
     retry: (_, _) => null,
     overrides: [
@@ -95,8 +99,6 @@ void main() {
         branches: navigationBranches(canManage: true),
       ),
     );
-    // Pada viewport uji 800x600 (tablet), menu samping permanen mendahului
-    // header dalam urutan fokus; Tab hingga tombol cabang menerima fokus.
     final branchButton = find.widgetWithText(TextButton, outletName);
     final branchTextElement = tester.element(
       find.descendant(of: branchButton, matching: find.text(outletName)),
@@ -116,12 +118,13 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/branches');
   });
 
-  testWidgets('header Pemilik menampilkan Ringkasan Usaha di pusat dan label outlet tanpa tombol ganda (R2.f, U4)', (
+  testWidgets('header HP Pemilik menampilkan nama · Pemilik di pusat dan label outlet tanpa tombol ganda (R2.f, U4, U1-1)', (
     tester,
   ) async {
     final (container, _) = await _pump(tester, mainNavigationOverrides());
-    expect(_headerText('Ringkasan Usaha · $employeeName'), findsOneWidget);
+    expect(_headerText('$employeeName · Pemilik'), findsOneWidget);
     expect(find.text('Ringkasan Usaha'), findsNothing);
+    expect(_headerText('Ringkasan Usaha · $employeeName'), findsNothing);
 
     container.read(workspaceProvider.notifier).enterOutlet();
     await tester.pumpAndSettle();
@@ -213,12 +216,12 @@ void main() {
         expect(router.routeInformationProvider.value.uri.path, '/branches');
         expect(find.text('Buat cabang'), findsOneWidget);
       } else {
-        expect(_headerText('Ringkasan Usaha · $employeeName'), findsOneWidget);
+        expect(_headerText('$employeeName · Pemilik'), findsOneWidget);
       }
     });
   }
 
-  testWidgets('penanda Bukan cabang perangkat hanya muncul bila cabang aktif beda dengan perangkat', (
+  testWidgets('penanda Bukan cabang perangkat sudah dihapus sejak K46 (U1-1b)', (
     tester,
   ) async {
     await _pump(tester, [
@@ -228,25 +231,6 @@ void main() {
       ),
       deviceRosterProvider.overrideWith(
         (_) async => (storeId: 'outlet-b', employees: <DeviceEmployee>[]),
-      ),
-    ]);
-    expect(find.text('Bukan cabang perangkat'), findsOneWidget);
-
-    await _pump(tester, [
-      ...mainNavigationOverrides(
-        role: StoreRole.owner,
-        loadToken: (_) => 'token-uji',
-      ),
-      deviceRosterProvider.overrideWith(
-        (_) async => (storeId: 'outlet', employees: <DeviceEmployee>[]),
-      ),
-    ]);
-    expect(find.text('Bukan cabang perangkat'), findsNothing);
-
-    await _pump(tester, [
-      ...mainNavigationOverrides(
-        role: StoreRole.owner,
-        loadToken: (_) => null,
       ),
     ]);
     expect(find.text('Bukan cabang perangkat'), findsNothing);

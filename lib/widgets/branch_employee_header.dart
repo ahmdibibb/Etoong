@@ -10,9 +10,7 @@ import '../providers/auth_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/rbac_provider.dart';
-import '../providers/settings_provider.dart';
 import '../providers/workspace_provider.dart';
-import '../utils/responsive.dart';
 
 class BranchEmployeeHeader extends ConsumerWidget {
   const BranchEmployeeHeader({super.key});
@@ -44,32 +42,10 @@ class BranchEmployeeHeader extends ConsumerWidget {
                 ?.value
                 .any((branch) => branch.canManage) ??
             false);
-    // B2: Pemilik di mode kasir beroperasi di cabang berbeda dari cabang perangkat.
-    final currentBranchId = ref.watch(
-      branchesProvider.select(
-        (branches) => branches.asData?.value
-            .where((branch) => branch.isCurrent)
-            .firstOrNull
-            ?.id,
-      ),
-    );
-    final activeStoreId =
-        currentBranchId ??
-        ref.watch(profileProvider.select((p) => p.asData?.value?.storeId)) ??
-        ref.watch(settingsProvider.select((s) => s.storeId));
-    final deviceStoreId = cashierMode == true
-        ? ref.watch(deviceRosterProvider.select((r) => r.asData?.value.storeId))
-        : null;
-    final showBranchMismatch =
-        cashierMode == true &&
-        deviceStoreId != null &&
-        activeStoreId != null &&
-        activeStoreId.isNotEmpty &&
-        deviceStoreId != activeStoreId;
     final offline = ref.watch(isOfflineProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final maxLines = !context.isTablet && context.isLandscape ? 1 : 2;
+    const maxLines = 1;
 
     Widget name(String value, {bool link = false}) => Text(
       value,
@@ -104,8 +80,8 @@ class BranchEmployeeHeader extends ConsumerWidget {
                       if (isOwnerPusat)
                         Text(
                           employeeName.isEmpty
-                              ? 'Ringkasan Usaha'
-                              : 'Ringkasan Usaha · $employeeName',
+                              ? 'Pemilik'
+                              : '$employeeName · Pemilik',
                           maxLines: maxLines,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelLarge?.copyWith(
@@ -157,29 +133,6 @@ class BranchEmployeeHeader extends ConsumerWidget {
                             if (employeeName.isNotEmpty)
                               Flexible(child: name(employeeName)),
                           ],
-                        ),
-                      if (showBranchMismatch)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.warningSurface,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'Bukan cabang perangkat',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: AppColors.warningOn,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
                         ),
                     ],
                   ),

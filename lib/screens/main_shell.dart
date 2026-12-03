@@ -156,9 +156,14 @@ class _MainShellState extends ConsumerState<MainShell> {
     final location = GoRouterState.of(context).uri.toString();
     final isTablet = context.isTablet;
 
+    final theme = Theme.of(context);
+    final overlayStyle = theme.brightness == Brightness.light
+        ? SystemUiOverlayStyle.dark
+        : SystemUiOverlayStyle.light;
+
     final contentColumn = Column(
       children: [
-        const BranchEmployeeHeader(),
+        if (!isTablet) const BranchEmployeeHeader(),
         const OwnerOutletBanner(),
         Expanded(
           child: Builder(
@@ -170,6 +175,16 @@ class _MainShellState extends ConsumerState<MainShell> {
           ),
         ),
       ],
+    );
+
+    final tabletContent = AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: SafeArea(
+        left: false,
+        right: false,
+        bottom: false,
+        child: contentColumn,
+      ),
     );
 
     return PopScope(
@@ -201,7 +216,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                       child: MediaQuery.removePadding(
                         context: context,
                         removeLeft: true,
-                        child: contentColumn,
+                        child: tabletContent,
                       ),
                     ),
                   ],
