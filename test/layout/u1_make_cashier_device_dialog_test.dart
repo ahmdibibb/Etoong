@@ -202,6 +202,7 @@ Future<_TestHarness> _pumpScreen(
   bool fromOverview = false,
   bool multiple = true,
   bool offline = false,
+  OwnerWorkspace workspace = OwnerWorkspace.pusat,
   List<TeamMember> team = const [
     TeamMember(
       employeeId: 'emp-1',
@@ -273,7 +274,7 @@ Future<_TestHarness> _pumpScreen(
           const CashRegisterStatus(CashRegisterMode.closed),
         ),
         authNotifierProvider.overrideWith(() => auth),
-        workspaceProvider.overrideWith(() => WorkspaceNotifier()),
+        workspaceProvider.overrideWith(() => WorkspaceNotifier(workspace)),
         authorizedRegistersProvider.overrideWith((_) async => const []),
         selectedRegisterProvider.overrideWith(_FakeSelectedRegister.new),
         appAccessProvider.overrideWith(
@@ -425,7 +426,24 @@ void main() {
 
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.text('at /device-connect'), findsNothing);
-      // Awal di Cabang Utama tanpa karyawan -> pindah ke Cabang Kedua -> siap.
+      // Di PUSAT dengan banyak cabang: belum preselect, tombol nonaktif, C2 belum jalan.
+      expect(find.text('Pilih outlet'), findsOneWidget);
+      expect(find.text('Cabang aktif sekarang'), findsNothing);
+      expect(find.text('Belum ada karyawan'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Jadikan kasir outlet'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      // Pilih Cabang Utama (tanpa karyawan) -> C2 muncul.
+      await tester.tap(find.byType(AnchoredSelect<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Cabang Utama'));
+      await tester.pumpAndSettle();
       expect(find.text('Belum ada karyawan'), findsOneWidget);
 
       await tester.tap(find.byType(AnchoredSelect<String>));
@@ -521,6 +539,31 @@ void main() {
             tester,
             find.widgetWithText(FilledButton, 'Jadikan kasir outlet'),
           );
+          expect(
+            tester
+                .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'Jadikan kasir outlet'),
+                )
+                .onPressed,
+            isNull,
+          );
+
+          final trigger = find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byKey(const ValueKey('anchored-select-trigger')),
+          );
+          await tester.ensureVisible(trigger);
+          await tester.pumpAndSettle();
+          await tester.tap(trigger);
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(MenuItemButton, 'Cabang Utama'));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          _expectTarget(
+            tester,
+            find.widgetWithText(FilledButton, 'Jadikan kasir outlet'),
+          );
           _expectTarget(
             tester,
             find.byTooltip('Tampilkan kata sandi'),
@@ -529,4 +572,29 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'di workspace outlet, outlet sedang dibuka terpilih awal tanpa subtitle Cabang aktif sekarang',
+    (tester) async {
+      await _pumpScreen(tester, workspace: OwnerWorkspace.outlet);
+      await _openDialog(tester);
+
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('Pilih outlet'), findsNothing);
+      expect(find.text('Cabang aktif sekarang'), findsNothing);
+      expect(
+        tester.widget<AnchoredSelect<String>>(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byType(AnchoredSelect<String>),
+          ),
+        ).value,
+        'store',
+      );
+      expect(
+        find.widgetWithText(TextField, 'Kata sandi Pemilik'),
+        findsOneWidget,
+      );
+    },
+  );
 }

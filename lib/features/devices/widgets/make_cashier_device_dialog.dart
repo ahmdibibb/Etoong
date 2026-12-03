@@ -278,31 +278,33 @@ class _MakeCashierDeviceDialogState
 
                     final currentBranch =
                         active.where((b) => b.isCurrent).firstOrNull;
-                    final selectedBranch =
-                        active.where((b) => b.id == _selectedBranchId).firstOrNull ??
-                        currentBranch ??
-                        active.first;
+                    final selectedBranch = active.length == 1
+                        ? active.first
+                        : active
+                              .where((b) => b.id == _selectedBranchId)
+                              .firstOrNull ??
+                          (inPusat ? null : (currentBranch ?? active.first));
 
-                    final teamAsync = _resolveTeamAsync(
-                      branchId: selectedBranch.id,
-                      inPusat: inPusat,
-                      currentBranchId: currentBranch?.id,
-                    );
+                    final teamAsync = selectedBranch == null
+                        ? null
+                        : _resolveTeamAsync(
+                            branchId: selectedBranch.id,
+                            inPusat: inPusat,
+                            currentBranchId: currentBranch?.id,
+                          );
 
                     return [
                       if (active.length > 1)
                         AnchoredSelect<String>(
                           label: 'Outlet',
-                          value: selectedBranch.id,
+                          value: selectedBranch?.id,
+                          placeholder: 'Pilih outlet',
                           enabled: !_submitting,
                           options: [
                             for (final branch in active)
                               AnchoredSelectOption(
                                 value: branch.id,
                                 label: branch.name,
-                                subtitle: branch.isCurrent
-                                    ? 'Cabang aktif sekarang'
-                                    : null,
                               ),
                           ],
                           onChanged: (nextId) => _selectBranch(
@@ -335,7 +337,7 @@ class _MakeCashierDeviceDialogState
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  selectedBranch.name,
+                                  selectedBranch!.name,
                                   textAlign: TextAlign.end,
                                   style: const TextStyle(
                                     fontSize: 14,
@@ -348,116 +350,124 @@ class _MakeCashierDeviceDialogState
                           ),
                         ),
                       const SizedBox(height: 14),
-                      ...teamAsync.when(
-                        loading: () =>
-                            _buildLoadingBody('Memeriksa karyawan outlet…'),
-                        error: (error, _) => _buildRetryOnlyBody(
-                          message: userMessage(error),
-                          onRetry: () {
-                            if (inPusat ||
-                                selectedBranch.id == currentBranch?.id) {
-                              ref.invalidate(teamListProvider);
-                            } else {
-                              _loadBranchTeam(selectedBranch.id);
-                            }
-                          },
+                      if (teamAsync == null) ...[
+                        const SizedBox(height: 4),
+                        _buildDialogActions(
+                          primaryLabel: 'Jadikan kasir outlet',
+                          onPrimary: null,
                         ),
-                        data: (team) {
-                          if (!hasEligibleOutletEmployee(
-                            team,
-                            storeId: selectedBranch.id,
-                          )) {
+                      ] else
+                        ...teamAsync.when(
+                          loading: () =>
+                              _buildLoadingBody('Memeriksa karyawan outlet…'),
+                          error: (error, _) => _buildRetryOnlyBody(
+                            message: userMessage(error),
+                            onRetry: () {
+                              if (inPusat ||
+                                  selectedBranch!.id == currentBranch?.id) {
+                                ref.invalidate(teamListProvider);
+                              } else {
+                                _loadBranchTeam(selectedBranch.id);
+                              }
+                            },
+                          ),
+                          data: (team) {
+                            final branch = selectedBranch!;
+                            if (!hasEligibleOutletEmployee(
+                              team,
+                              storeId: branch.id,
+                            )) {
+                              return [
+                                const _StatusNotice(
+                                  isWarning: true,
+                                  title: 'Belum ada karyawan',
+                                  message:
+                                      'Tambahkan minimal satu karyawan aktif selain Pemilik '
+                                      '(Manajer, Kasir, atau Gudang) agar perangkat kasir bisa dipakai masuk.',
+                                ),
+                                const SizedBox(height: 18),
+                                _buildDialogActions(
+                                  primaryLabel: 'Tambah karyawan',
+                                  onPrimary: () {
+                                    final router = GoRouter.maybeOf(context);
+                                    Navigator.of(context).pop();
+                                    router?.push('/settings/karyawan');
+                                  },
+                                ),
+                              ];
+                            }
+
                             return [
-                              const _StatusNotice(
-                                isWarning: true,
-                                title: 'Belum ada karyawan',
-                                message:
-                                    'Tambahkan minimal satu karyawan aktif selain Pemilik '
-                                    '(Manajer, Kasir, atau Gudang) agar perangkat kasir bisa dipakai masuk.',
+                              TextField(
+                                controller: _password,
+                                enabled: !_submitting,
+                                obscureText: _obscurePassword,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) => _submit(
+                                  selectedBranch: branch,
+                                  currentBranch: currentBranch,
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: 'Kata sandi Pemilik',
+                                  suffixIcon: IconButton(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                    ),
+                                    tooltip: _obscurePassword
+                                        ? 'Tampilkan kata sandi'
+                                        : 'Sembunyikan kata sandi',
+                                    onPressed: _submitting
+                                        ? null
+                                        : () => setState(
+                                            () => _obscurePassword =
+                                                !_obscurePassword,
+                                          ),
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  ),
+                                ),
                               ),
+                              if (_errorText != null) ...[
+                                const SizedBox(height: 12),
+                                _StatusNotice(
+                                  isWarning: false,
+                                  message: _errorText!,
+                                ),
+                              ],
+                              if (_submitting) ...[
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Menghubungkan perangkat ini ke ${branch.name}…',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                const LinearProgressIndicator(),
+                              ],
                               const SizedBox(height: 18),
                               _buildDialogActions(
-                                primaryLabel: 'Tambah karyawan',
-                                onPrimary: () {
-                                  final router = GoRouter.maybeOf(context);
-                                  Navigator.of(context).pop();
-                                  router?.push('/settings/karyawan');
-                                },
+                                primaryLabel: _hasSubmitError
+                                    ? 'Coba lagi'
+                                    : 'Jadikan kasir outlet',
+                                onPrimary: _submitting
+                                    ? null
+                                    : () => _submit(
+                                        selectedBranch: branch,
+                                        currentBranch: currentBranch,
+                                      ),
                               ),
                             ];
-                          }
-
-                          return [
-                            TextField(
-                              controller: _password,
-                              enabled: !_submitting,
-                              obscureText: _obscurePassword,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => _submit(
-                                selectedBranch: selectedBranch,
-                                currentBranch: currentBranch,
-                              ),
-                              decoration: InputDecoration(
-                                labelText: 'Kata sandi Pemilik',
-                                suffixIcon: IconButton(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  tooltip: _obscurePassword
-                                      ? 'Tampilkan kata sandi'
-                                      : 'Sembunyikan kata sandi',
-                                  onPressed: _submitting
-                                      ? null
-                                      : () => setState(
-                                          () => _obscurePassword =
-                                              !_obscurePassword,
-                                        ),
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (_errorText != null) ...[
-                              const SizedBox(height: 12),
-                              _StatusNotice(
-                                isWarning: false,
-                                message: _errorText!,
-                              ),
-                            ],
-                            if (_submitting) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                'Menghubungkan perangkat ini ke ${selectedBranch.name}…',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              const LinearProgressIndicator(),
-                            ],
-                            const SizedBox(height: 18),
-                            _buildDialogActions(
-                              primaryLabel: _hasSubmitError
-                                  ? 'Coba lagi'
-                                  : 'Jadikan kasir outlet',
-                              onPrimary: _submitting
-                                  ? null
-                                  : () => _submit(
-                                      selectedBranch: selectedBranch,
-                                      currentBranch: currentBranch,
-                                    ),
-                            ),
-                          ];
-                        },
-                      ),
+                          },
+                        ),
                     ];
                   },
                 ),

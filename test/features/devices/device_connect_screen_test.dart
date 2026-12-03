@@ -10,6 +10,8 @@ import 'package:etoong/models/branch.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -139,6 +141,7 @@ Future<_Harness> _pump(
   List<Branch>? branches,
   Map<String, List<TeamMember>>? teamByStore,
   AppAccessState accessState = AppAccessState.ready,
+  OwnerWorkspace workspace = OwnerWorkspace.pusat,
   bool offline = false,
   bool pending = true,
   bool requirePassword = false,
@@ -181,6 +184,9 @@ Future<_Harness> _pump(
       isOfflineProvider.overrideWithValue(offline),
       appAccessProvider.overrideWith((ref) async => accessState),
       employeeServiceProvider.overrideWithValue(employees),
+      currentUserIdProvider.overrideWithValue('pemilik-1'),
+      currentRoleProvider.overrideWithValue('owner'),
+      workspaceProvider.overrideWith(() => WorkspaceNotifier(workspace)),
     ],
   );
   addTearDown(container.dispose);
@@ -273,20 +279,45 @@ void main() {
 
     expect(harness.devices.calls, 0);
     expect(find.text('Perangkat ini dipakai di cabang mana?'), findsOneWidget);
-    expect(find.text('Cabang Utama'), findsOneWidget);
+    expect(find.text('Pilih outlet'), findsOneWidget);
+    expect(find.text('Cabang aktif sekarang'), findsNothing);
+    final useBranchButton = find.widgetWithText(FilledButton, 'Pakai cabang ini');
+    expect(tester.widget<FilledButton>(useBranchButton).onPressed, isNull);
 
     await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
     await tester.pumpAndSettle();
     expect(find.text('Cabang Dua'), findsOneWidget);
-    expect(find.text('Cabang aktif sekarang'), findsOneWidget);
+    expect(find.text('Cabang aktif sekarang'), findsNothing);
 
     await tester.tap(find.text('Cabang Dua').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pakai cabang ini'));
+    expect(tester.widget<FilledButton>(useBranchButton).onPressed, isNotNull);
+    await tester.tap(useBranchButton);
     await tester.pumpAndSettle();
 
     expect(harness.branches?.switchedTo, 'store-2');
     expect(harness.devices.calls, 0);
+  });
+
+  testWidgets('di workspace outlet, cabang sedang dibuka terpilih awal tanpa label tambahan', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      setup: false,
+      workspace: OwnerWorkspace.outlet,
+      onRegister: _success,
+      branches: [
+        _branch('store-1', 'Cabang Utama', current: true),
+        _branch('store-2', 'Cabang Dua'),
+      ],
+    );
+
+    expect(find.text('Pilih outlet'), findsNothing);
+    expect(find.text('Cabang Utama'), findsOneWidget);
+    expect(find.text('Cabang aktif sekarang'), findsNothing);
+    final useBranchButton = find.widgetWithText(FilledButton, 'Pakai cabang ini');
+    expect(tester.widget<FilledButton>(useBranchButton).onPressed, isNotNull);
   });
 
   testWidgets('galat kata sandi menampilkan isian kata sandi', (tester) async {

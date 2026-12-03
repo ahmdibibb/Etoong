@@ -8,6 +8,8 @@ import '../../../models/branch.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
+import '../../../providers/rbac_provider.dart';
+import '../../../providers/workspace_provider.dart';
 import '../../../widgets/anchored_select.dart';
 import '../../business_onboarding/providers/business_onboarding_provider.dart';
 import '../../employees/services/employee_service.dart';
@@ -61,6 +63,33 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
     return 'cabang ini';
   }
 
+  bool _resolveInPusat({
+    required String role,
+    required bool? cashierMode,
+    required OwnerWorkspace Function() readWorkspace,
+  }) {
+    try {
+      if (role.isNotEmpty) {
+        return isOwnerRole(role) &&
+            resolveEffectiveWorkspace(
+                  role: role,
+                  cashierMode: cashierMode,
+                  readWorkspace: readWorkspace,
+                ) ==
+                OwnerWorkspace.pusat;
+      }
+      return cashierMode != true && readWorkspace() == OwnerWorkspace.pusat;
+    } catch (_) {
+      return cashierMode != true;
+    }
+  }
+
+  bool _isInPusat() => _resolveInPusat(
+    role: ref.read(currentRoleProvider),
+    cashierMode: ref.read(cashierModeProvider),
+    readWorkspace: () => ref.read(workspaceProvider),
+  );
+
   Future<void> _start() async {
     if (!mounted) return;
     final state = ref.read(deviceConnectProvider);
@@ -74,7 +103,7 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
       if (active.length > 1) {
         final current = active.where((b) => b.isCurrent).firstOrNull;
         setState(() {
-          _selectedBranchId = current?.id ?? active.first.id;
+          _selectedBranchId = _isInPusat() ? null : (current?.id ?? active.first.id);
           _phase = _Phase.choice;
         });
         return;
@@ -184,7 +213,9 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
     for (final branch in active) {
       if (branch.isCurrent) current = branch;
     }
-    final selected = _selectedBranchId ?? current?.id ?? active.firstOrNull?.id;
+    final selected = active.length == 1
+        ? active.first.id
+        : (_selectedBranchId ?? (_isInPusat() ? null : current?.id));
     if (selected == null || !mounted) return;
     if (selected == current?.id) {
       ref.read(deviceConnectProvider.notifier).markBranchChosen();
@@ -323,10 +354,19 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
           for (final item in ref.watch(branchesProvider).value ?? const <Branch>[])
             if (item.isActive) item,
         ];
+        final role = ref.watch(currentRoleProvider);
+        final cashierMode = ref.watch(cashierModeProvider);
+        final inPusat = _resolveInPusat(
+          role: role,
+          cashierMode: cashierMode,
+          readWorkspace: () => ref.watch(workspaceProvider),
+        );
         final currentId = active.where((b) => b.isCurrent).firstOrNull?.id;
-        final selected = active.any((b) => b.id == _selectedBranchId)
-            ? _selectedBranchId!
-            : (currentId ?? active.firstOrNull?.id ?? '');
+        final String? selected = active.length == 1
+            ? active.first.id
+            : active.any((b) => b.id == _selectedBranchId)
+            ? _selectedBranchId
+            : (inPusat ? null : (currentId ?? active.firstOrNull?.id));
         return [
           const Text(
             'Perangkat ini dipakai di cabang mana?',
@@ -337,15 +377,13 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
             AnchoredSelect<String>(
               label: 'Outlet',
               value: selected,
+              placeholder: 'Pilih outlet',
               enabled: !_busy,
               options: [
                 for (final item in active)
                   AnchoredSelectOption(
                     value: item.id,
                     label: item.name,
-                    subtitle: item.id == currentId
-                        ? 'Cabang aktif sekarang'
-                        : null,
                   ),
               ],
               onChanged: (nextId) => setState(() => _selectedBranchId = nextId),
@@ -355,7 +393,9 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: _busy || active.isEmpty ? null : () => _confirmBranch(active),
+            onPressed: _busy || active.isEmpty || selected == null
+                ? null
+                : () => _confirmBranch(active),
             child: const Text('Pakai cabang ini'),
           ),
         ];

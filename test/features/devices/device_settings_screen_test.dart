@@ -374,7 +374,18 @@ void main() {
       'buat kode: pemilih cabang hanya untuk beberapa cabang ($multiple)',
       (tester) async {
         final service = await _pump(tester, multiple: multiple);
+        final create = find.text('Buat kode pasang');
         if (multiple) {
+          expect(find.text('Pilih outlet'), findsOneWidget);
+          expect(find.text('Cabang aktif sekarang'), findsNothing);
+          expect(
+            tester
+                .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'Buat kode pasang'),
+                )
+                .onPressed,
+            isNull,
+          );
           final branchTrigger = find.descendant(
             of: find.byType(DevicePairingCodesSection),
             matching: find.byKey(const ValueKey('anchored-select-trigger')),
@@ -386,7 +397,6 @@ void main() {
           await tester.tap(find.widgetWithText(MenuItemButton, 'Cabang Kedua'));
           await tester.pumpAndSettle();
         }
-        final create = find.text('Buat kode pasang');
         await tester.scrollUntilVisible(create, 180);
         await tester.tap(create);
         await tester.pumpAndSettle();

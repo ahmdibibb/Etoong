@@ -297,11 +297,7 @@ void main() {
           final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
           await tester.scrollUntilVisible(create, 140);
           _target(tester, create);
-          final revoke = find.widgetWithText(TextButton, 'Cabut');
-          await tester.scrollUntilVisible(revoke, 140);
-          _target(tester, revoke);
-          expect(find.textContaining('Berlaku sampai'), findsOneWidget);
-          expect(tester.takeException(), isNull);
+          expect(tester.widget<FilledButton>(create).onPressed, isNull);
           final pairingSection = find.byType(DevicePairingCodesSection);
           final branchTrigger = find.descendant(
             of: pairingSection,
@@ -313,11 +309,25 @@ void main() {
           await tester.tap(branchTrigger);
           await tester.pumpAndSettle();
           await tester.tap(
+            find.widgetWithText(MenuItemButton, 'Cabang Pasar Kota'),
+          );
+          await tester.pumpAndSettle();
+          final revoke = find.widgetWithText(TextButton, 'Cabut');
+          await tester.scrollUntilVisible(revoke, 140);
+          _target(tester, revoke);
+          expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(branchTrigger);
+          await tester.pumpAndSettle();
+          await tester.tap(branchTrigger);
+          await tester.pumpAndSettle();
+          await tester.tap(
             find.widgetWithText(MenuItemButton, 'Cabang Jalan Merdeka'),
           );
           await tester.pumpAndSettle();
           await tester.ensureVisible(create);
           await tester.pumpAndSettle();
+          expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
           await tester.tap(create);
           await tester.pumpAndSettle();
           expect(find.text('Pilih cabang'), findsNothing);

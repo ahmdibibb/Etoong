@@ -8,6 +8,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../providers/workspace_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../widgets/anchored_select.dart';
 import '../models/device_models.dart';
@@ -203,6 +204,15 @@ class _DevicePairingCodesSectionState
               if (owned.isEmpty) {
                 return const Text('Tidak ada cabang aktif milik Anda.');
               }
+              final role = ref.watch(currentRoleProvider);
+              final inPusat =
+                  isOwnerRole(role) &&
+                  resolveEffectiveWorkspace(
+                        role: role,
+                        cashierMode: ref.watch(cashierModeProvider),
+                        readWorkspace: () => ref.watch(workspaceProvider),
+                      ) ==
+                      OwnerWorkspace.pusat;
               final initialBranchId = widget.initialBranchId?.trim() ?? '';
               final requestedId = _branchId ?? initialBranchId;
               final requested = owned
@@ -225,15 +235,22 @@ class _DevicePairingCodesSectionState
                   ],
                 );
               }
-              final branch = requested ?? owned.first;
-              final codes = ref.watch(pairingCodesProvider(branch.id));
+              final current = owned.where((b) => b.isCurrent).firstOrNull;
+              final branch = owned.length == 1
+                  ? owned.first
+                  : (requested ??
+                        (inPusat ? null : (current ?? owned.first)));
+              final codes = branch == null
+                  ? null
+                  : ref.watch(pairingCodesProvider(branch.id));
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (owned.length > 1) ...[
                     AnchoredSelect<String>(
                       label: 'Cabang',
-                      value: branch.id,
+                      value: branch?.id,
+                      placeholder: 'Pilih outlet',
                       enabled: !_busy,
                       options: [
                         for (final item in owned)
@@ -254,7 +271,7 @@ class _DevicePairingCodesSectionState
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(
-                        'Cabang: ${branch.name}',
+                        'Cabang: ${branch!.name}',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
@@ -266,7 +283,9 @@ class _DevicePairingCodesSectionState
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
-                    onPressed: offline || _busy ? null : () => _create(branch),
+                    onPressed: offline || _busy || branch == null
+                        ? null
+                        : () => _create(branch),
                     child: const Text('Buat kode pasang'),
                   ),
                   if (_error case final error?) ...[
@@ -289,99 +308,110 @@ class _DevicePairingCodesSectionState
                     ),
                   ),
                   const SizedBox(height: 8),
-                  codes.when(
-                    loading: () => const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(12),
-                        child: CircularProgressIndicator(),
+                  if (codes == null)
+                    const Text(
+                      'Pilih outlet untuk melihat dan membuat kode pasang.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
                       ),
-                    ),
-                    error: (_, _) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Daftar kode pasang tidak dapat dimuat.'),
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          onPressed: offline
-                              ? null
-                              : () => ref.invalidate(
-                                  pairingCodesProvider(branch.id),
-                                ),
-                          child: const Text('Muat ulang kode'),
+                    )
+                  else
+                    codes.when(
+                      loading: () => const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(12),
+                          child: CircularProgressIndicator(),
                         ),
-                      ],
-                    ),
-                    data: (list) => list.isEmpty
-                        ? const Text(
-                            'Belum ada kode pasang aktif.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textMuted,
+                      ),
+                      error: (_, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Daftar kode pasang tidak dapat dimuat.'),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
                             ),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (var i = 0; i < list.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                            onPressed: offline
+                                ? null
+                                : () => ref.invalidate(
+                                    pairingCodesProvider(branch!.id),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surfaceLight,
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.radiusSm,
-                                    ),
-                                    border: Border.all(
-                                      color: AppColors.border,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Dibuat ${pairingCodeTime(list[i].createdAt)}',
-                                              style: const TextStyle(
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.textPrimary,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              'Berlaku sampai ${pairingCodeTime(list[i].expiresAt)}',
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      TextButton(
-                                        style: TextButton.styleFrom(
-                                          minimumSize: const Size(48, 48),
-                                        ),
-                                        onPressed: offline || _busy
-                                            ? null
-                                            : () => _revoke(branch, list[i]),
-                                        child: const Text('Cabut'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
+                            child: const Text('Muat ulang kode'),
                           ),
-                  ),
+                        ],
+                      ),
+                      data: (list) => list.isEmpty
+                          ? const Text(
+                              'Belum ada kode pasang aktif.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textMuted,
+                              ),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var i = 0; i < list.length; i++) ...[
+                                  if (i > 0) const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceLight,
+                                      borderRadius: BorderRadius.circular(
+                                        AppTheme.radiusSm,
+                                      ),
+                                      border: Border.all(
+                                        color: AppColors.border,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Dibuat ${pairingCodeTime(list[i].createdAt)}',
+                                                style: const TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                'Berlaku sampai ${pairingCodeTime(list[i].expiresAt)}',
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        TextButton(
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(48, 48),
+                                          ),
+                                          onPressed: offline || _busy
+                                              ? null
+                                              : () =>
+                                                    _revoke(branch!, list[i]),
+                                          child: const Text('Cabut'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                    ),
                 ],
               );
             },
