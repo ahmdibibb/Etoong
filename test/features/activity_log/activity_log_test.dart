@@ -248,6 +248,28 @@ void main() {
       },
     );
 
+    test('penggunaan fitur kasir versi baru masuk filter Kasir dan laci', () {
+      const action = 'phase3.v2_rpc_used';
+      final entry = _entry(
+        id: action,
+        action: action,
+        detail: {
+          'rpc_name': 'open_cash_shift_v2',
+          'recorded_at': '2026-11-30T08:00:00Z',
+        },
+      );
+
+      expect(entry.actionLabel, 'Gunakan fitur kasir versi baru');
+      expect(entry.group, ActivityFilterGroup.cashierAndDrawer);
+      final matchingGroups = ActivityFilterGroup.values.where((group) {
+        final filter = actionFilterForGroups({group});
+        return filter.actions?.contains(action) ??
+            !(filter.excludeActions?.contains(action) ?? false);
+      });
+      expect(matchingGroups, [ActivityFilterGroup.cashierAndDrawer]);
+      expect(describeActivity(entry).detail, isNull);
+    });
+
     test(
       'aksi tak dikenal memakai label cadangan tanpa detail JSON mentah',
       () {
