@@ -116,6 +116,16 @@ void main() {
                 find.text('Untuk mengubah kategori, masuk ke outlet.'),
                 findsOneWidget,
               );
+              if (size.shortestSide >= 600) {
+                expect(
+                  find.byKey(const ValueKey('category-matrix-pinned-column')),
+                  findsOneWidget,
+                );
+                expect(
+                  find.byKey(const ValueKey('category-matrix-horizontal-scroll')),
+                  findsOneWidget,
+                );
+              }
             } else {
               _expectTarget(
                 tester,
@@ -129,6 +139,17 @@ void main() {
                 find.text('Perubahan kategori berlaku untuk semua outlet.'),
                 findsOneWidget,
               );
+              if (size.shortestSide >= 600) {
+                final firstTop = tester
+                    .getTopLeft(
+                      find.text('Minuman Dingin dan Kopi Spesialti Nusantara'),
+                    )
+                    .dy;
+                final secondTop = tester
+                    .getTopLeft(find.text('Makanan Ringan Kemasan'))
+                    .dy;
+                expect((firstTop - secondTop).abs(), lessThan(4));
+              }
             }
           },
         );

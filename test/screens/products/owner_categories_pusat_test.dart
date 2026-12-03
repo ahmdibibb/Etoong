@@ -125,9 +125,9 @@ void main() {
 
       expect(find.text('Minuman'), findsOneWidget);
       expect(find.text('6 aktif · 8 total produk'), findsOneWidget);
-      expect(find.text('Outlet Kemang'), findsNWidgets(2));
+      expect(find.text('Outlet Kemang'), findsOneWidget);
       expect(find.text('4 aktif · 5 total'), findsOneWidget);
-      expect(find.text('Outlet Menteng'), findsNWidgets(2));
+      expect(find.text('Outlet Menteng'), findsOneWidget);
       expect(find.text('2 aktif · 3 total'), findsOneWidget);
 
       expect(find.byType(AnchoredSelect<String>), findsOneWidget);
