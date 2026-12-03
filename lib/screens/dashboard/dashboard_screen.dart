@@ -306,7 +306,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           // C. Adaptive Two-Column (Landscape >= 820) or Stacked Column (< 820)
                           LayoutBuilder(
                             builder: (context, constraints) {
-                              if (constraints.maxWidth < 820) {
+                              if (constraints.maxWidth < 820 ||
+                                  MediaQuery.textScalerOf(context).scale(16) >=
+                                      24) {
                                 return const Column(
                                   children: [
                                     TabletWeeklySalesChartCard(),
@@ -319,32 +321,42 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   ],
                                 );
                               }
-                              return const Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              return const Column(
                                 children: [
-                                  // Left Column (flex 7): Weekly Sales Chart & Payment Methods
-                                  Expanded(
-                                    flex: 7,
-                                    child: Column(
+                                  IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        TabletWeeklySalesChartCard(),
-                                        SizedBox(height: 20),
-                                        TabletPaymentMethodsCard(),
+                                        Expanded(
+                                          flex: 7,
+                                          child: TabletWeeklySalesChartCard(
+                                            stretch: true,
+                                          ),
+                                        ),
+                                        SizedBox(width: 20),
+                                        Expanded(
+                                          flex: 5,
+                                          child: TabletRecentTransactionsCard(),
+                                        ),
                                       ],
                                     ),
                                   ),
-                                  SizedBox(width: 20),
-
-                                  // Right Column (flex 5): Recent Transactions & Low Stock Alerts
-                                  Expanded(
-                                    flex: 5,
-                                    child: Column(
-                                      children: [
-                                        TabletRecentTransactionsCard(),
-                                        SizedBox(height: 20),
-                                        TabletLowStockCard(),
-                                      ],
-                                    ),
+                                  SizedBox(height: 20),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        flex: 7,
+                                        child: TabletPaymentMethodsCard(),
+                                      ),
+                                      SizedBox(width: 20),
+                                      Expanded(
+                                        flex: 5,
+                                        child: TabletLowStockCard(),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               );

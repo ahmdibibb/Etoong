@@ -75,6 +75,7 @@ List<Override> mainNavigationOverrides({
   bool fakeBranches = true,
   bool fakeSettings = true,
   bool fakeProducts = true,
+  bool fakeSales = true,
 }) => [
   currentUserProvider.overrideWith(sessionUser ?? (_) => null),
   profileProvider.overrideWith(
@@ -112,8 +113,8 @@ List<Override> mainNavigationOverrides({
   if (fakeRegister) activeShiftProvider.overrideWith(_ActiveShift.new),
   shiftHistoryProvider.overrideWith(_ShiftHistory.new),
   if (fakeRegister) authorizedRegistersProvider.overrideWith((_) => []),
-  dailySalesProvider.overrideWith((_) => []),
-  recentTransactionsProvider.overrideWith((_) => []),
+  if (fakeSales) dailySalesProvider.overrideWith((_) => []),
+  if (fakeSales) recentTransactionsProvider.overrideWith((_) => []),
   todayStatsProvider.overrideWith((_) => {'count': 0, 'total': 0}),
   todaySummaryProvider.overrideWithValue(
     AsyncError(StateError('Ringkasan tidak tersedia'), StackTrace.empty),

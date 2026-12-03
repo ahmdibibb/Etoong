@@ -68,21 +68,18 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              InkWell(
-                onTap: () => context.push('/all-transactions'),
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    'Lihat Semua',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.accent,
-                    ),
+              TextButton(
+                onPressed: () => context.push('/all-transactions'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                child: Text(
+                  'Lihat Semua',
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent,
                   ),
                 ),
               ),
@@ -266,32 +263,33 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => TransactionDetailSheet.show(context, tx),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x06000000),
-                            blurRadius: 4,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.receipt_outlined,
-                        size: 16,
-                        color: AppColors.accent,
-                      ),
+                IconButton(
+                  onPressed: () => TransactionDetailSheet.show(context, tx),
+                  tooltip: 'Detail transaksi',
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x06000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.receipt_outlined,
+                      size: 16,
+                      color: AppColors.accent,
                     ),
                   ),
                 ),

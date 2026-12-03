@@ -15,7 +15,9 @@ import '../../../widgets/signed_sales_chart_scale.dart';
 /// ditampilkan identik dengan kartu `RevenueChartSection` versi ponsel karena
 /// keduanya membaca provider yang sama.
 class TabletWeeklySalesChartCard extends ConsumerWidget {
-  const TabletWeeklySalesChartCard({super.key});
+  const TabletWeeklySalesChartCard({super.key, this.stretch = false});
+
+  final bool stretch;
 
   static const List<String> _dayNames = [
     'Sen',
@@ -148,6 +150,8 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
 
         if (!hasData)
           _buildEmptyState()
+        else if (stretch)
+          Expanded(child: _buildBarChart(context, totals, dailySales))
         else
           _buildBarChart(context, totals, dailySales),
 

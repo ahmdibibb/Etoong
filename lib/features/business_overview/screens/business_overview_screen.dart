@@ -200,12 +200,14 @@ class _BusinessOverviewScreenState
       trend: true,
     ));
 
-    final trendCard = _SalesTrendCard(
-      report: ref.watch(trend),
+    final trendReport = ref.watch(trend);
+    Widget trendCard({bool stretch = false}) => _SalesTrendCard(
+      report: trendReport,
       period: _trendPeriod,
       today: today,
       onChanged: (period) => setState(() => _trendPeriod = period),
       onRetry: () => ref.invalidate(trend),
+      stretch: stretch,
     );
     final activityCard = _ActivityPreviewSection(
       activityAsync: activityAsync,
@@ -301,22 +303,20 @@ class _BusinessOverviewScreenState
           builder: (context, constraints) {
             final scale = MediaQuery.textScalerOf(context).scale(1);
             if (constraints.maxWidth >= 700 && scale < 1.5) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 2, child: trendCard),
-                  const SizedBox(width: 16),
-                  Expanded(flex: 1, child: activityCard),
-                ],
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 2, child: trendCard(stretch: true)),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 1, child: activityCard),
+                  ],
+                ),
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                trendCard,
-                const SizedBox(height: 16),
-                activityCard,
-              ],
+              children: [trendCard(), const SizedBox(height: 16), activityCard],
             );
           },
         ),
@@ -784,6 +784,7 @@ class _SalesTrendCard extends StatelessWidget {
     required this.today,
     required this.onChanged,
     required this.onRetry,
+    required this.stretch,
   });
 
   final AsyncValue<FinancialReport> report;
@@ -791,71 +792,83 @@ class _SalesTrendCard extends StatelessWidget {
   final DateTime today;
   final ValueChanged<BusinessPeriod> onChanged;
   final VoidCallback onRetry;
+  final bool stretch;
 
   @override
   Widget build(BuildContext context) {
+    final title = Text(
+      'Tren Penjualan Bersih',
+      style: GoogleFonts.inter(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
+      ),
+    );
+    final picker = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: context.isTablet ? 340 : 185),
+      child: _PeriodPicker(
+        key: const ValueKey('business-trend-period'),
+        label: 'Periode tren penjualan',
+        period: period,
+        useButtons: context.isTablet,
+        onChanged: onChanged,
+      ),
+    );
     return _SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              Text(
-                'Tren Penjualan Bersih',
-                style: GoogleFonts.inter(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: context.isTablet ? 340 : 185,
-                ),
-                child: _PeriodPicker(
-                  key: const ValueKey('business-trend-period'),
-                  label: 'Periode tren penjualan',
-                  period: period,
-                  useButtons: context.isTablet,
-                  onChanged: onChanged,
-                ),
-              ),
-            ],
-          ),
+          if (stretch)
+            // Wrap dry-lays out the segmented control before it has constraints.
+            Row(
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 12),
+                Flexible(flex: 2, child: SizedBox(height: 56, child: picker)),
+              ],
+            )
+          else
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [title, picker],
+            ),
           Text(
             period.trendLabel,
             style: const TextStyle(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 8),
-          report.when(
-            loading: () => const LinearProgressIndicator(
-              semanticsLabel: 'Memuat tren penjualan',
-            ),
-            error: (_, _) => TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: onRetry,
-              child: const Text('Coba lagi memuat tren penjualan'),
-            ),
+          ...report.when<List<Widget>>(
+            loading: () => const [
+              LinearProgressIndicator(semanticsLabel: 'Memuat tren penjualan'),
+            ],
+            error: (_, _) => [
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onRetry,
+                child: const Text('Coba lagi memuat tren penjualan'),
+              ),
+            ],
             data: (data) {
               final points = period.buckets(data.daily, today);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Total: ${formatCurrency(data.totals.netSales)} (tanpa pajak)',
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 12),
-                  if (points.any((point) => point.netSales != 0))
-                    _buildChart(context, points)
-                  else
-                    const Text('Tidak ada penjualan bersih pada periode ini.'),
-                ],
-              );
+              final chart = points.any((point) => point.netSales != 0)
+                  ? _buildChart(context, points)
+                  : null;
+              return [
+                Text(
+                  'Total: ${formatCurrency(data.totals.netSales)} (tanpa pajak)',
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                if (chart == null)
+                  const Text('Tidak ada penjualan bersih pada periode ini.')
+                else if (stretch)
+                  Expanded(child: chart)
+                else
+                  chart,
+              ];
             },
           ),
         ],
@@ -883,6 +896,7 @@ class _SalesTrendCard extends StatelessWidget {
         },
     ];
 
+    // IntrinsicHeight gets the baseline here without measuring fl_chart.
     return SizedBox(
       height: 160,
       width: double.infinity,
