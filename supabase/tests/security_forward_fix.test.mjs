@@ -197,7 +197,7 @@ test('security forward-fix: organization RPC dan table grants least-privilege', 
 
   const functions = [
     'public.update_organization_profile(uuid,text)',
-    'public.update_branch_profile(uuid,text,text,text,text,boolean)',
+    'public.update_branch_profile(uuid,text,text,text,text,boolean,text,text,boolean)',
     'public.set_branch_active(uuid,boolean)',
     'public.upsert_organization_member(uuid,text,text)',
     'public.deactivate_organization_member(uuid,uuid)',
@@ -589,7 +589,13 @@ test('security forward-fix: tanggal pengeluaran ditetapkan server dan update dit
 });
 
 test('security forward-fix migration replay aman', async () => {
-  const { db } = await createHostedDriftDatabase();
+  // 20261208000000 mengganti signature update_branch_profile (6 arg -> 9 arg)
+  // untuk menghindari overload ambigu di PostgREST; pemutaran ulang migration
+  // lama 20261108000000 diuji pada state sebelum penggantian signature itu.
+  const { db } = await createPhase2Database({
+    beforeMigrations: seedHostedSecurityDrift,
+    skipFiles: ['20261208000000_phase2_34_update_branch_region.sql'],
+  });
   const migration = await readFile(migrationUrl, 'utf8');
   await db.exec(migration);
 
