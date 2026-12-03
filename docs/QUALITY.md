@@ -2797,6 +2797,8 @@ push Git belum dijalankan. [Bukti Fase B](ROLE_WORKSPACES_DB_PUSH_REVIEW.md#b6-s
 | T3 (Lebar isi penuh `1.680 dp`) | Buka seluruh tab utama (*Ringkasan Usaha*, *Laporan*, *Log Aktivitas*, *Pengaturan*, *Kategori*, *Cabang*, *Karyawan*, *Perangkat*, *Perangkat ini*, *Semua Transaksi*, *Register*) di tablet `1280×800` dan skala besar HP. | Isi memakai seluruh lebar tablet dengan padding horizontal `24 dp` (tanpa kolom sempit ber-margin kosong); grid menurunkan jumlah kolom otomatis pada HP skala `>= 1,5`. |
 | T4 (`AnchoredSelect` pemilih satu pilihan) | Buka pemilih satu nilai: cabang di *Perangkat & kode pasang*, cabang & pelaku di *Log Aktivitas*, outlet/periode di sheet filter *Laporan*, serta *Laci perangkat ini* di *Perangkat ini* (cabang 1 vs multi-cabang). | Menu dropdown muncul menempel tepat di bawah kolom dengan lebar setara dan tidak terpotong di HP/tablet × 3 skala; pemilih multi-nilai & form tetap memakai bottom sheet. |
 | T5 (Popup *"Jadikan perangkat ini kasir outlet"*) | Ketuk CTA dari *Ringkasan Usaha* maupun *Perangkat & kode pasang* pada tablet & HP (1 cabang & multi-cabang, tanpa karyawan C2 & siap kata sandi, galat & sukses). | Dialog tengah `<= 480 dp` terbuka di layar asal tanpa berpindah ke `/device-connect`; dropdown *Outlet*, C2 inline + *Tambah karyawan*, toggle sandi, loading, error + *Coba lagi*, serta redirect `/device-login` saat sukses berjalan utuh. |
+| UI-2 (`U2-1`..`U2-5` Layar utama & kelola Pemilik) | Buka di tablet (`1024×720`, `1280×800`) dan HP (`360×800`) × skala `1.0/1.5/2.0`: *Ringkasan Usaha* (KPI 4 kartu, tutup checklist onboarding -> reload tetap hilang, grid outlet 3/2/1, tren 2/3 + aktivitas 1/3), *Log Aktivitas* (tablet 2 panel + HP sheet Kelompok), *Pengaturan* (grid 2 kolom seimbang pusat/outlet), *Kategori Produk* (tabel matriks kolom pertama menempel di pusat, grid 2 kolom di outlet), serta *Cabang* (grid 3/1, aksi judul *Buat cabang*, nonaktif redup + menu titik tiga). | Nol overflow, target sentuh `>= 48 dp`, skala `2.0` turun 1 kolom/wrap tanpa teks terpotong, checklist onboarding tersimpan per akun di `SharedPreferences`, dan perilaku F2/F3/K1 tetap utuh. |
+| UI-2 (`U2-6`..`U2-9` Karyawan, Perangkat, Laporan & Harian) | Uji *Karyawan* (filter `AnchoredSelect` + cari nama lokal + chip peran + *Tambah Karyawan* di baris judul), *Perangkat & kode pasang* (2 kolom tablet, grid per outlet, CTA di baris judul), *Laporan* (periode & outlet 1 baris tablet) / *Semua Transaksi* / *Register* (grid kartu), serta layar outlet harian (*Produk*, *Pembelian*, *Opname*, *Mutasi*, *Rekap Kas*, *Absensi*) + *POS*/*Beranda Kasir*/*Beranda Gudang* bebas hamburger tablet. | Nol overflow, tidak ada FAB tertinggal pada layar kelola/harian, semua aksi utama ada di baris judul, alur POS dan seluruh izin/perilaku bisnis tidak berubah. |
 
 ### Tampilan Pemilik — Fase 1 (2 Desember 2026, LOKAL SAJA)
 
@@ -2941,3 +2943,44 @@ Baseline pada `9a48bc6` (`flutter analyze` 0 isu; `flutter test` 2.329 lulus, 18
 | [`u1_app_page_full_width_layout_test.dart`](../test/layout/u1_app_page_full_width_layout_test.dart) (T3: `AppPage` & `AppResponsiveGrid` pada 11 layar tab, lebar penuh `1280×800`, pemusatan `> 1.680 + 72 dp`, 1 kolom HP skala `>= 1,5`) | `360×800`, `1280×800`, `1920×1080` × `1.0/1.5/2.0` | 32/32 lulus |
 | [`u1_anchored_select_layout_test.dart`](../test/layout/u1_anchored_select_layout_test.dart) (T4: posisi/lebar `AnchoredSelect`, pilihan, nonaktif, keyboard, kode pasang, *Perangkat ini*) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 14/14 lulus |
 | [`u1_make_cashier_device_dialog_test.dart`](../test/layout/u1_make_cashier_device_dialog_test.dart) (T5: popup dialog terpusat `<= 480 dp` dari Ringkasan Usaha & Perangkat, dropdown outlet, C2 inline, sandi + toggle, gagal/Coba lagi, `/device-login`) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 12/12 lulus |
+
+---
+
+### Rapikan tata letak — UI-2 (3 Desember 2026, LOKAL SAJA)
+
+Baseline pada `97a3f29` (`flutter analyze` 0 isu; `flutter test` 2.466 lulus, 18 dilewati, 0 gagal; `test:pglite` 667/667; `test:functions` 95/95; `smoke:fresh` lulus; `git diff --check` exit 0). Seluruh perubahan `U2-1`–`U2-9` menggunakan komponen UI-1 (`AppPage`, `AppResponsiveGrid`, `AnchoredSelect`, dialog kasir UI-1) dan bersifat Flutter + dokumen lokal saja. **Build APK, pemasangan ke perangkat, dan push Git tidak dijalankan** karena migration `20261207000000` belum ada di hosted ([`OWNER_MONITORING_LOGS_AND_SHIFT_REPORTS_DB_PUSH_REVIEW.md`](OWNER_MONITORING_LOGS_AND_SHIFT_REPORTS_DB_PUSH_REVIEW.md)), serta `INSTALL_APK: TIDAK DISETUJUI` dan `PUSH_GIT: TIDAK DISETUJUI`.
+
+| Gate | Baseline (`97a3f29`) | UI-2 (`a4a89f8` + dokumen) |
+|---|---|---|
+| `flutter analyze` | 0 isu | 0 isu (`9,5s`) |
+| `flutter test` (lengkap) | 2.466 lulus, 18 dilewati, 0 gagal | 2.567 lulus, 18 dilewati, 0 gagal (`03:09`) |
+| `npm run test:functions` | 95/95 | 95/95 (`0` gagal) |
+| `npm --prefix supabase/tests run test:pglite` | 667/667 | 667/667 (`0` gagal) |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus | Lulus |
+| `git diff --check` | Bersih (exit 0) | Bersih (exit 0) |
+
+| Matriks layout UI-2 | Ukuran & skala | Hasil |
+|---|---|---|
+| [`u2_business_overview_layout_test.dart`](../test/layout/u2_business_overview_layout_test.dart) (`U2-1` Ringkasan Usaha: 4 KPI, onboarding hilang otomatis saat 3/3 atau ditutup permanen di `SharedPreferences` per akun, grid outlet 3/2/1, split Tren 2/3 & Aktivitas 1/3, kosong/galat) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 8/8 lulus |
+| [`activity_log_layout_test.dart`](../test/layout/activity_log_layout_test.dart) (`U2-2` Log Aktivitas: panel kiri 300 dp tablet dengan `AnchoredSelect` Cabang/Orang + kelompok vertikal + Reset; filter satu baris HP + sheet Kelompok; daftar harian/kosong/galat/offline) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 23/23 lulus |
+| [`owner_settings_layout_test.dart`](../test/layout/owner_settings_layout_test.dart) (`U2-3` Pengaturan Pusat & Outlet: grid 2 kolom tablet, kartu tidak membentang sendirian, 1 kolom HP, baris ≥ 48 dp) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 11/11 lulus |
+| [`owner_categories_layout_test.dart`](../test/layout/owner_categories_layout_test.dart) (`U2-4` Kategori Produk Pusat & Outlet: matriks lebar penuh sticky kolom kategori + filter `AnchoredSelect` outlet + catatan pusat/outlet, HP kartu per kategori) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 3/3 lulus (`flutter test` penuh; batch `U2-4` 78/78) |
+| [`owner_branches_layout_test.dart`](../test/layout/owner_branches_layout_test.dart) (`U2-5` Cabang: *"Buat cabang"* di header, grid kartu 3/1, menu titik tiga Ubah/Nonaktifkan/Aktifkan + 1 tombol utama, kartu nonaktif redup, kosong/galat) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 21/21 lulus |
+| [`owner_team_layout_test.dart`](../test/layout/owner_team_layout_test.dart) (`U2-6` Karyawan: *"Tambah Karyawan"* di header tanpa FAB, filter 1 baris `AnchoredSelect` Outlet + chip + cari nama client-side, grid kartu 3/1, menu titik tiga, kosong/galat) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 32/32 lulus |
+| [`owner_devices_layout_test.dart`](../test/layout/owner_devices_layout_test.dart) (`U2-7` Perangkat & Kode Pasang: tablet 2 kolom Kode pasang + Perangkat terdaftar, `AnchoredSelect` filter outlet, grup per outlet, titik tiga *"Cabut perangkat"*, tombol kasir di header) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 14/14 lulus |
+| [`u2_other_screens_layout_test.dart`](../test/layout/u2_other_screens_layout_test.dart) (`U2-8` Laporan, Riwayat Transaksi, Register Kasir, Perangkat ini: `AppPage` lebar penuh, filter periode & outlet satu baris tablet, grid register, keadaan kosong/galat) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 39/39 lulus |
+| [`u2_daily_screens_layout_test.dart`](../test/layout/u2_daily_screens_layout_test.dart) (`U2-9` Beranda Outlet, Produk, Pembelian, Opname, Mutasi, Rekap Kas, Absensi: lebar penuh `AppPage`, bersih dari jarak kosong hamburger, aksi utama di judul) | `360×800`, `1024×720`, `1280×800` × `1.0/1.5/2.0`, sentuh ≥ 48 dp | 61/61 lulus |
+
+#### Penyesuaian test lama pada UI-2 (hanya penyesuaian selector tata letak, tanpa pelemahan asersi perilaku)
+
+- `test/features/activity_log/activity_log_test.dart` & `test/layout/activity_log_layout_test.dart`: filter kelompok berpindah ke daftar tombol vertikal pada panel kiri tablet dan tombol *Kelompok* (membuka sheet multi-pilihan) di HP (`U2-2`).
+- `test/screens/products/owner_categories_pusat_test.dart` & `test/layout/owner_categories_layout_test.dart`: header tabel matriks kategori Pusat memakai satu judul kolom per outlet dengan kolom kategori menempel horizontal (`U2-4`).
+- `test/features/branches/branch_management_screen_test.dart`, `test/features/branches/owner_branches_k1_test.dart`, `test/layout/branch_create_wizard_layout_test.dart`: tombol *"Buat cabang"* dipindah dari FAB ke header `AppPage`, dan aksi sekunder kartu cabang dipindah ke menu titik tiga + satu tombol utama bawah (`U2-5`).
+- `test/features/employees/owner_team_pusat_test.dart`, `test/features/employees/r4_deprecate_staff_role_test.dart`, `test/features/employees/team_screen_test.dart`, `test/layout/r4_deprecate_staff_layout_test.dart`: tombol *"Tambah Karyawan"* (`Key('team-add')`) dipindah dari FAB ke header, chip peran (`_RoleChip`) dipisah dari metadata outlet, dan pemeriksaan pilihan peran discope ke `DropdownMenuItem<String>` (`U2-6`).
+- `test/features/devices/device_settings_screen_test.dart`: tombol *"Jadikan perangkat ini kasir outlet"* offline disesuaikan ke `OutlinedButton` (`Key('make-cashier-device-cta')`) di header dan urutan grup perangkat discope ke `Key('registered-devices-section')` agar tidak bertabrakan dengan `AnchoredSelect` di kolom kiri kode pasang (`U2-7`).
+
+#### Catatan keputusan produk (menunggu PO pada `U2-9`)
+
+1. *Beranda Outlet* (`DashboardScreen` tablet): tetap memakai `TabletDashboardHeader` khusus (pencarian, status shift/printer, lonceng stok menipis, avatar profil) berbatas `1.680 dp` daripada judul datar `AppPage`.
+2. *Rekap Kas* (`RekapKasTopBar`): tetap memakai bilah atas khusus (ikon dompet, subjudul tanggal terpilih, tombol *Kelola Kategori* & *Riwayat Harian* `>= 48x48 dp`) berbatas `1.680 dp`.
+3. *Mutasi Stok* (`StockMovementScreen`): pemilih satu produk (`_pickProduct`) masih membuka `DraggableScrollableSheet` agar pencarian katalog besar tetap cepat; konfirmasi PO apakah dipertahankan atau dipindah ke `AnchoredSelect` (T4).
