@@ -195,8 +195,8 @@ void main() {
         for (final button in [
           find.widgetWithText(OutlinedButton, 'Ubah').first,
           find.widgetWithText(OutlinedButton, 'Ubah').last,
-          find.widgetWithText(OutlinedButton, 'Nonaktifkan').first,
-          find.widgetWithText(OutlinedButton, 'Nonaktifkan').last,
+          find.byType(PopupMenuButton<String>).first,
+          find.byType(PopupMenuButton<String>).last,
         ]) {
           _target(tester, button);
         }

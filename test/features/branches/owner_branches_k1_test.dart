@@ -318,9 +318,15 @@ void main() {
         find.text('Jl. Asia Afrika No. 1, Kota Cimahi, Jawa Barat'),
         findsOneWidget,
       );
+      final activePos = tester.getTopLeft(find.text('Cabang Bandung Aktif'));
+      final inactivePos = tester.getTopLeft(
+        find.text('Cabang Cimahi Nonaktif'),
+      );
+      // U2-5 grid 2/3 kolom tablet: cabang aktif berada sebelum cabang nonaktif.
       expect(
-        tester.getTopLeft(find.text('Cabang Bandung Aktif')).dy,
-        lessThan(tester.getTopLeft(find.text('Cabang Cimahi Nonaktif')).dy),
+        activePos.dy < inactivePos.dy ||
+            (activePos.dy == inactivePos.dy && activePos.dx < inactivePos.dx),
+        isTrue,
       );
 
       final activateBtn = find.widgetWithText(OutlinedButton, 'Aktifkan');
@@ -331,12 +337,9 @@ void main() {
 
       expect(service.calls, contains('setBranchActive:b:true'));
       expect(find.text('Cabang Cimahi Nonaktif diaktifkan.'), findsOneWidget);
-      // Kedua provider dimuat ulang sehingga tombol berganti menjadi Nonaktifkan.
+      // Kedua provider dimuat ulang sehingga tombol Aktifkan hilang dan kedua cabang aktif memakai Ubah + menu titik tiga.
       expect(find.widgetWithText(OutlinedButton, 'Aktifkan'), findsNothing);
-      expect(
-        find.widgetWithText(OutlinedButton, 'Nonaktifkan'),
-        findsNWidgets(2),
-      );
+      expect(find.widgetWithText(OutlinedButton, 'Ubah'), findsNWidgets(2));
     },
   );
 }

@@ -10,6 +10,7 @@ import '../../../providers/branch_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/workspace_provider.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/app_page.dart';
 import '../../../widgets/startup_status.dart';
 import '../../devices/providers/device_providers.dart';
@@ -57,12 +58,44 @@ class _BranchManagementScreenState
     final offline = ref.watch(isOfflineProvider);
     final tokenReadFailed = ref.watch(deviceTokenProvider).hasError;
 
+    final branchesData = viewAsync.asData?.value;
+    final canRenderList = cashierMode == false || isOwner;
+    final currentBranch = branchesData
+        ?.where((branch) => branch.isCurrent)
+        .firstOrNull;
+    final wizardSeed = currentBranch ??
+        branchesData?.where((branch) => branch.isActive).firstOrNull ??
+        branchesData?.firstOrNull;
+    final canCreateBranch =
+        canRenderList &&
+        branchesData != null &&
+        branchesData.isNotEmpty &&
+        wizardSeed != null &&
+        (inPusat
+            ? wizardSeed.role == 'owner' &&
+                  (currentBranch?.canManage ??
+                      branchesData.any((branch) => branch.canManage))
+            : currentBranch != null &&
+                  currentBranch.role == 'owner' &&
+                  currentBranch.canManage);
+
     return AppPage(
       title: 'Cabang',
       subtitle: inPusat
           ? 'Buat, ubah, atau nonaktifkan outlet organisasi.'
           : 'Pilih lokasi kerja aktif dan kelola profil cabang organisasi.',
       scrollable: false,
+      actions: [
+        if (canCreateBranch)
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _busy
+                ? null
+                : () => _showBranchWizard(wizardSeed, branchesData),
+            icon: const Icon(Icons.add_business_outlined, size: 18),
+            label: const Text('Buat cabang'),
+          ),
+      ],
       child: CustomScrollView(
         slivers: [
           if (cashierMode != false && !isOwner)
@@ -403,13 +436,6 @@ class _BranchContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = branches.where((branch) => branch.isCurrent).firstOrNull;
-    final wizardSeed =
-        current ??
-        branches.where((branch) => branch.isActive).firstOrNull ??
-        branches.first;
-    final canCreate =
-        wizardSeed.role == 'owner' &&
-        (current?.canManage ?? branches.any((branch) => branch.canManage));
     final busy = switchingBranchId != null || togglingBranchId != null;
 
     if (inPusat) {
@@ -440,7 +466,6 @@ class _BranchContent extends StatelessWidget {
               busy: busy,
               switchingBranchId: switchingBranchId,
               togglingBranchId: togglingBranchId,
-              onCreate: canCreate ? () => onCreate(wizardSeed) : null,
               onEdit: onEdit,
               onSwitch: onSwitch,
               onToggleActive: onToggleActive,
@@ -461,10 +486,6 @@ class _BranchContent extends StatelessWidget {
             busy: busy,
             switchingBranchId: switchingBranchId,
             togglingBranchId: togglingBranchId,
-            onCreate:
-                current != null && current.role == 'owner' && current.canManage
-                ? () => onCreate(current)
-                : null,
             onEdit: onEdit,
             onSwitch: onSwitch,
             onToggleActive: onToggleActive,
@@ -571,7 +592,6 @@ class _BranchList extends StatelessWidget {
     required this.busy,
     required this.switchingBranchId,
     required this.togglingBranchId,
-    required this.onCreate,
     required this.onEdit,
     required this.onSwitch,
     required this.onToggleActive,
@@ -582,46 +602,39 @@ class _BranchList extends StatelessWidget {
   final bool busy;
   final String? switchingBranchId;
   final String? togglingBranchId;
-  final VoidCallback? onCreate;
   final ValueChanged<Branch> onEdit;
   final ValueChanged<Branch> onSwitch;
   final ValueChanged<Branch> onToggleActive;
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = context.isTablet;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        if (!inPusat) ...[
+          Text('Semua cabang', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+        ],
+        AppResponsiveGrid(
+          minTileWidth: isTablet ? 280 : 260,
+          spacing: 16,
+          maxColumns: isTablet ? 3 : 1,
           children: [
-            Text('Semua cabang', style: Theme.of(context).textTheme.titleLarge),
-            if (onCreate != null)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: busy ? null : onCreate,
-                icon: const Icon(Icons.add_business_outlined, size: 18),
-                label: const Text('Buat cabang'),
+            for (final branch in branches)
+              _BranchCard(
+                key: ValueKey('branch-${branch.id}'),
+                branch: branch,
+                inPusat: inPusat,
+                switching: switchingBranchId == branch.id,
+                toggling: togglingBranchId == branch.id,
+                busy: busy,
+                onEdit: onEdit,
+                onSwitch: onSwitch,
+                onToggleActive: onToggleActive,
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        for (final branch in branches) ...[
-          _BranchCard(
-            key: ValueKey('branch-${branch.id}'),
-            branch: branch,
-            inPusat: inPusat,
-            switching: switchingBranchId == branch.id,
-            toggling: togglingBranchId == branch.id,
-            busy: busy,
-            onEdit: onEdit,
-            onSwitch: onSwitch,
-            onToggleActive: onToggleActive,
-          ),
-          const SizedBox(height: 12),
-        ],
       ],
     );
   }
@@ -660,132 +673,142 @@ class _BranchCard extends StatelessWidget {
       region,
     ].where((part) => part.isNotEmpty).join(', ');
     final highlightCurrent = !inPusat && branch.isCurrent;
+    final dimmed = inPusat && !branch.isActive;
+    final showMenu =
+        branch.canManage && (inPusat || (!inPusat && !branch.isCurrent));
+
+    Widget? primaryAction;
+    if (inPusat && branch.canManage) {
+      primaryAction = branch.isActive
+          ? OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: busy ? null : () => onEdit(branch),
+              child: const Text('Ubah'),
+            )
+          : OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: busy ? null : () => onToggleActive(branch),
+              child: toggling
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Aktifkan'),
+            );
+    } else if (!inPusat && !branch.isCurrent) {
+      primaryAction = FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: busy ? null : () => onSwitch(branch),
+        child: switching
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Text('Gunakan cabang'),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        color: dimmed ? const Color(0xFFF8FAFC) : AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: highlightCurrent ? AppColors.accent : AppColors.border,
           width: highlightCurrent ? 2 : 1,
         ),
+        boxShadow: [
+          if (!dimmed)
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final name = Text(
-                branch.name,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              );
-              final status = inPusat
-                  ? _StatusLabel(
-                      text: branch.isActive ? 'Aktif' : 'Nonaktif',
-                      emphasized: branch.isActive,
-                      useSuccessTone: branch.isActive,
-                    )
-                  : _StatusLabel(
-                      text: branch.isCurrent
-                          ? 'Aktif saat ini'
-                          : _roleLabel(branch.role),
-                      emphasized: branch.isCurrent,
-                    );
-
-              final textScale =
-                  (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
-                    1.0,
-                    2.5,
-                  );
-              if (constraints.maxWidth < 320 * textScale) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [name, const SizedBox(height: 8), status],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: name),
-                  const SizedBox(width: 8),
-                  status,
-                ],
-              );
-            },
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Opacity(
+                  opacity: dimmed ? 0.68 : 1,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        branch.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _StatusLabel(
+                        text: inPusat
+                            ? (branch.isActive ? 'Aktif' : 'Nonaktif')
+                            : (branch.isCurrent
+                                  ? 'Aktif saat ini'
+                                  : _roleLabel(branch.role)),
+                        emphasized: inPusat
+                            ? branch.isActive
+                            : branch.isCurrent,
+                        useSuccessTone: inPusat && branch.isActive,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (showMenu)
+                PopupMenuButton<String>(
+                  tooltip: 'Opsi ${branch.name}',
+                  enabled: !busy,
+                  icon: const Icon(Icons.more_vert_rounded),
+                  style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onSelected: (action) {
+                    if (action == 'edit') {
+                      onEdit(branch);
+                    } else if (action == 'toggle') {
+                      onToggleActive(branch);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(value: 'edit', child: Text('Ubah')),
+                    if (inPusat)
+                      PopupMenuItem(
+                        value: 'toggle',
+                        child: Text(
+                          branch.isActive ? 'Nonaktifkan' : 'Aktifkan',
+                        ),
+                      ),
+                  ],
+                ),
+            ],
           ),
-          const SizedBox(height: 8),
-          _BranchDetail(
-            icon: Icons.place_outlined,
-            text: inPusat ? location : branch.address,
-          ),
-          _BranchDetail(icon: Icons.phone_outlined, text: branch.phone),
-          const SizedBox(height: 12),
-          if (inPusat)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          const SizedBox(height: 10),
+          Opacity(
+            opacity: dimmed ? 0.68 : 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (branch.canManage) ...[
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: busy ? null : () => onEdit(branch),
-                    child: const Text('Ubah'),
-                  ),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      foregroundColor: branch.isActive
-                          ? AppColors.errorText
-                          : AppColors.textPrimary,
-                    ),
-                    onPressed: busy ? null : () => onToggleActive(branch),
-                    child: toggling
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(branch.isActive ? 'Nonaktifkan' : 'Aktifkan'),
-                  ),
-                ],
-              ],
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (branch.canManage && !branch.isCurrent)
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: () => onEdit(branch),
-                    child: const Text('Ubah'),
-                  ),
-                if (!branch.isCurrent)
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: busy ? null : () => onSwitch(branch),
-                    child: switching
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text('Gunakan cabang'),
-                  ),
+                _BranchDetail(
+                  icon: Icons.place_outlined,
+                  text: inPusat ? location : branch.address,
+                ),
+                _BranchDetail(icon: Icons.phone_outlined, text: branch.phone),
               ],
             ),
+          ),
+          if (primaryAction != null) ...[
+            const SizedBox(height: 12),
+            primaryAction,
+          ],
         ],
       ),
     );

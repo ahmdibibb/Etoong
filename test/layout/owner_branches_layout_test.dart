@@ -131,21 +131,20 @@ void main() {
 
           final create = find.widgetWithText(FilledButton, 'Buat cabang');
           final edit = find.widgetWithText(OutlinedButton, 'Ubah').first;
-          final deactivate = find.widgetWithText(
-            OutlinedButton,
-            'Nonaktifkan',
-          );
+          final menu = find.byType(PopupMenuButton<String>).first;
           final activate = find.widgetWithText(OutlinedButton, 'Aktifkan');
 
-          for (final target in [create, edit, deactivate, activate]) {
+          for (final target in [create, edit, menu, activate]) {
             await tester.ensureVisible(target);
             await tester.pumpAndSettle();
             _expectTarget(tester, target);
           }
 
-          await tester.ensureVisible(deactivate);
+          await tester.ensureVisible(menu);
           await tester.pumpAndSettle();
-          await tester.tap(deactivate);
+          await tester.tap(menu);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Nonaktifkan').last);
           await tester.pumpAndSettle();
           _expectTarget(tester, find.widgetWithText(TextButton, 'Batal'));
           _expectTarget(

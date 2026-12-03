@@ -332,7 +332,13 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Buat cabang'), findsOneWidget);
       expect(find.text('Ubah'), findsNWidgets(2));
       expect(find.text('Aktif'), findsNWidgets(2));
-      expect(find.text('Nonaktifkan'), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('branch-store-a')),
+          matching: find.byType(PopupMenuButton<String>),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
@@ -342,13 +348,15 @@ void main() {
       final notifier = DataBranchesNotifier();
       await pumpScreen(tester, notifier: () => notifier);
 
-      final secondDeactivate = find.descendant(
+      final secondMenu = find.descendant(
         of: find.byKey(const ValueKey('branch-store-b')),
-        matching: find.text('Nonaktifkan'),
+        matching: find.byType(PopupMenuButton<String>),
       );
-      await tester.ensureVisible(secondDeactivate);
+      await tester.ensureVisible(secondMenu);
       await tester.pumpAndSettle();
-      await tester.tap(secondDeactivate);
+      await tester.tap(secondMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nonaktifkan').last);
       await tester.pumpAndSettle();
 
       expect(find.text('Nonaktifkan Cabang Barat?'), findsOneWidget);
@@ -359,7 +367,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(notifier.lastActiveBranchId, isNull);
 
-      await tester.tap(secondDeactivate);
+      await tester.tap(secondMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nonaktifkan').last);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
       await tester.pumpAndSettle();
@@ -401,13 +411,15 @@ void main() {
         tester,
         notifier: () => DataBranchesNotifier(activeError: serverMsg),
       );
-      final btn = find.descendant(
+      final menu = find.descendant(
         of: find.byKey(const ValueKey('branch-store-b')),
-        matching: find.text('Nonaktifkan'),
+        matching: find.byType(PopupMenuButton<String>),
       );
-      await tester.ensureVisible(btn);
+      await tester.ensureVisible(menu);
       await tester.pumpAndSettle();
-      await tester.tap(btn);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nonaktifkan').last);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
       await tester.pumpAndSettle();
@@ -479,13 +491,15 @@ void main() {
       notifier: () => DataBranchesNotifier(activeGate: pending),
       size: const Size(800, 1280),
     );
-    final deactivateBtn = find.descendant(
+    final menu = find.descendant(
       of: find.byKey(const ValueKey('branch-store-b')),
-      matching: find.text('Nonaktifkan'),
+      matching: find.byType(PopupMenuButton<String>),
     );
-    await tester.ensureVisible(deactivateBtn);
+    await tester.ensureVisible(menu);
     await tester.pumpAndSettle();
-    await tester.tap(deactivateBtn);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nonaktifkan').last);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
     await tester.pump();
