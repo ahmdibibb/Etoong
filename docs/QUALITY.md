@@ -3092,3 +3092,29 @@ Baseline pada `e766a19` (`flutter analyze` 0 isu; `flutter test` 2.632 lulus, 18
 #### Hosted, Build 9, pemasangan perangkat, dan push Git
 
 - Status: **tidak dijalankan** (menunggu `[APPROVAL — ditulis PO]` dan toggle `BUILD_APK`, `INSTALL_APK`, `PUSH_GIT`; belum ada uji perangkat / UAT untuk UI-4).
+
+### ISO-1: isolasi kategori dan karyawan per outlet
+
+Baseline `23d02f9` memuat enam commit UI-4 di atas `origin/master`. Sebelum ISO-1, `supabase migration list --linked` menunjukkan 47 lokal dan 46 hosted. UI-4 dan ISO-1 diterapkan bersama ke `yxqfxlcduvbfbfyrpvbg` dalam satu backup dan satu `db push --yes`. UAT belum dinilai.
+
+Regresi UI-4 memeriksa panggilan `private_assert_session_active()`: sesi perangkat yang sudah dicabut ditolak dengan SQLSTATE `42501` sebelum mutasi wilayah. SHA-256 migrasi UI-4 tetap `7B9363741132297D228EA5364845532E7E7CB7078BFC016BFCEF3BE690E6862B`.
+
+| Gate | Hasil |
+|---|---|
+| `flutter analyze` | 0 isu |
+| `flutter test --concurrency=12` | 2.646 lulus, 18 dilewati, 0 gagal (05:58) |
+| Flutter terarah, termasuk penyesuaian kontras status kategori | 76 lulus |
+| `npm run test:functions` | 95/95 |
+| `test:pglite` | 675/675 |
+| `build:fresh` dan `smoke:fresh` | Lulus; skema fresh 43 tabel dan 229 signature fungsi |
+| `git diff --check` | Exit 0 |
+
+Matriks widget: Kategori Produk Pusat/outlet (18 kombinasi) serta Karyawan Pusat dan daftar Staf lama (9 kombinasi masing-masing). Ukuran `360×800`, `1024×720`, `1280×800`; skala `1.0`, `1.5`, `2.0`; tanpa overflow pada pengujian tersebut. Kategori dan Karyawan Pusat menguji filter outlet; aksi yang diukur pada matriks mencapai ≥ 48 dp.
+
+#### Hasil hosted
+
+- Backup: `D:\Etoong-db-backups\20261203_232718`; SHA-256 `checksums.sha256`: `411B2972D320B723F628BDB75CE42CBDFE59E010D6A00F19B5A8F06BBE1D3F21`.
+- Dry-run dan push hanya memuat `20261208000000` (UI-4) lalu `20261209000000` (ISO-1). Setelah push: 48 versi lokal/hosted yang cocok, 43 tabel, 228 nama fungsi publik, 229 signature.
+- Rekonsiliasi: 40 kategori (36 asli + 2 salinan + 2 template), cocok per usaha. Seluruh 17 ID produk dan teks kategori asli masih sama; tidak ada ID kategori asli hilang, kategori tanpa outlet, ketidaksesuaian organisasi, atau produk memakai kategori outlet lain. Hash fixture QA Laci Bersama cocok dengan baseline.
+- **Gate ACL tidak lulus.** `update_branch_profile` punya satu overload sembilan argumen, dengan `EXECUTE` untuk `authenticated` dan `service_role` selain pemilik fungsi `postgres`. Tidak ada grant `PUBLIC` atau `anon`. Default privilege hosted menambahkan `service_role` saat fungsi dibuat dan UI-4 hanya mencabut `PUBLIC` serta `anon`. Pemeriksaan juga menemukan grant `service_role` lama pada `save_business_info`.
+- Karena gate ACL tertahan, smoke hosted (termasuk S4a–S4e), Build 9, install, dan push Git belum dijalankan. Perubahan ACL hosted memerlukan migrasi lanjutan yang disetujui PO.

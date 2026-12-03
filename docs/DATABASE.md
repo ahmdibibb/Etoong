@@ -721,12 +721,26 @@ Lihat [paket review `db push`](ROLE_WORKSPACES_DB_PUSH_REVIEW.md).
 
 Lihat [paket review Fase B](OWNER_MONITORING_LOGS_AND_SHIFT_REPORTS_DB_PUSH_REVIEW.md).
 
-### Pembaruan wilayah outlet pada `update_branch_profile` (UI-4 / U4-3, lokal)
+### Pembaruan wilayah outlet pada `update_branch_profile` (UI-4 / U4-3)
 
 [`20261208000000_phase2_34_update_branch_region.sql`](../supabase/migrations/20261208000000_phase2_34_update_branch_region.sql) mengganti overload 6 argumen `update_branch_profile` dengan satu signature 9 argumen `(p_store_id, p_name, p_address, p_phone, p_business_type, p_inventory_enabled, p_province DEFAULT NULL, p_city DEFAULT NULL, p_set_region DEFAULT FALSE)` (`SECURITY DEFINER`, `search_path = pg_catalog, public`, `REVOKE ALL FROM PUBLIC, anon`, `GRANT EXECUTE TO authenticated`), tanpa menambah fungsi baru (tetap `229` pada snapshot fresh / `228` pada hosted):
 
 - Bila `p_set_region = FALSE` (termasuk panggilan 6 argumen klien lama), kolom `province` dan `city` lama dipertahankan.
 - Bila `p_set_region = TRUE`, `province` dan `city` dibersihkan dengan `btrim`, dibatasi maksimal 100 karakter, dan kota tanpa provinsi ditolak (`22023`), lalu disimpan (`NULL` menghapus wilayah) dan dikembalikan di JSON hasil tanpa mengubah hak akses, validasi jenis usaha, maupun log `branch.profile_updated`.
+- `private_assert_session_active()` dijalankan sebelum pemeriksaan peran. Sesi perangkat yang dicabut mendapat `42501`, termasuk bila pengguna adalah Pemilik. Paket ISO-1 menambah regresi PGlite untuk jalur ini tanpa mengubah migrasi UI-4.
+- Verifikasi hosted setelah deploy bersama ISO-1 menemukan satu overload sembilan argumen dan tidak ada grant `PUBLIC`/`anon`. Grant `service_role` masih tercatat karena default privilege schema hosted. Gate `authenticated`-saja belum lulus.
+
+### ISO-1: kategori produk dan karyawan per outlet
+
+[`20261209000000_phase2_35_outlet_isolation.sql`](../supabase/migrations/20261209000000_phase2_35_outlet_isolation.sql) mewajibkan `product_categories.store_id`. FK komposit `(store_id, organization_id)` ke `stores(id, organization_id)` menjamin kedua identitas konsisten dan meneruskan perubahan/penghapusan store. Nama unik dengan kunci `(store_id, lower(btrim(name)))`; RLS SELECT memakai `current_store_id()` yang memvalidasi akses ke outlet. Mutasi kategori tetap lewat RPC dengan `products.manage`. Produk boleh tanpa kategori. Bila terisi, FK komposit dan `sync_product_category` mencegah rujukan ke outlet berbeda (`22023`).
+
+Backfill berjalan dalam satu transaksi dan menjaga ID kategori asli serta teks `products.category`. Kategori yang dipakai produk berada di outlet pemakai terbanyak; seri memakai `stores.created_at` lalu `id`. Outlet pemakai lain menerima salinan nama/status dan ID produknya dipetakan ulang. Kategori yang belum dipakai masuk ke outlet pertama usaha dengan urutan yang sama. Outlet aktif tanpa kategori memakai template jenis usahanya bila `business_type` terisi. Produk dan kategori yang sudah ada tetap dipertahankan.
+
+`create_branch`, `save_business_info`, dan perubahan jenis usaha memakai `apply_business_template` untuk outlet tujuan. `copy_catalog` memetakan nama ke kategori di tujuan dan membuat kategori yang belum ada dengan status dari sumber. RPC klien mempertahankan nama dan parameter. `list_product_category_usage()` mempertahankan lima kolom lama dan menambah `category_name` dan `category_is_active` untuk daftar per outlet. Pemeriksaan kategori di `list_stale_unverified_accounts` tetap berlaku karena `organization_id` dipertahankan. Laporan produk terlaris yang ada mengelompokkan `transaction_items.product_name`; laporan biaya memakai kategori pengeluaran, terpisah dari kategori produk.
+
+ACL hosted kategori dan karyawan yang diperbarui lulus pemeriksaan `authenticated`-saja. `save_business_info` tetap memakai grant lama, termasuk `service_role`; fungsi ini memanggil template melalui definisi yang sudah ada.
+
+`list_team_members` menampilkan outlet asal dan penugasan aktif. `list_employees_for_attendance` sudah memakai cakupan itu. `list_employee_branches` membatasi pembacaan non-Pemilik ke outlet aktif. `assign_employee_branch` hanya mengizinkan Pemilik (termasuk admin usaha) menambah penugasan lintas outlet baru; identitas, NIP, dan PIN tetap satu.
 
 ## Backup dan recovery
 
