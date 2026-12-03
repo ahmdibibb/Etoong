@@ -11,6 +11,7 @@ import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
+import '../../../utils/responsive.dart';
 import '../../../widgets/anchored_select.dart';
 import '../../../widgets/app_page.dart';
 import '../models/activity_log_entry.dart';
@@ -101,6 +102,156 @@ class ActivityLogScreen extends ConsumerWidget {
       return notifier.refresh();
     }
 
+    Future<void> openGroupSheet() async {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheetContext) => Consumer(
+          builder: (sheetContext, sheetRef, _) {
+            final currentState = sheetRef.watch(activityLogProvider);
+            final currentNotifier = sheetRef.read(activityLogProvider.notifier);
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Kelompok aktivitas',
+                          style: Theme.of(sheetContext).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (currentState.selectedGroups.isNotEmpty)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () {
+                            for (final group
+                                in currentState.selectedGroups.toList()) {
+                              currentNotifier.toggleGroupFilter(group);
+                            }
+                          },
+                          child: const Text('Reset'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final group in ActivityFilterGroup.values) ...[
+                            _GroupToggleButton(
+                              group: group,
+                              selected: currentState.selectedGroups.contains(
+                                group,
+                              ),
+                              onTap: () =>
+                                  currentNotifier.toggleGroupFilter(group),
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: const Text('Tutup'),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    final branchSelect = AnchoredSelect<String?>(
+      key: const ValueKey('activity-branch-filter'),
+      label: 'Cabang',
+      value: state.selectedStoreId,
+      placeholder: 'Semua cabang',
+      options: [
+        const AnchoredSelectOption<String?>(
+          value: null,
+          label: 'Semua cabang',
+        ),
+        for (final branch in branches)
+          AnchoredSelectOption<String?>(value: branch.id, label: branch.name),
+      ],
+      onChanged: notifier.setStoreFilter,
+    );
+    final actorSelect = AnchoredSelect<String?>(
+      key: const ValueKey('activity-actor-filter'),
+      label: 'Pelaku',
+      value: state.selectedActorId,
+      placeholder: 'Semua orang',
+      enabled: !loadingPeople,
+      options: [
+        const AnchoredSelectOption<String?>(value: null, label: 'Semua orang'),
+        for (final actor in actorOptions)
+          AnchoredSelectOption<String?>(value: actor.id, label: actor.name),
+      ],
+      onChanged: notifier.setActorFilter,
+    );
+    final peopleStatus = loadingPeople
+        ? 'Memuat anggota cabang…'
+        : peopleError
+        ? 'Daftar anggota belum lengkap. Muat ulang untuk mencoba lagi.'
+        : null;
+
+    final feedList = RefreshIndicator(
+      onRefresh: refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (!context.isTablet)
+            SliverPadding(
+              padding: const EdgeInsets.only(bottom: 12),
+              sliver: SliverToBoxAdapter(
+                child: _HpFilterBar(
+                  canPickBranch: canPickBranch,
+                  branchSelect: branchSelect,
+                  actorSelect: actorSelect,
+                  selectedGroupCount: state.selectedGroups.length,
+                  onOpenGroups: openGroupSheet,
+                  hasActiveFilters: state.hasActiveFilters,
+                  onReset: notifier.resetFilters,
+                  peopleStatus: peopleStatus,
+                ),
+              ),
+            ),
+          if (offline && state.items.isNotEmpty)
+            const SliverPadding(
+              padding: EdgeInsets.only(bottom: 8),
+              sliver: SliverToBoxAdapter(child: _OfflineBanner()),
+            ),
+          ..._buildBodySlivers(
+            context,
+            state: state,
+            offline: offline,
+            disconnected: disconnected,
+            notifier: notifier,
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
+      ),
+    );
+
     return AppPage(
       title: 'Log Aktivitas',
       subtitle: scope?.deviceStoreId != null
@@ -117,51 +268,32 @@ class ActivityLogScreen extends ConsumerWidget {
           ),
         ),
       ],
-      child: RefreshIndicator(
-        onRefresh: refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.only(bottom: 12),
-              sliver: SliverToBoxAdapter(
-                child: _FilterPanel(
-                  canPickBranch: canPickBranch,
-                  branches: branches,
-                  selectedStoreId: state.selectedStoreId,
-                  onSelectBranch: notifier.setStoreFilter,
-                  actors: actorOptions,
-                  selectedActorId: state.selectedActorId,
-                  onSelectActor: notifier.setActorFilter,
-                  loadingPeople: loadingPeople,
-                  selectedGroups: state.selectedGroups,
-                  onToggleGroup: notifier.toggleGroupFilter,
-                  hasActiveFilters: state.hasActiveFilters,
-                  onReset: notifier.resetFilters,
-                  peopleStatus: loadingPeople
-                      ? 'Memuat anggota cabang…'
-                      : peopleError
-                      ? 'Daftar anggota belum lengkap. Muat ulang untuk mencoba lagi.'
-                      : null,
+      child: context.isTablet
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  key: const ValueKey('activity-tablet-filter-panel'),
+                  width: 300,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: _TabletFilterSidebar(
+                      canPickBranch: canPickBranch,
+                      branchSelect: branchSelect,
+                      actorSelect: actorSelect,
+                      selectedGroups: state.selectedGroups,
+                      onToggleGroup: notifier.toggleGroupFilter,
+                      hasActiveFilters: state.hasActiveFilters,
+                      onReset: notifier.resetFilters,
+                      peopleStatus: peopleStatus,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            if (offline && state.items.isNotEmpty)
-              const SliverPadding(
-                padding: EdgeInsets.only(bottom: 8),
-                sliver: SliverToBoxAdapter(child: _OfflineBanner()),
-              ),
-            ..._buildBodySlivers(
-              context,
-              state: state,
-              offline: offline,
-              disconnected: disconnected,
-              notifier: notifier,
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          ],
-        ),
-      ),
+                const SizedBox(width: 16),
+                Expanded(child: feedList),
+              ],
+            )
+          : feedList,
     );
   }
 
@@ -356,16 +488,11 @@ List<_DayGroup> _groupByJakartaDay(List<ActivityLogEntry> entries) {
   ];
 }
 
-class _FilterPanel extends StatelessWidget {
-  const _FilterPanel({
+class _TabletFilterSidebar extends StatelessWidget {
+  const _TabletFilterSidebar({
     required this.canPickBranch,
-    required this.branches,
-    required this.selectedStoreId,
-    required this.onSelectBranch,
-    required this.actors,
-    required this.selectedActorId,
-    required this.onSelectActor,
-    required this.loadingPeople,
+    required this.branchSelect,
+    required this.actorSelect,
     required this.selectedGroups,
     required this.onToggleGroup,
     required this.hasActiveFilters,
@@ -374,13 +501,8 @@ class _FilterPanel extends StatelessWidget {
   });
 
   final bool canPickBranch;
-  final List<Branch> branches;
-  final String? selectedStoreId;
-  final ValueChanged<String?> onSelectBranch;
-  final List<_ActorOption> actors;
-  final String? selectedActorId;
-  final ValueChanged<String?> onSelectActor;
-  final bool loadingPeople;
+  final Widget branchSelect;
+  final Widget actorSelect;
   final Set<ActivityFilterGroup> selectedGroups;
   final ValueChanged<ActivityFilterGroup> onToggleGroup;
   final bool hasActiveFilters;
@@ -389,108 +511,232 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final branchSelect = AnchoredSelect<String?>(
-      key: const ValueKey('activity-branch-filter'),
-      label: 'Cabang',
-      value: selectedStoreId,
-      placeholder: 'Semua cabang',
-      options: [
-        const AnchoredSelectOption<String?>(
-          value: null,
-          label: 'Semua cabang',
-        ),
-        for (final branch in branches)
-          AnchoredSelectOption<String?>(value: branch.id, label: branch.name),
-      ],
-      onChanged: onSelectBranch,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              const Text(
+                'Filter',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: hasActiveFilters ? onReset : null,
+                icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                label: const Text('Reset filter'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (canPickBranch) ...[
+            branchSelect,
+            const SizedBox(height: 12),
+          ],
+          actorSelect,
+          if (peopleStatus case final status?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(status, style: Theme.of(context).textTheme.bodySmall),
+            ),
+          const Divider(height: 24, color: AppColors.border),
+          const Text(
+            'Kelompok aktivitas',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final group in ActivityFilterGroup.values) ...[
+            _GroupToggleButton(
+              group: group,
+              selected: selectedGroups.contains(group),
+              onTap: () => onToggleGroup(group),
+            ),
+            const SizedBox(height: 6),
+          ],
+        ],
+      ),
     );
-    final actorSelect = AnchoredSelect<String?>(
-      key: const ValueKey('activity-actor-filter'),
-      label: 'Pelaku',
-      value: selectedActorId,
-      placeholder: 'Semua orang',
-      enabled: !loadingPeople,
-      options: [
-        const AnchoredSelectOption<String?>(value: null, label: 'Semua orang'),
-        for (final actor in actors)
-          AnchoredSelectOption<String?>(value: actor.id, label: actor.name),
-      ],
-      onChanged: onSelectActor,
-    );
+  }
+}
 
+class _HpFilterBar extends StatelessWidget {
+  const _HpFilterBar({
+    required this.canPickBranch,
+    required this.branchSelect,
+    required this.actorSelect,
+    required this.selectedGroupCount,
+    required this.onOpenGroups,
+    required this.hasActiveFilters,
+    required this.onReset,
+    this.peopleStatus,
+  });
+
+  final bool canPickBranch;
+  final Widget branchSelect;
+  final Widget actorSelect;
+  final int selectedGroupCount;
+  final VoidCallback onOpenGroups;
+  final bool hasActiveFilters;
+  final VoidCallback onReset;
+  final String? peopleStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final twoColumns = canPickBranch && constraints.maxWidth >= 520;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (twoColumns)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(child: branchSelect),
-                        const SizedBox(width: 12),
-                        Expanded(child: actorSelect),
-                      ],
-                    )
-                  else ...[
-                    if (canPickBranch) ...[
-                      branchSelect,
-                      const SizedBox(height: 10),
-                    ],
-                    actorSelect,
-                  ],
-                  if (hasActiveFilters) ...[
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      onPressed: onReset,
-                      icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
-                      label: const Text('Reset filter'),
-                    ),
-                  ],
-                ],
-              );
-            },
+          if (canPickBranch && scale < 1.5)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: branchSelect),
+                const SizedBox(width: 8),
+                Expanded(child: actorSelect),
+              ],
+            )
+          else ...[
+            if (canPickBranch) ...[
+              branchSelect,
+              const SizedBox(height: 10),
+            ],
+            actorSelect,
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('activity-group-sheet-button'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onOpenGroups,
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: Text(
+                  selectedGroupCount == 0
+                      ? 'Kelompok'
+                      : 'Kelompok ($selectedGroupCount)',
+                ),
+              ),
+              if (hasActiveFilters)
+                TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: onReset,
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                  label: const Text('Reset filter'),
+                ),
+            ],
           ),
           if (peopleStatus case final status?)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(status, style: Theme.of(context).textTheme.bodySmall),
             ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final group in ActivityFilterGroup.values)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  child: FilterChip(
-                    materialTapTargetSize: MaterialTapTargetSize.padded,
-                    label: Text(group.label),
-                    selected: selectedGroups.contains(group),
-                    onSelected: (_) => onToggleGroup(group),
-                  ),
-                ),
-            ],
-          ),
         ],
+      ),
+    );
+  }
+}
+
+class _GroupToggleButton extends StatelessWidget {
+  const _GroupToggleButton({
+    required this.group,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ActivityFilterGroup group;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.accentContainer : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? AppColors.accent : AppColors.border,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    selected
+                        ? Icons.check_box_rounded
+                        : Icons.check_box_outline_blank_rounded,
+                    size: 20,
+                    color: selected
+                        ? AppColors.accent
+                        : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      group.label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -241,26 +241,42 @@ void main() {
             ],
           );
 
-          final otherChip = find.widgetWithText(FilterChip, 'Lainnya');
-          await tester.ensureVisible(otherChip);
-          await tester.pumpAndSettle();
-          await tester.tap(otherChip);
-          await tester.pumpAndSettle();
+          if (size.shortestSide < 600) {
+            final groupBtn = find.byKey(
+              const ValueKey('activity-group-sheet-button'),
+            );
+            expect(tester.getSize(groupBtn).height, greaterThanOrEqualTo(48));
+            await tester.tap(groupBtn);
+            await tester.pumpAndSettle();
+            final otherOption = find.text('Lainnya').last;
+            await tester.ensureVisible(otherOption);
+            await tester.pumpAndSettle();
+            await tester.tap(otherOption);
+            await tester.pumpAndSettle();
+            await tester.tap(find.widgetWithText(FilledButton, 'Tutup'));
+            await tester.pumpAndSettle();
+          } else {
+            final otherBtn = find.text('Lainnya');
+            await tester.ensureVisible(otherBtn);
+            await tester.pumpAndSettle();
+            await tester.tap(otherBtn);
+            await tester.pumpAndSettle();
+          }
 
           await tester.scrollUntilVisible(
             find.textContaining('Aktivitas sistem di'),
             200,
-            scrollable: find.byType(Scrollable).first,
+            scrollable: find.byType(Scrollable).last,
           );
 
           expect(tester.takeException(), isNull);
           expect(find.textContaining('Aktivitas sistem di'), findsOneWidget);
-          for (final chip in tester.widgetList<FilterChip>(
-            find.byType(FilterChip),
-          )) {
-            final box = tester.getSize(find.byWidget(chip));
-            expect(box.width, greaterThanOrEqualTo(48));
-            expect(box.height, greaterThanOrEqualTo(48));
+          if (size.shortestSide >= 600) {
+            final panel = find.byKey(
+              const ValueKey('activity-tablet-filter-panel'),
+            );
+            expect(panel, findsOneWidget);
+            expect(tester.getSize(panel).width, 300);
           }
         },
       );

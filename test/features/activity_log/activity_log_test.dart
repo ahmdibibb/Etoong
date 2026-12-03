@@ -592,7 +592,7 @@ void main() {
       final repo = _StubActivityLogRepo((_) async => []);
       await _pumpScreen(tester, repository: repo);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Kasir dan laci'));
+      await tester.tap(find.text('Kasir dan laci'));
       await tester.pumpAndSettle();
 
       expect(repo.calls.last.actions, contains('shift.opened'));
@@ -744,7 +744,10 @@ void main() {
         final container = await _pumpScreen(tester, repository: repo);
 
         // Pilih Lainnya saja -> actions null, excludeActions berisi semua aksi terpetakan.
-        await tester.tap(find.widgetWithText(FilterChip, 'Lainnya'));
+        final otherOption = find.text('Lainnya');
+        await tester.ensureVisible(otherOption);
+        await tester.pumpAndSettle();
+        await tester.tap(otherOption);
         await tester.pumpAndSettle();
 
         expect(repo.calls.last.actions, isNull);
@@ -759,7 +762,10 @@ void main() {
 
         // Tambah Kasir dan laci bersama Lainnya -> actions null,
         // excludeActions hanya aksi terpetakan di luar Kasir dan laci.
-        await tester.tap(find.widgetWithText(FilterChip, 'Kasir dan laci'));
+        final cashierOption = find.text('Kasir dan laci');
+        await tester.ensureVisible(cashierOption);
+        await tester.pumpAndSettle();
+        await tester.tap(cashierOption);
         await tester.pumpAndSettle();
 
         expect(repo.calls.last.actions, isNull);
