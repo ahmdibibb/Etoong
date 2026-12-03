@@ -489,7 +489,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
         !inPusat && outletName.isNotEmpty ? '$base · $outletName' : base;
 
     final sectionProfilUsaha = inPusat
-        ? SettingGroupCard(
+        ? SettingGroupSection(
             title: 'PROFIL USAHA',
             subtitle: 'Atur identitas usaha yang berlaku untuk semua outlet.',
             children: [
@@ -529,7 +529,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final sectionOperasionalToko = operationalChildren.isEmpty
         ? null
-        : SettingGroupCard(
+        : SettingGroupSection(
             title: sectionTitle('OPERASIONAL TOKO'),
             subtitle:
                 'Atur profil outlet, rekening transfer, pajak, dan format struk.',
@@ -581,7 +581,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final sectionPerangkat = deviceChildren.isEmpty
         ? null
-        : SettingGroupCard(
+        : SettingGroupSection(
             title: sectionTitle('PERANGKAT KASIR'),
             subtitle:
                 'Atur register kasir, laci perangkat ini, dan printer thermal.',
@@ -629,7 +629,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final sectionTim = timChildren.isEmpty
         ? null
-        : SettingGroupCard(
+        : SettingGroupSection(
             title: inPusat ? 'TIM & HAK AKSES' : sectionTitle('TIM & PRESENSI'),
             subtitle: inPusat
                 ? 'Kelola karyawan dan akses masuk tim Anda.'
@@ -638,7 +638,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
           );
 
     final sectionPerangkatPusat = (inPusat && canStoreSettings)
-        ? SettingGroupCard(
+        ? SettingGroupSection(
             title: 'PERANGKAT',
             subtitle: 'Kelola perangkat kasir aktif dan kode pasang outlet.',
             children: [
@@ -655,7 +655,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
         : null;
 
     // ─── SECTION 4: Akun & Sesi ───
-    final sectionAkun = SettingGroupCard(
+    final sectionAkun = SettingGroupSection(
       title: 'AKUN & SESI',
       subtitle: 'Lihat profil akun serta ubah atau pulihkan PIN Anda.',
       children: [
@@ -726,7 +726,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
 
-    final sections = <SettingGroupCard>[
+    final sections = <SettingGroupSection>[
       if (inPusat) ...[
         ?sectionProfilUsaha,
         ?sectionPerangkatPusat,
@@ -779,10 +779,10 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           const navigationWidth = 300.0;
-          const gap = 16.0;
+          const dividerWidth = 1.0;
           final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
           final effectiveDetailWidth =
-              (constraints.maxWidth - navigationWidth - gap) /
+              (constraints.maxWidth - navigationWidth - dividerWidth) /
               scale.clamp(1, double.infinity);
           final twoPane =
               constraints.maxWidth >= 900 && effectiveDetailWidth >= 480;
@@ -800,39 +800,61 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           );
 
+          Widget buildSurface(Widget child) => Material(
+            key: const ValueKey('settings-surface'),
+            color: AppColors.surface,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.border),
+            ),
+            child: child,
+          );
+
           if (!twoPane) {
+            final narrowChildren = <Widget>[
+              for (var i = 0; i < sections.length; i++) ...[
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.border,
+                  ),
+                SettingGroupSection(
+                  title: sections[i].title,
+                  subtitle: sections[i].subtitle,
+                  children: [
+                    for (final child in sections[i].children)
+                      if (child is SettingItemTile)
+                        !_dirty
+                            ? child
+                            : child.withAction(() async {
+                                if (await confirmDiscard() && mounted) {
+                                  child.onTap();
+                                }
+                              })
+                      else
+                        child,
+                  ],
+                ),
+              ],
+              if (logout != null) ...[
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppColors.border,
+                ),
+                logout,
+              ],
+            ];
             final list = SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppResponsiveGrid(
-                    maxColumns: 1,
-                    minTileWidth: 280,
-                    spacing: 16,
-                    children: !_dirty
-                        ? sections
-                        : [
-                            for (final section in sections)
-                              SettingGroupCard(
-                                title: section.title,
-                                subtitle: section.subtitle,
-                                children: [
-                                  for (final child in section.children)
-                                    if (child is SettingItemTile)
-                                      child.withAction(() async {
-                                        if (await confirmDiscard() && mounted) {
-                                          child.onTap();
-                                        }
-                                      })
-                                    else
-                                      child,
-                                ],
-                              ),
-                          ],
-                  ),
-                  if (logout != null) ...[const Divider(height: 24), logout],
-                ],
+              child: buildSurface(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: narrowChildren,
+                ),
               ),
             );
             if (!_dirty) return list;
@@ -847,72 +869,90 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: navigationWidth,
-                  child: Column(
-                    key: const ValueKey('settings-navigation'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: AppResponsiveGrid(
-                            maxColumns: 1,
-                            spacing: 12,
-                            children: [
-                              for (final section in sections)
-                                SettingGroupCard(
-                                  title: section.title,
-                                  children: [
-                                    for (final child in section.children)
-                                      if (child is SettingItemTile)
-                                        child.withAction(() {
-                                          if (child.key ==
-                                                  _SettingsItem
-                                                      .attendance
-                                                      .key &&
-                                              !canViewAttendance) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Anda tidak memiliki izin melihat presensi.',
+            child: buildSurface(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: navigationWidth,
+                    child: Column(
+                      key: const ValueKey('settings-navigation'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var i = 0; i < sections.length; i++) ...[
+                                  if (i > 0)
+                                    const Divider(
+                                      height: 1,
+                                      thickness: 1,
+                                      color: AppColors.border,
+                                    ),
+                                  SettingGroupSection(
+                                    title: sections[i].title,
+                                    subtitle: sections[i].subtitle,
+                                    children: [
+                                      for (final child in sections[i].children)
+                                        if (child is SettingItemTile)
+                                          child.withAction(() {
+                                            if (child.key ==
+                                                    _SettingsItem
+                                                        .attendance
+                                                        .key &&
+                                                !canViewAttendance) {
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    'Anda tidak memiliki izin melihat presensi.',
+                                                  ),
                                                 ),
-                                              ),
-                                            );
-                                            return;
-                                          }
-                                          if (child != selected) {
-                                            _selectItem(
-                                              (child.key!
-                                                      as ValueKey<
-                                                        _SettingsItem
-                                                      >)
-                                                  .value,
-                                            );
-                                          }
-                                        }, selection: child == selected)
-                                      else
-                                        child,
-                                  ],
-                                ),
-                            ],
+                                              );
+                                              return;
+                                            }
+                                            if (child != selected) {
+                                              _selectItem(
+                                                (child.key!
+                                                        as ValueKey<
+                                                          _SettingsItem
+                                                        >)
+                                                    .value,
+                                              );
+                                            }
+                                          }, selection: child == selected)
+                                        else
+                                          child,
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      if (logout != null) ...[
-                        const Divider(height: 12),
-                        logout,
+                        if (logout != null) ...[
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.border,
+                          ),
+                          logout,
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: gap),
-                Expanded(child: detail()),
-              ],
+                  const VerticalDivider(
+                    width: dividerWidth,
+                    thickness: 1,
+                    color: AppColors.border,
+                  ),
+                  Expanded(child: detail()),
+                ],
+              ),
             ),
           );
         },
@@ -991,39 +1031,45 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
     };
-    return DecoratedBox(
+    return Column(
       key: const ValueKey('settings-detail'),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                item == _SettingsItem.account ? 'Detail Akun' : tile.title,
-                style: Theme.of(context).textTheme.titleLarge,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  item == _SettingsItem.account ? 'Detail Akun' : tile.title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              item.description,
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            const Divider(height: 1),
-            const SizedBox(height: 12),
-            Expanded(
-              child: KeyedSubtree(key: item.key, child: content),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                item.description,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+        const Divider(height: 1, thickness: 1, color: AppColors.border),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+            child: KeyedSubtree(key: item.key, child: content),
+          ),
+        ),
+      ],
     );
   }
 

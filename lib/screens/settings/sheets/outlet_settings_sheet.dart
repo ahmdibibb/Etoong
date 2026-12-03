@@ -248,13 +248,11 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
           const SizedBox(height: 24),
 
           // ── Fitur Inventaris (stores.inventory_enabled) ──
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
+          if (widget.embedded) ...[
+            const Divider(height: 1),
+            const SizedBox(height: 16),
+          ],
+          _wrapSubSection(
             child: Row(
               children: [
                 const Icon(
@@ -297,6 +295,10 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
             ),
           ),
           const SizedBox(height: 16),
+          if (widget.embedded) ...[
+            const Divider(height: 1),
+            const SizedBox(height: 16),
+          ],
 
           // Terapkan template kategori kelompok usaha (tanpa backfill otomatis).
           _buildTemplateTile(),
@@ -357,6 +359,19 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
     );
   }
 
+  Widget _wrapSubSection({required Widget child}) {
+    if (widget.embedded) return child;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: child,
+    );
+  }
+
   Widget _buildTemplateTile() {
     final defaults = ref.watch(storeSetupDefaultsProvider).value;
     final catalog = ref.watch(businessTypesProvider).value;
@@ -369,13 +384,7 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
         : 'Tambahkan ${template.productCategories.length} kategori produk dan '
               '${template.expenseCategories.length} kategori pengeluaran untuk '
               'kelompok $groupLabel. Kategori yang sudah ada tidak diubah.';
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+    return _wrapSubSection(
       child: Row(
         children: [
           const Icon(

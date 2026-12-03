@@ -4,6 +4,7 @@ import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/attendance/screens/attendance_screen.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
+import 'package:etoong/features/devices/widgets/device_pairing_codes_section.dart';
 import 'package:etoong/features/devices/screens/this_device_settings_screen.dart';
 import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
@@ -125,6 +126,12 @@ void main() {
             expect(y, greaterThan(previousY), reason: group);
             previousY = y;
           }
+          final surface = find.byKey(const ValueKey('settings-surface'));
+          expect(surface, findsOneWidget);
+          expect(
+            find.descendant(of: surface, matching: find.byType(Card)),
+            findsNothing,
+          );
           final list = twoPane
               ? find.descendant(
                   of: _left,
@@ -132,6 +139,26 @@ void main() {
                 )
               : find.byType(SettingItemTile);
           expect(_right, twoPane ? findsOneWidget : findsNothing);
+          if (twoPane) {
+            expect(
+              find.descendant(
+                of: surface,
+                matching: find.byType(VerticalDivider),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(of: _right, matching: find.byType(Divider)),
+              findsAtLeastNWidgets(1),
+            );
+            expect(
+              find.descendant(
+                of: _left,
+                matching: find.byIcon(Icons.check_rounded),
+              ),
+              findsOneWidget,
+            );
+          }
           for (final element in list.evaluate()) {
             final bounds = (element.renderObject! as RenderBox).size;
             expect(bounds.width, greaterThanOrEqualTo(48));
@@ -316,6 +343,13 @@ void main() {
       find.descendant(of: _right, matching: find.byType(DeviceSettingsScreen)),
       findsOneWidget,
     );
+    final pairingSection = tester.widget<DevicePairingCodesSection>(
+      find.descendant(
+        of: _right,
+        matching: find.byType(DevicePairingCodesSection),
+      ),
+    );
+    expect(pairingSection.embedded, isTrue);
     expect(
       find.descendant(of: _right, matching: find.byType(AppBar)),
       findsNothing,

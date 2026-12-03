@@ -141,6 +141,7 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(tester.takeException(), isNull);
+            final surface = find.byKey(const ValueKey('settings-surface'));
             final navigation = find.byKey(
               const ValueKey('settings-navigation'),
             );
@@ -148,32 +149,71 @@ void main() {
             final twoPane =
                 (size.width == 1024 && scale == 1) ||
                 (size.width == 1280 && scale < 2);
-            final cards = find.byType(SettingGroupCard);
-            expect(cards, findsAtLeastNWidgets(2));
+            expect(surface, findsOneWidget);
+            final surfaceMaterial = tester.widget<Material>(surface);
+            expect(surfaceMaterial.color, AppColors.surface);
             expect(
-              tester.getTopLeft(cards.at(0)).dy,
-              lessThan(tester.getTopLeft(cards.at(1)).dy),
+              surfaceMaterial.shape,
+              const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(16)),
+                side: BorderSide(color: AppColors.border),
+              ),
+            );
+            final groups = find.byType(SettingGroupSection);
+            expect(groups, findsAtLeastNWidgets(2));
+            expect(
+              find.descendant(of: surface, matching: groups),
+              findsAtLeastNWidgets(2),
+            );
+            expect(
+              tester.getTopLeft(groups.at(0)).dy,
+              lessThan(tester.getTopLeft(groups.at(1)).dy),
             );
             if (twoPane) {
               expect(
                 tester.getSize(navigation).width,
-                inInclusiveRange(280, 320),
-              );
-              final accountCard = find.ancestor(
-                of: find.text('AKUN & SESI'),
-                matching: find.byType(SettingGroupCard),
+                inInclusiveRange(299, 301),
               );
               expect(
-                tester.getSize(accountCard).width,
+                tester.getSize(surface).height,
+                greaterThan(size.height * 0.65),
+              );
+              final accountSection = find.ancestor(
+                of: find.text('AKUN & SESI'),
+                matching: find.byType(SettingGroupSection),
+              );
+              expect(
+                tester.getSize(accountSection).width,
                 tester.getSize(navigation).width,
               );
               expect(
+                find.descendant(
+                  of: surface,
+                  matching: find.byType(VerticalDivider),
+                ),
+                findsOneWidget,
+              );
+              expect(
                 tester.getTopLeft(detail).dx,
-                greaterThan(tester.getTopRight(navigation).dx),
+                closeTo(tester.getTopRight(navigation).dx + 1, 0.5),
+              );
+              final detailDivider = find
+                  .descendant(of: detail, matching: find.byType(Divider))
+                  .first;
+              expect(
+                tester.getSize(detailDivider).width,
+                closeTo(tester.getSize(detail).width, 0.5),
               );
             } else {
               expect(navigation, findsNothing);
               expect(detail, findsNothing);
+              expect(
+                find.descendant(
+                  of: surface,
+                  matching: find.widgetWithText(ListTile, 'Keluar'),
+                ),
+                findsOneWidget,
+              );
             }
             if (size.shortestSide < 600) {
               _expectTarget(tester, find.byTooltip('Buka menu'));

@@ -356,7 +356,9 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: widget.embedded
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -375,7 +377,12 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 onConfigure: _showTaxConfigDialog,
               ),
 
-              const SizedBox(height: 36),
+              if (widget.embedded) ...[
+                const SizedBox(height: 20),
+                const Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+                const SizedBox(height: 20),
+              ] else
+                const SizedBox(height: 36),
 
               Center(
                 child: Column(
@@ -423,60 +430,46 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
     required ValueChanged<bool> onToggle,
     required VoidCallback onConfigure,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x04000000),
-            blurRadius: 10,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1E293B),
-                  ),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1E293B),
                 ),
               ),
-              Switch(
-                value: isEnabled,
-                onChanged: onToggle,
-                activeTrackColor: const Color(
-                  0xFF4F46E5,
-                ).withValues(alpha: 0.4),
-                activeThumbColor: const Color(0xFF4F46E5),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-
-          Text(
-            subtitle,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Color(0xFF64748B),
-              height: 1.3,
             ),
-          ),
+            Switch(
+              value: isEnabled,
+              onChanged: onToggle,
+              activeTrackColor: const Color(0xFF4F46E5).withValues(alpha: 0.4),
+              activeThumbColor: const Color(0xFF4F46E5),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
 
-          if (isEnabled) ...[
-            const SizedBox(height: 14),
-            Material(
+        Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 13,
+            color: Color(0xFF64748B),
+            height: 1.3,
+          ),
+        ),
+
+        if (isEnabled) ...[
+          const SizedBox(height: 14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: onConfigure,
@@ -484,7 +477,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 6,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEDE9FE),
@@ -508,9 +501,26 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
                 ),
               ),
             ),
-          ],
+          ),
+        ],
+      ],
+    );
+    if (widget.embedded) return content;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x04000000),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
         ],
       ),
+      child: content,
     );
   }
 }

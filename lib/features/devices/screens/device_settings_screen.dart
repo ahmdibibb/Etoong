@@ -68,6 +68,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final pairingSection = DevicePairingCodesSection(
       key: ValueKey((ref.watch(currentUserIdProvider), pairingBranchId)),
       initialBranchId: pairingBranchId,
+      embedded: widget.embedded,
     );
 
     final registeredSection = _buildRegisteredSection(
@@ -148,6 +149,45 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                 );
               },
             )
+          else if (widget.embedded)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth >= 680 && scale < 2.0) {
+                  final leftWidth =
+                      (constraints.maxWidth * 0.42).clamp(260.0, 320.0);
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: leftWidth, child: pairingSection),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.only(left: 20),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              left: BorderSide(color: AppColors.border),
+                            ),
+                          ),
+                          child: registeredSection,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    pairingSection,
+                    const Divider(
+                      height: 32,
+                      thickness: 1,
+                      color: AppColors.border,
+                    ),
+                    registeredSection,
+                  ],
+                );
+              },
+            )
           else ...[
             pairingSection,
             const SizedBox(height: 20),
@@ -201,6 +241,15 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
           ),
           data: (list) {
             if (list.isEmpty) {
+              if (widget.embedded) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Belum ada perangkat terdaftar.',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                );
+              }
               return Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
@@ -278,18 +327,27 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                   const SizedBox(height: 12),
                 ],
                 if (visible.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: const Text(
-                      'Belum ada perangkat aktif di outlet ini.',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                  )
+                  if (widget.embedded)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        'Belum ada perangkat aktif di outlet ini.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Text(
+                        'Belum ada perangkat aktif di outlet ini.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    )
                 else
                   for (final outlet in byOutlet.values) ...[
                     if (outlet.first.storeName case final name?

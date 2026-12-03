@@ -17,9 +17,14 @@ import 'device_input_dialog.dart';
 import 'device_pairing_code_result_dialog.dart';
 
 class DevicePairingCodesSection extends ConsumerStatefulWidget {
-  const DevicePairingCodesSection({super.key, this.initialBranchId});
+  const DevicePairingCodesSection({
+    super.key,
+    this.initialBranchId,
+    this.embedded = false,
+  });
 
   final String? initialBranchId;
+  final bool embedded;
 
   @override
   ConsumerState<DevicePairingCodesSection> createState() =>
@@ -146,23 +151,9 @@ class _DevicePairingCodesSectionState
     final branches = ref.watch(branchesProvider);
     final offline = ref.watch(isOfflineProvider);
     ref.watch(currentRoleProvider);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           const Text(
             'Kode pasang',
             style: TextStyle(
@@ -417,7 +408,23 @@ class _DevicePairingCodesSectionState
             },
           ),
         ],
+      );
+    if (widget.embedded) return content;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
+      child: content,
     );
   }
 }

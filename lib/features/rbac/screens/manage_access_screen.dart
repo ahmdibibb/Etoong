@@ -113,7 +113,9 @@ class ManageAccessScreen extends ConsumerWidget {
               children: [
                 Container(
                   width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  margin: embedded
+                      ? const EdgeInsets.only(bottom: 8)
+                      : const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppColors.accentContainer,
@@ -159,7 +161,9 @@ class ManageAccessScreen extends ConsumerWidget {
                         );
                       }
                       return ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                        padding: embedded
+                            ? const EdgeInsets.only(top: 8, bottom: 24)
+                            : const EdgeInsets.fromLTRB(16, 12, 16, 96),
                         itemCount: members.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) => _MemberTile(
