@@ -6,7 +6,9 @@ import '../../utils/outlet_change_notice.dart';
 import 'sheets/receipt_display_edit_sheets.dart';
 
 class ReceiptDisplaySettingsScreen extends ConsumerWidget {
-  const ReceiptDisplaySettingsScreen({super.key});
+  const ReceiptDisplaySettingsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   static const Color _bg = Color(0xFFF8FAFC);
   static const Color _surface = Colors.white;
@@ -18,7 +20,7 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
 
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
         backgroundColor: _surface,
@@ -336,6 +338,7 @@ class ReceiptDisplaySettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+    return embedded ? page.body! : page;
   }
 
   Widget _buildPaperSizeOption({

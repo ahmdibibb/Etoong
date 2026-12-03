@@ -12,7 +12,9 @@ import '../widgets/register_form_dialog.dart';
 import '../widgets/register_status_dialog.dart';
 
 class RegisterManagementScreen extends ConsumerWidget {
-  const RegisterManagementScreen({super.key});
+  const RegisterManagementScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,6 +25,7 @@ class RegisterManagementScreen extends ConsumerWidget {
 
     return AppPage(
       title: 'Register kasir',
+      embedded: embedded,
       subtitle:
           'Kelola laci dan lihat kasir yang masih terbuka pada cabang aktif.',
       actions: [

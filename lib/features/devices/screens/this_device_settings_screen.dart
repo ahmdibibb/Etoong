@@ -20,7 +20,9 @@ const _autoLockOptions = [0, 1, 2, 5, 10, 15];
 /// - **Laci perangkat ini** (pilihan lokal per instalasi, ubah oleh `shift.manage`)
 /// - **Kunci otomatis** (aturan cabang aktif, ubah oleh `store.settings`)
 class ThisDeviceSettingsScreen extends ConsumerWidget {
-  const ThisDeviceSettingsScreen({super.key});
+  const ThisDeviceSettingsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,9 +30,10 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
         ref.watch(canProvider(Perm.posSell)) ||
         ref.watch(canProvider(Perm.shiftManage));
     if (!canView) {
-      return const AppPage(
+      return AppPage(
         title: 'Perangkat ini',
-        child: Center(
+        embedded: embedded,
+        child: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text('Anda tidak memiliki izin melihat pengaturan ini.'),
@@ -72,6 +75,7 @@ class ThisDeviceSettingsScreen extends ConsumerWidget {
 
     return AppPage(
       title: 'Perangkat ini',
+      embedded: embedded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

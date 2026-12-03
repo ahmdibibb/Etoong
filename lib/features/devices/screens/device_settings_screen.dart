@@ -20,9 +20,14 @@ import '../widgets/make_cashier_device_action.dart';
 
 /// Pengaturan perangkat terdaftar dan kode pasang di ruang kerja Pusat (Pemilik).
 class DeviceSettingsScreen extends ConsumerStatefulWidget {
-  const DeviceSettingsScreen({super.key, this.initialPairingBranchId});
+  const DeviceSettingsScreen({
+    super.key,
+    this.initialPairingBranchId,
+    this.embedded = false,
+  });
 
   final String? initialPairingBranchId;
+  final bool embedded;
 
   @override
   ConsumerState<DeviceSettingsScreen> createState() =>
@@ -35,9 +40,10 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     if (ref.watch(currentRoleProvider) != 'owner') {
-      return const AppPage(
+      return AppPage(
         title: 'Perangkat & kode pasang',
-        child: Center(
+        embedded: widget.embedded,
+        child: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text('Hanya Pemilik yang dapat mengelola perangkat.'),
@@ -57,7 +63,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
         : null;
     final isTablet = context.isTablet;
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    final useTwoColumns = isTablet && scale < 2.0;
+    final useTwoColumns = isTablet && scale < 2.0 && !widget.embedded;
 
     final pairingSection = DevicePairingCodesSection(
       key: ValueKey((ref.watch(currentUserIdProvider), pairingBranchId)),
@@ -77,6 +83,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
 
     return AppPage(
       title: 'Perangkat & kode pasang',
+      embedded: widget.embedded,
       scrollable: true,
       onRefresh: () async {
         ref.invalidate(registeredDevicesProvider);
@@ -259,7 +266,8 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
                           for (final entry in outletNames.entries)
                             ReportFilterOption(
                               id: entry.key,
-                              label: '${entry.value} (${counts[entry.key] ?? 0})',
+                              label:
+                                  '${entry.value} (${counts[entry.key] ?? 0})',
                             ),
                         ],
                         onChanged: (value) =>

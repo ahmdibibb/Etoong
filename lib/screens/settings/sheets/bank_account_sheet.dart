@@ -10,7 +10,14 @@ import '../../../utils/outlet_change_notice.dart';
 /// Hanya tiga field ini yang dibaca layar struk, jadi sheet tidak memuat
 /// pilihan metode bayar yang tidak pernah dipakai kasir.
 class BankAccountSheet extends ConsumerStatefulWidget {
-  const BankAccountSheet({super.key});
+  const BankAccountSheet({
+    super.key,
+    this.embedded = false,
+    this.onDirtyChanged,
+  });
+
+  final bool embedded;
+  final ValueChanged<bool>? onDirtyChanged;
 
   static Future<void> show(BuildContext context) {
     return showAdaptiveSheet(
@@ -29,7 +36,13 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
   late final TextEditingController _bankNameController;
   late final TextEditingController _bankAccountController;
   late final TextEditingController _holderController;
+  late (String, String, String) _savedValues;
   bool _isSaving = false;
+  (String, String, String) get _values => (
+    _bankNameController.text,
+    _bankAccountController.text,
+    _holderController.text,
+  );
 
   @override
   void initState() {
@@ -38,6 +51,7 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
     _bankNameController = TextEditingController(text: settings.bankName);
     _bankAccountController = TextEditingController(text: settings.bankAccount);
     _holderController = TextEditingController(text: settings.bankAccountHolder);
+    _savedValues = _values;
   }
 
   @override
@@ -81,7 +95,12 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
         behavior: SnackBarBehavior.floating,
         messenger: messenger,
       );
-      navigator.pop();
+      if (widget.embedded) {
+        _savedValues = _values;
+        widget.onDirtyChanged?.call(false);
+      } else {
+        navigator.pop();
+      }
     } else {
       messenger.showSnackBar(
         const SnackBar(
@@ -97,22 +116,12 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 12,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final form = SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.embedded) ...[
             Center(
               child: Container(
                 width: 40,
@@ -164,6 +173,7 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Tutup',
                   onPressed: _isSaving
                       ? null
                       : () => Navigator.of(context).pop(),
@@ -175,55 +185,70 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
               ],
             ),
             const SizedBox(height: 20),
+          ],
 
-            _buildField(
-              label: 'Nama Bank',
-              hint: 'Contoh: BCA / Mandiri / BRI',
-              controller: _bankNameController,
-            ),
-            const SizedBox(height: 12),
+          _buildField(
+            label: 'Nama Bank',
+            hint: 'Contoh: BCA / Mandiri / BRI',
+            controller: _bankNameController,
+          ),
+          const SizedBox(height: 12),
 
-            _buildField(
-              label: 'Nomor Rekening',
-              hint: 'Contoh: 1234567890',
-              controller: _bankAccountController,
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 12),
+          _buildField(
+            label: 'Nomor Rekening',
+            hint: 'Contoh: 1234567890',
+            controller: _bankAccountController,
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 12),
 
-            _buildField(
-              label: 'Nama Pemilik Rekening',
-              hint: 'Contoh: ETOONG JAYA',
-              controller: _holderController,
-            ),
-            const SizedBox(height: 24),
+          _buildField(
+            label: 'Nama Pemilik Rekening',
+            hint: 'Contoh: ETOONG JAYA',
+            controller: _holderController,
+          ),
+          const SizedBox(height: 24),
 
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _isSaving ? null : _save,
-                icon: const Icon(Icons.check_circle_outline, size: 20),
-                label: Text(
-                  _isSaving ? 'Menyimpan...' : 'Simpan Rekening',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _isSaving ? null : _save,
+              icon: const Icon(Icons.check_circle_outline, size: 20),
+              label: Text(
+                _isSaving ? 'Menyimpan...' : 'Simpan Rekening',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1A2B48),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+              ),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                backgroundColor: const Color(0xFF1A2B48),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+    if (widget.embedded) return form;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 12,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: form,
     );
   }
 
@@ -247,6 +272,9 @@ class _BankAccountSheetState extends ConsumerState<BankAccountSheet> {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          readOnly: _isSaving,
+          onChanged: (_) =>
+              widget.onDirtyChanged?.call(_values != _savedValues),
           keyboardType: keyboardType,
           style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
           decoration: InputDecoration(

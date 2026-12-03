@@ -71,6 +71,7 @@ class RouterRefreshNotifier extends ChangeNotifier {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = RouterRefreshNotifier();
+  final settingsKey = GlobalKey<SettingsScreenState>();
   ref.onDispose(refresh.dispose);
   ref.listen(appAccessProvider, (_, _) => refresh.refresh());
   ref.listen(storeAccessProvider, (_, _) => refresh.refresh());
@@ -291,8 +292,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/settings',
-            pageBuilder: (_, _) =>
-                const NoTransitionPage(child: SettingsScreen()),
+            onExit: (_, _) =>
+                settingsKey.currentState?.confirmDiscard() ?? true,
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: SettingsScreen(
+                key: settingsKey,
+                item: state.uri.queryParameters['item'],
+              ),
+            ),
           ),
           GoRoute(
             path: '/settings/registers',

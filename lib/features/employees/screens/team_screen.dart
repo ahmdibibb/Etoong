@@ -24,13 +24,16 @@ import '../widgets/team_member_form.dart';
 import '../widgets/team_member_tile.dart';
 
 class TeamScreen extends ConsumerWidget {
-  const TeamScreen({super.key});
+  const TeamScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canManage = canWidget(ref, Perm.staffManage);
     return AppPage(
       title: 'Karyawan',
+      embedded: embedded,
       scrollable: false,
       actions: [
         if (canManage)

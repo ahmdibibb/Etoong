@@ -9,6 +9,7 @@ import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/app_bar_navigation_lead.dart';
+import '../../../widgets/app_page.dart';
 
 /// Kelola akses staf: menetapkan peran anggota toko.
 ///
@@ -64,7 +65,9 @@ String? _lockedReason({
 }
 
 class ManageAccessScreen extends ConsumerWidget {
-  const ManageAccessScreen({super.key});
+  const ManageAccessScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,25 +76,27 @@ class ManageAccessScreen extends ConsumerWidget {
     final myRole = ref.watch(currentRoleProvider);
     final myUserId = ref.watch(currentUserIdProvider) ?? '';
 
-    return Scaffold(
+    void addMember() => showDialog<void>(
+      context: context,
+      builder: (context) => _MemberDialog(actorRole: myRole),
+    );
+    final refresh = IconButton(
+      tooltip: 'Muat ulang',
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      icon: const Icon(Icons.refresh),
+      onPressed: () => ref.read(storeMembersProvider.notifier).refresh(),
+    );
+
+    final page = Scaffold(
       appBar: AppBar(
         leading: appBarNavigationLead(context),
         automaticallyImplyLeading: false,
         title: const Text('Akun Email'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.read(storeMembersProvider.notifier).refresh(),
-          ),
-        ],
+        actions: [refresh],
       ),
       floatingActionButton: canManage
           ? FloatingActionButton.extended(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (context) => _MemberDialog(actorRole: myRole),
-              ),
+              onPressed: addMember,
               icon: const Icon(Icons.person_add_alt),
               label: const Text('Tambah Anggota'),
             )
@@ -172,6 +177,23 @@ class ManageAccessScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+    if (!embedded) return page;
+    return AppPage(
+      title: 'Akun Email',
+      embedded: true,
+      scrollable: false,
+      actions: [
+        refresh,
+        if (canManage)
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: addMember,
+            icon: const Icon(Icons.person_add_alt),
+            label: const Text('Tambah Anggota'),
+          ),
+      ],
+      child: page.body!,
     );
   }
 }

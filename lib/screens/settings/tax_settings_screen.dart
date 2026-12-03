@@ -11,7 +11,9 @@ import '../../utils/adaptive_modal.dart';
 import '../../utils/outlet_change_notice.dart';
 
 class TaxSettingsScreen extends ConsumerStatefulWidget {
-  const TaxSettingsScreen({super.key});
+  const TaxSettingsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<TaxSettingsScreen> createState() => _TaxSettingsScreenState();
@@ -333,7 +335,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
         ? settings.taxLastUpdated
         : 'Belum pernah diubah';
 
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: const Color(0xFFF6F8FB),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -411,6 +413,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
         ),
       ),
     );
+    return widget.embedded ? page.body! : page;
   }
 
   Widget _buildTaxCard({
@@ -440,12 +443,14 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E293B),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
+                  ),
                 ),
               ),
               Switch(

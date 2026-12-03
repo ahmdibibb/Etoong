@@ -14,13 +14,18 @@ import '../../providers/rbac_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/workspace_provider.dart';
 import '../../features/employees/providers/team_providers.dart';
+import '../../features/employees/screens/team_screen.dart';
+import '../../features/attendance/screens/attendance_screen.dart';
 import '../../features/cash_shift/widgets/cash_register_actions.dart';
 import '../../features/devices/providers/device_providers.dart';
 import '../../features/devices/widgets/device_input_dialog.dart';
+import '../../features/devices/screens/device_settings_screen.dart';
+import '../../features/devices/screens/this_device_settings_screen.dart';
 import '../../features/pin/widgets/pin_settings_sheets.dart';
+import '../../features/rbac/screens/manage_access_screen.dart';
+import '../../features/registers/screens/register_management_screen.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../utils/adaptive_modal.dart';
-import '../../utils/responsive.dart';
 import '../../widgets/app_page.dart';
 
 import 'widgets/setting_group_card.dart';
@@ -29,16 +34,111 @@ import 'widgets/setting_item_tile.dart';
 import 'sheets/bank_account_sheet.dart';
 import 'sheets/outlet_settings_sheet.dart';
 import 'sheets/printer_settings_sheet.dart';
+import 'receipt_display_settings_screen.dart';
+import 'tax_settings_screen.dart';
 
-class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+const _organizationOffline = 'Sambungkan internet untuk mengubah nama usaha.';
+const _organizationUnavailable = 'Profil usaha belum tersedia.';
 
-  @override
-  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+enum _SettingsItem {
+  businessName('nama-usaha', 'Ubah nama yang berlaku untuk semua outlet.'),
+  pairing('perangkat', 'Kelola perangkat kasir dan kode pasang outlet.'),
+  team('karyawan', 'Kelola peran dan cabang karyawan tanpa email.'),
+  email('akun-email', 'Kelola akses bagi anggota dengan akun email.'),
+  outlet(
+    'profil-toko',
+    'Atur nama, alamat, dan kontak yang tercetak di struk.',
+  ),
+  bank('rekening-transfer', 'Atur rekening tujuan pada struk pembayaran.'),
+  tax('pajak', 'Atur pajak yang berlaku pada penjualan outlet.'),
+  receipt('format-struk', 'Pilih ukuran kertas dan isi struk kasir.'),
+  registers('register-kasir', 'Lihat status laci kasir di cabang aktif.'),
+  thisDevice(
+    'perangkat-ini',
+    'Pilih laci perangkat ini dan waktu kunci otomatis.',
+  ),
+  printer('printer-thermal', 'Hubungkan printer struk melalui Bluetooth.'),
+  attendance('presensi', 'Pantau kehadiran dan rekap absensi tim outlet.'),
+  account('detail-akun', 'Lihat identitas akun yang sedang digunakan.'),
+  changePin('ganti-pin', 'Ganti PIN enam digit untuk akun ini.'),
+  forgotPin('lupa-pin', 'Pulihkan PIN dengan kata sandi akun.');
+
+  const _SettingsItem(this.slug, this.description);
+
+  final String slug;
+  final String description;
+
+  ValueKey<_SettingsItem> get key => ValueKey(this);
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key, this.item});
+
+  final String? item;
+
+  @override
+  ConsumerState<SettingsScreen> createState() => SettingsScreenState();
+}
+
+class SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _leaving = false;
+  bool _dirty = false;
+  bool _confirmingDiscard = false;
+  final _detailKey = GlobalKey();
+  String? _localItem;
+
+  void _setDirty(bool dirty) {
+    if (_dirty != dirty) setState(() => _dirty = dirty);
+  }
+
+  Future<bool> confirmDiscard() async {
+    if (!_dirty) return true;
+    if (_confirmingDiscard) return false;
+    _confirmingDiscard = true;
+    try {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: const Text('Buang perubahan?'),
+          content: const Text('Perubahan yang belum disimpan akan hilang.'),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Buang'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return false;
+      _setDirty(false);
+      FocusScope.of(context).unfocus();
+      return true;
+    } finally {
+      _confirmingDiscard = false;
+    }
+  }
+
+  Future<void> _selectItem(_SettingsItem item) async {
+    if (!await confirmDiscard() || !mounted) return;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) {
+      setState(() => _localItem = item.slug);
+      return;
+    }
+    final uri = GoRouterState.of(context).uri;
+    router.replace(
+      uri
+          .replace(queryParameters: {...uri.queryParameters, 'item': item.slug})
+          .toString(),
+    );
+  }
 
   Future<void> _leaveBusiness() async {
     final tokenState = ref.read(deviceTokenProvider);
@@ -169,47 +269,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              _buildDetailRow('Nama Lengkap', profile?.fullName ?? '-'),
-              const Divider(height: 16, color: Color(0xFFF1F5F9)),
-              _buildDetailRow('Email', profile?.email ?? '-'),
-              const Divider(height: 16, color: Color(0xFFF1F5F9)),
-              _buildDetailRow(
-                'ID Pengguna',
-                profile?.id ?? '-',
-                trailingAction: profile?.id != null
-                    ? InkWell(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: profile!.id));
-                          Navigator.of(sheetContext).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'ID Pengguna disalin ke papan klip',
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Icon(
-                            Icons.copy_rounded,
-                            size: 16,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      )
-                    : null,
+              _accountDetails(
+                profile,
+                onCopy: () => Navigator.of(sheetContext).pop(),
               ),
               const SizedBox(height: 12),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _accountDetails(Profile? profile, {VoidCallback? onCopy}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildDetailRow('Nama Lengkap', profile?.fullName ?? '-'),
+        const Divider(height: 16, color: Color(0xFFF1F5F9)),
+        _buildDetailRow('Email', profile?.email ?? '-'),
+        const Divider(height: 16, color: Color(0xFFF1F5F9)),
+        _buildDetailRow(
+          'ID Pengguna',
+          profile?.id ?? '-',
+          trailingAction: profile == null
+              ? null
+              : IconButton(
+                  tooltip: 'Salin ID Pengguna',
+                  style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                  icon: const Icon(
+                    Icons.copy_rounded,
+                    size: 16,
+                    color: Color(0xFF64748B),
+                  ),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: profile.id));
+                    onCopy?.call();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('ID Pengguna disalin ke papan klip'),
+                        behavior: SnackBarBehavior.floating,
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
@@ -270,7 +376,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = ref.watch(settingsProvider);
     final profileAsync = ref.watch(profileProvider);
     final branchesAsync = ref.watch(branchesProvider);
-    final isTablet = context.isTablet;
     final showEmailAccess = ref.watch(hasEmailMembersProvider);
     final role = ref.watch(currentRoleProvider);
     final isOwner = role == StoreRole.owner;
@@ -326,6 +431,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final operationalChildren = <Widget>[
       if (!inPusat && canStoreSettings) ...[
         SettingItemTile(
+          key: _SettingsItem.outlet.key,
           icon: Icons.storefront_rounded,
           title: 'Profil Toko',
           subtitle: outletSubtitle,
@@ -339,6 +445,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onTap: () => OutletSettingsSheet.show(context),
         ),
         SettingItemTile(
+          key: _SettingsItem.bank.key,
           icon: Icons.account_balance_rounded,
           title: 'Rekening Transfer',
           subtitle: bankSubtitle,
@@ -347,6 +454,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
       if (!inPusat && canStoreTax)
         SettingItemTile(
+          key: _SettingsItem.tax.key,
           icon: Icons.receipt_long_rounded,
           title: 'Pajak & Biaya',
           subtitle: taxSubtitle,
@@ -365,6 +473,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       if (!inPusat && canDeviceSettings)
         SettingItemTile(
+          key: _SettingsItem.receipt.key,
           icon: Icons.description_outlined,
           title: 'Format Struk',
           subtitle: receiptSubtitle,
@@ -382,6 +491,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: 'Atur identitas usaha yang berlaku untuk semua outlet.',
             children: [
               SettingItemTile(
+                key: _SettingsItem.businessName.key,
                 icon: Icons.business_rounded,
                 title: 'Nama usaha',
                 subtitle: organizationName.isNotEmpty
@@ -393,19 +503,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () {
                   if (offline) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Sambungkan internet untuk mengubah nama usaha.',
-                        ),
-                      ),
+                      const SnackBar(content: Text(_organizationOffline)),
                     );
                     return;
                   }
                   if (organizationId == null || organizationId.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Profil usaha belum tersedia.'),
-                      ),
+                      const SnackBar(content: Text(_organizationUnavailable)),
                     );
                     return;
                   }
@@ -437,6 +541,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final deviceChildren = <Widget>[
       if (!inPusat && canViewRegisters)
         SettingItemTile(
+          key: _SettingsItem.registers.key,
           icon: Icons.point_of_sale_outlined,
           title: 'Register kasir',
           subtitle: canManageRegisters
@@ -452,6 +557,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       if (!inPusat && canThisDevice)
         SettingItemTile(
+          key: _SettingsItem.thisDevice.key,
           icon: Icons.tablet_android_outlined,
           title: 'Perangkat ini',
           subtitle: 'Pilih laci perangkat ini dan kunci otomatis',
@@ -460,6 +566,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       if (!inPusat && canDeviceSettings)
         SettingItemTile(
+          key: _SettingsItem.printer.key,
           icon: Icons.print_outlined,
           title: 'Printer Thermal',
           subtitle: printerSubtitle,
@@ -483,15 +590,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final timChildren = <Widget>[
       if (canManageTeam && (inPusat || !isOwner))
         SettingItemTile(
+          key: _SettingsItem.team.key,
           icon: Icons.people_outline_rounded,
           title: 'Karyawan',
           subtitle: 'Tambah karyawan tanpa email, atur peran dan cabang',
-          showDivider: (showEmailAccess && (inPusat || !isOwner)) ||
+          showDivider:
+              (showEmailAccess && (inPusat || !isOwner)) ||
               (!inPusat && canManageTeam),
           onTap: () => context.push('/settings/karyawan'),
         ),
       if (canManageTeam && showEmailAccess && (inPusat || !isOwner))
         SettingItemTile(
+          key: _SettingsItem.email.key,
           icon: Icons.mail_outline_rounded,
           title: 'Akun Email',
           subtitle: 'Tambah akun email yang sudah terdaftar (jalur lama)',
@@ -505,6 +615,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       if (!inPusat && canManageTeam)
         SettingItemTile(
+          key: _SettingsItem.attendance.key,
           icon: Icons.badge_outlined,
           title: 'Presensi Karyawan',
           subtitle: 'Absensi harian dan rekap kehadiran',
@@ -516,9 +627,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final sectionTim = timChildren.isEmpty
         ? null
         : SettingGroupCard(
-            title: inPusat
-                ? 'TIM & HAK AKSES'
-                : sectionTitle('TIM & PRESENSI'),
+            title: inPusat ? 'TIM & HAK AKSES' : sectionTitle('TIM & PRESENSI'),
             subtitle: inPusat
                 ? 'Kelola karyawan dan akses masuk tim Anda.'
                 : 'Kelola tim outlet dan pantau presensi karyawan.',
@@ -531,6 +640,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: 'Kelola perangkat kasir aktif dan kode pasang outlet.',
             children: [
               SettingItemTile(
+                key: _SettingsItem.pairing.key,
                 icon: Icons.devices_other_rounded,
                 title: 'Perangkat & kode pasang',
                 subtitle: 'Daftar perangkat kasir dan kode pasang outlet',
@@ -548,6 +658,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       children: [
         profileAsync.when(
           data: (profile) => SettingItemTile(
+            key: _SettingsItem.account.key,
             icon: Icons.person_outline_rounded,
             customLeading: Container(
               width: 40,
@@ -587,6 +698,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           error: (_, _) => SettingItemTile(
+            key: _SettingsItem.account.key,
             icon: Icons.person_outline_rounded,
             title: 'Profil Pengguna',
             subtitle: 'Ketuk untuk melihat detail akun',
@@ -594,12 +706,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
         SettingItemTile(
+          key: _SettingsItem.changePin.key,
           icon: Icons.lock_outline_rounded,
           title: 'Ganti PIN',
           subtitle: 'Ganti PIN 6 digit akun ini',
           onTap: () => showChangePinSheet(context),
         ),
         SettingItemTile(
+          key: _SettingsItem.forgotPin.key,
           icon: Icons.help_outline_rounded,
           title: 'Lupa PIN',
           subtitle: 'Pulihkan PIN dengan kata sandi akun',
@@ -609,11 +723,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
 
-    final sections = <Widget>[
+    final sections = <SettingGroupCard>[
       if (inPusat) ...[
         ?sectionProfilUsaha,
-        ?sectionTim,
         ?sectionPerangkatPusat,
+        ?sectionTim,
       ] else ...[
         ?sectionOperasionalToko,
         ?sectionPerangkat,
@@ -622,37 +736,290 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       sectionAkun,
     ];
 
+    final canViewAttendance = canWidget(ref, Perm.attendanceView);
+    final entries = sections
+        .expand((section) => section.children.whereType<SettingItemTile>())
+        .where(
+          (tile) =>
+              tile.key != _SettingsItem.attendance.key || canViewAttendance,
+        );
+    final selected = entries.firstWhere(
+      (tile) =>
+          (tile.key! as ValueKey<_SettingsItem>).value.slug ==
+          (widget.item ?? _localItem),
+      orElse: () => entries.first,
+    );
+    final selectedItem = (selected.key! as ValueKey<_SettingsItem>).value;
+    final logout = isOwner
+        ? ListTile(
+            minTileHeight: 48,
+            textColor: AppColors.errorText,
+            iconColor: AppColors.errorText,
+            leading: const Icon(Icons.logout_rounded),
+            title: const Text('Keluar'),
+            onTap: _leaving || token?.asData == null
+                ? null
+                : () async {
+                    if (await confirmDiscard() && mounted) {
+                      await _leaveBusiness();
+                    }
+                  },
+          )
+        : null;
+
     return AppPage(
       title: !inPusat && outletName.isNotEmpty
           ? 'Pengaturan · $outletName'
           : 'Pengaturan',
       backgroundColor: bgColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppResponsiveGrid(
-            minTileWidth: isTablet ? 340 : 280,
-            spacing: 16,
-            maxColumns: isTablet ? 2 : 1,
-            children: sections,
-          ),
+      scrollable: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const navigationWidth = 300.0;
+          const gap = 16.0;
+          final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          final effectiveDetailWidth =
+              (constraints.maxWidth - navigationWidth - gap) /
+              scale.clamp(1, double.infinity);
+          final twoPane =
+              constraints.maxWidth >= 900 && effectiveDetailWidth >= 480;
 
-          if (isOwner) ...[
-            const SizedBox(height: 16),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: ListTile(
-                minTileHeight: 48,
-                textColor: AppColors.errorText,
-                iconColor: AppColors.errorText,
-                leading: const Icon(Icons.logout_rounded),
-                title: const Text('Keluar'),
-                onTap: _leaving || token?.asData == null ? null : _leaveBusiness,
+          Widget detail() => KeyedSubtree(
+            key: _detailKey,
+            child: _buildDetail(
+              selectedItem,
+              selected,
+              profile: profileAsync.asData?.value,
+              organizationName: organizationName,
+              organizationId: organizationId,
+              offline: offline,
+              printerName: settings.printerName,
+            ),
+          );
+
+          if (!twoPane) {
+            final list = SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppResponsiveGrid(
+                    maxColumns: 1,
+                    minTileWidth: 280,
+                    spacing: 16,
+                    children: !_dirty
+                        ? sections
+                        : [
+                            for (final section in sections)
+                              SettingGroupCard(
+                                title: section.title,
+                                subtitle: section.subtitle,
+                                children: [
+                                  for (final child in section.children)
+                                    if (child is SettingItemTile)
+                                      child.withAction(() async {
+                                        if (await confirmDiscard() && mounted) {
+                                          child.onTap();
+                                        }
+                                      })
+                                    else
+                                      child,
+                                ],
+                              ),
+                          ],
+                  ),
+                  if (logout != null) ...[const Divider(height: 24), logout],
+                ],
+              ),
+            );
+            if (!_dirty) return list;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                list,
+                ExcludeFocus(child: Offstage(child: detail())),
+              ],
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: navigationWidth,
+                  child: Column(
+                    key: const ValueKey('settings-navigation'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: AppResponsiveGrid(
+                            maxColumns: 1,
+                            spacing: 12,
+                            children: [
+                              for (final section in sections)
+                                SettingGroupCard(
+                                  title: section.title,
+                                  children: [
+                                    for (final child in section.children)
+                                      if (child is SettingItemTile)
+                                        child.withAction(() {
+                                          if (child.key ==
+                                                  _SettingsItem
+                                                      .attendance
+                                                      .key &&
+                                              !canViewAttendance) {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Anda tidak memiliki izin melihat presensi.',
+                                                ),
+                                              ),
+                                            );
+                                            return;
+                                          }
+                                          if (child != selected) {
+                                            _selectItem(
+                                              (child.key!
+                                                      as ValueKey<
+                                                        _SettingsItem
+                                                      >)
+                                                  .value,
+                                            );
+                                          }
+                                        }, selection: child == selected)
+                                      else
+                                        child,
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (logout != null) ...[
+                        const Divider(height: 12),
+                        logout,
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: gap),
+                Expanded(child: detail()),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDetail(
+    _SettingsItem item,
+    SettingItemTile tile, {
+    required Profile? profile,
+    required String organizationName,
+    required String? organizationId,
+    required bool offline,
+    required String? printerName,
+  }) {
+    final String? organizationMessage = offline
+        ? _organizationOffline
+        : (organizationId?.isNotEmpty ?? false)
+        ? null
+        : _organizationUnavailable;
+    final content = switch (item) {
+      _SettingsItem.businessName => _OrganizationProfileForm(
+        initialName: organizationName,
+        embedded: true,
+        disabledMessage: organizationMessage,
+        onDirtyChanged: _setDirty,
+        onSaved: _showOrganizationSaved,
+        onSave: (name) => _saveOrganizationName(organizationId!, name),
+      ),
+      _SettingsItem.pairing => const DeviceSettingsScreen(embedded: true),
+      _SettingsItem.team => const TeamScreen(embedded: true),
+      _SettingsItem.email => const ManageAccessScreen(embedded: true),
+      _SettingsItem.outlet => OutletSettingsSheet(
+        embedded: true,
+        onDirtyChanged: _setDirty,
+      ),
+      _SettingsItem.bank => BankAccountSheet(
+        embedded: true,
+        onDirtyChanged: _setDirty,
+      ),
+      _SettingsItem.tax => const TaxSettingsScreen(embedded: true),
+      _SettingsItem.receipt => const ReceiptDisplaySettingsScreen(
+        embedded: true,
+      ),
+      _SettingsItem.registers => const RegisterManagementScreen(embedded: true),
+      _SettingsItem.thisDevice => const ThisDeviceSettingsScreen(
+        embedded: true,
+      ),
+      _SettingsItem.attendance => const AttendanceScreen(embedded: true),
+      _SettingsItem.account => SingleChildScrollView(
+        child: _accountDetails(profile),
+      ),
+      _SettingsItem.printer ||
+      _SettingsItem.changePin ||
+      _SettingsItem.forgotPin => SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (item == _SettingsItem.printer) ...[
+              Text(
+                printerName?.isNotEmpty == true
+                    ? 'Printer tersimpan: $printerName'
+                    : 'Belum ada printer tersimpan.',
+              ),
+              const SizedBox(height: 12),
+            ],
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: tile.onTap,
+              child: Text(
+                item == _SettingsItem.printer ? 'Atur printer' : tile.title,
               ),
             ),
           ],
-          const SizedBox(height: 16),
-        ],
+        ),
+      ),
+    };
+    return DecoratedBox(
+      key: const ValueKey('settings-detail'),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                item == _SettingsItem.account ? 'Detail Akun' : tile.title,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              item.description,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            Expanded(
+              child: KeyedSubtree(key: item.key, child: content),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -689,21 +1056,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }) async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _OrganizationProfileDialog(
+      builder: (_) => _OrganizationProfileForm(
         initialName: currentName,
-        onSave: (name) => ref
-            .read(branchesProvider.notifier)
-            .updateOrganizationProfile(
-              organizationId: organizationId,
-              name: name,
-            ),
+        onSave: (name) => _saveOrganizationName(organizationId, name),
       ),
     );
-    if (saved == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nama usaha berhasil diperbarui.')),
-      );
-    }
+    if (saved == true && context.mounted) _showOrganizationSaved();
+  }
+
+  Future<String?> _saveOrganizationName(String organizationId, String name) {
+    return ref
+        .read(branchesProvider.notifier)
+        .updateOrganizationProfile(organizationId: organizationId, name: name);
+  }
+
+  void _showOrganizationSaved() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Nama usaha berhasil diperbarui.')),
+    );
   }
 
   Widget _buildPrinterStatusBadge(String? printerName) {
@@ -752,28 +1122,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-class _OrganizationProfileDialog extends StatefulWidget {
-  const _OrganizationProfileDialog({
+class _OrganizationProfileForm extends StatefulWidget {
+  const _OrganizationProfileForm({
     required this.initialName,
     required this.onSave,
+    this.embedded = false,
+    this.disabledMessage,
+    this.onDirtyChanged,
+    this.onSaved,
   });
 
   final String initialName;
   final Future<String?> Function(String name) onSave;
+  final bool embedded;
+  final String? disabledMessage;
+  final ValueChanged<bool>? onDirtyChanged;
+  final VoidCallback? onSaved;
 
   @override
-  State<_OrganizationProfileDialog> createState() =>
-      _OrganizationProfileDialogState();
+  State<_OrganizationProfileForm> createState() =>
+      _OrganizationProfileFormState();
 }
 
-class _OrganizationProfileDialogState
-    extends State<_OrganizationProfileDialog> {
+class _OrganizationProfileFormState extends State<_OrganizationProfileForm> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController = TextEditingController(
-    text: widget.initialName,
-  );
+  late String _savedName = widget.initialName;
+  late final _nameController = TextEditingController(text: _savedName);
   bool _saving = false;
   String? _error;
+
+  @override
+  void didUpdateWidget(covariant _OrganizationProfileForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_saving &&
+        _nameController.text == _savedName &&
+        oldWidget.initialName != widget.initialName) {
+      _savedName = widget.initialName;
+      _nameController.text = _savedName;
+    }
+  }
 
   @override
   void dispose() {
@@ -782,7 +1169,11 @@ class _OrganizationProfileDialogState
   }
 
   Future<void> _submit() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (_saving ||
+        widget.disabledMessage != null ||
+        !_formKey.currentState!.validate()) {
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -790,7 +1181,14 @@ class _OrganizationProfileDialogState
     final error = await widget.onSave(_nameController.text.trim());
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop(true);
+      if (widget.embedded) {
+        _savedName = _nameController.text;
+        widget.onDirtyChanged?.call(false);
+        widget.onSaved?.call();
+        setState(() => _saving = false);
+      } else {
+        Navigator.of(context).pop(true);
+      }
       return;
     }
     setState(() {
@@ -801,33 +1199,55 @@ class _OrganizationProfileDialogState
 
   @override
   Widget build(BuildContext context) {
+    final field = Form(
+      key: _formKey,
+      child: TextFormField(
+        controller: _nameController,
+        autofocus: !widget.embedded,
+        readOnly: _saving || widget.disabledMessage != null,
+        textInputAction: TextInputAction.done,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: 'Nama usaha',
+          errorText: _error,
+          errorMaxLines: 4,
+        ),
+        onChanged: (value) {
+          if (_error != null) setState(() => _error = null);
+          widget.onDirtyChanged?.call(value != _savedName);
+        },
+        onFieldSubmitted: (_) => _submit(),
+        validator: (value) =>
+            (value?.trim().isEmpty ?? true) ? 'Nama usaha wajib diisi.' : null,
+      ),
+    );
+    final save = FilledButton(
+      style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+      onPressed: _saving || widget.disabledMessage != null ? null : _submit,
+      child: Text(_saving ? 'Menyimpan' : 'Simpan'),
+    );
+    if (widget.embedded) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.disabledMessage case final message?) ...[
+              Text(message),
+              const SizedBox(height: 12),
+            ],
+            field,
+            const SizedBox(height: 16),
+            save,
+          ],
+        ),
+      );
+    }
     return AlertDialog(
       scrollable: true,
       title: const Text('Ubah nama usaha'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppTheme.kMaxModalWidth),
-        child: Form(
-          key: _formKey,
-          child: TextFormField(
-            controller: _nameController,
-            autofocus: true,
-            readOnly: _saving,
-            textInputAction: TextInputAction.done,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: 'Nama usaha',
-              errorText: _error,
-              errorMaxLines: 4,
-            ),
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-            onFieldSubmitted: (_) => _submit(),
-            validator: (value) => (value?.trim().isEmpty ?? true)
-                ? 'Nama usaha wajib diisi.'
-                : null,
-          ),
-        ),
+        child: field,
       ),
       actions: [
         TextButton(
@@ -835,11 +1255,7 @@ class _OrganizationProfileDialogState
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: const Text('Batal'),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: _saving ? null : _submit,
-          child: Text(_saving ? 'Menyimpan' : 'Simpan'),
-        ),
+        save,
       ],
     );
   }

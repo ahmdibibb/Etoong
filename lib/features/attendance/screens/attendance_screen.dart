@@ -22,7 +22,9 @@ import '../widgets/attendance_clock_sheet.dart';
 enum AttendanceFilterTab { all, notCheckedIn, working, checkedOut }
 
 class AttendanceScreen extends ConsumerStatefulWidget {
-  const AttendanceScreen({super.key});
+  const AttendanceScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -84,6 +86,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
     return AppPage(
       title: 'Absensi & Tim',
+      embedded: widget.embedded,
       subtitle: AppDateFormat.dayDateLongId.format(today),
       backgroundColor: const Color(0xFFF8FAFC),
       scrollable: false,

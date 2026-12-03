@@ -7,7 +7,14 @@ import '../../../features/business_onboarding/models/business_type.dart';
 import '../../../features/business_onboarding/providers/business_types_provider.dart';
 
 class OutletSettingsSheet extends ConsumerStatefulWidget {
-  const OutletSettingsSheet({super.key});
+  const OutletSettingsSheet({
+    super.key,
+    this.embedded = false,
+    this.onDirtyChanged,
+  });
+
+  final bool embedded;
+  final ValueChanged<bool>? onDirtyChanged;
 
   static Future<void> show(BuildContext context) {
     return showAdaptiveSheet(
@@ -27,8 +34,11 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _addressController;
   late final TextEditingController _phoneController;
+  late (String, String, String) _savedValues;
   bool _isSaving = false;
   bool _applyingTemplate = false;
+  (String, String, String) get _values =>
+      (_nameController.text, _addressController.text, _phoneController.text);
 
   @override
   void initState() {
@@ -37,6 +47,7 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
     _nameController = TextEditingController(text: settings.storeName);
     _addressController = TextEditingController(text: settings.storeAddress);
     _phoneController = TextEditingController(text: settings.storePhone);
+    _savedValues = _values;
   }
 
   @override
@@ -80,7 +91,12 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
         behavior: SnackBarBehavior.floating,
         messenger: messenger,
       );
-      navigator.pop();
+      if (widget.embedded) {
+        _savedValues = _values;
+        widget.onDirtyChanged?.call(false);
+      } else {
+        navigator.pop();
+      }
     } else {
       messenger.showSnackBar(
         const SnackBar(
@@ -126,33 +142,18 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
         ),
       );
     } else {
-      showOutletChangeNotice(
-        context,
-        ref,
-        'profil toko',
-        messenger: messenger,
-      );
+      showOutletChangeNotice(context, ref, 'profil toko', messenger: messenger);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 12,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final form = SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.embedded) ...[
             // Drag handle
             Center(
               child: Container(
@@ -207,6 +208,7 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Tutup',
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(
                     Icons.close_rounded,
@@ -216,127 +218,142 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
               ],
             ),
             const SizedBox(height: 20),
-
-            // Fields
-            _buildField(
-              label: 'Nama Outlet / Usaha',
-              hint: 'Contoh: Etoong Coffee & Roastery',
-              controller: _nameController,
-              icon: Icons.store,
-            ),
-            const SizedBox(height: 16),
-
-            _buildField(
-              label: 'Alamat Outlet',
-              hint: 'Jl. Merdeka No. 123, Jakarta Selatan',
-              controller: _addressController,
-              icon: Icons.location_on_outlined,
-              maxLines: 2,
-            ),
-            const SizedBox(height: 16),
-
-            _buildField(
-              label: 'Nomor Telepon / WhatsApp',
-              hint: '081234567890',
-              controller: _phoneController,
-              icon: Icons.phone_outlined,
-              keyboardType: TextInputType.phone,
-            ),
-            const SizedBox(height: 24),
-
-            // ── Fitur Inventaris (stores.inventory_enabled) ──
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.inventory_2_outlined,
-                    size: 20,
-                    color: Color(0xFF64748B),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Manajemen Stok / Inventaris',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Jika nonaktif, penjualan tidak memotong stok '
-                          '(cocok untuk F&B / jasa).',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            height: 1.35,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: ref.watch(settingsProvider).inventoryEnabled,
-                    activeThumbColor: const Color(0xFF1A2B48),
-                    onChanged: _isSaving ? null : _toggleInventory,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Terapkan template kategori kelompok usaha (tanpa backfill otomatis).
-            _buildTemplateTile(),
-            const SizedBox(height: 24),
-
-            // Save button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _isSaving ? null : _save,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.check_circle_outline, size: 20),
-                label: Text(
-                  _isSaving ? 'Menyimpan...' : 'Simpan Informasi Outlet',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1A2B48),
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFF94A3B8),
-                  disabledForegroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
           ],
-        ),
+
+          // Fields
+          _buildField(
+            label: 'Nama Outlet / Usaha',
+            hint: 'Contoh: Etoong Coffee & Roastery',
+            controller: _nameController,
+            icon: Icons.store,
+          ),
+          const SizedBox(height: 16),
+
+          _buildField(
+            label: 'Alamat Outlet',
+            hint: 'Jl. Merdeka No. 123, Jakarta Selatan',
+            controller: _addressController,
+            icon: Icons.location_on_outlined,
+            maxLines: 2,
+          ),
+          const SizedBox(height: 16),
+
+          _buildField(
+            label: 'Nomor Telepon / WhatsApp',
+            hint: '081234567890',
+            controller: _phoneController,
+            icon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+          ),
+          const SizedBox(height: 24),
+
+          // ── Fitur Inventaris (stores.inventory_enabled) ──
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.inventory_2_outlined,
+                  size: 20,
+                  color: Color(0xFF64748B),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Manajemen Stok / Inventaris',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1E293B),
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Jika nonaktif, penjualan tidak memotong stok '
+                        '(cocok untuk F&B / jasa).',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.35,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: ref.watch(settingsProvider).inventoryEnabled,
+                  activeThumbColor: const Color(0xFF1A2B48),
+                  onChanged: _isSaving ? null : _toggleInventory,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Terapkan template kategori kelompok usaha (tanpa backfill otomatis).
+          _buildTemplateTile(),
+          const SizedBox(height: 24),
+
+          // Save button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _isSaving ? null : _save,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline, size: 20),
+              label: Text(
+                _isSaving ? 'Menyimpan...' : 'Simpan Informasi Outlet',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                backgroundColor: const Color(0xFF1A2B48),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF94A3B8),
+                disabledForegroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
+    );
+    if (widget.embedded) return form;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 12,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: form,
     );
   }
 
@@ -493,6 +510,9 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          readOnly: _isSaving,
+          onChanged: (_) =>
+              widget.onDirtyChanged?.call(_values != _savedValues),
           maxLines: maxLines,
           keyboardType: keyboardType,
           style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),

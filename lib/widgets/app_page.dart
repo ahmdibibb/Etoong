@@ -24,6 +24,7 @@ class AppPage extends StatelessWidget {
     this.backgroundColor = AppColors.bg,
     this.leading,
     this.onRefresh,
+    this.embedded = false,
   });
 
   final String title;
@@ -36,9 +37,35 @@ class AppPage extends StatelessWidget {
   final Color backgroundColor;
   final Widget? leading;
   final Future<void> Function()? onRefresh;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
+    if (embedded) {
+      final body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (actions.isNotEmpty) ...[
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: actions,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (scrollable) child else Expanded(child: child),
+        ],
+      );
+      if (!scrollable) return body;
+      final scroll = SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: body,
+      );
+      return onRefresh == null
+          ? scroll
+          : RefreshIndicator(onRefresh: onRefresh!, child: scroll);
+    }
     final isTablet = context.isTablet;
     final horizontalPad = isTablet ? 24.0 : 16.0;
     final topPad = isTablet ? 20.0 : 12.0;

@@ -16,6 +16,7 @@ import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 import 'package:etoong/screens/settings/widgets/setting_group_card.dart';
+import 'package:etoong/screens/settings/widgets/setting_item_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,11 +85,7 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  const viewports = [
-    Size(360, 800),
-    Size(1024, 720),
-    Size(1280, 800),
-  ];
+  const viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
 
   for (final workspace in [OwnerWorkspace.pusat, OwnerWorkspace.outlet]) {
     for (final size in viewports) {
@@ -144,21 +141,39 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(tester.takeException(), isNull);
-            if (size.shortestSide >= 600) {
-              // U2-3: tablet menampilkan grid 2 kolom dan kartu Akun & Sesi tidak melebar penuh sendirian.
-              final cards = find.byType(SettingGroupCard);
-              expect(cards, findsAtLeastNWidgets(2));
-              final firstRect = tester.getRect(cards.at(0));
-              final secondRect = tester.getRect(cards.at(1));
-              expect((firstRect.top - secondRect.top).abs(), lessThan(2));
+            final navigation = find.byKey(
+              const ValueKey('settings-navigation'),
+            );
+            final detail = find.byKey(const ValueKey('settings-detail'));
+            final twoPane =
+                (size.width == 1024 && scale == 1) ||
+                (size.width == 1280 && scale < 2);
+            final cards = find.byType(SettingGroupCard);
+            expect(cards, findsAtLeastNWidgets(2));
+            expect(
+              tester.getTopLeft(cards.at(0)).dy,
+              lessThan(tester.getTopLeft(cards.at(1)).dy),
+            );
+            if (twoPane) {
+              expect(
+                tester.getSize(navigation).width,
+                inInclusiveRange(280, 320),
+              );
               final accountCard = find.ancestor(
                 of: find.text('AKUN & SESI'),
                 matching: find.byType(SettingGroupCard),
               );
               expect(
                 tester.getSize(accountCard).width,
-                lessThan(size.width * 0.6),
+                tester.getSize(navigation).width,
               );
+              expect(
+                tester.getTopLeft(detail).dx,
+                greaterThan(tester.getTopRight(navigation).dx),
+              );
+            } else {
+              expect(navigation, findsNothing);
+              expect(detail, findsNothing);
             }
             if (size.shortestSide < 600) {
               _expectTarget(tester, find.byTooltip('Buka menu'));
@@ -166,17 +181,32 @@ void main() {
               expect(find.byTooltip('Buka menu'), findsNothing);
             }
             if (workspace == OwnerWorkspace.pusat) {
-              final tile = find.text('Nama usaha');
+              final tile = find.widgetWithText(SettingItemTile, 'Nama usaha');
               await tester.ensureVisible(tile);
-              _expectTarget(tester, find.ancestor(of: tile, matching: find.byType(InkWell)));
-              await tester.tap(tile);
-              await tester.pumpAndSettle();
-              _expectTarget(tester, find.widgetWithText(TextButton, 'Batal'));
-              _expectTarget(tester, find.widgetWithText(FilledButton, 'Simpan'));
+              _expectTarget(tester, tile);
+              if (!twoPane) {
+                await tester.tap(tile);
+                await tester.pumpAndSettle();
+                _expectTarget(tester, find.widgetWithText(TextButton, 'Batal'));
+              } else {
+                expect(
+                  find.descendant(
+                    of: detail,
+                    matching: find.byType(TextFormField),
+                  ),
+                  findsOneWidget,
+                );
+              }
+              _expectTarget(
+                tester,
+                find.widgetWithText(FilledButton, 'Simpan'),
+              );
               expect(tester.takeException(), isNull);
             } else {
               expect(
-                find.textContaining('Outlet Jalan Kemang Raya Selatan Nomor 128'),
+                find.textContaining(
+                  'Outlet Jalan Kemang Raya Selatan Nomor 128',
+                ),
                 findsWidgets,
               );
             }
