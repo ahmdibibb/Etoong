@@ -66,19 +66,22 @@ class BranchCreateWizardSummary extends StatelessWidget {
               ),
             ),
         ],
-        if (draft.copyProducts)
+        if (draft.copyProducts) ...[
           _ResultRow(
             title: 'Salin katalog',
             step: draft.catalog,
             successMessage: copyMessage,
             onRetry: draft.retryCatalog,
             busy: draft.busy,
-          )
-        else if (draft.branchId != null)
+          ),
+          const Text('Kategori produk ikut disalin dari outlet sumber.'),
+        ] else if (draft.branchId != null)
           const ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Katalog'),
-            subtitle: Text('Template jenis usaha siap.'),
+            subtitle: Text(
+              'Kategori mengikuti template jenis usaha outlet baru.',
+            ),
           ),
         for (final member in draft.selectedEmployees)
           _ResultRow(

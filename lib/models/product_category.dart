@@ -1,4 +1,4 @@
-/// Kategori produk per organization (Phase 4 / M2A).
+/// Kategori produk milik outlet.
 class ProductCategory {
   final String id;
   final String name;
@@ -29,6 +29,8 @@ class ProductCategoryUsage {
   final String storeName;
   final int activeProductCount;
   final int totalProductCount;
+  final String? categoryName;
+  final bool? categoryIsActive;
 
   const ProductCategoryUsage({
     required this.categoryId,
@@ -36,6 +38,8 @@ class ProductCategoryUsage {
     required this.storeName,
     required this.activeProductCount,
     required this.totalProductCount,
+    this.categoryName,
+    this.categoryIsActive,
   });
 
   factory ProductCategoryUsage.fromJson(Map<String, dynamic> json) {
@@ -45,6 +49,8 @@ class ProductCategoryUsage {
       storeName: (json['store_name'] as String?)?.trim() ?? '',
       activeProductCount: (json['active_product_count'] as num?)?.toInt() ?? 0,
       totalProductCount: (json['total_product_count'] as num?)?.toInt() ?? 0,
+      categoryName: json['category_name'] as String?,
+      categoryIsActive: json['category_is_active'] as bool?,
     );
   }
 }

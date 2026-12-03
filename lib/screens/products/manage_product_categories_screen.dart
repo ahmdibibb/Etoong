@@ -1,11 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/app_theme.dart';
 import '../../features/devices/providers/device_providers.dart';
 import '../../models/product_category.dart';
+import '../../providers/branch_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/rbac_provider.dart';
 import '../../providers/workspace_provider.dart';
@@ -77,9 +76,7 @@ class _ManageProductCategoriesScreenState
       await ref
           .read(productCategoriesProvider.notifier)
           .setCategoryActive(category.id, !category.isActive);
-      if (mounted) {
-        showOutletChangeNotice(context, ref, 'kategori produk');
-      }
+      if (mounted) showOutletChangeNotice(context, ref, 'kategori produk');
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -92,273 +89,184 @@ class _ManageProductCategoriesScreenState
 
   @override
   Widget build(BuildContext context) {
-    final categories = ref.watch(productCategoriesProvider);
     final role = ref.watch(currentRoleProvider);
-    final cashierMode = ref.watch(cashierModeProvider);
-    final workspace = resolveEffectiveWorkspace(
-      role: role,
-      cashierMode: cashierMode,
-      readWorkspace: () => ref.watch(workspaceProvider),
-    );
-    final inPusat = isOwnerRole(role) && workspace == OwnerWorkspace.pusat;
-    final usageAsync = inPusat ? ref.watch(productCategoryUsageProvider) : null;
+    final inPusat =
+        isOwnerRole(role) &&
+        resolveEffectiveWorkspace(
+              role: role,
+              cashierMode: ref.watch(cashierModeProvider),
+              readWorkspace: () => ref.watch(workspaceProvider),
+            ) ==
+            OwnerWorkspace.pusat;
+    if (inPusat) {
+      return AppPage(
+        title: 'Kategori Produk',
+        scrollable: false,
+        child: ref
+            .watch(productCategoryUsageProvider)
+            .when(
+              loading: () => const Center(child: _CategoryLoading()),
+              error: (error, _) => _ErrorRetry(
+                message: userMessage(error),
+                onRetry: () => ref.invalidate(productCategoryUsageProvider),
+              ),
+              data: (rows) => _buildOutletGroups(context, rows),
+            ),
+      );
+    }
 
+    final outlet = ref.watch(activeBranchNameProvider);
+    final categories = ref.watch(productCategoriesProvider);
     return AppPage(
-      title: 'Kategori Produk',
+      title: outlet.isEmpty ? 'Kategori Produk' : 'Kategori Produk · $outlet',
       scrollable: false,
       actions: [
-        if (!inPusat)
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: _changingStatus || !categories.hasValue
-                ? null
-                : () => _edit(),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Tambah kategori'),
-          ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed:
+              _changingStatus || categories.isLoading || !categories.hasValue
+              ? null
+              : () => _edit(),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Tambah kategori'),
+        ),
       ],
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
-        children: inPusat
-            ? _buildPusatBody(context, categories, usageAsync!)
-            : _buildOutletBody(context, categories),
+        children: [
+          categories.when(
+            skipLoadingOnRefresh: false,
+            loading: () => const Align(child: _CategoryLoading()),
+            error: (error, _) => _ErrorRetry(
+              message: userMessage(error),
+              onRetry: () => ref.invalidate(productCategoriesProvider),
+            ),
+            data: (rows) => rows.isEmpty
+                ? const Text('Belum ada kategori produk.')
+                : AppResponsiveGrid(
+                    minTileWidth: context.isTablet ? 340 : 280,
+                    spacing: 16,
+                    maxColumns: context.isTablet ? 2 : 1,
+                    children: [
+                      for (final category in rows)
+                        _OutletCategoryCard(
+                          category: category,
+                          busy: _changingStatus,
+                          onRename: () => _edit(category),
+                          onToggle: () => _toggle(category),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }
 
-  List<Widget> _buildPusatBody(
+  Widget _buildOutletGroups(
     BuildContext context,
-    AsyncValue<List<ProductCategory>> categories,
-    AsyncValue<List<ProductCategoryUsage>> usageAsync,
+    List<ProductCategoryUsage> rows,
   ) {
-    final usageRows = usageAsync.asData?.value ?? const <ProductCategoryUsage>[];
-    final outletMap = <String, String>{};
-    for (final row in usageRows) {
-      outletMap.putIfAbsent(
-        row.storeId,
-        () => row.storeName.isNotEmpty ? row.storeName : 'Outlet',
-      );
+    final byOutlet = <String, List<ProductCategoryUsage>>{};
+    for (final row in rows) {
+      (byOutlet[row.storeId] ??= []).add(row);
     }
-    final outletOptions = [
-      for (final entry in outletMap.entries)
-        ReportFilterOption(id: entry.key, label: entry.value),
+    final outlets = [
+      for (final entry in byOutlet.entries)
+        ReportFilterOption(id: entry.key, label: entry.value.first.storeName),
     ]..sort((a, b) => a.label.compareTo(b.label));
-    final selectedStoreId =
-        outletOptions.any((option) => option.id == _selectedStoreId)
+    final selected = byOutlet.containsKey(_selectedStoreId)
         ? _selectedStoreId
         : null;
 
-    final hasError = categories.hasError || usageAsync.hasError;
-    final firstError = categories.error ?? usageAsync.error;
-    final isLoading =
-        (categories.isLoading && !categories.hasValue) ||
-        (usageAsync.isLoading && !usageAsync.hasValue);
-
-    return [
-      const _NoticeBanner(
-        icon: Icons.info_outline_rounded,
-        text: 'Untuk mengubah kategori, masuk ke outlet.',
-        backgroundColor: AppColors.accentSurface,
-        borderColor: AppColors.accent,
-        textColor: AppColors.ink,
-      ),
-      const SizedBox(height: 12),
-      ReportOutletField(
-        key: const ValueKey('category-outlet-filter'),
-        storeId: selectedStoreId,
-        activeName: 'Semua outlet',
-        outlets: outletOptions,
-        onChanged: usageAsync.hasValue
-            ? (value) => setState(() => _selectedStoreId = value)
-            : null,
-      ),
-      const SizedBox(height: 16),
-      if (isLoading)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Align(
-            child: CircularProgressIndicator(
-              semanticsLabel: 'Memuat kategori',
-            ),
-          ),
-        )
-      else if (hasError)
-        _ErrorRetry(
-          message: userMessage(firstError),
-          onRetry: () {
-            ref.invalidate(productCategoriesProvider);
-            ref.invalidate(productCategoryUsageProvider);
-          },
-        )
-      else
-        ..._buildPusatCategoryCards(
-          context,
-          categories.value ?? const <ProductCategory>[],
-          usageRows,
-          selectedStoreId,
-        ),
-    ];
-  }
-
-  List<Widget> _buildPusatCategoryCards(
-    BuildContext context,
-    List<ProductCategory> categories,
-    List<ProductCategoryUsage> usageRows,
-    String? selectedStoreId,
-  ) {
-    final uncategorized = [
-      for (final row in usageRows)
-        if (row.categoryId == null &&
-            (selectedStoreId == null || row.storeId == selectedStoreId) &&
-            row.totalProductCount > 0)
-          row,
-    ];
-    if (categories.isEmpty && uncategorized.isEmpty) {
-      return const [Text('Belum ada kategori produk.')];
-    }
-
-    if (context.isTablet) {
-      final outletColumns = [
-        for (final row in usageRows)
-          if (selectedStoreId == null || row.storeId == selectedStoreId)
-            row,
-      ];
-      final columnMap = <String, String>{};
-      for (final row in outletColumns) {
-        columnMap.putIfAbsent(
-          row.storeId,
-          () => row.storeName.isNotEmpty ? row.storeName : 'Outlet',
-        );
-      }
-      final columns = [
-        for (final entry in columnMap.entries)
-          ReportFilterOption(id: entry.key, label: entry.value),
-      ]..sort((a, b) => a.label.compareTo(b.label));
-
-      return [
-        _PusatCategoryMatrix(
-          categories: categories,
-          usageRows: usageRows,
-          uncategorizedRows: uncategorized,
-          outletColumns: columns,
-          selectedStoreId: selectedStoreId,
-        ),
-      ];
-    }
-
-    return [
-      for (final category in categories) ...[
-        _PusatCategoryCard(
-          category: category,
-          usage: [
-            for (final row in usageRows)
-              if (row.categoryId == category.id &&
-                  (selectedStoreId == null || row.storeId == selectedStoreId))
-                row,
-          ],
-          showPerOutlet: selectedStoreId == null,
-        ),
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        const Text('Untuk mengubah kategori, masuk ke outlet.'),
         const SizedBox(height: 12),
-      ],
-      if (uncategorized.isNotEmpty)
-        _PusatCategoryCard(
-          category: const ProductCategory(
-            id: '',
-            name: 'Tanpa kategori',
-            isActive: true,
+        if (outlets.isNotEmpty)
+          ReportOutletField(
+            key: const ValueKey('category-outlet-filter'),
+            storeId: selected,
+            activeName: 'Semua outlet',
+            outlets: outlets,
+            onChanged: (value) => setState(() => _selectedStoreId = value),
           ),
-          usage: uncategorized,
-          showPerOutlet: selectedStoreId == null,
-          showStatus: false,
-        ),
-    ];
-  }
-
-  List<Widget> _buildOutletBody(
-    BuildContext context,
-    AsyncValue<List<ProductCategory>> categories,
-  ) {
-    return [
-      const _NoticeBanner(
-        icon: Icons.warning_amber_rounded,
-        text: 'Perubahan kategori berlaku untuk semua outlet.',
-        backgroundColor: AppColors.warningSurface,
-        borderColor: AppColors.warning,
-        textColor: AppColors.warningOn,
-      ),
-      const SizedBox(height: 16),
-      categories.when(
-        loading: () => const Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Align(
-            child: CircularProgressIndicator(
-              semanticsLabel: 'Memuat kategori',
+        if (outlets.isEmpty) const Text('Belum ada kategori produk.'),
+        for (final outlet in outlets)
+          if (selected == null || outlet.id == selected)
+            _CategoryOutletGroup(
+              key: ValueKey('category-outlet-${outlet.id}'),
+              name: outlet.label,
+              rows: byOutlet[outlet.id]!,
             ),
-          ),
-        ),
-        error: (error, _) => _ErrorRetry(
-          message: userMessage(error),
-          onRetry: () => ref.invalidate(productCategoriesProvider),
-        ),
-        data: (rows) => rows.isEmpty
-            ? const Text('Belum ada kategori produk.')
-            : AppResponsiveGrid(
-                minTileWidth: context.isTablet ? 340 : 280,
-                spacing: 16,
-                maxColumns: context.isTablet ? 2 : 1,
-                children: [
-                  for (final category in rows)
-                    _OutletCategoryCard(
-                      category: category,
-                      busy: _changingStatus,
-                      onRename: () => _edit(category),
-                      onToggle: () => _toggle(category),
-                    ),
-                ],
-              ),
-      ),
-    ];
+      ],
+    );
   }
 }
 
-class _NoticeBanner extends StatelessWidget {
-  const _NoticeBanner({
-    required this.icon,
-    required this.text,
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.textColor,
+class _CategoryLoading extends StatelessWidget {
+  const _CategoryLoading();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 24),
+    child: CircularProgressIndicator(semanticsLabel: 'Memuat kategori'),
+  );
+}
+
+class _CategoryOutletGroup extends StatelessWidget {
+  const _CategoryOutletGroup({
+    super.key,
+    required this.name,
+    required this.rows,
   });
 
-  final IconData icon;
-  final String text;
-  final Color backgroundColor;
-  final Color borderColor;
-  final Color textColor;
+  final String name;
+  final List<ProductCategoryUsage> rows;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: borderColor.withValues(alpha: 0.4)),
-      ),
-      child: Row(
+    final text = Theme.of(context).textTheme;
+    final visible = rows.where(
+      (r) => r.categoryId != null || r.totalProductCount > 0,
+    );
+    final active = rows.fold(0, (sum, row) => sum + row.activeProductCount);
+    final total = rows.fold(0, (sum, row) => sum + row.totalProductCount);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: textColor),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: textColor,
+          Semantics(header: true, child: Text(name, style: text.titleMedium)),
+          Text('$active aktif · $total total produk', style: text.bodyMedium),
+          const Divider(),
+          if (visible.isEmpty) const Text('Belum ada kategori produk.'),
+          for (final row in visible)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        row.categoryName ?? 'Tanpa kategori',
+                        style: text.titleSmall,
+                      ),
+                      if (row.categoryIsActive == false)
+                        const _CategoryStatusChip(isActive: false),
+                    ],
+                  ),
+                  Text(
+                    '${row.activeProductCount} aktif · ${row.totalProductCount} total',
+                  ),
+                ],
               ),
             ),
-          ),
         ],
       ),
     );
@@ -372,139 +280,19 @@ class _ErrorRetry extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(message),
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: onRetry,
-          child: const Text('Coba lagi'),
-        ),
-      ],
-    );
-  }
-}
-
-class _PusatCategoryCard extends StatelessWidget {
-  const _PusatCategoryCard({
-    required this.category,
-    required this.usage,
-    required this.showPerOutlet,
-    this.showStatus = true,
-  });
-
-  final ProductCategory category;
-  final List<ProductCategoryUsage> usage;
-  final bool showPerOutlet;
-  final bool showStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    var activeTotal = 0;
-    var allTotal = 0;
-    for (final row in usage) {
-      activeTotal += row.activeProductCount;
-      allTotal += row.totalProductCount;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+  Widget build(BuildContext context) => Wrap(
+    spacing: 12,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(message),
+      TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: onRetry,
+        child: const Text('Coba lagi'),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  category.name,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (showStatus) ...[
-                const SizedBox(width: 8),
-                _CategoryStatusChip(isActive: category.isActive),
-              ],
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '$activeTotal aktif · $allTotal total produk',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          if (showPerOutlet && usage.isNotEmpty) ...[
-            const Divider(height: 20),
-            for (final row in usage)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final countText =
-                        '${row.activeProductCount} aktif · ${row.totalProductCount} total';
-                    final outletLabel = Text(
-                      row.storeName.isEmpty ? 'Outlet' : row.storeName,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textPrimary,
-                      ),
-                    );
-                    final countLabel = Text(
-                      countText,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    );
-                    final scale =
-                        (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
-                          1.0,
-                          2.5,
-                        );
-                    if (constraints.maxWidth < 260 * scale) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [outletLabel, countLabel],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: outletLabel),
-                        const SizedBox(width: 12),
-                        countLabel,
-                      ],
-                    );
-                  },
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
+    ],
+  );
 }
 
 class _OutletCategoryCard extends StatelessWidget {
@@ -526,44 +314,24 @@ class _OutletCategoryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  category.name,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
+              Text(category.name, style: theme.textTheme.titleMedium),
               _CategoryStatusChip(isActive: category.isActive),
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            '${category.productCount} produk di cabang ini',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
-          ),
+          Text('${category.productCount} produk di outlet ini'),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -589,296 +357,27 @@ class _OutletCategoryCard extends StatelessWidget {
   }
 }
 
-class _PusatCategoryMatrix extends StatelessWidget {
-  const _PusatCategoryMatrix({
-    required this.categories,
-    required this.usageRows,
-    required this.uncategorizedRows,
-    required this.outletColumns,
-    required this.selectedStoreId,
-  });
-
-  final List<ProductCategory> categories;
-  final List<ProductCategoryUsage> usageRows;
-  final List<ProductCategoryUsage> uncategorizedRows;
-  final List<ReportFilterOption> outletColumns;
-  final String? selectedStoreId;
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
-    final headerHeight = 48.0 + (textScale - 1.0) * 36.0;
-    final rowHeight = 88.0 + (textScale - 1.0) * 84.0;
-
-    final rows = <({ProductCategory category, List<ProductCategoryUsage> usage, bool showStatus})>[
-      for (final category in categories)
-        (
-          category: category,
-          usage: [
-            for (final row in usageRows)
-              if (row.categoryId == category.id &&
-                  (selectedStoreId == null || row.storeId == selectedStoreId))
-                row,
-          ],
-          showStatus: true,
-        ),
-      if (uncategorizedRows.isNotEmpty)
-        (
-          category: const ProductCategory(
-            id: '',
-            name: 'Tanpa kategori',
-            isActive: true,
-          ),
-          usage: uncategorizedRows,
-          showStatus: false,
-        ),
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final totalWidth = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : 800.0;
-          final pinnedWidth = (totalWidth * 0.30).clamp(210.0, 270.0);
-          final rightAvailable = math.max(160.0, totalWidth - pinnedWidth);
-          final colWidth = outletColumns.isEmpty
-              ? rightAvailable
-              : math.max(155.0, rightAvailable / outletColumns.length);
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                key: const ValueKey('category-matrix-pinned-column'),
-                width: pinnedWidth,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(right: BorderSide(color: AppColors.border)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      height: headerHeight,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      color: const Color(0xFFF8FAFC),
-                      alignment: Alignment.centerLeft,
-                      child: const Text(
-                        'Kategori',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    for (final row in rows) _buildPinnedRowCell(row, rowHeight),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  key: const ValueKey('category-matrix-horizontal-scroll'),
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: outletColumns.isEmpty
-                        ? rightAvailable
-                        : colWidth * outletColumns.length,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          height: headerHeight,
-                          color: const Color(0xFFF8FAFC),
-                          child: Row(
-                            children: [
-                              for (final outlet in outletColumns)
-                                SizedBox(
-                                  width: colWidth,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 8,
-                                    ),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        outlet.label,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        for (final row in rows)
-                          Container(
-                            height: rowHeight,
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                top: BorderSide(color: AppColors.border),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                for (final outlet in outletColumns)
-                                  SizedBox(
-                                    width: colWidth,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 10,
-                                      ),
-                                      child: Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: _buildOutletCell(
-                                          row.usage,
-                                          outlet.id,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildPinnedRowCell(
-    ({ProductCategory category, List<ProductCategoryUsage> usage, bool showStatus})
-        row,
-    double height,
-  ) {
-    var activeTotal = 0;
-    var allTotal = 0;
-    for (final u in row.usage) {
-      activeTotal += u.activeProductCount;
-      allTotal += u.totalProductCount;
-    }
-    return Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  row.category.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              if (row.showStatus) ...[
-                const SizedBox(width: 6),
-                _CategoryStatusChip(isActive: row.category.isActive),
-              ],
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$activeTotal aktif · $allTotal total produk',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOutletCell(
-    List<ProductCategoryUsage> usage,
-    String storeId,
-  ) {
-    final match = usage.where((u) => u.storeId == storeId).firstOrNull;
-    final active = match?.activeProductCount ?? 0;
-    final total = match?.totalProductCount ?? 0;
-    return Text(
-      '$active aktif · $total total',
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: total > 0 ? FontWeight.w600 : FontWeight.w400,
-        color: total > 0 ? AppColors.textPrimary : AppColors.textSecondary,
-      ),
-    );
-  }
-}
-
 class _CategoryStatusChip extends StatelessWidget {
   const _CategoryStatusChip({required this.isActive});
 
   final bool isActive;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: isActive ? AppColors.successDim : AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: isActive ? AppColors.successDim : AppColors.surfaceLight,
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+    ),
+    child: Text(
+      isActive ? 'Aktif' : 'Nonaktif',
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: isActive ? const Color(0xFF15803D) : AppColors.textPrimary,
       ),
-      child: Text(
-        isActive ? 'Aktif' : 'Nonaktif',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: isActive ? const Color(0xFF15803D) : AppColors.textSecondary,
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 class _CategoryNameDialog extends StatefulWidget {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/settings_provider.dart';
+import '../../../providers/product_provider.dart';
 import '../../../utils/adaptive_modal.dart';
 import '../../../utils/outlet_change_notice.dart';
 import '../../../features/business_onboarding/models/business_type.dart';
@@ -474,14 +475,17 @@ class _OutletSettingsSheetState extends ConsumerState<OutletSettingsSheet> {
           (result['product_categories_added'] as num?)?.toInt() ?? 0;
       final addedExpense =
           (result['expense_categories_added'] as num?)?.toInt() ?? 0;
-      showOutletChangeNotice(
-        context,
-        ref,
-        'kategori',
-        fallbackMessage: addedProduct + addedExpense == 0
-            ? 'Semua kategori template sudah ada.'
-            : 'Kategori ditambahkan: $addedProduct produk, '
-                  '$addedExpense pengeluaran.',
+      final added = addedProduct + addedExpense;
+      ref.invalidate(productCategoriesProvider);
+      ref.invalidate(productCategoryUsageProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            added == 0
+                ? 'Semua kategori template sudah ada.'
+                : '$added kategori ditambahkan ke outlet ini',
+          ),
+        ),
       );
     } catch (_) {
       if (!mounted) return;

@@ -5,6 +5,7 @@ import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/models/product_category.dart';
 import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/product_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
@@ -44,6 +45,7 @@ Future<void> _mount(
       currentUserIdProvider.overrideWithValue('owner-uji'),
       deviceTokenProvider.overrideWith((_) async => null),
       currentRoleProvider.overrideWithValue(StoreRole.owner),
+      activeBranchNameProvider.overrideWithValue('Outlet Kemang'),
       isOfflineProvider.overrideWithValue(offline),
       productCategoriesProvider.overrideWith(
         () => _Categories(categories, error: categoryError),
@@ -81,13 +83,15 @@ void main() {
   const usage = [
     ProductCategoryUsage(
       categoryId: 'cat-1',
+      categoryName: 'Minuman',
       storeId: 'store-a',
       storeName: 'Outlet Kemang',
       activeProductCount: 4,
       totalProductCount: 5,
     ),
     ProductCategoryUsage(
-      categoryId: 'cat-1',
+      categoryId: 'cat-3',
+      categoryName: 'Minuman',
       storeId: 'store-b',
       storeName: 'Outlet Menteng',
       activeProductCount: 2,
@@ -95,13 +99,16 @@ void main() {
     ),
     ProductCategoryUsage(
       categoryId: 'cat-2',
+      categoryName: 'Camilan',
+      categoryIsActive: false,
       storeId: 'store-a',
       storeName: 'Outlet Kemang',
       activeProductCount: 0,
       totalProductCount: 1,
     ),
     ProductCategoryUsage(
-      categoryId: 'cat-2',
+      categoryId: 'cat-4',
+      categoryName: 'Camilan',
       storeId: 'store-b',
       storeName: 'Outlet Menteng',
       activeProductCount: 1,
@@ -123,12 +130,11 @@ void main() {
       expect(find.text('Nonaktifkan'), findsNothing);
       expect(find.text('Aktifkan kembali'), findsNothing);
 
-      expect(find.text('Minuman'), findsOneWidget);
-      expect(find.text('6 aktif · 8 total produk'), findsOneWidget);
+      expect(find.text('Minuman'), findsNWidgets(2));
       expect(find.text('Outlet Kemang'), findsOneWidget);
-      expect(find.text('4 aktif · 5 total'), findsOneWidget);
+      expect(find.text('4 aktif · 6 total produk'), findsOneWidget);
       expect(find.text('Outlet Menteng'), findsOneWidget);
-      expect(find.text('2 aktif · 3 total'), findsOneWidget);
+      expect(find.text('3 aktif · 5 total produk'), findsOneWidget);
 
       expect(find.byType(AnchoredSelect<String>), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
@@ -136,47 +142,42 @@ void main() {
       await tester.tap(find.widgetWithText(MenuItemButton, 'Outlet Kemang'));
       await tester.pumpAndSettle();
 
-      expect(find.text('4 aktif · 5 total produk'), findsOneWidget);
-      expect(find.text('0 aktif · 1 total produk'), findsOneWidget);
-      expect(find.text('2 aktif · 3 total'), findsNothing);
+      expect(find.text('4 aktif · 6 total produk'), findsOneWidget);
+      expect(find.text('Minuman'), findsOneWidget);
+      expect(find.text('3 aktif · 5 total produk'), findsNothing);
     },
   );
 
-  testWidgets(
-    'F3-2 Pusat: keadaan kosong, galat + coba lagi, dan offline',
-    (tester) async {
-      await _mount(tester, categories: const [], usage: const []);
-      expect(find.text('Belum ada kategori produk.'), findsOneWidget);
-      expect(find.text('Tambah kategori'), findsNothing);
+  testWidgets('F3-2 Pusat: keadaan kosong, galat + coba lagi, dan offline', (
+    tester,
+  ) async {
+    await _mount(tester, categories: const [], usage: const []);
+    expect(find.text('Belum ada kategori produk.'), findsOneWidget);
+    expect(find.text('Tambah kategori'), findsNothing);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await _mount(
-        tester,
-        categories: categories,
-        usage: const [],
-        usageError: const SocketException('offline'),
-        offline: true,
-      );
-      expect(find.textContaining('Tidak ada koneksi'), findsOneWidget);
-      expect(find.text('Coba lagi'), findsOneWidget);
-    },
-  );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _mount(
+      tester,
+      categories: categories,
+      usage: const [],
+      usageError: const SocketException('offline'),
+      offline: true,
+    );
+    expect(find.textContaining('Tidak ada koneksi'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
+  });
 
-  testWidgets(
-    'F3-2 Outlet: menampilkan peringatan tetap berlaku untuk semua outlet dan tombol kelola',
-    (tester) async {
-      await _mount(
-        tester,
-        categories: categories,
-        usage: usage,
-        workspace: OwnerWorkspace.outlet,
-      );
-      expect(
-        find.text('Perubahan kategori berlaku untuk semua outlet.'),
-        findsOneWidget,
-      );
-      expect(find.text('Tambah kategori'), findsOneWidget);
-      expect(find.text('Ubah nama'), findsNWidgets(2));
-    },
-  );
+  testWidgets('ISO-1 Outlet: judul menampilkan outlet dan tombol kelola', (
+    tester,
+  ) async {
+    await _mount(
+      tester,
+      categories: categories,
+      usage: usage,
+      workspace: OwnerWorkspace.outlet,
+    );
+    expect(find.text('Kategori Produk · Outlet Kemang'), findsOneWidget);
+    expect(find.text('Tambah kategori'), findsOneWidget);
+    expect(find.text('Ubah nama'), findsNWidgets(2));
+  });
 }

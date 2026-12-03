@@ -3,6 +3,7 @@ import 'package:etoong/config/permissions.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/models/product_category.dart';
 import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/product_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
@@ -40,11 +41,7 @@ void _expectTarget(WidgetTester tester, Finder finder) {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  const viewports = [
-    Size(360, 800),
-    Size(1024, 720),
-    Size(1280, 800),
-  ];
+  const viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
 
   for (final workspace in [OwnerWorkspace.pusat, OwnerWorkspace.outlet]) {
     for (final size in viewports) {
@@ -62,18 +59,25 @@ void main() {
                 currentUserIdProvider.overrideWithValue('owner-uji'),
                 deviceTokenProvider.overrideWith((_) async => null),
                 currentRoleProvider.overrideWithValue(StoreRole.owner),
+                activeBranchNameProvider.overrideWithValue(
+                  'Outlet Kemang Raya Selatan',
+                ),
                 productCategoriesProvider.overrideWith(_Categories.new),
                 productCategoryUsageProvider.overrideWith(
                   (_) async => const [
                     ProductCategoryUsage(
                       categoryId: 'cat-1',
+                      categoryName:
+                          'Minuman Dingin dan Kopi Spesialti Nusantara',
                       storeId: 'store-a',
                       storeName: 'Outlet Kemang Raya Selatan',
                       activeProductCount: 10,
                       totalProductCount: 14,
                     ),
                     ProductCategoryUsage(
-                      categoryId: 'cat-1',
+                      categoryId: 'cat-3',
+                      categoryName:
+                          'Minuman Dingin dan Kopi Spesialti Nusantara',
                       storeId: 'store-b',
                       storeName: 'Outlet Menteng Jakarta Pusat',
                       activeProductCount: 4,
@@ -116,16 +120,14 @@ void main() {
                 find.text('Untuk mengubah kategori, masuk ke outlet.'),
                 findsOneWidget,
               );
-              if (size.shortestSide >= 600) {
-                expect(
-                  find.byKey(const ValueKey('category-matrix-pinned-column')),
-                  findsOneWidget,
-                );
-                expect(
-                  find.byKey(const ValueKey('category-matrix-horizontal-scroll')),
-                  findsOneWidget,
-                );
-              }
+              expect(
+                find.byKey(const ValueKey('category-outlet-store-a')),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(const ValueKey('category-matrix-horizontal-scroll')),
+                findsNothing,
+              );
             } else {
               _expectTarget(
                 tester,
@@ -136,7 +138,7 @@ void main() {
                 find.widgetWithText(TextButton, 'Ubah nama').first,
               );
               expect(
-                find.text('Perubahan kategori berlaku untuk semua outlet.'),
+                find.text('Kategori Produk · Outlet Kemang Raya Selatan'),
                 findsOneWidget,
               );
               if (size.shortestSide >= 600) {

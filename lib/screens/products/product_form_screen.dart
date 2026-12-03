@@ -12,7 +12,6 @@ import '../../config/permissions.dart';
 import '../../models/product.dart';
 import '../../models/product_category.dart';
 import '../../models/store_member.dart';
-import '../../config/app_constants.dart';
 import '../../features/business_onboarding/providers/business_types_provider.dart';
 import '../../utils/app_error_message.dart';
 import '../../utils/outlet_change_notice.dart';
@@ -38,9 +37,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _unitController = TextEditingController(text: 'pcs');
   final _purchasePriceController = TextEditingController();
   final _minStockController = TextEditingController(text: '0');
-  final _categoryController = TextEditingController(
-    text: AppCategories.makanan,
-  );
+  final _categoryController = TextEditingController();
   bool _isLoading = false;
   bool _trackStock = false;
   bool _isService = false;
@@ -268,13 +265,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         context,
         ref,
         'produk',
-        fallbackMessage:
-            active ? 'Produk diaktifkan kembali.' : 'Produk dinonaktifkan.',
+        fallbackMessage: active
+            ? 'Produk diaktifkan kembali.'
+            : 'Produk dinonaktifkan.',
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
@@ -397,7 +395,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   Widget build(BuildContext context) {
     final storeInventoryEnabled = ref.watch(settingsProvider).inventoryEnabled;
     final categories =
-        ref.watch(productCategoriesProvider).value ?? const <ProductCategory>[];
+        ref.watch(productCategoriesProvider).asData?.value ??
+        const <ProductCategory>[];
     final categoryIsInactive = categories.any(
       (category) =>
           !category.isActive &&
@@ -461,7 +460,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     textInputAction: TextInputAction.next,
                     decoration: _decoration(
                       'Kategori',
-                      hint: 'Ketik atau pilih kategori',
+                      hint: 'Ketik atau pilih kategori (opsional)',
                       helper: categoryIsInactive ? 'Kategori nonaktif' : null,
                       suffix: PopupMenuButton<ProductCategory>(
                         enabled: categories.any(
@@ -486,12 +485,6 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         ],
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Kategori wajib diisi';
-                      }
-                      return null;
-                    },
                   ),
                   const SizedBox(height: 16),
                   TextFormField(

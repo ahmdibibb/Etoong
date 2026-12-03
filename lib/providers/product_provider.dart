@@ -32,6 +32,7 @@ class ProductsNotifier extends AsyncNotifier<List<Product>> {
       await service.createProduct(data);
       ref.invalidateSelf();
       ref.invalidate(productCategoriesProvider);
+      ref.invalidate(productCategoryUsageProvider);
       return null;
     } catch (e) {
       AppLogger.error('Error creating product: $e', tag: 'ProductProvider');
@@ -89,7 +90,9 @@ final checkoutProductRejectionsProvider =
       CheckoutProductRejections.new,
     );
 
-final activeProductsProvider = Provider.autoDispose<AsyncValue<List<Product>>>((ref) {
+final activeProductsProvider = Provider.autoDispose<AsyncValue<List<Product>>>((
+  ref,
+) {
   final rejected = ref.watch(checkoutProductRejectionsProvider);
   return ref
       .watch(productsProvider)
@@ -120,7 +123,9 @@ List<MapEntry<String, String>> categoryOptions(
   for (final product in products) {
     options.putIfAbsent(
       product.categoryKey,
-      () => names[product.categoryId] ?? product.category,
+      () =>
+          names[product.categoryId] ??
+          (product.category.isEmpty ? 'Tanpa kategori' : product.category),
     );
   }
   return options.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
@@ -142,11 +147,13 @@ class ProductCategoriesNotifier extends AsyncNotifier<List<ProductCategory>> {
   Future<void> createCategory(String name) async {
     await ref.read(productServiceProvider).createCategory(name);
     ref.invalidateSelf();
+    ref.invalidate(productCategoryUsageProvider);
   }
 
   Future<void> renameCategory(String id, String name) async {
     await ref.read(productServiceProvider).renameCategory(id, name);
     ref.invalidateSelf();
+    ref.invalidate(productCategoryUsageProvider);
     ref.invalidate(productsProvider);
     ref.read(posCategoryProvider.notifier).select(null);
     ref.read(catalogCategoryProvider.notifier).select(null);
@@ -155,6 +162,7 @@ class ProductCategoriesNotifier extends AsyncNotifier<List<ProductCategory>> {
   Future<void> setCategoryActive(String id, bool active) async {
     await ref.read(productServiceProvider).setCategoryActive(id, active);
     ref.invalidateSelf();
+    ref.invalidate(productCategoryUsageProvider);
   }
 }
 
@@ -213,25 +221,26 @@ final posSearchQueryProvider = NotifierProvider<SearchQueryNotifier, String>(
   SearchQueryNotifier.new,
 );
 
-final filteredProductsProvider = Provider.autoDispose<AsyncValue<List<Product>>>((ref) {
-  final productsAsync = ref.watch(activeProductsProvider);
-  final category = ref.watch(posCategoryProvider);
-  final query = ref.watch(posSearchQueryProvider).toLowerCase();
+final filteredProductsProvider =
+    Provider.autoDispose<AsyncValue<List<Product>>>((ref) {
+      final productsAsync = ref.watch(activeProductsProvider);
+      final category = ref.watch(posCategoryProvider);
+      final query = ref.watch(posSearchQueryProvider).toLowerCase();
 
-  return productsAsync.whenData((products) {
-    var filtered = products;
+      return productsAsync.whenData((products) {
+        var filtered = products;
 
-    if (category != null &&
-        products.any((product) => product.categoryKey == category)) {
-      filtered = filtered.where((p) => p.categoryKey == category).toList();
-    }
+        if (category != null &&
+            products.any((product) => product.categoryKey == category)) {
+          filtered = filtered.where((p) => p.categoryKey == category).toList();
+        }
 
-    if (query.isNotEmpty) {
-      filtered = filtered
-          .where((p) => p.name.toLowerCase().contains(query))
-          .toList();
-    }
+        if (query.isNotEmpty) {
+          filtered = filtered
+              .where((p) => p.name.toLowerCase().contains(query))
+              .toList();
+        }
 
-    return filtered;
-  });
-});
+        return filtered;
+      });
+    });

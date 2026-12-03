@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:etoong/models/product_category.dart';
+import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/product_provider.dart';
 import 'package:etoong/screens/products/manage_product_categories_screen.dart';
 import 'package:flutter/material.dart';
@@ -78,7 +79,10 @@ Future<void> _mount(
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
-      overrides: [productCategoriesProvider.overrideWith(() => categories)],
+      overrides: [
+        activeBranchNameProvider.overrideWithValue('Outlet Uji'),
+        productCategoriesProvider.overrideWith(() => categories),
+      ],
       child: MaterialApp(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
@@ -110,7 +114,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'Minuman dingin');
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
-    expect(find.text('3 produk di cabang ini'), findsOneWidget);
+    expect(find.text('3 produk di outlet ini'), findsOneWidget);
     await tester.tap(find.text('Nonaktifkan'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Nonaktifkan'));
@@ -193,10 +197,7 @@ void main() {
             ),
           ];
         await _mount(tester, categories, scale: scale);
-        expect(
-          find.text('Perubahan kategori berlaku untuk semua outlet.'),
-          findsOneWidget,
-        );
+        expect(find.text('Kategori Produk · Outlet Uji'), findsOneWidget);
         await tester.ensureVisible(find.text('Ubah nama'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ubah nama'));
