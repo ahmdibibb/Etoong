@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/app_badge.dart';
 import '../models/daily_expense.dart';
 import 'rekap_kas_fund_source_badge.dart';
 
-/// Baris pengeluaran, dengan geser-hapus saat tidak terkunci.
+/// Baris pengeluaran datar dengan pemisah hairline, nominal `priceMd tnum` rata
+/// kanan, badge kategori `AppBadge`, dan geser-hapus saat tidak terkunci.
 class RekapKasExpenseTile extends StatelessWidget {
   const RekapKasExpenseTile._({
     required this.expense,
     required this.locked,
     required this.onDelete,
+    required this.showBottomDivider,
   });
 
   // Keep the keyed Dismissible at the list-child level so reordering preserves
@@ -20,11 +23,13 @@ class RekapKasExpenseTile extends StatelessWidget {
     required DailyExpense expense,
     required bool locked,
     required Future<bool?> Function() onDelete,
+    bool showBottomDivider = false,
   }) {
     final tile = RekapKasExpenseTile._(
       expense: expense,
       locked: locked,
       onDelete: onDelete,
+      showBottomDivider: showBottomDivider,
     );
 
     if (locked) return tile;
@@ -34,14 +39,10 @@ class RekapKasExpenseTile extends StatelessWidget {
       direction: DismissDirection.endToStart,
       confirmDismiss: (_) => onDelete(),
       background: Container(
-        margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEF4444),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        color: AppColors.error,
         alignment: Alignment.centerRight,
-        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+        child: const Icon(Icons.delete_outline_rounded, color: AppColors.onPrimary),
       ),
       child: tile,
     );
@@ -50,119 +51,165 @@ class RekapKasExpenseTile extends StatelessWidget {
   final DailyExpense expense;
   final bool locked;
   final Future<bool?> Function() onDelete;
+  final bool showBottomDivider;
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
     final timeStr = AppDateFormat.timeHm.format(expense.createdAt);
     final iconEmoji = expense.categoryIcon ?? '📦';
+    final description = expense.description?.trim() ?? '';
+    final fundNote = expense.fundSourceNote?.trim() ?? '';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+    final emojiBox = Container(
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
-      child: Row(
+      alignment: Alignment.center,
+      child: Text(iconEmoji, style: const TextStyle(fontSize: 19)),
+    );
+
+    final categoryBadge = AppBadge(
+      label: expense.categoryName ?? 'Pengeluaran Umum',
+      tone: AppBadgeTone.info,
+      compact: true,
+    );
+
+    final metadataWrap = Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'Pukul $timeStr WIB',
+          style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+              .copyWith(color: AppColors.textSecondary)
+              .tnum,
+        ),
+        RekapKasFundSourceBadge(expense: expense),
+        if (fundNote.isNotEmpty)
+          Text(
+            fundNote,
+            style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                .copyWith(color: AppColors.textSecondary),
+          ),
+      ],
+    );
+
+    final amountWidget = Text(
+      '- ${formatCurrency(expense.amount)}',
+      textAlign: TextAlign.right,
+      style: AppTextStyles.priceMd.copyWith(color: AppColors.error),
+    );
+
+    final deleteButton = locked
+        ? null
+        : IconButton(
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
+            onPressed: onDelete,
+            tooltip: 'Hapus Pengeluaran',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          );
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: AppColors.surface),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Emoji avatar box
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: Text(iconEmoji, style: const TextStyle(fontSize: 20)),
-          ),
-          const SizedBox(width: 12),
-          // Info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  expense.categoryName ?? 'Pengeluaran Umum',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-                if (expense.description != null &&
-                    expense.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    expense.description!.trim(),
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: const Color(0xFF64748B),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-                const SizedBox(height: 2),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'Pukul $timeStr WIB',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: const Color(0xFF94A3B8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stackAmount = constraints.maxWidth < 340 && scale >= 1.5;
+                if (stackAmount) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          emojiBox,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: categoryBadge,
+                            ),
+                          ),
+                          ?deleteButton,
+                        ],
                       ),
-                    ),
-                    RekapKasFundSourceBadge(expense: expense),
-                    if (expense.fundSourceNote?.trim().isNotEmpty == true)
-                      Text(
-                        expense.fundSourceNote!.trim(),
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          color: const Color(0xFF64748B),
+                      const SizedBox(height: 8),
+                      if (description.isNotEmpty) ...[
+                        Text(
+                          description,
+                          style: (textTheme.bodyMedium ??
+                                  const TextStyle(fontSize: 14))
+                              .copyWith(color: AppColors.textPrimary),
                         ),
+                        const SizedBox(height: 4),
+                      ],
+                      metadataWrap,
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: amountWidget,
                       ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    emojiBox,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          categoryBadge,
+                          if (description.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              description,
+                              style: (textTheme.bodyMedium ??
+                                      const TextStyle(fontSize: 14))
+                                  .copyWith(color: AppColors.textPrimary),
+                            ),
+                          ],
+                          const SizedBox(height: 4),
+                          metadataWrap,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: amountWidget,
+                      ),
+                    ),
+                    if (deleteButton != null) ...[
+                      const SizedBox(width: 4),
+                      deleteButton,
+                    ],
                   ],
-                ),
-              ],
+                );
+              },
             ),
           ),
-          // Amount
-          // Nominal boleh menyusut: dengan nominal puluhan juta dan text scale
-          // besar, teks ini dulu mendorong baris melewati lebar kartu.
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                '- ${formatCurrency(expense.amount)}',
-                maxLines: 1,
-                style: GoogleFonts.inter(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFFEF4444),
-                ),
-              ),
-            ),
-          ),
-          if (!locked) ...[
-            const SizedBox(width: 4),
-            IconButton(
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                size: 19,
-                color: Color(0xFF94A3B8),
-              ),
-              onPressed: onDelete,
-              tooltip: 'Hapus Pengeluaran',
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              padding: EdgeInsets.zero,
-            ),
-          ],
+          if (showBottomDivider)
+            const Divider(height: 1, thickness: 1, color: AppColors.border),
         ],
       ),
     );

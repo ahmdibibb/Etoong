@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
@@ -9,17 +8,19 @@ import '../../../models/store_member.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/outlet_change_notice.dart';
 import '../../../utils/responsive.dart';
+import '../../../widgets/app_page.dart';
 import '../../../widgets/permission_gate_screen.dart';
-import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../../cash_shift/providers/cash_register_status_provider.dart';
-import '../../../screens/pos/widgets/open_cash_register_popup.dart';
+import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../models/daily_expense.dart';
 import '../models/daily_summary.dart';
 import '../providers/rekap_kas_providers.dart';
 import '../repositories/rekap_kas_repository.dart';
+import '../widgets/cash_in_out_sheet.dart';
 import '../widgets/rekap_kas_compact_content.dart';
 import '../widgets/rekap_kas_date_nav_bar.dart';
 import '../widgets/rekap_kas_empty_expenses.dart';
@@ -30,8 +31,6 @@ import '../widgets/rekap_kas_expense_panel.dart';
 import '../widgets/rekap_kas_expense_summary_card.dart';
 import '../widgets/rekap_kas_expense_tile.dart';
 import '../widgets/rekap_kas_open_register_hint.dart';
-import '../widgets/cash_in_out_sheet.dart';
-import '../widgets/rekap_kas_top_bar.dart';
 
 class RekapKasScreen extends ConsumerStatefulWidget {
   const RekapKasScreen({super.key});
@@ -65,10 +64,10 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF0F172A),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Color(0xFF0F172A),
+              primary: AppColors.primary,
+              onPrimary: AppColors.onPrimary,
+              surface: AppColors.surface,
+              onSurface: AppColors.textPrimary,
             ),
           ),
           child: child!,
@@ -120,69 +119,103 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     final status = ref.watch(cashRegisterStatusProvider);
     final occupied = status.mode == CashRegisterMode.openByOther;
     final canRecord = access.can(Perm.expensesRecord) && !occupied;
+    final isTablet = context.isTablet;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: context.isTablet
-                  ? AppTheme.kMaxPageWidth
-                  : double.infinity,
-            ),
-            child: Column(
-              children: [
-                // ─── Header Top Bar ───
-            RekapKasTopBar(
-              selectedDate: selectedDate,
-              showManageCategory: canManage,
-              showHistory: access.can(Perm.reportsView),
-            ),
-            if (access.can(Perm.shiftCashMovement)) _cashMovementActions(),
-
-            // ─── Date Navigator Strip ───
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: RekapKasDateNavBar(
-                selectedDate: selectedDate,
-                isToday: isToday,
-                isNextDisabled: _isTomorrow(selectedDate) || isToday,
-                onPrevDay: () => _shiftDate(selectedDate, -1),
-                onNextDay: () => _shiftDate(selectedDate, 1),
-                onPickDate: () => _pickDate(selectedDate),
-              ),
-            ),
-
-            // ─── Main Content ───
-            Expanded(
-              child: summaryAsync.when(
-                data: (summary) => _buildContent(
-                  summary,
-                  normalizedDate,
-                  isToday,
-                  canDelete: canManage,
-                  canRecord: canRecord,
-                  occupiedNotice: occupied
-                      ? CashRegisterNotice(status: status)
-                      : null,
-                ),
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF0F172A)),
-                ),
-                error: (err, _) => RekapKasErrorView(
-                  error: err,
-                  onRetry: () {
-                    ref.invalidate(dailySummaryProvider(normalizedDate));
-                  },
-                ),
-              ),
-            ),
-          ],
+    final headerActions = <Widget>[
+      if (isTablet && isToday && canRecord)
+        FilledButton.icon(
+          onPressed: () => _openAddExpense(normalizedDate),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.onPrimary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
           ),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Catat Pengeluaran'),
         ),
+      if (canManage)
+        IconButton(
+          onPressed: () => context.push('/rekap-kas/kategori'),
+          icon: const Icon(Icons.category_outlined, size: 21),
+          tooltip: 'Kelola Kategori',
+          color: AppColors.textPrimary,
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            side: const BorderSide(color: AppColors.border),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            ),
+            minimumSize: const Size(48, 48),
+          ),
+        ),
+      if (access.can(Perm.reportsView))
+        IconButton(
+          onPressed: () => context.push('/rekap-kas/riwayat'),
+          icon: const Icon(Icons.history_rounded, size: 21),
+          tooltip: 'Riwayat Harian',
+          color: AppColors.textPrimary,
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            side: const BorderSide(color: AppColors.border),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            ),
+            minimumSize: const Size(48, 48),
+          ),
+        ),
+    ];
+
+    return AppPage(
+      scrollable: false,
+      title: 'Rekap Kas',
+      subtitle: AppDateFormat.dayDateLongId.format(selectedDate),
+      actions: headerActions,
+      onRefresh: () async {
+        ref.invalidate(dailySummaryProvider(normalizedDate));
+        ref.invalidate(reportDataProvider);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: RekapKasDateNavBar(
+              selectedDate: selectedDate,
+              isToday: isToday,
+              isNextDisabled: _isTomorrow(selectedDate) || isToday,
+              onPrevDay: () => _shiftDate(selectedDate, -1),
+              onNextDay: () => _shiftDate(selectedDate, 1),
+              onPickDate: () => _pickDate(selectedDate),
+            ),
+          ),
+          Expanded(
+            child: summaryAsync.when(
+              data: (summary) => _buildContent(
+                summary,
+                normalizedDate,
+                isToday,
+                canDelete: canManage,
+                canRecord: canRecord,
+                canCashMovement: access.can(Perm.shiftCashMovement),
+                occupiedNotice: occupied
+                    ? RekapKasRegisterWarningBanner(status: status)
+                    : null,
+              ),
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+              error: (err, _) => RekapKasErrorView(
+                error: err,
+                onRetry: () {
+                  ref.invalidate(dailySummaryProvider(normalizedDate));
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -196,55 +229,39 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     final expensesAsync = ref.watch(todayExpensesProvider);
     final status = ref.watch(cashRegisterStatusProvider);
     final occupied = status.mode == CashRegisterMode.openByOther;
+    final canCashMovement = ref.watch(canProvider(Perm.shiftCashMovement));
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: context.isTablet
-                  ? AppTheme.kMaxPageWidth
-                  : double.infinity,
-            ),
-            child: Column(
-              children: [
-                RekapKasTopBar(
-                  selectedDate: today,
-                  title: 'Pengeluaran Saya Hari Ini',
-                  showManageCategory: false,
-                  showHistory: false,
-                ),
-                if (ref.watch(canProvider(Perm.shiftCashMovement)))
-                  _cashMovementActions(),
-                Expanded(
-                  child: expensesAsync.when(
-                    data: (expenses) => RekapKasCompactContent(
-                      expenses: expenses,
-                      onRefresh: () async =>
-                          ref.invalidate(todayExpensesProvider),
-                      onAdd: occupied
-                          ? null
-                          : () => _openAddExpense(today, compact: true),
-                      notice:
-                          occupied ? CashRegisterNotice(status: status) : null,
-                      onDelete: (expense) => _confirmDelete(expense, today),
-                    ),
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    error: (err, _) => RekapKasCompactErrorView(
-                      onRetry: () => ref.invalidate(todayExpensesProvider),
-                    ),
-                  ),
-                ),
-              ],
+    return AppPage(
+      scrollable: false,
+      title: 'Pengeluaran Saya Hari Ini',
+      subtitle: AppDateFormat.dayDateLongId.format(today),
+      onRefresh: () async => ref.invalidate(todayExpensesProvider),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (canCashMovement) _cashMovementActions(paddingBottom: 12),
+          Expanded(
+            child: expensesAsync.when(
+              data: (expenses) => RekapKasCompactContent(
+                expenses: expenses,
+                onRefresh: () async => ref.invalidate(todayExpensesProvider),
+                onAdd: occupied
+                    ? null
+                    : () => _openAddExpense(today, compact: true),
+                notice: occupied
+                    ? RekapKasRegisterWarningBanner(status: status)
+                    : null,
+                onDelete: (expense) => _confirmDelete(expense, today),
+              ),
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+              error: (err, _) => RekapKasCompactErrorView(
+                onRetry: () => ref.invalidate(todayExpensesProvider),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -256,6 +273,7 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     bool isToday, {
     required bool canDelete,
     required bool canRecord,
+    required bool canCashMovement,
     Widget? occupiedNotice,
   }) {
     // Tablet: ringkasan dan daftar pengeluaran berdampingan supaya kasir tidak
@@ -267,31 +285,26 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
           Expanded(
             flex: 5,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 10, 20),
-              child: Column(
-                children: [
-                  ?occupiedNotice,
-                  Expanded(
-                    child: _buildSummaryPanel(
-                      summary,
-                      normalizedDate,
-                      isToday,
-                      canRecord: canRecord,
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.only(right: 10, bottom: 20),
+              child: _buildSummaryPanel(
+                summary,
+                isToday,
+                canRecord: canRecord,
+                canCashMovement: canCashMovement,
+                occupiedNotice: occupiedNotice,
               ),
             ),
           ),
           Expanded(
             flex: 5,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 20, 20),
+              padding: const EdgeInsets.only(left: 10, bottom: 20),
               child: RekapKasExpensePanel(
                 summary: summary,
                 isToday: isToday,
                 canDelete: canDelete,
                 canRecord: canRecord,
+                showEmptyCta: false,
                 onAdd: () => _openAddExpense(normalizedDate),
                 onDelete: (expense) => _confirmDelete(expense, normalizedDate),
               ),
@@ -302,71 +315,99 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     }
 
     return RefreshIndicator(
-      color: const Color(0xFF0F172A),
-      backgroundColor: Colors.white,
+      color: AppColors.primary,
+      backgroundColor: AppColors.surface,
       onRefresh: () async {
         ref.invalidate(dailySummaryProvider(normalizedDate));
         ref.invalidate(reportDataProvider);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: const EdgeInsets.only(top: 4, bottom: 24),
         children: [
-          ?occupiedNotice,
+          if (occupiedNotice != null) ...[
+            occupiedNotice,
+            const SizedBox(height: 12),
+          ],
           RekapKasExpenseSummaryCard(summary: summary),
-
-          if (canRecord && isToday) const RekapKasOpenRegisterHint(),
-
-          const SizedBox(height: 18),
+          if (canRecord && isToday) ...[
+            const SizedBox(height: 12),
+            const RekapKasOpenRegisterHint(),
+          ],
+          if (canRecord && isToday && summary.expenses.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _buildPrimaryAddButton(normalizedDate),
+          ],
+          if (canCashMovement) _cashMovementActions(paddingTop: 12),
+          const SizedBox(height: 16),
 
           // ── Section Header: Pengeluaran Operasional ──
-          RekapKasExpenseHeader(
-            summary: summary,
-            isToday: isToday,
-            showAddButton: canRecord,
-            onAdd: () => _openAddExpense(normalizedDate),
-          ),
-
-          const SizedBox(height: 10),
+          RekapKasExpenseHeader(summary: summary, isToday: isToday),
+          const SizedBox(height: 8),
 
           // ── List Pengeluaran ──
           if (summary.expenses.isEmpty)
             RekapKasEmptyExpenses(
               isToday: isToday,
               canRecord: canRecord,
+              showAddCta: true,
               onAdd: () => _openAddExpense(normalizedDate),
             )
           else
-            ...summary.expenses.map(
-              (e) => RekapKasExpenseTile.buildItem(
-                expense: e,
+            for (var i = 0; i < summary.expenses.length; i++)
+              RekapKasExpenseTile.buildItem(
+                expense: summary.expenses[i],
                 locked: summary.isLocked || !canDelete,
-                onDelete: () => _confirmDelete(e, normalizedDate),
+                onDelete: () => _confirmDelete(summary.expenses[i], normalizedDate),
+                showBottomDivider: i < summary.expenses.length - 1,
               ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _cashMovementActions() {
+  Widget _buildPrimaryAddButton(DateTime normalizedDate) {
+    return FilledButton.icon(
+      onPressed: () => _openAddExpense(normalizedDate),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.onPrimary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        ),
+      ),
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: const Text('Catat Pengeluaran'),
+    );
+  }
+
+  Widget _cashMovementActions({
+    double paddingTop = 0,
+    double paddingBottom = 0,
+  }) {
     final status = ref.watch(cashRegisterStatusProvider);
     final shift = status.shift;
     if (status.mode != CashRegisterMode.open || shift == null) {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.only(top: paddingTop, bottom: paddingBottom),
       child: Wrap(
         spacing: 8,
-        runSpacing: 4,
+        runSpacing: 8,
         children: [
           for (final (type, label) in const [
             ('cash_in', 'Kas masuk'),
             ('cash_out', 'Kas keluar'),
           ])
             OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                ),
+              ),
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
@@ -392,50 +433,31 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     ref.invalidate(reportDataProvider);
   }
 
-  // ─── Panel kiri tablet: ringkasan kas + tombol catat ───
+  // ─── Panel kiri tablet: ringkasan kas & aksi mengikuti tinggi isinya ───
   Widget _buildSummaryPanel(
     DailySummary summary,
-    DateTime normalizedDate,
     bool isToday, {
     required bool canRecord,
+    required bool canCashMovement,
+    Widget? occupiedNotice,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              RekapKasExpenseSummaryCard(summary: summary),
-              if (canRecord && isToday) const RekapKasOpenRegisterHint(),
-            ],
-          ),
-        ),
-        if (isToday && canRecord) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: () => _openAddExpense(normalizedDate),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(
-                'Catat Pengeluaran',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (occupiedNotice != null) ...[
+            occupiedNotice,
+            const SizedBox(height: 12),
+          ],
+          RekapKasExpenseSummaryCard(summary: summary),
+          if (canRecord && isToday) ...[
+            const SizedBox(height: 12),
+            const RekapKasOpenRegisterHint(),
+          ],
+          if (canCashMovement) _cashMovementActions(paddingTop: 12),
         ],
-      ],
+      ),
     );
   }
 
@@ -443,47 +465,49 @@ class _RekapKasScreenState extends ConsumerState<RekapKasScreen> {
     DailyExpense expense,
     DateTime normalizedDate,
   ) async {
+    final textTheme = Theme.of(context).textTheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+        ),
         title: Text(
           'Hapus Pengeluaran?',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+          style: (textTheme.titleMedium ?? const TextStyle(fontSize: 16))
+              .copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
         ),
         content: Text(
           'Yakin ingin menghapus catatan "${expense.description ?? expense.categoryName}" sebesar ${formatCurrency(expense.amount)}?',
-          style: GoogleFonts.inter(
-            fontSize: 13.5,
-            color: const Color(0xFF475569),
-          ),
+          style: (textTheme.bodyMedium ?? const TextStyle(fontSize: 14))
+              .copyWith(color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               'Batal',
-              style: GoogleFonts.inter(
-                color: const Color(0xFF64748B),
-                fontWeight: FontWeight.w600,
-              ),
+              style: (textTheme.labelLarge ?? const TextStyle(fontSize: 14))
+                  .copyWith(color: AppColors.textSecondary),
             ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
+              minimumSize: const Size(48, 48),
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onPrimary,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
             ),
-            child: Text(
-              'Hapus',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-            ),
+            child: const Text('Hapus'),
           ),
         ],
       ),

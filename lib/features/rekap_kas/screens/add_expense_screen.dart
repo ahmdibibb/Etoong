@@ -11,7 +11,7 @@ import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/idempotency.dart';
 import '../../../utils/outlet_change_notice.dart';
-import '../../../screens/pos/widgets/open_cash_register_popup.dart';
+import '../widgets/rekap_kas_open_register_hint.dart';
 import '../../cash_shift/providers/cash_register_status_provider.dart';
 import '../../cash_shift/providers/cash_shift_providers.dart';
 import '../models/expense_category.dart';
@@ -199,7 +199,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   ? Center(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(24),
-                        child: CashRegisterNotice(
+                        child: RekapKasRegisterWarningBanner(
                           status: status,
                           closedMessage:
                               'Buka kasir dulu sebelum mencatat pengeluaran.',

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/app_badge.dart';
 
 /// Strip navigasi tanggal Rekap Kas.
 class RekapKasDateNavBar extends StatelessWidget {
@@ -24,114 +25,78 @@ class RekapKasDateNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Row(
         children: [
-          // Previous day button
           IconButton(
             icon: const Icon(Icons.chevron_left_rounded, size: 24),
             onPressed: onPrevDay,
             tooltip: 'Hari Sebelumnya',
-            color: const Color(0xFF0F172A),
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            color: AppColors.textPrimary,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
-          // Center clickable date pill
           Expanded(
             child: InkWell(
               onTap: onPickDate,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 15,
-                      color: Color(0xFF64748B),
-                    ),
-                    const SizedBox(width: 8),
-                    // Tanggal dan label boleh menyusut: pada ponsel sempit atau
-                    // text scale besar keduanya tidak lagi muat berdampingan.
-                    Flexible(
-                      child: Text(
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 8,
+                  ),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 15,
+                        color: AppColors.textSecondary,
+                      ),
+                      Text(
                         AppDateFormat.dateShortId.format(selectedDate),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
-                        ),
+                        style: (textTheme.titleSmall ??
+                                const TextStyle(fontSize: 14))
+                            .copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            )
+                            .tnum,
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isToday
-                              ? const Color(0xFFDCFCE7)
-                              : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isToday
-                                  ? Icons.check_circle_outline
-                                  : Icons.lock_outline,
-                              size: 11,
-                              color: isToday
-                                  ? const Color(0xFF16A34A)
-                                  : const Color(0xFFD97706),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                isToday ? 'Hari Ini' : 'Arsip',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: isToday
-                                      ? const Color(0xFF15803D)
-                                      : const Color(0xFFB45309),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      AppBadge(
+                        label: isToday ? 'Hari Ini' : 'Arsip',
+                        tone: isToday
+                            ? AppBadgeTone.success
+                            : AppBadgeTone.warning,
+                        icon: isToday
+                            ? Icons.check_circle_outline
+                            : Icons.lock_outline,
+                        compact: true,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          // Next day button
           IconButton(
             icon: Icon(
               Icons.chevron_right_rounded,
               size: 24,
               color: isNextDisabled
-                  ? const Color(0xFFCBD5E1)
-                  : const Color(0xFF0F172A),
+                  ? AppColors.border
+                  : AppColors.textPrimary,
             ),
             onPressed: isNextDisabled ? null : onNextDay,
             tooltip: 'Hari Berikutnya',
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
         ],
       ),

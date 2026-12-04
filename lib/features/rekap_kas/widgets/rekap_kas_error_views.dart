@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../utils/app_error_message.dart';
@@ -17,6 +16,7 @@ class RekapKasErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -31,34 +31,30 @@ class RekapKasErrorView extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Gagal Memuat Rekap Kas',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
+              style: (textTheme.titleMedium ?? const TextStyle(fontSize: 16))
+                  .copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
             ),
             const SizedBox(height: 4),
             Text(
               userMessage(error),
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                color: const Color(0xFF64748B),
-              ),
+              style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                  .copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(
-                'Coba Lagi',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
+              label: const Text('Coba Lagi'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 48),
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
               ),
             ),
@@ -77,6 +73,7 @@ class RekapKasCompactErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -91,25 +88,23 @@ class RekapKasCompactErrorView extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Gagal Memuat Pengeluaran',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
+              style: (textTheme.titleMedium ?? const TextStyle(fontSize: 16))
+                  .copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(
-                'Coba Lagi',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
+              label: const Text('Coba Lagi'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 48),
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
               ),
             ),

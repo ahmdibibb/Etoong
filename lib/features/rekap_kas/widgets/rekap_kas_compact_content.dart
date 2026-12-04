@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../models/daily_expense.dart';
 import 'rekap_kas_empty_views.dart';
 import 'rekap_kas_expense_tile.dart';
@@ -23,56 +23,50 @@ class RekapKasCompactContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return RefreshIndicator(
-      color: const Color(0xFF0F172A),
-      backgroundColor: Colors.white,
+      color: AppColors.primary,
+      backgroundColor: AppColors.surface,
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: [
-          ?notice,
-          SizedBox(
-            child: FilledButton.icon(
-              onPressed: onAdd,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(
-                'Catat Pengeluaran',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+          if (notice != null) ...[notice!, const SizedBox(height: 12)],
+          FilledButton.icon(
+            onPressed: onAdd,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
             ),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Catat Pengeluaran'),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Text(
             '${expenses.length} pengeluaran hari ini',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: const Color(0xFF64748B),
-              fontWeight: FontWeight.w500,
-            ),
+            style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                .copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                )
+                .tnum,
           ),
           const SizedBox(height: 10),
           if (expenses.isEmpty)
             const RekapKasCompactEmptyState()
           else
-            ...expenses.map(
-              (e) => RekapKasExpenseTile.buildItem(
-                expense: e,
+            for (var i = 0; i < expenses.length; i++)
+              RekapKasExpenseTile.buildItem(
+                expense: expenses[i],
                 locked: true,
-                onDelete: () => onDelete(e),
+                onDelete: () => onDelete(expenses[i]),
+                showBottomDivider: i < expenses.length - 1,
               ),
-            ),
         ],
       ),
     );

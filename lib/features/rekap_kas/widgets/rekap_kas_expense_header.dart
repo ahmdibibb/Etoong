@@ -1,26 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/app_badge.dart';
 import '../models/daily_summary.dart';
 
-/// Judul bagian pengeluaran beserta jumlah item dan tombol catat ringkas.
+/// Judul bagian pengeluaran beserta badge jumlah item.
 class RekapKasExpenseHeader extends StatelessWidget {
   const RekapKasExpenseHeader({
     super.key,
     required this.summary,
     required this.isToday,
-    required this.showAddButton,
-    required this.onAdd,
+    this.showAddButton = false,
+    this.onAdd,
   });
 
   final DailySummary summary;
   final bool isToday;
   final bool showAddButton;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -31,86 +33,28 @@ class RekapKasExpenseHeader extends StatelessWidget {
             children: [
               Text(
                 'Pengeluaran Operasional',
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
-                  letterSpacing: -0.2,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                style: (textTheme.titleMedium ?? const TextStyle(fontSize: 15))
+                    .copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
               ),
               const SizedBox(height: 2),
               Text(
                 isToday
                     ? 'Pengeluaran hari ini yang mengurangi saldo kas'
                     : 'Pengeluaran tanggal ${AppDateFormat.dateLongId.format(summary.date)}',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  color: const Color(0xFF64748B),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                    .copyWith(color: AppColors.textSecondary),
               ),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '${summary.expenses.length} Item',
-                style: GoogleFonts.inter(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF475569),
-                ),
-              ),
-            ),
-            if (showAddButton && isToday && summary.expenses.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: onAdd,
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.add_rounded,
-                        size: 14,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        'Catat',
-                        style: GoogleFonts.inter(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
+        AppBadge(
+          label: '${summary.expenses.length} Item',
+          tone: AppBadgeTone.neutral,
+          compact: true,
         ),
       ],
     );

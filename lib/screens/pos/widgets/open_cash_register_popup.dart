@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../features/cash_shift/providers/cash_register_status_provider.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
@@ -139,10 +140,14 @@ class CashRegisterNotice extends ConsumerWidget {
     super.key,
     required this.status,
     this.closedMessage,
+    this.outlinedAction = false,
+    this.textColor,
   });
 
   final CashRegisterStatus status;
   final String? closedMessage;
+  final bool outlinedAction;
+  final Color? textColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -182,24 +187,53 @@ class CashRegisterNotice extends ConsumerWidget {
       ),
       _ => (null, null),
     };
+    final msgStyle = textColor == null
+        ? null
+        : Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+          );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (occupied && stale) const Text('Kasir kemarin belum ditutup'),
-        Text(text),
-        if (label != null)
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: offline ? null : action,
-            child: Text(label),
-          ),
+        if (occupied && stale)
+          Text('Kasir kemarin belum ditutup', style: msgStyle),
+        Text(text, style: msgStyle),
+        if (label != null) ...[
+          if (outlinedAction) const SizedBox(height: 10),
+          if (outlinedAction)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                foregroundColor: textColor ?? AppColors.onWarningSurface,
+                side: BorderSide(
+                  color: (textColor ?? AppColors.onWarningSurface).withValues(
+                    alpha: 0.45,
+                  ),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                ),
+              ),
+              onPressed: offline ? null : action,
+              child: Text(label),
+            )
+          else
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: offline ? null : action,
+              child: Text(label),
+            ),
+        ],
         if (occupied)
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: offline
-                ? null
-                : () => ref.invalidate(activeShiftProvider),
+            onPressed: offline ? null : () => ref.invalidate(activeShiftProvider),
             child: const Text('Muat ulang'),
           ),
       ],
