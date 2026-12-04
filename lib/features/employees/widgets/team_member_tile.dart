@@ -123,7 +123,7 @@ class TeamMemberTile extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       color: member.isActive
                           ? AppColors.goldBase
-                          : AppColors.textMuted,
+                          : AppColors.goldLight,
                     ),
                   ),
                 ),
@@ -261,7 +261,7 @@ class _StatusChip extends StatelessWidget {
     final inactive = status == 'inactive';
     final color = active
         ? const Color(0xFF15803D)
-        : (inactive ? AppColors.textMuted : AppColors.goldBase);
+        : (inactive ? AppColors.goldLight : AppColors.goldBase);
     final background = active
         ? AppColors.successDim
         : (inactive
@@ -282,7 +282,8 @@ class _StatusChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
+                height: 1.25,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
@@ -310,7 +311,8 @@ class _RoleChip extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
+          height: 1.25,
           fontWeight: FontWeight.w600,
           color: AppColors.accent,
         ),
@@ -334,7 +336,7 @@ class _Badge extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        style: const TextStyle(fontSize: 11, color: AppColors.goldLight),
       ),
     );
   }

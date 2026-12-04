@@ -257,6 +257,7 @@ void main() {
     await container
         .read(teamListProvider.notifier)
         .createEmployee(
+          storeId: 'cabang',
           employeeId: 'baru',
           fullName: 'Sari Baru',
           role: 'cashier',

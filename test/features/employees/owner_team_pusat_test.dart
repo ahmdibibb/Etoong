@@ -10,6 +10,7 @@ import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/features/employees/screens/team_screen.dart';
 import 'package:etoong/features/employees/services/employee_service.dart';
+import 'package:etoong/features/pin/widgets/pin_pad.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
@@ -18,6 +19,7 @@ import 'package:etoong/providers/connectivity_provider.dart';
 import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
+import 'package:etoong/widgets/anchored_select.dart';
 
 Branch _branch(
   String id,
@@ -79,6 +81,7 @@ class _FakeEmployeeService extends Fake implements EmployeeService {
   String? lastDeactivateEmployee;
   String? lastLinkStore;
   String? lastCreateStore;
+  List<String>? lastCreateBranches;
 
   @override
   Future<List<TeamMember>> listTeam(String storeId) async {
@@ -120,6 +123,7 @@ class _FakeEmployeeService extends Fake implements EmployeeService {
     String? contactEmail,
   }) async {
     lastCreateStore = storeId;
+    lastCreateBranches = branchIds;
   }
 }
 
@@ -160,6 +164,95 @@ class _Workspace extends WorkspaceNotifier {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  for (final role in [StoreRole.owner, StoreRole.manager]) {
+    testWidgets('UI-5 outlet asal dan pengiriman karyawan oleh $role', (
+      tester,
+    ) async {
+      final service = _FakeEmployeeService({});
+      final isOwner = role == StoreRole.owner;
+      final container = ProviderContainer.test(
+        overrides: [
+          currentUserIdProvider.overrideWithValue('actor'),
+          deviceTokenProvider.overrideWith((_) => null),
+          isOfflineProvider.overrideWithValue(false),
+          storeAccessProvider.overrideWith(() => _Access(role)),
+          settingsProvider.overrideWith(() => _Settings('branch-a')),
+          branchesProvider.overrideWith(
+            () => _Branches([
+              _branch('branch-a', 'Cabang Utama'),
+              _branch('branch-b', 'Cabang Barat'),
+              _branch('branch-c', 'Cabang Selatan'),
+            ]),
+          ),
+          employeeServiceProvider.overrideWithValue(service),
+        ],
+      );
+      await container.read(branchesProvider.future);
+      await container.read(storeAccessProvider.future);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const TeamScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team-add')));
+      await tester.pumpAndSettle();
+      final submit = find.byKey(const Key('team-form-submit'));
+      final name = find.byKey(const Key('team-form-name'));
+      await tester.enterText(name, 'Kasir Baru');
+      await tester.pumpAndSettle();
+      final origin = find.byKey(const Key('team-form-origin'));
+      if (isOwner) {
+        expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(find.byType(PinPad), findsNothing);
+        expect(service.lastCreateStore, isNull);
+        expect(tester.widget<AnchoredSelect<String>>(origin).value, isNull);
+        expect(find.text('Pilih outlet'), findsOneWidget);
+        // Pick an additional outlet first. It cannot become the origin by order.
+        final additional = find.byKey(const Key('team-form-branch-branch-c'));
+        await tester.ensureVisible(additional);
+        await tester.tap(additional);
+        await tester.pumpAndSettle();
+        final trigger = find.descendant(
+          of: origin,
+          matching: find.byKey(const ValueKey('anchored-select-trigger')),
+        );
+        await tester.ensureVisible(trigger);
+        await tester.tap(trigger);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(MenuItemButton, 'Cabang Barat'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('team-form-branch-branch-b')),
+          findsNothing,
+        );
+        expect(tester.widget<FilterChip>(additional).selected, isTrue);
+      } else {
+        expect(find.text('Juga bertugas di'), findsNothing);
+        final field = tester.widget<AnchoredSelect<String>>(origin);
+        expect(field.value, 'branch-a');
+        expect(field.enabled, isFalse);
+      }
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Konfirmasi dengan PIN Anda'), findsOneWidget);
+      tester.widget<PinPad>(find.byType(PinPad)).onPinSubmitted('246810');
+      await tester.pumpAndSettle();
+      expect(service.lastCreateStore, isOwner ? 'branch-b' : 'branch-a');
+      expect(
+        service.lastCreateBranches,
+        isOwner ? ['branch-b', 'branch-c'] : ['branch-a'],
+      );
+    });
+  }
 
   test(
     'F3-4 Pusat memuat semua cabang aktif yang dikelola secara unik per employee_id dan membuang pemilik',

@@ -61,28 +61,47 @@ class TeamScreen extends ConsumerWidget {
   }
 
   Future<void> _openAdd(BuildContext context, WidgetRef ref) async {
-    final branches = _branchMap(ref);
+    final actorRole = ref.read(currentRoleProvider);
+    final inPusat =
+        ref.read(effectiveWorkspaceProvider) == OwnerWorkspace.pusat;
+    final settings = ref.read(settingsProvider);
+    final initialStoreId = inPusat ? null : settings.storeId;
     final values = await showAdaptiveSheet<TeamMemberFormValues>(
       context: context,
-      builder: (_) => TeamMemberForm(
-        title: 'Tambah Karyawan',
-        submitLabel: 'Buat',
-        branches: branches,
-        actorRole: ref.read(currentRoleProvider),
-        onSubmit: (values) => ref
-            .read(teamListProvider.notifier)
-            .createEmployee(
-              employeeId: values.employeeId,
-              fullName: values.name,
-              role: values.role,
-              initialPin: values.initialPin,
-              actorPin: values.actorPin!,
-              branchIds: values.branchIds,
-              position: values.position,
-              phone: values.phone,
-              employeeNumber: values.employeeNumber,
-              contactEmail: values.contactEmail,
-            ),
+      builder: (_) => Consumer(
+        builder: (context, sheetRef, _) {
+          final branches = sheetRef.watch(branchesProvider).value ?? const [];
+          return TeamMemberForm(
+            title: 'Tambah Karyawan',
+            submitLabel: 'Buat',
+            branches: {
+              ?initialStoreId: settings.storeName.trim().isEmpty
+                  ? 'Outlet aktif'
+                  : settings.storeName,
+              for (final branch in branches)
+                if (branch.isActive &&
+                    (isOwnerRole(actorRole) || branch.id == initialStoreId))
+                  branch.id: branch.name,
+            },
+            initialStoreId: initialStoreId,
+            actorRole: actorRole,
+            onSubmit: (values) => ref
+                .read(teamListProvider.notifier)
+                .createEmployee(
+                  storeId: values.storeId!,
+                  employeeId: values.employeeId,
+                  fullName: values.name,
+                  role: values.role,
+                  initialPin: values.initialPin,
+                  actorPin: values.actorPin!,
+                  branchIds: values.branchIds,
+                  position: values.position,
+                  phone: values.phone,
+                  employeeNumber: values.employeeNumber,
+                  contactEmail: values.contactEmail,
+                ),
+          );
+        },
       ),
     );
     if (values == null || !context.mounted) return;
@@ -92,7 +111,7 @@ class TeamScreen extends ConsumerWidget {
   }
 
   static Map<String, String> _branchMap(WidgetRef ref) {
-    final List<Branch> branches = ref.read(branchesProvider).value ?? const [];
+    final branches = ref.read(branchesProvider).value ?? const <Branch>[];
     return {
       for (final branch in branches)
         if (branch.isActive) branch.id: branch.name,
@@ -155,7 +174,9 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
               'Semua outlet';
     final hasOutletFilter = inPusat && outletBranches.isNotEmpty;
     final isTablet = context.isTablet;
-    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final stackFilters =
+        context.screenWidth < 420 ||
+        MediaQuery.textScalerOf(context).scale(16) >= 16 * 1.3;
 
     final outletField = ReportOutletField(
       key: const Key('team-outlet-filter'),
@@ -212,7 +233,7 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
               ),
             ),
           ),
-        if (hasOutletFilter && (isTablet || scale < 1.5))
+        if (hasOutletFilter && !stackFilters)
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -229,23 +250,32 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
           searchField,
         ],
         const SizedBox(height: 12),
-        Wrap(
-          spacing: AppTheme.spacingSm,
-          runSpacing: AppTheme.spacingSm,
-          children: [
-            for (final item in TeamStatusFilter.values)
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: ChoiceChip(
-                  key: Key('team-filter-${item.name}'),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  label: Text(item.label),
-                  selected: filter == item,
-                  onSelected: (_) =>
-                      ref.read(teamStatusFilterProvider.notifier).select(item),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final item in TeamStatusFilter.values) ...[
+                if (item != TeamStatusFilter.values.first)
+                  const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  child: ChoiceChip(
+                    key: Key('team-filter-${item.name}'),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    showCheckmark: true,
+                    label: Text(item.label),
+                    selected: filter == item,
+                    onSelected: (_) => ref
+                        .read(teamStatusFilterProvider.notifier)
+                        .select(item),
+                  ),
                 ),
-              ),
-          ],
+              ],
+            ],
+          ),
         ),
       ],
     );
@@ -356,7 +386,7 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
                             ),
                           AppResponsiveGrid(
                             minTileWidth: isTablet ? 280 : 260,
-                            spacing: 16,
+                            spacing: 12,
                             maxColumns: isTablet ? 3 : 1,
                             children: [
                               for (final member in groups[id]!)
@@ -373,7 +403,7 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
                                 ),
                             ],
                           ),
-                          if (inPusat) const SizedBox(height: 16),
+                          if (inPusat) const SizedBox(height: 12),
                         ],
                       ],
                     ),

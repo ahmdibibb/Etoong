@@ -256,6 +256,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
   }
 
   Future<void> createEmployee({
+    required String storeId,
     required String employeeId,
     required String fullName,
     required String role,
@@ -271,7 +272,7 @@ class TeamListNotifier extends AsyncNotifier<List<TeamMember>> {
       await ref
           .read(employeeServiceProvider)
           .createEmployee(
-            storeId: branchIds.isNotEmpty ? branchIds.first : _requireStore(),
+            storeId: storeId,
             employeeId: employeeId,
             fullName: fullName,
             role: role,

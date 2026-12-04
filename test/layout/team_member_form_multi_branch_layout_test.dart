@@ -1,5 +1,6 @@
 import 'package:etoong/config/app_theme.dart';
 import 'package:etoong/features/employees/widgets/team_member_form.dart';
+import 'package:etoong/widgets/anchored_select.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -22,14 +23,8 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   const devices = <String, Map<String, Size>>{
-    'HP': {
-      'portrait': Size(360, 800),
-      'landscape': Size(800, 360),
-    },
-    'Tablet': {
-      'portrait': Size(800, 1280),
-      'landscape': Size(1280, 800),
-    },
+    'HP': {'portrait': Size(360, 800), 'landscape': Size(800, 360)},
+    'Tablet': {'portrait': Size(800, 1280), 'landscape': Size(1280, 800)},
   };
   const scales = <double>[1.0, 1.5, 2.0];
   const branchCounts = <int>[1, 2, 5];
@@ -65,9 +60,9 @@ void main() {
               MaterialApp(
                 theme: AppTheme.lightTheme,
                 builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    textScaler: TextScaler.linear(scale),
-                  ),
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scale)),
                   child: child!,
                 ),
                 home: const Scaffold(
@@ -92,9 +87,24 @@ void main() {
             await tester.tap(find.text('Kasir').last);
             await tester.pumpAndSettle();
 
-            // Pilih N cabang dan pastikan chip tidak terkunci + target >=48dp.
-            final selectedKeys = _branches.keys.take(count).toList();
-            for (final id in selectedKeys) {
+            // Satu outlet asal, kemudian N-1 outlet tambahan.
+            final origin = find.byType(AnchoredSelect<String>);
+            final trigger = find.descendant(
+              of: origin,
+              matching: find.byKey(const ValueKey('anchored-select-trigger')),
+            );
+            await tester.ensureVisible(trigger);
+            await tester.pumpAndSettle();
+            _target(tester, trigger, reason: 'outlet asal');
+            await tester.tap(trigger);
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.widgetWithText(MenuItemButton, 'Cabang Utama'),
+            );
+            await tester.pumpAndSettle();
+            expect(tester.widget<AnchoredSelect<String>>(origin).value, 'b1');
+            expect(find.byKey(const Key('team-form-branch-b1')), findsNothing);
+            for (final id in _branches.keys.skip(1).take(count - 1)) {
               final chip = find.byKey(Key('team-form-branch-$id'));
               await tester.ensureVisible(chip);
               await tester.pumpAndSettle();
@@ -110,11 +120,11 @@ void main() {
 
             // Pastikan semua chip terbungkus rapi dalam lebar form.
             final wrapFinder = find.ancestor(
-              of: find.byKey(const Key('team-form-branch-b1')),
+              of: find.byKey(const Key('team-form-branch-b2')),
               matching: find.byType(Wrap),
             );
             final wrapRect = tester.getRect(wrapFinder);
-            for (final id in _branches.keys) {
+            for (final id in _branches.keys.skip(1)) {
               final chipRect = tester.getRect(
                 find.byKey(Key('team-form-branch-$id')),
               );
@@ -135,7 +145,7 @@ void main() {
             await tester.ensureVisible(helper);
             await tester.pumpAndSettle();
             expect(
-              find.text('Satu PIN berlaku di semua cabang yang dipilih.'),
+              find.text('Satu PIN berlaku di semua outlet yang dipilih.'),
               findsOneWidget,
             );
             final submit = find.byKey(const Key('team-form-submit'));

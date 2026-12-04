@@ -184,6 +184,7 @@ void main() {
                       title: 'Tambah Karyawan',
                       submitLabel: 'Buat',
                       branches: {'s': 'Cabang dengan Nama Panjang'},
+                      initialStoreId: 's',
                       actorRole: 'owner',
                     ),
                   ),
