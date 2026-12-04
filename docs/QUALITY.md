@@ -3238,3 +3238,31 @@ Matriks widget: 360×800, 393×851, 1024×720, dan 1280×800 pada 1.0, 1.5, dan 
 | `git diff --check` | Exit 0 |
 
 Build APK, instalasi, dan push belum disetujui untuk BUG-1.
+
+### BUG-1b: peran kosong sesaat di layar Perangkat dan kode pasang
+
+**Build 11, instalasi, dan push disetujui PO. UAT: belum.**
+
+- **Merah (C1):**
+  - `BUG-1/BUG-1b shows code after role reload without disposing section (standalone: false)` gagal: `DevicePairingCodesSection` hilang (`Found 0 widgets`) saat `storeAccess.loading=true, role=""`.
+  - `BUG-1b cold start loading/error hides access denied until role resolves` gagal: muncul `"Hanya Pemilik yang dapat mengelola perangkat."` saat `storeAccess` masih memuat.
+  - `BUG-1b Pusat >1 outlet keeps Pilih outlet and disabled button while role reloads` gagal: di `DeviceSettingsScreen` (`standalone: false`) muncul `"Hanya Pemilik yang dapat mengelola perangkat."`; di `DevicePairingCodesSection` (`standalone: true`) dropdown memilih `'store'` alih-alih `null`.
+  - `BUG-1b MakeCashierDeviceDialog in Pusat >1 outlet keeps Pilih outlet while role reloads` gagal: dropdown memilih `'store'` alih-alih `null`.
+- **Hijau (C2):** perubahan awal mempertahankan pilihan Pusat dan seksi kode saat pemuatan ulang peran. Tombol buat dan submit dinonaktifkan sampai peran diketahui.
+
+| Task lanjutan | Merah | Hijau |
+|---|---|---|
+| K1 | Galat akses pada pembukaan pertama tidak memberi pesan atau tombol coba lagi. Rute produksi beralih ke `/permission-error`. Saat Pemilik sudah dikenal, aksi **Cabut** masih aktif setelah akses gagal. | Layar Perangkat membedakan memuat dan gagal. **Coba lagi** menginvalidasi `storeAccessProvider`; saat offline tombol nonaktif dengan petunjuk koneksi. Akses Pemilik yang belum tervalidasi kembali mempertahankan seksi kode dan menonaktifkan aksi pengelolaan. |
+| K2 | Peran kosong sementara menghilangkan kelompok Pusat dan isi panel terpilih. **Akun Email** hilang bersama izin sementara dan pilihan panel jatuh ke item pertama. | Kelompok, `?item=`, panel Perangkat/Akun Email, dan draf nama usaha bertahan untuk akun asal. Menu dipertahankan untuk tampilan saja; aksi yang memerlukan izin terkunci selama akses belum valid. Pergantian akun membuang tampilan dan draf sesi lama. |
+
+Matriks widget lanjutan: HP 360×800 dan 393×851, tablet 1024×720 dan 1280×800, masing-masing pada skala 1.0/1.5/2.0. Tes memeriksa target sentuh minimal 48 dp dan tidak ada overflow saat peran dimuat ulang.
+
+| Gate lokal | Hasil |
+|---|---|
+| `flutter analyze` | Exit 0; 0 isu |
+| `flutter test --concurrency=12 --reporter expanded` | Exit 0; 2.974 lulus, 18 dilewati, 0 gagal |
+| Tes terarah (enam berkas) | 238 lulus; matriks reload Pengaturan 12/12 dan Perangkat 12/12, 0 overflow, target yang diukur ≥48 dp |
+| `npm run test:functions` | Exit 0; 95/95 |
+| `npm --prefix supabase/tests run test:pglite` | Exit 0; 675/675 |
+| `npm --prefix supabase/tests run smoke:fresh` | Exit 0; snapshot, shift, penjualan, saved order, stok, dan ledger lulus |
+| `git diff --check` | Exit 0 |
