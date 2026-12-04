@@ -180,7 +180,7 @@ void main() {
             await tester.pumpAndSettle();
             final cart = find
                 .ancestor(
-                  of: find.text('Lihat Pesanan'),
+                  of: find.text('Lanjut'),
                   matching: find.byType(InkWell),
                 )
                 .first;
