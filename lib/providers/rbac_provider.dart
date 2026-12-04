@@ -151,6 +151,21 @@ final currentRoleProvider = Provider<String>((ref) {
   return access.value?.role ?? '';
 });
 
+enum RoleResolution { loading, error, resolved }
+
+final roleResolutionProvider = Provider<RoleResolution>((ref) {
+  final role = ref.watch(currentRoleProvider);
+  if (role.isNotEmpty) return RoleResolution.resolved;
+  final access = ref.watch(storeAccessProvider);
+  if (access.hasError) return RoleResolution.error;
+  if (access.isLoading) return RoleResolution.loading;
+  return RoleResolution.resolved;
+});
+
+final roleResolvedProvider = Provider<bool>(
+  (ref) => ref.watch(roleResolutionProvider) == RoleResolution.resolved,
+);
+
 /// `true` bila peran pengguna adalah pemilik toko (K35 final).
 bool isOwnerRole(String role) => role == StoreRole.owner;
 

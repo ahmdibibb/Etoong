@@ -6,6 +6,7 @@ import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/screens/this_device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
+import 'package:etoong/features/devices/widgets/make_cashier_device_dialog.dart';
 import 'package:etoong/features/devices/widgets/device_pairing_codes_section.dart';
 import 'package:etoong/features/devices/services/device_storage.dart';
 import 'package:etoong/config/permissions.dart';
@@ -23,6 +24,7 @@ import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
+import 'package:etoong/widgets/anchored_select.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -247,17 +249,23 @@ class _Workspace extends WorkspaceNotifier {
 }
 
 class _ReloadingAccess extends StoreAccessNotifier {
+  _ReloadingAccess({this.initialLoader});
+
   static const owner = StoreAccess(role: 'owner', permissions: {});
+  final Future<StoreAccess> Function()? initialLoader;
 
   @override
-  Future<StoreAccess> build() async => owner;
+  Future<StoreAccess> build() async =>
+      initialLoader != null ? initialLoader!() : owner;
 
   void reload() {
     state = const AsyncData(StoreAccess.empty);
     state = const AsyncLoading();
   }
 
-  void finish() => state = const AsyncData(owner);
+  void fail() => state = AsyncError(Exception('gagal'), StackTrace.empty);
+
+  void finish([StoreAccess next = owner]) => state = AsyncData(next);
 }
 
 class _TestUser extends Notifier<String?> {
@@ -291,6 +299,8 @@ Future<_Devices> _pump(
   _ReloadingAccess? access,
   Widget? home,
   Future<AppAccessState> Function()? loadAppAccess,
+  bool settle = true,
+  bool retryAccess = true,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
   final rolePerms = Perm.rolePermissions[role]?.toSet() ?? const <String>{};
@@ -361,6 +371,7 @@ Future<_Devices> _pump(
   } else {
     await tester.pumpWidget(
       ProviderScope(
+        retry: retryAccess ? null : (_, _) => null,
         overrides: overrides,
         child: MaterialApp(
           home:
@@ -374,7 +385,11 @@ Future<_Devices> _pump(
       ),
     );
   }
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return devices;
 }
 
@@ -395,55 +410,269 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  for (final remount in [false, true]) {
-    testWidgets('BUG-1 shows code after role reload (remount: $remount)', (
+  for (final standalone in [false, true]) {
+    testWidgets(
+      'BUG-1/BUG-1b shows code after role reload without disposing section (standalone: $standalone)',
+      (tester) async {
+        final access = _ReloadingAccess();
+        final service = _Devices()..createGate = Completer<void>();
+        await _pump(
+          tester,
+          access: access,
+          service: service,
+          home: standalone
+              ? const Scaffold(body: DevicePairingCodesSection())
+              : null,
+        );
+        final section = find.byType(DevicePairingCodesSection);
+        final original = tester.state(section);
+        final container = ProviderScope.containerOf(tester.element(section));
+        await tester.tap(find.widgetWithText(FilledButton, 'Buat kode pasang'));
+        await tester.pumpAndSettle();
+        await _fillDialog(tester, 'benar', 'Buat kode');
+        expect(service.pairingStore, 'store');
+
+        access.reload();
+        await tester.pump();
+        final loading = container.read(storeAccessProvider).isLoading;
+        final role = container.read(currentRoleProvider);
+        expect(loading, isTrue);
+        expect(role, isEmpty);
+        debugPrint(
+          'BUG-1b re-auth simulasi: storeAccess.loading=$loading, role="$role"',
+        );
+        expect(section, findsOneWidget);
+        expect(
+          find.text('Hanya Pemilik yang dapat mengelola perangkat.'),
+          findsNothing,
+        );
+        service.createGate!.complete();
+        await tester.pump();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('ABC-DEF'), findsNothing);
+
+        access.finish();
+        await tester.pumpAndSettle();
+        expect(tester.state(section), same(original));
+        expect(find.text('ABC-DEF'), findsOneWidget);
+        await tester.tap(find.text('Selesai'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets(
+    'BUG-1b cold start loading/error hides access denied until role resolves',
+    (tester) async {
+      final completer = Completer<StoreAccess>();
+      final access = _ReloadingAccess(initialLoader: () => completer.future);
+      await _pump(tester, access: access, settle: false);
+      await tester.pump();
+
+      expect(
+        find.text('Hanya Pemilik yang dapat mengelola perangkat.'),
+        findsNothing,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      access.fail();
+      await tester.pump();
+      expect(find.text('Peran belum dapat dimuat'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        find.text('Hanya Pemilik yang dapat mengelola perangkat.'),
+        findsNothing,
+      );
+
+      access.finish(
+        const StoreAccess(role: StoreRole.manager, permissions: {}),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Hanya Pemilik yang dapat mengelola perangkat.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  for (final offline in [false, true]) {
+    testWidgets('BUG-1b K1 cold role error offers retry (offline: $offline)', (
       tester,
     ) async {
+      var loads = 0;
+      await _pump(
+        tester,
+        offline: offline,
+        retryAccess: false,
+        access: _ReloadingAccess(
+          initialLoader: () async {
+            if (++loads == 1) throw StateError('gagal memuat akses');
+            return _ReloadingAccess.owner;
+          },
+        ),
+        settle: false,
+      );
+      await tester.pump();
+      expect(find.text('Peran belum dapat dimuat'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      final retry = find.widgetWithText(TextButton, 'Coba lagi');
+      final target = tester.getSize(retry);
+      expect(target.width, greaterThanOrEqualTo(48));
+      expect(target.height, greaterThanOrEqualTo(48));
+      if (offline) {
+        expect(tester.widget<TextButton>(retry).onPressed, isNull);
+        expect(
+          find.text('Sambungkan internet untuk memuat ulang peran.'),
+          findsOneWidget,
+        );
+        expect(loads, 1);
+      } else {
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(loads, 2);
+        expect(find.byType(DevicePairingCodesSection), findsOneWidget);
+        expect(find.text('Peran belum dapat dimuat'), findsNothing);
+      }
+    });
+  }
+
+  testWidgets(
+    'BUG-1b K1 known owner keeps codes with actions disabled on error',
+    (tester) async {
       final access = _ReloadingAccess();
-      final service = _Devices()..createGate = Completer<void>();
+      final service = _Devices();
+      await service.createPairingCode('store', 'uji');
+      await _pump(tester, access: access, service: service);
+      final section = find.byType(DevicePairingCodesSection);
+      final original = tester.state(section);
+      access.reload();
+      await tester.pump();
+      access.fail();
+      await tester.pumpAndSettle();
+      expect(tester.state(section), same(original));
+      expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Buat kode pasang'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Cabut'))
+            .onPressed,
+        isNull,
+      );
+      access.finish();
+      await tester.pumpAndSettle();
+      expect(tester.state(section), same(original));
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Cabut'))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
+
+  for (final standalone in [false, true]) {
+    testWidgets(
+      'BUG-1b Pusat >1 outlet keeps Pilih outlet and disabled button while role reloads (standalone: $standalone)',
+      (tester) async {
+        final access = _ReloadingAccess();
+        await _pump(
+          tester,
+          access: access,
+          multiple: true,
+          withRouter: !standalone,
+          home: standalone
+              ? const Scaffold(body: DevicePairingCodesSection())
+              : null,
+        );
+
+        final section = find.byType(DevicePairingCodesSection);
+        final original = tester.state(section);
+        final selectFinder = find.descendant(
+          of: section,
+          matching: find.byType(AnchoredSelect<String>),
+        );
+        final createFinder = find.widgetWithText(
+          FilledButton,
+          'Buat kode pasang',
+        );
+        expect(
+          tester.widget<AnchoredSelect<String>>(selectFinder).value,
+          isNull,
+        );
+        expect(find.text('Pilih outlet'), findsOneWidget);
+        expect(tester.widget<FilledButton>(createFinder).onPressed, isNull);
+
+        access.reload();
+        await tester.pump();
+        expect(
+          find.text('Hanya Pemilik yang dapat mengelola perangkat.'),
+          findsNothing,
+        );
+        expect(section, findsOneWidget);
+        expect(tester.state(section), same(original));
+        expect(
+          tester.widget<AnchoredSelect<String>>(selectFinder).value,
+          isNull,
+        );
+        expect(find.text('Pilih outlet'), findsOneWidget);
+        expect(tester.widget<FilledButton>(createFinder).onPressed, isNull);
+
+        access.finish();
+        await tester.pumpAndSettle();
+        expect(tester.state(section), same(original));
+        expect(
+          tester.widget<AnchoredSelect<String>>(selectFinder).value,
+          isNull,
+        );
+        expect(tester.widget<FilledButton>(createFinder).onPressed, isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'BUG-1b MakeCashierDeviceDialog in Pusat >1 outlet keeps Pilih outlet while role reloads',
+    (tester) async {
+      final access = _ReloadingAccess();
       await _pump(
         tester,
         access: access,
-        service: service,
-        home: remount
-            ? null
-            : const Scaffold(body: DevicePairingCodesSection()),
+        multiple: true,
+        home: const Scaffold(body: MakeCashierDeviceDialog()),
       );
-      final section = find.byType(DevicePairingCodesSection);
-      final original = tester.state(section);
-      final container = ProviderScope.containerOf(tester.element(section));
-      await tester.tap(find.widgetWithText(FilledButton, 'Buat kode pasang'));
-      await tester.pumpAndSettle();
-      await _fillDialog(tester, 'benar', 'Buat kode');
-      expect(service.pairingStore, 'store');
+
+      final dialog = find.byType(MakeCashierDeviceDialog);
+      final selectFinder = find.descendant(
+        of: dialog,
+        matching: find.byType(AnchoredSelect<String>),
+      );
+      final submitFinder = find.widgetWithText(
+        FilledButton,
+        'Jadikan kasir outlet',
+      );
+      expect(tester.widget<AnchoredSelect<String>>(selectFinder).value, isNull);
+      expect(find.text('Pilih outlet'), findsOneWidget);
+      expect(tester.widget<FilledButton>(submitFinder).onPressed, isNull);
 
       access.reload();
       await tester.pump();
-      final loading = container.read(storeAccessProvider).isLoading;
-      final role = container.read(currentRoleProvider);
-      expect(loading, isTrue);
-      expect(role, isEmpty);
-      debugPrint(
-        'BUG-1 re-auth simulasi: storeAccess.loading=$loading, role="$role"',
-      );
-      expect(section, remount ? findsNothing : findsOneWidget);
-      service.createGate!.complete();
-      await tester.pump();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('ABC-DEF'), findsNothing);
+      expect(tester.widget<AnchoredSelect<String>>(selectFinder).value, isNull);
+      expect(find.text('Pilih outlet'), findsOneWidget);
+      expect(tester.widget<FilledButton>(submitFinder).onPressed, isNull);
 
       access.finish();
       await tester.pumpAndSettle();
-      expect(
-        tester.state(section),
-        remount ? isNot(same(original)) : same(original),
-      );
-      expect(find.text('ABC-DEF'), findsOneWidget);
-      await tester.tap(find.text('Selesai'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Berlaku sampai'), findsOneWidget);
-    });
-  }
+      expect(tester.widget<AnchoredSelect<String>>(selectFinder).value, isNull);
+    },
+  );
 
   testWidgets(
     'BUG-1 creation reports fallback and reloads after account change',
@@ -525,12 +754,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Kode dibuat tetapi tidak dapat ditampilkan'), findsOneWidget);
+    expect(
+      find.textContaining('Kode dibuat tetapi tidak dapat ditampilkan'),
+      findsOneWidget,
+    );
 
     access.finish();
     await tester.pumpAndSettle();
     expect(find.text('ABC-DEF'), findsNothing);
-    expect(find.textContaining('Kode dibuat tetapi tidak dapat ditampilkan'), findsOneWidget);
+    expect(
+      find.textContaining('Kode dibuat tetapi tidak dapat ditampilkan'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('BUG-1 local code revoke refreshes through temporary role loss', (

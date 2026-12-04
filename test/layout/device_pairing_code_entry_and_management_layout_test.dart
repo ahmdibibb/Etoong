@@ -9,6 +9,7 @@ import 'package:etoong/features/devices/screens/device_settings_screen.dart';
 import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/features/devices/widgets/device_pairing_codes_section.dart';
 import 'package:etoong/models/branch.dart';
+import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
@@ -59,6 +60,23 @@ class _Branches extends BranchesNotifier {
 class _Settings extends SettingsNotifier {
   @override
   SettingsState build() => SettingsState.initial().copyWith(storeId: 'main');
+}
+
+class _ReloadingAccess extends StoreAccessNotifier {
+  static const owner = StoreAccess(
+    role: StoreRole.owner,
+    permissions: {Perm.storeSettings},
+  );
+
+  @override
+  Future<StoreAccess> build() async => owner;
+
+  void reload() {
+    state = const AsyncData(StoreAccess.empty);
+    state = const AsyncLoading();
+  }
+
+  void finish() => state = const AsyncData(owner);
 }
 
 class _Devices implements DeviceService {
@@ -183,13 +201,14 @@ void main() {
                 ),
               );
         final devices = _Devices();
+        final access = _ReloadingAccess();
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               isOfflineProvider.overrideWithValue(false),
               currentUserIdProvider.overrideWithValue('owner'),
               profileProvider.overrideWith((_) async => null),
-              currentRoleProvider.overrideWithValue('owner'),
+              storeAccessProvider.overrideWith(() => access),
               deviceServiceProvider.overrideWithValue(devices),
               deviceTokenProvider.overrideWith((_) async => null),
               branchesProvider.overrideWith(_Branches.new),
@@ -299,6 +318,43 @@ void main() {
         _target(tester, create);
         expect(tester.widget<FilledButton>(create).onPressed, isNull);
         final pairingSection = find.byType(DevicePairingCodesSection);
+        final originalSection = tester.state(pairingSection);
+        final branchTrigger = find.descendant(
+          of: pairingSection,
+          matching: find.byKey(const ValueKey('anchored-select-trigger')),
+        );
+        final initialSelect = find.descendant(
+          of: pairingSection,
+          matching: find.byType(AnchoredSelect<String>),
+        );
+        expect(
+          tester.widget<AnchoredSelect<String>>(initialSelect).value,
+          isNull,
+        );
+        expect(find.text('Pilih outlet'), findsOneWidget);
+
+        access.reload();
+        await tester.pump();
+        expect(
+          find.text('Hanya Pemilik yang dapat mengelola perangkat.'),
+          findsNothing,
+        );
+        expect(pairingSection, findsOneWidget);
+        expect(tester.state(pairingSection), same(originalSection));
+        expect(
+          tester.widget<AnchoredSelect<String>>(initialSelect).value,
+          isNull,
+        );
+        expect(find.text('Pilih outlet'), findsOneWidget);
+        expect(tester.widget<FilledButton>(create).onPressed, isNull);
+        _target(tester, create);
+        _target(tester, branchTrigger);
+        expect(tester.takeException(), isNull);
+
+        access.finish();
+        await tester.pumpAndSettle();
+        expect(tester.state(pairingSection), same(originalSection));
+
         final refresh = find.widgetWithText(TextButton, 'Segarkan');
         if (size.width > size.height) {
           expect(refresh, findsNWidgets(2));
@@ -310,10 +366,6 @@ void main() {
           expect(refresh, findsNothing);
           expect(find.byType(RefreshIndicator), findsOneWidget);
         }
-        final branchTrigger = find.descendant(
-          of: pairingSection,
-          matching: find.byKey(const ValueKey('anchored-select-trigger')),
-        );
         await tester.ensureVisible(branchTrigger);
         await tester.pumpAndSettle();
         _target(tester, branchTrigger);

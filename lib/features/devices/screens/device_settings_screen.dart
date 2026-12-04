@@ -45,6 +45,8 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
   Future<void>? _listRefresh;
   bool _visibleOwner = false;
   bool _opened = false;
+  String? _roleUserId;
+  bool _knownOwner = false;
 
   @override
   void initState() {
@@ -102,15 +104,44 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
     }
   }
 
+  Widget _roleError({required bool offline}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Semantics(
+        liveRegion: true,
+        child: const Text('Peran belum dapat dimuat'),
+      ),
+      if (offline) const Text('Sambungkan internet untuk memuat ulang peran.'),
+      TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: offline ? null : () => ref.invalidate(storeAccessProvider),
+        child: const Text('Coba lagi'),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
-    final owner = ref.watch(currentRoleProvider) == 'owner';
+    final role = ref.watch(currentRoleProvider);
+    final resolution = ref.watch(roleResolutionProvider);
+    final roleResolved = resolution == RoleResolution.resolved;
+    final roleError = resolution == RoleResolution.error;
+    final owner = isOwnerRole(role);
+    final userId = ref.watch(currentUserIdProvider);
+    if (userId != _roleUserId) {
+      _roleUserId = userId;
+      _knownOwner = false;
+    }
+    if (roleResolved) {
+      _knownOwner = owner && userId != null;
+    }
     final offline = ref.watch(isOfflineProvider);
     final foregroundRoute = ModalRoute.isCurrentOf(context) ?? true;
     final tickerEnabled = TickerMode.valuesOf(context).enabled;
     _visibleOwner = owner && !offline && foregroundRoute && tickerEnabled;
     _syncPolling();
-    if (!owner) {
+    if (roleResolved && !owner) {
       return AppPage(
         title: 'Perangkat & kode pasang',
         embedded: widget.embedded,
@@ -118,6 +149,22 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text('Hanya Pemilik yang dapat mengelola perangkat.'),
+          ),
+        ),
+      );
+    }
+    if (!roleResolved && !_knownOwner) {
+      return AppPage(
+        title: 'Perangkat & kode pasang',
+        embedded: widget.embedded,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: roleError
+                ? _roleError(offline: offline)
+                : const CircularProgressIndicator(
+                    semanticsLabel: 'Memuat peran',
+                  ),
           ),
         ),
       );
@@ -166,6 +213,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
       token: token,
       deviceId: deviceId,
       offline: offline,
+      owner: owner,
       isTablet: isTablet,
       useTwoColumns: useTwoColumns,
     );
@@ -174,7 +222,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
       title: 'Perangkat & kode pasang',
       embedded: widget.embedded,
       scrollable: true,
-      onRefresh: isTablet || offline
+      onRefresh: isTablet || offline || !owner
           ? null
           : () {
               ref.invalidate(branchesProvider);
@@ -185,7 +233,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
           OutlinedButton(
             key: const Key('make-cashier-device-cta'),
             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: offline
+            onPressed: offline || !owner
                 ? null
                 : () => startMakeCashierDeviceFlow(context, ref),
             child: const Row(
@@ -208,6 +256,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
         key: ValueKey(pairingBranchId),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (roleError) _roleError(offline: offline),
           if (offline)
             Container(
               width: double.infinity,
@@ -297,6 +346,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
     required AsyncValue<String?> token,
     required String? deviceId,
     required bool offline,
+    required bool owner,
     required bool isTablet,
     required bool useTwoColumns,
   }) {
@@ -319,7 +369,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
             if (isTablet)
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: offline ? null : _refreshDevices,
+                onPressed: offline || !owner ? null : _refreshDevices,
                 child: const Text('Segarkan'),
               ),
           ],
@@ -338,7 +388,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
               const Text('Daftar perangkat tidak dapat dimuat.'),
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: offline ? null : _refreshDevices,
+                onPressed: offline || !owner ? null : _refreshDevices,
                 child: const Text('Coba lagi'),
               ),
             ],
@@ -480,6 +530,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
                             device: device,
                             onRevoke:
                                 offline ||
+                                    !owner ||
                                     token.asData == null ||
                                     (token.value != null &&
                                         (deviceId == null ||

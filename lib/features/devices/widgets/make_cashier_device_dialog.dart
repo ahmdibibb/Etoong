@@ -49,9 +49,7 @@ class _MakeCashierDeviceDialogState
       _branchTeams[branchId] = const AsyncValue.loading();
     });
     try {
-      final list = await ref
-          .read(employeeServiceProvider)
-          .listTeam(branchId);
+      final list = await ref.read(employeeServiceProvider).listTeam(branchId);
       if (!mounted) return;
       setState(() {
         _branchTeams[branchId] = AsyncValue.data(list);
@@ -104,6 +102,7 @@ class _MakeCashierDeviceDialogState
     required Branch? currentBranch,
   }) async {
     if (!mounted || _submitting) return;
+    if (!isOwnerRole(ref.read(currentRoleProvider))) return;
     if (ref.read(isOfflineProvider)) {
       setState(() {
         _hasSubmitError = true;
@@ -196,15 +195,17 @@ class _MakeCashierDeviceDialogState
   Widget build(BuildContext context) {
     final branchesAsync = ref.watch(branchesProvider);
     final role = ref.watch(currentRoleProvider);
+    final roleResolved = ref.watch(roleResolvedProvider);
     final cashierMode = ref.watch(cashierModeProvider);
     final inPusat =
-        isOwnerRole(role) &&
-        resolveEffectiveWorkspace(
-              role: role,
-              cashierMode: cashierMode,
-              readWorkspace: () => ref.watch(workspaceProvider),
-            ) ==
-            OwnerWorkspace.pusat;
+        !roleResolved ||
+        (isOwnerRole(role) &&
+            resolveEffectiveWorkspace(
+                  role: role,
+                  cashierMode: cashierMode,
+                  readWorkspace: () => ref.watch(workspaceProvider),
+                ) ==
+                OwnerWorkspace.pusat);
 
     return PopScope(
       canPop: !_submitting,
@@ -283,14 +284,17 @@ class _MakeCashierDeviceDialogState
                       ];
                     }
 
-                    final currentBranch =
-                        active.where((b) => b.isCurrent).firstOrNull;
+                    final currentBranch = active
+                        .where((b) => b.isCurrent)
+                        .firstOrNull;
                     final selectedBranch = active.length == 1
                         ? active.first
                         : active
-                              .where((b) => b.id == _selectedBranchId)
-                              .firstOrNull ??
-                          (inPusat ? null : (currentBranch ?? active.first));
+                                  .where((b) => b.id == _selectedBranchId)
+                                  .firstOrNull ??
+                              (inPusat
+                                  ? null
+                                  : (currentBranch ?? active.first));
 
                     final teamAsync = selectedBranch == null
                         ? null
@@ -412,10 +416,12 @@ class _MakeCashierDeviceDialogState
                                 autocorrect: false,
                                 enableSuggestions: false,
                                 textInputAction: TextInputAction.done,
-                                onSubmitted: (_) => _submit(
-                                  selectedBranch: branch,
-                                  currentBranch: currentBranch,
-                                ),
+                                onSubmitted: !roleResolved
+                                    ? null
+                                    : (_) => _submit(
+                                        selectedBranch: branch,
+                                        currentBranch: currentBranch,
+                                      ),
                                 decoration: InputDecoration(
                                   labelText: 'Kata sandi Pemilik',
                                   suffixIcon: IconButton(
@@ -465,7 +471,7 @@ class _MakeCashierDeviceDialogState
                                 primaryLabel: _hasSubmitError
                                     ? 'Coba lagi'
                                     : 'Jadikan kasir outlet',
-                                onPrimary: _submitting
+                                onPrimary: _submitting || !roleResolved
                                     ? null
                                     : () => _submit(
                                         selectedBranch: branch,
@@ -507,10 +513,7 @@ class _MakeCashierDeviceDialogState
     _buildDialogActions(primaryLabel: 'Coba lagi', onPrimary: onRetry),
   ];
 
-  Widget _buildDialogActions({
-    String? primaryLabel,
-    VoidCallback? onPrimary,
-  }) {
+  Widget _buildDialogActions({String? primaryLabel, VoidCallback? onPrimary}) {
     return OverflowBar(
       alignment: MainAxisAlignment.end,
       spacing: 8,

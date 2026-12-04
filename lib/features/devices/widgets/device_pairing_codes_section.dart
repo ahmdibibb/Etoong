@@ -91,8 +91,8 @@ class DevicePairingCodesSectionState
             ProviderScope.containerOf(navigator.context, listen: false),
             container,
           );
-      var canReveal = hasSameScope() &&
-          container.read(currentUserIdProvider) == owner;
+      var canReveal =
+          hasSameScope() && container.read(currentUserIdProvider) == owner;
       if (canReveal) {
         final waits = <Future<Object?>>[
           if (container.exists(appAccessProvider) &&
@@ -124,7 +124,8 @@ class DevicePairingCodesSectionState
         context: navigator.context,
         builder: (_) => Consumer(
           builder: (context, ref, _) {
-            canReveal = canReveal &&
+            canReveal =
+                canReveal &&
                 ref.watch(currentUserIdProvider) == owner &&
                 ref.watch(currentRoleProvider) == 'owner' &&
                 !(container.exists(storeAccessProvider) &&
@@ -214,7 +215,9 @@ class DevicePairingCodesSectionState
     _visibleBranchId = null;
     final branches = ref.watch(branchesProvider);
     final offline = ref.watch(isOfflineProvider);
-    ref.watch(currentRoleProvider);
+    final role = ref.watch(currentRoleProvider);
+    final roleResolved = ref.watch(roleResolvedProvider);
+    final canManage = !offline && roleResolved && isOwnerRole(role);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -245,7 +248,7 @@ class DevicePairingCodesSectionState
               const Text('Daftar cabang tidak dapat dimuat.'),
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: offline
+                onPressed: !canManage
                     ? null
                     : () => ref.invalidate(branchesProvider),
                 child: const Text('Coba lagi'),
@@ -259,15 +262,15 @@ class DevicePairingCodesSectionState
             if (owned.isEmpty) {
               return const Text('Tidak ada cabang aktif milik Anda.');
             }
-            final role = ref.watch(currentRoleProvider);
             final inPusat =
-                isOwnerRole(role) &&
-                resolveEffectiveWorkspace(
-                      role: role,
-                      cashierMode: ref.watch(cashierModeProvider),
-                      readWorkspace: () => ref.watch(workspaceProvider),
-                    ) ==
-                    OwnerWorkspace.pusat;
+                !roleResolved ||
+                (isOwnerRole(role) &&
+                    resolveEffectiveWorkspace(
+                          role: role,
+                          cashierMode: ref.watch(cashierModeProvider),
+                          readWorkspace: () => ref.watch(workspaceProvider),
+                        ) ==
+                        OwnerWorkspace.pusat);
             final initialBranchId = widget.initialBranchId?.trim() ?? '';
             final requestedId = _branchId ?? initialBranchId;
             final requested = owned
@@ -282,7 +285,7 @@ class DevicePairingCodesSectionState
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
-                    onPressed: offline
+                    onPressed: !canManage
                         ? null
                         : () => ref.invalidate(branchesProvider),
                     child: const Text('Muat ulang cabang'),
@@ -325,7 +328,7 @@ class DevicePairingCodesSectionState
                     label: 'Cabang',
                     value: branch?.id,
                     placeholder: 'Pilih outlet',
-                    enabled: !_busy,
+                    enabled: canManage && !_busy,
                     options: [
                       for (final item in owned)
                         AnchoredSelectOption(value: item.id, label: item.name),
@@ -354,7 +357,7 @@ class DevicePairingCodesSectionState
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: offline || _busy || branch == null
+                  onPressed: !canManage || _busy || branch == null
                       ? null
                       : () => _create(branch),
                   child: const Text('Buat kode pasang'),
@@ -387,7 +390,7 @@ class DevicePairingCodesSectionState
                         style: TextButton.styleFrom(
                           minimumSize: const Size(48, 48),
                         ),
-                        onPressed: offline || branch == null
+                        onPressed: !canManage || branch == null
                             ? null
                             : refreshCodes,
                         child: const Text('Segarkan'),
@@ -416,7 +419,7 @@ class DevicePairingCodesSectionState
                           style: TextButton.styleFrom(
                             minimumSize: const Size(48, 48),
                           ),
-                          onPressed: offline
+                          onPressed: !canManage
                               ? null
                               : () => ref.invalidate(
                                   pairingCodesProvider(branch!.id),
@@ -480,7 +483,7 @@ class DevicePairingCodesSectionState
                                         style: TextButton.styleFrom(
                                           minimumSize: const Size(48, 48),
                                         ),
-                                        onPressed: offline || _busy
+                                        onPressed: !canManage || _busy
                                             ? null
                                             : () => _revoke(branch!, list[i]),
                                         child: const Text('Cabut'),
