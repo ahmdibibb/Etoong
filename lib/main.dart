@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'config/supabase_config.dart';
 import 'app.dart';
 import 'features/lock/providers/lock_provider.dart';
@@ -10,6 +11,7 @@ import 'utils/orientation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   // Ponsel hanya portrait, tablet hanya landscape. Dibaca dari layar fisik
   // (`view.display`), bukan ukuran jendela, agar cold start tablet tidak
