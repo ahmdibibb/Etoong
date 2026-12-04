@@ -41,11 +41,16 @@ void _expectTarget(WidgetTester tester, Finder finder) {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  const viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
+  const viewports = [
+    Size(360, 800),
+    Size(393, 851),
+    Size(1024, 720),
+    Size(1280, 800),
+  ];
 
   for (final workspace in [OwnerWorkspace.pusat, OwnerWorkspace.outlet]) {
     for (final size in viewports) {
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in [1.0, 1.3, 1.5, 2.0]) {
         testWidgets(
           'F3-2 Kategori ${workspace.name} ${size.width.toInt()}x${size.height.toInt()} skala $scale',
           (tester) async {

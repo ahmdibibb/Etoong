@@ -26,6 +26,7 @@ import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/stock_opname_provider.dart';
 import 'package:etoong/providers/transaction_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +39,7 @@ import '../support/main_navigation_fixtures.dart';
 
 const _viewports = [
   Size(360, 800),
+  Size(393, 851),
   Size(1024, 720),
   Size(1280, 800),
 ];
@@ -172,7 +174,7 @@ void main() {
   });
 
   for (final size in _viewports) {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in [1.0, 1.3, 1.5, 2.0]) {
       testWidgets(
         'Beranda Kasir tanpa overflow ${size.width}x${size.height} x $scale',
         (tester) async {
@@ -251,8 +253,14 @@ void main() {
             expect(find.byTooltip('Buka menu'), findsNothing);
           }
           _expectTarget(tester, find.byTooltip('Muat ulang'));
-          _expectTarget(tester, find.widgetWithText(FilledButton, 'Buka Kasir POS'));
-          _expectTarget(tester, find.widgetWithText(OutlinedButton, 'Tutup Kasir'));
+          _expectTarget(
+            tester,
+            find.widgetWithText(FilledButton, 'Buka Kasir POS'),
+          );
+          _expectTarget(
+            tester,
+            find.widgetWithText(OutlinedButton, 'Tutup Kasir'),
+          );
         },
       );
 
@@ -307,53 +315,72 @@ void main() {
             expect(find.byTooltip('Buka menu'), findsNothing);
           }
           _expectTarget(tester, find.byTooltip('Muat ulang'));
-          _expectTarget(tester, find.widgetWithText(TextButton, 'Lihat Produk'));
-        },
-      );
-
-      testWidgets(
-        'Beranda Manajer outlet tanpa overflow ${size.width}x${size.height} x $scale',
-        (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
-
-          await tester.pumpWidget(
-            ProviderScope(
-              retry: (_, _) => null,
-              overrides: [
-                ..._baseOverrides(role: StoreRole.manager),
-                activeShiftProvider.overrideWith(_ActiveShift.new),
-                shiftHistoryProvider.overrideWith(_ShiftHistory.new),
-                authorizedRegistersProvider.overrideWith((_) => const []),
-                cashRegisterStatusProvider.overrideWithValue(
-                  const CashRegisterStatus(CashRegisterMode.open),
-                ),
-                todayStatsProvider.overrideWith(
-                  (_) async => const {'count': 0, 'total': 0},
-                ),
-                recentTransactionsProvider.overrideWith((_) async => const []),
-                dailySalesProvider.overrideWith((_) async => const []),
-                openShiftsOverviewProvider.overrideWith((_, _) async => const []),
-              ],
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: TextScaler.linear(scale)),
-                  child: child!,
-                ),
-                home: const DashboardScreen(),
-              ),
-            ),
+          _expectTarget(
+            tester,
+            find.widgetWithText(TextButton, 'Lihat Produk'),
           );
-          await tester.pumpAndSettle();
-
-          expect(tester.takeException(), isNull);
-          expect(find.text('Penjualan Bersih Hari Ini'), findsOneWidget);
         },
       );
+
+      for (final role in [StoreRole.manager, StoreRole.owner]) {
+        testWidgets(
+          'Beranda $role outlet tanpa overflow ${size.width}x${size.height} x $scale',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+
+            await tester.pumpWidget(
+              ProviderScope(
+                retry: (_, _) => null,
+                overrides: [
+                  ..._baseOverrides(role: role),
+                  workspaceProvider.overrideWith(
+                    () => WorkspaceNotifier(OwnerWorkspace.outlet),
+                  ),
+                  activeShiftProvider.overrideWith(_ActiveShift.new),
+                  shiftHistoryProvider.overrideWith(_ShiftHistory.new),
+                  authorizedRegistersProvider.overrideWith((_) => const []),
+                  cashRegisterStatusProvider.overrideWithValue(
+                    const CashRegisterStatus(CashRegisterMode.open),
+                  ),
+                  todayStatsProvider.overrideWith(
+                    (_) async => const {'count': 0, 'total': 0},
+                  ),
+                  recentTransactionsProvider.overrideWith(
+                    (_) async => const [],
+                  ),
+                  dailySalesProvider.overrideWith((_) async => const []),
+                  openShiftsOverviewProvider.overrideWith(
+                    (_, _) async => const [],
+                  ),
+                ],
+                child: MaterialApp(
+                  theme: AppTheme.lightTheme,
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(scale)),
+                    child: child!,
+                  ),
+                  home: const DashboardScreen(),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            expect(find.text('Penjualan Bersih Hari Ini'), findsOneWidget);
+            final screens = ProviderScope.containerOf(
+              tester.element(find.byType(DashboardScreen)),
+            );
+            expect(
+              screens.read(effectiveWorkspaceProvider),
+              OwnerWorkspace.outlet,
+            );
+          },
+        );
+      }
     }
   }
 }

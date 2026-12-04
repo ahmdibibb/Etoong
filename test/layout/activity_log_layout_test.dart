@@ -140,8 +140,13 @@ void main() {
     ),
   ];
 
-  const viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
-  const scales = [1.0, 1.5, 2.0];
+  const viewports = [
+    Size(360, 800),
+    Size(393, 851),
+    Size(1024, 720),
+    Size(1280, 800),
+  ];
+  const scales = [1.0, 1.3, 1.5, 2.0];
   final scenarios =
       <String, ({List<ActivityLogEntry> rows, bool fail, bool offline})>{
         'daftar dan filter': (rows: sampleRows, fail: false, offline: false),

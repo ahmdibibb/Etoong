@@ -39,11 +39,12 @@ import 'package:etoong/utils/date_range.dart';
 
 const _viewports = <Size>[
   Size(360, 800),
+  Size(393, 851),
   Size(1024, 720),
   Size(1280, 800),
 ];
 
-const _scales = <double>[1.0, 1.5, 2.0];
+const _scales = <double>[1.0, 1.3, 1.5, 2.0];
 
 class _OwnerAccess extends StoreAccessNotifier {
   @override

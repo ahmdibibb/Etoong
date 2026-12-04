@@ -81,12 +81,13 @@ void main() {
 
   const viewports = [
     Size(360, 800),
+    Size(393, 851),
     Size(1024, 720),
     Size(1280, 800),
   ];
 
   for (final size in viewports) {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in [1.0, 1.3, 1.5, 2.0]) {
       testWidgets(
         'F3-3 Cabang pusat ${size.width.toInt()}x${size.height.toInt()} skala $scale',
         (tester) async {

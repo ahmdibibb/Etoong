@@ -339,7 +339,9 @@ class _LowStockSection extends StatelessWidget {
         error: (err, _) => _ErrorBox(userMessage(err)),
         data: (_) {
           if (lowStock.isEmpty) {
-            return const _EmptyNote('Semua stok produk aman di atas batas minimum.');
+            return const _EmptyNote(
+              'Semua stok produk aman di atas batas minimum.',
+            );
           }
           return Column(
             children: [
@@ -347,8 +349,7 @@ class _LowStockSection extends StatelessWidget {
                 _ItemRow(
                   title: product.name,
                   subtitle: product.category,
-                  trailingText:
-                      product.currentStock <= 0
+                  trailingText: product.currentStock <= 0
                       ? 'Habis (min ${product.minStock})'
                       : 'Stok ${product.currentStock} / min ${product.minStock}',
                   trailingHighlight: true,
@@ -381,7 +382,9 @@ class _PendingPurchasingSection extends StatelessWidget {
         error: (err, _) => _ErrorBox(userMessage(err)),
         data: (_) {
           if (pending.isEmpty) {
-            return const _EmptyNote('Tidak ada pembelian yang menunggu diterima.');
+            return const _EmptyNote(
+              'Tidak ada pembelian yang menunggu diterima.',
+            );
           }
           return Column(
             children: [
@@ -389,8 +392,9 @@ class _PendingPurchasingSection extends StatelessWidget {
                 _ItemRow(
                   title: inv.invoiceNumber,
                   subtitle: inv.supplier?.name ?? 'Pemasok',
-                  trailingText:
-                      inv.status == 'partial' ? 'Sebagian diterima' : 'Draft',
+                  trailingText: inv.status == 'partial'
+                      ? 'Sebagian diterima'
+                      : 'Draft',
                   trailingHighlight: inv.status == 'partial',
                   onTap: () =>
                       GoRouter.maybeOf(context)?.push('/purchasing/${inv.id}'),
@@ -443,7 +447,9 @@ class _PendingOpnameSection extends StatelessWidget {
         error: (err, _) => _ErrorBox(userMessage(err)),
         data: (_) {
           if (sessions.isEmpty) {
-            return const _EmptyNote('Tidak ada sesi opname yang perlu ditindaklanjuti.');
+            return const _EmptyNote(
+              'Tidak ada sesi opname yang perlu ditindaklanjuti.',
+            );
           }
           return Column(
             children: [
@@ -594,11 +600,13 @@ class _ItemRow extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: trailingHighlight ? AppColors.warningOn : AppColors.textPrimary,
+          color: trailingHighlight
+              ? AppColors.warningOn
+              : AppColors.textPrimary,
         ),
       ),
     );
-    final stackBadge = MediaQuery.textScalerOf(context).scale(12) > 16;
+    final stackBadge = MediaQuery.textScalerOf(context).scale(12) >= 12 * 1.3;
 
     return InkWell(
       onTap: onTap,

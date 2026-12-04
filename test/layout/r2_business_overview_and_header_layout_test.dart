@@ -21,7 +21,12 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../support/main_navigation_fixtures.dart';
 
-const _viewports = [Size(360, 800), Size(1024, 720), Size(1280, 800)];
+const _viewports = [
+  Size(360, 800),
+  Size(393, 851),
+  Size(1024, 720),
+  Size(1280, 800),
+];
 
 class _OverviewRepo extends BusinessOverviewRepository {
   _OverviewRepo(this.outlets);
@@ -164,7 +169,7 @@ void main() {
   });
 
   for (final size in _viewports) {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in [1.0, 1.3, 1.5, 2.0]) {
       for (final outlets in [2, 7]) {
         testWidgets(
           'Ringkasan Usaha $outlets outlet ${size.width}x${size.height} x $scale',
