@@ -29,13 +29,16 @@ import 'package:etoong/models/stock_movement.dart';
 import 'package:etoong/models/stock_opname_session.dart';
 import 'package:etoong/providers/inventory_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
+import 'package:etoong/providers/settings_provider.dart';
 import 'package:etoong/providers/stock_opname_provider.dart';
+import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/dashboard/all_transactions_screen.dart';
 import 'package:etoong/screens/products/manage_product_categories_screen.dart';
 import 'package:etoong/screens/reports/report_screen.dart';
 import 'package:etoong/screens/settings/settings_screen.dart';
 import 'package:etoong/features/activity_log/screens/activity_log_screen.dart';
 import 'package:etoong/widgets/app_page.dart';
+import 'package:etoong/widgets/anchored_select.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -111,11 +114,18 @@ class _SelectedRegisterNotifier extends SelectedRegisterNotifier {
   Future<Register?> build() async => null;
 }
 
-List<Override> _overrides() => [
+class _LastOutletSettings extends SettingsNotifier {
+  @override
+  SettingsState build() =>
+      SettingsState.initial().copyWith(storeId: 'outlet', isLoaded: true);
+}
+
+List<Override> _overrides({bool fakeSettings = true}) => [
   ...mainNavigationOverrides(
     role: StoreRole.owner,
     branches: navigationBranches(canManage: true),
     hasProducts: true,
+    fakeSettings: fakeSettings,
   ),
   appAccessProvider.overrideWith((_) => AppAccessState.ready),
   businessOverviewRepositoryProvider.overrideWithValue(_OverviewRepo()),
@@ -125,7 +135,9 @@ List<Override> _overrides() => [
   stockOpnameSessionsProvider.overrideWith(_OpnamesNotifier.new),
   stockMovementsProvider.overrideWith((_) async => const <StockMovement>[]),
   registerManagementProvider.overrideWith(_RegistersNotifier.new),
-  registeredDevicesProvider.overrideWith((_) async => const <RegisteredDevice>[]),
+  registeredDevicesProvider.overrideWith(
+    (_) async => const <RegisteredDevice>[],
+  ),
   pairingCodesProvider.overrideWith((_, _) async => const <PairingCode>[]),
   selectedRegisterProvider.overrideWith(_SelectedRegisterNotifier.new),
 ];
@@ -134,6 +146,207 @@ void main() {
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
+  });
+
+  for (final size in [
+    const Size(360, 800),
+    const Size(393, 851),
+    const Size(1024, 720),
+    const Size(1280, 800),
+  ]) {
+    for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+      testWidgets('UI-5 Hak Akses $size skala $scale', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            retry: (_, _) => null,
+            overrides: _overrides(),
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: const Scaffold(body: ManageAccessScreen(embedded: true)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppPage), findsOneWidget);
+        expect(find.byTooltip('Muat ulang'), findsOneWidget);
+        expect(find.text('Tambah Anggota'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+      for (final count in [1, 2]) {
+        testWidgets('UI-5 header $size skala $scale, $count aksi', (
+          tester,
+        ) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = size;
+          addTearDown(tester.view.reset);
+          final presses = <int>[];
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.lightTheme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: AppPage(
+                title: 'Perangkat & kode pasang',
+                leading: const BackButton(),
+                actions: [
+                  for (var i = 0; i < count; i++)
+                    FilledButton(
+                      key: ValueKey('aksi-$i'),
+                      onPressed: () => presses.add(i),
+                      child: Text(i == 0 ? 'Tambah' : 'Muat ulang'),
+                    ),
+                ],
+                child: const Text('Isi'),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final heading = find.text('Perangkat & kode pasang');
+          final headingRect = tester.getRect(heading);
+          expect(tester.widget<Text>(heading).maxLines, 2);
+          expect(tester.widget<Text>(heading).overflow, TextOverflow.ellipsis);
+          for (var i = 0; i < count; i++) {
+            final action = find.byKey(ValueKey('aksi-$i'));
+            final rect = tester.getRect(action);
+            if (size.width < 600) {
+              expect(rect.top, greaterThanOrEqualTo(headingRect.bottom));
+              expect(rect.width, greaterThanOrEqualTo(48));
+              expect(rect.height, greaterThanOrEqualTo(48));
+              if (count == 1) expect(rect.width, size.width - 32);
+            } else {
+              expect(rect.left, greaterThanOrEqualTo(headingRect.right));
+            }
+            await tester.tap(action);
+          }
+          if (size.width < 600 && count == 2) {
+            final first = tester.getRect(find.byKey(const ValueKey('aksi-0')));
+            final second = tester.getRect(find.byKey(const ValueKey('aksi-1')));
+            expect(
+              second.top >= first.bottom
+                  ? second.top - first.bottom
+                  : second.left - first.right,
+              8,
+            );
+          }
+          expect(presses, List.generate(count, (i) => i));
+          expect(tester.takeException(), isNull);
+        });
+      }
+      testWidgets('UI-5 rute perangkat Pusat $size skala $scale', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        final container = ProviderContainer.test(
+          overrides: [
+            ..._overrides(fakeSettings: false),
+            settingsProvider.overrideWith(_LastOutletSettings.new),
+          ],
+        );
+        final router = container.read(routerProvider);
+        addTearDown(router.dispose);
+        router.go('/settings/perangkat');
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: AppTheme.lightTheme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          container.read(effectiveWorkspaceProvider),
+          OwnerWorkspace.pusat,
+        );
+        final field = tester.widget<AnchoredSelect<String>>(
+          find.byType(AnchoredSelect<String>),
+        );
+        expect(field.options.length, greaterThan(1));
+        expect(field.value, isNull);
+        expect(find.text('Pilih outlet'), findsOneWidget);
+        final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
+        expect(tester.widget<FilledButton>(create).onPressed, isNull);
+        if (size.width < 600) {
+          final title = find.text('Perangkat & kode pasang');
+          final action = find.byKey(const Key('make-cashier-device-cta'));
+          expect(
+            tester.getTopLeft(action).dy,
+            greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
+          );
+          expect(tester.getSize(action).width, size.width - 32);
+          expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+          final trigger = find.byKey(const ValueKey('anchored-select-trigger'));
+          await tester.ensureVisible(trigger);
+          await tester.pumpAndSettle();
+          await tester.tap(trigger);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(MenuItemButton).last);
+          await tester.pumpAndSettle();
+          expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('UI-5 rute perangkat Outlet memakai outlet yang sedang dibuka', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer.test(
+      overrides: [
+        ..._overrides(fakeSettings: false),
+        settingsProvider.overrideWith(_LastOutletSettings.new),
+      ],
+    );
+    final router = container.read(routerProvider);
+    addTearDown(router.dispose);
+    container.read(workspaceProvider.notifier).enterOutlet();
+    router.go('/settings/perangkat');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: AppTheme.lightTheme,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(effectiveWorkspaceProvider), OwnerWorkspace.outlet);
+    expect(
+      tester
+          .widget<AnchoredSelect<String>>(find.byType(AnchoredSelect<String>))
+          .value,
+      'outlet',
+    );
+    final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
+    expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
   });
 
   group('AppPage ukuran dan padding', () {
@@ -224,40 +437,41 @@ void main() {
       },
     );
 
-    testWidgets('HP 360x800 mengisi lebar penuh dengan padding 16 dan atas 12', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(360, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'HP 360x800 mengisi lebar penuh dengan padding 16 dan atas 12',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
 
-      const markerKey = ValueKey('app-page-phone');
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _overrides(),
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: AppPage(
-              title: 'Cabang',
-              subtitle: 'Daftar outlet',
-              child: Container(
-                key: markerKey,
-                height: 40,
-                color: AppColors.surface,
+        const markerKey = ValueKey('app-page-phone');
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _overrides(),
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: AppPage(
+                title: 'Cabang',
+                subtitle: 'Daftar outlet',
+                child: Container(
+                  key: markerKey,
+                  height: 40,
+                  color: AppColors.surface,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(find.byTooltip('Buka menu'), findsOneWidget);
-      final rect = tester.getRect(find.byKey(markerKey));
-      expect(rect.left, 16);
-      expect(360 - rect.right, 16);
-      expect(rect.width, 360 - 32);
-    });
+        expect(tester.takeException(), isNull);
+        expect(find.byTooltip('Buka menu'), findsOneWidget);
+        final rect = tester.getRect(find.byKey(markerKey));
+        expect(rect.left, 16);
+        expect(360 - rect.right, 16);
+        expect(rect.width, 360 - 32);
+      },
+    );
 
     for (final size in [
       const Size(360, 800),
@@ -388,142 +602,139 @@ void main() {
     });
   });
 
-  group('Layar tab utama pada tablet 1280x800 memakai lebar penuh tanpa pembatas sempit', () {
-    final screenCases = <String, Widget>{
-      'Ringkasan Usaha': const BusinessOverviewScreen(),
-      'Laporan': const ReportScreen(),
-      'Log Aktivitas': const ActivityLogScreen(),
-      'Pengaturan': const SettingsScreen(),
-      'Kategori Produk': const ManageProductCategoriesScreen(),
-      'Cabang': const BranchManagementScreen(),
-      'Karyawan': const TeamScreen(),
-      'Perangkat & kode pasang': const DeviceSettingsScreen(),
-      'Perangkat ini': const ThisDeviceSettingsScreen(),
-      'Riwayat Transaksi': const AllTransactionsScreen(),
-      'Register kasir': const RegisterManagementScreen(),
-    };
+  group(
+    'Layar tab utama pada tablet 1280x800 memakai lebar penuh tanpa pembatas sempit',
+    () {
+      final screenCases = <String, Widget>{
+        'Ringkasan Usaha': const BusinessOverviewScreen(),
+        'Laporan': const ReportScreen(),
+        'Log Aktivitas': const ActivityLogScreen(),
+        'Pengaturan': const SettingsScreen(),
+        'Kategori Produk': const ManageProductCategoriesScreen(),
+        'Cabang': const BranchManagementScreen(),
+        'Karyawan': const TeamScreen(),
+        'Perangkat & kode pasang': const DeviceSettingsScreen(),
+        'Perangkat ini': const ThisDeviceSettingsScreen(),
+        'Riwayat Transaksi': const AllTransactionsScreen(),
+        'Register kasir': const RegisterManagementScreen(),
+      };
 
-    for (final entry in screenCases.entries) {
-      testWidgets('${entry.key} memakai AppPage di 1280x800 tanpa overflow', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(1280, 800);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+      for (final entry in screenCases.entries) {
+        testWidgets('${entry.key} memakai AppPage di 1280x800 tanpa overflow', (
+          tester,
+        ) async {
+          tester.view.physicalSize = const Size(1280, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
 
-        await tester.pumpWidget(
-          ProviderScope(
-            retry: (_, _) => null,
-            overrides: _overrides(),
-            child: MaterialApp(
-              theme: AppTheme.lightTheme,
-              home: entry.value,
+          await tester.pumpWidget(
+            ProviderScope(
+              retry: (_, _) => null,
+              overrides: _overrides(),
+              child: MaterialApp(theme: AppTheme.lightTheme, home: entry.value),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        expect(tester.takeException(), isNull);
-        final appPageFinder = find.byType(AppPage);
-        expect(appPageFinder, findsOneWidget);
-        final pageSize = tester.getSize(appPageFinder);
-        expect(pageSize.width, 1280);
+          expect(tester.takeException(), isNull);
+          final appPageFinder = find.byType(AppPage);
+          expect(appPageFinder, findsOneWidget);
+          final pageSize = tester.getSize(appPageFinder);
+          expect(pageSize.width, 1280);
 
-        // Pastikan tidak ada pembatas lebar sempit (< 1280) yang menyisakan margin kosong.
-        final constrainedBoxes = tester.widgetList<ConstrainedBox>(
-          find.descendant(
-            of: appPageFinder,
-            matching: find.byType(ConstrainedBox),
-          ),
-        );
-        for (final box in constrainedBoxes) {
-          final maxW = box.constraints.maxWidth;
-          if (maxW.isFinite && maxW >= 700) {
-            expect(
-              maxW,
-              greaterThanOrEqualTo(1280),
-              reason:
-                  '${entry.key} masih punya ConstrainedBox sempit (maxWidth: $maxW)',
-            );
+          // Pastikan tidak ada pembatas lebar sempit (< 1280) yang menyisakan margin kosong.
+          final constrainedBoxes = tester.widgetList<ConstrainedBox>(
+            find.descendant(
+              of: appPageFinder,
+              matching: find.byType(ConstrainedBox),
+            ),
+          );
+          for (final box in constrainedBoxes) {
+            final maxW = box.constraints.maxWidth;
+            if (maxW.isFinite && maxW >= 700) {
+              expect(
+                maxW,
+                greaterThanOrEqualTo(1280),
+                reason:
+                    '${entry.key} masih punya ConstrainedBox sempit (maxWidth: $maxW)',
+              );
+            }
           }
-        }
-      });
-    }
+        });
+      }
 
-    testWidgets(
-      'MainShell + 1280x800 tidak menyisakan margin kosong > 24 dp di samping padding',
-      (tester) async {
-        tester.view.physicalSize = const Size(1280, 800);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+      testWidgets(
+        'MainShell + 1280x800 tidak menyisakan margin kosong > 24 dp di samping padding',
+        (tester) async {
+          tester.view.physicalSize = const Size(1280, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
 
-        final container = ProviderContainer.test(overrides: _overrides());
-        addTearDown(container.dispose);
-        final router = container.read(routerProvider);
-        addTearDown(router.dispose);
-        router.go('/business');
+          final container = ProviderContainer.test(overrides: _overrides());
+          addTearDown(container.dispose);
+          final router = container.read(routerProvider);
+          addTearDown(router.dispose);
+          router.go('/business');
 
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp.router(
-              theme: AppTheme.lightTheme,
-              routerConfig: router,
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp.router(
+                theme: AppTheme.lightTheme,
+                routerConfig: router,
+              ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        expect(tester.takeException(), isNull);
-        final appPageRect = tester.getRect(find.byType(AppPage));
-        // Menu samping sempit = 72 dp + VerticalDivider 1 dp, isi mengisi penuh sisa 1207 dp.
-        expect(appPageRect.left, 73);
-        expect(appPageRect.right, 1280);
-        expect(appPageRect.width, 1207);
+          expect(tester.takeException(), isNull);
+          final appPageRect = tester.getRect(find.byType(AppPage));
+          // Menu samping sempit = 72 dp + VerticalDivider 1 dp, isi mengisi penuh sisa 1207 dp.
+          expect(appPageRect.left, 73);
+          expect(appPageRect.right, 1280);
+          expect(appPageRect.width, 1207);
 
-        final headingRect = tester.getRect(find.text('Ringkasan Usaha'));
-        expect(headingRect.left - appPageRect.left, 24);
-      },
-    );
+          final headingRect = tester.getRect(find.text('Ringkasan Usaha'));
+          expect(headingRect.left - appPageRect.left, 24);
+        },
+      );
 
-    final operationalCases = <String, Widget>{
-      'Pembelian': const PurchaseListScreen(),
-      'Stok Opname': const StockOpnameListScreen(),
-      'Mutasi Stok': const StockMovementScreen(),
-      'Hak Akses': const ManageAccessScreen(),
-    };
+      final operationalCases = <String, Widget>{
+        'Pembelian': const PurchaseListScreen(),
+        'Stok Opname': const StockOpnameListScreen(),
+        'Mutasi Stok': const StockMovementScreen(),
+        'Hak Akses': const ManageAccessScreen(),
+      };
 
-    for (final entry in operationalCases.entries) {
-      testWidgets('${entry.key} di 1280x800 tanpa pembatas sempit 900/960', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(1280, 800);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+      for (final entry in operationalCases.entries) {
+        testWidgets('${entry.key} di 1280x800 tanpa pembatas sempit 900/960', (
+          tester,
+        ) async {
+          tester.view.physicalSize = const Size(1280, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
 
-        await tester.pumpWidget(
-          ProviderScope(
-            retry: (_, _) => null,
-            overrides: _overrides(),
-            child: MaterialApp(
-              theme: AppTheme.lightTheme,
-              home: entry.value,
+          await tester.pumpWidget(
+            ProviderScope(
+              retry: (_, _) => null,
+              overrides: _overrides(),
+              child: MaterialApp(theme: AppTheme.lightTheme, home: entry.value),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        expect(tester.takeException(), isNull);
-        final constrainedBoxes = tester.widgetList<ConstrainedBox>(
-          find.byType(ConstrainedBox),
-        );
-        for (final box in constrainedBoxes) {
-          final maxW = box.constraints.maxWidth;
-          if (maxW.isFinite && maxW >= 700 && maxW < 1680) {
-            fail('${entry.key} masih punya pembatas maxWidth $maxW');
+          expect(tester.takeException(), isNull);
+          final constrainedBoxes = tester.widgetList<ConstrainedBox>(
+            find.byType(ConstrainedBox),
+          );
+          for (final box in constrainedBoxes) {
+            final maxW = box.constraints.maxWidth;
+            if (maxW.isFinite && maxW >= 700 && maxW < 1680) {
+              fail('${entry.key} masih punya pembatas maxWidth $maxW');
+            }
           }
-        }
-      });
-    }
-  });
+        });
+      }
+    },
+  );
 }

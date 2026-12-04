@@ -159,14 +159,12 @@ class _AppPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final largePhoneText =
-        !isTablet && MediaQuery.textScalerOf(context).scale(16) >= 24;
+    final stackActions =
+        actions.isNotEmpty &&
+        context.screenWidth < ResponsiveBreakpoints.tablet;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stackActions =
-            actions.isNotEmpty && largePhoneText && constraints.maxWidth < 460;
-
         final titleBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -175,7 +173,7 @@ class _AppPageHeader extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
-                fontSize: 24,
+                fontSize: stackActions ? 20 : 24,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
                 letterSpacing: -0.4,
@@ -208,10 +206,7 @@ class _AppPageHeader extends StatelessWidget {
         final mainRow = Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (leading != null) ...[
-              leading!,
-              const SizedBox(width: 10),
-            ],
+            if (leading != null) ...[leading!, const SizedBox(width: 10)],
             Expanded(child: titleBlock),
             if (actions.isNotEmpty && !stackActions) ...[
               const SizedBox(width: 12),
@@ -232,7 +227,27 @@ class _AppPageHeader extends StatelessWidget {
           children: [
             mainRow,
             const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight, child: actionWrap),
+            if (actions.length == 1)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: actions.single,
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final action in actions)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: action,
+                    ),
+                ],
+              ),
           ],
         );
       },
@@ -265,8 +280,7 @@ class AppResponsiveGrid extends StatelessWidget {
     int? maxColumns,
   }) {
     if (!isTablet && textScale >= 1.5) return 1;
-    final raw =
-        ((availableWidth + spacing) / (minTileWidth + spacing)).floor();
+    final raw = ((availableWidth + spacing) / (minTileWidth + spacing)).floor();
     final clamped = raw < 1 ? 1 : raw;
     if (maxColumns != null && clamped > maxColumns) return maxColumns;
     return clamped;

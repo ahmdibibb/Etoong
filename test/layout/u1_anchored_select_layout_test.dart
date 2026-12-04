@@ -61,6 +61,53 @@ void main() {
 
   group('AnchoredSelect perilaku dasar', () {
     testWidgets(
+      'UI-5 bidang aktif putih dengan garis outlined dan kontras AA',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  for (final enabled in [true, false])
+                    AnchoredSelect<String>(
+                      label: 'Cabang',
+                      value: null,
+                      enabled: enabled,
+                      placeholder: enabled ? 'Pilih outlet' : 'Memuat outlet',
+                      options: const [
+                        AnchoredSelectOption(value: 'a', label: 'Utama'),
+                      ],
+                      onChanged: (_) {},
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+        Material surfaceFor(String label) => tester.widget(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Material))
+              .first,
+        );
+        final active = surfaceFor('Pilih outlet');
+        expect(active.color, Colors.white);
+        final border = active.shape! as RoundedRectangleBorder;
+        expect(border.side.width, 1);
+        expect(border.borderRadius, BorderRadius.circular(AppTheme.radiusSm));
+        final foreground = tester
+            .widget<Text>(find.text('Pilih outlet'))
+            .style!
+            .color!;
+        expect(
+          1.05 / (foreground.computeLuminance() + 0.05),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(surfaceFor('Memuat outlet').color, isNot(active.color));
+      },
+    );
+
+    testWidgets(
       'menu muncul tepat di bawah kolom dengan lebar sama, penanda terpilih, dan onChanged dipanggil',
       (tester) async {
         tester.view.physicalSize = const Size(360, 800);
@@ -90,7 +137,10 @@ void main() {
                         label: 'Outlet Menteng',
                         subtitle: 'Utama',
                       ),
-                      AnchoredSelectOption(value: 'c', label: 'Outlet Senopati'),
+                      AnchoredSelectOption(
+                        value: 'c',
+                        label: 'Outlet Senopati',
+                      ),
                     ],
                     onChanged: (next) => setState(() => selected = next),
                   ),
@@ -122,7 +172,10 @@ void main() {
         expect(menuRect.top, greaterThanOrEqualTo(triggerRect.bottom - 1));
         expect(menuRect.top, lessThanOrEqualTo(triggerRect.bottom + 24));
         expect(menuRect.left, moreOrLessEquals(triggerRect.left, epsilon: 1.0));
-        expect(menuRect.width, moreOrLessEquals(triggerRect.width, epsilon: 1.0));
+        expect(
+          menuRect.width,
+          moreOrLessEquals(triggerRect.width, epsilon: 1.0),
+        );
 
         await tester.tap(find.text('Outlet Senopati').last);
         await tester.pumpAndSettle();
@@ -305,7 +358,9 @@ void main() {
               ),
             ],
             child: const MaterialApp(
-              home: Scaffold(body: SingleChildScrollView(child: DevicePairingCodesSection())),
+              home: Scaffold(
+                body: SingleChildScrollView(child: DevicePairingCodesSection()),
+              ),
             ),
           ),
         );
@@ -351,16 +406,15 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              ...mainNavigationOverrides(
-                role: 'owner',
-                branches: [onlyBranch],
-              ),
+              ...mainNavigationOverrides(role: 'owner', branches: [onlyBranch]),
               pairingCodesProvider.overrideWith(
                 (_, _) async => const <PairingCode>[],
               ),
             ],
             child: const MaterialApp(
-              home: Scaffold(body: SingleChildScrollView(child: DevicePairingCodesSection())),
+              home: Scaffold(
+                body: SingleChildScrollView(child: DevicePairingCodesSection()),
+              ),
             ),
           ),
         );
@@ -395,10 +449,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              ...mainNavigationOverrides(
-                role: 'manager',
-                fakeRegister: false,
-              ),
+              ...mainNavigationOverrides(role: 'manager', fakeRegister: false),
               authorizedRegistersProvider.overrideWith((_) async => registers),
               selectedRegisterProvider.overrideWith(() => regNotifier),
             ],

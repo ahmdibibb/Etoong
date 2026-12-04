@@ -94,7 +94,9 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
               childFocusNode: _focusNode,
               alignmentOffset: const Offset(0, 4),
               style: MenuStyle(
-                backgroundColor: const WidgetStatePropertyAll(AppColors.surface),
+                backgroundColor: const WidgetStatePropertyAll(
+                  AppColors.surface,
+                ),
                 surfaceTintColor: const WidgetStatePropertyAll(
                   Colors.transparent,
                 ),
@@ -127,6 +129,8 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                   ),
               ],
               builder: (context, controller, child) {
+                final highlighted =
+                    canOpen && (controller.isOpen || _focusNode.hasFocus);
                 final semanticLabel = widget.label.isEmpty
                     ? displayText
                     : '${widget.label}: $displayText';
@@ -135,22 +139,23 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                   enabled: canOpen,
                   label: semanticLabel,
                   child: Material(
-                    color: canOpen
-                        ? AppColors.surface
-                        : const Color(0xFFF8FAFC),
+                    color: canOpen ? AppColors.surface : AppColors.surfaceLight,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       side: BorderSide(
-                        color: controller.isOpen
+                        color: highlighted
                             ? AppColors.goldBase
+                            : canOpen
+                            ? AppColors.textSecondary
                             : AppColors.border,
-                        width: controller.isOpen ? 1.5 : 1,
+                        width: highlighted ? 1.5 : 1,
                       ),
                     ),
                     child: InkWell(
                       key: const ValueKey('anchored-select-trigger'),
                       focusNode: _focusNode,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      onFocusChange: (_) => setState(() {}),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       onTap: !canOpen
                           ? null
                           : () {
@@ -176,7 +181,7 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: !canOpen
-                                        ? AppColors.textMuted
+                                        ? AppColors.goldLight
                                         : hasSelection
                                         ? AppColors.textPrimary
                                         : AppColors.textSecondary,
@@ -269,11 +274,7 @@ class _AnchoredSelectMenuItem<T> extends StatelessWidget {
           ),
           if (selected) ...[
             const SizedBox(width: 8),
-            const Icon(
-              Icons.check_rounded,
-              size: 18,
-              color: AppColors.accent,
-            ),
+            const Icon(Icons.check_rounded, size: 18, color: AppColors.accent),
           ],
         ],
       ),
