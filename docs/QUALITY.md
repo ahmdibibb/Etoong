@@ -3212,3 +3212,29 @@ HEAD sumber `92c242b446dfbe609861d9df22d7455c50fa766e`. Build release `--split-p
 | `x86_64` | 4010 | `903d1395b13decd3081e6d842dfb29c5477168f112624a97ea8671f11dd82d11` |
 
 Selisih waktu emulator 3 detik. `adb install -r` dan `dumpsys package` exit 0 di Xiaomi (`2010`) dan `emulator-5554` (`4010`). UAT belum.
+
+### BUG-1: kode pasang dan daftar perangkat Pemilik
+
+**UAT: belum.** Bukti baca-saja reviewer, 4 Desember WIB: kode Laut Meriah pertama dibuat 16:08:04 dan dicabut 16:08:35 tanpa pernah terlihat oleh Pemilik. Kode kedua dibuat 16:08:42 dan dipakai 16:09:22; perangkat aktif di Laut Meriah, tetapi daftar HP Pemilik tetap kosong. `list_devices` sudah mencakup organisasi Pemilik.
+
+| Task | Merah | Hijau |
+|---|---|---|
+| B1: dialog dan pencabutan | Kode hilang saat `role=""`, baik section tetap terpasang maupun dibangun ulang. Dialog juga muncul terlalu dini di rute pemuatan sesi. Pergantian akun tidak memberi pesan, dan pencabutan meninggalkan daftar basi. Kode bisa muncul belakangan setelah fallback timeout. | Hasil hanya muncul untuk Pemilik yang sama, lewat navigator root setelah akses selesai dimuat. Batas tunggu 5 detik; jika kode tidak dapat ditampilkan, muncul petunjuk untuk cabut dan buat ulang. Daftar di-invalidasi begitu aksi server selesai, termasuk saat section atau layar sudah dilepas. |
+| B2: penyegaran | Fake timer 15 detik dan kembali ke latar depan tidak menambah pembacaan daftar. Tablet tidak punya tombol **Segarkan**. | Perangkat dari instalasi lain muncul tanpa interaksi. Buka ulang, tarik di HP, tombol tablet, dan kembali ke aplikasi menyegarkan daftar. Polling berhenti saat layar tertutup/tertindih atau aplikasi di latar belakang. Tick saat permintaan berjalan tidak memulai duplikat. Kode yang hilang dari luar aksi lokal memicu pembacaan perangkat. |
+| B3: audit re-auth | Bila rute diganti setelah RPC pendaftaran dimulai, `/device-connect` membiarkan penanda sambung aktif dan dialog **Jadikan perangkat ini kasir outlet** tidak menyelesaikan transisi. | Kedua jalur menyelesaikan penyegaran token dan daftar, serta transisi ke masuk perangkat untuk sesi asal. **Batal** yang ditekan pengguna tetap di sesi Pemilik. `Pengaturan › Keluar` sudah menyelesaikan pelepasan lewat container setelah RPC. `unlockDevice` tidak punya pemanggil produksi. |
+
+Log widget saat simulasi: `storeAccess.loading=true, role=""`. `currentRoleProvider` asli membaca fixture akses yang sedang dimuat. Login ulang di HP atau pada backend hosted belum diukur; `StoreAccessNotifier` bisa mempertahankan peran sebelumnya saat refresh biasa.
+
+Matriks widget: 360×800, 393×851, 1024×720, dan 1280×800 pada 1.0, 1.5, dan 2.0. Tes mengukur kontrol sentuh minimal 48 dp, termasuk dua tombol **Segarkan** di tablet, dan memeriksa overflow. Tombol teks dan `Wrap` memakai gaya Etoong serta memberi ruang saat teks diperbesar. Perangkat yang aktif tetap dikelompokkan per outlet.
+
+| Gate lokal | Hasil |
+|---|---|
+| `flutter analyze` | 0 isu |
+| `flutter test --concurrency=12 --reporter expanded` | 2.952 lulus, 18 dilewati, 0 gagal |
+| Tes terarah perangkat dan pemilih outlet | 114 lulus. Matriks layar kode/perangkat 12/12, dialog kasir 12/12, layar sambung 18/18 (termasuk dua ukuran tambahan). Tidak ada overflow pada skenario tersebut. |
+| `npm run test:functions` | 95/95 |
+| `npm --prefix supabase/tests run test:pglite` | 675/675 |
+| `npm --prefix supabase/tests run smoke:fresh` | Lulus: shift, penjualan, saved order, stok, dan ledger |
+| `git diff --check` | Exit 0 |
+
+Build APK, instalasi, dan push belum disetujui untuk BUG-1.
