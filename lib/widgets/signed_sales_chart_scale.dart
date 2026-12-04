@@ -2,10 +2,8 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 
 import '../config/app_theme.dart';
-import '../utils/currency_formatter.dart';
 
 class SignedSalesChartScale {
   SignedSalesChartScale(Iterable<num> amounts) {
@@ -37,21 +35,30 @@ class SignedSalesChartScale {
     ],
   );
 
-  AxisTitles amountTitles(BuildContext context) {
-    const style = TextStyle(fontSize: 9, color: AppColors.textSecondary);
+  AxisTitles amountTitles(
+    BuildContext context, {
+    String Function(double value)? formatter,
+  }) {
+    final format = formatter ?? formatCompactAxisAmount;
+    final baseStyle = Theme.of(context).textTheme.bodySmall;
+    final style = (baseStyle ?? const TextStyle(fontSize: 12))
+        .copyWith(fontSize: 11, color: AppColors.textSecondary)
+        .tnum;
     final textScaler = MediaQuery.textScalerOf(context);
     final ruler = TextPainter(
       textDirection: TextDirection.ltr,
       textScaler: textScaler,
     );
     var width = 0.0;
-    for (final edge in [
+    final samples = <double>[
       minY,
       maxY,
-      minY.clamp(-999999.0, 0.0),
-      maxY.clamp(0.0, 999999.0),
-    ]) {
-      ruler.text = TextSpan(text: _axisAmount(edge), style: style);
+      0,
+      minY / 2,
+      maxY / 2,
+    ];
+    for (final edge in samples) {
+      ruler.text = TextSpan(text: format(edge), style: style);
       ruler.layout();
       width = math.max(width, ruler.width);
     }
@@ -61,24 +68,39 @@ class SignedSalesChartScale {
         showTitles: true,
         minIncluded: false,
         maxIncluded: false,
-        reservedSize: width.ceilToDouble() + 6,
+        reservedSize: width.ceilToDouble() + 8,
         interval: interval,
         getTitlesWidget: (value, meta) => SideTitleWidget(
           meta: meta,
           space: 4,
-          child: Text(_axisAmount(value), style: style),
+          child: Text(format(value), style: style),
         ),
       ),
     );
   }
 
-  static String _axisAmount(double value) {
+  static String formatCompactAxisAmount(double value) {
     final amount = value.round();
-    if (amount.abs() < 1000000) return formatCurrency(amount);
-    final formatted = NumberFormat.compact(
-      locale: 'id_ID',
-    ).format(amount.abs());
-    return '${amount < 0 ? '-' : ''}Rp $formatted';
+    if (amount == 0) return '0';
+    final sign = amount < 0 ? '-' : '';
+    final abs = amount.abs();
+    if (abs >= 1000000000) {
+      return '$sign${_compactUnit(abs / 1000000000)} M';
+    }
+    if (abs >= 1000000) {
+      return '$sign${_compactUnit(abs / 1000000)} jt';
+    }
+    if (abs >= 1000) {
+      return '$sign${_compactUnit(abs / 1000)} rb';
+    }
+    return '$sign$abs';
+  }
+
+  static String _compactUnit(double value) {
+    if ((value - value.round()).abs() < 0.05) {
+      return '${value.round()}';
+    }
+    return value.toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '');
   }
 }
 
