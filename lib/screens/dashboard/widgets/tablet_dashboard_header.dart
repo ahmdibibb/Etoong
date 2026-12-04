@@ -1,47 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
-import '../../../providers/auth_provider.dart';
 import '../../../providers/product_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/hamburger_button.dart';
 import 'dashboard_cash_register_status.dart';
 
-/// Top App Bar untuk Tablet Dashboard (Tablet Dashboard Style).
-/// Menampilkan Search Input, Indikator Shift Kasir, Status Printer,
-/// Notifikasi Stok Rendah, dan Avatar Profil.
+/// Top App Bar untuk Tablet Dashboard.
+/// Menampilkan indikator shift kasir, status printer, dan lonceng stok rendah.
 class TabletDashboardHeader extends ConsumerWidget {
-  const TabletDashboardHeader({super.key, this.onSearchChanged});
-
-  final ValueChanged<String>? onSearchChanged;
-
-  String _getInitials(String name) {
-    if (name.trim().isEmpty) return 'K';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length == 1) {
-      return parts[0].substring(0, parts[0].length >= 2 ? 2 : 1).toUpperCase();
-    }
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-  }
+  const TabletDashboardHeader({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profileAsync = ref.watch(profileProvider);
     final printerName = ref.watch(
       settingsProvider.select((s) => s.printerName),
     );
     final productsAsync = ref.watch(productsProvider);
-
-    final cashierName = profileAsync.when(
-      data: (p) => p?.fullName.trim(),
-      loading: () => null,
-      error: (e, s) => null,
-    );
-    final initials = _getInitials(cashierName ?? 'K');
 
     final hasPrinter = printerName != null && printerName.trim().isNotEmpty;
     final printerLabel = hasPrinter
@@ -50,12 +28,13 @@ class TabletDashboardHeader extends ConsumerWidget {
 
     final lowStockCount =
         productsAsync.value?.where((product) => product.isLowStock).length ?? 0;
+    final labelStyle = Theme.of(context).textTheme.labelSmall;
 
     return Container(
       constraints: const BoxConstraints(minHeight: 64),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
       ),
       child: LayoutBuilder(
@@ -71,94 +50,30 @@ class TabletDashboardHeader extends ConsumerWidget {
                 const AppHamburgerButton(size: 48),
                 const SizedBox(width: 12),
               ],
-              // ─── Search Box (Flexible to prevent tablet portrait overflow) ───
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: isCompactTablet ? 180 : 300,
-                    minWidth: isCompactTablet ? 100 : 140,
-                  ),
-                  child: SizedBox(
-                    height: 48,
-                    child: TextField(
-                      onChanged: onSearchChanged,
-                      textAlignVertical: TextAlignVertical.center,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: AppColors.ink,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: true,
-                        fillColor: AppColors.surfaceMuted,
-                        hintText: isCompactTablet
-                            ? 'Cari...'
-                            : 'Cari pesanan, item, atau SKU...',
-                        hintStyle: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: AppColors.inkMuted,
-                          fontWeight: FontWeight.w400,
-                        ),
-                        prefixIcon: const Icon(
-                          Icons.search_rounded,
-                          size: 19,
-                          color: AppColors.inkMuted,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 10,
-                          horizontal: 8,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.border),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.border),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: AppColors.accent,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 12),
               const Expanded(
-                flex: 2,
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: DashboardCashRegisterChip(),
                 ),
               ),
-
               const SizedBox(width: 8),
-
-              // ─── Printer Status Pill (Honest Status & Link to Settings) ───
               InkWell(
                 onTap: () => context.push('/settings'),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 child: Container(
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 48,
                   ),
                   padding: EdgeInsets.symmetric(
-                    horizontal: isCompactTablet ? 8 : 10,
+                    horizontal: isCompactTablet ? 8 : 12,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
                     color: hasPrinter
-                        ? AppColors.accentSurface
+                        ? AppColors.infoSurface
                         : AppColors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                     border: hasPrinter
                         ? null
                         : Border.all(color: AppColors.border),
@@ -168,41 +83,38 @@ class TabletDashboardHeader extends ConsumerWidget {
                     children: [
                       Icon(
                         Icons.print_rounded,
-                        size: 14,
+                        size: 16,
                         color: hasPrinter
-                            ? AppColors.accent
-                            : AppColors.inkMuted,
+                            ? AppColors.onInfoSurface
+                            : AppColors.textSecondary,
                       ),
                       if (showPrinterLabel) ...[
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 6),
                         Text(
                           printerLabel,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: hasPrinter
-                                ? AppColors.accent
-                                : AppColors.inkMuted,
-                          ),
+                          style: (labelStyle ?? const TextStyle(fontSize: 12))
+                              .copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: hasPrinter
+                                    ? AppColors.onInfoSurface
+                                    : AppColors.textSecondary,
+                              ),
                         ),
                       ],
                     ],
                   ),
                 ),
               ),
-
               const SizedBox(width: 8),
-
-              // ─── Notifications Bell (Real Low Stock Count) ───
               InkWell(
                 onTap: () => context.push('/products'),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 child: Container(
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
                     color: AppColors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                     border: Border.all(color: AppColors.border),
                   ),
                   alignment: Alignment.center,
@@ -211,51 +123,23 @@ class TabletDashboardHeader extends ConsumerWidget {
                     children: [
                       const Icon(
                         Icons.notifications_none_rounded,
-                        size: 19,
-                        color: AppColors.ink,
+                        size: 20,
+                        color: AppColors.textPrimary,
                       ),
                       if (lowStockCount > 0)
                         Positioned(
                           top: -2,
                           right: -2,
                           child: Container(
-                            padding: const EdgeInsets.all(2),
+                            width: 8,
+                            height: 8,
                             decoration: const BoxDecoration(
-                              color: AppColors.unpaid,
+                              color: AppColors.error,
                               shape: BoxShape.circle,
-                            ),
-                            constraints: const BoxConstraints(
-                              minWidth: 8,
-                              minHeight: 8,
                             ),
                           ),
                         ),
                     ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              // ─── Profile Avatar Circle ───
-              InkWell(
-                onTap: () => context.push('/settings'),
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: const BoxDecoration(
-                    color: AppColors.accent,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    initials,
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
                   ),
                 ),
               ),

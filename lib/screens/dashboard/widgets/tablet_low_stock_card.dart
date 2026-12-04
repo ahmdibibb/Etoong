@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../utils/app_error_message.dart';
 import '../../../config/app_theme.dart';
 import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
+import '../../../utils/app_error_message.dart';
+import '../../../widgets/app_badge.dart';
 
-/// Low Stock Alert Card (Tablet Dashboard Style)
-/// Menampilkan produk aktif dengan stok pada/di bawah `min_stock`,
-/// tingkat urgensi restock, dan tombol cepat ke halaman inventori/produk.
+/// Kartu peringatan stok rendah pada dashboard tablet.
 class TabletLowStockCard extends ConsumerWidget {
   const TabletLowStockCard({super.key});
 
@@ -36,22 +34,12 @@ class TabletLowStockCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final productsAsync = ref.watch(productsProvider);
+    final textTheme = Theme.of(context).textTheme;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: productsAsync.when(
         loading: () => const SizedBox(
           height: 160,
@@ -67,9 +55,8 @@ class TabletLowStockCard extends ConsumerWidget {
           child: Center(
             child: Text(
               userMessage(err),
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                color: AppColors.inkMuted,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
           ),
@@ -78,13 +65,11 @@ class TabletLowStockCard extends ConsumerWidget {
           final lowStockProducts =
               products.where((product) => product.isLowStock).toList()
                 ..sort((a, b) => a.currentStock.compareTo(b.currentStock));
-
           final count = lowStockProducts.length;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ─── Header: Icon + Title + Status Badge ───
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,21 +77,18 @@ class TabletLowStockCard extends ConsumerWidget {
                   Expanded(
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.warning_amber_rounded,
-                          size: 22,
-                          color: AppColors.unpaid,
+                          size: 20,
+                          color: count > 0
+                              ? AppColors.error
+                              : AppColors.textSecondary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Peringatan Stok Rendah',
-                            style: GoogleFonts.inter(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
-                              letterSpacing: -0.2,
-                            ),
+                            style: textTheme.titleMedium,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -115,38 +97,20 @@ class TabletLowStockCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: count > 0
-                            ? AppColors.unpaidSurface
-                            : const Color(0xFFE8F5E9),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          count > 0 ? '$count Item Menipis' : 'Semua Stok Aman',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: count > 0
-                                ? AppColors.unpaid
-                                : const Color(0xFF2E7D32),
-                          ),
-                        ),
-                      ),
+                    child: AppBadge(
+                      label: count > 0
+                          ? '$count Item Menipis'
+                          : 'Semua Stok Aman',
+                      tone: count > 0
+                          ? AppBadgeTone.error
+                          : AppBadgeTone.success,
+                      compact: true,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-
-              // ─── Items List ───
-              if (lowStockProducts.isEmpty) ...[
+              if (lowStockProducts.isEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -155,37 +119,32 @@ class TabletLowStockCard extends ConsumerWidget {
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   ),
                   child: Column(
                     children: [
                       const Icon(
                         Icons.check_circle_rounded,
-                        color: Color(0xFF2E7D32),
+                        color: AppColors.success,
                         size: 32,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Semua Stok Bahan & Produk Aman',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
+                        style: textTheme.titleMedium,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Tidak ada produk aktif yang berada di bawah ambang batas stok minimum.',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.inter(
-                          fontSize: 11.5,
-                          color: AppColors.inkMuted,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ] else ...[
+                )
+              else
                 ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -203,38 +162,27 @@ class TabletLowStockCard extends ConsumerWidget {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.unpaidSurface.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(12),
+                        color: AppColors.errorSurface.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                         border: Border.all(
-                          color: AppColors.unpaid.withValues(alpha: 0.15),
+                          color: AppColors.error.withValues(alpha: 0.2),
                         ),
                       ),
                       child: Row(
                         children: [
-                          // Left Icon in White Box
                           Container(
                             width: 38,
                             height: 38,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x0A000000),
-                                  blurRadius: 4,
-                                  offset: Offset(0, 1),
-                                ),
-                              ],
+                            decoration: AppColors.cardDecoration(
+                              radius: AppTheme.radiusMd,
                             ),
                             child: Icon(
                               _getProductIcon(item),
                               size: 20,
-                              color: AppColors.unpaid,
+                              color: AppColors.onErrorSurface,
                             ),
                           ),
                           const SizedBox(width: 12),
-
-                          // Title & Minimum
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,27 +191,25 @@ class TabletLowStockCard extends ConsumerWidget {
                                   item.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.ink,
-                                  ),
+                                  style: (textTheme.bodyMedium ??
+                                          const TextStyle(fontSize: 13.5))
+                                      .copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                      ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Batas Minimum: ${item.minStock} ${item.unit}',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11.5,
-                                    color: AppColors.inkMuted,
-                                  ),
+                                  style: (textTheme.bodySmall ??
+                                          const TextStyle(fontSize: 12))
+                                      .copyWith(color: AppColors.textSecondary)
+                                      .tnum,
                                 ),
                               ],
                             ),
                           ),
-
                           const SizedBox(width: 8),
-
-                          // Sisa & Urgency Tag
                           Flexible(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -272,11 +218,13 @@ class TabletLowStockCard extends ConsumerWidget {
                                   'Sisa ${item.currentStock} ${item.unit}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.unpaid,
-                                  ),
+                                  style: (textTheme.bodyMedium ??
+                                          const TextStyle(fontSize: 13.5))
+                                      .copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.onErrorSurface,
+                                      )
+                                      .tnum,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
@@ -287,12 +235,11 @@ class TabletLowStockCard extends ConsumerWidget {
                                             : 'Mendekati Batas'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
+                                  style: textTheme.bodySmall?.copyWith(
                                     color: isCritical
-                                        ? AppColors.unpaid
-                                        : AppColors.inkMuted,
+                                        ? AppColors.onErrorSurface
+                                        : AppColors.textSecondary,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
@@ -303,56 +250,13 @@ class TabletLowStockCard extends ConsumerWidget {
                     );
                   },
                 ),
-              ],
               const SizedBox(height: 16),
-
-              // ─── Action Button: Perbarui Stok & PO Bahan ───
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => context.push('/products'),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceMuted,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.border.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.inventory_rounded,
-                              size: 17,
-                              color: AppColors.accent,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'Perbarui Stok & PO Bahan',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.accent,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/products'),
+                  icon: const Icon(Icons.inventory_rounded, size: 17),
+                  label: const Text('Perbarui Stok & PO Bahan'),
                 ),
               ),
             ],

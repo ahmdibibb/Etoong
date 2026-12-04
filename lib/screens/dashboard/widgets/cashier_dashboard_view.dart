@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
@@ -15,6 +14,8 @@ import '../../../providers/settings_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../widgets/app_badge.dart';
+import '../../../widgets/app_kpi_strip.dart';
 import '../../../widgets/app_page.dart';
 import 'dashboard_cash_register_status.dart';
 import 'transaction_detail_sheet.dart';
@@ -110,16 +111,12 @@ class _RegisterStatusCard extends ConsumerWidget {
         (status.mode == CashRegisterMode.open ||
             status.mode == CashRegisterMode.openByOther);
     final canOpenPos = canSell && status.mode != CashRegisterMode.openByOther;
+    final textTheme = Theme.of(context).textTheme;
 
-    final badgeColor = switch (status.mode) {
-      CashRegisterMode.open => AppColors.successSurface,
-      CashRegisterMode.openByOther => AppColors.warningSurface,
-      _ => AppColors.surfaceLight,
-    };
-    final badgeTextColor = switch (status.mode) {
-      CashRegisterMode.open => AppColors.onSuccessSurface,
-      CashRegisterMode.openByOther => AppColors.onWarningSurface,
-      _ => AppColors.textSecondary,
+    final badgeTone = switch (status.mode) {
+      CashRegisterMode.open => AppBadgeTone.success,
+      CashRegisterMode.openByOther => AppBadgeTone.warning,
+      _ => AppBadgeTone.neutral,
     };
 
     return _CardShell(
@@ -142,34 +139,13 @@ class _RegisterStatusCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   Flexible(
-                    child: Text(
-                      'Status Laci',
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
+                    child: Text('Status Laci', style: textTheme.titleMedium),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: badgeColor,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                ),
-                child: Text(
-                  dashboardCashRegisterLabel(status),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: badgeTextColor,
-                  ),
-                ),
+              AppBadge(
+                label: dashboardCashRegisterLabel(status),
+                tone: badgeTone,
               ),
             ],
           ),
@@ -177,8 +153,7 @@ class _RegisterStatusCard extends ConsumerWidget {
             const SizedBox(height: 6),
             Text(
               'Laci aktif: ${status.register!.name}',
-              style: const TextStyle(
-                fontSize: 13,
+              style: textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
               ),
             ),
@@ -190,7 +165,6 @@ class _RegisterStatusCard extends ConsumerWidget {
             children: [
               if (canOpenPos)
                 FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => GoRouter.maybeOf(context)?.go('/pos'),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -202,25 +176,32 @@ class _RegisterStatusCard extends ConsumerWidget {
                   ),
                 ),
               if (canOpenNow)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
+                if (canOpenPos)
+                  OutlinedButton(
+                    onPressed: () => showOpenCashier(context, ref),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.lock_open_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Flexible(child: Text('Buka Kasir')),
+                      ],
+                    ),
+                  )
+                else
+                  FilledButton(
+                    onPressed: () => showOpenCashier(context, ref),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.lock_open_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Flexible(child: Text('Buka Kasir')),
+                      ],
+                    ),
                   ),
-                  onPressed: () => showOpenCashier(context, ref),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lock_open_rounded, size: 18),
-                      SizedBox(width: 8),
-                      Flexible(child: Text('Buka Kasir')),
-                    ],
-                  ),
-                ),
               if (canCloseNow)
                 OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
                   onPressed: () => showCloseCashier(context, status.shift!),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -263,92 +244,26 @@ class _MySummaryRow extends StatelessWidget {
         : _filterMine(txList, currentUserId).length;
     final myTxCount = statsCount ?? filteredTxCount;
 
-    final salesCard = _CardShell(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Penjualan saya hari ini',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            todayStatsAsync.hasError
-                ? 'Tidak tersedia'
-                : mySalesToday == null
-                ? '—'
-                : formatCurrency(mySalesToday!),
-            style: GoogleFonts.inter(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            voidedCount > 0
-                ? 'Penjualan bersih · $voidedCount void hari ini'
-                : 'Penjualan bersih tanpa pajak',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-        ],
-      ),
-    );
-
-    final countCard = _CardShell(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Transaksi saya hari ini',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            myTxCount == null ? '—' : '$myTxCount transaksi',
-            style: GoogleFonts.inter(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Tercatat oleh akun Anda hari ini',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-        ],
-      ),
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 560) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: salesCard),
-              const SizedBox(width: 12),
-              Expanded(child: countCard),
-            ],
-          );
-        }
-        return Column(
-          children: [
-            salesCard,
-            const SizedBox(height: 12),
-            countCard,
-          ],
-        );
-      },
+    return AppKpiStrip(
+      useLargeValue: true,
+      items: [
+        AppKpiItem(
+          label: 'Penjualan saya hari ini',
+          value: todayStatsAsync.hasError
+              ? 'Tidak tersedia'
+              : mySalesToday == null
+              ? '—'
+              : formatCurrency(mySalesToday!),
+          subtitle: voidedCount > 0
+              ? 'Penjualan bersih · $voidedCount void hari ini'
+              : 'Penjualan bersih tanpa pajak',
+        ),
+        AppKpiItem(
+          label: 'Transaksi saya hari ini',
+          value: myTxCount == null ? '—' : '$myTxCount transaksi',
+          subtitle: 'Tercatat oleh akun Anda hari ini',
+        ),
+      ],
     );
   }
 }
@@ -364,6 +279,7 @@ class _MyTransactionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return _CardShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,16 +288,8 @@ class _MyTransactionsCard extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                'Transaksi saya hari ini',
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
+              Text('Transaksi saya hari ini', style: textTheme.titleMedium),
               TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () =>
                     GoRouter.maybeOf(context)?.push('/all-transactions'),
                 child: const Text('Lihat semua'),
@@ -398,17 +306,21 @@ class _MyTransactionsCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 userMessage(err),
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             data: (items) {
               final mine = _filterMine(items, currentUserId).take(8).toList();
               if (mine.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     'Belum ada transaksi saya hari ini.',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 );
               }
@@ -442,11 +354,7 @@ class _CardShell extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: child,
     );
   }

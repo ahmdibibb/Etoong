@@ -1,3 +1,3 @@
-literal_colors=960
-literal_radii=394
-legacy_tokens=135
+literal_colors=857
+literal_radii=340
+legacy_tokens=68

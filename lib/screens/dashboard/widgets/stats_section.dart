@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
+import '../../../providers/product_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../providers/transaction_provider.dart';
-import '../../../providers/product_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../widgets/app_badge.dart';
 import 'sales_void_note.dart';
 
 class StatsSection extends ConsumerWidget {
@@ -29,26 +30,15 @@ class StatsSection extends ConsumerWidget {
         : todayStatsAsync.hasError
         ? 'Tidak tersedia'
         : 'Hari ini';
+    final textTheme = Theme.of(context).textTheme;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x100F172A),
-            blurRadius: 16,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Label & Status Indicator
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -59,105 +49,69 @@ class StatsSection extends ConsumerWidget {
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       ),
                       alignment: Alignment.center,
                       child: const Icon(
                         Icons.account_balance_wallet_rounded,
                         size: 16,
-                        color: Color(0xFF1E293B),
+                        color: AppColors.primary,
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Penjualan Bersih Hari Ini',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF64748B),
-                        ),
+                        style: (textTheme.bodySmall ??
+                                const TextStyle(fontSize: 12))
+                            .copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3.5,
-                ),
-                decoration: BoxDecoration(
-                  color: todayStatsAsync.hasError
-                      ? const Color(0xFFF1F5F9)
-                      : const Color(0xFFDCFCE7),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: todayStatsAsync.hasError
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF16A34A),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: todayStatsAsync.hasError
-                            ? const Color(0xFF64748B)
-                            : const Color(0xFF15803D),
-                      ),
-                    ),
-                  ],
-                ),
+              AppBadge(
+                label: statusLabel,
+                showDot: true,
+                compact: true,
+                tone: todayStatsAsync.hasError || todayStatsAsync.isLoading
+                    ? AppBadgeTone.neutral
+                    : AppBadgeTone.success,
               ),
             ],
           ),
           const SizedBox(height: 12),
-
-          // Hero Revenue Figure
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               todayTotal == null ? '—' : formatCurrency(todayTotal),
-              style: GoogleFonts.inter(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF0F172A),
-                letterSpacing: -0.6,
-              ),
+              style: AppTextStyles.priceLg
+                  .copyWith(fontSize: 28, letterSpacing: -0.6)
+                  .tnum,
             ),
           ),
           const SizedBox(height: 4),
-          // Definisi angka dinyatakan eksplisit: pajak bukan pendapatan, jadi
-          // penerimaan bruto ditampilkan terpisah dari penjualan bersih.
+          // Pajak bukan pendapatan, jadi penerimaan bruto ditulis terpisah.
           Text(
             todayGross == null || todayTax == null
                 ? 'Penjualan bersih tanpa pajak'
                 : 'Penjualan bersih tanpa pajak · bruto '
                       '${formatCurrency(todayGross)} termasuk pajak '
                       '${formatCurrency(todayTax)}',
-            style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+            style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                .copyWith(color: AppColors.textSecondary)
+                .tnum,
           ),
           SalesVoidNote(stats: stats),
           const SizedBox(height: 14),
-
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const Divider(height: 1, thickness: 1),
           const SizedBox(height: 12),
-
-          // Secondary Supporting Stats & Direct POS Action
           LayoutBuilder(
             builder: (context, constraints) {
               final txWidget = Row(
@@ -166,7 +120,7 @@ class StatsSection extends ConsumerWidget {
                   const Icon(
                     Icons.receipt_long_rounded,
                     size: 16,
-                    color: Color(0xFF64748B),
+                    color: AppColors.textSecondary,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -178,19 +132,20 @@ class StatsSection extends ConsumerWidget {
                           txCount == null ? '—' : '$txCount Pesanan',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
+                          style: (textTheme.labelSmall ??
+                                  const TextStyle(fontSize: 12))
+                              .copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              )
+                              .tnum,
                         ),
-                        const Text(
+                        Text(
                           'Selesai Hari Ini',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFF94A3B8),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -205,7 +160,7 @@ class StatsSection extends ConsumerWidget {
                   const Icon(
                     Icons.inventory_2_rounded,
                     size: 16,
-                    color: Color(0xFF64748B),
+                    color: AppColors.textSecondary,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -217,19 +172,20 @@ class StatsSection extends ConsumerWidget {
                           productCount == null ? '—' : '$productCount Produk',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
+                          style: (textTheme.labelSmall ??
+                                  const TextStyle(fontSize: 12))
+                              .copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              )
+                              .tnum,
                         ),
-                        const Text(
+                        Text(
                           'Katalog Aktif',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFF94A3B8),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -240,10 +196,6 @@ class StatsSection extends ConsumerWidget {
 
               final posButton = canSell
                   ? FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        backgroundColor: const Color(0xFF0F172A),
-                      ),
                       onPressed: () => context.push('/pos'),
                       icon: const Icon(Icons.point_of_sale_rounded, size: 16),
                       label: const Text('Kasir'),

@@ -166,11 +166,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         (role == StoreRole.owner || role == StoreRole.manager) &&
         canWidget(ref, Perm.posSell);
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FB),
+      backgroundColor: AppColors.bg,
       // Tanpa tombol menu, akun yang belum punya produk tidak bisa membuka
       // Pengaturan atau Produk dari layar ini.
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF7F9FB),
+        backgroundColor: AppColors.bg,
         leading: appBarNavigationLead(context),
         automaticallyImplyLeading: false,
       ),
@@ -199,7 +199,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   const Icon(
                                     Icons.inventory_2_outlined,
                                     size: 64,
-                                    color: Color(0xFF4D3CDD),
+                                    color: AppColors.primary,
                                   ),
                                   const SizedBox(height: 20),
                                   Text(
@@ -265,7 +265,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   // ═════════════════════════════════════════════════════════════════════════════
   Widget _buildTabletScreen(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6FAFF),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -389,25 +389,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final headerBannerHeight = topPadding + 205.0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FB),
+      backgroundColor: AppColors.bg,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: RefreshIndicator(
-          color: Colors.white,
-          backgroundColor: const Color(0xFF0F172A),
+          color: AppColors.onPrimary,
+          backgroundColor: AppColors.primary,
           onRefresh: _refresh,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // ─── 1. Atmospheric Navy Banner (Scrolls with page & covers overscroll) ───
+                // ─── 1. Navy Header Backdrop (Scrolls with page & covers overscroll) ───
                 Positioned(
                   top: -400,
                   left: 0,
                   right: 0,
                   height: 400 + headerBannerHeight,
-                  child: Container(color: const Color(0xFF0F172A)),
+                  child: Container(color: AppColors.primary),
                 ),
 
                 // ─── 2. Content Column ───
@@ -425,10 +425,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           Expanded(
                             child: Row(
                               children: [
-                                const AppHamburgerButton(
+                                AppHamburgerButton(
                                   size: 48,
-                                  backgroundColor: Color(0x1FFFFFFF),
-                                  iconColor: Colors.white,
+                                  backgroundColor: AppColors.onPrimary
+                                      .withValues(alpha: 0.12),
+                                  iconColor: AppColors.onPrimary,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -443,7 +444,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                         style: GoogleFonts.inter(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w800,
-                                          color: Colors.white,
+                                          color: AppColors.onPrimary,
                                           letterSpacing: 0.8,
                                         ),
                                       ),
@@ -455,7 +456,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.inter(
                                           fontSize: 11,
-                                          color: const Color(0xFF94A3B8),
+                                          color: AppColors.onPrimary.withValues(
+                                            alpha: 0.78,
+                                          ),
                                           fontWeight: FontWeight.w400,
                                         ),
                                       ),
@@ -470,15 +473,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           // Avatar profil: jalan pintas ke drawer di ponsel.
                           InkWell(
                             onTap: () => openAppDrawer(context),
-                            borderRadius: BorderRadius.circular(22),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusFull,
+                            ),
                             child: Container(
                               width: 48,
                               height: 48,
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.15),
+                                color: AppColors.onPrimary.withValues(
+                                  alpha: 0.15,
+                                ),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.22),
+                                  color: AppColors.onPrimary.withValues(
+                                    alpha: 0.22,
+                                  ),
                                 ),
                               ),
                               alignment: Alignment.center,
@@ -488,7 +497,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   if (name.isEmpty) {
                                     return const Icon(
                                       Icons.person_outline_rounded,
-                                      color: Colors.white,
+                                      color: AppColors.onPrimary,
                                       size: 18,
                                     );
                                   }
@@ -497,7 +506,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                     style: GoogleFonts.inter(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                                      color: AppColors.onPrimary,
                                     ),
                                   );
                                 },
@@ -506,12 +515,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: AppColors.onPrimary,
                                   ),
                                 ),
                                 error: (_, _) => const Icon(
                                   Icons.person_outline_rounded,
-                                  color: Colors.white,
+                                  color: AppColors.onPrimary,
                                   size: 18,
                                 ),
                               ),
@@ -527,7 +536,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w400,
-                          color: const Color(0xFF94A3B8),
+                          color: AppColors.onPrimary.withValues(alpha: 0.78),
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -538,7 +547,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         style: GoogleFonts.inter(
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: AppColors.onPrimary,
                           letterSpacing: -0.4,
                         ),
                         maxLines: 1,
@@ -620,7 +629,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         child: Column(
@@ -630,19 +639,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x06000000),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
+                border: Border.all(color: AppColors.border, width: 1),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, size: 22, color: const Color(0xFF0F172A)),
+              child: Icon(icon, size: 22, color: AppColors.primary),
             ),
             const SizedBox(height: 8),
             FittedBox(
@@ -653,7 +655,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF334155),
+                  color: AppColors.textPrimary,
                 ),
               ),
             ),

@@ -19,6 +19,7 @@ import '../../../providers/stock_opname_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/responsive.dart';
+import '../../../widgets/app_badge.dart';
 import '../../../widgets/hamburger_button.dart';
 
 /// Beranda khusus peran Gudang (K49) dan fallback Staf lama:
@@ -290,8 +291,8 @@ class _CountTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: highlight ? AppColors.warningSurface : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: highlight ? AppColors.warningSurface : AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
           color: highlight ? AppColors.warning : AppColors.border,
         ),
@@ -314,7 +315,7 @@ class _CountTile extends StatelessWidget {
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: highlight ? AppColors.onWarningSurface : AppColors.textPrimary,
-            ),
+            ).tnum,
           ),
         ],
       ),
@@ -534,11 +535,7 @@ class _SectionShell extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -587,30 +584,16 @@ class _ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: trailingHighlight
-            ? AppColors.warningSurface
-            : AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        trailingText,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: trailingHighlight
-              ? AppColors.onWarningSurface
-              : AppColors.textPrimary,
-        ),
-      ),
+    final badge = AppBadge(
+      label: trailingText,
+      tone: trailingHighlight ? AppBadgeTone.warning : AppBadgeTone.neutral,
+      compact: true,
     );
     final stackBadge = MediaQuery.textScalerOf(context).scale(12) >= 12 * 1.3;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(

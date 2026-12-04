@@ -1,45 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../models/transaction.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
-import '../../../utils/date_range.dart';
-import 'transaction_detail_sheet.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/date_range.dart';
+import '../../../widgets/app_badge.dart';
+import 'transaction_detail_sheet.dart';
 
-/// Recent Transactions List Card (Tablet Dashboard Style)
-/// Menampilkan daftar transaksi terbaru dengan nomor invoice, badge metode bayar,
-/// waktu, jumlah item, total nominal, dan tombol cetak/lihat struk.
+/// Daftar transaksi terbaru pada dashboard tablet.
 class TabletRecentTransactionsCard extends ConsumerWidget {
   const TabletRecentTransactionsCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recentTxAsync = ref.watch(recentTransactionsProvider);
+    final textTheme = Theme.of(context).textTheme;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ─── Header: Icon + Title + Lihat Semua ───
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -48,19 +35,14 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
                   children: [
                     const Icon(
                       Icons.history_rounded,
-                      size: 22,
+                      size: 20,
                       color: AppColors.accent,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Transaksi Terbaru',
-                        style: GoogleFonts.inter(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                          letterSpacing: -0.2,
-                        ),
+                        style: textTheme.titleMedium,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -70,25 +52,11 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
               const SizedBox(width: 8),
               TextButton(
                 onPressed: () => context.push('/all-transactions'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
-                child: Text(
-                  'Lihat Semua',
-                  style: GoogleFonts.inter(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accent,
-                  ),
-                ),
+                child: const Text('Lihat Semua'),
               ),
             ],
           ),
-
           const SizedBox(height: 16),
-
-          // ─── Items List ───
           recentTxAsync.when(
             data: (transactions) {
               if (transactions.isEmpty) {
@@ -105,9 +73,8 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
                       const SizedBox(height: 8),
                       Text(
                         'Belum ada transaksi hari ini',
-                        style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          color: AppColors.inkMuted,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -116,7 +83,6 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
               }
 
               final displayList = transactions.take(4).toList();
-
               return Column(
                 children: displayList
                     .map((tx) => _buildTransactionItem(context, tx))
@@ -137,7 +103,9 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
               child: Center(
                 child: Text(
                   'Gagal memuat transaksi',
-                  style: GoogleFonts.inter(color: AppColors.inkMuted),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             ),
@@ -150,63 +118,47 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
   Widget _buildTransactionItem(BuildContext context, Transaction tx) {
     final methodLower = tx.paymentMethod.toLowerCase();
     final isQris = methodLower.contains('qris');
-
     final createdAtJakarta = DateRange.toJakarta(tx.createdAt);
     final timeStr = AppDateFormat.timeHm.format(createdAtJakarta);
     final itemCount = tx.items.fold<int>(0, (sum, item) => sum + item.quantity);
+    final textTheme = Theme.of(context).textTheme;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Left: Invoice & Time
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    Flexible(
-                      child: Text(
-                        tx.invoiceNumber,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                        ),
-                      ),
+                    Text(
+                      tx.invoiceNumber,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: (textTheme.bodyMedium ??
+                              const TextStyle(fontSize: 13))
+                          .copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          )
+                          .tnum,
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isQris
-                            ? const Color(0xFF9AECFE)
-                            : AppColors.accentSurface,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        tx.paymentMethod,
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: isQris
-                              ? const Color(0xFF006D7C)
-                              : AppColors.accent,
-                        ),
-                      ),
+                    AppBadge(
+                      label: tx.paymentMethod,
+                      tone: isQris ? AppBadgeTone.success : AppBadgeTone.info,
+                      compact: true,
                     ),
                   ],
                 ),
@@ -217,34 +169,30 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
                   children: [
                     Text(
                       '$timeStr WIB',
-                      style: GoogleFonts.inter(
-                        fontSize: 11.5,
-                        color: AppColors.inkMuted,
-                      ),
+                      style: (textTheme.bodySmall ??
+                              const TextStyle(fontSize: 12))
+                          .copyWith(color: AppColors.textSecondary)
+                          .tnum,
                     ),
                     Text(
                       '•',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: AppColors.inkMuted,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     Text(
                       itemCount > 0 ? '$itemCount Items' : 'Pesanan',
-                      style: GoogleFonts.inter(
-                        fontSize: 11.5,
-                        color: AppColors.inkMuted,
-                      ),
+                      style: (textTheme.bodySmall ??
+                              const TextStyle(fontSize: 12))
+                          .copyWith(color: AppColors.textSecondary)
+                          .tnum,
                     ),
                   ],
                 ),
               ],
             ),
           ),
-
           const SizedBox(width: 12),
-
-          // Right: Amount + Receipt Button
           Flexible(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -254,11 +202,13 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       formatCurrency(tx.totalAmount),
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.ink,
-                      ),
+                      style: (textTheme.bodyMedium ??
+                              const TextStyle(fontSize: 14))
+                          .copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          )
+                          .tnum,
                     ),
                   ),
                 ),
@@ -273,17 +223,8 @@ class TabletRecentTransactionsCard extends ConsumerWidget {
                   icon: Container(
                     width: 32,
                     height: 32,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x06000000),
-                          blurRadius: 4,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
+                    decoration: AppColors.cardDecoration(
+                      radius: AppTheme.radiusSm,
                     ),
                     alignment: Alignment.center,
                     child: const Icon(

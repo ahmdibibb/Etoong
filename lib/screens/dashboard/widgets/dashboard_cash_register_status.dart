@@ -37,7 +37,7 @@ class DashboardCashRegisterChip extends ConsumerWidget {
     final canSell = canWidget(ref, Perm.posSell);
     final linksToPos = canSell && status.mode != CashRegisterMode.openByOther;
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusFull),
       side: const BorderSide(color: AppColors.border),
     );
     return Material(
@@ -49,7 +49,7 @@ class DashboardCashRegisterChip extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -62,11 +62,13 @@ class DashboardCashRegisterChip extends ConsumerWidget {
                 Flexible(
                   child: Text(
                     dashboardCashRegisterLabel(status),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
+                    style: (Theme.of(context).textTheme.labelSmall ??
+                            const TextStyle(fontSize: 12))
+                        .copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        )
+                        .tnum,
                   ),
                 ),
               ],
@@ -92,7 +94,7 @@ class DashboardCloseRegisterButton extends ConsumerWidget {
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 48),
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
       ),
       onPressed: ref.watch(isOfflineProvider)
           ? null

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../features/cash_shift/models/open_shift_overview.dart';
 import '../../../features/cash_shift/providers/cash_shift_providers.dart';
@@ -204,7 +205,7 @@ class _OpenShiftsOverviewCardState
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: row.isStale ? colors.errorContainer : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

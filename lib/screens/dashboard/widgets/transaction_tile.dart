@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../../../config/app_constants.dart';
+import '../../../config/app_theme.dart';
 import '../../../models/transaction.dart';
 import '../../../utils/currency_formatter.dart';
-import '../../../config/app_constants.dart';
 import '../../../utils/date_format.dart';
+import '../../../widgets/app_badge.dart';
 
 class TransactionTile extends StatelessWidget {
   final Transaction transaction;
@@ -29,7 +31,6 @@ class TransactionTile extends StatelessWidget {
         methodLower.contains('mandiri') ||
         methodLower.contains('bca');
 
-    // Method Label
     final String statusLabel = isCash
         ? PaymentMethods.tunaiLabel
         : (isQris
@@ -42,24 +43,12 @@ class TransactionTile extends StatelessWidget {
                               transaction.paymentMethod,
                             ))));
 
-    // Method Badge Colors
-    final Color badgeBg = isCash
-        ? const Color(0xFFF1F5F9)
+    final AppBadgeTone badgeTone = isCash
+        ? AppBadgeTone.neutral
         : (isQris
-              ? const Color(0xFFDCFCE7)
-              : (isTransfer
-                    ? const Color(0xFFDBEAFE)
-                    : const Color(0xFFFEF3C7)));
+              ? AppBadgeTone.success
+              : (isTransfer ? AppBadgeTone.info : AppBadgeTone.warning));
 
-    final Color badgeText = isCash
-        ? const Color(0xFF334155)
-        : (isQris
-              ? const Color(0xFF15803D)
-              : (isTransfer
-                    ? const Color(0xFF1D4ED8)
-                    : const Color(0xFFB45309)));
-
-    // Dynamic Icon
     final IconData methodIcon = isCash
         ? Icons.payments_rounded
         : (isQris
@@ -68,10 +57,10 @@ class TransactionTile extends StatelessWidget {
                     ? Icons.account_balance_rounded
                     : Icons.credit_card_rounded));
 
-    // Calculate total items
     final int itemCount = transaction.items.isNotEmpty
         ? transaction.items.fold<int>(0, (sum, i) => sum + i.quantity)
         : 1;
+    final textTheme = Theme.of(context).textTheme;
 
     final invoice = Row(
       children: [
@@ -79,11 +68,11 @@ class TransactionTile extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(10),
+            color: AppColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           ),
           alignment: Alignment.center,
-          child: Icon(methodIcon, size: 18, color: const Color(0xFF334155)),
+          child: Icon(methodIcon, size: 18, color: AppColors.primary),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -92,23 +81,21 @@ class TransactionTile extends StatelessWidget {
             children: [
               Text(
                 transaction.invoiceNumber,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF0F172A),
-                  height: 1.2,
-                ),
+                style: (textTheme.bodyMedium ?? const TextStyle(fontSize: 13))
+                    .copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    )
+                    .tnum,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 3),
               Text(
                 '${AppDateFormat.timeHm.format(transaction.createdAt.toLocal())} WIB • $itemCount item',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w400,
-                  color: const Color(0xFF64748B),
-                ),
+                style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                    .copyWith(color: AppColors.textSecondary)
+                    .tnum,
               ),
               if (transaction.isVoided) ...[
                 const SizedBox(height: 4),
@@ -118,16 +105,17 @@ class TransactionTile extends StatelessWidget {
                     const Icon(
                       Icons.cancel_outlined,
                       size: 12,
-                      color: Color(0xFFB91C1C),
+                      color: AppColors.onErrorSurface,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Dibatalkan',
-                      style: GoogleFonts.inter(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFFB91C1C),
-                      ),
+                      style: (textTheme.labelSmall ??
+                              const TextStyle(fontSize: 11))
+                          .copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.onErrorSurface,
+                          ),
                     ),
                   ],
                 ),
@@ -143,33 +131,20 @@ class TransactionTile extends StatelessWidget {
       children: [
         Text(
           formatCurrency(transaction.totalAmount),
-          style: GoogleFonts.inter(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: transaction.isVoided
-                ? const Color(0xFF94A3B8)
-                : const Color(0xFF0F172A),
-            decoration: transaction.isVoided
-                ? TextDecoration.lineThrough
-                : null,
-          ),
+          style: (textTheme.bodyMedium ?? const TextStyle(fontSize: 13.5))
+              .copyWith(
+                fontWeight: FontWeight.w700,
+                color: transaction.isVoided
+                    ? AppColors.textSecondary
+                    : AppColors.textPrimary,
+                decoration: transaction.isVoided
+                    ? TextDecoration.lineThrough
+                    : null,
+              )
+              .tnum,
         ),
         const SizedBox(height: 3),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-          decoration: BoxDecoration(
-            color: badgeBg,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            statusLabel,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: badgeText,
-            ),
-          ),
-        ),
+        AppBadge(label: statusLabel, tone: badgeTone, compact: true),
       ],
     );
 
@@ -199,21 +174,10 @@ class TransactionTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x05000000),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
+        decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
         child: content,
       ),
     );

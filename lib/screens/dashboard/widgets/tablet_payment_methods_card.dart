@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
+import '../../../widgets/app_badge.dart';
 
-/// Payment Methods Distribution Breakdown (Tablet Dashboard Style)
-/// Menampilkan perbandingan penerimaan kas berdasarkan metode pembayaran hari ini
-/// (Tunai, QRIS, Transfer/Debit) dengan progress bar proporsional.
+/// Distribusi metode pembayaran hari ini pada dashboard tablet.
 class TabletPaymentMethodsCard extends ConsumerWidget {
   const TabletPaymentMethodsCard({super.key});
 
@@ -19,20 +17,9 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: recentTxAsync.when(
-        data: (transactions) => _buildContent(transactions),
+        data: (transactions) => _buildContent(context, transactions),
         loading: () => const SizedBox(
           height: 180,
           child: Center(
@@ -47,7 +34,9 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
           child: Center(
             child: Text(
               'Gagal memuat metode pembayaran',
-              style: GoogleFonts.inter(color: AppColors.inkMuted),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -55,7 +44,7 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildContent(List<dynamic> transactions) {
+  Widget _buildContent(BuildContext context, List<dynamic> transactions) {
     int cashTotal = 0;
     int qrisTotal = 0;
     int transferTotal = 0;
@@ -76,11 +65,11 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
     final cashPct = total > 0 ? (cashTotal / total * 100).round() : 0;
     final qrisPct = total > 0 ? (qrisTotal / total * 100).round() : 0;
     final transferPct = total > 0 ? (100 - cashPct - qrisPct).clamp(0, 100) : 0;
+    final textTheme = Theme.of(context).textTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ─── Header: Title & Total Count ───
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,79 +80,58 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
                 children: [
                   Text(
                     'Metode Pembayaran Hari Ini',
-                    style: GoogleFonts.inter(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
-                      letterSpacing: -0.2,
-                    ),
+                    style: textTheme.titleMedium,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'Distribusi penerimaan berdasarkan kas masuk',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.inkMuted,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.accentSurface,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                'Total ${transactions.length} Transaksi',
-                style: GoogleFonts.inter(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.accent,
-                ),
-              ),
+            AppBadge(
+              label: 'Total ${transactions.length} Transaksi',
+              tone: AppBadgeTone.info,
             ),
           ],
         ),
-
         const SizedBox(height: 20),
-
-        // ─── Items List ───
         _buildMethodBar(
+          context,
           title: 'Tunai (Cash)',
           amount: formatCurrency(cashTotal),
           percentage: cashPct,
           dotColor: AppColors.accent,
           barColor: AppColors.accent,
         ),
-
         const SizedBox(height: 14),
-
         _buildMethodBar(
+          context,
           title: 'QRIS Dinamis',
           amount: formatCurrency(qrisTotal),
           percentage: qrisPct,
-          dotColor: AppColors.accentLight,
-          barColor: AppColors.accentLight,
+          dotColor: AppColors.primarySoft,
+          barColor: AppColors.primarySoft,
         ),
-
         const SizedBox(height: 14),
-
         _buildMethodBar(
+          context,
           title: 'Transfer Bank & Kartu Debit',
           amount: formatCurrency(transferTotal),
           percentage: transferPct,
-          dotColor: AppColors.accentMuted,
-          barColor: const Color(0xFFBEC8CE),
+          dotColor: AppColors.textSecondary,
+          barColor: AppColors.textSecondary,
         ),
       ],
     );
   }
 
-  Widget _buildMethodBar({
+  Widget _buildMethodBar(
+    BuildContext context, {
     required String title,
     required String amount,
     required int percentage,
@@ -171,6 +139,7 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
     required Color barColor,
   }) {
     final progress = (percentage / 100.0).clamp(0.0, 1.0);
+    final textTheme = Theme.of(context).textTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,11 +162,12 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
-                      ),
+                      style: (textTheme.bodyMedium ??
+                              const TextStyle(fontSize: 13))
+                          .copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -210,35 +180,31 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
               children: [
                 Text(
                   amount,
-                  style: GoogleFonts.inter(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.inkMuted,
-                  ),
+                  style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                      .copyWith(color: AppColors.textSecondary)
+                      .tnum,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   '$percentage%',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
+                  style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                      .copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      )
+                      .tnum,
                 ),
               ],
             ),
           ],
         ),
-
         const SizedBox(height: 6),
-
-        // Progress Track
         Container(
           height: 8,
           width: double.infinity,
           decoration: BoxDecoration(
             color: AppColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
           ),
           child: FractionallySizedBox(
             alignment: Alignment.centerLeft,
@@ -246,7 +212,7 @@ class TabletPaymentMethodsCard extends ConsumerWidget {
             child: Container(
               decoration: BoxDecoration(
                 color: barColor,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
               ),
             ),
           ),
