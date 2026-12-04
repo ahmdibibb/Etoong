@@ -37,27 +37,19 @@ class PurchaseListScreen extends ConsumerWidget {
     return AppPage(
       title: 'Pembelian',
       scrollable: false,
+      onRefresh: () => ref.read(purchaseInvoicesProvider.notifier).refresh(),
       actions: [
         Tooltip(
           message: 'Pemasok',
           child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => _openSuppliers(context),
             icon: const Icon(Icons.local_shipping_outlined, size: 18),
             label: const Text('Pemasok'),
           ),
         ),
-        IconButton(
-          tooltip: 'Muat ulang',
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-          icon: const Icon(Icons.refresh),
-          onPressed: () =>
-              ref.read(purchaseInvoicesProvider.notifier).refresh(),
-        ),
         if (canManage)
           FilledButton.icon(
             key: const Key('purchase-create-button'),
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => context.push('/purchasing/create'),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Faktur Baru'),
@@ -159,7 +151,7 @@ class _InvoiceCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
@@ -170,7 +162,7 @@ class _InvoiceCard extends StatelessWidget {
         ],
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         onTap: () => context.push('/purchasing/${invoice.id}'),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -198,7 +190,7 @@ class _InvoiceCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                     ),
                     child: Text(
                       invoice.statusLabel,

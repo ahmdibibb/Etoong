@@ -7,8 +7,6 @@ import '../../../models/store_member.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/rbac_provider.dart';
 import '../../../utils/app_error_message.dart';
-import '../../../utils/responsive.dart';
-import '../../../widgets/app_bar_navigation_lead.dart';
 import '../../../widgets/app_page.dart';
 
 /// Kelola akses staf: menetapkan peran anggota toko.
@@ -80,124 +78,92 @@ class ManageAccessScreen extends ConsumerWidget {
       context: context,
       builder: (context) => _MemberDialog(actorRole: myRole),
     );
-    final refresh = IconButton(
-      tooltip: 'Muat ulang',
-      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-      icon: const Icon(Icons.refresh),
-      onPressed: () => ref.read(storeMembersProvider.notifier).refresh(),
+    final body = Column(
+      children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.accentSurface,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.shield_outlined,
+                size: 18,
+                color: AppColors.accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  canManage
+                      ? 'Peran Anda: ${StoreRole.labelOf(myRole)}. '
+                            'Perubahan peran berlaku seketika di server.'
+                      : 'Anda tidak memiliki izin mengelola akses staf.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: membersAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(userMessage(error)),
+              ),
+            ),
+            data: (members) {
+              if (members.isEmpty) {
+                return const Center(
+                  child: Text('Belum ada anggota terdaftar'),
+                );
+              }
+              return ListView.separated(
+                padding: EdgeInsets.only(top: 8, bottom: embedded ? 24 : 96),
+                itemCount: members.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => _MemberTile(
+                  member: members[index],
+                  canManage: canManage,
+                  actorRole: myRole,
+                  actorUserId: myUserId,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
 
-    final page = Scaffold(
-      appBar: AppBar(
-        leading: appBarNavigationLead(context),
-        automaticallyImplyLeading: false,
-        title: const Text('Akun Email'),
-        actions: [refresh],
-      ),
-      floatingActionButton: canManage
+    return AppPage(
+      title: 'Akun Email',
+      embedded: embedded,
+      scrollable: false,
+      onRefresh: () => ref.read(storeMembersProvider.notifier).refresh(),
+      floatingActionButton: !embedded && canManage
           ? FloatingActionButton.extended(
               onPressed: addMember,
               icon: const Icon(Icons.person_add_alt),
               label: const Text('Tambah Anggota'),
             )
           : null,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: context.isTablet
-                  ? AppTheme.kMaxPageWidth
-                  : double.infinity,
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: double.infinity,
-                  margin: embedded
-                      ? const EdgeInsets.only(bottom: 8)
-                      : const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentSurface,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.shield_outlined,
-                        size: 18,
-                        color: AppColors.accent,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          canManage
-                              ? 'Peran Anda: ${StoreRole.labelOf(myRole)}. '
-                                    'Perubahan peran berlaku seketika di server.'
-                              : 'Anda tidak memiliki izin mengelola akses staf.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: membersAsync.when(
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(userMessage(error)),
-                      ),
-                    ),
-                    data: (members) {
-                      if (members.isEmpty) {
-                        return const Center(
-                          child: Text('Belum ada anggota terdaftar'),
-                        );
-                      }
-                      return ListView.separated(
-                        padding: embedded
-                            ? const EdgeInsets.only(top: 8, bottom: 24)
-                            : const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                        itemCount: members.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) => _MemberTile(
-                          member: members[index],
-                          canManage: canManage,
-                          actorRole: myRole,
-                          actorUserId: myUserId,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    if (!embedded) return page;
-    return AppPage(
-      title: 'Akun Email',
-      embedded: true,
-      scrollable: false,
       actions: [
-        refresh,
-        if (canManage)
+        if (embedded && canManage)
           FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: addMember,
             icon: const Icon(Icons.person_add_alt),
             label: const Text('Tambah Anggota'),
           ),
       ],
-      child: page.body!,
+      child: body,
     );
   }
 }
@@ -248,7 +214,7 @@ class _MemberTile extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppColors.border),
         color: member.isActive ? AppColors.surface : AppColors.surfaceLight,
       ),
@@ -374,7 +340,7 @@ class _MemberTile extends ConsumerWidget {
                 color: isOwner
                     ? AppColors.accentSurface
                     : AppColors.surfaceLight,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
               ),
               child: Text(
                 StoreRole.labelOf(member.role),

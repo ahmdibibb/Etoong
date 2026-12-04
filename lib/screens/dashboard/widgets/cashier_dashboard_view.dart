@@ -15,8 +15,7 @@ import '../../../providers/settings_provider.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
-import '../../../utils/responsive.dart';
-import '../../../widgets/hamburger_button.dart';
+import '../../../widgets/app_page.dart';
 import 'dashboard_cash_register_status.dart';
 import 'transaction_detail_sheet.dart';
 import 'transaction_tile.dart';
@@ -43,129 +42,45 @@ class CashierDashboardView extends ConsumerWidget {
     final canSell = canWidget(ref, Perm.posSell);
     final canOpen = canWidget(ref, Perm.shiftOpen);
     final canClose = canWidget(ref, Perm.shiftClose);
-    final isTablet = context.isTablet;
-
-    final stats = todayStatsAsync.asData?.value;
-    final mySalesToday = (stats?['total'] as num?)?.toInt();
-    final voidedCount = (stats?['voidedCount'] as num?)?.toInt() ?? 0;
-
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: onRefresh,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: isTablet ? AppTheme.kMaxPageWidth : double.infinity,
-              ),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  isTablet ? 24 : 16,
-                  20,
-                  isTablet ? 24 : 16,
-                  32,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _HeaderBar(
-                      storeName: storeName,
-                      userName: userName,
-                      onRefresh: offline ? null : () => onRefresh(),
-                    ),
-                    const SizedBox(height: 16),
-                    _RegisterStatusCard(
-                      status: registerStatus,
-                      offline: offline,
-                      canSell: canSell,
-                      canOpen: canOpen,
-                      canClose: canClose,
-                    ),
-                    const SizedBox(height: 16),
-                    _MySummaryRow(
-                      todayStatsAsync: todayStatsAsync,
-                      recentTxAsync: recentTxAsync,
-                      currentUserId: currentUserId,
-                      mySalesToday: mySalesToday,
-                      voidedCount: voidedCount,
-                    ),
-                    const SizedBox(height: 16),
-                    _MyTransactionsCard(
-                      recentTxAsync: recentTxAsync,
-                      currentUserId: currentUserId,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderBar extends StatelessWidget {
-  const _HeaderBar({
-    required this.storeName,
-    required this.userName,
-    required this.onRefresh,
-  });
-
-  final String storeName;
-  final String userName;
-  final VoidCallback? onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
     final subtitle = [
       if (storeName.trim().isNotEmpty) storeName.trim(),
       if (userName.isNotEmpty) userName,
     ].join(' · ');
 
-    return Row(
-      children: [
-        if (!context.isTablet) ...[
-          const AppHamburgerButton(size: 48),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Beranda Kasir',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: context.isTablet ? 22 : 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (subtitle.isNotEmpty)
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-            ],
+    final stats = todayStatsAsync.asData?.value;
+    final mySalesToday = (stats?['total'] as num?)?.toInt();
+    final voidedCount = (stats?['voidedCount'] as num?)?.toInt() ?? 0;
+
+    return AppPage(
+      title: 'Beranda Kasir',
+      subtitle: subtitle.isEmpty ? null : subtitle,
+      onRefresh: onRefresh,
+      refreshEnabled: !offline,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _RegisterStatusCard(
+            status: registerStatus,
+            offline: offline,
+            canSell: canSell,
+            canOpen: canOpen,
+            canClose: canClose,
           ),
-        ),
-        IconButton(
-          tooltip: 'Muat ulang',
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: onRefresh,
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      ],
+          const SizedBox(height: 16),
+          _MySummaryRow(
+            todayStatsAsync: todayStatsAsync,
+            recentTxAsync: recentTxAsync,
+            currentUserId: currentUserId,
+            mySalesToday: mySalesToday,
+            voidedCount: voidedCount,
+          ),
+          const SizedBox(height: 16),
+          _MyTransactionsCard(
+            recentTxAsync: recentTxAsync,
+            currentUserId: currentUserId,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -202,7 +117,7 @@ class _RegisterStatusCard extends ConsumerWidget {
       _ => AppColors.surfaceLight,
     };
     final badgeTextColor = switch (status.mode) {
-      CashRegisterMode.open => const Color(0xFF15803D),
+      CashRegisterMode.open => AppColors.onSuccessSurface,
       CashRegisterMode.openByOther => AppColors.onWarningSurface,
       _ => AppColors.textSecondary,
     };
@@ -245,7 +160,7 @@ class _RegisterStatusCard extends ConsumerWidget {
                 ),
                 decoration: BoxDecoration(
                   color: badgeColor,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 ),
                 child: Text(
                   dashboardCashRegisterLabel(status),
@@ -529,7 +444,7 @@ class _CardShell extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
       ),
       child: child,

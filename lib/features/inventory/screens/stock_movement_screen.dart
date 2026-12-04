@@ -49,17 +49,11 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
     return AppPage(
       title: 'Mutasi Stok',
       scrollable: false,
+      onRefresh: () async => ref.invalidate(stockMovementsProvider),
       actions: [
-        IconButton(
-          tooltip: 'Muat ulang',
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-          icon: const Icon(Icons.refresh),
-          onPressed: () => ref.invalidate(stockMovementsProvider),
-        ),
         if (canWidget(ref, Perm.inventoryAdjust))
           FilledButton.icon(
             key: const Key('movement-adjust-button'),
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => _openAdjustmentSheet(context, products),
             icon: const Icon(Icons.tune, size: 18),
             label: const Text('Koreksi Stok'),
@@ -292,7 +286,7 @@ class _MovementTile extends StatelessWidget {
       margin: EdgeInsets.zero,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
@@ -305,7 +299,7 @@ class _MovementTile extends StatelessWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: Icon(
                 inbound ? Icons.south_west : Icons.north_east,

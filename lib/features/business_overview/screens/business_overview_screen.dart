@@ -134,15 +134,8 @@ class _BusinessOverviewScreenState
 
     return AppPage(
       title: 'Ringkasan Usaha',
-      actions: [
-        IconButton(
-          tooltip: 'Muat ulang',
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-          icon: const Icon(Icons.refresh_rounded),
-          onPressed: offline ? null : _refresh,
-        ),
-      ],
       onRefresh: _refresh,
+      refreshEnabled: !offline,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -334,7 +327,7 @@ class _OfflineNotice extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.warningSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppColors.warning),
       ),
       child: const Row(
@@ -420,7 +413,7 @@ class _SectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
@@ -529,7 +522,7 @@ class _KpiCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: item.highlightWarning ? AppColors.warningSurface : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(
           color: item.highlightWarning ? AppColors.warning : AppColors.border,
         ),

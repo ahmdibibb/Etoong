@@ -258,16 +258,8 @@ class ActivityLogScreen extends ConsumerWidget {
           ? 'Hanya cabang ini'
           : 'Semua cabang yang diizinkan',
       scrollable: false,
-      actions: [
-        SizedBox.square(
-          dimension: 48,
-          child: IconButton(
-            tooltip: 'Muat ulang',
-            onPressed: offline ? null : refresh,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ),
-      ],
+      onRefresh: refresh,
+      refreshEnabled: !offline,
       child: context.isTablet
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -515,7 +507,7 @@ class _TabletFilterSidebar extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
@@ -612,7 +604,7 @@ class _HpFilterBar extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
@@ -697,13 +689,13 @@ class _GroupToggleButton extends StatelessWidget {
       child: Material(
         color: selected ? AppColors.accentSurface : Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           side: BorderSide(
             color: selected ? AppColors.accent : AppColors.border,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
@@ -769,7 +761,7 @@ class _ActivityLogRow extends StatelessWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: AppColors.accentSurface,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               alignment: Alignment.center,
               child: Icon(
@@ -809,7 +801,7 @@ class _ActivityLogRow extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.warningSurface,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     child: Text(
                       'PIN bawaan',

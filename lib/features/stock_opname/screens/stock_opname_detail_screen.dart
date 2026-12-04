@@ -15,7 +15,7 @@ import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
 import '../../../utils/date_format.dart';
 import '../../../utils/outlet_change_notice.dart';
-import '../../../utils/responsive.dart';
+import '../../../widgets/app_page.dart';
 
 /// Layar hitung stok opname.
 ///
@@ -57,92 +57,68 @@ class _StockOpnameDetailScreenState
     final canCount = canWidget(ref, Perm.opnameCount);
     final canReview = canWidget(ref, Perm.opnameReview);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Hitung Stok Opname'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              ref.invalidate(
-                stockOpnameSessionDetailProvider(widget.sessionId),
-              );
-              ref.invalidate(stockOpnameItemsProvider(widget.sessionId));
-            },
+    final canPop =
+        GoRouter.maybeOf(context)?.canPop() ?? Navigator.of(context).canPop();
+
+    return AppPage(
+      title: 'Hitung Stok Opname',
+      scrollable: false,
+      leading: canPop ? const BackButton() : null,
+      onRefresh: () async {
+        ref.invalidate(stockOpnameSessionDetailProvider(widget.sessionId));
+        ref.invalidate(stockOpnameItemsProvider(widget.sessionId));
+      },
+      child: sessionAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(userMessage(error)),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: sessionAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(userMessage(error)),
-            ),
-          ),
-          data: (session) => Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: context.isTablet
-                    ? AppTheme.kMaxPageWidth
-                    : double.infinity,
+        ),
+        data: (session) => Column(
+          children: [
+            _buildHeader(session, summaryAsync),
+            if (session.canStart)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: canCount ? () => _startSession(session) : null,
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('Mulai Hitung'),
+                  ),
+                ),
               ),
-              child: Column(
-                children: [
-                  _buildHeader(session, summaryAsync),
-                  if (session.canStart)
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: canCount
-                              ? () => _startSession(session)
-                              : null,
-                          icon: const Icon(Icons.play_arrow),
-                          label: const Text('Mulai Hitung'),
+            if (session.canCount && canCount) ...[
+              _buildSearchAndFilter(),
+              Expanded(
+                child: itemsAsync.when(
+                  data: (items) => items.isEmpty
+                      ? const Center(
+                          child: Text('Tidak ada produk untuk dihitung'),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          itemCount: items.length,
+                          itemBuilder: (context, index) =>
+                              _buildItemCard(session, items[index]),
                         ),
-                      ),
-                    ),
-                  if (session.canCount && canCount) ...[
-                    _buildSearchAndFilter(),
-                    Expanded(
-                      child: itemsAsync.when(
-                        data: (items) => items.isEmpty
-                            ? const Center(
-                                child: Text('Tidak ada produk untuk dihitung'),
-                              )
-                            : ListView.builder(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  0,
-                                  16,
-                                  16,
-                                ),
-                                itemCount: items.length,
-                                itemBuilder: (context, index) =>
-                                    _buildItemCard(session, items[index]),
-                              ),
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (error, _) =>
-                            Center(child: Text(userMessage(error))),
-                      ),
-                    ),
-                    if (canReview) _buildSubmitBar(session, summaryAsync),
-                  ] else
-                    Expanded(
-                      child: _buildReadOnlyState(
-                        session,
-                        deniedCounting: session.canCount,
-                      ),
-                    ),
-                ],
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => Center(child: Text(userMessage(error))),
+                ),
               ),
-            ),
-          ),
+              if (canReview) _buildSubmitBar(session, summaryAsync),
+            ] else
+              Expanded(
+                child: _buildReadOnlyState(
+                  session,
+                  deniedCounting: session.canCount,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -247,7 +223,7 @@ class _StockOpnameDetailScreenState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
       ),
       child: Text(
         session.statusLabel,
@@ -262,7 +238,7 @@ class _StockOpnameDetailScreenState
 
   Widget _buildSearchAndFilter() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
       child: Column(
         children: [
           TextField(
@@ -270,7 +246,7 @@ class _StockOpnameDetailScreenState
               hintText: 'Cari produk...',
               prefixIcon: const Icon(Icons.search),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               ),
               isDense: true,
             ),
@@ -318,7 +294,7 @@ class _StockOpnameDetailScreenState
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
@@ -422,7 +398,7 @@ class _StockOpnameDetailScreenState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       ),
       child: Text(
         'Selisih ${item.discrepancyLabel}',

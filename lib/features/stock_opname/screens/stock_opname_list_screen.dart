@@ -50,19 +50,11 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
     return AppPage(
       title: 'Stok Opname',
       scrollable: false,
+      onRefresh: () => ref.read(stockOpnameSessionsProvider.notifier).refresh(),
       actions: [
-        IconButton(
-          tooltip: 'Muat ulang',
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-          icon: const Icon(Icons.refresh),
-          onPressed: () {
-            ref.read(stockOpnameSessionsProvider.notifier).refresh();
-          },
-        ),
         if (canCount)
           FilledButton.icon(
             key: const Key('opname-create-button'),
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: _createNewSession,
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Sesi Baru'),
@@ -180,7 +172,7 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
@@ -194,7 +186,7 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
         onTap: () {
           context.push('/stock-opname/${session.id}');
         },
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -265,7 +257,7 @@ class _StockOpnameListScreenState extends ConsumerState<StockOpnameListScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
