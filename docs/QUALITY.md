@@ -3200,3 +3200,15 @@ Verifikasi kode lokal: `create-employee` hanya membuat karyawan di `store_id`. P
 | `npm --prefix supabase/tests run test:pglite` | Exit 0, 675/675 |
 | `npm --prefix supabase/tests run smoke:fresh` | Exit 0, snapshot shift, penjualan, saved order, stok, dan ledger lulus |
 | `git diff --check` | Exit 0 |
+
+#### Build 10
+
+HEAD sumber `92c242b446dfbe609861d9df22d7455c50fa766e`. Build release `--split-per-abi --build-number=10` exit 0; sertifikat SHA-256 ketiga APK `001dd61d86fc207ad316ba0e60e69a524e4d8a0f1ac26ee6142be4e3469ed92e`.
+
+| ABI | versionCode | SHA-256 APK |
+|---|---:|---|
+| `arm64-v8a` | 2010 | `60d6f5ee1929d451dd0fe8c64362d0e5323b2d54a40f97b4684c62411a51b1e0` |
+| `armeabi-v7a` | 1010 | `f038be1bc59f08cca4aac6a55bb908dc8e9ffb2fafd275156c0446b6b765f090` |
+| `x86_64` | 4010 | `903d1395b13decd3081e6d842dfb29c5477168f112624a97ea8671f11dd82d11` |
+
+Selisih waktu emulator 3 detik. `adb install -r` dan `dumpsys package` exit 0 di Xiaomi (`2010`) dan `emulator-5554` (`4010`). UAT belum.
