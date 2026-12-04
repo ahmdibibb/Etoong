@@ -122,7 +122,7 @@ class _StockOpnameReviewScreenState
                                     ? 'Tidak ada selisih pada sesi ini'
                                     : 'Belum ada item dihitung',
                                 style: const TextStyle(
-                                  color: AppColors.textMuted,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ),
@@ -283,7 +283,7 @@ class _StockOpnameReviewScreenState
                       item.varianceReason!,
                       style: const TextStyle(
                         fontSize: 11,
-                        color: AppColors.textMuted,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ),
@@ -306,7 +306,7 @@ class _StockOpnameReviewScreenState
                   CurrencyFormatter.format(item.varianceValue!),
                   style: const TextStyle(
                     fontSize: 11,
-                    color: AppColors.textMuted,
+                    color: AppColors.textSecondary,
                   ),
                 ),
             ],

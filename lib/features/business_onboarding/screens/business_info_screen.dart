@@ -155,7 +155,7 @@ class _BusinessInfoScreenState extends ConsumerState<BusinessInfoScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(onboardingErrorMessage(error)),
-          backgroundColor: AppTheme.error,
+          backgroundColor: AppColors.error,
         ),
       );
     }
@@ -450,7 +450,7 @@ class _PickerField extends StatelessWidget {
               ? Theme.of(context).textTheme.bodyLarge
               : Theme.of(
                   context,
-                ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+                ).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
         ),
       ),
     );

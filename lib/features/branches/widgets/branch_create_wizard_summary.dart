@@ -137,7 +137,7 @@ class _ResultRow extends StatelessWidget {
             child: Text(
               status,
               style: failed
-                  ? const TextStyle(color: AppColors.errorText)
+                  ? const TextStyle(color: AppColors.onErrorSurface)
                   : null,
             ),
           ),

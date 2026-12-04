@@ -189,7 +189,7 @@ class TeamMemberTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.warningOn,
+                        color: AppColors.onWarningSurface,
                       ),
                     ),
                     if (canManage && member.hasAccount)
@@ -263,7 +263,7 @@ class _StatusChip extends StatelessWidget {
         ? const Color(0xFF15803D)
         : (inactive ? AppColors.primarySoft : AppColors.primary);
     final background = active
-        ? AppColors.successDim
+        ? AppColors.successSurface
         : (inactive
               ? AppColors.surfaceLight
               : AppColors.primary.withValues(alpha: 0.12));
@@ -305,7 +305,7 @@ class _RoleChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.accentContainer,
+        color: AppColors.accentSurface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(

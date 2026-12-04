@@ -220,9 +220,9 @@ class _ProductTile extends StatelessWidget {
 
     if (rank == 1) {
       rankBg = AppColors.warningSurface;
-      rankTextColor = AppColors.warningOn;
+      rankTextColor = AppColors.onWarningSurface;
     } else if (rank == 2) {
-      rankBg = AppColors.accentContainer;
+      rankBg = AppColors.accentSurface;
       rankTextColor = AppColors.accent;
     } else if (rank == 3) {
       rankBg = AppColors.accentSurface;

@@ -86,14 +86,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         builder: (context, setDialogState) {
           return AlertDialog(
             scrollable: true,
-            backgroundColor: AppTheme.surface,
+            backgroundColor: AppColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
             title: Text(
               'Lupa Kata Sandi?',
               style: GoogleFonts.inter(
-                color: AppTheme.textPrimary,
+                color: AppColors.textPrimary,
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
               ),
@@ -105,7 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Text(
                   'Masukkan email Anda untuk menerima tautan pemulihan kata sandi.',
                   style: GoogleFonts.inter(
-                    color: AppTheme.textSecondary,
+                    color: AppColors.textSecondary,
                     fontSize: 13,
                   ),
                 ),
@@ -131,7 +131,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onPressed: isResetLoading ? null : () => Navigator.pop(ctx),
                 child: Text(
                   'Batal',
-                  style: GoogleFonts.inter(color: AppTheme.textMuted),
+                  style: GoogleFonts.inter(color: AppColors.textSecondary),
                 ),
               ),
               ElevatedButton(
@@ -161,7 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               content: Text(
                                 'Tautan reset kata sandi telah dikirim ke email Anda!',
                               ),
-                              backgroundColor: AppTheme.success,
+                              backgroundColor: AppColors.success,
                             ),
                           );
                         } catch (e) {
@@ -171,7 +171,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               content: Text(
                                 'Tautan belum dapat dikirim. Coba lagi.',
                               ),
-                              backgroundColor: AppTheme.error,
+                              backgroundColor: AppColors.error,
                             ),
                           );
                         }

@@ -193,12 +193,12 @@ class CloseReportView extends StatelessWidget {
         if ((shift.storeAddress ?? '').isNotEmpty)
           Text(
             shift.storeAddress!,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
         if ((shift.storePhone ?? '').isNotEmpty)
           Text(
             'Telp: ${shift.storePhone}',
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
         const SizedBox(height: 6),
         const Text(
@@ -308,7 +308,7 @@ class CloseReportView extends StatelessWidget {
           if (trailing != null) ...[
             Text(
               trailing,
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
             const SizedBox(width: 8),
           ],
@@ -335,7 +335,7 @@ class CloseReportView extends StatelessWidget {
       padding: const EdgeInsets.only(top: 2, bottom: 2),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+        style: const TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
       ),
     );
   }

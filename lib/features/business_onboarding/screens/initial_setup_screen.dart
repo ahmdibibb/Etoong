@@ -67,7 +67,7 @@ class _InitialSetupScreenState extends ConsumerState<InitialSetupScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(onboardingErrorMessage(error)),
-          backgroundColor: AppTheme.error,
+          backgroundColor: AppColors.error,
         ),
       );
     }

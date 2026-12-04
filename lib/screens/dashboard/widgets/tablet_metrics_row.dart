@@ -97,11 +97,11 @@ class TabletMetricsRow extends ConsumerWidget {
       amount: expectedCash == null ? '—' : formatCurrency(expectedCash),
       amountColor: AppColors.accent,
       icon: Icons.savings_outlined,
-      iconBg: AppColors.accentContainer,
+      iconBg: AppColors.accentSurface,
       iconColor: const Color(0xFF006877),
       bottomWidget: Text(
         dashboardCashRegisterLabel(registerStatus),
-        style: GoogleFonts.inter(fontSize: 12, color: AppColors.textMuted),
+        style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
       ),
     );
 

@@ -630,7 +630,7 @@ class _SideMenuFooter extends ConsumerWidget {
         return actionTile(
           icon: Icons.warning_amber_rounded,
           label: 'Status kasir perlu perhatian',
-          iconColor: AppColors.warningOn,
+          iconColor: AppColors.onWarningSurface,
           onTap: () => _showNoticeDialog(context, status),
         );
       }

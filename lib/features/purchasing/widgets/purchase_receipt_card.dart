@@ -53,7 +53,7 @@ class PurchaseReceiptCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             AppDateFormat.dateTimeShortId.format(receipt.receivedAt),
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(

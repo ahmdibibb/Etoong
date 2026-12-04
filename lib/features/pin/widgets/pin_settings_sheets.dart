@@ -264,7 +264,7 @@ class _ForgotPinSheetState extends ConsumerState<_ForgotPinSheet> {
                       liveRegion: true,
                       child: Text(
                         _status!,
-                        style: const TextStyle(color: AppColors.errorText),
+                        style: const TextStyle(color: AppColors.onErrorSurface),
                       ),
                     ),
                   ),

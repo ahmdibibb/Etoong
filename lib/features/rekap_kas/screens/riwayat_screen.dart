@@ -40,11 +40,11 @@ class RiwayatScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.history, size: 48, color: AppColors.textMuted),
+            Icon(Icons.history, size: 48, color: AppColors.textSecondary),
             SizedBox(height: 12),
             Text(
               'Belum ada riwayat',
-              style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
             ),
           ],
         ),

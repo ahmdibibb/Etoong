@@ -58,7 +58,7 @@ class ReportExpensesSection extends ConsumerWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.accentContainer,
+                      color: AppColors.accentSurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(

@@ -56,7 +56,7 @@ class DashboardCashRegisterChip extends ConsumerWidget {
                 const Icon(
                   Icons.point_of_sale_outlined,
                   size: 16,
-                  color: AppColors.textMuted,
+                  color: AppColors.textSecondary,
                 ),
                 const SizedBox(width: 6),
                 Flexible(

@@ -269,7 +269,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
               child: const Text(
                 'Sambungkan ke internet untuk mengubah perangkat.',
                 style: TextStyle(
-                  color: AppColors.warningOn,
+                  color: AppColors.onWarningSurface,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -658,7 +658,7 @@ class _DeviceTile extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               used,
-              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ],
         ),

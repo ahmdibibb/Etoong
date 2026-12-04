@@ -238,7 +238,7 @@ class _CloseCashRegisterPanelState
       children: [
         Text(
           'Langkah $stepIndex dari 4',
-          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 2),
         Text(
@@ -441,7 +441,7 @@ class _CloseCashRegisterPanelState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: matches ? AppColors.successDim : AppColors.unpaidSurface,
+        color: matches ? AppColors.successSurface : AppColors.unpaidSurface,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -518,7 +518,7 @@ class _CloseCashRegisterPanelState
         const SizedBox(height: 8),
         const Text(
           'Kasir masih terbuka. Tutup Kasir di langkah pratinjau untuk menyimpan laporan.',
-          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 16),
         Row(

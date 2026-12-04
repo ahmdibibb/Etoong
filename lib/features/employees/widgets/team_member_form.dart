@@ -379,7 +379,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                                 key: Key('team-form-branch-helper'),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.textMuted,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -422,7 +422,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                               'Anda akan diminta PIN Anda untuk konfirmasi.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.textMuted,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],
@@ -448,7 +448,7 @@ class _TeamMemberFormState extends State<TeamMemberForm> {
                               _error!,
                               key: const Key('team-form-error'),
                               style: const TextStyle(
-                                color: AppColors.errorText,
+                                color: AppColors.onErrorSurface,
                                 fontSize: 13,
                               ),
                             ),

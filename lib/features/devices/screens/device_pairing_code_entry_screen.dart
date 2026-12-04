@@ -214,7 +214,7 @@ class _DevicePairingCodeEntryScreenState
                           liveRegion: true,
                           child: Text(
                             error,
-                            style: const TextStyle(color: AppColors.errorText),
+                            style: const TextStyle(color: AppColors.onErrorSurface),
                           ),
                         ),
                       ),

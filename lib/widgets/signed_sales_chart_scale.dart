@@ -33,12 +33,12 @@ class SignedSalesChartScale {
 
   static final zeroLine = ExtraLinesData(
     horizontalLines: [
-      HorizontalLine(y: 0, color: AppColors.textMuted, strokeWidth: 1.5),
+      HorizontalLine(y: 0, color: AppColors.textSecondary, strokeWidth: 1.5),
     ],
   );
 
   AxisTitles amountTitles(BuildContext context) {
-    const style = TextStyle(fontSize: 9, color: AppColors.textMuted);
+    const style = TextStyle(fontSize: 9, color: AppColors.textSecondary);
     final textScaler = MediaQuery.textScalerOf(context);
     final ruler = TextPainter(
       textDirection: TextDirection.ltr,

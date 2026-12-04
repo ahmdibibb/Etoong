@@ -235,7 +235,7 @@ class _StockOpnameDetailScreenState
         ),
         Text(
           label,
-          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
       ],
     );
@@ -400,7 +400,7 @@ class _StockOpnameDetailScreenState
                         item.varianceReason!,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: AppColors.textMuted,
+                          color: AppColors.textSecondary,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -494,7 +494,7 @@ class _StockOpnameDetailScreenState
             const Icon(
               Icons.info_outline,
               size: 44,
-              color: AppColors.textMuted,
+              color: AppColors.textSecondary,
             ),
             const SizedBox(height: 12),
             Text(

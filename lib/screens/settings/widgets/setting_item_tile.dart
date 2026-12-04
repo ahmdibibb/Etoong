@@ -61,7 +61,7 @@ class SettingItemTile extends StatelessWidget {
       selected: inPane ? selected : null,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: selected ? AppColors.accentContainer : Colors.transparent,
+          color: selected ? AppColors.accentSurface : Colors.transparent,
           border: inPane
               ? Border(
                   left: BorderSide(

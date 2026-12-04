@@ -104,7 +104,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Text(
                             'Belum ada barang yang diterima',
-                            style: TextStyle(color: AppColors.textMuted),
+                            style: TextStyle(color: AppColors.textSecondary),
                           ),
                         );
                       }

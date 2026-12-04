@@ -98,7 +98,7 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
                       const Icon(
                         Icons.cloud_off_outlined,
                         size: 44,
-                        color: AppColors.textMuted,
+                        color: AppColors.textSecondary,
                       ),
                       const SizedBox(height: 12),
                       Text(
@@ -209,7 +209,7 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
             Icon(
               Icons.swap_vert_circle_outlined,
               size: 56,
-              color: AppColors.textMuted,
+              color: AppColors.textSecondary,
             ),
             SizedBox(height: 12),
             Text(
@@ -340,7 +340,7 @@ class _MovementTile extends StatelessWidget {
                       movement.notes!,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppColors.textMuted,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -349,7 +349,7 @@ class _MovementTile extends StatelessWidget {
                     AppDateFormat.dateTimeShortId.format(movement.occurredAt),
                     style: const TextStyle(
                       fontSize: 11,
-                      color: AppColors.textMuted,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -368,7 +368,7 @@ class _MovementTile extends StatelessWidget {
                   'Saldo ${movement.balanceAfter}',
                   style: const TextStyle(
                     fontSize: 11,
-                    color: AppColors.textMuted,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -425,7 +425,7 @@ class _StockAdjustmentSheetState extends ConsumerState<_StockAdjustmentSheet> {
             const Text(
               'Koreksi dicatat sebagai mutasi stok beserta alasannya. '
               'Gunakan stok opname untuk penghitungan menyeluruh.',
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(

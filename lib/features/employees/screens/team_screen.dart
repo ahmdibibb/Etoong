@@ -228,7 +228,7 @@ class _TeamBodyState extends ConsumerState<_TeamBody> {
             child: const Text(
               'Sambungkan internet untuk menambah atau mengubah data karyawan.',
               style: TextStyle(
-                color: AppColors.warningOn,
+                color: AppColors.onWarningSurface,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -717,7 +717,7 @@ class _AccessDialogState extends State<_AccessDialog> {
             if (isLegacyStaff) ...[
               const Text(
                 'Peran Staf tidak dipakai lagi. Pilih peran pengganti untuk karyawan ini.',
-                style: TextStyle(fontSize: 12, color: AppColors.warningOn),
+                style: TextStyle(fontSize: 12, color: AppColors.onWarningSurface),
               ),
               const SizedBox(height: AppTheme.spacingSm),
             ],
@@ -760,7 +760,7 @@ class _AccessDialogState extends State<_AccessDialog> {
             const Text(
               'Satu PIN berlaku di semua cabang yang dipilih.',
               key: Key('access-branch-helper'),
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -824,7 +824,7 @@ class _Message extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: AppColors.textMuted),
+            Icon(icon, size: 48, color: AppColors.textSecondary),
             const SizedBox(height: AppTheme.spacingSm),
             Text(text, textAlign: TextAlign.center),
             if (onRetry != null) ...[

@@ -253,7 +253,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
 
     if (inRange) {
       return Container(
-        color: AppColors.infoDim.withValues(alpha: 0.5),
+        color: AppColors.infoSurface.withValues(alpha: 0.5),
         child: clickableCell,
       );
     }
@@ -269,7 +269,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
               top: 0,
               bottom: 0,
               left: 24, // draw to right
-              child: Container(color: AppColors.infoDim.withValues(alpha: 0.5)),
+              child: Container(color: AppColors.infoSurface.withValues(alpha: 0.5)),
             ),
             clickableCell,
           ],
@@ -283,7 +283,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
               top: 0,
               bottom: 0,
               right: 24, // draw to left
-              child: Container(color: AppColors.infoDim.withValues(alpha: 0.5)),
+              child: Container(color: AppColors.infoSurface.withValues(alpha: 0.5)),
             ),
             clickableCell,
           ],

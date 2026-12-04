@@ -79,7 +79,7 @@ class CloseReportHistoryTile extends StatelessWidget {
                           style: TextStyle(
                             color: difference == 0
                                 ? AppColors.textPrimary
-                                : AppColors.errorText,
+                                : AppColors.onErrorSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

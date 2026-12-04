@@ -118,7 +118,7 @@ void main() {
         );
         final [income, expenses] = reportChart.data.lineBarsData;
         expect(income.color, const Color(0xFF166534));
-        expect(expenses.color, const Color(0xFFB91C1C));
+        expect(expenses.color, AppColors.onErrorSurface);
         expect(expenses.dashArray, isNotEmpty);
         expect(expenses.spots.every((spot) => spot.y == 10000), isTrue);
         for (final line in tester.widgetList<LineChart>(

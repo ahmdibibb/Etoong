@@ -461,7 +461,7 @@ class _BranchContent extends StatelessWidget {
                 child: const Text(
                   'Sambungkan internet untuk membuat, mengubah, atau menonaktifkan cabang.',
                   style: TextStyle(
-                    color: AppColors.warningOn,
+                    color: AppColors.onWarningSurface,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -536,7 +536,7 @@ class _ActiveBranchSummary extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.accentContainer,
+        color: AppColors.accentSurface,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppColors.accent, width: 2),
       ),
@@ -881,10 +881,10 @@ class _StatusLabel extends StatelessWidget {
     final Color bg;
     final Color fg;
     if (useSuccessTone) {
-      bg = AppColors.successDim;
+      bg = AppColors.successSurface;
       fg = const Color(0xFF15803D);
     } else if (emphasized) {
-      bg = AppColors.accentContainer;
+      bg = AppColors.accentSurface;
       fg = AppColors.accent;
     } else {
       bg = AppColors.surfaceLight;

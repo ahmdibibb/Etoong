@@ -348,7 +348,7 @@ class _StatusLabel extends StatelessWidget {
         const Color(0xFF166534),
       ),
       _StatusTone.warning => (const Color(0xFFFFF7E6), const Color(0xFF7A3E00)),
-      _StatusTone.accent => (AppColors.accentContainer, AppColors.accent),
+      _StatusTone.accent => (AppColors.accentSurface, AppColors.accent),
       _StatusTone.neutral => (AppColors.surfaceLight, AppColors.textSecondary),
     };
     return Container(

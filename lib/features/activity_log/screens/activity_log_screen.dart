@@ -695,7 +695,7 @@ class _GroupToggleButton extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.accentContainer : Colors.transparent,
+        color: selected ? AppColors.accentSurface : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
@@ -768,7 +768,7 @@ class _ActivityLogRow extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: AppColors.accentContainer,
+                color: AppColors.accentSurface,
                 borderRadius: BorderRadius.circular(10),
               ),
               alignment: Alignment.center,
@@ -814,7 +814,7 @@ class _ActivityLogRow extends StatelessWidget {
                     child: Text(
                       'PIN bawaan',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.warningOn,
+                        color: AppColors.onWarningSurface,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -857,14 +857,14 @@ class _OfflineBanner extends StatelessWidget {
           const Icon(
             Icons.wifi_off_rounded,
             size: 18,
-            color: AppColors.warningOn,
+            color: AppColors.onWarningSurface,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Offline. Menampilkan data terakhir.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.warningOn,
+                color: AppColors.onWarningSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),

@@ -39,7 +39,7 @@ class PurchaseHeaderCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.accentContainer,
+                  color: AppColors.accentSurface,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -122,7 +122,7 @@ class PurchaseHeaderCard extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 2),
         Text(

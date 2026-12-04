@@ -324,7 +324,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                     toY: totals[i].toDouble(),
                     width: 18,
                     color: totals[i] < 0
-                        ? AppColors.errorText
+                        ? AppColors.onErrorSurface
                         : i == todayIndex
                         ? AppColors.accent
                         : AppColors.primarySoft,

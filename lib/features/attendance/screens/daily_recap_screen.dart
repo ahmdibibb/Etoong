@@ -219,7 +219,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               label: 'Hadir',
               count: hadir,
               color: AppColors.success,
-              bgColor: AppColors.successDim,
+              bgColor: AppColors.successSurface,
             ),
           ),
           const SizedBox(width: 10),
@@ -228,7 +228,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               icon: Icons.cancel_outlined,
               label: 'Belum Absen',
               count: belumAbsen,
-              color: AppColors.textMuted,
+              color: AppColors.textSecondary,
               bgColor: AppColors.surfaceLight,
             ),
           ),
@@ -347,7 +347,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                     const Icon(
                       Icons.login_rounded,
                       size: 14,
-                      color: AppColors.textMuted,
+                      color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -357,19 +357,19 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                         fontWeight: FontWeight.w500,
                         color: isHadir
                             ? AppColors.textSecondary
-                            : AppColors.textMuted,
+                            : AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(width: 8),
                     const Text(
                       '—',
-                      style: TextStyle(color: AppColors.textMuted),
+                      style: TextStyle(color: AppColors.textSecondary),
                     ),
                     const SizedBox(width: 8),
                     const Icon(
                       Icons.logout_rounded,
                       size: 14,
-                      color: AppColors.textMuted,
+                      color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -379,7 +379,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                         fontWeight: FontWeight.w500,
                         color: isHadir && record.isCheckedOut
                             ? AppColors.textSecondary
-                            : AppColors.textMuted,
+                            : AppColors.textSecondary,
                       ),
                     ),
                     if (durasiText != null) ...[
@@ -413,7 +413,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: isHadir ? AppColors.successDim : AppColors.surfaceLight,
+              color: isHadir ? AppColors.successSurface : AppColors.surfaceLight,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
@@ -421,7 +421,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: isHadir ? AppColors.success : AppColors.textMuted,
+                color: isHadir ? AppColors.success : AppColors.textSecondary,
               ),
             ),
           ),

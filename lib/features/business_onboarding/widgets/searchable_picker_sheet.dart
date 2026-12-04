@@ -330,7 +330,7 @@ class _PickerRow extends StatelessWidget {
                     ),
                   ),
                   if (selected)
-                    const Icon(Icons.check, size: 20, color: AppTheme.primary),
+                    const Icon(Icons.check, size: 20, color: AppColors.primary),
                 ],
               ),
             ),

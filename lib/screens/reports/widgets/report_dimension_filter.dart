@@ -152,7 +152,7 @@ class ReportDimensionFilter extends ConsumerWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.accentContainer,
+                      color: AppColors.accentSurface,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: AppColors.border.withValues(alpha: 0.6),

@@ -116,7 +116,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                             _message!,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              color: AppTheme.textSecondary,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],

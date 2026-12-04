@@ -922,7 +922,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Pesanan diperbarui di perangkat'),
-            backgroundColor: AppTheme.success,
+            backgroundColor: AppColors.success,
           ),
         );
       } on SavedOrderPersistenceException catch (error) {
@@ -930,7 +930,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(userMessage(error)),
-            backgroundColor: AppTheme.error,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -995,7 +995,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Pesanan "$tableName" tersimpan di perangkat'),
-            backgroundColor: AppTheme.success,
+            backgroundColor: AppColors.success,
           ),
         );
       } on SavedOrderPersistenceException catch (error) {
@@ -1003,7 +1003,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(userMessage(error)),
-            backgroundColor: AppTheme.error,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -1246,7 +1246,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(userMessage(e)),
-            backgroundColor: AppTheme.error,
+            backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1293,7 +1293,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Nominal diskon tidak boleh negatif'),
-          backgroundColor: AppTheme.error,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1304,7 +1304,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Nominal diskon tidak boleh lebih besar dari subtotal'),
-          backgroundColor: AppTheme.error,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1315,7 +1315,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Alasan bebas pajak wajib diisi'),
-          backgroundColor: AppTheme.error,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1327,7 +1327,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Nominal uang diterima kurang dari total tagihan'),
-            backgroundColor: AppTheme.error,
+            backgroundColor: AppColors.error,
           ),
         );
         return;

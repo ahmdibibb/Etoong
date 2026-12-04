@@ -66,7 +66,7 @@ class _PurchaseReceiveSheetState extends ConsumerState<PurchaseReceiveSheet> {
             const Text(
               'Isi jumlah yang benar-benar diterima. Boleh kurang dari pesanan '
               '(penerimaan parsial).',
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             Flexible(
@@ -92,7 +92,7 @@ class _PurchaseReceiveSheetState extends ConsumerState<PurchaseReceiveSheet> {
                                   'Sisa ${item.outstanding} dari ${item.quantity}',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.textMuted,
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               ],

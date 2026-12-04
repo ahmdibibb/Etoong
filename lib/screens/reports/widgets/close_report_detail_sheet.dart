@@ -108,7 +108,7 @@ class CloseReportDetailSheet extends ConsumerWidget {
             if (!envelope.reportAvailable || envelope.report == null) {
               return const Text(
                 'Laporan belum tersedia saat kasir ini ditutup. Tidak bisa dicetak ulang.',
-                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               );
             }
             final report = envelope.report!;
@@ -208,7 +208,7 @@ class CloseReportDetailSheet extends ConsumerWidget {
             padding: EdgeInsets.only(top: 6),
             child: Text(
               'Rincian kasir tidak tersedia.',
-              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
           ),
       ],
@@ -234,7 +234,7 @@ class CloseReportDetailSheet extends ConsumerWidget {
         Text(
           '${corrections.count} koreksi · efek kas '
           '${CurrencyFormatter.format(corrections.cashEffect)}',
-          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 6),
         for (final item in corrections.items)
@@ -265,7 +265,7 @@ class CloseReportDetailSheet extends ConsumerWidget {
                         AppDateFormat.dateTimeShortId.format(item.occurredAt),
                         style: const TextStyle(
                           fontSize: 11,
-                          color: AppColors.textMuted,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                       if (item.reason != null && item.reason!.isNotEmpty)

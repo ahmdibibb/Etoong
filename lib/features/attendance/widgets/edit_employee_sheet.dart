@@ -243,7 +243,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
               ),
               const Icon(
                 Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
+                color: AppColors.textSecondary,
                 size: 20,
               ),
             ],

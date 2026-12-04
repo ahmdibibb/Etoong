@@ -368,7 +368,7 @@ class DevicePairingCodesSectionState
                     liveRegion: true,
                     child: Text(
                       error,
-                      style: const TextStyle(color: AppColors.errorText),
+                      style: const TextStyle(color: AppColors.onErrorSurface),
                     ),
                   ),
                 ],
@@ -401,7 +401,7 @@ class DevicePairingCodesSectionState
                 if (codes == null)
                   const Text(
                     'Pilih outlet untuk melihat dan membuat kode pasang.',
-                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   )
                 else
                   codes.when(
@@ -433,7 +433,7 @@ class DevicePairingCodesSectionState
                             'Belum ada kode pasang aktif.',
                             style: TextStyle(
                               fontSize: 13,
-                              color: AppColors.textMuted,
+                              color: AppColors.textSecondary,
                             ),
                           )
                         : Column(

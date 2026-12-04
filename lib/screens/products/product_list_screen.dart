@@ -260,7 +260,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
-                                color: AppColors.textMuted,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],

@@ -196,7 +196,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                   border: Border.all(
                     color: isFilled
                         ? (hasError ? AppColors.error : AppColors.primary)
-                        : AppColors.textMuted,
+                        : AppColors.textSecondary,
                     width: 2,
                   ),
                 ),
@@ -230,7 +230,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.errorText,
+                  color: AppColors.onErrorSurface,
                 ),
               ),
             )
@@ -239,7 +239,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                     'Minimal ${widget.minLength} digit',
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.textMuted,
+                      color: AppColors.textSecondary,
                     ),
                   )
                 : const SizedBox.shrink()),
@@ -248,7 +248,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
   Widget _buildKeypad() {
     final canErase = _pin.isNotEmpty && _acceptsInput;
-    final eraseColor = canErase ? AppColors.textPrimary : AppColors.textMuted;
+    final eraseColor = canErase ? AppColors.textPrimary : AppColors.textSecondary;
 
     return Column(
       children: [
@@ -314,7 +314,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
         style: TextStyle(
           fontSize: 24,
           fontWeight: FontWeight.w600,
-          color: _acceptsInput ? AppColors.textPrimary : AppColors.textMuted,
+          color: _acceptsInput ? AppColors.textPrimary : AppColors.textSecondary,
         ),
       ),
     );
@@ -334,7 +334,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
         focusNode: focusNode,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         splashColor: AppColors.primary.withValues(alpha: 0.1),
-        focusColor: AppTheme.primarySurface,
+        focusColor: AppColors.accentSurface,
         child: Container(
           height: 56,
           decoration: BoxDecoration(

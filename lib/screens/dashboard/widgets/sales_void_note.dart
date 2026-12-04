@@ -17,7 +17,7 @@ class SalesVoidNote extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Text(
         'Termasuk pembatalan ${formatCurrency(amount)} ($count transaksi)',
-        style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
       ),
     );
   }

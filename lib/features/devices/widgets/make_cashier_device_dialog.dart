@@ -552,8 +552,8 @@ class _StatusNotice extends StatelessWidget {
     final border = isWarning
         ? AppColors.warning.withValues(alpha: 0.45)
         : AppColors.error.withValues(alpha: 0.35);
-    final fg = isWarning ? AppColors.textPrimary : AppColors.errorText;
-    final iconColor = isWarning ? AppColors.warning : AppColors.errorText;
+    final fg = isWarning ? AppColors.textPrimary : AppColors.onErrorSurface;
+    final iconColor = isWarning ? AppColors.warning : AppColors.onErrorSurface;
     final icon = isWarning
         ? Icons.warning_amber_rounded
         : Icons.error_outline_rounded;

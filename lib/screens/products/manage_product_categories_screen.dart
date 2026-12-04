@@ -366,7 +366,7 @@ class _CategoryStatusChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
-      color: isActive ? AppColors.successDim : AppColors.surfaceLight,
+      color: isActive ? AppColors.successSurface : AppColors.surfaceLight,
       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
     ),
     child: Text(

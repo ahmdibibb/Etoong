@@ -40,7 +40,7 @@ class SavedOrdersSheet extends ConsumerWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        color: AppColors.bgDark,
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -290,7 +290,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                             ),
                                             style: const TextStyle(
                                               fontSize: 13,
-                                              color: AppColors.textMuted,
+                                              color: AppColors.textSecondary,
                                             ),
                                           ),
                                         ],
@@ -304,7 +304,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                         style: const TextStyle(
                                           fontSize: 12,
                                           fontStyle: FontStyle.italic,
-                                          color: AppColors.textMuted,
+                                          color: AppColors.textSecondary,
                                         ),
                                       ),
                                     ),
@@ -449,7 +449,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                         content: Text(
                                           'Pesanan "${order.tableName}" dimuat ke kasir',
                                           style: const TextStyle(
-                                            color: AppColors.bgDark,
+                                            color: AppColors.surface,
                                           ),
                                         ),
                                         backgroundColor: AppColors.primary,
@@ -468,7 +468,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                   ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.primary,
-                                    foregroundColor: AppColors.bgDark,
+                                    foregroundColor: AppColors.surface,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
                                       vertical: 12,

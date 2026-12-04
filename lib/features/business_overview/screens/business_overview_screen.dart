@@ -339,12 +339,12 @@ class _OfflineNotice extends StatelessWidget {
       ),
       child: const Row(
         children: [
-          Icon(Icons.cloud_off_rounded, size: 18, color: AppColors.warningOn),
+          Icon(Icons.cloud_off_rounded, size: 18, color: AppColors.onWarningSurface),
           SizedBox(width: 10),
           Expanded(
             child: Text(
               'Sedang offline. Ringkasan terbaru butuh koneksi internet.',
-              style: TextStyle(color: AppColors.warningOn, fontSize: 13),
+              style: TextStyle(color: AppColors.onWarningSurface, fontSize: 13),
             ),
           ),
         ],
@@ -388,7 +388,7 @@ class _ErrorState extends StatelessWidget {
           const Icon(
             Icons.error_outline_rounded,
             size: 36,
-            color: AppColors.errorText,
+            color: AppColors.onErrorSurface,
           ),
           const SizedBox(height: 10),
           Text(
@@ -471,7 +471,7 @@ class _KpiGrid extends StatelessWidget {
         subtitle: shiftSub,
         icon: Icons.point_of_sale_outlined,
         accent: totals.staleOpenShiftCount > 0
-            ? AppColors.warningOn
+            ? AppColors.onWarningSurface
             : AppColors.textSecondary,
         highlightWarning: totals.staleOpenShiftCount > 0,
       ),
@@ -483,7 +483,7 @@ class _KpiGrid extends StatelessWidget {
             : 'Stok seluruh outlet aman',
         icon: Icons.inventory_2_outlined,
         accent: totals.lowStockCount > 0
-            ? AppColors.warningOn
+            ? AppColors.onWarningSurface
             : AppColors.success,
         highlightWarning: totals.lowStockCount > 0,
       ),
@@ -575,7 +575,7 @@ class _KpiCard extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 11.5,
               color: item.highlightWarning
-                  ? AppColors.warningOn
+                  ? AppColors.onWarningSurface
                   : AppColors.textSecondary,
             ),
           ),
@@ -1139,7 +1139,7 @@ class _MiniMetric extends StatelessWidget {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
-            color: warn ? AppColors.warningOn : AppColors.textPrimary,
+            color: warn ? AppColors.onWarningSurface : AppColors.textPrimary,
           ),
         ),
       ],

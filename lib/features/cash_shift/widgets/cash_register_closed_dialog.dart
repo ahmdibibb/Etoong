@@ -61,7 +61,7 @@ class CashRegisterClosedDialog extends ConsumerWidget {
                     'Laporan dan cetakan memakai angka final ini.',
                     style: const TextStyle(
                       fontSize: 11,
-                      color: AppColors.warningOn,
+                      color: AppColors.onWarningSurface,
                     ),
                   ),
                 ),

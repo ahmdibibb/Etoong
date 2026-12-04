@@ -15,7 +15,7 @@ class ReportRevenueChart extends StatelessWidget {
   });
 
   static const incomeColor = Color(0xFF166534);
-  static const expenseColor = AppColors.errorText;
+  static const expenseColor = AppColors.onErrorSurface;
 
   final FinancialReport report;
   final double chartHeight;

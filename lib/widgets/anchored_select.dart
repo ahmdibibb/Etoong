@@ -199,7 +199,7 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                                 size: 20,
                                 color: canOpen
                                     ? AppColors.textSecondary
-                                    : AppColors.textMuted,
+                                    : AppColors.textSecondary,
                               ),
                             ],
                           ),

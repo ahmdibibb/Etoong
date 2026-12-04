@@ -52,7 +52,7 @@ class _VoidPinPromptState extends ConsumerState<VoidPinPrompt> {
       children: [
         const Text(
           'Masukkan PIN Anda untuk membatalkan transaksi.',
-          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 12),
         PinPad(

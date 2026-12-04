@@ -790,8 +790,8 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
     final logout = isOwner
         ? ListTile(
             minTileHeight: 48,
-            textColor: AppColors.errorText,
-            iconColor: AppColors.errorText,
+            textColor: AppColors.onErrorSurface,
+            iconColor: AppColors.onErrorSurface,
             leading: const Icon(Icons.logout_rounded),
             title: const Text('Keluar'),
             onTap: !roleResolved || _leaving || token?.asData == null

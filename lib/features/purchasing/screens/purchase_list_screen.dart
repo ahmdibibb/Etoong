@@ -232,7 +232,7 @@ class _InvoiceCard extends StatelessWidget {
                       const Icon(
                         Icons.event_outlined,
                         size: 14,
-                        color: AppColors.textMuted,
+                        color: AppColors.textSecondary,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
@@ -240,7 +240,7 @@ class _InvoiceCard extends StatelessWidget {
                           AppDateFormat.dateShortId.format(invoice.invoiceDate),
                           style: const TextStyle(
                             fontSize: 13,
-                            color: AppColors.textMuted,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),

@@ -118,7 +118,7 @@ class ManageAccessScreen extends ConsumerWidget {
                       : const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.accentContainer,
+                    color: AppColors.accentSurface,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -277,7 +277,7 @@ class _MemberTile extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                     color: member.isActive
                         ? AppColors.textPrimary
-                        : AppColors.textMuted,
+                        : AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -285,7 +285,7 @@ class _MemberTile extends ConsumerWidget {
                   member.email ?? '',
                   style: const TextStyle(
                     fontSize: 11,
-                    color: AppColors.textMuted,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 if (isLegacyStaff) ...[
@@ -300,7 +300,7 @@ class _MemberTile extends ConsumerWidget {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.warningOn,
+                          color: AppColors.onWarningSurface,
                         ),
                       ),
                       if (editable)
@@ -372,7 +372,7 @@ class _MemberTile extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: isOwner
-                    ? AppColors.accentContainer
+                    ? AppColors.accentSurface
                     : AppColors.surfaceLight,
                 borderRadius: BorderRadius.circular(20),
               ),
@@ -464,7 +464,7 @@ class _MemberDialogState extends ConsumerState<_MemberDialog> {
             const SizedBox(height: 8),
             Text(
               StoreRole.descriptions[_role] ?? '',
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
           ],
         ),

@@ -304,7 +304,7 @@ class _CountTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: highlight ? AppColors.warningOn : AppColors.textSecondary,
+              color: highlight ? AppColors.onWarningSurface : AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 4),
@@ -313,7 +313,7 @@ class _CountTile extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: highlight ? AppColors.warningOn : AppColors.textPrimary,
+              color: highlight ? AppColors.onWarningSurface : AppColors.textPrimary,
             ),
           ),
         ],
@@ -601,7 +601,7 @@ class _ItemRow extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: trailingHighlight
-              ? AppColors.warningOn
+              ? AppColors.onWarningSurface
               : AppColors.textPrimary,
         ),
       ),

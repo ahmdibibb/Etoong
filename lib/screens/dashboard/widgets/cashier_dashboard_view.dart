@@ -197,13 +197,13 @@ class _RegisterStatusCard extends ConsumerWidget {
     final canOpenPos = canSell && status.mode != CashRegisterMode.openByOther;
 
     final badgeColor = switch (status.mode) {
-      CashRegisterMode.open => AppColors.successDim,
+      CashRegisterMode.open => AppColors.successSurface,
       CashRegisterMode.openByOther => AppColors.warningSurface,
       _ => AppColors.surfaceLight,
     };
     final badgeTextColor = switch (status.mode) {
       CashRegisterMode.open => const Color(0xFF15803D),
-      CashRegisterMode.openByOther => AppColors.warningOn,
+      CashRegisterMode.openByOther => AppColors.onWarningSurface,
       _ => AppColors.textSecondary,
     };
 
