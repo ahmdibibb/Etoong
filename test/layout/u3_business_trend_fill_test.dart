@@ -9,6 +9,7 @@ import 'package:etoong/models/transaction.dart';
 import 'package:etoong/providers/transaction_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/dashboard/dashboard_screen.dart';
+import 'package:etoong/screens/dashboard/widgets/tablet_weekly_sales_chart_card.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -169,7 +170,7 @@ void main() {
           if (size.width >= 1024) {
             final trend = _card(tester, 'Tren Penjualan Bersih Mingguan');
             final activity = _card(tester, 'Transaksi Terbaru');
-            final height = tester.getSize(find.byType(BarChart)).height;
+            final height = tester.getSize(find.byType(LineChart)).height;
             if (sideBySide) {
               expect(
                 tester.getBottomLeft(trend).dy,
@@ -184,6 +185,7 @@ void main() {
               expect(height, 180);
             }
           } else {
+            expect(find.byType(TabletWeeklySalesChartCard), findsNothing);
             expect(find.byType(BarChart), findsNothing);
             expect(find.byTooltip('Buka menu'), findsOneWidget);
             _checkTarget(tester, find.byTooltip('Buka menu'));

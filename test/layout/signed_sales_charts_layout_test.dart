@@ -108,8 +108,18 @@ void main() {
         );
         expect(find.text('-Rp 75.000'), findsAtLeastNWidgets(2));
         expect(find.text('Rp 20.000/hari'), findsOneWidget);
-        expect(find.text('Pemasukan (penjualan bersih)'), findsOneWidget);
-        expect(find.text('Pengeluaran'), findsOneWidget);
+        expect(
+          find.text('Pemasukan (penjualan bersih)'),
+          size.width >= AppTheme.kLargeTabletBreakpoint
+              ? findsNWidgets(2)
+              : findsOneWidget,
+        );
+        expect(
+          find.text('Pengeluaran'),
+          size.width >= AppTheme.kLargeTabletBreakpoint
+              ? findsNWidgets(2)
+              : findsOneWidget,
+        );
         final reportChart = tester.widget<LineChart>(
           find.descendant(
             of: find.byType(ReportRevenueChart),
@@ -117,8 +127,8 @@ void main() {
           ),
         );
         final [income, expenses] = reportChart.data.lineBarsData;
-        expect(income.color, const Color(0xFF166534));
-        expect(expenses.color, AppColors.onErrorSurface);
+        expect(income.color, AppColors.accent);
+        expect(expenses.color, AppColors.chartSeries2);
         expect(expenses.dashArray, isNotEmpty);
         expect(expenses.spots.every((spot) => spot.y == 10000), isTrue);
         for (final line in tester.widgetList<LineChart>(
@@ -129,7 +139,8 @@ void main() {
           expect(data.minY, lessThan(-75000));
           expect(data.maxY, greaterThan(50000));
           expect(data.extraLinesData.horizontalLines.single.y, 0);
-          expect(series.isCurved, isFalse);
+          expect(series.isCurved, isTrue);
+          expect(series.preventCurveOverShooting, isTrue);
           for (final spot in series.spots) {
             expect(spot.x, allOf(greaterThan(data.minX), lessThan(data.maxX)));
             expect(spot.y, allOf(greaterThan(data.minY), lessThan(data.maxY)));
@@ -140,25 +151,32 @@ void main() {
           ]).single;
           expect(tooltip?.text, endsWith('-Rp 75.000'));
         }
-        final data = tester.widget<BarChart>(find.byType(BarChart)).data;
-        expect(data.minY, lessThan(-75000));
-        expect(data.maxY, greaterThan(50000));
-        expect(data.extraLinesData.horizontalLines.single.y, 0);
-        final negative = data.barGroups[2].barRods.single;
-        expect(negative.fromY, 0);
-        expect(negative.toY, -75000);
-        expect(
-          negative.color,
-          isNot(data.barGroups.first.barRods.single.color),
+        expect(find.byType(BarChart), findsNothing);
+        final weeklyLine = tester.widget<LineChart>(
+          find.descendant(
+            of: find.byType(TabletWeeklySalesChartCard),
+            matching: find.byType(LineChart),
+          ),
         );
-        final tooltip = data.barTouchData.touchTooltipData.getTooltipItem(
-          data.barGroups[2],
-          2,
-          negative,
+        final weeklySeries = weeklyLine.data.lineBarsData.single;
+        final posDot = weeklySeries.dotData.getDotPainter(
+          weeklySeries.spots.first,
           0,
+          weeklySeries,
+          0,
+        ) as FlDotCirclePainter;
+        final negDot = weeklySeries.dotData.getDotPainter(
+          weeklySeries.spots[2],
+          0,
+          weeklySeries,
+          2,
+        ) as FlDotCirclePainter;
+        expect(negDot.color, AppColors.error);
+        expect(negDot.color, isNot(posDot.color));
+        expect(
+          find.textContaining(RegExp(r'^-(Rp |\d)')),
+          findsAtLeastNWidgets(5),
         );
-        expect(tooltip?.text, '-Rp 75.000');
-        expect(find.textContaining(RegExp(r'^-Rp ')), findsAtLeastNWidgets(5));
         expect(tester.takeException(), isNull);
       });
     }
@@ -186,13 +204,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final chart = find.byType(BarChart);
+      final chart = find.byType(LineChart);
+      expect(find.byType(BarChart), findsNothing);
       expect(
         chart,
         totals.every((total) => total == 0) ? findsNothing : findsOneWidget,
       );
       if (totals.length == 1) {
-        expect(tester.widget<BarChart>(chart).data.maxY, greaterThan(0));
+        expect(tester.widget<LineChart>(chart).data.maxY, greaterThan(0));
       }
     });
   }

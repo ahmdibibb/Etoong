@@ -1,4 +1,3 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +16,8 @@ import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
 import '../../../widgets/anchored_select.dart';
 import '../../../widgets/app_page.dart';
-import '../../../widgets/signed_sales_chart_scale.dart';
+import '../../../widgets/app_kpi_strip.dart';
+import '../../../widgets/charts/app_line_chart.dart';
 import '../../activity_log/models/activity_log_entry.dart';
 import '../../devices/providers/device_providers.dart';
 import '../../devices/widgets/make_cashier_device_action.dart';
@@ -411,18 +411,7 @@ class _SectionCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: child,
     );
   }
@@ -482,12 +471,17 @@ class _KpiGrid extends StatelessWidget {
       ),
     ];
 
-    return AppResponsiveGrid(
-      minTileWidth: context.isTablet ? 180 : 140,
-      spacing: 16,
-      maxColumns: 4,
-      children: [
-        for (final item in cards) _KpiCard(item: item),
+    return AppKpiStrip(
+      items: [
+        for (final item in cards)
+          AppKpiItem(
+            label: item.label,
+            value: item.value,
+            subtitle: item.subtitle,
+            icon: item.icon,
+            iconColor: item.accent,
+            highlightWarning: item.highlightWarning,
+          ),
       ],
     );
   }
@@ -509,73 +503,6 @@ class _KpiItem {
   final IconData icon;
   final Color accent;
   final bool highlightWarning;
-}
-
-class _KpiCard extends StatelessWidget {
-  const _KpiCard({required this.item});
-
-  final _KpiItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: item.highlightWarning ? AppColors.warningSurface : Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-        border: Border.all(
-          color: item.highlightWarning ? AppColors.warning : AppColors.border,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(item.icon, size: 18, color: item.accent),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  item.label,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            item.value,
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            item.subtitle,
-            style: GoogleFonts.inter(
-              fontSize: 11.5,
-              color: item.highlightWarning
-                  ? AppColors.onWarningSurface
-                  : AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _OnboardingChecklistCard extends StatelessWidget {
@@ -873,11 +800,6 @@ class _SalesTrendCard extends StatelessWidget {
     BuildContext context,
     List<({DateTime date, int netSales})> points,
   ) {
-    final spots = [
-      for (var i = 0; i < points.length; i++)
-        FlSpot(i.toDouble(), points[i].netSales.toDouble()),
-    ];
-    final scale = SignedSalesChartScale(spots.map((s) => s.y));
     const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     final month = DateFormat.MMM('id_ID');
     final labels = [
@@ -889,93 +811,21 @@ class _SalesTrendCard extends StatelessWidget {
         },
     ];
 
-    // IntrinsicHeight gets the baseline here without measuring fl_chart.
-    return SizedBox(
-      height: 160,
-      width: double.infinity,
-      child: LineChart(
-        LineChartData(
-          minX: -0.5,
-          maxX: spots.last.x + 0.5,
-          minY: scale.minY,
-          maxY: scale.maxY,
-          extraLinesData: SignedSalesChartScale.zeroLine,
-          clipData: const FlClipData.all(),
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          lineTouchData: LineTouchData(
-            touchTooltipData: LineTouchTooltipData(
-              fitInsideHorizontally: true,
-              fitInsideVertically: true,
-              getTooltipColor: (_) => Colors.white,
-              tooltipBorder: const BorderSide(color: AppColors.border),
-              getTooltipItems: (touched) => [
-                for (final spot in touched)
-                  LineTooltipItem(
-                    '${_bucketLabel(points[spot.spotIndex].date)}\n${formatCurrency(spot.y.toInt())}',
-                    const TextStyle(color: AppColors.textPrimary),
-                  ),
-              ],
-            ),
-          ),
-          titlesData: FlTitlesData(
-            rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            leftTitles: scale.amountTitles(context),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                interval: 1,
-                reservedSize: MediaQuery.textScalerOf(context).scale(14) + 8,
-                getTitlesWidget: (value, meta) {
-                  if (value % 1 != 0) return const SizedBox.shrink();
-                  final idx = value.toInt();
-                  if (idx < 0 || idx >= labels.length) {
-                    return const SizedBox.shrink();
-                  }
-                  if (!showSalesDayLabel(
-                    context,
-                    meta,
-                    idx,
-                    labels.length,
-                    minStep: period != BusinessPeriod.daily && !context.isTablet
-                        ? 2
-                        : 1,
-                  )) {
-                    return const SizedBox.shrink();
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      labels[idx],
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: idx == labels.length - 1
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          lineBarsData: [
-            LineChartBarData(
-              spots: spots,
-              isCurved: false,
-              color: AppColors.accent,
-              barWidth: 2.5,
-              dotData: const FlDotData(show: true),
-            ),
-          ],
+    return AppLineChart(
+      series: [
+        AppLineChartSeries(
+          label: 'Penjualan bersih',
+          values: [for (final point in points) point.netSales.toDouble()],
         ),
-      ),
+      ],
+      xLabels: labels,
+      tooltipLabels: [for (final point in points) _bucketLabel(point.date)],
+      minHeight: 160,
+      expand: stretch,
+      minXLabelStep: period != BusinessPeriod.daily && !context.isTablet
+          ? 2
+          : 1,
+      highlightLastXLabel: true,
     );
   }
 
@@ -1133,7 +983,7 @@ class _MiniMetric extends StatelessWidget {
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
             color: warn ? AppColors.onWarningSurface : AppColors.textPrimary,
-          ),
+          ).tnum,
         ),
       ],
     );

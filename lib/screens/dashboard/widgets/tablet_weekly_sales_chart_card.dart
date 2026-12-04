@@ -1,19 +1,17 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../providers/transaction_provider.dart';
 import '../../../utils/currency_formatter.dart';
-import '../../../widgets/signed_sales_chart_scale.dart';
+import '../../../widgets/app_badge.dart';
+import '../../../widgets/charts/app_line_chart.dart';
 
 /// Kartu grafik tren penjualan 7 hari terakhir pada dashboard tablet.
 ///
 /// Sumber data: `dailySalesProvider` (7 hari, urut naik, hari terakhir = hari
-/// ini). Batang hari ini ditonjolkan; sisanya memakai warna redup. Angka yang
-/// ditampilkan identik dengan kartu `RevenueChartSection` versi ponsel karena
-/// keduanya membaca provider yang sama.
+/// ini). Angka yang ditampilkan identik dengan kartu `RevenueChartSection`
+/// versi ponsel karena keduanya membaca provider yang sama.
 class TabletWeeklySalesChartCard extends ConsumerWidget {
   const TabletWeeklySalesChartCard({super.key, this.stretch = false});
 
@@ -36,18 +34,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: dailySalesAsync.when(
         data: (rows) => _buildContent(context, rows),
         loading: () => const SizedBox(
@@ -64,7 +51,9 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
           child: Center(
             child: Text(
               'Gagal memuat grafik penjualan',
-              style: GoogleFonts.inter(color: AppColors.inkMuted),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
           ),
         ),
@@ -76,6 +65,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
     BuildContext context,
     List<Map<String, dynamic>> dailySales,
   ) {
+    final textTheme = Theme.of(context).textTheme;
     final totals = dailySales
         .map((e) => (e['total'] as num?)?.toInt() ?? 0)
         .toList(growable: false);
@@ -89,10 +79,23 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
       if (totals[i] > totals[bestIndex]) bestIndex = i;
     }
 
+    final xLabels = [for (final entry in dailySales) _labelFor(entry)];
+    final chart = AppLineChart(
+      series: [
+        AppLineChartSeries(
+          label: 'Penjualan bersih',
+          values: [for (final value in totals) value.toDouble()],
+        ),
+      ],
+      xLabels: xLabels,
+      minHeight: 180,
+      expand: stretch,
+      highlightLastXLabel: true,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ─── Header: Judul & Total Minggu ───
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,20 +106,13 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                 children: [
                   Text(
                     'Tren Penjualan Bersih Mingguan',
-                    style: GoogleFonts.inter(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
-                      letterSpacing: -0.2,
-                    ),
+                    style: textTheme.titleMedium,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'Penjualan bersih 7 hari terakhir, tanpa pajak',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.inkMuted,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -124,45 +120,27 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accentSurface,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  formatCurrency(weekTotal),
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accent,
-                  ),
-                ),
+              child: AppBadge(
+                label: formatCurrency(weekTotal),
+                tone: AppBadgeTone.info,
               ),
             ),
           ],
         ),
-
         const SizedBox(height: 20),
-
         if (!hasData)
-          _buildEmptyState()
+          _buildEmptyState(context)
         else if (stretch)
-          Expanded(child: _buildBarChart(context, totals, dailySales))
+          Expanded(child: chart)
         else
-          _buildBarChart(context, totals, dailySales),
-
+          chart,
         const SizedBox(height: 16),
-
-        // ─── Footer: Rata-rata & Hari Terbaik ───
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
               child: _buildFooterMetric(
+                context,
                 label: 'Rata-rata / hari',
                 value: formatCurrency(average),
               ),
@@ -170,6 +148,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _buildFooterMetric(
+                context,
                 label: 'Hari terbaik',
                 value: !hasData
                     ? '-'
@@ -184,11 +163,13 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildFooterMetric({
+  Widget _buildFooterMetric(
+    BuildContext context, {
     required String label,
     required String value,
     bool alignEnd = false,
   }) {
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: alignEnd
           ? CrossAxisAlignment.end
@@ -196,26 +177,23 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w400,
-            color: AppColors.inkMuted,
-          ),
+          style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 2),
         Text(
           value,
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: AppColors.ink,
-          ),
+          style: (textTheme.bodyMedium ?? const TextStyle(fontSize: 13))
+              .copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              )
+              .tnum,
         ),
       ],
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(BuildContext context) {
     return Container(
       height: 180,
       alignment: Alignment.center,
@@ -225,119 +203,17 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
           const Icon(
             Icons.show_chart_rounded,
             size: 28,
-            color: AppColors.accentMuted,
+            color: AppColors.chartMuted,
           ),
           const SizedBox(height: 8),
           Text(
             'Belum ada transaksi dalam 7 hari terakhir',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildBarChart(
-    BuildContext context,
-    List<int> totals,
-    List<Map<String, dynamic>> dailySales,
-  ) {
-    final scale = SignedSalesChartScale(totals);
-    final todayIndex = totals.length - 1;
-
-    return SizedBox(
-      height: 180,
-      width: double.infinity,
-      child: BarChart(
-        BarChartData(
-          minY: scale.minY,
-          maxY: scale.maxY,
-          extraLinesData: SignedSalesChartScale.zeroLine,
-          alignment: BarChartAlignment.spaceAround,
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          barTouchData: BarTouchData(
-            touchTooltipData: BarTouchTooltipData(
-              fitInsideHorizontally: true,
-              fitInsideVertically: true,
-              getTooltipColor: (_) => AppColors.ink,
-              tooltipBorder: BorderSide.none,
-              tooltipPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 6,
-              ),
-              getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                return BarTooltipItem(
-                  formatCurrency(rod.toY.round()),
-                  GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                );
-              },
-            ),
-          ),
-          titlesData: FlTitlesData(
-            rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            leftTitles: scale.amountTitles(context),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 28,
-                getTitlesWidget: (value, meta) {
-                  final index = value.toInt();
-                  if (index < 0 || index >= dailySales.length) {
-                    return const SizedBox.shrink();
-                  }
-                  if (!showSalesDayLabel(context, meta, index, totals.length)) {
-                    return const SizedBox.shrink();
-                  }
-                  final isToday = index == todayIndex;
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _labelFor(dailySales[index]),
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                        color: isToday ? AppColors.ink : AppColors.inkMuted,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          barGroups: [
-            for (var i = 0; i < totals.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: totals[i].toDouble(),
-                    width: 18,
-                    color: totals[i] < 0
-                        ? AppColors.onErrorSurface
-                        : i == todayIndex
-                        ? AppColors.accent
-                        : AppColors.primarySoft,
-                    borderRadius: totals[i] < 0
-                        ? const BorderRadius.vertical(
-                            bottom: Radius.circular(6),
-                          )
-                        : const BorderRadius.vertical(top: Radius.circular(6)),
-                  ),
-                ],
-              ),
-          ],
-        ),
       ),
     );
   }
