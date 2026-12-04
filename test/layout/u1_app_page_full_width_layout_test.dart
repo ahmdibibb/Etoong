@@ -221,11 +221,21 @@ void main() {
           for (var i = 0; i < count; i++) {
             final action = find.byKey(ValueKey('aksi-$i'));
             final rect = tester.getRect(action);
+            expect(rect.width, greaterThanOrEqualTo(48));
+            expect(rect.height, greaterThanOrEqualTo(48));
             if (size.width < 600) {
-              expect(rect.top, greaterThanOrEqualTo(headingRect.bottom));
-              expect(rect.width, greaterThanOrEqualTo(48));
-              expect(rect.height, greaterThanOrEqualTo(48));
-              if (count == 1) expect(rect.width, size.width - 32);
+              // Keputusan D4: lebar intrinsik (bukan selebar layar); bila skala >= 1.5
+              // atau tidak muat di samping judul, pindah ke baris bawah rata kanan.
+              expect(rect.width, lessThan(size.width - 32));
+              if (scale >= 1.5) {
+                expect(rect.top, greaterThanOrEqualTo(headingRect.bottom));
+              } else {
+                expect(
+                  rect.left >= headingRect.right ||
+                      rect.top >= headingRect.bottom,
+                  isTrue,
+                );
+              }
             } else {
               expect(rect.left, greaterThanOrEqualTo(headingRect.right));
             }
@@ -234,6 +244,7 @@ void main() {
           if (size.width < 600 && count == 2) {
             final first = tester.getRect(find.byKey(const ValueKey('aksi-0')));
             final second = tester.getRect(find.byKey(const ValueKey('aksi-1')));
+            expect(second.right, closeTo(size.width - 16, 1.0));
             expect(
               second.top >= first.bottom
                   ? second.top - first.bottom
@@ -295,7 +306,13 @@ void main() {
             tester.getTopLeft(action).dy,
             greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
           );
-          expect(tester.getSize(action).width, size.width - 32);
+          expect(
+            tester.getSize(action).width,
+            scale == 1.0
+                ? lessThan(size.width - 32)
+                : lessThanOrEqualTo(size.width - 32),
+          );
+          expect(tester.getTopRight(action).dx, closeTo(size.width - 16, 1.0));
           expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
           final trigger = find.byKey(const ValueKey('anchored-select-trigger'));
           await tester.ensureVisible(trigger);

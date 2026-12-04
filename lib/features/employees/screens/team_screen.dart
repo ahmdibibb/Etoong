@@ -42,11 +42,6 @@ class TeamScreen extends ConsumerWidget {
             onPressed: () => _openAdd(context, ref),
             icon: const Icon(Icons.person_add, size: 18),
             label: const Text('Tambah Karyawan'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
           ),
       ],
       child: canManage

@@ -232,7 +232,6 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
         if (token.asData != null && token.asData?.value == null)
           OutlinedButton(
             key: const Key('make-cashier-device-cta'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: offline || !owner
                 ? null
                 : () => startMakeCashierDeviceFlow(context, ref),
@@ -408,7 +407,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXl),
                   border: Border.all(color: AppColors.border),
                 ),
                 child: const Text(
@@ -494,7 +493,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
                         border: Border.all(color: AppColors.border),
                       ),
                       child: const Text(
@@ -620,7 +619,7 @@ class _DeviceTile extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(

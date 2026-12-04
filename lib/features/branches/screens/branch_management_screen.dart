@@ -88,7 +88,6 @@ class _BranchManagementScreenState
       actions: [
         if (canCreateBranch)
           FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
             onPressed: _busy
                 ? null
                 : () => _showBranchWizard(wizardSeed, branchesData),
@@ -727,8 +726,8 @@ class _BranchCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: dimmed ? const Color(0xFFF8FAFC) : AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        color: dimmed ? AppColors.bg : AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(
           color: highlightCurrent ? AppColors.accent : AppColors.border,
           width: highlightCurrent ? 2 : 1,
@@ -882,7 +881,7 @@ class _StatusLabel extends StatelessWidget {
     final Color fg;
     if (useSuccessTone) {
       bg = AppColors.successSurface;
-      fg = const Color(0xFF15803D);
+      fg = AppColors.onSuccessSurface;
     } else if (emphasized) {
       bg = AppColors.accentSurface;
       fg = AppColors.accent;

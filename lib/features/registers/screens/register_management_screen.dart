@@ -34,11 +34,6 @@ class RegisterManagementScreen extends ConsumerWidget {
             onPressed: () => _showRegisterForm(context, ref),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Tambah register'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              backgroundColor: AppColors.textPrimary,
-              foregroundColor: Colors.white,
-            ),
           ),
       ],
       child: Column(
@@ -309,7 +304,7 @@ class _RegisterRow extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
@@ -344,10 +339,13 @@ class _StatusLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, foreground) = switch (tone) {
       _StatusTone.positive => (
-        const Color(0xFFDCFCE7),
-        const Color(0xFF166534),
+        AppColors.successSurface,
+        AppColors.onSuccessSurface,
       ),
-      _StatusTone.warning => (const Color(0xFFFFF7E6), const Color(0xFF7A3E00)),
+      _StatusTone.warning => (
+        AppColors.warningSurface,
+        AppColors.onWarningSurface,
+      ),
       _StatusTone.accent => (AppColors.accentSurface, AppColors.accent),
       _StatusTone.neutral => (AppColors.surfaceLight, AppColors.textSecondary),
     };
@@ -355,7 +353,7 @@ class _StatusLabel extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AppTheme.spacingXs),
       ),
       child: Text(
         text,

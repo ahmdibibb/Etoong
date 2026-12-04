@@ -64,11 +64,6 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         if (canManage)
           FilledButton.icon(
             key: const Key('product-add-button'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
             onPressed: () => context.push('/products/create'),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Tambah Produk'),
@@ -155,19 +150,19 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 filled: true,
                 fillColor: Colors.transparent,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   borderSide: BorderSide(
                     color: AppColors.primary.withValues(alpha: 0.5),
                   ),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   borderSide: BorderSide(
                     color: AppColors.primary.withValues(alpha: 0.5),
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   borderSide: const BorderSide(
                     color: AppColors.primary,
                     width: 1.5,
@@ -300,22 +295,16 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                         margin: const EdgeInsets.only(bottom: 12),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
                           border: Border.all(color: AppColors.border),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x0A000000),
-                              blurRadius: 20,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
+                          boxShadow: AppTheme.shadowSm,
                         ),
                         child: InkWell(
                           onTap: canManage
                               ? () =>
                                     context.push('/products/edit/${product.id}')
                               : null,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(
@@ -491,14 +480,14 @@ class _ProductGridCard extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXl),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXl),
             border: Border.all(color: AppColors.border),
           ),
           child: Column(
@@ -523,7 +512,7 @@ class _ProductGridCard extends StatelessWidget {
                 children: [
                   _badge(
                     label: product.isActive ? product.category : 'Nonaktif',
-                    background: const Color(0xFFF1F5F9),
+                    background: AppColors.surfaceMuted,
                     foreground: AppColors.textSecondary,
                   ),
                   if (showStock)
@@ -532,15 +521,15 @@ class _ProductGridCard extends StatelessWidget {
                           ? 'Stok habis'
                           : 'Sisa ${product.currentStock}',
                       background: isOut
-                          ? const Color(0xFFFEE2E2)
+                          ? AppColors.errorSurface
                           : (isLow
-                                ? const Color(0xFFFEF3C7)
-                                : const Color(0xFFDCFCE7)),
+                                ? AppColors.warningSurface
+                                : AppColors.successSurface),
                       foreground: isOut
-                          ? const Color(0xFFB91C1C)
+                          ? AppColors.onErrorSurface
                           : (isLow
-                                ? const Color(0xFFB45309)
-                                : const Color(0xFF15803D)),
+                                ? AppColors.onWarningSurface
+                                : AppColors.onSuccessSurface),
                     ),
                 ],
               ),
@@ -585,7 +574,7 @@ class _ProductGridCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       ),
       child: Text(
         label,

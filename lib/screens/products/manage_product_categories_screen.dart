@@ -122,7 +122,6 @@ class _ManageProductCategoriesScreenState
       scrollable: false,
       actions: [
         FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed:
               _changingStatus || categories.isLoading || !categories.hasValue
               ? null
@@ -374,7 +373,7 @@ class _CategoryStatusChip extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: isActive ? const Color(0xFF15803D) : AppColors.textPrimary,
+        color: isActive ? AppColors.onSuccessSurface : AppColors.textPrimary,
       ),
     ),
   );
