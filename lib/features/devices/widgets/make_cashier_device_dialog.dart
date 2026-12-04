@@ -232,7 +232,7 @@ class _MakeCashierDeviceDialogState
                     child: const Icon(
                       Icons.phonelink_lock_outlined,
                       size: 26,
-                      color: AppColors.goldBase,
+                      color: AppColors.primary,
                     ),
                   ),
                 ),

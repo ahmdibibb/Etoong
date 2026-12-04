@@ -13,9 +13,9 @@ class AppColors {
   static const Color borderLight = Color(0xFFD1D5DB);
 
   // ─── Primary Accents (Navy Blue) ───
-  static const Color goldLight = Color(0xFF324A76);
-  static const Color goldBase = Color(0xFF1A2B48);
-  static const Color goldDark = Color(0xFF0F1E36);
+  static const Color primarySoft = Color(0xFF324A76);
+  static const Color primary = Color(0xFF1A2B48);
+  static const Color primaryHover = Color(0xFF0F1E36);
 
   // ─── Text ───
   static const Color textPrimary = Color(0xFF1A2B48);
@@ -109,9 +109,9 @@ class AppTheme {
   static const Color textMuted = AppColors.textMuted;
 
   // Primary = Gold (matching luxury dashboard)
-  static const Color primary = AppColors.goldBase;
-  static const Color primaryLight = AppColors.goldLight;
-  static const Color primaryDark = AppColors.goldDark;
+  static const Color primary = AppColors.primary;
+  static const Color primaryLight = AppColors.primarySoft;
+  static const Color primaryDark = AppColors.primaryHover;
   static const Color primarySurface = Color(0xFFE0E7FF); // Light blue surface
 
   // Dark navy is now standard dark background
@@ -129,17 +129,18 @@ class AppTheme {
   static const Color infoSurface = AppColors.infoDim;
 
   // Chart colors
-  static const Color chartPrimary = AppColors.goldBase;
-  static const Color chartSecondary = AppColors.goldLight;
+  static const Color chartPrimary = AppColors.primary;
+  static const Color chartSecondary = AppColors.primarySoft;
   static const Color chartGreen = AppColors.success;
   static const Color chartPurple = Color(0xFF9333EA);
   static const Color chartPink = Color(0xFFDB2777);
 
   // === BORDER RADIUS ===
   static const double radiusSm = 8.0;
-  static const double radiusMd = 12.0;
-  static const double radiusLg = 16.0;
-  static const double radiusXl = 24.0;
+  static const double radiusMd = 10.0;
+  static const double radiusLg = 12.0;
+  static const double radiusXl = 16.0;
+  static const double radius2xl = 24.0;
 
   // === SPACING ===
   static const double spacingXs = 4.0;
@@ -253,7 +254,7 @@ class AppTheme {
         color: surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMd),
+          borderRadius: BorderRadius.circular(radiusLg),
           side: const BorderSide(color: border, width: 1),
         ),
       ),

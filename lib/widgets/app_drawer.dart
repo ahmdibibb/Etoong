@@ -330,7 +330,7 @@ class AppDrawer extends ConsumerWidget {
           width: 40,
           height: 40,
           decoration: const BoxDecoration(
-            color: AppColors.goldBase,
+            color: AppColors.primary,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
@@ -407,7 +407,7 @@ class AppDrawer extends ConsumerWidget {
         margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
         decoration: BoxDecoration(
           color: isActive
-              ? AppColors.goldBase.withValues(alpha: 0.08)
+              ? AppColors.primary.withValues(alpha: 0.08)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
         ),
@@ -440,7 +440,7 @@ class AppDrawer extends ConsumerWidget {
                     color: isLocked
                         ? const Color(0xFF94A3B8)
                         : (isActive
-                              ? AppColors.goldBase
+                              ? AppColors.primary
                               : const Color(0xFF475569)),
                   ),
                   const SizedBox(width: 12),
@@ -455,7 +455,7 @@ class AppDrawer extends ConsumerWidget {
                         color: isLocked
                             ? const Color(0xFF94A3B8)
                             : (isActive
-                                  ? AppColors.goldBase
+                                  ? AppColors.primary
                                   : const Color(0xFF1E293B)),
                       ),
                     ),

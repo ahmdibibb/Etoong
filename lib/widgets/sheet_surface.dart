@@ -18,7 +18,7 @@ class SheetSurface extends StatelessWidget {
     return Material(
       color: AppColors.surface,
       borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(AppTheme.radiusLg),
+        top: Radius.circular(AppTheme.radiusXl),
       ),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(top: false, child: child),

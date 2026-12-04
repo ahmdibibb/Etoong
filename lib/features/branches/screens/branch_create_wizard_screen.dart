@@ -35,7 +35,7 @@ Future<String?> showBranchCreateWizard(
           ),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+            borderRadius: BorderRadius.circular(AppTheme.radius2xl),
           ),
           child: SizedBox(width: 720, height: size.height - 32, child: screen),
         ),
@@ -285,7 +285,7 @@ class _BranchCreateWizardScreenState
                                             height: 4,
                                             decoration: BoxDecoration(
                                               color: step <= _page
-                                                  ? AppColors.goldBase
+                                                  ? AppColors.primary
                                                   : AppColors.border,
                                               borderRadius:
                                                   BorderRadius.circular(2),

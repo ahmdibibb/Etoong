@@ -60,7 +60,7 @@ class SavedOrdersSheet extends ConsumerWidget {
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               children: [
-                Icon(Icons.bookmark, color: AppColors.goldBase, size: 22),
+                Icon(Icons.bookmark, color: AppColors.primary, size: 22),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -91,7 +91,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                           children: [
                             Icon(
                               Icons.bookmark_border,
-                              color: AppColors.goldBase,
+                              color: AppColors.primary,
                               size: 32,
                             ),
                             SizedBox(height: 16),
@@ -161,14 +161,14 @@ class SavedOrdersSheet extends ConsumerWidget {
                                     Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: AppColors.goldBase.withValues(
+                                        color: AppColors.primary.withValues(
                                           alpha: 0.15,
                                         ),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: const Icon(
                                         Icons.table_restaurant,
-                                        color: AppColors.goldBase,
+                                        color: AppColors.primary,
                                         size: 20,
                                       ),
                                     ),
@@ -205,7 +205,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.goldBase,
+                                    color: AppColors.primary,
                                   ),
                                 );
 
@@ -265,7 +265,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                               style: const TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w600,
-                                                color: AppColors.goldBase,
+                                                color: AppColors.primary,
                                               ),
                                             ),
                                           ),
@@ -334,7 +334,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                         .read(savedOrdersProvider.notifier)
                                         .retrySync(force: true),
                                     style: TextButton.styleFrom(
-                                      foregroundColor: AppColors.goldBase,
+                                      foregroundColor: AppColors.primary,
                                       minimumSize: const Size(44, 44),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
@@ -452,7 +452,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                             color: AppColors.bgDark,
                                           ),
                                         ),
-                                        backgroundColor: AppColors.goldBase,
+                                        backgroundColor: AppColors.primary,
                                       ),
                                     );
                                   },
@@ -467,7 +467,7 @@ class SavedOrdersSheet extends ConsumerWidget {
                                     ),
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.goldBase,
+                                    backgroundColor: AppColors.primary,
                                     foregroundColor: AppColors.bgDark,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,

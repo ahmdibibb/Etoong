@@ -66,7 +66,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             key: const Key('product-add-button'),
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 48),
-              backgroundColor: AppColors.goldBase,
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
             ),
             onPressed: () => context.push('/products/create'),
@@ -157,19 +157,19 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: AppColors.goldBase.withValues(alpha: 0.5),
+                    color: AppColors.primary.withValues(alpha: 0.5),
                   ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: AppColors.goldBase.withValues(alpha: 0.5),
+                    color: AppColors.primary.withValues(alpha: 0.5),
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(
-                    color: AppColors.goldBase,
+                    color: AppColors.primary,
                     width: 1.5,
                   ),
                 ),
@@ -272,7 +272,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
 
                 if (context.isTablet) {
                   return RefreshIndicator(
-                    color: AppColors.goldBase,
+                    color: AppColors.primary,
                     backgroundColor: Colors.white,
                     onRefresh: () async {
                       ref.read(productsProvider.notifier).loadProducts();
@@ -286,7 +286,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 }
 
                 return RefreshIndicator(
-                  color: AppColors.goldBase,
+                  color: AppColors.primary,
                   backgroundColor: Colors.white,
                   onRefresh: () async {
                     ref.read(productsProvider.notifier).loadProducts();
@@ -358,7 +358,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                       fontFamily: 'Inter',
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.goldBase,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ),
@@ -379,7 +379,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 );
               },
               loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.goldBase),
+                child: CircularProgressIndicator(color: AppColors.primary),
               ),
               error: (e, _) => Center(
                 child: Text(
@@ -446,7 +446,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? AppColors.goldBase : Colors.transparent,
+              color: isSelected ? AppColors.primary : Colors.transparent,
               width: 2,
             ),
           ),
@@ -458,7 +458,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
               fontFamily: 'Inter',
               fontSize: 14,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? AppColors.goldBase : AppColors.textSecondary,
+              color: isSelected ? AppColors.primary : AppColors.textSecondary,
             ),
           ),
         ),
@@ -557,7 +557,7 @@ class _ProductGridCard extends StatelessWidget {
                         fontFamily: 'Inter',
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.goldBase,
+                        color: AppColors.primary,
                       ),
                     ),
                   ),

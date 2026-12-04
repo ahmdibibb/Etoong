@@ -106,7 +106,7 @@ class _EmployeeBranchSheetState extends ConsumerState<EmployeeBranchSheet> {
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radiusXl),
+          top: Radius.circular(AppTheme.radius2xl),
         ),
       ),
       padding: EdgeInsets.only(
@@ -204,7 +204,7 @@ class _EmployeeBranchSheetState extends ConsumerState<EmployeeBranchSheet> {
                         decoration: BoxDecoration(
                           border: Border.all(color: AppColors.border),
                           borderRadius: BorderRadius.circular(
-                            AppTheme.radiusMd,
+                            AppTheme.radiusLg,
                           ),
                         ),
                         child: Row(

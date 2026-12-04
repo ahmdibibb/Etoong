@@ -110,7 +110,7 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                 ),
                 shape: WidgetStatePropertyAll(
                   RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                     side: const BorderSide(color: AppColors.border),
                   ),
                 ),
@@ -144,7 +144,7 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       side: BorderSide(
                         color: highlighted
-                            ? AppColors.goldBase
+                            ? AppColors.primary
                             : canOpen
                             ? AppColors.textSecondary
                             : AppColors.border,
@@ -181,7 +181,7 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: !canOpen
-                                        ? AppColors.goldLight
+                                        ? AppColors.primarySoft
                                         : hasSelection
                                         ? AppColors.textPrimary
                                         : AppColors.textSecondary,

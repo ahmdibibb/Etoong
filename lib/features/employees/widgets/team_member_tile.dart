@@ -114,7 +114,7 @@ class TeamMemberTile extends StatelessWidget {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: member.isActive
-                      ? AppColors.goldBase.withValues(alpha: 0.15)
+                      ? AppColors.primary.withValues(alpha: 0.15)
                       : AppColors.surfaceLight,
                   child: Text(
                     initials,
@@ -122,8 +122,8 @@ class TeamMemberTile extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: member.isActive
-                          ? AppColors.goldBase
-                          : AppColors.goldLight,
+                          ? AppColors.primary
+                          : AppColors.primarySoft,
                     ),
                   ),
                 ),
@@ -261,12 +261,12 @@ class _StatusChip extends StatelessWidget {
     final inactive = status == 'inactive';
     final color = active
         ? const Color(0xFF15803D)
-        : (inactive ? AppColors.goldLight : AppColors.goldBase);
+        : (inactive ? AppColors.primarySoft : AppColors.primary);
     final background = active
         ? AppColors.successDim
         : (inactive
               ? AppColors.surfaceLight
-              : AppColors.goldBase.withValues(alpha: 0.12));
+              : AppColors.primary.withValues(alpha: 0.12));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -336,7 +336,7 @@ class _Badge extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 11, color: AppColors.goldLight),
+        style: const TextStyle(fontSize: 11, color: AppColors.primarySoft),
       ),
     );
   }

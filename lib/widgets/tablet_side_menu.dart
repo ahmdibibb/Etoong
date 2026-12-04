@@ -273,7 +273,7 @@ class _SideMenuIdentity extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: const BoxDecoration(
-        color: AppColors.goldBase,
+        color: AppColors.primary,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
@@ -404,10 +404,10 @@ class _SideMenuItem extends StatelessWidget {
     final locked = item.isLocked;
     final iconColor = locked
         ? const Color(0xFF64748B)
-        : (isActive ? AppColors.goldBase : const Color(0xFF334155));
+        : (isActive ? AppColors.primary : const Color(0xFF334155));
     final labelColor = locked
         ? const Color(0xFF64748B)
-        : (isActive ? AppColors.goldBase : const Color(0xFF1E293B));
+        : (isActive ? AppColors.primary : const Color(0xFF1E293B));
 
     Widget iconWidget = Icon(
       isActive ? dest.activeIcon : dest.icon,
@@ -443,12 +443,12 @@ class _SideMenuItem extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: isActive
-                ? AppColors.goldBase.withValues(alpha: 0.10)
+                ? AppColors.primary.withValues(alpha: 0.10)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: isActive
                 ? Border.all(
-                    color: AppColors.goldBase.withValues(alpha: 0.25),
+                    color: AppColors.primary.withValues(alpha: 0.25),
                   )
                 : null,
           ),
@@ -461,7 +461,7 @@ class _SideMenuItem extends StatelessWidget {
                         height: 22,
                         margin: const EdgeInsets.only(right: 8),
                         decoration: BoxDecoration(
-                          color: AppColors.goldBase,
+                          color: AppColors.primary,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),

@@ -70,7 +70,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               icon: const Icon(Icons.today, size: 18),
               label: const Text('Hari Ini'),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.goldBase,
+                foregroundColor: AppColors.primary,
                 textStyle: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -210,7 +210,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
   Widget _buildSummaryBar(int hadir, int belumAbsen, int total) {
     return Container(
       padding: const EdgeInsets.all(AppTheme.spacingMd),
-      decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Row(
         children: [
           Expanded(
@@ -238,8 +238,8 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               icon: Icons.people_outline,
               label: 'Total',
               count: total,
-              color: AppColors.goldBase,
-              bgColor: AppColors.goldBase.withValues(alpha: 0.08),
+              color: AppColors.primary,
+              bgColor: AppColors.primary.withValues(alpha: 0.08),
             ),
           ),
         ],
@@ -308,7 +308,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
         horizontal: AppTheme.spacingMd,
         vertical: 12,
       ),
-      decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Row(
         children: [
           // Avatar
@@ -390,7 +390,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                           vertical: 1,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.goldBase.withValues(alpha: 0.08),
+                          color: AppColors.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -398,7 +398,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.goldBase,
+                            color: AppColors.primary,
                           ),
                         ),
                       ),

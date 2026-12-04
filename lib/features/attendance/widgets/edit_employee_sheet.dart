@@ -51,7 +51,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radiusXl),
+          top: Radius.circular(AppTheme.radius2xl),
         ),
       ),
       padding: EdgeInsets.only(
@@ -139,7 +139,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
               // ── Kelola Cabang ──
               _buildActionTile(
                 icon: Icons.store_mall_directory_outlined,
-                iconColor: AppColors.goldBase,
+                iconColor: AppColors.primary,
                 title: 'Cabang Absensi',
                 subtitle: 'Atur cabang tempat karyawan boleh absen',
                 onTap: _showBranchSheet,
@@ -201,12 +201,12 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
       color: Colors.transparent,
       child: InkWell(
         onTap: _isSubmitting ? null : onTap,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           ),
           child: Row(
             children: [
@@ -323,7 +323,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
           builder: (context, setDialogState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXl),
               ),
               title: const Row(
                 children: [
@@ -502,7 +502,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
           builder: (context, setDialogState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXl),
               ),
               title: Row(
                 children: [

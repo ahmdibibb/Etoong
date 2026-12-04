@@ -14,7 +14,7 @@ class OwnerOutletBanner extends ConsumerWidget {
 
   static const Color surfaceColor = AppColors.accentSurface;
   static const Color textColor = AppColors.ink;
-  static const Color buttonBackground = AppColors.goldBase;
+  static const Color buttonBackground = AppColors.primary;
   static const Color buttonForeground = Colors.white;
 
   @override

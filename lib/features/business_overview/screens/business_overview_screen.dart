@@ -463,7 +463,7 @@ class _KpiGrid extends StatelessWidget {
         value: financial == null ? '…' : '${financial.transactionCount}',
         subtitle: 'Total di semua outlet',
         icon: Icons.receipt_long_outlined,
-        accent: AppColors.goldBase,
+        accent: AppColors.primary,
       ),
       _KpiItem(
         label: 'Laci terbuka',

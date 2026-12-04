@@ -111,7 +111,7 @@ class RiwayatScreen extends ConsumerWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.goldBase.withAlpha(20),
+                      color: AppColors.primary.withAlpha(20),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Text(
@@ -119,7 +119,7 @@ class RiwayatScreen extends ConsumerWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.goldBase,
+                        color: AppColors.primary,
                       ),
                     ),
                   ),

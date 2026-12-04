@@ -173,7 +173,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
         ),
         decoration: BoxDecoration(
           color: AppColors.surfaceLight,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(
             color: hasError ? AppColors.error : AppColors.border,
           ),
@@ -191,11 +191,11 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isFilled
-                      ? (hasError ? AppColors.error : AppColors.goldBase)
+                      ? (hasError ? AppColors.error : AppColors.primary)
                       : Colors.transparent,
                   border: Border.all(
                     color: isFilled
-                        ? (hasError ? AppColors.error : AppColors.goldBase)
+                        ? (hasError ? AppColors.error : AppColors.primary)
                         : AppColors.textMuted,
                     width: 2,
                   ),
@@ -328,17 +328,17 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   }) {
     final button = Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: InkWell(
         onTap: onTap,
         focusNode: focusNode,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        splashColor: AppColors.goldBase.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        splashColor: AppColors.primary.withValues(alpha: 0.1),
         focusColor: AppTheme.primarySurface,
         child: Container(
           height: 56,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             border: Border.all(color: AppColors.border),
           ),
           alignment: Alignment.center,

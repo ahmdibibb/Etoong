@@ -469,7 +469,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         tooltip: 'Pilih kategori yang ada',
                         icon: const Icon(
                           Icons.keyboard_arrow_down,
-                          color: AppColors.goldBase,
+                          color: AppColors.primary,
                         ),
                         onSelected: (category) => setState(() {
                           _selectedCategoryId = category.id;
@@ -568,7 +568,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       'Jasa tidak mengurangi stok saat dijual.',
                     ),
                     value: _isService,
-                    activeThumbColor: AppColors.goldBase,
+                    activeThumbColor: AppColors.primary,
                     onChanged: (value) => setState(() {
                       _serviceTouched = true;
                       _isService = value;
@@ -587,7 +587,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         _isActive ? 'Nonaktifkan' : 'Aktifkan kembali',
                       ),
                       value: _isActive,
-                      activeThumbColor: AppColors.goldBase,
+                      activeThumbColor: AppColors.primary,
                       onChanged: _isLoading ? null : _changeStatus,
                     ),
                   if (isEditing && !_canDelete && !_isActive)
@@ -605,7 +605,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                               'Aktifkan di Pengaturan → Informasi Outlet.',
                             ),
                       value: _trackStock && storeInventoryEnabled,
-                      activeThumbColor: AppColors.goldBase,
+                      activeThumbColor: AppColors.primary,
                       onChanged: storeInventoryEnabled
                           ? (value) => setState(() => _trackStock = value)
                           : null,

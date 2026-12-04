@@ -327,7 +327,7 @@ class TabletWeeklySalesChartCard extends ConsumerWidget {
                         ? AppColors.errorText
                         : i == todayIndex
                         ? AppColors.accent
-                        : AppColors.goldLight,
+                        : AppColors.primarySoft,
                     borderRadius: totals[i] < 0
                         ? const BorderRadius.vertical(
                             bottom: Radius.circular(6),

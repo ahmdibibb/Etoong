@@ -255,7 +255,7 @@ class _CloseCashRegisterPanelState
                   margin: EdgeInsets.only(right: i == 3 ? 0 : 4),
                   decoration: BoxDecoration(
                     color: i <= _step.index
-                        ? AppColors.goldBase
+                        ? AppColors.primary
                         : AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),

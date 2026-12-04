@@ -44,7 +44,7 @@ class TeamScreen extends ConsumerWidget {
             label: const Text('Tambah Karyawan'),
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 48),
-              backgroundColor: AppColors.goldBase,
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
             ),
           ),

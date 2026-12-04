@@ -108,12 +108,12 @@ class _ManageCategoriesScreenState
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: selected
-                              ? AppColors.goldBase.withValues(alpha: 0.15)
+                              ? AppColors.primary.withValues(alpha: 0.15)
                               : AppColors.bg,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: selected
-                                ? AppColors.goldBase
+                                ? AppColors.primary
                                 : AppColors.border,
                             width: selected ? 1.5 : 1,
                           ),
@@ -132,7 +132,7 @@ class _ManageCategoriesScreenState
                   child: ElevatedButton(
                     onPressed: () => Navigator.of(ctx).pop(true),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.goldBase,
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -262,7 +262,7 @@ class _ManageCategoriesScreenState
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _isSaving ? null : _addCategory,
-        backgroundColor: AppColors.goldBase,
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Kategori'),
