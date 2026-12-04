@@ -144,10 +144,17 @@ class _MakeCashierDeviceDialogState
         }
       }
 
-      await ref.read(deviceServiceProvider).registerDevice(password: password);
-      if (!mounted) return;
-
+      final container = ProviderScope.containerOf(context, listen: false);
+      final navigator = Navigator.of(context);
+      final router = GoRouter.maybeOf(context);
+      final user = ref.read(currentUserIdProvider);
       final storage = ref.read(deviceStorageProvider);
+      await ref.read(deviceServiceProvider).registerDevice(password: password);
+      container.invalidate(registeredDevicesProvider);
+      container.invalidate(deviceTokenProvider);
+      if (!navigator.mounted || container.read(currentUserIdProvider) != user) {
+        return;
+      }
       try {
         await storage.saveBranchLabel(
           selectedBranch.id,
@@ -157,20 +164,20 @@ class _MakeCashierDeviceDialogState
       } catch (_) {
         // Nama lokal bersifat pelengkap; gagal menyimpan tidak membatalkan daftar.
       }
-      if (!mounted) return;
-
-      final navigator = Navigator.of(context);
-      final router = GoRouter.maybeOf(context);
-      ref.invalidate(deviceTokenProvider);
-      await ref.read(authNotifierProvider.notifier).signOut();
-      if (mounted) {
-        try {
-          await ref.read(appAccessProvider.future);
-        } catch (_) {
-          // Rute login perangkat tetap menangani pembacaan akses berikutnya.
-        }
+      if (!navigator.mounted || container.read(currentUserIdProvider) != user) {
+        return;
       }
-      if (mounted && navigator.canPop()) {
+      await container.read(authNotifierProvider.notifier).signOut();
+      if (!navigator.mounted) return;
+      try {
+        await container.read(appAccessProvider.future);
+      } catch (_) {
+        // Rute login perangkat tetap menangani pembacaan akses berikutnya.
+      }
+      if (!navigator.mounted) return;
+      final currentUser = container.read(currentUserIdProvider);
+      if (currentUser != null && currentUser != user) return;
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         navigator.pop();
       }
       router?.go('/device-login');

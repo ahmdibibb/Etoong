@@ -90,8 +90,10 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   for (final size in const [
     Size(360, 800),
+    Size(393, 851),
     Size(800, 360),
     Size(800, 1280),
+    Size(1024, 720),
     Size(1280, 800),
   ]) {
     for (final scale in [1.0, 1.5, 2.0]) {
@@ -136,6 +138,7 @@ void main() {
           final container = ProviderContainer(
             overrides: [
               authNotifierProvider.overrideWith(_UnusedAuth.new),
+              currentUserIdProvider.overrideWithValue('pemilik-uji'),
               appAccessProvider.overrideWith(
                 (ref) async => AppAccessState.ready,
               ),

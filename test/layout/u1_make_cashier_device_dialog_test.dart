@@ -330,6 +330,32 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('BUG-1 pendaftaran kasir selesai saat dialognya sudah dilepas', (
+    tester,
+  ) async {
+    final harness = await _pumpScreen(tester, multiple: false);
+    final registration = harness.devices.completer =
+        Completer<RegisteredDevice>();
+    await _openDialog(tester);
+    final dialog = find.byType(Dialog);
+    final router = GoRouter.of(tester.element(dialog));
+    await tester.enterText(find.byType(TextField), 'sandi-uji');
+    await tester.tap(find.widgetWithText(FilledButton, 'Jadikan kasir outlet'));
+    await tester.pump();
+    expect(harness.devices.calls, 1);
+    router.go('/settings/karyawan');
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+
+    registration.complete(
+      const RegisteredDevice(id: 'dev-1', name: 'Kasir Tablet'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(harness.auth.signedOut, isTrue);
+    expect(find.text('at /device-login'), findsOneWidget);
+  });
+
   testWidgets(
     'memicu dari Pengaturan Perangkat membuka dialog terpusat (tanpa /device-connect) & mendaftar ke /device-login',
     (tester) async {
@@ -507,6 +533,7 @@ void main() {
 
   for (final size in const [
     Size(360, 800),
+    Size(393, 851),
     Size(1024, 720),
     Size(1280, 800),
   ]) {

@@ -167,12 +167,22 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
           return;
         }
       }
-      await ref.read(deviceServiceProvider).registerDevice(password: password);
       if (!mounted) return;
+      final container = ProviderScope.containerOf(context, listen: false);
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final router = GoRouter.of(context);
+      final user = ref.read(currentUserIdProvider);
+      final branch = branches.where((branch) => branch.isCurrent).firstOrNull;
       final storage = ref.read(deviceStorageProvider);
+      await ref.read(deviceServiceProvider).registerDevice(password: password);
+      container.invalidate(registeredDevicesProvider);
+      final continueSetup = navigator.mounted &&
+          container.read(currentUserIdProvider) == user &&
+          container.read(deviceConnectProvider).pending;
+      if (continueSetup) container.read(deviceConnectProvider.notifier).clear();
+      container.invalidate(deviceTokenProvider);
+      if (!continueSetup) return;
       try {
-        final branches = await ref.read(branchesProvider.future);
-        final branch = branches.where((branch) => branch.isCurrent).firstOrNull;
         if (branch != null) {
           await storage.saveBranchLabel(
             branch.id,
@@ -183,14 +193,15 @@ class _DeviceConnectScreenState extends ConsumerState<DeviceConnectScreen> {
       } catch (_) {
         // Nama lokal bersifat pelengkap; gagal menyimpan tidak membatalkan daftar.
       }
-      if (!mounted) return;
-      ref.read(deviceConnectProvider.notifier).clear();
-      ref.invalidate(deviceTokenProvider);
-      await ref.read(authNotifierProvider.notifier).signOut();
-      if (!mounted) return;
-      await ref.read(appAccessProvider.future);
-      if (!mounted) return;
-      context.go('/device-login');
+      if (!navigator.mounted || container.read(currentUserIdProvider) != user) {
+        return;
+      }
+      await container.read(authNotifierProvider.notifier).signOut();
+      if (!navigator.mounted) return;
+      await container.read(appAccessProvider.future);
+      if (!navigator.mounted) return;
+      final currentUser = container.read(currentUserIdProvider);
+      if (currentUser == null || currentUser == user) router.go('/device-login');
     } on PostgrestException catch (error) {
       if (mounted) _showFailure(error);
     } catch (error) {

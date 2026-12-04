@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:etoong/config/app_access.dart';
 import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_connect_provider.dart';
@@ -262,6 +264,59 @@ void main() {
     expect(harness.devices.lastPassword, 'rahasia-pemilik');
     expect(harness.auth.signedOut, isTrue);
     expect(find.text('at /device-login'), findsOneWidget);
+  });
+
+  testWidgets('BUG-1 menyelesaikan sambung perangkat setelah rute diganti', (
+    tester,
+  ) async {
+    final registration = Completer<RegisteredDevice>();
+    final harness = await _pump(
+      tester,
+      setup: false,
+      requirePassword: true,
+      onRegister: (_, _) => registration.future,
+    );
+    final screen = find.byType(DeviceConnectScreen);
+    final context = tester.element(screen);
+    final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
+    await tester.enterText(find.byType(TextField), 'sandi-uji');
+    await tester.tap(find.widgetWithText(FilledButton, 'Jadikan kasir outlet'));
+    await tester.pump();
+    expect(harness.devices.calls, 1);
+    router.go('/home');
+    await tester.pumpAndSettle();
+    expect(screen, findsNothing);
+
+    registration.complete(await _success(null, null));
+    await tester.pumpAndSettle();
+
+    expect(container.read(deviceConnectProvider).pending, isFalse);
+    expect(harness.auth.signedOut, isTrue);
+    expect(find.text('at /device-login'), findsOneWidget);
+  });
+
+  testWidgets('Batal tidak keluar dari akun meski respons sambung menyusul', (
+    tester,
+  ) async {
+    final registration = Completer<RegisteredDevice>();
+    final harness = await _pump(
+      tester,
+      setup: false,
+      requirePassword: true,
+      onRegister: (_, _) => registration.future,
+    );
+    await tester.enterText(find.byType(TextField), 'sandi-uji');
+    await tester.tap(find.widgetWithText(FilledButton, 'Jadikan kasir outlet'));
+    await tester.pump();
+    expect(harness.devices.calls, 1);
+    await tester.tap(find.widgetWithText(TextButton, 'Batal'));
+    await tester.pumpAndSettle();
+    registration.complete(await _success(null, null));
+    await tester.pumpAndSettle();
+
+    expect(harness.auth.signedOut, isFalse);
+    expect(find.text('at /home'), findsOneWidget);
   });
 
   testWidgets('lebih dari satu cabang menanyakan cabang perangkat', (
