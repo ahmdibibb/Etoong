@@ -133,264 +133,274 @@ void main() {
   });
   const sizes = [
     Size(360, 800),
+    Size(393, 851),
     Size(1024, 720),
     Size(1280, 800),
   ];
   for (final size in sizes) {
     for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets(
-        'pasang perangkat ${size.width}×${size.height}, skala $scale',
-        (tester) async {
-          tester.view.devicePixelRatio = 1;
-          tester.view.physicalSize = size;
-          addTearDown(tester.view.reset);
-          final router = GoRouter(
-            initialLocation: '/onboarding',
-            routes: [
-              GoRoute(
-                path: '/onboarding',
-                builder: (_, _) => const OnboardingScreen(),
+      testWidgets('pasang perangkat ${size.width}×${size.height}, skala $scale', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        final router = GoRouter(
+          initialLocation: '/onboarding',
+          routes: [
+            GoRoute(
+              path: '/onboarding',
+              builder: (_, _) => const OnboardingScreen(),
+            ),
+            GoRoute(
+              path: '/device-pair',
+              builder: (_, _) => const DevicePairingCodeEntryScreen(),
+            ),
+            GoRoute(
+              path: '/settings/perangkat',
+              builder: (_, state) => DeviceSettingsScreen(
+                initialPairingBranchId:
+                    state.uri.queryParameters['pairingBranch'],
               ),
-              GoRoute(
-                path: '/device-pair',
-                builder: (_, _) => const DevicePairingCodeEntryScreen(),
-              ),
-              GoRoute(
-                path: '/settings/perangkat',
-                builder: (_, state) => DeviceSettingsScreen(
-                  initialPairingBranchId:
-                      state.uri.queryParameters['pairingBranch'],
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        final appTheme = AppTheme.lightTheme;
+        final theme = _evidenceFont.isEmpty
+            ? appTheme
+            : appTheme.copyWith(
+                textTheme: appTheme.textTheme.apply(
+                  fontFamily: 'PairingEvidenceSans',
                 ),
-              ),
+                primaryTextTheme: appTheme.primaryTextTheme.apply(
+                  fontFamily: 'PairingEvidenceSans',
+                ),
+                appBarTheme: appTheme.appBarTheme.copyWith(
+                  titleTextStyle: appTheme.appBarTheme.titleTextStyle?.copyWith(
+                    fontFamily: 'PairingEvidenceSans',
+                  ),
+                ),
+              );
+        final devices = _Devices();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              isOfflineProvider.overrideWithValue(false),
+              currentUserIdProvider.overrideWithValue('owner'),
+              profileProvider.overrideWith((_) async => null),
+              currentRoleProvider.overrideWithValue('owner'),
+              deviceServiceProvider.overrideWithValue(devices),
+              deviceTokenProvider.overrideWith((_) async => null),
+              branchesProvider.overrideWith(_Branches.new),
+              authorizedRegistersProvider.overrideWith((_) async => []),
+              settingsProvider.overrideWith(_Settings.new),
+              canProvider(Perm.storeSettings).overrideWithValue(true),
             ],
-          );
-          addTearDown(router.dispose);
-          final appTheme = AppTheme.lightTheme;
-          final theme = _evidenceFont.isEmpty
-              ? appTheme
-              : appTheme.copyWith(
-                  textTheme: appTheme.textTheme.apply(
-                    fontFamily: 'PairingEvidenceSans',
-                  ),
-                  primaryTextTheme: appTheme.primaryTextTheme.apply(
-                    fontFamily: 'PairingEvidenceSans',
-                  ),
-                  appBarTheme: appTheme.appBarTheme.copyWith(
-                    titleTextStyle: appTheme.appBarTheme.titleTextStyle
-                        ?.copyWith(fontFamily: 'PairingEvidenceSans'),
-                  ),
-                );
-          final devices = _Devices();
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                isOfflineProvider.overrideWithValue(false),
-                currentUserIdProvider.overrideWithValue('owner'),
-                profileProvider.overrideWith((_) async => null),
-                currentRoleProvider.overrideWithValue('owner'),
-                deviceServiceProvider.overrideWithValue(devices),
-                deviceTokenProvider.overrideWith((_) async => null),
-                branchesProvider.overrideWith(_Branches.new),
-                authorizedRegistersProvider.overrideWith((_) async => []),
-                settingsProvider.overrideWith(_Settings.new),
-                canProvider(Perm.storeSettings).overrideWithValue(true),
-              ],
-              child: MaterialApp.router(
-                routerConfig: router,
-                theme: theme,
-                builder: (context, child) => RepaintBoundary(
-                  key: const Key('pairing-screenshot'),
-                  child: MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(textScaler: TextScaler.linear(scale)),
-                    child: child!,
-                  ),
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: theme,
+              builder: (context, child) => RepaintBoundary(
+                key: const Key('pairing-screenshot'),
+                child: MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
                 ),
               ),
             ),
-          );
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (final button in [
+          find.byType(ElevatedButton),
+          find.byType(OutlinedButton),
+          find.widgetWithText(TextButton, 'Punya kode pasang?'),
+        ]) {
+          await tester.ensureVisible(button);
           await tester.pumpAndSettle();
-          for (final button in [
-            find.byType(ElevatedButton),
-            find.byType(OutlinedButton),
-            find.widgetWithText(TextButton, 'Punya kode pasang?'),
-          ]) {
+          _target(tester, button);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Punya kode pasang?'));
+        await tester.pumpAndSettle();
+        final input = find.byKey(const Key('pairing-code-input'));
+        _target(tester, input);
+        _target(
+          tester,
+          find.ancestor(
+            of: find.text('Tempel'),
+            matching: find.byWidgetPredicate((widget) => widget is TextButton),
+          ),
+        );
+        await tester.enterText(input, 'abc-def');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        _target(tester, find.widgetWithText(FilledButton, 'Pasang'));
+        expect(tester.takeException(), isNull);
+
+        Future<void> snapshot(String screen) async {
+          if (!const bool.fromEnvironment('H5B_SCREENSHOTS') ||
+              scale != 1 ||
+              size.width == 393 ||
+              size.width > size.height) {
+            return;
+          }
+          final device = size.width == 360 ? 'hp' : 'tablet';
+          await expectLater(
+            find.byKey(const Key('pairing-screenshot')),
+            matchesGoldenFile(
+              '../../.dart_tool/h5b-screenshots/$screen-$device.png',
+            ),
+          );
+        }
+
+        await snapshot('isi-kode');
+        router.go('/settings/perangkat?pairingBranch=');
+        await tester.pumpAndSettle();
+        expect(find.byType(DropdownButton<int>), findsNothing);
+        expect(find.text('Laci perangkat ini'), findsNothing);
+        expect(find.text('Cabang Pasar Kota'), findsWidgets);
+        final outlet = find.text(_longOutlet);
+        await tester.ensureVisible(outlet);
+        await tester.pumpAndSettle();
+        expect(outlet.hitTestable(), findsOneWidget);
+        final tablet = find.widgetWithText(
+          ListTile,
+          'Tablet Kasir Dekat Pintu Masuk',
+        );
+        final menu = find.descendant(
+          of: tablet,
+          matching: find.byType(PopupMenuButton<String>),
+        );
+        await tester.ensureVisible(menu);
+        await tester.pumpAndSettle();
+        expect(menu.hitTestable(), findsOneWidget);
+        _target(tester, menu);
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        // U13: menu titik tiga hanya berisi "Cabut perangkat" (Buka blokir dihapus).
+        expect(find.text('Buka blokir'), findsNothing);
+        final revokeMenu = find.widgetWithText(
+          PopupMenuItem<String>,
+          'Cabut perangkat',
+        );
+        _target(tester, revokeMenu);
+        await tester.tap(revokeMenu);
+        await tester.pumpAndSettle();
+        _target(tester, find.widgetWithText(FilledButton, 'Cabut perangkat'));
+        final cancel = find.widgetWithText(TextButton, 'Batal');
+        _target(tester, cancel);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
+        await tester.scrollUntilVisible(create, 140);
+        _target(tester, create);
+        expect(tester.widget<FilledButton>(create).onPressed, isNull);
+        final pairingSection = find.byType(DevicePairingCodesSection);
+        final refresh = find.widgetWithText(TextButton, 'Segarkan');
+        if (size.width > size.height) {
+          expect(refresh, findsNWidgets(2));
+          for (final button in [refresh.first, refresh.last]) {
             await tester.ensureVisible(button);
-            await tester.pumpAndSettle();
             _target(tester, button);
           }
-          expect(tester.takeException(), isNull);
-          await tester.tap(find.text('Punya kode pasang?'));
+        } else {
+          expect(refresh, findsNothing);
+          expect(find.byType(RefreshIndicator), findsOneWidget);
+        }
+        final branchTrigger = find.descendant(
+          of: pairingSection,
+          matching: find.byKey(const ValueKey('anchored-select-trigger')),
+        );
+        await tester.ensureVisible(branchTrigger);
+        await tester.pumpAndSettle();
+        _target(tester, branchTrigger);
+        await tester.tap(branchTrigger);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(MenuItemButton, 'Cabang Pasar Kota'),
+        );
+        await tester.pumpAndSettle();
+        final revoke = find.widgetWithText(TextButton, 'Cabut');
+        await tester.scrollUntilVisible(revoke, 140);
+        _target(tester, revoke);
+        expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(branchTrigger);
+        await tester.pumpAndSettle();
+        await tester.tap(branchTrigger);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(MenuItemButton, 'Cabang Jalan Merdeka'),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(create);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
+        await tester.tap(create);
+        await tester.pumpAndSettle();
+        expect(find.text('Pilih cabang'), findsNothing);
+        await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
+        await tester.pump();
+        final confirm = find.widgetWithText(FilledButton, 'Buat kode');
+        _target(tester, confirm);
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        expect(find.text('ABC-DEF'), findsOneWidget);
+        for (final line in [
+          '1. Di perangkat baru, buka aplikasi Etoong.',
+          '2. Di layar awal atau layar Masuk, ketuk "Punya kode pasang?".',
+          '3. Masukkan kode ini sebelum batas berlaku.',
+          'Perangkat yang sudah masuk ke usaha harus dilepas dulu lewat Pengaturan › Keluar.',
+        ]) {
+          final step = find.text(line);
+          expect(step, findsOneWidget);
+          await tester.ensureVisible(step);
           await tester.pumpAndSettle();
-          final input = find.byKey(const Key('pairing-code-input'));
-          _target(tester, input);
-          _target(
-            tester,
-            find.ancestor(
-              of: find.text('Tempel'),
-              matching: find.byWidgetPredicate(
-                (widget) => widget is TextButton,
-              ),
-            ),
-          );
-          await tester.enterText(input, 'abc-def');
-          FocusManager.instance.primaryFocus?.unfocus();
-          await tester.pumpAndSettle();
-          _target(tester, find.widgetWithText(FilledButton, 'Pasang'));
-          expect(tester.takeException(), isNull);
+          expect(step.hitTestable(), findsOneWidget);
+        }
+        for (final label in ['Salin', 'Bagikan']) {
+          _target(tester, find.widgetWithText(TextButton, label));
+        }
+        final done = find.widgetWithText(FilledButton, 'Selesai');
+        _target(tester, done);
+        expect(tester.takeException(), isNull);
+        await snapshot('hasil-kode');
+        await tester.tap(done);
+        await tester.pumpAndSettle();
+        expect(find.text('ABC-DEF'), findsNothing);
 
-          Future<void> snapshot(String screen) async {
-            if (!const bool.fromEnvironment('H5B_SCREENSHOTS') ||
-                scale != 1 ||
-                size.width > size.height) {
-              return;
-            }
-            final device = size.width == 360 ? 'hp' : 'tablet';
-            await expectLater(
-              find.byKey(const Key('pairing-screenshot')),
-              matchesGoldenFile(
-                '../../.dart_tool/h5b-screenshots/$screen-$device.png',
-              ),
-            );
-          }
-
-          await snapshot('isi-kode');
-          router.go('/settings/perangkat?pairingBranch=');
-          await tester.pumpAndSettle();
-          expect(find.byType(DropdownButton<int>), findsNothing);
-          expect(find.text('Laci perangkat ini'), findsNothing);
-          expect(find.text('Cabang Pasar Kota'), findsWidgets);
-          final outlet = find.text(_longOutlet);
-          await tester.ensureVisible(outlet);
-          await tester.pumpAndSettle();
-          expect(outlet.hitTestable(), findsOneWidget);
-          final tablet = find.widgetWithText(
-            ListTile, 'Tablet Kasir Dekat Pintu Masuk',
-          );
-          final menu = find.descendant(
-            of: tablet, matching: find.byType(PopupMenuButton<String>),
-          );
-          await tester.ensureVisible(menu);
-          await tester.pumpAndSettle();
-          expect(menu.hitTestable(), findsOneWidget);
-          _target(tester, menu);
-          await tester.tap(menu);
-          await tester.pumpAndSettle();
-          // U13: menu titik tiga hanya berisi "Cabut perangkat" (Buka blokir dihapus).
-          expect(find.text('Buka blokir'), findsNothing);
-          final revokeMenu = find.widgetWithText(
-            PopupMenuItem<String>,
-            'Cabut perangkat',
-          );
-          _target(tester, revokeMenu);
-          await tester.tap(revokeMenu);
-          await tester.pumpAndSettle();
-          _target(
-            tester,
-            find.widgetWithText(FilledButton, 'Cabut perangkat'),
-          );
-          final cancel = find.widgetWithText(TextButton, 'Batal');
-          _target(tester, cancel);
-          await tester.tap(cancel);
-          await tester.pumpAndSettle();
-          final create = find.widgetWithText(FilledButton, 'Buat kode pasang');
-          await tester.scrollUntilVisible(create, 140);
-          _target(tester, create);
-          expect(tester.widget<FilledButton>(create).onPressed, isNull);
-          final pairingSection = find.byType(DevicePairingCodesSection);
-          final branchTrigger = find.descendant(
-            of: pairingSection,
-            matching: find.byKey(const ValueKey('anchored-select-trigger')),
-          );
-          await tester.ensureVisible(branchTrigger);
-          await tester.pumpAndSettle();
-          _target(tester, branchTrigger);
-          await tester.tap(branchTrigger);
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.widgetWithText(MenuItemButton, 'Cabang Pasar Kota'),
-          );
-          await tester.pumpAndSettle();
-          final revoke = find.widgetWithText(TextButton, 'Cabut');
-          await tester.scrollUntilVisible(revoke, 140);
-          _target(tester, revoke);
-          expect(find.textContaining('Berlaku sampai'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await tester.ensureVisible(branchTrigger);
-          await tester.pumpAndSettle();
-          await tester.tap(branchTrigger);
-          await tester.pumpAndSettle();
-          await tester.tap(
-            find.widgetWithText(MenuItemButton, 'Cabang Jalan Merdeka'),
-          );
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(create);
-          await tester.pumpAndSettle();
-          expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
-          await tester.tap(create);
-          await tester.pumpAndSettle();
-          expect(find.text('Pilih cabang'), findsNothing);
-          await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
-          await tester.pump();
-          final confirm = find.widgetWithText(FilledButton, 'Buat kode');
-          _target(tester, confirm);
-          await tester.tap(confirm);
-          await tester.pumpAndSettle();
-          expect(find.text('ABC-DEF'), findsOneWidget);
-          for (final line in [
-            '1. Di perangkat baru, buka aplikasi Etoong.',
-            '2. Di layar awal atau layar Masuk, ketuk "Punya kode pasang?".',
-            '3. Masukkan kode ini sebelum batas berlaku.',
-            'Perangkat yang sudah masuk ke usaha harus dilepas dulu lewat Pengaturan › Keluar.',
-          ]) {
-            final step = find.text(line);
-            expect(step, findsOneWidget);
-            await tester.ensureVisible(step);
-            await tester.pumpAndSettle();
-            expect(step.hitTestable(), findsOneWidget);
-          }
-          for (final label in ['Salin', 'Bagikan']) {
-            _target(tester, find.widgetWithText(TextButton, label));
-          }
-          final done = find.widgetWithText(FilledButton, 'Selesai');
-          _target(tester, done);
-          expect(tester.takeException(), isNull);
-          await snapshot('hasil-kode');
-          await tester.tap(done);
-          await tester.pumpAndSettle();
-          expect(find.text('ABC-DEF'), findsNothing);
-
-          router.go('/settings/perangkat?pairingBranch=outlet');
-          await tester.pumpAndSettle();
-          final pairingSelect = find.descendant(
-            of: pairingSection,
-            matching: find.byType(AnchoredSelect<String>),
-          );
-          final preselectedTrigger = find.descendant(
-            of: pairingSelect,
-            matching: find.byKey(const ValueKey('anchored-select-trigger')),
-          );
-          _target(tester, preselectedTrigger);
-          expect(
-            tester.widget<AnchoredSelect<String>>(pairingSelect).value,
-            'outlet',
-          );
-          _target(tester, create);
-          await tester.ensureVisible(create);
-          await tester.pumpAndSettle();
-          await tester.tap(create);
-          await tester.pumpAndSettle();
-          expect(find.text('Pilih cabang'), findsNothing);
-          expect(find.text('Cabang: Cabang Jalan Merdeka'), findsOneWidget);
-          await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
-          await tester.pumpAndSettle();
-          await tester.tap(confirm);
-          await tester.pumpAndSettle();
-          expect(devices.pairingStore, 'outlet');
-          expect(tester.takeException(), isNull);
-        },
-      );
+        router.go('/settings/perangkat?pairingBranch=outlet');
+        await tester.pumpAndSettle();
+        final pairingSelect = find.descendant(
+          of: pairingSection,
+          matching: find.byType(AnchoredSelect<String>),
+        );
+        final preselectedTrigger = find.descendant(
+          of: pairingSelect,
+          matching: find.byKey(const ValueKey('anchored-select-trigger')),
+        );
+        _target(tester, preselectedTrigger);
+        expect(
+          tester.widget<AnchoredSelect<String>>(pairingSelect).value,
+          'outlet',
+        );
+        _target(tester, create);
+        await tester.ensureVisible(create);
+        await tester.pumpAndSettle();
+        await tester.tap(create);
+        await tester.pumpAndSettle();
+        expect(find.text('Pilih cabang'), findsNothing);
+        expect(find.text('Cabang: Cabang Jalan Merdeka'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'kata-sandi-uji');
+        await tester.pumpAndSettle();
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        expect(devices.pairingStore, 'outlet');
+        expect(tester.takeException(), isNull);
+      });
     }
   }
 }

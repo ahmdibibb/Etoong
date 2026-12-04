@@ -63,13 +63,12 @@ final deviceRosterProvider = FutureProvider<DeviceRoster>((ref) async {
   return ref.watch(deviceServiceProvider).fetchRoster(token);
 });
 
-final registeredDevicesProvider = FutureProvider<List<RegisteredDevice>>((
-  ref,
-) async {
-  ref.watch(authEpochProvider);
-  ref.watch(settingsProvider.select((settings) => settings.storeId));
-  return ref.watch(deviceServiceProvider).listDevices();
-});
+final registeredDevicesProvider =
+    FutureProvider.autoDispose<List<RegisteredDevice>>((ref) {
+      ref.watch(authEpochProvider);
+      ref.watch(settingsProvider.select((settings) => settings.storeId));
+      return ref.watch(deviceServiceProvider).listDevices();
+    }, retry: (_, _) => null);
 
 final pairingCodesProvider = FutureProvider.autoDispose
     .family<List<PairingCode>, String>((ref, storeId) {

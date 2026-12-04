@@ -5,6 +5,7 @@ import 'package:etoong/features/devices/services/device_service.dart';
 import 'package:etoong/features/devices/widgets/device_pairing_codes_section.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/register.dart';
+import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/register_provider.dart';
 import 'package:etoong/features/devices/screens/this_device_settings_screen.dart';
 import 'package:etoong/widgets/anchored_select.dart';
@@ -348,11 +349,12 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              ...mainNavigationOverrides(
-                role: 'owner',
-                branches: [branchA, branchB],
-              ),
-              deviceServiceProvider.overrideWithValue(service),
+               ...mainNavigationOverrides(
+                 role: 'owner',
+                 branches: [branchA, branchB],
+               ),
+               currentUserIdProvider.overrideWithValue('pemilik-uji'),
+               deviceServiceProvider.overrideWithValue(service),
               pairingCodesProvider.overrideWith(
                 (_, _) async => const <PairingCode>[],
               ),

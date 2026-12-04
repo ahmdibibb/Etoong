@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -34,12 +36,81 @@ class DeviceSettingsScreen extends ConsumerStatefulWidget {
       _DeviceSettingsScreenState();
 }
 
-class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
+class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
+    with WidgetsBindingObserver {
   String? _selectedStoreId;
+  var _pairingKey = GlobalKey<DevicePairingCodesSectionState>();
+  (String?, String?)? _pairingScope;
+  Timer? _poll;
+  Future<void>? _listRefresh;
+  bool _visibleOwner = false;
+  bool _opened = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _syncPolling();
+    if (state == AppLifecycleState.resumed && _poll != null) {
+      unawaited(_refreshLists());
+    }
+  }
+
+  void _syncPolling() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (_visibleOwner &&
+        (lifecycle == null || lifecycle == AppLifecycleState.resumed)) {
+      _poll ??= Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => unawaited(_refreshLists()),
+      );
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  Future<void> _refreshLists() =>
+      _listRefresh ??= _reloadLists().whenComplete(() => _listRefresh = null);
+
+  Future<void> _reloadLists() async {
+    if (ref.read(isOfflineProvider)) return;
+    await _pairingKey.currentState?.refreshCodes();
+    // Read devices after codes so consumption during this refresh is covered.
+    if (mounted && _poll != null) await _refreshDevices();
+  }
+
+  Future<void> _refreshDevices() async {
+    if (!ref.read(registeredDevicesProvider).isLoading) {
+      ref.invalidate(registeredDevicesProvider);
+    }
+    try {
+      await ref.read(registeredDevicesProvider.future);
+    } catch (_) {
+      // The list shows the request error and offers a retry.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(currentRoleProvider) != 'owner') {
+    final owner = ref.watch(currentRoleProvider) == 'owner';
+    final offline = ref.watch(isOfflineProvider);
+    final foregroundRoute = ModalRoute.isCurrentOf(context) ?? true;
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _visibleOwner = owner && !offline && foregroundRoute && tickerEnabled;
+    _syncPolling();
+    if (!owner) {
       return AppPage(
         title: 'Perangkat & kode pasang',
         embedded: widget.embedded,
@@ -52,11 +123,20 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
       );
     }
 
+    if (!_opened) {
+      _opened = true;
+      // Business overview can still be listening to the shared list.
+      final container = ProviderScope.containerOf(context, listen: false);
+      if (container.exists(registeredDevicesProvider)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _poll != null) unawaited(_refreshDevices());
+        });
+      }
+    }
     final devices = ref.watch(registeredDevicesProvider);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final token = ref.watch(deviceTokenProvider);
     final deviceId = ref.watch(currentDeviceIdProvider).asData?.value;
-    final offline = ref.watch(isOfflineProvider);
     final initialBranchId = widget.initialPairingBranchId?.trim();
     final pairingBranchId = initialBranchId?.isNotEmpty == true
         ? initialBranchId
@@ -65,10 +145,18 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final useTwoColumns = isTablet && scale < 2.0 && !widget.embedded;
 
+    final scope = (ref.watch(currentUserIdProvider), pairingBranchId);
+    if (scope != _pairingScope) {
+      _pairingScope = scope;
+      _pairingKey = GlobalKey<DevicePairingCodesSectionState>();
+    }
     final pairingSection = DevicePairingCodesSection(
-      key: ValueKey((ref.watch(currentUserIdProvider), pairingBranchId)),
+      key: _pairingKey,
       initialBranchId: pairingBranchId,
       embedded: widget.embedded,
+      onActiveCodesDecreased: () {
+        if (_listRefresh == null && _poll != null) unawaited(_refreshDevices());
+      },
     );
 
     final registeredSection = _buildRegisteredSection(
@@ -86,10 +174,12 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
       title: 'Perangkat & kode pasang',
       embedded: widget.embedded,
       scrollable: true,
-      onRefresh: () async {
-        ref.invalidate(registeredDevicesProvider);
-        ref.invalidate(branchesProvider);
-      },
+      onRefresh: isTablet || offline
+          ? null
+          : () {
+              ref.invalidate(branchesProvider);
+              return _refreshLists();
+            },
       actions: [
         if (token.asData != null && token.asData?.value == null)
           OutlinedButton(
@@ -153,8 +243,10 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
             LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxWidth >= 680 && scale < 2.0) {
-                  final leftWidth =
-                      (constraints.maxWidth * 0.42).clamp(260.0, 320.0);
+                  final leftWidth = (constraints.maxWidth * 0.42).clamp(
+                    260.0,
+                    320.0,
+                  );
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -212,13 +304,25 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
       key: const Key('registered-devices-section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Perangkat terdaftar',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(
+              'Perangkat terdaftar',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (isTablet)
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: offline ? null : _refreshDevices,
+                child: const Text('Segarkan'),
+              ),
+          ],
         ),
         const SizedBox(height: 12),
         devices.when(
@@ -234,7 +338,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
               const Text('Daftar perangkat tidak dapat dimuat.'),
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: () => ref.invalidate(registeredDevicesProvider),
+                onPressed: offline ? null : _refreshDevices,
                 child: const Text('Coba lagi'),
               ),
             ],
@@ -400,6 +504,9 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
     WidgetRef ref,
     RegisteredDevice device,
   ) async {
+    final owner = ref.read(currentUserIdProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     final password = await askDeviceInput(
       context,
       title: 'Cabut ${device.name}',
@@ -414,18 +521,21 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen> {
         final id = await ref.read(currentDeviceIdProvider.future);
         if (!context.mounted || id == null || device.id == id) return;
       }
+      if (owner == null ||
+          owner != ref.read(currentUserIdProvider) ||
+          ref.read(currentRoleProvider) != 'owner') {
+        return;
+      }
       final sessionsDeleted = await ref
           .read(deviceServiceProvider)
           .revokeDevice(device.id, password: password);
-      if (context.mounted) {
-        ref.invalidate(registeredDevicesProvider);
+      container.invalidate(registeredDevicesProvider);
+      if (messenger.mounted && owner == container.read(currentUserIdProvider)) {
         final message = sessionsDeleted
             ? '${device.name} dicabut.'
             : '${device.name} dicabut. Sesi aktif mungkin masih berlaku '
                   'sampai token kedaluwarsa atau lebih lama jika diperbarui.';
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        messenger.showSnackBar(SnackBar(content: Text(message)));
       }
     } catch (error) {
       if (context.mounted) _showError(context, error);

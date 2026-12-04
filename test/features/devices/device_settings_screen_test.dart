@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:etoong/config/app_access.dart';
 import 'package:etoong/features/devices/models/device_models.dart';
 import 'package:etoong/features/devices/providers/device_providers.dart';
 import 'package:etoong/features/devices/screens/device_settings_screen.dart';
@@ -11,6 +14,7 @@ import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
 import 'package:etoong/models/branch.dart';
 import 'package:etoong/models/register.dart';
+import 'package:etoong/models/store_member.dart';
 import 'package:etoong/providers/auth_provider.dart';
 import 'package:etoong/providers/branch_provider.dart';
 import 'package:etoong/providers/connectivity_provider.dart';
@@ -84,12 +88,19 @@ class _Devices implements DeviceService {
   String? pairingStore;
   String? revokedCode;
   Object? createPairingError;
+  Completer<void>? createGate;
+  Completer<void>? revokeCodeGate;
+  Completer<void>? revokeDeviceGate;
+  Completer<void>? listDevicesGate;
+  int deviceReads = 0;
+  int codeReads = 0;
   final pairingCodes = <PairingCode>[];
 
   @override
-  Future<List<PairingCode>> listPairingCodes(String storeId) async => [
-    ...pairingCodes,
-  ];
+  Future<List<PairingCode>> listPairingCodes(String storeId) async {
+    codeReads++;
+    return [...pairingCodes];
+  }
 
   @override
   Future<CreatedPairingCode> createPairingCode(
@@ -98,6 +109,7 @@ class _Devices implements DeviceService {
   ) async {
     if (createPairingError case final error?) throw error;
     pairingStore = storeId;
+    await createGate?.future;
     final expiresAt = DateTime(2026, 12, 4, 13, 30);
     pairingCodes.add(
       PairingCode(
@@ -117,6 +129,7 @@ class _Devices implements DeviceService {
   @override
   Future<void> revokePairingCode(String id) async {
     revokedCode = id;
+    await revokeCodeGate?.future;
     pairingCodes.removeWhere((code) => code.id == id);
   }
 
@@ -129,7 +142,11 @@ class _Devices implements DeviceService {
   ];
 
   @override
-  Future<List<RegisteredDevice>> listDevices() async => [...devices];
+  Future<List<RegisteredDevice>> listDevices() async {
+    deviceReads++;
+    await listDevicesGate?.future;
+    return [...devices];
+  }
 
   @override
   Future<RegisteredDevice> registerDevice({
@@ -150,6 +167,7 @@ class _Devices implements DeviceService {
   Future<bool> revokeDevice(String id, {required String password}) async {
     await verifyCurrentPassword(password);
     revokedId = id;
+    await revokeDeviceGate?.future;
     devices.removeWhere((device) => device.id == id);
     return sessionsDeleted;
   }
@@ -228,6 +246,29 @@ class _Workspace extends WorkspaceNotifier {
   _Workspace(super.initial);
 }
 
+class _ReloadingAccess extends StoreAccessNotifier {
+  static const owner = StoreAccess(role: 'owner', permissions: {});
+
+  @override
+  Future<StoreAccess> build() async => owner;
+
+  void reload() {
+    state = const AsyncData(StoreAccess.empty);
+    state = const AsyncLoading();
+  }
+
+  void finish() => state = const AsyncData(owner);
+}
+
+class _TestUser extends Notifier<String?> {
+  @override
+  String build() => 'pemilik-uji';
+
+  void changeAccount() => state = 'pemilik-lain';
+}
+
+final _testUser = NotifierProvider<_TestUser, String?>(_TestUser.new);
+
 Future<_Devices> _pump(
   WidgetTester tester, {
   String role = 'owner',
@@ -247,6 +288,9 @@ Future<_Devices> _pump(
   List<Register> registers = const [],
   Register? selectedRegister,
   bool withRouter = false,
+  _ReloadingAccess? access,
+  Widget? home,
+  Future<AppAccessState> Function()? loadAppAccess,
 }) async {
   final devices = service ?? _Devices(sessionsDeleted: sessionsDeleted);
   final rolePerms = Perm.rolePermissions[role]?.toSet() ?? const <String>{};
@@ -254,10 +298,15 @@ Future<_Devices> _pump(
   final allowShiftManage =
       canSelectRegister ?? rolePerms.contains(Perm.shiftManage);
   final overrides = [
-    currentRoleProvider.overrideWithValue(role),
+    if (access == null)
+      currentRoleProvider.overrideWithValue(role)
+    else
+      storeAccessProvider.overrideWith(() => access),
     canProvider(Perm.storeSettings).overrideWithValue(allowSettings),
     canProvider(Perm.shiftManage).overrideWithValue(allowShiftManage),
-    canProvider(Perm.posSell).overrideWithValue(rolePerms.contains(Perm.posSell)),
+    canProvider(
+      Perm.posSell,
+    ).overrideWithValue(rolePerms.contains(Perm.posSell)),
     settingsProvider.overrideWith(() => _Settings(settingsError)),
     isOfflineProvider.overrideWithValue(offline),
     branchesProvider.overrideWith(() => _Branches(multiple: multiple)),
@@ -265,7 +314,7 @@ Future<_Devices> _pump(
     if (storage != null) deviceStorageProvider.overrideWithValue(storage),
     deviceTokenProvider.overrideWith((_) async => storage?.token),
     teamListProvider.overrideWith(() => _TeamList(team)),
-    currentUserIdProvider.overrideWithValue('pemilik-uji'),
+    currentUserIdProvider.overrideWith((ref) => ref.watch(_testUser)),
     currentUserProvider.overrideWithValue(null),
     profileProvider.overrideWith((_) async => null),
     hasEmailMembersProvider.overrideWithValue(false),
@@ -273,6 +322,8 @@ Future<_Devices> _pump(
       const CashRegisterStatus(CashRegisterMode.closed),
     ),
     if (auth != null) authNotifierProvider.overrideWith(() => auth),
+    if (loadAppAccess != null)
+      appAccessProvider.overrideWith((_) => loadAppAccess()),
     workspaceProvider.overrideWith(() => _Workspace(workspace)),
     authorizedRegistersProvider.overrideWith((_) async => registers),
     selectedRegisterProvider.overrideWith(() => _SelectedReg(selectedRegister)),
@@ -286,12 +337,17 @@ Future<_Devices> _pump(
           builder: (_, _) => const DeviceSettingsScreen(),
         ),
         GoRoute(
+          path: '/auth-loading',
+          builder: (_, _) => const Scaffold(body: Text('Memuat sesi')),
+        ),
+        GoRoute(
           path: '/device-connect',
           builder: (_, _) => const Scaffold(body: Text('at /device-connect')),
         ),
         GoRoute(
           path: '/settings/karyawan',
-          builder: (_, _) => const Scaffold(body: Text('at /settings/karyawan')),
+          builder: (_, _) =>
+              const Scaffold(body: Text('at /settings/karyawan')),
         ),
       ],
     );
@@ -307,11 +363,13 @@ Future<_Devices> _pump(
       ProviderScope(
         overrides: overrides,
         child: MaterialApp(
-          home: business
-            ? const SettingsScreen()
-            : thisDevice
-            ? const ThisDeviceSettingsScreen()
-            : const DeviceSettingsScreen(),
+          home:
+              home ??
+              (business
+                  ? const SettingsScreen()
+                  : thisDevice
+                  ? const ThisDeviceSettingsScreen()
+                  : const DeviceSettingsScreen()),
         ),
       ),
     );
@@ -337,31 +395,371 @@ void main() {
     await initializeDateFormatting('id_ID');
   });
 
-  testWidgets('galat server saat menyimpan kunci otomatis dipetakan (Perangkat ini)', (
+  for (final remount in [false, true]) {
+    testWidgets('BUG-1 shows code after role reload (remount: $remount)', (
+      tester,
+    ) async {
+      final access = _ReloadingAccess();
+      final service = _Devices()..createGate = Completer<void>();
+      await _pump(
+        tester,
+        access: access,
+        service: service,
+        home: remount
+            ? null
+            : const Scaffold(body: DevicePairingCodesSection()),
+      );
+      final section = find.byType(DevicePairingCodesSection);
+      final original = tester.state(section);
+      final container = ProviderScope.containerOf(tester.element(section));
+      await tester.tap(find.widgetWithText(FilledButton, 'Buat kode pasang'));
+      await tester.pumpAndSettle();
+      await _fillDialog(tester, 'benar', 'Buat kode');
+      expect(service.pairingStore, 'store');
+
+      access.reload();
+      await tester.pump();
+      final loading = container.read(storeAccessProvider).isLoading;
+      final role = container.read(currentRoleProvider);
+      expect(loading, isTrue);
+      expect(role, isEmpty);
+      debugPrint(
+        'BUG-1 re-auth simulasi: storeAccess.loading=$loading, role="$role"',
+      );
+      expect(section, remount ? findsNothing : findsOneWidget);
+      service.createGate!.complete();
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('ABC-DEF'), findsNothing);
+
+      access.finish();
+      await tester.pumpAndSettle();
+      expect(
+        tester.state(section),
+        remount ? isNot(same(original)) : same(original),
+      );
+      expect(find.text('ABC-DEF'), findsOneWidget);
+      await tester.tap(find.text('Selesai'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+    });
+  }
+
+  testWidgets(
+    'BUG-1 creation reports fallback and reloads after account change',
+    (tester) async {
+      final service = _Devices()..createGate = Completer<void>();
+      await _pump(tester, service: service);
+      final section = find.byType(DevicePairingCodesSection);
+      final container = ProviderScope.containerOf(tester.element(section));
+      final reads = service.codeReads;
+      await tester.tap(find.widgetWithText(FilledButton, 'Buat kode pasang'));
+      await tester.pumpAndSettle();
+      await _fillDialog(tester, 'benar', 'Buat kode');
+      container.read(_testUser.notifier).changeAccount();
+      await tester.pumpAndSettle();
+      service.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('ABC-DEF'), findsNothing);
+      expect(
+        find.text(
+          'Kode dibuat tetapi tidak dapat ditampilkan. Cabut kode dari daftar lalu buat ulang.',
+        ),
+        findsOneWidget,
+      );
+      expect(service.codeReads, reads + 1);
+      expect(find.textContaining('Berlaku sampai'), findsOneWidget);
+    },
+  );
+
+  testWidgets('BUG-1 waits for the auth route before opening the code dialog', (
     tester,
   ) async {
+    final authReady = Completer<AppAccessState>();
+    final service = _Devices()..createGate = Completer<void>();
     await _pump(
       tester,
-      thisDevice: true,
-      settingsError: const PostgrestException(
-        code: '42501',
-        message: 'Detail izin internal',
-      ),
+      service: service,
+      withRouter: true,
+      loadAppAccess: () => authReady.future,
     );
-    final dropdown = find.byType(DropdownButton<int>);
-    await tester.ensureVisible(dropdown);
-    await tester.tap(dropdown);
+    final context = tester.element(find.byType(DeviceSettingsScreen));
+    final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
+    final subscription = container.listen(appAccessProvider, (_, next) {
+      if (next.asData?.value == AppAccessState.ready) {
+        router.go('/settings/perangkat');
+      }
+    });
+    addTearDown(subscription.close);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Buat kode pasang'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('10 menit').last);
+    await _fillDialog(tester, 'benar', 'Buat kode');
+    router.go('/auth-loading');
     await tester.pumpAndSettle();
-    expect(
-      find.text('Anda tidak berhak melakukan tindakan ini.'),
-      findsOneWidget,
-    );
-    expect(find.text('Detail izin internal'), findsNothing);
-    expect(find.text('Gagal menyimpan kunci otomatis.'), findsNothing);
-    expect(tester.widget<DropdownButton<int>>(dropdown).value, 5);
+    expect(find.text('Memuat sesi'), findsOneWidget);
+    service.createGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    authReady.complete(AppAccessState.ready);
+    await tester.pumpAndSettle();
+    expect(find.byType(DeviceSettingsScreen), findsOneWidget);
+    expect(find.text('ABC-DEF'), findsOneWidget);
   });
+
+  testWidgets('BUG-1 times out to fallback without revealing the code later', (
+    tester,
+  ) async {
+    final access = _ReloadingAccess();
+    final service = _Devices()..createGate = Completer<void>();
+    await _pump(tester, access: access, service: service);
+    await tester.tap(find.widgetWithText(FilledButton, 'Buat kode pasang'));
+    await tester.pumpAndSettle();
+    await _fillDialog(tester, 'benar', 'Buat kode');
+    access.reload();
+    await tester.pump();
+    service.createGate!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kode dibuat tetapi tidak dapat ditampilkan'), findsOneWidget);
+
+    access.finish();
+    await tester.pumpAndSettle();
+    expect(find.text('ABC-DEF'), findsNothing);
+    expect(find.textContaining('Kode dibuat tetapi tidak dapat ditampilkan'), findsOneWidget);
+  });
+
+  testWidgets('BUG-1 local code revoke refreshes through temporary role loss', (
+    tester,
+  ) async {
+    final access = _ReloadingAccess();
+    final service = _Devices()..revokeCodeGate = Completer<void>();
+    await service.createPairingCode('store', 'uji');
+    await _pump(
+      tester,
+      service: service,
+      access: access,
+      home: const Scaffold(body: DevicePairingCodesSection()),
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Cabut'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cabut kode'));
+    await tester.pumpAndSettle();
+    access.reload();
+    await tester.pump();
+    service.revokeCodeGate!.complete();
+    await tester.pumpAndSettle();
+    access.finish();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belum ada kode pasang aktif.'), findsOneWidget);
+    expect(service.codeReads, 2);
+  });
+
+  testWidgets(
+    'BUG-1 polling finds a new device and waits for in-flight reads',
+    (tester) async {
+      final service = _Devices();
+      await service.createPairingCode('store', 'uji');
+      await _pump(tester, service: service);
+      expect(service.deviceReads, 1);
+      expect(service.codeReads, 1);
+      service.pairingCodes.clear();
+      service.devices.add(
+        const RegisteredDevice(id: 'remote', name: 'Kasir Baru'),
+      );
+      service.listDevicesGate = Completer<void>();
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(service.codeReads, 2);
+      expect(service.deviceReads, 2);
+      await tester.pump(const Duration(seconds: 15));
+      expect(service.deviceReads, 2);
+      service.listDevicesGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Kasir Baru'), findsOneWidget);
+      expect(service.deviceReads, 2);
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Layar lain')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final hiddenCodeReads = service.codeReads;
+      await tester.pump(const Duration(seconds: 30));
+      expect(service.deviceReads, 2);
+      expect(service.codeReads, hiddenCodeReads);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 30));
+      expect(service.deviceReads, 2);
+      expect(service.codeReads, hiddenCodeReads);
+    },
+  );
+
+  testWidgets(
+    'BUG-1 device revoke refreshes even after the screen is replaced',
+    (tester) async {
+      final service = _Devices()..revokeDeviceGate = Completer<void>();
+      await _pump(tester, service: service);
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cabut perangkat'));
+      await tester.pumpAndSettle();
+      await _fillDialog(tester, 'benar', 'Cabut perangkat');
+      expect(service.revokedId, 'existing');
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const DeviceSettingsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kasir Depan'), findsOneWidget);
+      final reads = service.deviceReads;
+      service.revokeDeviceGate!.complete();
+      await tester.pumpAndSettle();
+      expect(service.deviceReads, reads + 1);
+      expect(find.text('Belum ada perangkat terdaftar.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('BUG-1 open again fetches the list before the next poll', (
+    tester,
+  ) async {
+    final service = _Devices();
+    await _pump(tester, service: service, home: const Scaffold());
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    void openDevices() {
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(builder: (_) => const DeviceSettingsScreen()),
+        ),
+      );
+    }
+
+    openDevices();
+    await tester.pumpAndSettle();
+    expect(service.deviceReads, 1);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    service.devices.add(
+      const RegisteredDevice(id: 'fresh', name: 'Kasir Baru'),
+    );
+    openDevices();
+    await tester.pumpAndSettle();
+    expect(service.deviceReads, 2);
+    expect(find.text('Kasir Baru'), findsOneWidget);
+  });
+
+  testWidgets('BUG-1 foreground and phone pull refresh both lists', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 851);
+    addTearDown(tester.view.reset);
+    final service = await _pump(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 30));
+    expect(service.deviceReads, 1);
+    expect(service.codeReads, 1);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(service.deviceReads, 2);
+    expect(service.codeReads, 2);
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, 450),
+    );
+    await tester.pumpAndSettle();
+    expect(service.deviceReads, 3);
+    expect(service.codeReads, 3);
+  });
+
+  testWidgets(
+    'BUG-1 tablet refresh detects external consumption but not local revoke',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1024, 720);
+      addTearDown(tester.view.reset);
+      final service = _Devices();
+      await service.createPairingCode('store', 'uji');
+      await _pump(tester, service: service);
+      final section = find.byType(DevicePairingCodesSection);
+      final refreshCodes = find.descendant(
+        of: section,
+        matching: find.text('Segarkan'),
+      );
+      final refreshDevices = find.descendant(
+        of: find.byKey(const Key('registered-devices-section')),
+        matching: find.text('Segarkan'),
+      );
+      expect(refreshCodes, findsOneWidget);
+      expect(refreshDevices, findsOneWidget);
+      await tester.tap(refreshDevices);
+      await tester.pumpAndSettle();
+      expect(service.deviceReads, 2);
+      expect(service.codeReads, 1);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Cabut'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Cabut kode'));
+      await tester.pumpAndSettle();
+      expect(service.codeReads, 2);
+      expect(service.deviceReads, 2);
+
+      await service.createPairingCode('store', 'uji');
+      await tester.tap(refreshCodes);
+      await tester.pumpAndSettle();
+      service.pairingCodes.clear();
+      service.devices.add(
+        const RegisteredDevice(id: 'other', name: 'Kasir Lain'),
+      );
+      await tester.tap(refreshCodes);
+      await tester.pumpAndSettle();
+      expect(service.codeReads, 4);
+      expect(service.deviceReads, 3);
+      expect(find.text('Kasir Lain'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'galat server saat menyimpan kunci otomatis dipetakan (Perangkat ini)',
+    (tester) async {
+      await _pump(
+        tester,
+        thisDevice: true,
+        settingsError: const PostgrestException(
+          code: '42501',
+          message: 'Detail izin internal',
+        ),
+      );
+      final dropdown = find.byType(DropdownButton<int>);
+      await tester.ensureVisible(dropdown);
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('10 menit').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Anda tidak berhak melakukan tindakan ini.'),
+        findsOneWidget,
+      );
+      expect(find.text('Detail izin internal'), findsNothing);
+      expect(find.text('Gagal menyimpan kunci otomatis.'), findsNothing);
+      expect(tester.widget<DropdownButton<int>>(dropdown).value, 5);
+    },
+  );
 
   testWidgets('non-Pemilik tidak melihat bagian kode pasang', (tester) async {
     await _pump(tester, role: 'manager');
@@ -639,15 +1037,21 @@ void main() {
     },
   );
 
-  testWidgets('tombol kasir outlet disembunyikan saat perangkat sudah bertoken', (
+  testWidgets(
+    'tombol kasir outlet disembunyikan saat perangkat sudah bertoken',
+    (tester) async {
+      await _pump(tester, storage: _Storage('dev-1'));
+      expect(find.text('Jadikan perangkat ini kasir outlet'), findsNothing);
+      expect(
+        find.byTooltip('Jadikan perangkat ini kasir outlet'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('daftar dikelompokkan dan aksi bekerja di cabang lain', (
     tester,
   ) async {
-    await _pump(tester, storage: _Storage('dev-1'));
-    expect(find.text('Jadikan perangkat ini kasir outlet'), findsNothing);
-    expect(find.byTooltip('Jadikan perangkat ini kasir outlet'), findsNothing);
-  });
-
-  testWidgets('daftar dikelompokkan dan aksi bekerja di cabang lain', (tester) async {
     final service = _Devices();
     service.devices
       ..clear()
@@ -667,7 +1071,9 @@ void main() {
       ]);
     await _pump(tester, service: service, multiple: true);
     expect(find.textContaining('Daftar perangkat di cabang'), findsNothing);
-    final registeredSection = find.byKey(const Key('registered-devices-section'));
+    final registeredSection = find.byKey(
+      const Key('registered-devices-section'),
+    );
     final first = find
         .descendant(of: registeredSection, matching: find.text('Cabang Utama'))
         .first;
@@ -676,9 +1082,18 @@ void main() {
         .descendant(of: registeredSection, matching: find.text('Cabang Kedua'))
         .first;
     final device = find.widgetWithText(ListTile, 'Kasir Belakang');
-    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(activeDevice).dy));
-    expect(tester.getTopLeft(activeDevice).dy, lessThan(tester.getTopLeft(second).dy));
-    expect(tester.getTopLeft(second).dy, lessThan(tester.getTopLeft(device).dy));
+    expect(
+      tester.getTopLeft(first).dy,
+      lessThan(tester.getTopLeft(activeDevice).dy),
+    );
+    expect(
+      tester.getTopLeft(activeDevice).dy,
+      lessThan(tester.getTopLeft(second).dy),
+    );
+    expect(
+      tester.getTopLeft(second).dy,
+      lessThan(tester.getTopLeft(device).dy),
+    );
 
     final menu = find.descendant(
       of: device,
@@ -724,144 +1139,153 @@ void main() {
     expect(find.textContaining('masih berlaku'), findsOneWidget);
   });
 
-  testWidgets('Owner di Perangkat ini dapat mengubah kunci otomatis dan pusat menyembunyikannya (C4)', (tester) async {
-    await _pump(tester);
-    expect(find.text('Laci perangkat ini'), findsNothing);
-    expect(find.text('Kunci otomatis'), findsNothing);
+  testWidgets(
+    'Owner di Perangkat ini dapat mengubah kunci otomatis dan pusat menyembunyikannya (C4)',
+    (tester) async {
+      await _pump(tester);
+      expect(find.text('Laci perangkat ini'), findsNothing);
+      expect(find.text('Kunci otomatis'), findsNothing);
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    await _pump(tester, thisDevice: true);
-    await tester.tap(find.byType(DropdownButton<int>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('15 menit').last);
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<DropdownButton<int>>(find.byType(DropdownButton<int>))
-          .value,
-      15,
-    );
-  });
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pump(tester, thisDevice: true);
+      await tester.tap(find.byType(DropdownButton<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('15 menit').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DropdownButton<int>>(find.byType(DropdownButton<int>))
+            .value,
+        15,
+      );
+    },
+  );
 
-  testWidgets('Manajer bertoken dapat mengganti laci dan melihat kunci otomatis Diatur Pemilik (C4)', (
-    tester,
-  ) async {
-    const regA = Register(
-      id: 'r1',
-      storeId: 'store',
-      code: 'KSR-01',
-      name: 'Kasir Utama',
-      isActive: true,
-    );
-    const regB = Register(
-      id: 'r2',
-      storeId: 'store',
-      code: 'KSR-02',
-      name: 'Kasir Express',
-      isActive: true,
-    );
-    await _pump(
-      tester,
-      role: StoreRole.manager,
-      thisDevice: true,
-      storage: _Storage('dev-1'),
-      registers: const [regA, regB],
-      selectedRegister: regA,
-    );
+  testWidgets(
+    'Manajer bertoken dapat mengganti laci dan melihat kunci otomatis Diatur Pemilik (C4)',
+    (tester) async {
+      const regA = Register(
+        id: 'r1',
+        storeId: 'store',
+        code: 'KSR-01',
+        name: 'Kasir Utama',
+        isActive: true,
+      );
+      const regB = Register(
+        id: 'r2',
+        storeId: 'store',
+        code: 'KSR-02',
+        name: 'Kasir Express',
+        isActive: true,
+      );
+      await _pump(
+        tester,
+        role: StoreRole.manager,
+        thisDevice: true,
+        storage: _Storage('dev-1'),
+        registers: const [regA, regB],
+        selectedRegister: regA,
+      );
 
-    expect(find.text('Laci perangkat ini'), findsOneWidget);
-    expect(find.text('Kasir Utama'), findsOneWidget);
-    expect(find.byType(DropdownButton<int>), findsNothing);
-    expect(find.text('Diatur Pemilik'), findsOneWidget);
+      expect(find.text('Laci perangkat ini'), findsOneWidget);
+      expect(find.text('Kasir Utama'), findsOneWidget);
+      expect(find.byType(DropdownButton<int>), findsNothing);
+      expect(find.text('Diatur Pemilik'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kasir Express').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Kasir Express'), findsOneWidget);
-    // K3b: pilih laci memakai snackbar khusus, bukan alert perubahan outlet.
-    expect(find.text('Laci perangkat ini: Kasir Express.'), findsOneWidget);
-    expect(find.textContaining('Anda baru saja mengubah'), findsNothing);
-  });
+      await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kasir Express').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Kasir Express'), findsOneWidget);
+      // K3b: pilih laci memakai snackbar khusus, bukan alert perubahan outlet.
+      expect(find.text('Laci perangkat ini: Kasir Express.'), findsOneWidget);
+      expect(find.textContaining('Anda baru saja mengubah'), findsNothing);
+    },
+  );
 
-  testWidgets('K3b Pemilik di outlet: pilih laci menampilkan snackbar Laci perangkat ini, kunci otomatis menampilkan alert perubahan outlet', (
-    tester,
-  ) async {
-    const regA = Register(
-      id: 'r1',
-      storeId: 'store',
-      code: 'KSR-01',
-      name: 'Kasir Utama',
-      isActive: true,
-    );
-    const regB = Register(
-      id: 'r2',
-      storeId: 'store',
-      code: 'KSR-02',
-      name: 'Kasir Express',
-      isActive: true,
-    );
-    await _pump(
-      tester,
-      role: StoreRole.owner,
-      thisDevice: true,
-      workspace: OwnerWorkspace.outlet,
-      registers: const [regA, regB],
-      selectedRegister: regA,
-    );
+  testWidgets(
+    'K3b Pemilik di outlet: pilih laci menampilkan snackbar Laci perangkat ini, kunci otomatis menampilkan alert perubahan outlet',
+    (tester) async {
+      const regA = Register(
+        id: 'r1',
+        storeId: 'store',
+        code: 'KSR-01',
+        name: 'Kasir Utama',
+        isActive: true,
+      );
+      const regB = Register(
+        id: 'r2',
+        storeId: 'store',
+        code: 'KSR-02',
+        name: 'Kasir Express',
+        isActive: true,
+      );
+      await _pump(
+        tester,
+        role: StoreRole.owner,
+        thisDevice: true,
+        workspace: OwnerWorkspace.outlet,
+        registers: const [regA, regB],
+        selectedRegister: regA,
+      );
 
-    await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kasir Express').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Laci perangkat ini: Kasir Express.'), findsOneWidget);
-    expect(find.textContaining('Anda baru saja mengubah'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('anchored-select-trigger')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kasir Express').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Laci perangkat ini: Kasir Express.'), findsOneWidget);
+      expect(find.textContaining('Anda baru saja mengubah'), findsNothing);
 
-    ScaffoldMessenger.of(
-      tester.element(find.byType(ThisDeviceSettingsScreen)),
-    ).clearSnackBars();
-    await tester.pumpAndSettle();
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ThisDeviceSettingsScreen)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(DropdownButton<int>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('10 menit').last);
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Anda baru saja mengubah pengaturan perangkat ini di outlet Cabang Utama.',
-      ),
-      findsOneWidget,
-    );
-  });
+      await tester.tap(find.byType(DropdownButton<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('10 menit').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Anda baru saja mengubah pengaturan perangkat ini di outlet Cabang Utama.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('Kasir di Perangkat ini melihat laci dan kunci otomatis baca-saja (C4)', (
-    tester,
-  ) async {
-    const regA = Register(
-      id: 'r1',
-      storeId: 'store',
-      code: 'KSR-01',
-      name: 'Kasir Utama',
-      isActive: true,
-    );
-    await _pump(
-      tester,
-      role: StoreRole.cashier,
-      thisDevice: true,
-      storage: _Storage('dev-1'),
-      registers: const [regA],
-      selectedRegister: regA,
-    );
+  testWidgets(
+    'Kasir di Perangkat ini melihat laci dan kunci otomatis baca-saja (C4)',
+    (tester) async {
+      const regA = Register(
+        id: 'r1',
+        storeId: 'store',
+        code: 'KSR-01',
+        name: 'Kasir Utama',
+        isActive: true,
+      );
+      await _pump(
+        tester,
+        role: StoreRole.cashier,
+        thisDevice: true,
+        storage: _Storage('dev-1'),
+        registers: const [regA],
+        selectedRegister: regA,
+      );
 
-    expect(find.text('Diatur Manajer'), findsOneWidget);
-    expect(find.text('Diatur Pemilik'), findsOneWidget);
-    expect(find.byType(DropdownButton<int>), findsNothing);
+      expect(find.text('Diatur Manajer'), findsOneWidget);
+      expect(find.text('Diatur Pemilik'), findsOneWidget);
+      expect(find.byType(DropdownButton<int>), findsNothing);
 
-    expect(find.byKey(const ValueKey('anchored-select-trigger')), findsNothing);
-    await tester.tap(find.text('Laci perangkat ini'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pilih laci perangkat ini'), findsNothing);
-  });
+      expect(
+        find.byKey(const ValueKey('anchored-select-trigger')),
+        findsNothing,
+      );
+      await tester.tap(find.text('Laci perangkat ini'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih laci perangkat ini'), findsNothing);
+    },
+  );
 
   testWidgets('non-Owner does not see the device list or registration action', (
     tester,
@@ -956,10 +1380,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('Daftar perangkat tidak dapat dimuat.'),
-        findsOneWidget,
-      );
+      expect(find.text('Daftar perangkat tidak dapat dimuat.'), findsOneWidget);
       expect(find.text('Coba lagi'), findsOneWidget);
     },
   );
