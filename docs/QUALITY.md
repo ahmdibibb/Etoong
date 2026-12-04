@@ -3241,7 +3241,7 @@ Build APK, instalasi, dan push belum disetujui untuk BUG-1.
 
 ### BUG-1b: peran kosong sesaat di layar Perangkat dan kode pasang
 
-**Build 11, instalasi, dan push disetujui PO. UAT: belum.**
+**Build 11 dari `3fa0dc3`: versionCode 2011 (arm64), 1011 (armeabi-v7a), 4011 (x86_64), sertifikat `001dd61d…9ed92e`; terpasang di Xiaomi `EMBUOBWW8DHYVWCY` (2011) dan `emulator-5554` (4011) dengan `adb install -r`. UAT: belum.**
 
 - **Merah (C1):**
   - `BUG-1/BUG-1b shows code after role reload without disposing section (standalone: false)` gagal: `DevicePairingCodesSection` hilang (`Found 0 widgets`) saat `storeAccess.loading=true, role=""`.
