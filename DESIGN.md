@@ -29,6 +29,7 @@ colors:
   info-surface: "#E0F2FE"
   on-info-surface: "#075985"
   chart-muted: "#DBEAFE"
+  chart-series-2: "#D97706"
 typography:
   headline-lg:
     fontFamily: "Inter"
@@ -219,18 +220,15 @@ components:
     typography: "{typography.label-sm}"
     rounded: "{rounded.full}"
     padding: "8px"
-  chart-bar-default:
-    backgroundColor: "{colors.chart-muted}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.sm}"
-  chart-bar-active:
+  chart-line-series-1:
     backgroundColor: "{colors.accent}"
     textColor: "{colors.on-accent}"
-    rounded: "{rounded.sm}"
-  chart-bar-negative:
+  chart-line-series-2:
+    backgroundColor: "{colors.warning}"
+    textColor: "{colors.on-warning-surface}"
+  chart-line-negative-point:
     backgroundColor: "{colors.error}"
     textColor: "{colors.on-primary}"
-    rounded: "{rounded.sm}"
   summary-strip-muted:
     backgroundColor: "{colors.bg}"
     textColor: "{colors.primary-soft}"
@@ -269,7 +267,7 @@ Follow a strict **60 / 30 / 10** balance so financial data and primary actions n
 
 - **60% Clean Neutrals:** `#F7F9FB` (`bg`) for the page canvas, `#FFFFFF` (`surface`) for cards/panels/drawers, `#F1F5F9` (`surface-muted`) for inactive pills and subtle recessed areas, and `#E5E7EB` (`border`) for `1px` structural hairlines.
 - **30% Deep Navy (`#1A2B48`):** The single authoritative anchor for primary text (`text-primary`), primary CTA buttons (`Bayar`, `Buka Kasir POS`, `Tambah Karyawan`, `Catat Pengeluaran`, `Masuk Outlet`), and active filter pills. Always rename legacy `gold*` tokens in `app_theme.dart` to `primary*`.
-- **10% Crisp Light Blue (`#2563EB` & `#EFF6FF`):** Reserved for interactive emphasis and lightweight selection states—active navigation pills in `TabletSideMenu`, selected `ProductCard` border/tint, outlet badges (`Laut Meriah`), active `fl_chart` bar highlights, and tonal secondary buttons (`button-tonal`).
+- **10% Crisp Light Blue (`#2563EB` & `#EFF6FF`):** Reserved for interactive emphasis and lightweight selection states—active navigation pills in `TabletSideMenu`, selected `ProductCard` border/tint, outlet badges (`Laut Meriah`), primary `fl_chart` line series (`#2563EB`), and tonal secondary buttons (`button-tonal`).
 - **Semantic Status Colors:** Use tinted surfaces (`*-surface`) paired with high-contrast dark ink (`on-*-surface`, all >= 7:1 WCAG AAA) for badges and inline alerts. Standardize `warning-surface` to `#FEF3C7` everywhere (retire `#FFDCC0`).
 - **No heavy dark hero cards:** Replace near-black summary blocks (`#051120`) in `Absensi & Tim` and `Rekap Kas` with clean white `card-standard` or soft `card-highlight` (`#EFF6FF`) summary strips separated by `1px` hairlines.
 
@@ -307,7 +305,7 @@ Use a **flat, hairline-first surface model** rather than stacked shadows:
 
 Every shape maps to a clear functional role—never mix square buttons and full-pill buttons for the same action tier:
 
-- **`8px` (`sm`):** Chart bars, small icon badges, compact modifier tags inside `CartPanel`.
+- **`8px` (`sm`):** Small icon badges and compact modifier tags inside `CartPanel`.
 - **`10px` (`md`):** All standard buttons (`ElevatedButton`, `OutlinedButton`, tonal buttons), text inputs, search boxes, and sidebar active items.
 - **`12px` (`lg`):** All standard cards (`CardTheme`, KPI cards, `ProductCard`, employee cards, activity rows). Retire `16px` on standard cards to eliminate `12dp` vs `16dp` inconsistency.
 - **`16px` (`xl`):** Modals, dialogs (`OpenCashRegisterPopup`), and major grouped containers.
@@ -319,7 +317,7 @@ Every shape maps to a clear functional role—never mix square buttons and full-
 Cashier interactions must feel **instant and never block rapid consecutive taps**:
 
 - **Fast (`120ms ease-out`):** Product card selection state, inline `- qty +` stepper updates, filter chip toggles, `AnchoredSelect` open/close.
-- **Standard (`200ms ease-out`):** `TabletSideMenu` expand/collapse, tab switches, chart active bar highlight.
+- **Standard (`200ms ease-out`):** `TabletSideMenu` expand/collapse, tab switches, line chart transitions.
 - **Modal (`240ms ease-out`):** `SheetSurface` slide-up and dialog fade/scale.
 - **Operational Feedback:** Provide immediate visual confirmation on add-to-cart (card border switches to `#2563EB` + `#EFF6FF` tint + quantity badge/stepper) and subtle non-blocking top indicators for offline-first sync status.
 
@@ -339,14 +337,30 @@ Reuse and standardize existing shared widgets instead of creating one-off screen
 - **Theme & Tokens** -> `@lib/config/app_theme.dart` — single source of truth for `AppColors` (migrated from `gold*` to `primary*`), `AppTheme`, `CardTheme` (`12dp`, flat bordered), and `Inter` typography with `tnum`.
 - **Page Shell & Navigation** -> `@lib/screens/main_shell.dart`, `@lib/widgets/app_page.dart`, `@lib/widgets/tablet_side_menu.dart`, `@lib/widgets/app_drawer.dart` — responsive rail/drawer with `#EFF6FF` active pill and compact right-aligned mobile header actions.
 - **POS Catalog & Cart** -> `@lib/screens/pos/pos_screen.dart` — `ProductCard` with optional thumbnail (clean typographic fallback when no image), `#2563EB` active border + inline `- qty +` stepper when in cart, hairline-separated `CartPanel` (`380dp`), and mobile sticky checkout bar.
-- **KPI Strip & Charts** -> `@lib/screens/dashboard/dashboard_screen.dart` — 4-metric hairline KPI strip and `fl_chart` weekly sales bar chart using `chart-muted` (`#DBEAFE`) for inactive days, `chart-active` (`#2563EB`) for the selected/peak day with a dark `#1A2B48` tooltip, and `chart-negative` (`#DC2626`) for negative net days.
+- **KPI Strip & Charts** -> `@lib/screens/dashboard/dashboard_screen.dart` — 4-metric hairline KPI strip and `fl_chart` line charts (see **Line charts** below).
 - **Contextual Selection & Sheets** -> `@lib/widgets/anchored_select.dart`, `@lib/widgets/sheet_surface.dart` — standard surfaces for single-select pickers and bottom sheets.
 - **Access & Outlet Context** -> `@lib/widgets/branch_employee_header.dart`, `@lib/widgets/owner_outlet_banner.dart`, `@lib/widgets/permission_gate_screen.dart`.
+
+### Line charts
+
+All data charts use line charts; bar charts are retired, replacing the previous `chart-bar` rules and the old U7 green/red line rule:
+
+- **Chart Type:** `LineChart` everywhere (`fl_chart`). No bar charts.
+- **Line Style:** Curved lines (`isCurved: true`, `preventCurveOverShooting: true` so curves never dip falsely below zero), stroke width `2.5dp`.
+- **Series Colors:** Series 1 `#2563EB` (`accent`), Series 2 `#D97706` (`chart-series-2`).
+- **Data Points:** Radius `4dp`, white fill (`#FFFFFF`), `2dp` stroke matching the series color. Negative data points are colored `#DC2626` (`error`).
+- **Area Fill:** Single-series charts show a vertical gradient from `#DBEAFE` (`chart-muted`) to transparent beneath the line. Multi-series (`>= 2` series) charts omit area fills.
+- **Grid & Zero Line:** Horizontal hairline grid in `#E5E7EB` (`border`), no vertical grid lines. Draw a stronger zero baseline when negative values exist.
+- **Axes & Numerals:** Compact left axis labels (`rb` / `jt`) and bottom axis labels in `body-sm` `#5B6475` (`text-secondary`), all numerals using `tnum`.
+- **Tooltip:** `#1A2B48` (`primary`) background with white `tnum` text.
+- **Legend:** Dot + label legend shown only when `>= 2` series are present.
+- **Data Table Below Chart:** Shown only on tablets with width `>= 900dp` and `<= 12` data points — one row per series, compact `tnum` values, horizontally scrollable. Phones never show a table; tapping a point reveals the tooltip.
+- **Card Surface & States:** White `card-standard` card background (`#FFFFFF`), never a dark card background. Animate over `200ms ease-out`; empty or all-zero states keep the existing empty-state copy.
 
 ## Do's and Don'ts
 
 - **Do** use Deep Navy (`#1A2B48`) for every primary CTA button across Dashboard, POS, Rekap Kas, Karyawan, and Ringkasan Usaha.
-- **Do** use Light Blue (`#2563EB` / `#EFF6FF`) for active states, selected POS product cards, active sidebar items, and focused chart bars.
+- **Do** use Light Blue (`#2563EB` / `#EFF6FF`) for active states, selected POS product cards, active sidebar items, and primary line chart series (`#2563EB`).
 - **Do** keep all standard cards flat (`elevation: 0`, `1px #E5E7EB` border, `12px` radius) and apply `tnum` to all Rupiah figures.
 - **Do** place mobile secondary actions (like Refresh `↻`) as compact icon buttons on the right of the header row.
 - **Do** use `AnchoredSelect` for all single-select pickers and maintain `>= 48dp` touch targets on POS screens.
