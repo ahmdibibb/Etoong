@@ -3163,3 +3163,40 @@ HEAD sumber `b91d5e8`, dibangun dari worktree bersih dengan `--build-number=9`. 
 | `x86_64` | 4009 | `8b19c93ba95ba990da2bb83671360e437513b60b65d28de386dee9f30985101e` |
 
 `aapt` dan `apksigner` exit 0 untuk ketiga APK. Selisih jam emulator 1 detik. `adb install -r` berhasil: Xiaomi `EMBUOBWW8DHYVWCY` versionCode 2009 dan `emulator-5554` versionCode 4009, dikonfirmasi `dumpsys package`. UAT perangkat belum.
+
+### UI-5: layout HP dan outlet asal karyawan
+
+Matriks: **360×800**, **393×851** (viewport PO M2101K7BNY), **1024×720**, **1280×800**, masing-masing pada skala **1.0, 1.3, 1.5, 2.0**. Tes widget memeriksa overflow dan target sentuh minimal 48 dp pada kontrol yang diukur. UAT belum.
+
+| Bagian | Yang diperiksa |
+|---|---|
+| U5-1: `AppPage` | Satu aksi selebar konten atau beberapa aksi berjarak 8 dp di bawah judul HP; aksi tablet di kanan. Judul dibatasi dua baris. |
+| U5-2: Karyawan | Outlet dan Cari bertumpuk saat lebar di bawah 420 dp atau skala minimal 1.3. Chip bercentang satu lajur bergulir; jarak kartu 12 dp, menu 48 dp, dan teks NIP serta penugasan tambahan. |
+| U5-3: form Karyawan | Kolom outlined, nama wajib divalidasi di kolom dan menerima fokus, tombol tetap terlihat saat isi digulir dan keyboard disimulasikan. Tinggi sheet maksimum 90%. |
+| U5-4: outlet asal | Pusat mulai tanpa outlet asal meski ada outlet terakhir; pemilihan asal dan penugasan tambahan terkirim sesuai urutan. Manajer mendapat outlet aktif terkunci dan tidak melihat pilihan tambahan. |
+| U5-5: kode pasang | Rute `/settings/perangkat` di Pusat dengan beberapa outlet aktif mulai dari `Pilih outlet` dan tombol nonaktif. Memilih outlet mengaktifkan tombol. Di workspace Outlet, outlet aktif menjadi pilihan awal. Pemicu aktif putih dengan garis 1 dp dan teks kontras AA. |
+
+Pemakai aksi `AppPage` yang ditinjau: Ringkasan Usaha, Laporan, Log Aktivitas, Cabang, Karyawan, Perangkat & kode pasang, Kategori Produk, Produk, Register kasir, Absensi, Pembelian, Stok Opname, Mutasi Stok, dan Akun Email dalam panel Pengaturan.
+
+#### Audit layar utama U5-6
+
+| Peran / layar | Temuan pada matriks HP | Status |
+|---|---|---|
+| Pemilik Pusat / Ringkasan Usaha | Judul dan aksi terpisah; menu, muat ulang, kunci layar, serta masuk outlet sesuai tes ukuran. | Diperiksa dengan fixture 2 dan 7 outlet. |
+| Pemilik Outlet / Beranda dan header outlet | Tidak ada overflow pada fixture beranda dan header. | Diperiksa. |
+| Manajer / Beranda Outlet | Tidak ada overflow pada fixture beranda. | Diperiksa. |
+| Kasir / Beranda Kasir | Tidak ada overflow; kontrol menu, muat ulang, buka POS, dan tutup kasir ≥48 dp. | Diperiksa. |
+| Gudang / Beranda Gudang | Badge status pada baris item menyebabkan overflow 7,5 dp di 360×800, skala 1.3. | Diperbaiki: badge turun ke baris kedua mulai skala 1.3. |
+
+Verifikasi kode lokal: `create-employee` hanya membuat karyawan di `store_id`. Penugasan tambahan memakai `update_employee_access`, yang memanggil `assign_employee_branch`. Jalur terakhir menolak penugasan baru non-Pemilik/non-admin dengan `42501` meskipun pemanggil memiliki `staff.manage` di outlet tujuan.
+
+#### Gate lokal
+
+| Perintah | Hasil |
+|---|---|
+| `flutter analyze --no-pub` | Exit 0, 0 isu |
+| `flutter test --no-pub --concurrency=12 --reporter expanded` | Exit 0, 2.926 lulus, 18 dilewati, 0 gagal |
+| `npm run test:functions` | Exit 0, 95/95 |
+| `npm --prefix supabase/tests run test:pglite` | Exit 0, 675/675 |
+| `npm --prefix supabase/tests run smoke:fresh` | Exit 0, snapshot shift, penjualan, saved order, stok, dan ledger lulus |
+| `git diff --check` | Exit 0 |
