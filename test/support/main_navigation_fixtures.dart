@@ -67,10 +67,12 @@ List<Override> mainNavigationOverrides({
   String settingsName = 'Nama dari pengaturan',
   List<Branch>? branches,
   FutureOr<StoreAccess> Function()? loadAccess,
+  StoreAccessNotifier Function()? accessNotifier,
   FutureOr<String?> Function(Ref)? loadToken,
   User? Function(Ref)? sessionUser,
   bool offline = false,
   bool hasProducts = true,
+  bool fakeEmailMembers = true,
   bool fakeRegister = true,
   bool fakeBranches = true,
   bool fakeSettings = true,
@@ -94,11 +96,11 @@ List<Override> mainNavigationOverrides({
       ),
     ),
   storeAccessProvider.overrideWith(
-    () => _Access(loadAccess ?? () => navigationAccess(role)),
+    accessNotifier ?? () => _Access(loadAccess ?? () => navigationAccess(role)),
   ),
   deviceTokenProvider.overrideWith(loadToken ?? (_) => null),
   isOfflineProvider.overrideWithValue(offline),
-  hasEmailMembersProvider.overrideWithValue(false),
+  if (fakeEmailMembers) hasEmailMembersProvider.overrideWithValue(false),
   if (fakeRegister)
     cashRegisterStatusProvider.overrideWithValue(
       CashRegisterStatus(

@@ -8,7 +8,11 @@ import 'package:etoong/features/devices/widgets/device_pairing_codes_section.dar
 import 'package:etoong/features/devices/screens/this_device_settings_screen.dart';
 import 'package:etoong/features/employees/models/team_member.dart';
 import 'package:etoong/features/employees/providers/team_providers.dart';
+import 'package:etoong/features/rbac/screens/manage_access_screen.dart';
 import 'package:etoong/features/registers/screens/register_management_screen.dart';
+import 'package:etoong/models/store_member.dart';
+import 'package:etoong/providers/auth_provider.dart';
+import 'package:etoong/providers/rbac_provider.dart';
 import 'package:etoong/providers/workspace_provider.dart';
 import 'package:etoong/screens/settings/receipt_display_settings_screen.dart';
 import 'package:etoong/screens/settings/sheets/bank_account_sheet.dart';
@@ -28,8 +32,35 @@ final _left = find.byKey(const ValueKey('settings-navigation'));
 final _right = find.byKey(const ValueKey('settings-detail'));
 
 class _Team extends TeamListNotifier {
+  _Team(this.members);
+
+  final List<TeamMember> members;
+
   @override
-  Future<List<TeamMember>> build() async => const [];
+  Future<List<TeamMember>> build() async => members;
+}
+
+class _StoreMembers extends StoreMembersNotifier {
+  @override
+  Future<List<StoreMember>> build() async => const [];
+}
+
+class _ReloadingRole extends StoreAccessNotifier {
+  _ReloadingRole({this.initialLoader});
+
+  final Future<StoreAccess> Function()? initialLoader;
+
+  @override
+  Future<StoreAccess> build() async => initialLoader != null
+      ? initialLoader!()
+      : navigationAccess(StoreRole.owner);
+
+  void reload() {
+    state = const AsyncData(StoreAccess.empty);
+    state = const AsyncLoading();
+  }
+
+  void finish() => state = AsyncData(navigationAccess(StoreRole.owner));
 }
 
 Future<GoRouter> _pumpSettings(
@@ -39,6 +70,9 @@ Future<GoRouter> _pumpSettings(
   String role = StoreRole.owner,
   bool outlet = false,
   String url = '/settings',
+  _ReloadingRole? access,
+  ValueNotifier<String>? user,
+  List<TeamMember> team = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -46,9 +80,21 @@ Future<GoRouter> _pumpSettings(
   final container = ProviderContainer.test(
     retry: (_, _) => null,
     overrides: [
-      ...mainNavigationOverrides(role: role),
+      ...mainNavigationOverrides(
+        role: role,
+        accessNotifier: access == null ? null : () => access,
+        fakeEmailMembers: team.isEmpty,
+      ),
+      if (user != null)
+        currentUserIdProvider.overrideWith((ref) {
+          final listener = ref.invalidateSelf;
+          user.addListener(listener);
+          ref.onDispose(() => user.removeListener(listener));
+          return user.value;
+        }),
       appAccessProvider.overrideWith((_) => AppAccessState.ready),
-      teamListProvider.overrideWith(_Team.new),
+      teamListProvider.overrideWith(() => _Team(team)),
+      if (team.isNotEmpty) storeMembersProvider.overrideWith(_StoreMembers.new),
     ],
   );
   if (outlet && role == StoreRole.owner) {
@@ -87,6 +133,161 @@ void main() {
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('id_ID');
+  });
+
+  for (final size in [..._sizes, const Size(393, 851)]) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('BUG-1b K2 keeps owner groups and draft $size × $scale', (
+        tester,
+      ) async {
+        final access = _ReloadingRole();
+        final user = ValueNotifier('pemilik-uji');
+        addTearDown(user.dispose);
+        final router = await _pumpSettings(
+          tester,
+          size: size,
+          scale: scale,
+          url: '/settings?item=nama-usaha',
+          access: access,
+          user: user,
+        );
+        final twoPane = _right.evaluate().isNotEmpty;
+        final context = tester.element(_tile('Nama usaha'));
+        final container = ProviderScope.containerOf(context);
+        if (!twoPane) await _tap(tester, _tile('Nama usaha'));
+        final field = find.byType(TextFormField);
+        await tester.enterText(field, 'Draf Pemilik Pusat');
+        await tester.pump();
+        final original = tester.state(field);
+
+        // Force a refresh whose previous value has no role or permissions.
+        access.reload();
+        await tester.pump();
+        expect(container.read(storeAccessProvider).isLoading, isTrue);
+        expect(container.read(currentRoleProvider), isEmpty);
+
+        for (final group in [
+          'PROFIL USAHA',
+          'PERANGKAT',
+          'TIM & HAK AKSES',
+          'AKUN & SESI',
+        ]) {
+          expect(find.text(group, skipOffstage: false), findsOneWidget);
+        }
+        expect(find.textContaining('OPERASIONAL TOKO'), findsNothing);
+        expect(router.state.uri.queryParameters['item'], 'nama-usaha');
+        expect(tester.state(field), same(original));
+        expect(find.text('Draf Pemilik Pusat'), findsOneWidget);
+        final save = find.widgetWithText(FilledButton, 'Simpan');
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+        if (twoPane) {
+          expect(
+            tester
+                .getSemantics(_tile('Nama usaha'))
+                .flagsCollection
+                .isSelected
+                .name,
+            'isTrue',
+          );
+        }
+        final buttons = [
+          save,
+          _tile('Nama usaha'),
+        ];
+        for (final button in buttons) {
+          final target = tester.getSize(button);
+          expect(target.width, greaterThanOrEqualTo(48));
+          expect(target.height, greaterThanOrEqualTo(48));
+        }
+        expect(tester.takeException(), isNull);
+        access.finish();
+        await tester.pumpAndSettle();
+        expect(tester.state(field), same(original));
+        expect(find.text('Draf Pemilik Pusat'), findsOneWidget);
+        expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      });
+    }
+  }
+
+  testWidgets('BUG-1b K2 keeps selected device panel only for the same user', (
+    tester,
+  ) async {
+    final access = _ReloadingRole();
+    final user = ValueNotifier('pemilik-uji');
+    addTearDown(user.dispose);
+    final router = await _pumpSettings(
+      tester,
+      url: '/settings?item=perangkat',
+      access: access,
+      user: user,
+    );
+    final panel = find.byType(DeviceSettingsScreen);
+    final previousPanel = tester.state(panel);
+    access.reload();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.queryParameters['item'], 'perangkat');
+    expect(tester.state(panel), same(previousPanel));
+
+    user.value = 'pemilik-lain';
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(find.text('PROFIL USAHA'), findsNothing);
+  });
+
+  testWidgets('BUG-1b K1 the devices route owns retry when access fails', (
+    tester,
+  ) async {
+    var loads = 0;
+    final router = await _pumpSettings(
+      tester,
+      url: '/settings/perangkat',
+      access: _ReloadingRole(
+        initialLoader: () async {
+          if (++loads == 1) throw StateError('akses gagal');
+          return navigationAccess(StoreRole.owner);
+        },
+      ),
+    );
+    expect(router.state.uri.path, '/settings/perangkat');
+    expect(find.text('Peran belum dapat dimuat'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(TextButton, 'Coba lagi'));
+    expect(loads, 2);
+    expect(find.byType(DevicePairingCodesSection), findsOneWidget);
+  });
+
+  testWidgets('BUG-1b K2 keeps the optional email access panel selected', (
+    tester,
+  ) async {
+    final access = _ReloadingRole();
+    final user = ValueNotifier('pemilik-uji');
+    addTearDown(user.dispose);
+    final router = await _pumpSettings(
+      tester,
+      url: '/settings?item=akun-email',
+      access: access,
+      user: user,
+      team: const [
+        TeamMember(
+          employeeId: 'pegawai-email',
+          userId: 'kasir-email',
+          name: 'Kasir Uji',
+          role: StoreRole.cashier,
+          branchNames: [],
+          branchIds: [],
+          isActive: true,
+          status: 'active',
+          isInternal: false,
+          hasAccount: true,
+        ),
+      ],
+    );
+    final panel = find.byType(ManageAccessScreen);
+    final original = tester.element(panel);
+    access.reload();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.queryParameters['item'], 'akun-email');
+    expect(_tile('Akun Email'), findsOneWidget);
+    expect(tester.element(panel), same(original));
   });
 
   for (final size in _sizes) {
@@ -218,7 +419,11 @@ void main() {
       );
       expect(router.state.uri.toString(), '/settings?item=nama-usaha');
       expect(
-        tester.getSemantics(_tile('Nama usaha')).flagsCollection.isSelected.name,
+        tester
+            .getSemantics(_tile('Nama usaha'))
+            .flagsCollection
+            .isSelected
+            .name,
         'isTrue',
       );
       expect(router.canPop(), isFalse);

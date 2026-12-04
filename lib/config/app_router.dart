@@ -476,6 +476,13 @@ RoutePermissionResolution resolveRoutePermission({
   final rule = defaultRouteAccessPolicy.ruleFor(uri);
   if (rule == null) return RoutePermissionResolution.notManaged;
 
+  // These screens keep their layout and handle unresolved access inline.
+  if ((uri.path == '/settings' || uri.path == '/settings/perangkat') &&
+      (access.hasError ||
+          (access.isLoading && (access.value?.role.isEmpty ?? true)))) {
+    return RoutePermissionResolution.notManaged;
+  }
+
   // `AsyncValue.loading()` mempertahankan nilai lama di Riverpod 3, jadi
   // `isLoading` saja akan meng-unmount layar pada setiap refresh periodik dan
   // membuang isian formulir. Layar hanya dikunci saat nilai belum pernah ada

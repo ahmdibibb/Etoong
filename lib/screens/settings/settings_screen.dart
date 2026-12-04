@@ -8,6 +8,7 @@ import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
 import '../../models/branch.dart';
 import '../../models/profile.dart';
+import '../../models/store_member.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/branch_provider.dart';
 import '../../providers/rbac_provider.dart';
@@ -86,6 +87,8 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _confirmingDiscard = false;
   GlobalKey _detailKey = GlobalKey();
   String? _localItem;
+  String? _roleUserId;
+  ({StoreAccess access, bool showEmailAccess})? _lastOwnerMenu;
 
   void _setDirty(bool dirty) {
     if (_dirty != dirty) setState(() => _dirty = dirty);
@@ -379,8 +382,39 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = ref.watch(settingsProvider);
     final profileAsync = ref.watch(profileProvider);
     final branchesAsync = ref.watch(branchesProvider);
-    final showEmailAccess = ref.watch(hasEmailMembersProvider);
-    final role = ref.watch(currentRoleProvider);
+    final hasEmailMembers = ref.watch(hasEmailMembersProvider);
+    final userId = ref.watch(currentUserIdProvider);
+    if (_roleUserId != userId) {
+      _roleUserId = userId;
+      _lastOwnerMenu = null;
+      _localItem = null;
+      _dirty = false;
+      _detailKey = GlobalKey();
+    }
+    final currentRole = ref.watch(currentRoleProvider);
+    final roleResolved = ref.watch(roleResolvedProvider);
+    if (roleResolved) {
+      final access = userId != null && isOwnerRole(currentRole)
+          ? ref.watch(storeAccessProvider).value
+          : null;
+      _lastOwnerMenu = access == null
+          ? null
+          : (access: access, showEmailAccess: hasEmailMembers);
+    }
+    final retainedMenu = roleResolved ? null : _lastOwnerMenu;
+    final showEmailAccess = retainedMenu?.showEmailAccess ?? hasEmailMembers;
+    final role = retainedMenu?.access.role ?? currentRole;
+    // Retain only the menu layout; live permissions still govern actions.
+    bool canShow(String permission) =>
+        retainedMenu?.access.can(permission) ?? canWidget(ref, permission);
+    Widget keepLayout(Widget child, {bool allowActions = false}) {
+      final locked = retainedMenu != null && !allowActions;
+      return ExcludeFocus(
+        excluding: locked,
+        child: AbsorbPointer(absorbing: locked, child: child),
+      );
+    }
+
     final isOwner = role == StoreRole.owner;
     final token = isOwner ? ref.watch(deviceTokenProvider) : null;
     final cashierMode = ref.watch(cashierModeProvider);
@@ -427,9 +461,9 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
         : 'Koneksi thermal Bluetooth';
 
     // ─── SECTION 1: Operasional Toko ───
-    final canStoreSettings = canWidget(ref, Perm.storeSettings);
-    final canStoreTax = canWidget(ref, Perm.storeTax);
-    final canDeviceSettings = canWidget(ref, Perm.posSell);
+    final canStoreSettings = canShow(Perm.storeSettings);
+    final canStoreTax = canShow(Perm.storeTax);
+    final canDeviceSettings = canShow(Perm.posSell);
 
     final operationalChildren = <Widget>[
       if (!inPusat && canStoreSettings) ...[
@@ -537,7 +571,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
           );
 
     // ─── SECTION 2: Perangkat Kasir ───
-    final canViewRegisters = canWidget(ref, Perm.shiftManage);
+    final canViewRegisters = canShow(Perm.shiftManage);
     final canManageRegisters = canStoreSettings;
     final canThisDevice = canDeviceSettings || canViewRegisters;
 
@@ -589,7 +623,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
           );
 
     // ─── SECTION 3: Tim & Karyawan ───
-    final canManageTeam = canWidget(ref, Perm.staffManage);
+    final canManageTeam = canShow(Perm.staffManage);
     final timChildren = <Widget>[
       if (canManageTeam && (inPusat || !isOwner))
         SettingItemTile(
@@ -739,7 +773,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
       sectionAkun,
     ];
 
-    final canViewAttendance = canWidget(ref, Perm.attendanceView);
+    final canViewAttendance = canShow(Perm.attendanceView);
     final entries = sections
         .expand((section) => section.children.whereType<SettingItemTile>())
         .where(
@@ -760,7 +794,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
             iconColor: AppColors.errorText,
             leading: const Icon(Icons.logout_rounded),
             title: const Text('Keluar'),
-            onTap: _leaving || token?.asData == null
+            onTap: !roleResolved || _leaving || token?.asData == null
                 ? null
                 : () async {
                     if (await confirmDiscard() && mounted) {
@@ -774,6 +808,11 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
       title: !inPusat && outletName.isNotEmpty
           ? 'Pengaturan · $outletName'
           : 'Pengaturan',
+      subtitle: retainedMenu == null
+          ? null
+          : ref.watch(roleResolutionProvider) == RoleResolution.error
+          ? 'Peran belum dapat dimuat'
+          : 'Memuat peran...',
       backgroundColor: bgColor,
       scrollable: false,
       child: LayoutBuilder(
@@ -796,6 +835,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
               organizationName: organizationName,
               organizationId: organizationId,
               offline: offline,
+              roleResolved: roleResolved,
               printerName: settings.printerName,
             ),
           );
@@ -839,21 +879,19 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
               if (logout != null) ...[
-                const Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: AppColors.border,
-                ),
+                const Divider(height: 1, thickness: 1, color: AppColors.border),
                 logout,
               ],
             ];
             final list = SingleChildScrollView(
               padding: const EdgeInsets.only(bottom: 16),
               child: buildSurface(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: narrowChildren,
+                keepLayout(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: narrowChildren,
+                  ),
                 ),
               ),
             );
@@ -875,74 +913,77 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   SizedBox(
                     width: navigationWidth,
-                    child: Column(
-                      key: const ValueKey('settings-navigation'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (var i = 0; i < sections.length; i++) ...[
-                                  if (i > 0)
-                                    const Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: AppColors.border,
-                                    ),
-                                  SettingGroupSection(
-                                    title: sections[i].title,
-                                    subtitle: sections[i].subtitle,
-                                    children: [
-                                      for (final child in sections[i].children)
-                                        if (child is SettingItemTile)
-                                          child.withAction(() {
-                                            if (child.key ==
-                                                    _SettingsItem
-                                                        .attendance
-                                                        .key &&
-                                                !canViewAttendance) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
-                                                    'Anda tidak memiliki izin melihat presensi.',
+                    child: keepLayout(
+                      Column(
+                        key: const ValueKey('settings-navigation'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (var i = 0; i < sections.length; i++) ...[
+                                    if (i > 0)
+                                      const Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: AppColors.border,
+                                      ),
+                                    SettingGroupSection(
+                                      title: sections[i].title,
+                                      subtitle: sections[i].subtitle,
+                                      children: [
+                                        for (final child
+                                            in sections[i].children)
+                                          if (child is SettingItemTile)
+                                            child.withAction(() {
+                                              if (child.key ==
+                                                      _SettingsItem
+                                                          .attendance
+                                                          .key &&
+                                                  !canViewAttendance) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Anda tidak memiliki izin melihat presensi.',
+                                                    ),
                                                   ),
-                                                ),
-                                              );
-                                              return;
-                                            }
-                                            if (child != selected) {
-                                              _selectItem(
-                                                (child.key!
-                                                        as ValueKey<
-                                                          _SettingsItem
-                                                        >)
-                                                    .value,
-                                              );
-                                            }
-                                          }, selection: child == selected)
-                                        else
-                                          child,
-                                    ],
-                                  ),
+                                                );
+                                                return;
+                                              }
+                                              if (child != selected) {
+                                                _selectItem(
+                                                  (child.key!
+                                                          as ValueKey<
+                                                            _SettingsItem
+                                                          >)
+                                                      .value,
+                                                );
+                                              }
+                                            }, selection: child == selected)
+                                          else
+                                            child,
+                                      ],
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           ),
-                        ),
-                        if (logout != null) ...[
-                          const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.border,
-                          ),
-                          logout,
+                          if (logout != null) ...[
+                            const Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: AppColors.border,
+                            ),
+                            logout,
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                   const VerticalDivider(
@@ -950,7 +991,12 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
                     thickness: 1,
                     color: AppColors.border,
                   ),
-                  Expanded(child: detail()),
+                  Expanded(
+                    child: keepLayout(
+                      detail(),
+                      allowActions: selectedItem == _SettingsItem.pairing,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -967,9 +1013,12 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
     required String organizationName,
     required String? organizationId,
     required bool offline,
+    required bool roleResolved,
     required String? printerName,
   }) {
-    final String? organizationMessage = offline
+    final String? organizationMessage = !roleResolved
+        ? 'Tunggu sampai peran Pemilik tersedia kembali.'
+        : offline
         ? _organizationOffline
         : (organizationId?.isNotEmpty ?? false)
         ? null
@@ -1103,17 +1152,40 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
     required String organizationId,
     required String currentName,
   }) async {
+    final userId = ref.read(currentUserIdProvider);
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _OrganizationProfileForm(
-        initialName: currentName,
-        onSave: (name) => _saveOrganizationName(organizationId, name),
+      builder: (_) => Consumer(
+        builder: (context, ref, _) {
+          if (ref.watch(currentUserIdProvider) != userId) {
+            return AlertDialog(
+              content: const Text('Sesi telah berubah.'),
+              actions: [
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Tutup'),
+                ),
+              ],
+            );
+          }
+          return _OrganizationProfileForm(
+            initialName: currentName,
+            disabledMessage: isOwnerRole(ref.watch(currentRoleProvider))
+                ? null
+                : 'Tunggu sampai peran Pemilik tersedia kembali.',
+            onSave: (name) => _saveOrganizationName(organizationId, name),
+          );
+        },
       ),
     );
     if (saved == true && context.mounted) _showOrganizationSaved();
   }
 
   Future<String?> _saveOrganizationName(String organizationId, String name) {
+    if (!isOwnerRole(ref.read(currentRoleProvider))) {
+      return Future.value('Tunggu sampai peran Pemilik tersedia kembali.');
+    }
     return ref
         .read(branchesProvider.notifier)
         .updateOrganizationProfile(organizationId: organizationId, name: name);
@@ -1296,7 +1368,17 @@ class _OrganizationProfileFormState extends State<_OrganizationProfileForm> {
       title: const Text('Ubah nama usaha'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppTheme.kMaxModalWidth),
-        child: field,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.disabledMessage case final message?) ...[
+              Text(message),
+              const SizedBox(height: 12),
+            ],
+            field,
+          ],
+        ),
       ),
       actions: [
         TextButton(
