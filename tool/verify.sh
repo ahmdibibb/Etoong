@@ -18,6 +18,9 @@ echo "== flutter analyze =="
 flt analyze || status=1
 echo "== redaction guard =="
 bash tool/check_no_redaction.sh || status=1
+echo "== design tokens ratchet =="
+bash tool/check_design_tokens_test.sh || status=1
+bash tool/check_design_tokens.sh || status=1
 echo "== flutter test =="
 flt test || status=1
 exit $status
