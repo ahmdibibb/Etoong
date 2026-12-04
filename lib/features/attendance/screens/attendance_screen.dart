@@ -1,23 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../config/app_theme.dart';
 import '../../../config/permissions.dart';
 import '../../../providers/rbac_provider.dart';
+import '../../../utils/adaptive_modal.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
+import '../../../utils/date_format.dart';
 import '../../../utils/date_range.dart';
 import '../../../utils/responsive.dart';
-import '../../../utils/adaptive_modal.dart';
+import '../../../widgets/app_badge.dart';
+import '../../../widgets/app_kpi_strip.dart';
 import '../../../widgets/app_page.dart';
 import '../models/attendance_record.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
-import '../widgets/employee_grid_item.dart';
-import '../../../utils/date_format.dart';
 import '../widgets/attendance_clock_sheet.dart';
+import '../widgets/employee_grid_item.dart';
 
 enum AttendanceFilterTab { all, notCheckedIn, working, checkedOut }
 
@@ -88,7 +89,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       title: 'Absensi & Tim',
       embedded: widget.embedded,
       subtitle: AppDateFormat.dayDateLongId.format(today),
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.bg,
       scrollable: false,
       actions: [
         if (canWidget(ref, Perm.attendanceReport))
@@ -96,12 +97,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             onPressed: () => context.push('/absensi/rekap'),
             icon: const Icon(Icons.summarize_outlined, size: 21),
             tooltip: 'Rekap Absensi',
-            color: const Color(0xFF334155),
+            color: AppColors.primary,
             style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.border),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               minimumSize: const Size(48, 48),
             ),
@@ -114,12 +115,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             },
             icon: const Icon(Icons.people_outline_rounded, size: 21),
             tooltip: 'Kelola Karyawan',
-            color: const Color(0xFF334155),
+            color: AppColors.primary,
             style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.border),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               minimumSize: const Size(48, 48),
             ),
@@ -138,16 +139,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           return _buildEmployeeDashboard(employees);
         },
         loading: () => const Center(
-          child: CircularProgressIndicator(color: Color(0xFF0F172A)),
+          child: CircularProgressIndicator(color: AppColors.primary),
         ),
         error: (err, _) => _buildError(err),
       ),
     );
   }
 
-  // ─── Dashboard Body with Overview Banner & List ───
   Widget _buildEmployeeDashboard(List<Employee> employees) {
-    // Hitung status absensi
     int workingCount = 0;
     int checkedOutCount = 0;
     int notCheckedInCount = 0;
@@ -163,7 +162,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       }
     }
 
-    // Filter daftar sesuai tab aktif
     final filteredEmployees = employees.where((e) {
       final record = _todayRecords[e.id];
       switch (_activeTab) {
@@ -178,9 +176,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       }
     }).toList();
 
+    final textTheme = Theme.of(context).textTheme;
+
     return RefreshIndicator(
-      color: const Color(0xFF0F172A),
-      backgroundColor: Colors.white,
+      color: AppColors.primary,
+      backgroundColor: AppColors.surface,
       onRefresh: _refreshAll,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -188,270 +188,175 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          // ── KPI Overview Pulse Banner ──
-          _buildKpiOverview(
-            total: employees.length,
-            working: workingCount,
-            notCheckedIn: notCheckedInCount,
-            checkedOut: checkedOutCount,
-          ),
-
-          const SizedBox(height: 16),
-
-          // ── Filter Segment Tabs ──
-          _buildFilterTabs(
-            total: employees.length,
-            working: workingCount,
-            notCheckedIn: notCheckedInCount,
-            checkedOut: checkedOutCount,
-          ),
-
-          const SizedBox(height: 14),
-
-          // ── Subheader ──
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'Daftar Karyawan',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // Jumlah staf boleh menyusut agar tidak meluber di ponsel
-                // sempit atau saat text scale diperbesar.
-                Flexible(
-                  child: Text(
-                    '${filteredEmployees.length} dari ${employees.length} staf',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                ),
-              ],
+            _buildKpiOverview(
+              total: employees.length,
+              working: workingCount,
+              notCheckedIn: notCheckedInCount,
+              checkedOut: checkedOutCount,
             ),
-          ),
-
-          const SizedBox(height: 8),
-
-          // ── Filtered Employee List ──
-          if (filteredEmployees.isEmpty)
-            _buildEmptyFilteredState()
-          else if (context.isTablet)
-            _buildEmployeeGrid(filteredEmployees)
-          else
-            ...filteredEmployees.map((employee) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: EmployeeGridItem(
-                  employee: employee,
-                  todayRecord: _todayRecords[employee.id],
-                  onTap: () => _showAttendanceSheet(employee),
-                ),
-              );
-            }),
+            const SizedBox(height: 16),
+            _buildFilterTabs(
+              total: employees.length,
+              working: workingCount,
+              notCheckedIn: notCheckedInCount,
+              checkedOut: checkedOutCount,
+            ),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Daftar Karyawan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${filteredEmployees.length} dari ${employees.length} staf',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: (textTheme.bodySmall ??
+                              const TextStyle(fontSize: 12))
+                          .copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          )
+                          .tnum,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (filteredEmployees.isEmpty)
+              _buildEmptyFilteredState()
+            else if (context.isTablet)
+              _buildEmployeeGrid(filteredEmployees)
+            else
+              ...filteredEmployees.map((employee) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: EmployeeGridItem(
+                    employee: employee,
+                    todayRecord: _todayRecords[employee.id],
+                    onTap: () => _showAttendanceSheet(employee),
+                  ),
+                );
+              }),
           ],
         ),
       ),
     );
   }
 
-  /// Grid kartu karyawan untuk tablet: 3 kolom di portrait, 4 kolom di
-  /// landscape supaya semua staf muat dalam satu layar.
+  /// Grid kartu karyawan adaptif untuk tablet (2-3 kolom normal, menyusut saat skala
+  /// teks besar supaya nama panjang dan tombol absen tetap utuh).
   Widget _buildEmployeeGrid(List<Employee> employees) {
-    final columns = context.isTabletLandscape && context.screenWidth >= 1100
-        ? 4
-        : 3;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final rowExtent = 96 + ((textScale - 1).clamp(0.0, 2.0) * 32);
+    final extraScale = (textScale - 1.0).clamp(0.0, 2.0);
+    final minCardWidth = 340.0 + (extraScale * 200.0);
+    final rowExtent = 200.0 + (extraScale * 185.0);
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: rowExtent,
-      ),
-      itemCount: employees.length,
-      itemBuilder: (context, index) {
-        final employee = employees[index];
-        return EmployeeGridItem(
-          employee: employee,
-          todayRecord: _todayRecords[employee.id],
-          onTap: () => _showAttendanceSheet(employee),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = (constraints.maxWidth / minCardWidth).floor().clamp(1, 3);
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            mainAxisExtent: rowExtent,
+          ),
+          itemCount: employees.length,
+          itemBuilder: (context, index) {
+            final employee = employees[index];
+            return EmployeeGridItem(
+              employee: employee,
+              todayRecord: _todayRecords[employee.id],
+              onTap: () => _showAttendanceSheet(employee),
+            );
+          },
         );
       },
     );
   }
 
-  // ─── Operational KPI Card ───
   Widget _buildKpiOverview({
     required int total,
     required int working,
     required int notCheckedIn,
     required int checkedOut,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1F000000),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'RINGKASAN KEHADIRAN HARI INI',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF94A3B8),
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '$total Karyawan Aktif',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              // Working
-              Expanded(
-                child: _buildKpiTile(
-                  title: 'Sedang Kerja',
-                  count: working,
-                  color: const Color(0xFF34D399),
-                  icon: Icons.work_outline_rounded,
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Not yet clocked in
-              Expanded(
-                child: _buildKpiTile(
-                  title: 'Belum Absen',
-                  count: notCheckedIn,
-                  color: const Color(0xFFFBBF24),
-                  icon: Icons.schedule_rounded,
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Checked out
-              Expanded(
-                child: _buildKpiTile(
-                  title: 'Sudah Pulang',
-                  count: checkedOut,
-                  color: const Color(0xFF38BDF8),
-                  icon: Icons.done_all_rounded,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+    final labelStyle = Theme.of(context).textTheme.labelSmall;
 
-  Widget _buildKpiTile({
-    required String title,
-    required int count,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF94A3B8),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            Text(
+              'RINGKASAN KEHADIRAN HARI INI',
+              style: (labelStyle ?? const TextStyle(fontSize: 12)).copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+                letterSpacing: 0.6,
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '$count',
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: color,
             ),
-          ),
-        ],
-      ),
+            AppBadge(
+              label: '$total Karyawan Aktif',
+              tone: AppBadgeTone.info,
+              compact: true,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AppKpiStrip(
+          useLargeValue: true,
+          items: [
+            AppKpiItem(
+              label: 'Sedang Kerja',
+              value: '$working',
+              icon: Icons.work_outline_rounded,
+              iconBackgroundColor: AppColors.successSurface,
+              iconColor: AppColors.onSuccessSurface,
+              valueColor: AppColors.onSuccessSurface,
+            ),
+            AppKpiItem(
+              label: 'Belum Absen',
+              value: '$notCheckedIn',
+              icon: Icons.schedule_rounded,
+              iconBackgroundColor: AppColors.warningSurface,
+              iconColor: AppColors.onWarningSurface,
+              valueColor: AppColors.onWarningSurface,
+            ),
+            AppKpiItem(
+              label: 'Sudah Pulang',
+              value: '$checkedOut',
+              icon: Icons.done_all_rounded,
+              iconBackgroundColor: AppColors.infoSurface,
+              iconColor: AppColors.onInfoSurface,
+              valueColor: AppColors.onInfoSurface,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
-  // ─── Filter Tabs ───
   Widget _buildFilterTabs({
     required int total,
     required int working,
@@ -487,81 +392,50 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     required String label,
   }) {
     final isSelected = _activeTab == tab;
+    final chipTheme = Theme.of(context).chipTheme;
+    final labelStyle = (isSelected
+            ? chipTheme.secondaryLabelStyle
+            : chipTheme.labelStyle)
+        ?.tnum;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      child: InkWell(
-        onTap: () => setState(() => _activeTab = tab),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF0F172A) : Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected
-                  ? const Color(0xFF0F172A)
-                  : const Color(0xFFE2E8F0),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? Colors.white : const Color(0xFF475569),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return FilterChip(
+      selected: isSelected,
+      showCheckmark: false,
+      label: Text(label, style: labelStyle),
+      onSelected: (_) => setState(() => _activeTab = tab),
     );
   }
 
   Widget _buildEmptyFilteredState() {
+    final textTheme = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       alignment: Alignment.center,
       child: Column(
         children: [
           const Icon(
             Icons.done_all_rounded,
             size: 32,
-            color: Color(0xFF94A3B8),
+            color: AppColors.textSecondary,
           ),
           const SizedBox(height: 8),
           Text(
             'Tidak ada karyawan dalam kategori ini',
-            style: GoogleFonts.inter(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF475569),
-            ),
+            textAlign: TextAlign.center,
+            style: textTheme.titleMedium,
           ),
           const SizedBox(height: 2),
           Text(
             'Semua data absensi untuk tab ini sudah diperbarui.',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: const Color(0xFF94A3B8),
-            ),
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
         ],
       ),
     );
   }
 
-  // ─── Modal Bottom Sheet: PIN Input ───
   void _showAttendanceSheet(Employee employee) {
     if (!canWidget(ref, Perm.attendanceClock)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -592,18 +466,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     );
   }
 
-  // ─── Empty State (No Employees in DB) ───
   Widget _buildEmptyEmployeesState() {
+    final textTheme = Theme.of(context).textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Container(
           padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
+          decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -611,32 +481,27 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 ),
                 child: const Icon(
                   Icons.people_outline_rounded,
                   size: 30,
-                  color: Color(0xFF475569),
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(height: 16),
               Text(
                 'Belum Ada Karyawan Terdaftar',
-                style: GoogleFonts.inter(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
-                ),
+                textAlign: TextAlign.center,
+                style: textTheme.titleMedium,
               ),
               const SizedBox(height: 6),
               Text(
                 'Daftarkan karyawan atau staf kasir toko Anda untuk mulai mencatat jam masuk, jam pulang, dan rekap kehadiran.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: const Color(0xFF64748B),
-                  height: 1.4,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 20),
@@ -647,25 +512,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                     if (mounted) _refreshAll();
                   },
                   icon: const Icon(Icons.person_add_rounded, size: 18),
-                  label: Text(
-                    'Tambah Karyawan Baru',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F172A),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+                  label: const Text('Tambah Karyawan Baru'),
                 ),
             ],
           ),
@@ -674,8 +521,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     );
   }
 
-  // ─── Error State ───
   Widget _buildError(Object error) {
+    final textTheme = Theme.of(context).textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -690,36 +537,21 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             const SizedBox(height: 12),
             Text(
               'Gagal Memuat Data Staf',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
+              style: textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
               userMessage(error),
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                color: const Color(0xFF64748B),
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: () => ref.invalidate(activeEmployeesProvider),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(
-                'Coba Lagi',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
+              label: const Text('Coba Lagi'),
             ),
           ],
         ),

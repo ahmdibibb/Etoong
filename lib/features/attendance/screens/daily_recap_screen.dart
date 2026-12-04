@@ -1,14 +1,17 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../utils/app_error_message.dart';
 import '../../../config/app_theme.dart';
-import '../../../utils/date_range.dart';
-import '../models/employee.dart';
-import '../models/attendance_record.dart';
-import '../providers/attendance_providers.dart';
+import '../../../utils/app_error_message.dart';
 import '../../../utils/date_format.dart';
+import '../../../utils/date_range.dart';
+import '../../../widgets/app_badge.dart';
+import '../../../widgets/app_kpi_strip.dart';
+import '../models/attendance_record.dart';
+import '../models/employee.dart';
+import '../providers/attendance_providers.dart';
 
 class DailyRecapScreen extends ConsumerStatefulWidget {
   const DailyRecapScreen({super.key});
@@ -23,7 +26,6 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
   @override
   void initState() {
     super.initState();
-    // Refresh otomatis setiap 30 detik
     _autoRefreshTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => _refresh(),
@@ -57,10 +59,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Rekap Absensi',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-        ),
+        title: const Text('Rekap Absensi'),
         actions: [
           if (!isToday)
             TextButton.icon(
@@ -69,22 +68,12 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               },
               icon: const Icon(Icons.today, size: 18),
               label: const Text('Hari Ini'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                textStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ),
         ],
       ),
       body: Column(
         children: [
-          // ── Date Navigation Bar ──
           _buildDateNavBar(selectedDate, isToday),
-
-          // ── Content ──
           Expanded(
             child: employeesAsync.when(
               data: (employees) => attendanceAsync.when(
@@ -102,16 +91,10 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════
-  // DATE NAVIGATION
-  // ══════════════════════════════════════════════
-
   Widget _buildDateNavBar(DateTime selectedDate, bool isToday) {
     final isTomorrowOrFuture = selectedDate
         .add(const Duration(days: 1))
-        .isAfter(
-          DateRange.startOfNextDay(DateRange.nowJakarta()),
-        );
+        .isAfter(DateRange.startOfNextDay(DateRange.nowJakarta()));
     final isNextDisabled = isTomorrowOrFuture || isToday;
 
     return Container(
@@ -123,6 +106,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
       child: Row(
         children: [
           IconButton(
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
             icon: const Icon(Icons.chevron_left_rounded, size: 28),
             onPressed: () => ref.read(rekapDateProvider.notifier).previousDay(),
             tooltip: 'Hari sebelumnya',
@@ -138,12 +122,14 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                     color: AppColors.textSecondary,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    AppDateFormat.dayDateLongId.format(selectedDate),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                  Flexible(
+                    child: Text(
+                      AppDateFormat.dayDateLongId.format(selectedDate),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ).tnum,
                     ),
                   ),
                 ],
@@ -151,6 +137,7 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
             ),
           ),
           IconButton(
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
             icon: Icon(
               Icons.chevron_right_rounded,
               size: 28,
@@ -166,16 +153,11 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════
-  // CONTENT
-  // ══════════════════════════════════════════════
-
   Widget _buildContent(
     List<Employee> employees,
     List<AttendanceRecord> records,
     DateTime normalized,
   ) {
-    // Map record berdasarkan employee_id untuk lookup cepat
     final recordMap = <String, AttendanceRecord>{};
     for (final record in records) {
       recordMap[record.employeeId] = record;
@@ -189,12 +171,34 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
       child: ListView(
         padding: const EdgeInsets.all(AppTheme.spacingMd),
         children: [
-          // ── Summary Bar ──
-          _buildSummaryBar(hadir, belumAbsen, employees.length),
-
+          AppKpiStrip(
+            useLargeValue: true,
+            items: [
+              AppKpiItem(
+                label: 'Hadir',
+                value: '$hadir',
+                icon: Icons.check_circle_outline,
+                iconBackgroundColor: AppColors.successSurface,
+                iconColor: AppColors.onSuccessSurface,
+                valueColor: AppColors.onSuccessSurface,
+              ),
+              AppKpiItem(
+                label: 'Belum Absen',
+                value: '$belumAbsen',
+                icon: Icons.cancel_outlined,
+                iconBackgroundColor: AppColors.surfaceMuted,
+                iconColor: AppColors.textSecondary,
+              ),
+              AppKpiItem(
+                label: 'Total',
+                value: '${employees.length}',
+                icon: Icons.people_outline,
+                iconBackgroundColor: AppColors.accentSurface,
+                iconColor: AppColors.primary,
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
-
-          // ── List Karyawan ──
           ...employees.map((employee) {
             final record = recordMap[employee.id];
             return Padding(
@@ -202,84 +206,6 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
               child: _buildRecapItem(employee, record),
             );
           }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryBar(int hadir, int belumAbsen, int total) {
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingMd),
-      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
-      child: Row(
-        children: [
-          Expanded(
-            child: _summaryChip(
-              icon: Icons.check_circle_outline,
-              label: 'Hadir',
-              count: hadir,
-              color: AppColors.success,
-              bgColor: AppColors.successSurface,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _summaryChip(
-              icon: Icons.cancel_outlined,
-              label: 'Belum Absen',
-              count: belumAbsen,
-              color: AppColors.textSecondary,
-              bgColor: AppColors.surfaceLight,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _summaryChip(
-              icon: Icons.people_outline,
-              label: 'Total',
-              count: total,
-              color: AppColors.primary,
-              bgColor: AppColors.primary.withValues(alpha: 0.08),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryChip({
-    required IconData icon,
-    required String label,
-    required int count,
-    required Color color,
-    required Color bgColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(height: 4),
-          Text(
-            '$count',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-            ),
-          ),
         ],
       ),
     );
@@ -303,6 +229,12 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
       durasiText = '${d.inHours}j ${d.inMinutes % 60}m';
     }
 
+    final timeStyle = const TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: AppColors.textSecondary,
+    ).tnum;
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTheme.spacingMd,
@@ -311,7 +243,6 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
       decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Row(
         children: [
-          // Avatar
           CircleAvatar(
             radius: 20,
             backgroundColor: avatarColor.withValues(alpha: 0.15),
@@ -325,8 +256,6 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
             ),
           ),
           const SizedBox(width: 12),
-
-          // Nama + jam
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,101 +267,61 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 3),
-                Row(
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Icon(
-                      Icons.login_rounded,
-                      size: 14,
-                      color: AppColors.textSecondary,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.login_rounded,
+                          size: 14,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(jamMasuk, style: timeStyle),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      jamMasuk,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: isHadir
-                            ? AppColors.textSecondary
-                            : AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     const Text(
                       '—',
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.logout_rounded,
-                      size: 14,
-                      color: AppColors.textSecondary,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.logout_rounded,
+                          size: 14,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(jamPulang, style: timeStyle),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      jamPulang,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: isHadir && record.isCheckedOut
-                            ? AppColors.textSecondary
-                            : AppColors.textSecondary,
+                    if (durasiText != null)
+                      AppBadge(
+                        label: durasiText,
+                        tone: AppBadgeTone.info,
+                        compact: true,
                       ),
-                    ),
-                    if (durasiText != null) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          durasiText,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ],
             ),
           ),
-
-          // Badge status
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: isHadir ? AppColors.successSurface : AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              isHadir ? 'Hadir' : 'Belum',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: isHadir ? AppColors.success : AppColors.textSecondary,
-              ),
-            ),
+          const SizedBox(width: 8),
+          AppBadge(
+            label: isHadir ? 'Hadir' : 'Belum',
+            tone: isHadir ? AppBadgeTone.success : AppBadgeTone.neutral,
           ),
         ],
       ),
     );
   }
-
-  // ══════════════════════════════════════════════
-  // ERROR STATE
-  // ══════════════════════════════════════════════
 
   Widget _buildError(Object error, DateTime normalized) {
     return Center(
@@ -475,20 +364,14 @@ class _DailyRecapScreenState extends ConsumerState<DailyRecapScreen> {
     );
   }
 
-  // ── Helpers ──
-
   Color _getAvatarColor(String name) {
     const colors = [
-      Color(0xFF3B82F6),
-      Color(0xFF22C55E),
-      Color(0xFFF59E0B),
-      Color(0xFFEF4444),
-      Color(0xFF8B5CF6),
-      Color(0xFFEC4899),
-      Color(0xFF14B8A6),
-      Color(0xFFF97316),
-      Color(0xFF6366F1),
-      Color(0xFF06B6D4),
+      AppColors.accent,
+      AppColors.success,
+      AppColors.warning,
+      AppColors.primary,
+      AppColors.info,
+      AppColors.primarySoft,
     ];
     final hash = name.codeUnits.fold<int>(0, (sum, c) => sum + c);
     return colors[hash % colors.length];

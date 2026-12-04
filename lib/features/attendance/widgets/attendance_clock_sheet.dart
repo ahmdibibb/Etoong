@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../../../config/app_theme.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/app_logger.dart';
+import '../../../utils/date_format.dart';
+import '../../../widgets/app_badge.dart';
+import '../../pin/widgets/pin_pad.dart';
 import '../models/attendance_record.dart';
 import '../models/employee.dart';
 import '../providers/attendance_providers.dart';
-import '../../pin/widgets/pin_pad.dart';
-import '../../../utils/date_format.dart';
 
-// ══════════════════════════════════════════════════════
-// BOTTOM SHEET WIDGET: PIN AUTH & CLOCK IN/OUT
-// ══════════════════════════════════════════════════════
-
+// Bottom sheet PIN auth & absen masuk/pulang.
 class AttendanceClockSheet extends ConsumerStatefulWidget {
   final Employee employee;
   final AttendanceRecord? todayRecord;
@@ -43,15 +42,14 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
 
   String get _actionLabel => _isClockedIn ? 'Absen Pulang' : 'Absen Masuk';
 
-  Color get _actionColor =>
-      _isClockedIn ? const Color(0xFF0284C7) : const Color(0xFF16A34A);
-
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTheme.radius2xl),
+        ),
       ),
       padding: EdgeInsets.only(
         bottom:
@@ -65,27 +63,19 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Handle pill
               const SizedBox(height: 12),
               Container(
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 ),
               ),
-
               const SizedBox(height: 18),
-
-              // Employee Identity & Action Header
               _buildHeader(),
-
               const SizedBox(height: 20),
-
-              // PIN Keypad or Completed Summary
               if (_isCompleted) _buildCompletedInfo() else _buildPinSection(),
-
               const SizedBox(height: 8),
             ],
           ),
@@ -97,6 +87,7 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
   Widget _buildHeader() {
     final avatarColor = _getAvatarColor(widget.employee.name);
     final initials = _getInitials(widget.employee.name);
+    final textTheme = Theme.of(context).textTheme;
 
     return Row(
       children: [
@@ -114,11 +105,8 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
           alignment: Alignment.center,
           child: Text(
             initials,
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: avatarColor,
-            ),
+            style: (textTheme.titleMedium ?? const TextStyle(fontSize: 16))
+                .copyWith(fontWeight: FontWeight.w700, color: avatarColor),
           ),
         ),
         const SizedBox(width: 14),
@@ -126,15 +114,7 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                widget.employee.name,
-                style: GoogleFonts.inter(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
-                  letterSpacing: -0.2,
-                ),
-              ),
+              Text(widget.employee.name, style: textTheme.titleMedium),
               const SizedBox(height: 2),
               Text(
                 _isCompleted
@@ -142,32 +122,20 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
                     : (_isClockedIn
                           ? 'Ketik PIN untuk konfirmasi jam pulang'
                           : 'Ketik PIN untuk konfirmasi jam masuk'),
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  color: const Color(0xFF64748B),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
           ),
         ),
-        if (!_isCompleted)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: _actionColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _actionColor.withValues(alpha: 0.25)),
-            ),
-            child: Text(
-              _actionLabel.toUpperCase(),
-              style: GoogleFonts.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: _actionColor,
-                letterSpacing: 0.4,
-              ),
-            ),
+        if (!_isCompleted) ...[
+          const SizedBox(width: 8),
+          AppBadge(
+            label: _actionLabel.toUpperCase(),
+            tone: _isClockedIn ? AppBadgeTone.info : AppBadgeTone.success,
           ),
+        ],
       ],
     );
   }
@@ -192,30 +160,24 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
     final duration = record.workDuration!;
     final hours = duration.inHours;
     final minutes = duration.inMinutes % 60;
+    final textTheme = Theme.of(context).textTheme;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
           const Icon(
             Icons.check_circle_rounded,
-            color: Color(0xFF16A34A),
+            color: AppColors.success,
             size: 42,
           ),
           const SizedBox(height: 10),
-          Text(
-            'Absensi Hari Ini Lengkap',
-            style: GoogleFonts.inter(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
-            ),
-          ),
+          Text('Absensi Hari Ini Lengkap', style: textTheme.titleMedium),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -224,7 +186,7 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
                   icon: Icons.login_rounded,
                   label: 'Jam Masuk',
                   value: '$jamMasuk WIB',
-                  color: const Color(0xFF16A34A),
+                  color: AppColors.onSuccessSurface,
                 ),
               ),
               const SizedBox(width: 8),
@@ -233,7 +195,7 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
                   icon: Icons.logout_rounded,
                   label: 'Jam Pulang',
                   value: '$jamPulang WIB',
-                  color: const Color(0xFF0284C7),
+                  color: AppColors.onInfoSurface,
                 ),
               ),
               const SizedBox(width: 8),
@@ -242,7 +204,7 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
                   icon: Icons.timer_outlined,
                   label: 'Total Kerja',
                   value: '${hours}j ${minutes}m',
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.textPrimary,
                 ),
               ),
             ],
@@ -258,39 +220,30 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
     required String value,
     required Color color,
   }) {
+    final textTheme = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusMd),
       child: Column(
         children: [
           Icon(icon, size: 18, color: color),
           const SizedBox(height: 6),
           Text(
             value,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+            style: (textTheme.bodySmall ?? const TextStyle(fontSize: 13))
+                .copyWith(fontWeight: FontWeight.w700, color: color)
+                .tnum,
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: GoogleFonts.inter(
-              fontSize: 11,
-              color: const Color(0xFF64748B),
-            ),
+            style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
         ],
       ),
     );
   }
 
-  // ── Action Handler ──
   Future<void> _handlePinSubmit(String pin) async {
     setState(() {
       _isLoading = true;
@@ -330,15 +283,14 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                const Icon(
+                  Icons.check_circle,
+                  color: AppColors.success,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(successMsg)),
               ],
-            ),
-            backgroundColor: const Color(0xFF16A34A),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
             ),
           ),
         );
@@ -361,14 +313,12 @@ class _AttendanceClockSheetState extends ConsumerState<AttendanceClockSheet> {
 
   Color _getAvatarColor(String name) {
     const colors = [
-      Color(0xFF0284C7),
-      Color(0xFF16A34A),
-      Color(0xFFD97706),
-      Color(0xFF7C3AED),
-      Color(0xFF0F766E),
-      Color(0xFFEA580C),
-      Color(0xFF4338CA),
-      Color(0xFF0891B2),
+      AppColors.info,
+      AppColors.success,
+      AppColors.warning,
+      AppColors.accent,
+      AppColors.primarySoft,
+      AppColors.primary,
     ];
     final hash = name.codeUnits.fold<int>(0, (sum, c) => sum + c);
     return colors[hash % colors.length];

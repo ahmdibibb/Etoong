@@ -74,7 +74,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                 height: 4,
                 decoration: BoxDecoration(
                   color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 ),
               ),
             ),
@@ -282,14 +282,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Nama berhasil diubah menjadi $newName'),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            ),
-          ),
+          SnackBar(content: Text('Nama berhasil diubah menjadi $newName')),
         );
       }
     } catch (e, stackTrace) {
@@ -450,13 +443,6 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                                 content: Text(
                                   'PIN ${widget.employee.name} berhasil direset',
                                 ),
-                                backgroundColor: AppColors.success,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.radiusSm,
-                                  ),
-                                ),
                               ),
                             );
                           } catch (e) {
@@ -468,7 +454,8 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.warning,
+                    backgroundColor: AppColors.warningSurface,
+                    foregroundColor: AppColors.onWarningSurface,
                   ),
                   child: isResetting
                       ? const SizedBox(
@@ -476,7 +463,7 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: AppColors.onWarningSurface,
                           ),
                         )
                       : const Text('Reset PIN'),
@@ -589,15 +576,6 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                                       ? '$name dinonaktifkan'
                                       : '$name diaktifkan kembali',
                                 ),
-                                backgroundColor: isCurrentlyActive
-                                    ? AppColors.warning
-                                    : AppColors.success,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.radiusSm,
-                                  ),
-                                ),
                               ),
                             );
                           } catch (e) {
@@ -611,7 +589,8 @@ class _EditEmployeeSheetState extends ConsumerState<EditEmployeeSheet> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: isCurrentlyActive
                         ? AppColors.error
-                        : AppColors.success,
+                        : AppColors.primary,
+                    foregroundColor: AppColors.onPrimary,
                   ),
                   child: isProcessing
                       ? const SizedBox(
