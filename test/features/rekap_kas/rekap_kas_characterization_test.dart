@@ -420,6 +420,7 @@ void main() {
       expect(find.text('Hapus Pengeluaran'), findsNothing);
       expect(find.byTooltip('Hapus Pengeluaran'), findsNothing);
       expect(find.text('Catat'), findsNothing);
+      expect(find.text('Catat Pengeluaran'), findsNothing);
       expect(find.text('Catat Pengeluaran Baru'), findsNothing);
     });
 
@@ -434,7 +435,7 @@ void main() {
 
       expect(find.text('Hari Ini'), findsOneWidget);
       expect(find.byTooltip('Hapus Pengeluaran'), findsOneWidget);
-      expect(find.text('Catat'), findsOneWidget);
+      expect(find.text('Catat Pengeluaran'), findsOneWidget);
     });
   });
 }

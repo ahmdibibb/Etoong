@@ -243,24 +243,33 @@ void main() {
         findsNothing,
         reason: 'tablet memakai menu samping permanen tanpa hamburger per layar',
       );
-      // Tombol pengeluaran ada di panel kiri, daftar pengeluaran di kanan.
+      // DS-3c (3c-3): tombol Catat Pengeluaran tablet berada di header AppPage,
+      // sedangkan panel ringkasan dan panel daftar pengeluaran berada dalam satu baris.
       expect(find.text('Catat Pengeluaran'), findsOneWidget);
 
-      final row = tester.element(find.text('Catat Pengeluaran'));
-      var foundTwoPanelRow = false;
-      row.visitAncestorElements((ancestor) {
-        final widget = ancestor.widget;
-        if (widget is Row && widget.children.length == 2) {
-          foundTwoPanelRow = true;
-          return false;
-        }
-        return true;
-      });
+      Row? twoPanelRowFor(Finder finder) {
+        Row? matched;
+        tester.element(finder).visitAncestorElements((ancestor) {
+          final widget = ancestor.widget;
+          if (widget is Row && widget.children.length == 2) {
+            matched = widget;
+            return false;
+          }
+          return true;
+        });
+        return matched;
+      }
+
+      final leftPanelRow = twoPanelRowFor(find.text('TOTAL PENGELUARAN'));
+      final rightPanelRow = twoPanelRowFor(
+        find.text('Pengeluaran Operasional'),
+      );
       expect(
-        foundTwoPanelRow,
-        isTrue,
+        leftPanelRow,
+        isNotNull,
         reason: 'panel ringkasan dan daftar pengeluaran harus satu baris',
       );
+      expect(identical(leftPanelRow, rightPanelRow), isTrue);
       expect(find.byType(GridView), findsNothing);
       expect(find.text('kas depan'), findsOneWidget);
     });
