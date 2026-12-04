@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'cart_colors.dart';
+
+import '../../../config/app_theme.dart';
 
 class CartSaveOrderSheet extends StatelessWidget {
   const CartSaveOrderSheet({
@@ -42,8 +43,10 @@ class CartSaveOrderSheet extends StatelessWidget {
         bottom: viewInsetsBottom + 20,
       ),
       decoration: const BoxDecoration(
-        color: CartColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTheme.radius2xl),
+        ),
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -55,8 +58,8 @@ class CartSaveOrderSheet extends StatelessWidget {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 ),
               ),
             ),
@@ -67,13 +70,15 @@ class CartSaveOrderSheet extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    color: AppColors.warningSurface,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    border: Border.all(
+                      color: AppColors.warning.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: const Icon(
                     Icons.table_restaurant_rounded,
-                    color: Color(0xFFB45309),
+                    color: AppColors.onWarningSurface,
                     size: 24,
                   ),
                 ),
@@ -88,7 +93,7 @@ class CartSaveOrderSheet extends StatelessWidget {
                           fontFamily: 'Inter',
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          color: CartColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       SizedBox(height: 2),
@@ -97,7 +102,7 @@ class CartSaveOrderSheet extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12.5,
-                          color: Color(0xFF475569),
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -108,9 +113,13 @@ class CartSaveOrderSheet extends StatelessWidget {
                   icon: const Icon(
                     Icons.close_rounded,
                     size: 20,
-                    color: Color(0xFF64748B),
+                    color: AppColors.textSecondary,
                   ),
                   tooltip: 'Tutup',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                 ),
               ],
             ),
@@ -121,7 +130,7 @@ class CartSaveOrderSheet extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF475569),
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 8),
@@ -132,21 +141,21 @@ class CartSaveOrderSheet extends StatelessWidget {
                 final isSelected = currentText == preset;
                 return InkWell(
                   onTap: () => onPreset(preset),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 7,
+                      vertical: 8,
                     ),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? CartColors.navyPrimary
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
+                          ? AppColors.primary
+                          : AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       border: Border.all(
                         color: isSelected
-                            ? CartColors.navyPrimary
-                            : const Color(0xFFCBD5E1),
+                            ? AppColors.primary
+                            : AppColors.border,
                       ),
                     ),
                     child: Text(
@@ -158,8 +167,8 @@ class CartSaveOrderSheet extends StatelessWidget {
                             ? FontWeight.w600
                             : FontWeight.w500,
                         color: isSelected
-                            ? Colors.white
-                            : const Color(0xFF334155),
+                            ? AppColors.onPrimary
+                            : AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -173,7 +182,7 @@ class CartSaveOrderSheet extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1E293B),
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 6),
@@ -185,12 +194,12 @@ class CartSaveOrderSheet extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: CartColors.textPrimary,
+                color: AppColors.textPrimary,
               ),
               decoration: InputDecoration(
                 prefixIcon: const Icon(
                   Icons.edit_note_rounded,
-                  color: Color(0xFF64748B),
+                  color: AppColors.textSecondary,
                   size: 20,
                 ),
                 suffixIcon: tableController.text.isNotEmpty
@@ -198,7 +207,7 @@ class CartSaveOrderSheet extends StatelessWidget {
                         icon: const Icon(
                           Icons.clear_rounded,
                           size: 18,
-                          color: Color(0xFF64748B),
+                          color: AppColors.textSecondary,
                         ),
                         onPressed: onClear,
                       )
@@ -207,22 +216,22 @@ class CartSaveOrderSheet extends StatelessWidget {
                 hintStyle: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,
-                  color: Color(0xFF64748B),
+                  color: AppColors.textSecondary,
                 ),
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: AppColors.bg,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   borderSide: const BorderSide(
-                    color: CartColors.navyPrimary,
+                    color: AppColors.primary,
                     width: 1.5,
                   ),
                 ),
@@ -237,8 +246,8 @@ class CartSaveOrderSheet extends StatelessWidget {
               'Jika dikosongkan, pesanan akan dinamai otomatis berdasarkan jam.',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
-                color: Color(0xFF64748B),
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 22),
@@ -248,21 +257,14 @@ class CartSaveOrderSheet extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: onCancel,
                     style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      side: const BorderSide(color: AppColors.border),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       ),
                     ),
-                    child: const Text(
-                      'Batal',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155),
-                      ),
-                    ),
+                    child: const Text('Batal'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -271,21 +273,15 @@ class CartSaveOrderSheet extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: onSave,
                     icon: const Icon(Icons.bookmark_add_rounded, size: 18),
-                    label: const Text(
-                      'Simpan Pesanan',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    label: const Text('Simpan Pesanan'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: CartColors.navyPrimary,
-                      foregroundColor: Colors.white,
+                      minimumSize: const Size(48, 48),
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.onPrimary,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       ),
                     ),
                   ),

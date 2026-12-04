@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../config/app_theme.dart';
 import '../../../models/cart_item.dart';
 import '../../../utils/currency_formatter.dart';
 
@@ -16,24 +18,13 @@ class CartItemTile extends StatelessWidget {
     this.isInactive = false,
   });
 
-  static const Color _textPrimary = Color(0xFF0F172A);
-  static const Color _textSecondary = Color(0xFF64748B);
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _bgSurface = Colors.white;
-  static const Color _stepperBg = Color(0xFFF8FAFC);
-  static const Color _deleteColor = Color(0xFFEF4444);
-
   @override
   Widget build(BuildContext context) {
     final isSingle = item.quantity <= 1;
+    final textTheme = Theme.of(context).textTheme;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _border),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -47,24 +38,27 @@ class CartItemTile extends StatelessWidget {
                   item.product.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: _textPrimary,
-                    height: 1.25,
-                  ),
+                  style: (textTheme.titleMedium ?? const TextStyle(fontSize: 15))
+                      .copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                 ),
-                if (isInactive) const Text('Produk nonaktif'),
+                if (isInactive)
+                  Text(
+                    'Produk nonaktif',
+                    style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                        .copyWith(color: AppColors.onErrorSurface),
+                  ),
                 const SizedBox(height: 4),
                 Text(
                   '@ ${formatCurrency(item.product.price)}',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: _textSecondary,
-                  ),
+                  style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                      .copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      )
+                      .tnum,
                 ),
               ],
             ),
@@ -78,20 +72,16 @@ class CartItemTile extends StatelessWidget {
             children: [
               Text(
                 formatCurrency(item.subtotal),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary,
+                style: AppTextStyles.priceMd.copyWith(
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
               Container(
-                height: 32,
                 decoration: BoxDecoration(
-                  color: _stepperBg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _border),
+                  color: AppColors.bg,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -100,7 +90,7 @@ class CartItemTile extends StatelessWidget {
                       icon: isSingle
                           ? Icons.delete_outline_rounded
                           : Icons.remove_rounded,
-                      color: isSingle ? _deleteColor : _textPrimary,
+                      color: isSingle ? AppColors.error : AppColors.textPrimary,
                       onTap: onRemove,
                       tooltip: isSingle ? 'Hapus item' : 'Kurangi jumlah',
                     ),
@@ -110,18 +100,19 @@ class CartItemTile extends StatelessWidget {
                       alignment: Alignment.center,
                       child: Text(
                         '${item.quantity}',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: _textPrimary,
-                        ),
+                        style: (textTheme.labelLarge ??
+                                const TextStyle(fontSize: 14))
+                            .copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            )
+                            .tnum,
                       ),
                     ),
                     if (onAdd != null)
                       _stepperBtn(
                         icon: Icons.add_rounded,
-                        color: _textPrimary,
+                        color: AppColors.textPrimary,
                         onTap: onAdd!,
                         tooltip: 'Tambah jumlah',
                       ),
@@ -147,11 +138,11 @@ class CartItemTile extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: SizedBox(
-            width: 32,
-            height: 32,
-            child: Icon(icon, size: 16, color: color),
+            width: 48,
+            height: 48,
+            child: Icon(icon, size: 17, color: color),
           ),
         ),
       ),

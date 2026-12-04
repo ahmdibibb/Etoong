@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../config/app_theme.dart';
+
 abstract final class CartColors {
-  static const Color bg = Color(0xFFF8FAFC);
-  static const Color surface = Colors.white;
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF64748B);
-  static const Color navyPrimary = Color(0xFF0F172A);
-  static const Color greenSuccess = Color(0xFF16A34A);
-  static const Color redDanger = Color(0xFFDC2626);
-  static const Color amberWarning = Color(0xFFD97706);
-  static const Color skyTax = Color(0xFF0284C7);
+  static const Color bg = AppColors.bg;
+  static const Color surface = AppColors.surface;
+  static const Color border = AppColors.border;
+  static const Color textPrimary = AppColors.textPrimary;
+  static const Color textSecondary = AppColors.textSecondary;
+  static const Color navyPrimary = AppColors.primary;
+  static const Color greenSuccess = AppColors.success;
+  static const Color redDanger = AppColors.error;
+  static const Color amberWarning = AppColors.warning;
+  static const Color skyTax = AppColors.info;
 }

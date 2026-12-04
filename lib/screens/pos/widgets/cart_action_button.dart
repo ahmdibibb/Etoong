@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'cart_colors.dart';
+
+import '../../../config/app_theme.dart';
 
 class CartActionButton extends StatelessWidget {
   const CartActionButton({
@@ -20,20 +21,20 @@ class CartActionButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: InkWell(
           onTap: isProcessing ? null : onPressed,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           child: Container(
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: CartColors.border),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: AppColors.border),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, color: CartColors.navyPrimary, size: 22),
+            child: Icon(icon, color: AppColors.primary, size: 22),
           ),
         ),
       ),

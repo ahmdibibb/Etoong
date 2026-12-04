@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../config/app_theme.dart';
 import '../../../utils/currency_formatter.dart';
-import 'cart_colors.dart';
 
 class CartQuickCashRow extends StatelessWidget {
   const CartQuickCashRow({
@@ -30,26 +31,24 @@ class CartQuickCashRow extends StatelessWidget {
 
         return InkWell(
           onTap: () => onAmountSelected(amount),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? CartColors.navyPrimary
-                  : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(8),
+              color: isSelected ? AppColors.primary : AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(
-                color: isSelected ? CartColors.navyPrimary : CartColors.border,
+                color: isSelected ? AppColors.primary : AppColors.border,
               ),
             ),
             child: Text(
               label,
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isSelected ? Colors.white : CartColors.navyPrimary,
-              ),
+                color: isSelected ? AppColors.onPrimary : AppColors.primary,
+              ).tnum,
             ),
           ),
         );

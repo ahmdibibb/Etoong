@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../../../config/app_constants.dart';
+import '../../../config/app_theme.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/ticket_provider.dart';
 import '../../../utils/currency_formatter.dart';
-import 'cart_colors.dart';
 
 class CartPriceSummary extends StatelessWidget {
   const CartPriceSummary({
@@ -29,70 +30,45 @@ class CartPriceSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final taxAmount = totals.tax;
     final grandTotal = totals.total;
+    final textTheme = Theme.of(context).textTheme;
+    final rowLabelStyle = (textTheme.bodyMedium ?? const TextStyle(fontSize: 13))
+        .copyWith(fontWeight: FontWeight.w500, color: AppColors.textSecondary);
+    final rowValueStyle = (textTheme.bodyMedium ?? const TextStyle(fontSize: 13))
+        .copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary)
+        .tnum;
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: CartColors.border),
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
-          // Subtotal
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Subtotal',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: CartColors.textSecondary,
-                ),
-              ),
-              Text(
-                formatCurrency(cartTotal),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: CartColors.textPrimary,
-                ),
-              ),
+              Text('Subtotal', style: rowLabelStyle),
+              Text(formatCurrency(cartTotal), style: rowValueStyle),
             ],
           ),
-
-          // Discount (if any)
           if (discountAmount > 0) ...[
             const SizedBox(height: 5),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Diskon',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: CartColors.amberWarning,
-                  ),
+                  style: rowLabelStyle.copyWith(color: AppColors.warning),
                 ),
                 Text(
                   '- ${formatCurrency(discountAmount)}',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: CartColors.amberWarning,
-                  ),
+                  style: rowValueStyle.copyWith(color: AppColors.warning),
                 ),
               ],
             ),
           ],
-
-          // Tax (if enabled)
           if (settings.taxEnabled) ...[
             const SizedBox(height: 5),
             Row(
@@ -102,63 +78,46 @@ class CartPriceSummary extends StatelessWidget {
                   isTaxExempt
                       ? 'Pajak (Bebas Pajak)'
                       : 'Pajak (${settings.taxRate.toStringAsFixed(0)}%)',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: isTaxExempt
-                        ? CartColors.greenSuccess
-                        : CartColors.skyTax,
+                  style: rowLabelStyle.copyWith(
+                    color: isTaxExempt ? AppColors.success : AppColors.info,
                   ),
                 ),
                 Text(
                   isTaxExempt ? 'Rp 0' : '+ ${formatCurrency(taxAmount)}',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: isTaxExempt
-                        ? CartColors.greenSuccess
-                        : CartColors.skyTax,
+                  style: rowValueStyle.copyWith(
+                    color: isTaxExempt ? AppColors.success : AppColors.info,
                   ),
                 ),
               ],
             ),
           ],
-
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: Divider(color: CartColors.border, height: 1),
+            child: Divider(color: AppColors.border, height: 1, thickness: 1),
           ),
-
-          // Grand Total Row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              const Text(
-                'Total Tagihan',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: CartColors.textPrimary,
-                ),
-              ),
               Text(
-                formatCurrency(grandTotal),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: CartColors.textPrimary,
+                'Total Tagihan',
+                style: (textTheme.titleSmall ?? const TextStyle(fontSize: 14))
+                    .copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+              ),
+              Flexible(
+                child: Text(
+                  formatCurrency(grandTotal),
+                  style: AppTextStyles.priceLg.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],
           ),
-
-          // Kembalian (if cash and received amount entered)
           if (paymentMethod == PaymentMethods.tunaiLabel &&
               receivedAmount > 0) ...[
             const SizedBox(height: 8),
@@ -166,13 +125,13 @@ class CartPriceSummary extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: receivedAmount >= grandTotal
-                    ? const Color(0xFFF0FDF4)
-                    : const Color(0xFFFEF2F2),
-                borderRadius: BorderRadius.circular(8),
+                    ? AppColors.successSurface
+                    : AppColors.errorSurface,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(
                   color: receivedAmount >= grandTotal
-                      ? const Color(0xFFBBF7D0)
-                      : const Color(0xFFFECACA),
+                      ? AppColors.success.withValues(alpha: 0.35)
+                      : AppColors.error.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
@@ -180,27 +139,28 @@ class CartPriceSummary extends StatelessWidget {
                 children: [
                   Text(
                     receivedAmount >= grandTotal ? 'Kembalian' : 'Uang Kurang',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: receivedAmount >= grandTotal
-                          ? CartColors.greenSuccess
-                          : CartColors.redDanger,
-                    ),
+                    style: (textTheme.labelMedium ??
+                            const TextStyle(fontSize: 12))
+                        .copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: receivedAmount >= grandTotal
+                              ? AppColors.onSuccessSurface
+                              : AppColors.onErrorSurface,
+                        ),
                   ),
                   Text(
                     receivedAmount >= grandTotal
                         ? formatCurrency(receivedAmount - grandTotal)
                         : formatCurrency(grandTotal - receivedAmount),
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: receivedAmount >= grandTotal
-                          ? CartColors.greenSuccess
-                          : CartColors.redDanger,
-                    ),
+                    style: (textTheme.labelLarge ??
+                            const TextStyle(fontSize: 14))
+                        .copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: receivedAmount >= grandTotal
+                              ? AppColors.onSuccessSurface
+                              : AppColors.onErrorSurface,
+                        )
+                        .tnum,
                   ),
                 ],
               ),

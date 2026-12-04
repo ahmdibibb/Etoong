@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'cart_colors.dart';
+
+import '../../../config/app_theme.dart';
 
 class CartPrintOptionsSheet extends StatelessWidget {
   const CartPrintOptionsSheet({super.key, required this.onPrintBill});
@@ -10,8 +11,10 @@ class CartPrintOptionsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTheme.radius2xl),
+        ),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: Column(
@@ -24,8 +27,8 @@ class CartPrintOptionsSheet extends StatelessWidget {
               height: 4,
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFCBD5E1),
-                borderRadius: BorderRadius.circular(2),
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
               ),
             ),
           ),
@@ -35,7 +38,7 @@ class CartPrintOptionsSheet extends StatelessWidget {
               fontFamily: 'Inter',
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: CartColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
@@ -44,7 +47,7 @@ class CartPrintOptionsSheet extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 12.5,
-              color: CartColors.textSecondary,
+              color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 16),
@@ -54,18 +57,18 @@ class CartPrintOptionsSheet extends StatelessWidget {
               vertical: 4,
             ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: CartColors.border),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              side: const BorderSide(color: AppColors.border),
             ),
             leading: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF9C3),
-                borderRadius: BorderRadius.circular(10),
+                color: AppColors.warningSurface,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: const Icon(
                 Icons.request_quote_rounded,
-                color: Color(0xFFCA8A04),
+                color: AppColors.onWarningSurface,
                 size: 22,
               ),
             ),
@@ -75,20 +78,20 @@ class CartPrintOptionsSheet extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontWeight: FontWeight.w700,
                 fontSize: 14.5,
-                color: CartColors.textPrimary,
+                color: AppColors.textPrimary,
               ),
             ),
             subtitle: const Text(
               'Rincian belanja dan total tagihan untuk pelanggan di meja',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
-                color: CartColors.textSecondary,
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
             ),
             trailing: const Icon(
               Icons.chevron_right_rounded,
-              color: Color(0xFF94A3B8),
+              color: AppColors.textSecondary,
             ),
             onTap: () => onPrintBill('Tagihan'),
           ),
@@ -99,18 +102,18 @@ class CartPrintOptionsSheet extends StatelessWidget {
               vertical: 4,
             ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: CartColors.border),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              side: const BorderSide(color: AppColors.border),
             ),
             leading: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFEDE9FE),
-                borderRadius: BorderRadius.circular(10),
+                color: AppColors.infoSurface,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: const Icon(
                 Icons.soup_kitchen_rounded,
-                color: Color(0xFF7C3AED),
+                color: AppColors.onInfoSurface,
                 size: 22,
               ),
             ),
@@ -120,20 +123,20 @@ class CartPrintOptionsSheet extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontWeight: FontWeight.w700,
                 fontSize: 14.5,
-                color: CartColors.textPrimary,
+                color: AppColors.textPrimary,
               ),
             ),
             subtitle: const Text(
               'Hanya nama menu dan catatan tanpa harga untuk koki atau barista',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
-                color: CartColors.textSecondary,
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
             ),
             trailing: const Icon(
               Icons.chevron_right_rounded,
-              color: Color(0xFF94A3B8),
+              color: AppColors.textSecondary,
             ),
             onTap: () => onPrintBill('Dapur'),
           ),

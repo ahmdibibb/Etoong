@@ -76,10 +76,17 @@ class _OpenCashRegisterPopupState extends ConsumerState<OpenCashRegisterPopup> {
 
   @override
   Widget build(BuildContext context) {
+    final dialogShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+    );
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+    );
     final name = ref.watch(profileProvider).value?.fullName.trim() ?? '';
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
+        shape: dialogShape,
         scrollable: true,
         title: Text(
           name.isEmpty
@@ -102,12 +109,18 @@ class _OpenCashRegisterPopupState extends ConsumerState<OpenCashRegisterPopup> {
         ),
         actions: [
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: buttonShape,
+            ),
             onPressed: _saving ? null : () => Navigator.of(context).pop(),
             child: const Text('Nanti'),
           ),
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: buttonShape,
+            ),
             onPressed: _saving
                 ? null
                 : () async {
@@ -125,7 +138,12 @@ class _OpenCashRegisterPopupState extends ConsumerState<OpenCashRegisterPopup> {
             child: const Text('Isi modal awal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: buttonShape,
+            ),
             onPressed: _saving ? null : () => _open(0),
             child: Text(_saving ? 'Membuka kasir…' : 'Buka Kasir'),
           ),
@@ -249,7 +267,13 @@ class OccupiedCashRegisterDialog extends ConsumerWidget {
     final status = ref.watch(cashRegisterStatusProvider);
     final canClose = ref.watch(canProvider(Perm.shiftClose));
     final offline = ref.watch(isOfflineProvider);
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+    );
     return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+      ),
       scrollable: true,
       title: Text(
         status.shift?.isStale == true
@@ -264,7 +288,10 @@ class OccupiedCashRegisterDialog extends ConsumerWidget {
       actions: [
         if (status.mode == CashRegisterMode.openByOther)
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: buttonShape,
+            ),
             onPressed: offline
                 ? null
                 : () {
@@ -275,13 +302,21 @@ class OccupiedCashRegisterDialog extends ConsumerWidget {
           ),
         if (canClose && status.mode == CashRegisterMode.openByOther)
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: buttonShape,
+            ),
             onPressed: offline ? null : () => Navigator.of(context).pop(true),
             child: const Text('Tutup Kasir'),
           )
         else
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: buttonShape,
+            ),
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Kembali'),
           ),
@@ -297,6 +332,9 @@ Future<Register?> pickCashRegister(
   return showDialog<Register>(
     context: context,
     builder: (dialogContext) => SimpleDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+      ),
       title: const Text('Pilih laci perangkat ini'),
       children: [
         for (final register in registers.where((item) => item.isActive))

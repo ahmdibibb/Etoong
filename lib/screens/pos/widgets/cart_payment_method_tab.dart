@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'cart_colors.dart';
+
+import '../../../config/app_theme.dart';
 
 class CartPaymentMethodTab extends StatelessWidget {
   const CartPaymentMethodTab({
@@ -22,10 +23,10 @@ class CartPaymentMethodTab extends StatelessWidget {
         onTap: () => onSelected(label),
         behavior: HitTestBehavior.opaque,
         child: Container(
-          height: 38,
+          height: 44,
           decoration: BoxDecoration(
-            color: isSelected ? CartColors.navyPrimary : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           ),
           alignment: Alignment.center,
           child: Row(
@@ -34,16 +35,22 @@ class CartPaymentMethodTab extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: isSelected ? Colors.white : CartColors.textSecondary,
+                color: isSelected ? AppColors.onPrimary : AppColors.textSecondary,
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? Colors.white : CartColors.textSecondary,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected
+                        ? AppColors.onPrimary
+                        : AppColors.textSecondary,
+                  ),
                 ),
               ),
             ],

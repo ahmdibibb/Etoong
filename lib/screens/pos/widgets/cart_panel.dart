@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../models/cart_item.dart';
 import '../../../providers/cart_provider.dart';
 import '../../../providers/settings_provider.dart';
@@ -20,10 +20,6 @@ class CartPanel extends ConsumerWidget {
 
   /// Lebar panel; dipakai juga oleh pemanggil untuk menghitung zona katalog.
   final double width;
-
-  static const Color _navy = Color(0xFF0F172A);
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _textSecondary = Color(0xFF64748B);
 
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
@@ -58,34 +54,48 @@ class CartPanel extends ConsumerWidget {
   }
 
   Future<void> _clearTicket(BuildContext context, WidgetRef ref) async {
+    final textTheme = Theme.of(context).textTheme;
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+        ),
         title: Text(
           'Kosongkan tiket?',
-          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
+          style: (textTheme.titleMedium ?? const TextStyle(fontSize: 16))
+              .copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
         ),
         content: Text(
           'Semua item di tiket ini akan dihapus. Diskon dan pembebasan pajak '
           'ikut direset.',
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            color: _textSecondary,
-            height: 1.4,
-          ),
+          style: (textTheme.bodyMedium ?? const TextStyle(fontSize: 14))
+              .copyWith(color: AppColors.textSecondary, height: 1.4),
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: buttonShape,
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Batal'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
+              minimumSize: const Size(48, 48),
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onPrimary,
               elevation: 0,
+              shape: buttonShape,
             ),
             child: const Text('Kosongkan'),
           ),
@@ -110,21 +120,25 @@ class CartPanel extends ConsumerWidget {
       width: width,
       child: Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(left: BorderSide(color: _border, width: 1)),
+          color: AppColors.surface,
+          border: Border(left: BorderSide(color: AppColors.border, width: 1)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildHeader(context, ref, itemCount, cart.isEmpty),
-            const Divider(height: 1, thickness: 1, color: _border),
+            const Divider(height: 1, thickness: 1, color: AppColors.border),
             Expanded(
               child: cart.isEmpty
                   ? _buildEmptyState(context)
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      padding: EdgeInsets.zero,
                       itemCount: cart.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColors.border,
+                      ),
                       itemBuilder: (context, index) {
                         final item = cart[index];
                         return _CompactTicketItem(
@@ -141,7 +155,7 @@ class CartPanel extends ConsumerWidget {
                     ),
             ),
             if (cart.isNotEmpty) ...[
-              const Divider(height: 1, thickness: 1, color: _border),
+              const Divider(height: 1, thickness: 1, color: AppColors.border),
               _buildFooter(
                 context,
                 totals,
@@ -161,11 +175,16 @@ class CartPanel extends ConsumerWidget {
     int itemCount,
     bool isEmpty,
   ) {
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
       child: Row(
         children: [
-          const Icon(Icons.receipt_long_rounded, size: 18, color: _navy),
+          const Icon(
+            Icons.receipt_long_rounded,
+            size: 18,
+            color: AppColors.primary,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -174,32 +193,31 @@ class CartPanel extends ConsumerWidget {
               children: [
                 Text(
                   'Tiket Aktif',
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: _navy,
-                  ),
+                  style: (textTheme.titleSmall ?? const TextStyle(fontSize: 14))
+                      .copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                 ),
                 Text(
                   isEmpty ? 'Belum ada item' : '$itemCount item',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: _textSecondary,
-                  ),
+                  style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                      .copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      )
+                      .tnum,
                 ),
               ],
             ),
           ),
           if (!isEmpty)
-            Tooltip(
-              message: 'Kosongkan tiket',
-              child: IconButton(
-                onPressed: () => _clearTicket(context, ref),
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                color: const Color(0xFFDC2626),
-                visualDensity: VisualDensity.compact,
-              ),
+            IconButton(
+              tooltip: 'Kosongkan tiket',
+              onPressed: () => _clearTicket(context, ref),
+              icon: const Icon(Icons.delete_outline_rounded, size: 19),
+              color: AppColors.error,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             ),
         ],
       ),
@@ -207,6 +225,7 @@ class CartPanel extends ConsumerWidget {
   }
 
   Widget _buildEmptyState(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -217,34 +236,31 @@ class CartPanel extends ConsumerWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(14),
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               ),
               alignment: Alignment.center,
               child: const Icon(
                 Icons.shopping_bag_outlined,
                 size: 24,
-                color: _textSecondary,
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 12),
             Text(
               'Tiket masih kosong',
-              style: GoogleFonts.inter(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: _navy,
-              ),
+              style: (textTheme.titleMedium ?? const TextStyle(fontSize: 15))
+                  .copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
             ),
             const SizedBox(height: 4),
             Text(
               'Ketuk produk di katalog kiri untuk menambahkannya ke tiket.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: _textSecondary,
-                height: 1.4,
-              ),
+              style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                  .copyWith(color: AppColors.textSecondary, height: 1.4),
             ),
           ],
         ),
@@ -258,39 +274,42 @@ class CartPanel extends ConsumerWidget {
     TicketDiscount discount,
     bool blocked,
   ) {
+    final textTheme = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      color: const Color(0xFFFCFDFE),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      color: AppColors.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _summaryRow('Subtotal', formatCurrency(totals.subtotal)),
+          _summaryRow(context, 'Subtotal', formatCurrency(totals.subtotal)),
           if (totals.discount > 0) ...[
             const SizedBox(height: 4),
             _summaryRow(
+              context,
               'Diskon',
               '− ${formatCurrency(totals.discount)}',
-              valueColor: const Color(0xFFDC2626),
+              valueColor: AppColors.error,
             ),
           ],
           if (totals.tax > 0) ...[
             const SizedBox(height: 4),
-            _summaryRow('Pajak PB1', formatCurrency(totals.tax)),
+            _summaryRow(context, 'Pajak PB1', formatCurrency(totals.tax)),
           ],
           if (discount.isTaxExempt) ...[
             const SizedBox(height: 4),
             _summaryRow(
+              context,
               'Bebas pajak',
               discount.taxExemptReason.isEmpty
                   ? 'Tanpa keterangan'
                   : discount.taxExemptReason,
-              valueColor: const Color(0xFF0284C7),
+              valueColor: AppColors.info,
             ),
           ],
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, thickness: 1, color: _border),
+            child: Divider(height: 1, thickness: 1, color: AppColors.border),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -298,11 +317,11 @@ class CartPanel extends ConsumerWidget {
             children: [
               Text(
                 'Total',
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: _textSecondary,
-                ),
+                style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                    .copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -311,11 +330,8 @@ class CartPanel extends ConsumerWidget {
                   alignment: Alignment.centerRight,
                   child: Text(
                     formatCurrency(totals.total),
-                    style: GoogleFonts.inter(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                      color: _navy,
-                      letterSpacing: -0.4,
+                    style: AppTextStyles.priceLg.copyWith(
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
@@ -324,26 +340,28 @@ class CartPanel extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           if (blocked)
-            const Text('Keluarkan produk nonaktif sebelum membayar.'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Keluarkan produk nonaktif sebelum membayar.',
+                style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                    .copyWith(color: AppColors.onErrorSurface),
+              ),
+            ),
           SizedBox(
+            width: double.infinity,
             height: 52,
             child: ElevatedButton.icon(
               onPressed: blocked ? null : () => context.push('/cart'),
               icon: const Icon(Icons.point_of_sale_rounded, size: 20),
-              label: Text(
-                'Bayar',
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
-                ),
-              ),
+              label: const Text('Bayar'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _navy,
-                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 52),
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
               ),
             ),
@@ -353,7 +371,15 @@ class CartPanel extends ConsumerWidget {
     );
   }
 
-  Widget _summaryRow(String label, String value, {Color? valueColor}) {
+  Widget _summaryRow(
+    BuildContext context,
+    String label,
+    String value, {
+    Color? valueColor,
+  }) {
+    final style =
+        (Theme.of(context).textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+            .tnum;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -362,10 +388,9 @@ class CartPanel extends ConsumerWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 12.5,
+            style: style.copyWith(
               fontWeight: FontWeight.w500,
-              color: _textSecondary,
+              color: AppColors.textSecondary,
             ),
           ),
         ),
@@ -376,10 +401,9 @@ class CartPanel extends ConsumerWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
-            style: GoogleFonts.inter(
-              fontSize: 12.5,
+            style: style.copyWith(
               fontWeight: FontWeight.w600,
-              color: valueColor ?? _navy,
+              color: valueColor ?? AppColors.textPrimary,
             ),
           ),
         ),
@@ -388,9 +412,8 @@ class CartPanel extends ConsumerWidget {
   }
 }
 
-/// Baris tiket versi padat: nama, harga satuan, total, dan stepper dalam satu
-/// baris supaya muat banyak item di kolom sempit tanpa mengorbankan ukuran
-/// tombol sentuh.
+/// Baris tiket datar di dalam [CartPanel] (tanpa kartu bersarang, dipisah
+/// hairline 1 dp antar baris dengan tombol sentuh 48 dp).
 class _CompactTicketItem extends StatelessWidget {
   const _CompactTicketItem({
     required this.item,
@@ -404,21 +427,13 @@ class _CompactTicketItem extends StatelessWidget {
   final VoidCallback onRemove;
   final bool isInactive;
 
-  static const Color _navy = Color(0xFF0F172A);
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _textSecondary = Color(0xFF64748B);
-
   @override
   Widget build(BuildContext context) {
     final isSingle = item.quantity <= 1;
+    final textTheme = Theme.of(context).textTheme;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _border),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       child: Row(
         children: [
           Expanded(
@@ -430,22 +445,27 @@ class _CompactTicketItem extends StatelessWidget {
                   item.product.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _navy,
-                    height: 1.25,
-                  ),
+                  style: (textTheme.bodyMedium ?? const TextStyle(fontSize: 14))
+                      .copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                 ),
-                if (isInactive) const Text('Produk nonaktif'),
+                if (isInactive)
+                  Text(
+                    'Produk nonaktif',
+                    style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                        .copyWith(color: AppColors.onErrorSurface),
+                  ),
                 const SizedBox(height: 3),
                 Text(
                   '${formatCurrency(item.product.price)} × ${item.quantity}',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: _textSecondary,
-                  ),
+                  style: (textTheme.bodySmall ?? const TextStyle(fontSize: 12))
+                      .copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      )
+                      .tnum,
                 ),
               ],
             ),
@@ -457,19 +477,17 @@ class _CompactTicketItem extends StatelessWidget {
             children: [
               Text(
                 formatCurrency(item.subtotal),
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: _navy,
+                style: AppTextStyles.priceMd.copyWith(
+                  fontSize: 14,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
               Container(
-                height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _border),
+                  color: AppColors.bg,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -478,26 +496,28 @@ class _CompactTicketItem extends StatelessWidget {
                       icon: isSingle
                           ? Icons.delete_outline_rounded
                           : Icons.remove_rounded,
-                      color: isSingle ? const Color(0xFFEF4444) : _navy,
+                      color: isSingle ? AppColors.error : AppColors.primary,
                       tooltip: isSingle ? 'Hapus item' : 'Kurangi jumlah',
                       onTap: onRemove,
                     ),
                     Container(
-                      constraints: const BoxConstraints(minWidth: 34),
+                      constraints: const BoxConstraints(minWidth: 28),
                       alignment: Alignment.center,
                       child: Text(
                         '${item.quantity}',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: _navy,
-                        ),
+                        style: (textTheme.labelLarge ??
+                                const TextStyle(fontSize: 14))
+                            .copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            )
+                            .tnum,
                       ),
                     ),
                     if (onAdd != null)
                       _stepper(
                         icon: Icons.add_rounded,
-                        color: _navy,
+                        color: AppColors.primary,
                         tooltip: 'Tambah jumlah',
                         onTap: onAdd!,
                       ),
@@ -523,11 +543,11 @@ class _CompactTicketItem extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 16, color: color),
+            width: 48,
+            height: 48,
+            child: Icon(icon, size: 17, color: color),
           ),
         ),
       ),
