@@ -188,7 +188,7 @@ class _SideMenuTopBar extends StatelessWidget {
           child: InkWell(
             key: const ValueKey('tablet-side-menu-toggle'),
             onTap: () => MainShell.toggleTabletMenuOf(context),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             child: Container(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               alignment: Alignment.center,
@@ -375,7 +375,7 @@ class _GroupTitle extends StatelessWidget {
         style: GoogleFonts.inter(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: const Color(0xFF475569),
+          color: AppColors.textSecondary,
           letterSpacing: 0.7,
         ),
       ),
@@ -403,11 +403,11 @@ class _SideMenuItem extends StatelessWidget {
     final dest = item.destination;
     final locked = item.isLocked;
     final iconColor = locked
-        ? const Color(0xFF64748B)
-        : (isActive ? AppColors.primary : const Color(0xFF334155));
+        ? AppColors.textSecondary
+        : (isActive ? AppColors.primary : AppColors.textSecondary);
     final labelColor = locked
-        ? const Color(0xFF64748B)
-        : (isActive ? AppColors.primary : const Color(0xFF1E293B));
+        ? AppColors.textSecondary
+        : (isActive ? AppColors.primary : AppColors.textPrimary);
 
     Widget iconWidget = Icon(
       isActive ? dest.activeIcon : dest.icon,
@@ -416,13 +416,13 @@ class _SideMenuItem extends StatelessWidget {
     );
     if (badgeCount > 0) {
       iconWidget = Badge(
-        backgroundColor: const Color(0xFFDC2626),
+        backgroundColor: AppColors.error,
         label: Text(
           '$badgeCount',
           style: const TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
+            color: AppColors.onPrimary,
           ),
         ),
         child: iconWidget,
@@ -433,38 +433,24 @@ class _SideMenuItem extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        hoverColor: AppColors.surfaceMuted,
+        highlightColor: AppColors.surfaceMuted,
+        splashColor: AppColors.surfaceMuted,
         child: Container(
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           padding: EdgeInsets.symmetric(
-            horizontal: expanded ? 10 : 0,
+            horizontal: expanded ? 12 : 0,
             vertical: 8,
           ),
           decoration: BoxDecoration(
-            color: isActive
-                ? AppColors.primary.withValues(alpha: 0.10)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: isActive
-                ? Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.25),
-                  )
-                : null,
+            color: isActive ? AppColors.accentSurface : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           ),
           child: expanded
               ? Row(
                   children: [
-                    if (isActive)
-                      Container(
-                        width: 3,
-                        height: 22,
-                        margin: const EdgeInsets.only(right: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
                     iconWidget,
                     const SizedBox(width: 12),
                     Expanded(
@@ -473,9 +459,9 @@ class _SideMenuItem extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                          fontSize: 13.5,
+                          fontSize: 14,
                           fontWeight:
-                              isActive ? FontWeight.w700 : FontWeight.w500,
+                              isActive ? FontWeight.w600 : FontWeight.w500,
                           color: labelColor,
                         ),
                       ),
@@ -486,7 +472,7 @@ class _SideMenuItem extends StatelessWidget {
                         child: Icon(
                           Icons.lock_rounded,
                           size: 14,
-                          color: Color(0xFF64748B),
+                          color: AppColors.textSecondary,
                         ),
                       ),
                   ],
@@ -552,8 +538,8 @@ class _SideMenuFooter extends ConsumerWidget {
       Color? iconColor,
     }) {
       final effectiveColor = onTap == null
-          ? const Color(0xFF94A3B8)
-          : (iconColor ?? const Color(0xFF334155));
+          ? AppColors.textSecondary
+          : (iconColor ?? AppColors.textSecondary);
       if (!expanded) {
         return Semantics(
           button: true,
@@ -563,7 +549,10 @@ class _SideMenuFooter extends ConsumerWidget {
             message: subtitle != null ? '$label: $subtitle' : label,
             child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              hoverColor: AppColors.surfaceMuted,
+              highlightColor: AppColors.surfaceMuted,
+              splashColor: AppColors.surfaceMuted,
               child: Container(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -581,6 +570,9 @@ class _SideMenuFooter extends ConsumerWidget {
         label: label,
         child: InkWell(
           onTap: onTap,
+          hoverColor: AppColors.surfaceMuted,
+          highlightColor: AppColors.surfaceMuted,
+          splashColor: AppColors.surfaceMuted,
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -601,8 +593,8 @@ class _SideMenuFooter extends ConsumerWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: onTap == null
-                              ? const Color(0xFF64748B)
-                              : const Color(0xFF1E293B),
+                              ? AppColors.textSecondary
+                              : AppColors.textPrimary,
                         ),
                       ),
                       if (subtitle != null)
@@ -612,7 +604,7 @@ class _SideMenuFooter extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: const Color(0xFF475569),
+                            color: AppColors.textSecondary,
                           ),
                         ),
                     ],

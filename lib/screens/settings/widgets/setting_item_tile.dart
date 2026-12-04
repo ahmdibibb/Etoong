@@ -49,11 +49,12 @@ class SettingItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveIconColor = selected
-        ? AppColors.accent
-        : (iconColor ?? AppColors.textPrimary);
+        ? AppColors.primary
+        : (iconColor ??
+              (inPane ? AppColors.textSecondary : AppColors.textPrimary));
     final effectiveIconBgColor = selected
         ? AppColors.accentSurface
-        : (iconBgColor ?? AppColors.surfaceLight);
+        : (iconBgColor ?? AppColors.surfaceMuted);
     final wrapTitle =
         inPane || MediaQuery.textScalerOf(context).scale(14) >= 21;
 
@@ -62,19 +63,20 @@ class SettingItemTile extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: selected ? AppColors.accentSurface : Colors.transparent,
-          border: inPane
-              ? Border(
-                  left: BorderSide(
-                    width: 4,
-                    color: selected ? AppColors.accent : Colors.transparent,
-                  ),
-                )
+          borderRadius: inPane
+              ? BorderRadius.circular(AppTheme.radiusMd)
               : null,
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
+            borderRadius: inPane
+                ? BorderRadius.circular(AppTheme.radiusMd)
+                : null,
+            hoverColor: AppColors.surfaceMuted,
+            highlightColor: AppColors.surfaceMuted,
+            splashColor: AppColors.surfaceMuted,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -95,7 +97,9 @@ class SettingItemTile extends StatelessWidget {
                               height: 38,
                               decoration: BoxDecoration(
                                 color: effectiveIconBgColor,
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(
+                                  AppTheme.radiusMd,
+                                ),
                               ),
                               alignment: Alignment.center,
                               child: Icon(
@@ -116,10 +120,10 @@ class SettingItemTile extends StatelessWidget {
                                 title,
                                 style: TextStyle(
                                   fontSize: 14,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w600,
-                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  color: selected
+                                      ? AppColors.primary
+                                      : AppColors.textPrimary,
                                   letterSpacing: -0.2,
                                 ),
                                 maxLines: wrapTitle ? null : 1,
@@ -161,7 +165,7 @@ class SettingItemTile extends StatelessWidget {
                                     ? Icons.check_rounded
                                     : Icons.chevron_right_rounded,
                                 color: selected
-                                    ? AppColors.accent
+                                    ? AppColors.primary
                                     : AppColors.textSecondary,
                                 size: 20,
                               ),
@@ -178,7 +182,7 @@ class SettingItemTile extends StatelessWidget {
                     thickness: 1,
                     indent: 68,
                     endIndent: 16,
-                    color: AppColors.surfaceLight,
+                    color: AppColors.border,
                   ),
               ],
             ),

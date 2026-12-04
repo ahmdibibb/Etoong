@@ -63,94 +63,99 @@ class BranchEmployeeHeader extends ConsumerWidget {
           : SystemUiOverlayStyle.light,
       child: Material(
         color: colors.surface,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: AppTheme.spacingMd,
-              end: AppTheme.spacingSm,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isOwnerPusat)
-                        Text(
-                          employeeName.isEmpty
-                              ? 'Pemilik'
-                              : '$employeeName · Pemilik',
-                          maxLines: maxLines,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: colors.onSurface,
-                          ),
-                        )
-                      else if (isOwnerOutlet)
-                        Text(
-                          [
-                            if (branchName.isNotEmpty) 'Outlet $branchName',
-                            if (employeeName.isNotEmpty) employeeName,
-                          ].join(' · '),
-                          maxLines: maxLines,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: colors.onSurface,
-                          ),
-                        )
-                      else
-                        Row(
-                          children: [
-                            if (branchName.isNotEmpty)
-                              Flexible(
-                                child: canOpenBranches
-                                    ? TextButton(
-                                        style: TextButton.styleFrom(
-                                          alignment:
-                                              AlignmentDirectional.centerStart,
-                                          minimumSize: const Size(48, 48),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.border)),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppTheme.spacingMd,
+                end: AppTheme.spacingSm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isOwnerPusat)
+                          Text(
+                            employeeName.isEmpty
+                                ? 'Pemilik'
+                                : '$employeeName · Pemilik',
+                            maxLines: maxLines,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.onSurface,
+                            ),
+                          )
+                        else if (isOwnerOutlet)
+                          Text(
+                            [
+                              if (branchName.isNotEmpty) 'Outlet $branchName',
+                              if (employeeName.isNotEmpty) employeeName,
+                            ].join(' · '),
+                            maxLines: maxLines,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.onSurface,
+                            ),
+                          )
+                        else
+                          Row(
+                            children: [
+                              if (branchName.isNotEmpty)
+                                Flexible(
+                                  child: canOpenBranches
+                                      ? TextButton(
+                                          style: TextButton.styleFrom(
+                                            alignment:
+                                                AlignmentDirectional.centerStart,
+                                            minimumSize: const Size(48, 48),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            visualDensity: VisualDensity.standard,
                                           ),
-                                          visualDensity: VisualDensity.standard,
-                                        ),
-                                        onPressed: () =>
-                                            context.go('/branches'),
-                                        child: name(branchName, link: true),
-                                      )
-                                    : name(branchName),
-                              ),
-                            if (branchName.isNotEmpty &&
-                                employeeName.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                          onPressed: () =>
+                                              context.go('/branches'),
+                                          child: name(branchName, link: true),
+                                        )
+                                      : name(branchName),
                                 ),
-                                child: ExcludeSemantics(child: name('·')),
-                              ),
-                            if (employeeName.isNotEmpty)
-                              Flexible(child: name(employeeName)),
-                          ],
-                        ),
-                    ],
+                              if (branchName.isNotEmpty &&
+                                  employeeName.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  child: ExcludeSemantics(child: name('·')),
+                                ),
+                              if (employeeName.isNotEmpty)
+                                Flexible(child: name(employeeName)),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox.square(
-                  dimension: 48,
-                  child: IconButton(
-                    tooltip: offline
-                        ? 'Kunci layar: butuh internet untuk membuka kunci.'
-                        : 'Kunci layar',
-                    onPressed: offline
-                        ? null
-                        : () => ref.read(lockProvider.notifier).lock(),
-                    icon: const Icon(Icons.lock_outline_rounded, size: 20),
+                  const SizedBox(width: 8),
+                  SizedBox.square(
+                    dimension: 48,
+                    child: IconButton(
+                      tooltip: offline
+                          ? 'Kunci layar: butuh internet untuk membuka kunci.'
+                          : 'Kunci layar',
+                      onPressed: offline
+                          ? null
+                          : () => ref.read(lockProvider.notifier).lock(),
+                      icon: const Icon(Icons.lock_outline_rounded, size: 20),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

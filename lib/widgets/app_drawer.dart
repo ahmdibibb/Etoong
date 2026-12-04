@@ -81,9 +81,11 @@ class AppDrawer extends ConsumerWidget {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        ),
       ),
     );
   }
@@ -146,12 +148,14 @@ class AppDrawer extends ConsumerWidget {
     final activeUri = Uri.parse(activeRoute);
 
     return Drawer(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
+      elevation: 4,
+      shadowColor: AppColors.primary.withValues(alpha: 0.16),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.only(
-          topRight: Radius.circular(20),
-          bottomRight: Radius.circular(20),
+          topRight: Radius.circular(AppTheme.radius2xl),
+          bottomRight: Radius.circular(AppTheme.radius2xl),
         ),
       ),
       child: SafeArea(
@@ -250,7 +254,7 @@ class AppDrawer extends ConsumerWidget {
               Expanded(
                 child: InkWell(
                   onTap: () => _navigate(context, ref, '/settings'),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: profileAsync.when(
@@ -382,7 +386,7 @@ class AppDrawer extends ConsumerWidget {
         style: GoogleFonts.inter(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: const Color(0xFF64748B),
+          color: AppColors.textSecondary,
           letterSpacing: 0.8,
         ),
       ),
@@ -406,10 +410,8 @@ class AppDrawer extends ConsumerWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
         decoration: BoxDecoration(
-          color: isActive
-              ? AppColors.primary.withValues(alpha: 0.08)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          color: isActive ? AppColors.accentSurface : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         ),
         child: Material(
           color: Colors.transparent,
@@ -425,7 +427,10 @@ class AppDrawer extends ConsumerWidget {
               }
               _navigate(context, ref, route, isPush: isPush);
             },
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            hoverColor: AppColors.surfaceMuted,
+            highlightColor: AppColors.surfaceMuted,
+            splashColor: AppColors.surfaceMuted,
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(
@@ -438,25 +443,25 @@ class AppDrawer extends ConsumerWidget {
                     isActive ? activeIcon : icon,
                     size: 20,
                     color: isLocked
-                        ? const Color(0xFF94A3B8)
+                        ? AppColors.textSecondary
                         : (isActive
                               ? AppColors.primary
-                              : const Color(0xFF475569)),
+                              : AppColors.textSecondary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       title,
                       style: GoogleFonts.inter(
-                        fontSize: 13.5,
+                        fontSize: 14,
                         fontWeight: isActive
-                            ? FontWeight.w700
+                            ? FontWeight.w600
                             : FontWeight.w500,
                         color: isLocked
-                            ? const Color(0xFF94A3B8)
+                            ? AppColors.textSecondary
                             : (isActive
                                   ? AppColors.primary
-                                  : const Color(0xFF1E293B)),
+                                  : AppColors.textPrimary),
                       ),
                     ),
                   ),
@@ -467,9 +472,9 @@ class AppDrawer extends ConsumerWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(AppTheme.spacingXs),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -477,13 +482,13 @@ class AppDrawer extends ConsumerWidget {
                           const Icon(
                             Icons.lock_rounded,
                             size: 10,
-                            color: Color(0xFF64748B),
+                            color: AppColors.textSecondary,
                           ),
                           const SizedBox(width: 3),
                           Text(
                             'Terkunci',
                             style: GoogleFonts.inter(
-                              color: const Color(0xFF64748B),
+                              color: AppColors.textSecondary,
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                             ),
@@ -498,13 +503,13 @@ class AppDrawer extends ConsumerWidget {
                         vertical: 2.5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDC2626),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.error,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       ),
                       child: Text(
                         badgeText,
                         style: GoogleFonts.inter(
-                          color: Colors.white,
+                          color: AppColors.onPrimary,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                         ),
