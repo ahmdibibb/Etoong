@@ -140,7 +140,7 @@ class TransactionDetailSheet extends ConsumerWidget {
 
             Divider(
               height: 1,
-              color: AppColors.borderLight.withValues(alpha: 0.5),
+              color: AppColors.border.withValues(alpha: 0.5),
             ),
 
             // Content
@@ -309,7 +309,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: AppColors.borderLight.withValues(alpha: 0.5),
+                          color: AppColors.border.withValues(alpha: 0.5),
                         ),
                       ),
                       child: Column(
@@ -357,7 +357,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                           const SizedBox(height: 12),
                           Divider(
                             height: 1,
-                            color: AppColors.borderLight.withValues(alpha: 0.5),
+                            color: AppColors.border.withValues(alpha: 0.5),
                           ),
                           const SizedBox(height: 8),
 
@@ -502,7 +502,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Divider(
                               height: 1,
-                              color: AppColors.borderLight.withValues(
+                              color: AppColors.border.withValues(
                                 alpha: 0.5,
                               ),
                             ),
@@ -549,7 +549,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                 color: Colors.white,
                 border: Border(
                   top: BorderSide(
-                    color: AppColors.borderLight.withValues(alpha: 0.5),
+                    color: AppColors.border.withValues(alpha: 0.5),
                   ),
                 ),
               ),

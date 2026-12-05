@@ -155,7 +155,9 @@ void main() {
             expect(
               surfaceMaterial.shape,
               const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(16)),
+                borderRadius: BorderRadius.all(
+                  Radius.circular(AppTheme.radiusLg),
+                ),
                 side: BorderSide(color: AppColors.border),
               ),
             );

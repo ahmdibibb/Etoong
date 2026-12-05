@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../config/app_theme.dart';
+import '../../../widgets/app_badge.dart';
 import '../models/team_member.dart';
 
 const _teamRoleLabels = <String, String>{
@@ -93,18 +94,7 @@ class TeamMemberTile extends StatelessWidget {
       label: '${member.name}, $role, $status',
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -115,7 +105,7 @@ class TeamMemberTile extends StatelessWidget {
                   radius: 22,
                   backgroundColor: member.isActive
                       ? AppColors.primary.withValues(alpha: 0.15)
-                      : AppColors.surfaceLight,
+                      : AppColors.surfaceMuted,
                   child: Text(
                     initials,
                     style: TextStyle(
@@ -161,9 +151,13 @@ class TeamMemberTile extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _RoleChip(label: role),
-                _StatusChip(status: member.status, label: status),
-                if (!member.hasAccount) const _Badge(text: 'Belum punya akun'),
+                AppBadge(label: role, tone: AppBadgeTone.info),
+                _statusBadge(member.status, status),
+                if (!member.hasAccount)
+                  const AppBadge(
+                    label: 'Belum punya akun',
+                    tone: AppBadgeTone.neutral,
+                  ),
               ],
             ),
             if (member.role == 'staff') ...[
@@ -210,6 +204,19 @@ class TeamMemberTile extends StatelessWidget {
     );
   }
 
+  Widget _statusBadge(String status, String label) {
+    final tone = switch (status) {
+      'active' => AppBadgeTone.success,
+      'inactive' => AppBadgeTone.neutral,
+      _ => AppBadgeTone.info,
+    };
+    return AppBadge(
+      label: label,
+      tone: tone,
+      icon: teamStatusIcon(status),
+    );
+  }
+
   Widget _buildMenu(BuildContext context) {
     final employeeId = member.employeeId;
     if (employeeId == null) return const SizedBox.shrink();
@@ -245,99 +252,6 @@ class TeamMemberTile extends StatelessWidget {
           child: Text(member.isActive ? 'Nonaktifkan' : 'Aktifkan'),
         ),
       ],
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status, required this.label});
-
-  final String status;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = status == 'active';
-    final inactive = status == 'inactive';
-    final color = active
-        ? const Color(0xFF15803D)
-        : (inactive ? AppColors.primarySoft : AppColors.primary);
-    final background = active
-        ? AppColors.successSurface
-        : (inactive
-              ? AppColors.surfaceLight
-              : AppColors.primary.withValues(alpha: 0.12));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(teamStatusIcon(status), size: 14, color: color),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.25,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoleChip extends StatelessWidget {
-  const _RoleChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.accentSurface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 12,
-          height: 1.25,
-          fontWeight: FontWeight.w600,
-          color: AppColors.accent,
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 11, color: AppColors.primarySoft),
-      ),
     );
   }
 }

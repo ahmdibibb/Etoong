@@ -80,7 +80,7 @@ class _BusinessOverviewScreenState
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: AppTheme.tonalButtonStyle,
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Masuk outlet'),
           ),
@@ -938,7 +938,7 @@ class _StoreOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           FilledButton.tonal(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: AppTheme.tonalButtonStyle,
             onPressed: busyAny ? null : onEnter,
             child: entering
                 ? const SizedBox(

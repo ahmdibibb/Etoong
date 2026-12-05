@@ -293,18 +293,17 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                       final product = filteredProducts[index];
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: AppTheme.shadowSm,
+                        decoration: AppColors.cardDecoration(
+                          radius: AppTheme.radiusLg,
                         ),
                         child: InkWell(
                           onTap: canManage
                               ? () =>
                                     context.push('/products/edit/${product.id}')
                               : null,
-                          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusLg,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(
@@ -479,15 +478,15 @@ class _ProductGridCard extends StatelessWidget {
         showStock && product.currentStock > 0 && product.currentStock <= 5;
 
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             border: Border.all(color: AppColors.border),
           ),
           child: Column(

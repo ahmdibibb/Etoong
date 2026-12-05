@@ -476,8 +476,8 @@ class _FormSkeleton extends StatelessWidget {
                   Container(
                     height: 52,
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(12),
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                     ),
                   ),
                   const SizedBox(height: 16),

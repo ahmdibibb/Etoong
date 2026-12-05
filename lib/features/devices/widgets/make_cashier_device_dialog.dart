@@ -212,7 +212,9 @@ class _MakeCashierDeviceDialogState
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: SingleChildScrollView(
@@ -226,8 +228,8 @@ class _MakeCashierDeviceDialogState
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(14),
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                     ),
                     child: const Icon(
                       Icons.phonelink_lock_outlined,
@@ -331,8 +333,10 @@ class _MakeCashierDeviceDialogState
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceLight,
-                            borderRadius: BorderRadius.circular(12),
+                            color: AppColors.surfaceMuted,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusLg,
+                            ),
                             border: Border.all(color: AppColors.border),
                           ),
                           child: Row(

@@ -172,7 +172,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
           vertical: AppTheme.spacingMd,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surfaceLight,
+          color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(
             color: hasError ? AppColors.error : AppColors.border,

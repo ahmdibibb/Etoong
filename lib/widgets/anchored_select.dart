@@ -139,7 +139,7 @@ class _AnchoredSelectState<T> extends State<AnchoredSelect<T>> {
                   enabled: canOpen,
                   label: semanticLabel,
                   child: Material(
-                    color: canOpen ? AppColors.surface : AppColors.surfaceLight,
+                    color: canOpen ? AppColors.surface : AppColors.surfaceMuted,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       side: BorderSide(

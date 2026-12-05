@@ -14,13 +14,13 @@ class ReportEmpty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: AppColors.cardDecoration(radius: 14),
+        decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
         child: Column(
           children: [
             const Icon(
               Icons.insights_outlined,
               size: 34,
-              color: AppColors.inkMuted,
+              color: AppColors.textSecondary,
             ),
             const SizedBox(height: 10),
             Text(
@@ -29,7 +29,7 @@ class ReportEmpty extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: AppColors.ink,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 4),
@@ -40,7 +40,7 @@ class ReportEmpty extends StatelessWidget {
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: AppColors.inkMuted,
+                color: AppColors.textSecondary,
                 height: 1.35,
               ),
             ),
@@ -50,10 +50,10 @@ class ReportEmpty extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: onRetry,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.ink,
+                  foregroundColor: AppColors.textPrimary,
                   side: const BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   ),
                 ),
                 icon: const Icon(Icons.refresh_rounded, size: 16),

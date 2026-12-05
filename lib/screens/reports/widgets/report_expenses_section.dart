@@ -104,12 +104,12 @@ class ReportExpensesSection extends ConsumerWidget {
           style: GoogleFonts.inter(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: AppColors.ink,
+            color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
         Container(
-          decoration: AppColors.cardDecoration(radius: 16),
+          decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -150,7 +150,7 @@ class ReportExpensesSection extends ConsumerWidget {
                           style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.ink,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ),
@@ -164,7 +164,7 @@ class ReportExpensesSection extends ConsumerWidget {
                             style: GoogleFonts.inter(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
@@ -182,7 +182,7 @@ class ReportExpensesSection extends ConsumerWidget {
           'hanya dihitung dari penjualan tunai dan kas masuk/keluar.',
           style: GoogleFonts.inter(
             fontSize: 10.5,
-            color: AppColors.inkMuted,
+            color: AppColors.textSecondary,
             height: 1.35,
           ),
         ),
@@ -242,7 +242,7 @@ class _ExpensesNotIncludedNotice extends StatelessWidget {
               'Payload laporan ini tidak menyertakan pengeluaran.',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
-                color: AppColors.ink,
+                color: AppColors.textPrimary,
                 height: 1.35,
               ),
             ),
@@ -275,7 +275,7 @@ class _ExpensesFilterNotice extends StatelessWidget {
               'tercatat di laci atau sesi tersebut.',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
-                color: AppColors.ink,
+                color: AppColors.textPrimary,
                 height: 1.35,
               ),
             ),
@@ -300,13 +300,13 @@ class _EmptyExpenses extends StatelessWidget {
           const Icon(
             Icons.receipt_long_outlined,
             size: 36,
-            color: AppColors.inkMuted,
+            color: AppColors.textSecondary,
           ),
           const SizedBox(height: 8),
           Text(
             'Belum ada pengeluaran operasional pada periode ini',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: AppColors.inkMuted),
+            style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 10),
           TextButton.icon(
@@ -370,7 +370,7 @@ class _ExpenseTile extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 if (expense.description != null)
@@ -380,7 +380,7 @@ class _ExpenseTile extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: AppColors.inkMuted,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 Text(
@@ -388,7 +388,7 @@ class _ExpenseTile extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.inkMuted,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 if (expense.fundSourceNote != null)
@@ -398,14 +398,14 @@ class _ExpenseTile extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: AppColors.inkMuted,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 Text(
                   AppDateFormat.dateTimeShortId.format(timestamp),
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.inkMuted,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -421,7 +421,7 @@ class _ExpenseTile extends ConsumerWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ),
@@ -461,13 +461,13 @@ class _ExpenseTile extends ConsumerWidget {
           style: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppColors.ink,
+            color: AppColors.textPrimary,
           ),
         ),
         content: Text(
           'Pengeluaran akan dihapus dan ledger mencatat pembaliknya. '
           'Laporan periode ini akan dihitung ulang.',
-          style: GoogleFonts.inter(fontSize: 13, color: AppColors.inkMuted),
+          style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
@@ -476,7 +476,7 @@ class _ExpenseTile extends ConsumerWidget {
               'Batal',
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.w600,
-                color: AppColors.inkMuted,
+                color: AppColors.textSecondary,
               ),
             ),
           ),

@@ -216,13 +216,13 @@ class _MemberTile extends ConsumerWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppColors.border),
-        color: member.isActive ? AppColors.surface : AppColors.surfaceLight,
+        color: member.isActive ? AppColors.surface : AppColors.surfaceMuted,
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: AppColors.surfaceLight,
+            backgroundColor: AppColors.surfaceMuted,
             child: Text(
               member.displayName.substring(0, 1).toUpperCase(),
               style: const TextStyle(
@@ -339,7 +339,7 @@ class _MemberTile extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: isOwner
                     ? AppColors.accentSurface
-                    : AppColors.surfaceLight,
+                    : AppColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(AppTheme.radiusFull),
               ),
               child: Text(

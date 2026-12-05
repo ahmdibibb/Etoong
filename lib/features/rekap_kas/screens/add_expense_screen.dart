@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../providers/report_provider.dart';
 import '../../../utils/app_error_message.dart';
 import '../../../utils/currency_formatter.dart';
@@ -318,18 +319,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   Widget _buildAmountCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

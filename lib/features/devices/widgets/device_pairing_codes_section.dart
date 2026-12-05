@@ -447,7 +447,7 @@ class DevicePairingCodesSectionState
                                     vertical: 8,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.surfaceLight,
+                                    color: AppColors.surfaceMuted,
                                     borderRadius: BorderRadius.circular(
                                       AppTheme.radiusSm,
                                     ),
@@ -504,18 +504,7 @@ class DevicePairingCodesSectionState
     if (widget.embedded) return content;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: content,
     );
   }

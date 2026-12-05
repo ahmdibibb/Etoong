@@ -845,7 +845,7 @@ class SettingsScreenState extends ConsumerState<SettingsScreen> {
             color: AppColors.surface,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               side: const BorderSide(color: AppColors.border),
             ),
             child: child,

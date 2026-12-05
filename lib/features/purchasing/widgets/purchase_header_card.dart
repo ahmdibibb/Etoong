@@ -13,11 +13,7 @@ class PurchaseHeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -100,7 +96,7 @@ class PurchaseHeaderCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: invoice.receivedProgress,
               minHeight: 6,
-              backgroundColor: AppColors.surfaceLight,
+              backgroundColor: AppColors.surfaceMuted,
               color: AppColors.accent,
             ),
           ),

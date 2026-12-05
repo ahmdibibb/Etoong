@@ -405,11 +405,7 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
               }
               return Container(
                 padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-                  border: Border.all(color: AppColors.border),
-                ),
+                decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
                 child: const Text(
                   'Belum ada perangkat terdaftar.',
                   style: TextStyle(color: AppColors.textSecondary),
@@ -491,10 +487,8 @@ class _DeviceSettingsScreenState extends ConsumerState<DeviceSettingsScreen>
                   else
                     Container(
                       padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-                        border: Border.all(color: AppColors.border),
+                      decoration: AppColors.cardDecoration(
+                        radius: AppTheme.radiusLg,
                       ),
                       child: const Text(
                         'Belum ada perangkat aktif di outlet ini.',
@@ -617,18 +611,7 @@ class _DeviceTile extends StatelessWidget {
     final outletName = device.storeName?.trim() ?? '';
 
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         leading: const Icon(Icons.devices_other_rounded),

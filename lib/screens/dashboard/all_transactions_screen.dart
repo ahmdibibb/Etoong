@@ -32,10 +32,10 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
   /// tambahan, jadi tidak ada angka total yang ikut berubah.
   bool _onlyVoided = false;
 
-  static const Color _text900 = Color(0xFF111827); // text-gray-900
-  static const Color _text500 = Color(0xFF6B7280); // text-gray-500
-  static const Color _groupBg = Color(0xFFF4F4F4);
-  static const Color _groupBorder = Color(0xFFE5E5E5);
+  static const Color _text900 = AppColors.textPrimary;
+  static const Color _text500 = AppColors.textSecondary;
+  static const Color _groupBg = AppColors.surfaceMuted;
+  static const Color _groupBorder = AppColors.border;
 
   @override
   void initState() {
@@ -290,7 +290,7 @@ class _AllTransactionsScreenState extends ConsumerState<AllTransactionsScreen> {
                                     vertical: 14,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: AppColors.surface,
                                     border: Border(
                                       bottom: BorderSide(
                                         color: isLast

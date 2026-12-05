@@ -116,7 +116,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           border: Border.all(
-            color: AppColors.borderLight.withValues(alpha: 0.5),
+            color: AppColors.border.withValues(alpha: 0.5),
           ),
           borderRadius: BorderRadius.circular(10),
         ),
@@ -213,7 +213,7 @@ class _ModernDateRangePickerState extends State<ModernDateRangePicker> {
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w400,
-            color: AppColors.borderLight,
+            color: AppColors.border,
           ),
         ),
       );

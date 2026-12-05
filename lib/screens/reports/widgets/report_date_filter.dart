@@ -71,18 +71,7 @@ class ReportDateFilter extends ConsumerWidget {
 
         // ─── Date Range Selector with Quick Shift Navigation ───
         Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _border),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x060F172A),
-                blurRadius: 10,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
+          decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
           child: Row(
             children: [
               // Shift backward button
@@ -357,7 +346,7 @@ class ReportDateFilter extends ConsumerWidget {
                 colorScheme: const ColorScheme.light(
                   primary: AppColors.accent,
                   onPrimary: Colors.white,
-                  onSurface: AppColors.ink,
+                  onSurface: AppColors.textPrimary,
                 ),
               ),
               child: child!,
@@ -392,7 +381,10 @@ class ReportDateFilter extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.chevron_left, color: AppColors.ink),
+                  icon: const Icon(
+                    Icons.chevron_left,
+                    color: AppColors.textPrimary,
+                  ),
                   onPressed: () {
                     setDialogState(() => selectedYear--);
                   },
@@ -402,11 +394,14 @@ class ReportDateFilter extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
+                    color: AppColors.textPrimary,
+                  ).tnum,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.chevron_right, color: AppColors.ink),
+                  icon: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.textPrimary,
+                  ),
                   onPressed: selectedYear < now.year
                       ? () {
                           setDialogState(() => selectedYear++);
@@ -448,9 +443,7 @@ class ReportDateFilter extends ConsumerWidget {
                         border: Border.all(
                           color: isCurrent
                               ? AppColors.accent
-                              : (isDisabled
-                                    ? AppColors.borderLight
-                                    : AppColors.border),
+                              : AppColors.border,
                         ),
                       ),
                       child: Center(
@@ -465,10 +458,10 @@ class ReportDateFilter extends ConsumerWidget {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: isDisabled
-                                ? AppColors.borderLight
+                                ? AppColors.textSecondary.withValues(alpha: 0.4)
                                 : (isCurrent
                                       ? AppColors.accent
-                                      : AppColors.ink),
+                                      : AppColors.textPrimary),
                           ),
                         ),
                       ),

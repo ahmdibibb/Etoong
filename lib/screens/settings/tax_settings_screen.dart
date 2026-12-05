@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/rbac_provider.dart';
@@ -473,27 +474,27 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
               color: Colors.transparent,
               child: InkWell(
                 onTap: onConfigure,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEDE9FE),
-                    borderRadius: BorderRadius.circular(20),
+                    color: AppColors.accentSurface,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.settings, size: 15, color: Color(0xFF4F46E5)),
+                      Icon(Icons.settings, size: 15, color: AppColors.primary),
                       SizedBox(width: 6),
                       Text(
                         'Atur',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF4F46E5),
+                          color: AppColors.primary,
                         ),
                       ),
                     ],
@@ -508,18 +509,7 @@ class _TaxSettingsScreenState extends ConsumerState<TaxSettingsScreen> {
     if (widget.embedded) return content;
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x04000000),
-            blurRadius: 10,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: content,
     );
   }

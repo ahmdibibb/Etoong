@@ -231,7 +231,7 @@ class _BranchCreateWizardScreenState
                 return Column(
                   children: [
                     Material(
-                      color: AppColors.surfaceLight,
+                      color: AppColors.surfaceMuted,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
                         child: Row(

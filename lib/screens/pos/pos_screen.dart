@@ -569,7 +569,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     bool isSelected,
     VoidCallback onTap,
   ) {
-    final textTheme = Theme.of(context).textTheme;
     return FilterChip(
       selected: isSelected,
       onSelected: (_) => onTap(),
@@ -579,19 +578,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         size: 15,
         color: isSelected ? AppColors.onPrimary : AppColors.textSecondary,
       ),
-      label: Text(
-        label,
-        style: (textTheme.labelMedium ?? const TextStyle(fontSize: 12)).copyWith(
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-          color: isSelected ? AppColors.onPrimary : AppColors.textSecondary,
-        ),
-      ),
-      backgroundColor: AppColors.surfaceMuted,
-      selectedColor: AppColors.primary,
-      side: BorderSide(
-        color: isSelected ? AppColors.primary : AppColors.border,
-      ),
-      shape: const StadiumBorder(),
+      label: Text(label),
       materialTapTargetSize: MaterialTapTargetSize.padded,
     );
   }

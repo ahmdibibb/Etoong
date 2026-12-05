@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../config/app_theme.dart';
 import '../../../models/financial_report.dart';
 import '../../../utils/currency_formatter.dart';
 
@@ -15,7 +16,6 @@ class ReportSummaryCards extends StatelessWidget {
 
   const ReportSummaryCards({super.key, required this.report});
 
-  static const Color _border = Color(0xFFE2E8F0);
   static const Color _textPrimary = Color(0xFF0F172A);
   static const Color _textSecondary = Color(0xFF475569);
   static const Color _textMuted = Color(0xFF64748B);
@@ -37,18 +37,7 @@ class ReportSummaryCards extends StatelessWidget {
           // ─── 1. Hero: hasil operasional ───
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _border),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x060F172A),
-                  blurRadius: 12,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
+            decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -419,18 +408,7 @@ class _MetricTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ReportSummaryCards._border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x040F172A),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

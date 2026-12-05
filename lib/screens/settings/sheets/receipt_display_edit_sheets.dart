@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../config/app_theme.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/receipt_service.dart';
 import '../../../utils/adaptive_modal.dart';
@@ -726,17 +727,15 @@ class ReceiptDisplayEditSheets {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFF1F5F9) : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected ? AppColors.surfaceMuted : AppColors.bg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(
-            color: isSelected
-                ? const Color(0xFF1A2B48)
-                : const Color(0xFFE2E8F0),
+            color: isSelected ? AppColors.primary : AppColors.border,
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -751,15 +750,15 @@ class ReceiptDisplayEditSheets {
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: isSelected
-                        ? const Color(0xFF1A2B48)
-                        : const Color(0xFF64748B),
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
                   ),
                 ),
                 const Spacer(),
                 if (isSelected)
                   const Icon(
                     Icons.check_circle_rounded,
-                    color: Color(0xFF1A2B48),
+                    color: AppColors.primary,
                     size: 18,
                   ),
               ],

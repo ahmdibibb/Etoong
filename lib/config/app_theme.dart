@@ -46,16 +46,6 @@ class AppColors {
   static const Color chartMuted = Color(0xFFDBEAFE);
   static const Color chartSeries2 = Color(0xFFD97706);
 
-  // ─── Legacy tokens (dimigrasi bertahap di DS-2..DS-5) ───
-  static const Color surfaceLight = Color(0xFFF3F4F6);
-  static const Color borderLight = Color(0xFFD1D5DB);
-  static const Color accentLight = Color(0xFF4AACCF);
-  static const Color accentMuted = Color(0xFFD4E5F2);
-  static const Color ink = Color(0xFF0E1D27);
-  static const Color inkMuted = Color(0xFF8A94A6);
-  static const Color unpaid = Color(0xFFF04F5F);
-  static const Color unpaidSurface = Color(0xFFFEECEE);
-
   // ─── Common Card Decoration ───
   static BoxDecoration cardDecoration({
     double radius = AppTheme.radiusLg,
@@ -151,6 +141,20 @@ class AppTheme {
       offset: const Offset(0, 8),
     ),
   ];
+
+  /// Gaya `button-tonal` dari DESIGN.md (`#EFF6FF` latar, `#1A2B48` teks,
+  /// radius 10, tinggi visual 44 dp, area sentuh terpad 48 dp).
+  static ButtonStyle get tonalButtonStyle => FilledButton.styleFrom(
+    backgroundColor: AppColors.accentSurface,
+    foregroundColor: AppColors.primary,
+    elevation: 0,
+    minimumSize: const Size(48, 44),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    tapTargetSize: MaterialTapTargetSize.padded,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusMd),
+    ),
+  );
 
   // === THEME DATA ===
   static ThemeData get lightTheme {

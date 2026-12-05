@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../config/app_theme.dart';
 import '../../config/permissions.dart';
 import '../../features/cash_shift/models/cash_shift_report.dart';
 import '../../models/financial_report.dart';
@@ -207,7 +208,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 child: const Text('Batal'),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                style: AppTheme.tonalButtonStyle,
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: const Text('Masuk outlet'),
               ),
@@ -442,18 +443,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         ),
         const SizedBox(height: 8),
         Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x040F172A),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
+          decoration: AppColors.cardDecoration(radius: AppTheme.radiusLg),
           child: isOrganization
               ? const ReportHistoryNotice(
                   message:

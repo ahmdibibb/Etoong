@@ -727,19 +727,11 @@ class _BranchCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: dimmed ? AppColors.bg : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
           color: highlightCurrent ? AppColors.accent : AppColors.border,
           width: highlightCurrent ? 2 : 1,
         ),
-        boxShadow: [
-          if (!dimmed)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -886,7 +878,7 @@ class _StatusLabel extends StatelessWidget {
       bg = AppColors.accentSurface;
       fg = AppColors.accent;
     } else {
-      bg = AppColors.surfaceLight;
+      bg = AppColors.surfaceMuted;
       fg = AppColors.textSecondary;
     }
     return Container(

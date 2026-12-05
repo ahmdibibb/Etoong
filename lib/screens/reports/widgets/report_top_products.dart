@@ -167,7 +167,7 @@ class ReportTopProducts extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -175,7 +175,7 @@ class ReportTopProducts extends StatelessWidget {
                       tooltip: 'Tutup',
                       icon: const Icon(
                         Icons.close,
-                        color: AppColors.inkMuted,
+                        color: AppColors.textSecondary,
                       ),
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -226,10 +226,10 @@ class _ProductTile extends StatelessWidget {
       rankTextColor = AppColors.accent;
     } else if (rank == 3) {
       rankBg = AppColors.accentSurface;
-      rankTextColor = const Color(0xFF004E5A);
+      rankTextColor = AppColors.primary;
     } else {
       rankBg = AppColors.surfaceMuted;
-      rankTextColor = AppColors.inkMuted;
+      rankTextColor = AppColors.textSecondary;
     }
 
     return Padding(
@@ -263,7 +263,7 @@ class _ProductTile extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -271,7 +271,7 @@ class _ProductTile extends StatelessWidget {
                   '${product.quantity} terjual',
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.inkMuted,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -290,7 +290,7 @@ class _ProductTile extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
@@ -303,7 +303,7 @@ class _ProductTile extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.inkMuted,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],

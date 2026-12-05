@@ -17,8 +17,8 @@ class CashShiftErrorBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.unpaidSurface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.errorSurface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Column(
         children: [

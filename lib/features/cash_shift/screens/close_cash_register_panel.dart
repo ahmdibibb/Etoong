@@ -99,7 +99,7 @@ class _CloseCashRegisterPanelState
           child: Column(
             children: [
               Material(
-                color: AppColors.surfaceLight,
+                color: AppColors.surfaceMuted,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
                   child: Row(
@@ -441,8 +441,8 @@ class _CloseCashRegisterPanelState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: matches ? AppColors.successSurface : AppColors.unpaidSurface,
-        borderRadius: BorderRadius.circular(10),
+        color: matches ? AppColors.successSurface : AppColors.errorSurface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
       child: Row(
         children: [
@@ -752,8 +752,8 @@ class _CloseCashRegisterPanelState
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.unpaidSurface,
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.errorSurface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
       ),
       child: Row(
