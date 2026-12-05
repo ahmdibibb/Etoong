@@ -3266,3 +3266,22 @@ Matriks widget lanjutan: HP 360×800 dan 393×851, tablet 1024×720 dan 1280×80
 | `npm --prefix supabase/tests run test:pglite` | Exit 0; 675/675 |
 | `npm --prefix supabase/tests run smoke:fresh` | Exit 0; snapshot, shift, penjualan, saved order, stok, dan ledger lulus |
 | `git diff --check` | Exit 0 |
+
+### Paket Design System (`DS-1`–`DS-5`)
+
+**Tampilan saja tanpa mengubah business logic, query/RPC, RBAC, atau alur offline/pembayaran. UAT perangkat: belum.**
+
+- **Keputusan PO:** `D1 = YA` (font Inter dibundel OFL), `D2 = YA` (`AppColors.accent` `#2563EB`), `D4 = YA` (header ringkas `AppPage` menggantikan U5-1 selebar layar).
+- **Tahap selesai:** `DS-1` (`f89dbc5`), `DS-2` (`cca9bd9`), `DS-3a` (`b7bed84`), `DS-3b` (`d14fd57`), `DS-3c` (`20488a1`), `DS-4` (`ac8b63d`, `e832e14`), dan `DS-5` (sweep akhir: tombol tonal `Masuk outlet`, ringkas `Tambah Karyawan` HP & kartu datar karyawan `AppBadge`, `FilterChip`/`ChoiceChip` mengikuti `ChipThemeData`, layar pendukung datar radius `12`, dan penghapusan seluruh token legacy di `AppColors`).
+- **Ratchet design tokens:** dari baseline DS-1 (`literal_colors=999`, `literal_radii=446`, `legacy_tokens=137`; sebelum DS-1 `0b` `999 / 446 / 351`) menjadi `literal_colors=514`, `literal_radii=192`, `legacy_tokens=0`.
+- **Catatan audit:** split `settings_screen.dart` ditunda (backlog terpisah); `git push` tidak dijalankan (`PUSH_GIT = TIDAK DISETUJUI`); UAT perangkat: belum.
+
+| Gate lokal `DS-5` | Hasil |
+|---|---|
+| `flutter analyze` | Exit 0; 0 isu |
+| `bash tool/verify.sh` | Exit 0; 3.292 lulus, 18 dilewati, 0 gagal |
+| `bash tool/check_design_tokens.sh` | Exit 0; `colors: 514/514, radii: 192/192, legacy: 0/0` |
+| `npm run test:functions` | Exit 0; 95/95 |
+| `npm --prefix supabase/tests run test:pglite` | Exit 0; 675/675 |
+| `npm --prefix supabase/tests run smoke:fresh` | Exit 0; snapshot fungsional lulus |
+| `git diff --check` | Exit 0 |
